@@ -1,0 +1,457 @@
+/* Journey workspaces stay start-anchored and dense enough to expose the
+   complete month before any secondary controls. */
+@media (max-width: 980px) {
+  .journal-page-layout[data-has-rail] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .journal-page-layout[data-has-rail] .journal-page-timeline {
+    border-right: 0;
+    border-bottom: 1px solid var(--shell-line);
+  }
+  .journal-page-rail {
+    position: static;
+  }
+  .journal-route-map > div {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: none;
+    overflow: visible;
+  }
+  .journal-route-map > div::before {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .journey-studio-dialog .journey-editor,
+  .journey-studio-dialog .journey-day-sheet,
+  .journey-studio-dialog .journey-day-editor {
+    --editor-pad-x: 12px;
+    --editor-pad-y: 10px;
+    gap: 8px;
+  }
+  /* Three actions never fit one phone row. Rather than let them wrap into a
+     ragged line, the `margin-right: auto` on delete eats the free space and
+     strands the other two, delete takes a row of its own underneath. */
+  .journey-day-actions .journey-day-remove {
+    order: 1;
+    flex: 1 0 100%;
+    justify-content: center;
+    margin-right: 0;
+  }
+  .journey-studio-dialog .journey-manage {
+    gap: 5px;
+  }
+  .journey-studio-dialog .journey-manage button,
+  .journey-studio-dialog .journey-manage a {
+    min-height: 26px;
+    padding-inline: 7px;
+  }
+  .journey-editor-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "calendar"
+      "summary";
+    gap: 8px;
+  }
+  .journey-editor-workspace > .journey-calendar {
+    grid-area: calendar;
+  }
+  .journey-editor-summary {
+    grid-area: summary;
+    gap: 8px;
+  }
+  .journey-calendar {
+    gap: 5px;
+    padding: 8px;
+  }
+  .journey-calendar > header button {
+    width: 30px;
+    height: 30px;
+  }
+  .journey-calendar-weekday {
+    min-height: 16px;
+    font-size: 0.59375rem;
+  }
+  .journey-calendar-grid > span:not(.journey-calendar-weekday) {
+    height: 32px;
+    border-radius: 6px;
+    font-size: 0.65625rem;
+  }
+  .journey-calendar-grid > span small {
+    font-size: 0.5rem;
+  }
+  .journey-day-marks {
+    top: 2px;
+    right: 2px;
+  }
+  .journey-calendar-jumps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .journey-calendar-jumps > span {
+    display: none;
+  }
+  .journey-calendar-jumps button {
+    justify-content: center;
+    gap: 3px;
+    min-height: 25px;
+    padding: 0 3px;
+    font-size: 0.5625rem;
+  }
+  .journey-calendar-hint {
+    font-size: 0.59375rem;
+    line-height: 1.35;
+  }
+  .journey-overview > header {
+    padding: 10px 11px 9px;
+  }
+  .journey-overview > header p {
+    display: none;
+  }
+  .journey-overview dl > div {
+    padding: 9px 10px;
+  }
+  .journey-overview dd {
+    margin-top: 5px;
+    font-size: 0.75rem;
+  }
+  .journey-open-day {
+    gap: 7px;
+  }
+  .journey-open-day input,
+  .journey-open-day > button {
+    min-height: 38px;
+  }
+  .review-history-strip {
+    padding: 8px 12px 10px;
+  }
+  .review-history-strip > header small {
+    max-width: calc(100vw - 96px);
+  }
+  .review-history-strip li > a {
+    min-width: 174px;
+    max-width: 220px;
+  }
+  .journal-page-rail {
+    gap: 20px;
+    padding: 18px 14px;
+  }
+  .journal-route-map > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Push notifications card. Shares the shape of .content-preferences so the two
+   read as one stack inside the preferences tab. */
+.push-settings {
+  overflow: hidden;
+  margin-top: 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--console-panel);
+}
+.push-settings > header {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  padding: 20px;
+}
+.push-settings > header > span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
+}
+.push-settings h2 {
+  margin: 0;
+  color: var(--screen-white);
+  font-size: 1.125rem;
+  font-weight: 630;
+  letter-spacing: -0.03em;
+}
+.push-settings header p {
+  margin: 6px 0 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.55;
+}
+.push-settings-body {
+  display: grid;
+  gap: 10px;
+  padding: 0 20px 20px;
+  border-top: 1px solid var(--shell-line);
+  padding-top: 16px;
+}
+/* The primary action, matching the profile save button. It was solid blurple
+   with white text, which read as a different and much louder button than the
+   one that saves the profile two cards above it. */
+.push-settings-enable {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-self: start;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-white);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.push-settings-enable:hover:not(:disabled) {
+  border-color: var(--brand-blurple);
+  background: var(--console-hover);
+}
+.push-settings-enable:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.push-device-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.push-device-list > li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+}
+.push-device-list > li > span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.push-device-list strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.push-device-list b {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
+  font-size: 0.5625rem;
+  font-weight: 650;
+}
+.push-device-list button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: none;
+  color: var(--screen-muted);
+  cursor: pointer;
+}
+.push-device-list button:hover:not(:disabled) {
+  border-color: var(--shell-line-strong);
+  color: var(--screen-white);
+}
+.push-settings-error {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+
+/* Install offer. Follows the cookie banner's geometry deliberately: it is the
+   other thing that docks to the bottom of this app, and the first version of
+   this used a fixed `left` and slid under the desktop sidebar. */
+.install-prompt {
+  position: fixed;
+  z-index: 60;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: calc(var(--sidebar-width) + 20px);
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  max-width: 30rem;
+  margin-left: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 11px;
+  background: var(--overlay-panel-sticky);
+  backdrop-filter: blur(16px);
+  animation: modal-sheet-in var(--motion-normal) var(--ease-out);
+}
+@media (max-width: 760px) {
+  .install-prompt {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 12px;
+  }
+}
+/* No collapsed-state rule is needed: `--sidebar-width` is redefined to 64px
+   under html[data-sidebar-collapsed], so the calc above follows it. */
+.install-prompt[data-leaving] {
+  animation: sheet-out var(--motion-enter) var(--ease-in) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .install-prompt,
+  .install-prompt[data-leaving] {
+    animation: none;
+  }
+}
+.install-prompt-mark > img {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+}
+.install-prompt-copy {
+  min-width: 0;
+}
+.install-prompt-copy > strong {
+  display: block;
+  color: var(--screen-white);
+  font-size: 0.8125rem;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+}
+.install-prompt-copy > p {
+  margin: 2px 0 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.45;
+}
+/* The iOS instructions inline two icons, so the line has to align them with
+   the words instead of letting them sit on the baseline. */
+.install-prompt-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+}
+.install-prompt-steps b {
+  color: var(--screen-white);
+  font-weight: 600;
+}
+.install-prompt-accept {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--brand-blurple);
+  color: #fff;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 620;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.install-prompt-accept:hover {
+  background: var(--brand-blurple-bright);
+}
+.install-prompt-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--screen-muted);
+  cursor: pointer;
+}
+.install-prompt-close:hover {
+  color: var(--screen-white);
+}
+@media (max-width: 460px) {
+  /* The button drops to its own row before the copy gets squeezed to two words
+     per line. */
+  .install-prompt {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+  .install-prompt-accept {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+}
+
+/* Organization category picker. A row of pills rather than a select, because
+   six short options fit and a select hides five of them behind a tap. */
+.account-type-categories {
+  display: grid;
+  gap: 8px;
+}
+.account-type-categories > span {
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.account-type-categories > .ui-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.account-type-categories .account-type-category {
+  user-select: none;
+  padding: 7px 13px;
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  background: none;
+  color: var(--screen-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.account-type-categories .account-type-category:hover:not([data-disabled]) {
+  border-color: var(--shell-line-strong);
+  color: var(--screen-white);
+}
+.account-type-categories .account-type-category[data-checked] {
+  border-color: var(--brand-blurple);
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
+}
+.account-type-categories .account-type-category[data-disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Reused by the screenshots workspace, which shares the reviews empty state. */
+.reviews-filter-empty-reset {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 12px;
+  padding: 8px 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 560;
+  text-decoration: none;
+}
+.reviews-filter-empty-reset:hover {
+  border-color: var(--brand-blurple);
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
+}
+

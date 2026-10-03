@@ -1,0 +1,161 @@
+/* The mark chooser: nine swatches and two modes, small enough to sit beside
+   the item it is about. */
+.list-mark-popover {
+  display: grid;
+  gap: 12px;
+  width: min(260px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--overlay-panel);
+  box-shadow: 0 18px 44px var(--shadow-raised);
+  animation: quick-create-in var(--motion-enter) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .list-mark-popover {
+    animation: none;
+  }
+}
+.list-mark-popover h2,
+.list-mark-popover > :first-child {
+  color: var(--screen-white);
+  font-size: 0.8125rem;
+  font-weight: 620;
+}
+.list-mark-popover p {
+  margin: -6px 0 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+/* The modes sit apart from the swatches: they are a different question, and
+   with the same gap as the grid they read as a third row of colours. */
+.list-mark-modes {
+  padding-top: 2px;
+  border-top: 1px solid var(--shell-line);
+}
+.list-mark-colors {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+}
+/* The tenth swatch, which is the native colour input wearing the same shape
+   as the nine: the input itself is invisible and fills the label. */
+.list-mark-custom {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 34px;
+  width: 100%;
+  border: 1px dashed var(--shell-line-strong);
+  border-radius: 9px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.list-mark-custom:hover,
+.list-mark-custom:focus-within {
+  border-color: var(--mark-ink);
+  color: var(--screen-white);
+}
+.list-mark-custom[data-on] {
+  border-style: solid;
+  border-color: rgb(0 0 0 / 22%);
+  background: var(--mark-ink);
+  color: #fff;
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.list-mark-native-color {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.list-mark-colors button {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border: 1px solid rgb(0 0 0 / 22%);
+  border-radius: 9px;
+  background: var(--mark-ink);
+  color: #fff;
+  transition:
+    transform var(--motion-quick) var(--ease-out),
+    box-shadow var(--motion-quick) var(--ease-out);
+}
+.list-mark-colors button:hover,
+.list-mark-colors button:focus-visible {
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.list-mark-colors button[data-on] {
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .list-mark-colors button {
+    transition: none;
+  }
+}
+.list-mark-modes {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-top: 2px;
+}
+.list-mark-modes button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 9px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 550;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.list-mark-modes button:hover:not(:disabled) {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.list-mark-modes button[data-on] {
+  border-color: var(--screen-muted);
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.list-mark-modes button[data-quiet] {
+  background: none;
+}
+.list-mark-modes button:disabled {
+  opacity: 0.45;
+}
+@media (max-width: 620px) {
+  .list-mark-popover {
+    width: min(300px, calc(100vw - 20px));
+    padding: 14px;
+  }
+  .list-mark-colors {
+    gap: 8px;
+  }
+  .list-mark-colors button {
+    height: 40px;
+  }
+  .list-mark-modes button {
+    min-height: 40px;
+  }
+}
+

@@ -6,9 +6,11 @@ way; operations is what you follow to run it; product is what is decided and
 what is still open; legal is what has to be reviewed by somebody qualified.
 
 The public API reference that a person actually reads lives at `/developers`
-on the site itself, generated from `lib/docs/api-reference.ts`, not here.
+on the site itself, generated from `src/features/docs/api-reference.ts`, not here.
 
 ## Architecture
+
+Start with [Project structure](architecture/project-structure.md) for code placement and dependency rules. The [architecture delivery report](development/architecture-delivery-report.md) records the structural and formatting checks.
 
 | Document                                     | About                                                                                 |
 | -------------------------------------------- | ------------------------------------------------------------------------------------- |

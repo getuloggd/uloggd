@@ -1,0 +1,1388 @@
+/* Without these the close control looked inert next to every other dialog's. */
+.social-editor-dialog > header button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.social-editor-dialog > header time {
+  margin-left: auto;
+  color: var(--screen-muted);
+  font: 400 0.75rem var(--interface-font-family);
+}
+/* The sticky footer and the step bar bleed to the form's edges with negative
+   margins. Hard-coding 20px there meant they overhung by 8px once the journey
+   editor tightened its padding on mobile, visibly misaligned, and enough to
+   put the horizontal scrollbar back. The padding is a variable so both track
+   it. */
+.social-editor-form,
+.create-list-form {
+  --editor-pad-x: 20px;
+  --editor-pad-y: 20px;
+  display: grid;
+  gap: 16px;
+  padding: var(--editor-pad-y) var(--editor-pad-x);
+}
+/* `overflow-y: auto` alone makes the other axis compute to `auto` too, so any
+   child that overshot by a pixel gave the whole modal a horizontal scrollbar.
+   Wide content (tables, code, cover rows) carries its own inner scroller. */
+.social-editor-dialog .social-editor-form {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Content children only. The sticky footer and the step bar deliberately bleed
+   past the form's padding with negative margins, so clamping them to 100% made
+   them 20px narrower than the surface and shifted them left, a footer sitting
+   off-centre and short of the right edge. */
+.social-editor-dialog
+  .social-editor-form
+  > *:not(footer):not(.studio-step-bar) {
+  min-width: 0;
+  max-width: 100%;
+}
+.social-editor-dialog .social-editor-form > footer,
+.social-editor-dialog .social-editor-form > .studio-step-bar {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.social-editor-dialog.review-studio-dialog .social-editor-form {
+  overflow: hidden;
+}
+.game-editor-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: none;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--shell-line);
+  background: var(--console-panel);
+}
+.game-editor-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  border-bottom: 2px solid transparent;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  font-weight: 560;
+}
+.game-editor-tabs button[data-active] {
+  border-bottom-color: var(--brand-blurple-bright);
+  color: var(--screen-white);
+}
+.social-editor-form label,
+.create-list-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 550;
+}
+.social-editor-form input,
+.social-editor-form textarea,
+.social-editor-form select,
+.create-list-form input,
+.create-list-form textarea,
+.create-list-form select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  outline: none;
+  background: var(--console-inset);
+  color: var(--screen-white);
+  font: 400 0.8125rem var(--interface-font-family);
+}
+.social-editor-form textarea,
+.create-list-form textarea {
+  line-height: 1.55;
+}
+.social-editor-form input:focus,
+.social-editor-form textarea:focus,
+.social-editor-form select:focus,
+.create-list-form input:focus,
+.create-list-form textarea:focus {
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.social-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.social-form-options {
+  align-items: end;
+}
+.social-check {
+  display: flex !important;
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: start;
+  min-height: 42px;
+}
+.social-check .ui-checkbox {
+  width: 16px;
+  height: 16px;
+}
+.social-editor-form footer,
+.create-list-form footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+/* The negative bottom margin is what makes the bar reach the surface's
+   bottom edge: without it the form's own bottom padding stays underneath and
+   scrolled content shows through the strip below the footer. The matching
+   negative `bottom` offset keeps sticky pinning correct while it does. */
+.social-editor-dialog .social-editor-form > footer {
+  position: sticky;
+  z-index: 2;
+  bottom: calc(var(--editor-pad-y) * -1);
+  margin: 4px calc(var(--editor-pad-x) * -1) calc(var(--editor-pad-y) * -1);
+  padding: 14px var(--editor-pad-x) max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--shell-line);
+  background: var(--overlay-panel-sticky);
+  backdrop-filter: blur(10px);
+}
+@keyframes sheet-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.social-editor-form footer button,
+.create-list-form footer button {
+  /* inline-flex + nowrap so a spinner sits beside the label instead of pushing
+     it onto a second line inside the button. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.social-editor-form footer button .spin,
+.create-list-form footer button .spin {
+  flex: none;
+}
+.social-editor-form footer button[type="submit"],
+.create-list-form footer button[type="submit"] {
+  background: var(--brand-blurple);
+  color: white;
+}
+.social-editor-form footer .social-delete-button {
+  margin-right: auto;
+  color: var(--danger-text);
+}
+.social-editor-form footer .social-delete-button:hover {
+  background: rgb(190 70 70 / 10%);
+}
+.social-form-error,
+.create-list-form [role="alert"] {
+  color: var(--danger-text);
+  font-size: 0.6875rem;
+}
+.social-form-success {
+  color: var(--safe-green);
+  font-size: 0.6875rem;
+}
+.social-empty-inline {
+  padding: 18px;
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+}
+.game-list-picker {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.game-list-picker > legend {
+  margin-bottom: 7px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 550;
+}
+.game-list-picker-search {
+  display: grid !important;
+  grid-template-columns: 18px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 8px !important;
+  min-height: 44px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-muted) !important;
+}
+.game-list-picker-search:focus-within {
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.game-list-picker-search input {
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none !important;
+}
+.game-list-picker-search button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  color: var(--screen-muted);
+}
+.game-list-picker-search button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.game-list-picker-results {
+  display: grid;
+  gap: 4px;
+  max-height: min(280px, 40dvh);
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-inset);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.game-list-picker-results > .ui-radio-item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  text-align: left;
+}
+.game-list-picker-results > .ui-radio-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game-list-picker-results > .ui-radio-item:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.game-list-picker-results > .ui-radio-item[data-checked] {
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
+  font-weight: 600;
+}
+.game-list-picker-results > p {
+  margin: 0;
+  padding: 22px 12px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  text-align: center;
+}
+.game-list-picker > small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+.game-list-picker-results > .ui-radio-item[data-member] {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  background: color-mix(in srgb, var(--safe-green) 8%, transparent);
+  color: var(--screen-dim);
+  opacity: 1;
+}
+.game-list-picker-results > .ui-radio-item[data-member]:hover {
+  background: color-mix(in srgb, var(--safe-green) 8%, transparent);
+  color: var(--screen-dim);
+  filter: none;
+}
+.game-list-picker-results > .ui-radio-item[data-member] > svg,
+.game-list-picker-results > .ui-radio-item[data-member] > small {
+  color: var(--safe-green);
+}
+.game-list-picker-results > .ui-radio-item[data-member] > small {
+  font-size: 0.625rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.create-list-form {
+  width: min(420px, 100%);
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--console-panel);
+}
+.profile-connections-grid + .profile-connections-grid {
+  margin-top: 10px;
+}
+.list-detail-header {
+  max-width: 760px;
+  margin-bottom: 32px;
+}
+.list-detail-header small {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.list-detail-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.list-detail-meta small {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.list-owner-actions {
+  display: flex;
+  gap: 7px;
+  margin-top: 18px;
+}
+.list-owner-actions button,
+.list-item-owner-action button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 550;
+}
+.list-owner-actions button:last-child:hover,
+.list-item-owner-action button:hover {
+  color: var(--danger-text);
+  border-color: rgb(231 154 154 / 24%);
+}
+.list-item-owner-action {
+  margin-top: 8px;
+}
+.list-item-owner-action span {
+  margin-left: 7px;
+  color: var(--danger-text);
+  font-size: 0.6875rem;
+}
+.ranked-list-item {
+  position: relative;
+  min-width: 0;
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out);
+}
+.list-items-grid .ranked-list-item {
+  animation: catalog-panel-in var(--motion-normal) var(--ease-out) both;
+  animation-delay: calc(var(--item-index, 0) * 22ms);
+}
+.ranked-list-item[data-dragged] {
+  transform: scale(0.97);
+}
+@keyframes list-drop-indicator-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0.4);
+  }
+}
+.ranked-list-item[data-drop-before]::before,
+.ranked-list-item[data-drop-after]::after {
+  animation: list-drop-indicator-in var(--motion-quick) var(--ease-out) both;
+}
+.list-add-game-row {
+  animation: catalog-chip-in var(--motion-quick) var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .list-items-grid .ranked-list-item,
+  .ranked-list-item,
+  .ranked-list-item[data-drop-before]::before,
+  .ranked-list-item[data-drop-after]::after,
+  .list-add-game-row,
+  .journey-day-editor,
+  .journey-day-sheet,
+  .journey-calendar-grid > span:not(.journey-calendar-weekday) {
+    animation: none;
+    transition-duration: 0.01ms;
+    transform: none;
+  }
+  .journey-drag-pill {
+    transition-duration: 0.01ms;
+  }
+}
+.ranked-list-item > span {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  left: 8px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: var(--image-control-strong);
+  color: #f2f3f7;
+  font: 600 0.6875rem var(--interface-font-family);
+}
+/* Medal colours for the podium. A ranking's whole point is the first three
+   places, and a uniform badge made 1st read the same as 11th. Fixed colours,
+   not tokens: a silver medal is silver in either theme. */
+.ranked-list-item > span[data-rank] {
+  border: 1px solid rgb(0 0 0 / 20%);
+  font-weight: 700;
+}
+.ranked-list-item > span[data-rank="1"] {
+  background: linear-gradient(150deg, #f7de85, #d8a520 62%, #b3831a);
+  color: #3a2703;
+}
+.ranked-list-item > span[data-rank="2"] {
+  background: linear-gradient(150deg, #eff2f7, #b9c0cb 60%, #929aaa);
+  color: #24272e;
+}
+.ranked-list-item > span[data-rank="3"] {
+  background: linear-gradient(150deg, #e9aa6d, #c47a3a 60%, #9b5a25);
+  color: #371d07;
+}
+.ranked-list-item > p {
+  margin-top: 7px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.list-owner-actions button[data-armed] {
+  border-color: rgb(231 154 154 / 42%);
+  background: rgb(231 154 154 / 12%);
+  color: var(--danger-text);
+}
+/* Drag reordering on list detail */
+/* Ticked off: a game in this list that is done.
+ *
+ * The cover loses its colour and most of its weight, so a list reads at a
+ * glance as what is left rather than what is in it, and a small check says
+ * that the fading was on purpose. Everything under the cover (the title, the
+ * year, the studio) stays as legible as it was, because that is what somebody
+ * is reading when they scan the list for what is missing. */
+.list-item-cover {
+  position: relative;
+}
+/* How an item looks in a list, and nothing about what that means.
+ *
+ * A list here can be games somebody wants to buy, games they recommend, the
+ * best of a series, a challenge. So the site offers a treatment and the
+ * author says what it is for, in the list's description. Red is not worse
+ * than green, and dimmed is not finished.
+ *
+ * DIM removes colour from the artwork even on hover. The controls and rating
+ * retain their own contrast because only the image is filtered. */
+.ranked-list-item[data-mark="DIM"] .quick-cover > img {
+  filter: grayscale(1) brightness(0.6);
+}
+.ranked-list-item[data-mark="DIM"] .quick-card-meta,
+.ranked-list-item[data-mark="DIM"] > p {
+  opacity: 0.68;
+}
+/* Colour: a ring on the artwork itself, never a wash over it and never a box
+   around the whole card. The ring is drawn inside the cover's own radius, so
+   it reads as part of the picture rather than as a frame somebody nailed
+   around the title and the year underneath it. */
+.ranked-list-item[data-mark="COLOR"] .quick-cover {
+}
+/* Drawn over the picture rather than under it: an inset shadow on this box
+   sits behind the `img` that fills it, which is why the ring was invisible on
+   every cover that actually had art. */
+.ranked-list-item[data-mark="COLOR"] .quick-cover::after {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border: 2px solid var(--mark-ink);
+  border-radius: inherit;
+  outline: 1px solid rgb(0 0 0 / 28%);
+  outline-offset: -1px;
+  content: "";
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ranked-list-item[data-mark] .quick-cover {
+    transition: none;
+  }
+}
+/* Ticking one off, beside the arrows and the note: the same kind of thing.
+   The five buttons share the width of the card between them, because five of
+   a fixed size ran past the cover and over the item next to it. */
+.list-item-tools-group {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 5px;
+}
+/* The four tools join the row rather than nesting inside it, so all five
+   buttons are the same width and the same distance apart. */
+.list-item-tools-group > .list-item-tools {
+  display: contents;
+}
+.list-item-tools-group > .list-item-mark,
+.list-item-tools-group .list-item-tools > button {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+.list-item-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--surface-border);
+  border-radius: 7px;
+  background: var(--console-raised);
+  color: var(--screen-muted);
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.list-item-mark:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+/* Painted already: the trigger carries the colour it applied, which is the
+   only place in the interface where a colour means anything at all, and what
+   it means there is "this is the one you picked". */
+.list-item-mark[data-on] {
+  border-color: var(--mark-ink, var(--shell-line-strong));
+  background: var(--console-hover);
+  color: var(--mark-ink, var(--screen-white));
+}
+
+.list-item-drag-handle {
+  position: absolute;
+  z-index: 4;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--image-control);
+  color: #b9bcc5;
+  cursor: grab;
+  touch-action: none;
+}
+.list-item-drag-handle:hover {
+  color: #ffffff;
+}
+.list-items-grid[data-reordering] {
+  cursor: grabbing;
+}
+.list-items-grid[data-reordering] .list-item-drag-handle {
+  cursor: grabbing;
+}
+.ranked-list-item[data-dragged] {
+  opacity: 0.45;
+}
+.ranked-list-item[data-drop-before]::before,
+.ranked-list-item[data-drop-after]::after {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--brand-blurple);
+  content: "";
+}
+.ranked-list-item[data-drop-before]::before {
+  left: -8px;
+}
+.ranked-list-item[data-drop-after]::after {
+  right: -8px;
+}
+.list-item-owner-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.list-item-owner-tools .list-item-owner-action {
+  margin-top: 0;
+}
+.list-item-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.list-item-tools > button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--surface-border);
+  border-radius: 7px;
+  background: var(--console-raised);
+  color: var(--screen-muted);
+}
+.list-item-tools > button:hover:not(:disabled) {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.list-item-tools > button:disabled {
+  opacity: 0.38;
+}
+.list-item-tools > button[data-has-note] {
+  border-color: rgb(88 101 242 / 30%);
+  color: var(--brand-blurple-bright);
+}
+.list-item-tools > span {
+  color: var(--danger-text);
+  font-size: 0.6875rem;
+}
+/* One row for everything only the owner can do: add games, then rename and
+   delete. `ListOwnerControls` carries its own top margin, which the row hands
+   to both so the two halves line up. */
+.list-detail-owner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 18px;
+}
+.list-detail-owner-row .list-owner-actions {
+  margin-top: 0;
+}
+.list-add-game-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  /* 38px to match the owner controls beside it, which set their own. */
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid rgb(88 101 242 / 26%);
+  border-radius: 9px;
+  background: var(--brand-blurple-wash);
+  color: var(--tonal-brand-text);
+  font-size: 0.75rem;
+  font-weight: 620;
+}
+.list-add-game-trigger:hover {
+  border-color: rgb(88 101 242 / 40%);
+  background: rgb(88 101 242 / 20%);
+}
+.list-add-game-dialog .list-add-game {
+  padding: 16px 18px 18px;
+}
+.list-add-game-empty {
+  margin: 12px 2px 4px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.55;
+}
+.list-add-game > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+}
+.list-add-game > label:focus-within {
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.list-add-game input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--screen-white);
+  font: 500 0.75rem var(--interface-font-family);
+}
+.list-add-game input::placeholder {
+  color: var(--screen-muted);
+}
+.list-add-game > label > button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--screen-muted);
+}
+.list-add-game-results {
+  display: grid;
+  gap: 4px;
+  max-height: min(46dvh, 380px);
+  margin-top: 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.list-add-game-results > p {
+  margin: 4px 2px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.list-add-game-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 2px;
+}
+.list-add-game-status .spin {
+  color: var(--brand-blurple-bright);
+}
+.list-add-game-section {
+  margin: 10px 2px 2px;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.list-add-game-section:first-child {
+  margin-top: 0;
+}
+.list-add-game-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 5px 7px;
+  border-radius: 8px;
+}
+.list-add-game-row:hover {
+  background: var(--quiet-hover);
+}
+.list-add-game-cover {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--console-raised);
+  outline: 1px solid rgb(255 255 255 / 9%);
+  outline-offset: -1px;
+}
+.list-add-game-cover img {
+  object-fit: cover;
+}
+.list-add-game-copy {
+  display: grid;
+  min-width: 0;
+}
+.list-add-game-copy strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-add-game-copy small {
+  margin-top: 2px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.list-add-game-row > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 7px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.list-add-game-row > button:hover:not(:disabled) {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.list-add-game-row > button:disabled {
+  opacity: 0.5;
+}
+@keyframes profile-thought-in {
+  0% {
+    opacity: 0;
+    transform: translate(-6px, 8px) scale(0.95);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(1px, -1px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes profile-thought-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translate(1px, -3px);
+  }
+}
+
+@media (max-width: 960px) {
+  .social-page,
+  .profile-page {
+    padding: 28px 24px 56px;
+  }
+  .explore-layout {
+    grid-template-columns: 1fr;
+  }
+  .explore-lists {
+    position: static;
+  }
+}
+@media (max-width: 620px) {
+  .social-page,
+  .profile-page {
+    padding: 22px 16px 48px;
+  }
+  .social-page-header {
+    margin-bottom: 28px;
+  }
+  .social-page-header-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .activity-entry {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px 0;
+  }
+  .activity-cover {
+    width: 56px;
+  }
+  .activity-body > header {
+    align-items: flex-start;
+  }
+  /* The whole link, not just its text. Hiding the `<small>` alone left the
+     anchor focusable with nothing inside it. */
+  .activity-user .activity-handle {
+    display: none;
+  }
+  .social-form-row {
+    grid-template-columns: 1fr;
+  }
+  /* As a bottom sheet the dialog spans the viewport, so any desktop
+     `max-width` has to be released here, leaving one pinned the sheet to the
+     left edge with a gap down the right side.
+
+     The class is doubled to raise specificity on purpose. Per-dialog width
+     caps live in route stylesheets that load after this file, so at equal
+     specificity source order handed them the win and the sheet ended up
+     left-aligned. This has now caused that bug three times. */
+  .social-editor-dialog.social-editor-dialog {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 28px);
+    border-radius: 14px 14px 0 0;
+    transform: none;
+    animation-name: sheet-rise-in;
+  }
+  .social-editor-dialog[data-closed] {
+    animation-name: modal-sheet-out;
+  }
+  .activity-body > header time {
+    flex: none;
+    margin-top: 2px;
+    font-size: 0.625rem;
+    text-align: right;
+  }
+  .activity-entry-footer {
+    gap: 8px;
+  }
+  .activity-entry-actions {
+    flex-wrap: wrap;
+  }
+  .list-detail-social {
+    flex-wrap: wrap;
+  }
+  .list-detail-meta {
+    display: flex;
+    width: fit-content;
+    margin-top: 10px;
+  }
+  .journey-calendar {
+    padding: 10px;
+  }
+  .journey-calendar-grid {
+    gap: 2px;
+  }
+  .journey-calendar-grid > span:not(.journey-calendar-weekday) {
+    font-size: 0.6875rem;
+  }
+  .review-page-verdict {
+    gap: 6px;
+  }
+  .skeleton-banner {
+    height: auto;
+    aspect-ratio: 3 / 1;
+    border-radius: 9px;
+  }
+}
+
+@media (max-width: 370px) {
+  .featured-game {
+    grid-template-columns: 82px minmax(0, 1fr);
+    gap: 12px;
+    min-height: 226px;
+    margin-inline: 8px;
+    padding: 14px;
+  }
+  .featured-cover {
+    width: 82px;
+  }
+  .featured-copy h2 {
+    font-size: 1.375rem;
+  }
+  .library-section,
+  .explore-section,
+  .discoveries-section {
+    padding-inline: 14px;
+  }
+  .discovery-lane {
+    display: block;
+  }
+  .discovery-lane > header {
+    margin-bottom: 14px;
+  }
+  .discovery-games {
+    display: flex;
+    gap: 10px;
+    margin-right: -14px;
+    padding-right: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+  }
+  .discovery-games::-webkit-scrollbar {
+    display: none;
+  }
+  .discovery-games .quick-game-card {
+    flex-basis: 112px;
+    scroll-snap-align: start;
+  }
+  .library-page {
+    padding: 22px 16px 48px;
+  }
+  .game-page {
+    padding-bottom: 48px;
+  }
+  .game-hero {
+    height: 180px;
+  }
+  .game-layout {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 16px;
+    margin-top: -56px;
+    padding: 0 14px;
+  }
+  .game-page-content {
+    padding-top: 60px;
+  }
+  .game-page-content h1 {
+    font-size: 1.875rem;
+  }
+  .game-summary p {
+    font-size: 0.6875rem;
+  }
+  .game-action-panel > button,
+  .game-status-button {
+    min-height: 34px;
+    padding-inline: 9px;
+    font-size: 0.6875rem;
+  }
+  .game-score-line {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .library-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+  .cover-shelf {
+    margin-right: -14px;
+  }
+  .profile-page .cover-shelf {
+    width: 100%;
+    max-width: 100%;
+    margin-right: 0;
+  }
+  .shelf-game:last-child {
+    margin-right: 14px;
+  }
+  .section-heading h2 {
+    font-size: 0.9375rem;
+  }
+  .section-heading > a {
+    flex: 0 0 auto;
+    margin-left: 8px;
+  }
+}
+
+@media (hover: none) {
+  .quick-action-bar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .quick-rank {
+    top: 7px;
+    bottom: auto;
+  }
+}
+
+@media (min-width: 621px) and (max-width: 960px) {
+  .game-layout {
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 22px;
+  }
+  .game-page-content {
+    max-width: none;
+  }
+  .game-context-rail {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    padding-top: 0;
+  }
+  .game-wide-content {
+    grid-column: 1 / -1;
+  }
+  .game-time-panel dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .game-time-panel dl > div {
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .game-context-rail .game-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .game-similar-rail {
+    grid-column: 1 / -1;
+  }
+  .game-similar-rail > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+}
+
+@media (max-width: 620px) {
+  .game-page {
+    padding-bottom: 48px;
+  }
+  .game-hero {
+    height: 168px;
+  }
+  .game-layout {
+    display: flex;
+    flex-direction: column;
+    margin-top: -72px;
+    padding: 0 16px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .game-cover-picker {
+    width: 132px;
+  }
+  .game-cover-primary {
+    border-radius: 8px;
+  }
+  .game-page-content {
+    order: 2;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    padding-top: 22px;
+  }
+  .game-cover-picker {
+    order: 1;
+  }
+  .game-wide-content {
+    order: 3;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding-top: 0;
+  }
+  .game-context-rail {
+    order: 4;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding-top: 0;
+  }
+  .game-time-panel {
+    margin-top: 4px;
+  }
+  .game-similar-rail {
+    margin-top: 26px;
+  }
+  .game-title-meta {
+    font-size: 0.6875rem;
+  }
+  .game-page-content h1 {
+    margin-top: 7px;
+    font-size: clamp(1.75rem, 9vw, 2.25rem);
+    line-height: 1;
+  }
+  .game-action-panel {
+    gap: 6px;
+  }
+  .game-action-panel > button,
+  .game-status-button {
+    min-height: 38px;
+    padding-inline: 10px;
+    font-size: 0.6875rem;
+  }
+  .game-score-line {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .game-summary {
+    padding-block: 24px;
+  }
+  .game-summary p {
+    font-size: 0.75rem;
+  }
+  .game-details > div {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+  .game-section {
+    padding-block: 28px;
+  }
+  .game-gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 132px repeat(3, 86px);
+  }
+  .game-gallery-grid button:first-child {
+    grid-column: span 2;
+    grid-row: auto;
+  }
+  .game-video-grid {
+    grid-template-columns: 1fr;
+  }
+  .game-related-shelf {
+    display: flex;
+    gap: 12px;
+    width: 100%;
+    max-width: 100%;
+    padding-right: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+  }
+  .game-related-shelf::-webkit-scrollbar {
+    display: none;
+  }
+  .game-related-shelf .quick-game-card {
+    display: block;
+    flex: 0 0 116px;
+    scroll-snap-align: start;
+  }
+  .game-event-list > a {
+    grid-template-columns: 74px minmax(0, 1fr) 16px;
+    gap: 10px;
+    padding-inline: 0;
+  }
+  .game-event-image {
+    width: 74px;
+    height: 50px;
+  }
+  .media-lightbox {
+    inset: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .media-lightbox-header {
+    padding-inline: 12px;
+  }
+  .media-lightbox-footer {
+    padding-inline: 12px;
+  }
+  .cover-modal {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: calc(100dvh - 28px);
+    border-radius: 14px 14px 0 0;
+    transform: none;
+    animation-name: modal-sheet-in;
+  }
+  .cover-modal[data-closed] {
+    animation-name: modal-sheet-out;
+  }
+  .cover-modal > header,
+  .cover-modal-grid,
+  .cover-modal > footer {
+    padding-inline: 16px;
+  }
+  .cover-modal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 10px;
+  }
+  .cover-modal > footer button {
+    flex: 1;
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 370px) {
+  .game-layout {
+    padding-inline: 12px;
+  }
+  .game-cover-picker {
+    width: 116px;
+  }
+  .game-page-content h1 {
+    font-size: 1.8125rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * Dialog motion contract: every product modal keeps its own spatial movement
+ * (center,
+sheet or anchored surface),
+while fade timing remains identical.
+ */
+html
+  :is(
+    .drawer-backdrop,
+    .search-modal-backdrop,
+    .cover-modal-backdrop,
+    .media-lightbox-backdrop,
+    .cookie-modal-backdrop,
+    .profile-crop-backdrop,
+    .account-delete-overlay,
+    .create-list-overlay,
+    .verified-dialog-overlay,
+    .report-dialog-overlay,
+    .notification-backdrop,
+    .catalog-filter-overlay,
+    .mfa-dialog-overlay
+  )[data-open] {
+  animation-duration: var(--motion-enter);
+  animation-timing-function: var(--ease-out);
+  animation-fill-mode: both;
+}
+
+html
+  :is(
+    .drawer-backdrop,
+    .search-modal-backdrop,
+    .cover-modal-backdrop,
+    .media-lightbox-backdrop,
+    .cookie-modal-backdrop,
+    .profile-crop-backdrop,
+    .account-delete-overlay,
+    .create-list-overlay,
+    .verified-dialog-overlay,
+    .report-dialog-overlay,
+    .notification-backdrop,
+    .catalog-filter-overlay,
+    .mfa-dialog-overlay
+  )[data-closed] {
+  animation-duration: var(--motion-quick);
+  animation-timing-function: var(--ease-in);
+  animation-fill-mode: both;
+}
+
+html
+  :is(
+    .mobile-search-modal,
+    .cover-modal,
+    .media-lightbox,
+    .cookie-modal,
+    .profile-crop-modal,
+    .account-delete-dialog,
+    .create-list-dialog,
+    .verified-dialog,
+    .share-dialog,
+    .report-dialog,
+    .social-editor-dialog,
+    .notification-dialog,
+    .catalog-filter-dialog,
+    .mfa-setup-dialog,
+    .mfa-remove-dialog
+  )[data-open] {
+  animation-duration: var(--motion-normal);
+  animation-timing-function: var(--ease-out);
+  animation-fill-mode: both;
+}
+
+html
+  :is(
+    .mobile-search-modal,
+    .cover-modal,
+    .media-lightbox,
+    .cookie-modal,
+    .profile-crop-modal,
+    .account-delete-dialog,
+    .create-list-dialog,
+    .verified-dialog,
+    .share-dialog,
+    .report-dialog,
+    .social-editor-dialog,
+    .notification-dialog,
+    .catalog-filter-dialog,
+    .mfa-setup-dialog,
+    .mfa-remove-dialog
+  )[data-closed] {
+  animation-duration: var(--motion-quick);
+  animation-timing-function: var(--ease-in);
+  animation-fill-mode: both;
+}
+

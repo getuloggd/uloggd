@@ -68,7 +68,7 @@ test(
           [
             "--import",
             "tsx",
-            "scripts/restore-follow-notifications.ts",
+            "scripts/maintenance/restore-follow-notifications.ts",
             owner.username,
             "--apply",
           ],
@@ -114,7 +114,7 @@ test(
           [
             "--import",
             "tsx",
-            "scripts/restore-follow-notifications.ts",
+            "scripts/maintenance/restore-follow-notifications.ts",
             owner.username,
             "--apply",
             "--mutual",

@@ -1,0 +1,85 @@
+/* Shared tab strip: flat surfaces, an active underline and compact counts. */
+.app-tabs {
+  display: flex;
+  gap: 0;
+  padding-block: 0;
+  border: 0;
+  border-bottom: 1px solid var(--shell-line);
+  border-radius: 0;
+  background: transparent;
+}
+.app-tabs > :is(button, a) {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--motion-quick) var(--ease-out);
+}
+.app-tabs > :is(button, a)::after {
+  content: none;
+}
+.app-tabs
+  > :is(button, a):is(
+    [aria-selected="true"],
+    [aria-current="page"],
+    [aria-current="true"]
+  ) {
+  border-bottom-color: var(--brand-blurple-bright);
+  background: transparent;
+  color: var(--screen-white);
+}
+.app-tabs
+  > :is(button, a):is(
+    [aria-selected="true"],
+    [aria-current="page"],
+    [aria-current="true"]
+  )::after {
+  content: none;
+}
+.app-tabs > :is(button, a):hover {
+  background: transparent;
+  color: var(--brand-blurple-bright);
+}
+.app-tabs > :is(button, a) > svg {
+  flex: none;
+}
+.app-tabs > :is(button, a) > .app-tab-count {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  font: 650 0.625rem var(--interface-font-family);
+  font-variant-numeric: tabular-nums;
+}
+.app-tabs
+  > :is([aria-selected="true"], [aria-current="page"], [aria-current="true"])
+  > .app-tab-count {
+  background: var(--brand-blurple);
+  color: #fff;
+}
+.auth-tabs > button {
+  flex: 1 1 0;
+  padding-inline: 8px;
+}
+.header-wallet-link:is(:hover, :focus-visible) {
+  color: var(--brand-blurple-bright);
+}
+

@@ -1,0 +1,694 @@
+/* Authentication */
+.settings-page-header p,
+.profile-details-form header p {
+  margin: 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.55;
+}
+.settings-main,
+.profile-settings-content {
+  min-width: 0;
+}
+.profile-image-actions button:has(svg.lucide-trash-2):hover {
+  color: var(--danger-text);
+}
+@keyframes modal-center-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.985);
+  }
+}
+@keyframes modal-surface-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+}
+@keyframes modal-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.cover-modal-backdrop[data-closed],
+.media-lightbox-backdrop[data-closed],
+.cookie-modal-backdrop[data-closed],
+.profile-crop-backdrop[data-closed],
+.search-modal-backdrop[data-closed] {
+  animation: veil-out var(--motion-instant) var(--ease-out);
+}
+.cover-modal[data-closed],
+.cookie-modal[data-closed],
+.profile-crop-modal[data-closed] {
+  animation: modal-center-out var(--motion-quick) var(--ease-in);
+}
+.media-lightbox[data-closed],
+.mobile-search-modal[data-closed] {
+  animation: modal-surface-out var(--motion-quick) var(--ease-in);
+}
+@keyframes modal-center-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -49%) scale(0.99);
+  }
+}
+@keyframes modal-surface-out {
+  to {
+    opacity: 0;
+    transform: translateY(5px) scale(0.995);
+  }
+}
+@keyframes modal-sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.login-shell {
+  display: grid;
+  grid-template-columns: minmax(360px, 1fr) minmax(390px, 500px);
+  min-height: 100vh;
+  background: var(--console-canvas);
+}
+.login-library {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 24px;
+  min-width: 0;
+  padding: 56px 40px 42px;
+  overflow: hidden;
+  border-right: 1px solid var(--shell-line);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--console-canvas) 6%, transparent),
+      var(--console-canvas) 88%
+    ),
+    radial-gradient(circle at 48% 70%, rgb(88 101 242 / 10%), transparent 40%);
+}
+.login-library::before {
+  position: absolute;
+  inset: 0;
+  opacity: 0.2;
+  background-image: linear-gradient(var(--shell-line) 1px, transparent 1px);
+  background-size: 100% 48px;
+  content: "";
+  mask-image: linear-gradient(transparent, black 45%, black 86%, transparent);
+}
+.login-library-copy,
+.login-highlight-list {
+  position: relative;
+  z-index: 1;
+}
+.login-library-copy {
+  max-width: 410px;
+}
+.login-library-copy h2 {
+  max-width: 370px;
+  margin: 0 0 10px;
+  font-size: clamp(1.8125rem, 3.4vw, 2.6875rem);
+  font-weight: 620;
+  letter-spacing: -0.055em;
+  line-height: 1.03;
+  text-wrap: balance;
+}
+.login-library-copy p {
+  max-width: 330px;
+  margin: 0;
+  color: var(--screen-dim);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.login-highlight-list {
+  align-self: start;
+  width: 100%;
+  border-top: 1px solid var(--shell-line);
+}
+.login-highlight-list article {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 22px 4px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.login-highlight-list article > svg {
+  color: #8f97f7;
+}
+.login-highlight-list h3 {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.login-highlight-list p {
+  max-width: 380px;
+  margin: 6px 0 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.login-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-self: center;
+  width: 100%;
+  max-width: 430px;
+  padding: 48px 42px;
+}
+.login-panel-heading h1 {
+  margin: 0 0 10px;
+  font-size: 2rem;
+  font-weight: 620;
+  letter-spacing: -0.05em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.login-panel-heading p {
+  margin: 0;
+  color: var(--screen-dim);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+.passkey-button {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid rgb(88 101 242 / 50%);
+  border-radius: 10px;
+  background: var(--brand-blurple);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    transform var(--motion-instant) var(--ease-out);
+}
+.passkey-button:hover:not(:disabled) {
+  background: var(--brand-blurple-bright);
+}
+.passkey-button:active:not(:disabled) {
+  transform: scale(0.99);
+}
+.passkey-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgb(15 12 23 / 14%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 16%);
+}
+.passkey-button strong,
+.passkey-button small {
+  display: block;
+}
+.passkey-button strong {
+  font-size: 0.8125rem;
+  font-weight: 620;
+}
+.passkey-button small {
+  margin-top: 3px;
+  /* Full white, not dimmed. At 72% this composited to #d0d4fb over the
+     blurple behind it, which is 3.18:1 and below the readable minimum; even
+     95% only reaches 4.32:1. The line explains what a passkey is, so it is
+     the last thing that should be hard to read. */
+  color: #ffffff;
+  font-size: 0.6875rem;
+  line-height: 1.35;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.auth-divider::before,
+.auth-divider::after {
+  height: 1px;
+  flex: 1;
+  background: var(--shell-line);
+  content: "";
+}
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.provider-grid button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.provider-grid [data-provider="discord"] > svg {
+  color: #5865f2;
+}
+.provider-grid [data-provider="twitch"] > svg {
+  color: #9146ff;
+}
+.auth-alternatives {
+  display: grid;
+  gap: 12px;
+}
+
+/* Auth forms extend the existing access column without changing its shell. */
+.auth-form {
+  display: grid;
+  gap: 16px;
+}
+.auth-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+.auth-form input:not([type="checkbox"]) {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  outline: 0;
+  background: var(--console-inset);
+  color: var(--screen-white);
+}
+.auth-form input:focus {
+  border-color: rgb(88 101 242 / 58%);
+}
+.auth-form input[aria-invalid="true"]:not([type="checkbox"]) {
+  border-color: rgb(210 105 105 / 58%);
+}
+.auth-field-error,
+.auth-field-hint {
+  font-size: 0.6875rem;
+  font-weight: 450;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.auth-field-error {
+  color: var(--danger-text);
+}
+.auth-field-hint {
+  color: var(--screen-muted);
+}
+.auth-checkbox-group {
+  display: grid;
+  gap: 6px;
+}
+.auth-checkbox {
+  grid-template-columns: 18px 1fr;
+  align-items: start;
+  font-weight: 450 !important;
+  line-height: 1.5;
+}
+.auth-checkbox .ui-checkbox {
+  margin: 1px 0 0;
+}
+.auth-checkbox .ui-checkbox[aria-invalid="true"] {
+  outline: 1px solid rgb(210 105 105 / 70%);
+  outline-offset: 2px;
+}
+.auth-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand-blurple);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-instant) var(--ease-out),
+    transform var(--motion-instant) var(--ease-out);
+}
+.auth-primary:hover:not(:disabled) {
+  background: var(--brand-blurple-bright);
+}
+.auth-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.auth-primary:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.auth-success {
+  padding: 10px 12px;
+  border: 1px solid rgb(115 198 154 / 24%);
+  border-radius: 7px;
+  background: rgb(115 198 154 / 8%);
+  color: var(--safe-green);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+.turnstile-wrap {
+  min-height: 65px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.auth-state {
+  gap: 20px;
+  align-content: center;
+  text-align: center;
+}
+.auth-state > svg {
+  color: var(--safe-green);
+}
+.auth-state h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  letter-spacing: -0.045em;
+}
+.auth-state p {
+  margin: 0;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+.auth-text-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  cursor: pointer;
+}
+/* The stand-in for three shelves that cannot draw anything yet. Bordered
+   rather than filled, so it reads as a prompt in the gap rather than as one
+   more panel competing with the community sections around it. */
+.home-empty-library {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  align-items: start;
+  padding: 18px;
+  border: 1px dashed var(--shell-line-strong);
+  border-radius: 12px;
+  background: var(--console-panel);
+}
+.home-empty-library > svg {
+  margin-top: 2px;
+  color: var(--screen-muted);
+}
+.home-empty-library h2 {
+  margin: 0;
+  color: var(--screen-white);
+  font-size: 0.9375rem;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+}
+.home-empty-library p {
+  margin: 6px 0 0;
+  max-width: 62ch;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.home-empty-library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  grid-column: 2;
+  margin-top: 12px;
+}
+.home-empty-library-actions > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.home-empty-library-actions > a:hover {
+  border-color: var(--shell-line-strong);
+  background: var(--console-raised);
+}
+@media (max-width: 620px) {
+  .home-empty-library {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-empty-library-actions {
+    grid-column: 1;
+  }
+}
+/* The library step of onboarding.
+   Wider than the username panel it follows, because the import inside it shows
+   a table of matched games and a narrow column would make that unreadable. It
+   keeps the same centred column and canvas so the two screens read as one
+   flow rather than as a page the sign-up handed you off to. */
+.onboarding-library {
+  display: grid;
+  gap: 22px;
+  width: min(100%, 720px);
+  margin: 0 auto;
+  padding: 40px 16px 56px;
+}
+.onboarding-library > header > span {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+}
+.onboarding-library > header > h1 {
+  margin: 6px 0 0;
+  color: var(--screen-white);
+  font-size: 1.5rem;
+  font-weight: 660;
+  letter-spacing: -0.03em;
+}
+.onboarding-library > header > p {
+  margin: 10px 0 0;
+  max-width: 60ch;
+  color: var(--screen-dim);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+/* The way out, and it is deliberately not a quiet footnote: a first-run screen
+   that looks compulsory is one people abandon the tab on. */
+.onboarding-library-exits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.onboarding-library-exits > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.onboarding-library-exits > a:hover {
+  border-color: var(--shell-line-strong);
+  background: var(--console-raised);
+}
+.onboarding-library-skip {
+  color: var(--screen-muted);
+}
+/**
+ * The pages with nothing in the second column: resetting a password, choosing
+ * a username.
+ *
+ * Compounded with the class it modifies rather than left bare. `.login-shell`
+ * takes a two-column grid inside a media query, and a rule in a media query
+ * beats a rule outside one whatever order they are written in, so between
+ * 621px and 960px these pages were laid out as two columns with only one
+ * child: the panel squeezed into the left of the screen and half of it empty.
+ */
+.login-shell.auth-single {
+  grid-template-columns: minmax(320px, 560px);
+  place-content: center;
+  justify-content: center;
+  min-height: calc(100dvh - 64px);
+  padding: 32px 16px;
+}
+.auth-single .username-panel {
+  align-self: auto;
+  margin: 0 auto;
+}
+.username-input {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  align-items: center;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+}
+.username-input > span {
+  text-align: center;
+  color: var(--screen-muted);
+}
+.username-input input {
+  border: 0 !important;
+  border-left: 1px solid var(--shell-line) !important;
+  border-radius: 0 8px 8px 0 !important;
+}
+.field-hint,
+.field-success {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 18px;
+  margin: -6px 0 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.field-success {
+  color: var(--safe-green);
+}
+.field-error {
+  color: var(--danger-text);
+  font-size: 0.6875rem;
+}
+.provider-grid button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 620;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.provider-grid button:hover:not(:disabled) {
+  border-color: rgb(255 255 255 / 17%);
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.passkey-button:disabled,
+.provider-grid button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+/* "Last used". Remembered per browser, never sent anywhere, and the only
+   thing on this page that tells four identical buttons apart for somebody who
+   signed up a year ago and does not remember which one is theirs. */
+.auth-last-used {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
+  font-size: 0.5625rem;
+  font-weight: 620;
+  font-style: normal;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  white-space: nowrap;
+}
+.provider-grid button .auth-last-used {
+  /* Pushed to the far edge so the provider names still line up. */
+  margin-left: auto;
+}
+.provider-grid button[data-last-used="true"],
+.passkey-button[data-last-used="true"] {
+  border-color: rgb(88 101 242 / 55%);
+}
+.passkey-button .auth-last-used {
+  margin-left: 7px;
+  background: rgb(255 255 255 / 20%);
+  color: #fff;
+  vertical-align: middle;
+}
+.auth-divider .auth-last-used {
+  margin-left: 7px;
+}
+@media (max-width: 420px) {
+  /* The badge would push the provider name out of a narrow button. The
+     accessible name still carries it, so nothing is lost to a reader. */
+  .provider-grid button .auth-last-used {
+    display: none;
+  }
+}
+.auth-error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgb(210 105 105 / 25%);
+  border-radius: 7px;
+  background: rgb(210 105 105 / 8%);
+  color: var(--danger-text);
+  font-size: 0.6875rem;
+  line-height: 1.45;
+}
+.auth-assurance {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 22px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+.auth-assurance svg {
+  flex: none;
+  color: var(--safe-green);
+}
+.auth-assurance strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+}
+.auth-legal {
+  margin: 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.55;
+  text-align: center;
+}
+.auth-legal a {
+  color: var(--screen-dim);
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 24%);
+  text-underline-offset: 3px;
+}
+.spin {
+  animation: auth-spin 800ms linear infinite;
+}
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+

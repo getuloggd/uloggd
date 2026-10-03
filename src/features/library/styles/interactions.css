@@ -1,0 +1,152 @@
+/* Library native-feeling controls and mutation motion. */
+.library-sort-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 194px;
+  min-height: 34px;
+  padding: 0 4px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.library-sort-trigger[data-popup-open] {
+  color: var(--screen-white);
+}
+
+.library-sort-trigger svg {
+  transition: transform var(--motion-quick) var(--ease-out);
+}
+
+.library-sort-trigger[data-popup-open] svg {
+  transform: rotate(180deg);
+}
+
+.library-sort-menu {
+  min-width: var(--anchor-width);
+  overflow: hidden;
+  padding: 5px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  box-shadow: 0 16px 38px var(--shadow-raised);
+  transform-origin: var(--transform-origin);
+}
+
+.library-sort-menu[data-open] {
+  animation: quick-menu-in var(--motion-quick) var(--ease-out);
+}
+
+.library-sort-menu[data-closed] {
+  animation: menu-out var(--motion-instant) var(--ease-in);
+}
+
+.library-sort-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 9px;
+  border-radius: 5px;
+  outline: 0;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.library-sort-option[data-highlighted] {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+
+.library-sort-option[data-checked] {
+  color: var(--tonal-brand-text);
+}
+
+.quick-menu [role="menuitem"].quick-menu-clear {
+  color: var(--screen-muted);
+}
+
+.quick-menu [role="menuitem"].quick-menu-clear:hover,
+.quick-menu [role="menuitem"].quick-menu-clear:focus {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+
+.quick-game-card[data-removing] {
+  opacity: 0;
+  transform: scale(0.96) translateY(6px);
+  pointer-events: none;
+  transition:
+    opacity var(--motion-quick) var(--ease-in),
+    transform var(--motion-quick) var(--ease-in);
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--motion-normal);
+  animation-timing-function: var(--ease-out);
+}
+
+.quick-menu {
+  max-width: calc(100vw - 24px);
+}
+
+@media (max-width: 620px) {
+  .library-sort-trigger {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .library-sort-menu {
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-game-card[data-removing] {
+    transform: none;
+    transition: opacity var(--motion-instant) linear;
+  }
+
+  ::view-transition-group(*) {
+    animation-duration: 0.01ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-page-nav button,
+  .view-switch button,
+  .library-pagination button {
+    animation: none;
+    transition-duration: 0.01ms;
+  }
+}
+
+@media (max-width: 370px) {
+  .provider-grid {
+    grid-template-columns: 1fr;
+  }
+  .login-library {
+    min-height: 150px;
+  }
+  .login-panel {
+    padding-inline: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 1600ms;
+  }
+  .desktop-search-dropdown,
+  .mobile-search-modal {
+    animation: none;
+  }
+}
+

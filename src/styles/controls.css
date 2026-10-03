@@ -1,0 +1,365 @@
+/* Shared control feedback. Hover changes the contour without moving layout. */
+:where(
+  button:not([data-motion="none"]),
+  a[class*="button"],
+  a[class*="action"],
+  a[class*="control"],
+  a[class*="edit-link"],
+  .page-links a,
+  .home-community-actions a,
+  .not-found-actions a,
+  .spawnd-panel-primary a,
+  .spawnd-player-error-actions a,
+  .journey-manage a
+) {
+  transition:
+    transform var(--motion-instant) var(--ease-out),
+    filter var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out),
+    box-shadow var(--motion-quick) var(--ease-out),
+    opacity var(--motion-quick) var(--ease-out);
+}
+/* A shared outline signals hover without moving the control. */
+:where(
+  button:not(:disabled, [data-motion="none"], [data-feedback]),
+  a[class*="button"],
+  a[class*="action"],
+  a[class*="control"],
+  a[class*="edit-link"],
+  .page-links a,
+  .home-community-actions a,
+  .not-found-actions a,
+  .spawnd-panel-primary a,
+  .spawnd-player-error-actions a,
+  .journey-manage a
+):hover {
+  border-color: var(--control-hover-border);
+}
+:where(
+  button:not(:disabled, [data-motion="none"], [data-feedback]),
+  a[class*="button"],
+  a[class*="action"],
+  a[class*="control"],
+  a[class*="edit-link"],
+  .page-links a,
+  .home-community-actions a,
+  .not-found-actions a,
+  .spawnd-panel-primary a,
+  .spawnd-player-error-actions a,
+  .journey-manage a
+):active {
+  filter: brightness(var(--hover-press, 0.94));
+  /* A press that travels the same distance whatever the button's size.
+     `scale(0.97)` pulled each edge in by 1.5% of the box, so the same
+     declaration moved a 40px icon button under a pixel and the 480px
+     screenshot button on the home page by seven: one read as a click and the
+     other as the page flinching. Measured across five routes before changing
+     it. Buttons small enough for a scale to look right keep theirs, in their
+     own rules, which outweigh this one. */
+  transform: translateY(1px);
+  transition-duration: var(--motion-instant);
+}
+
+/* Component sheets share this rule, including icon-only and branded controls. */
+:is(
+  button,
+  a[class*="button"],
+  a[class*="action"],
+  a[class*="control"],
+  a[class*="edit-link"],
+  .page-links a,
+  .home-community-actions a,
+  .not-found-actions a,
+  .spawnd-panel-primary a,
+  .spawnd-player-error-actions a,
+  .journey-manage a,
+  .profile-social-links a
+) {
+  box-shadow: none !important;
+}
+:is(
+  button:not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-feedback],
+    .app-tabs > button,
+    [role="menuitem"],
+    [role="menuitemradio"],
+    [role="menuitemcheckbox"],
+    [role="option"],
+    [role="tab"],
+    [role="radio"]
+  ),
+  a[class*="button"],
+  a[class*="action"],
+  a[class*="control"],
+  a[class*="edit-link"],
+  .page-links a,
+  .home-community-actions a,
+  .not-found-actions a,
+  .spawnd-panel-primary a,
+  .spawnd-player-error-actions a,
+  .journey-manage a,
+  .profile-social-links a
+):hover {
+  outline: 1px solid var(--control-hover-border);
+  outline-offset: -1px;
+  filter: none !important;
+}
+/* Text links use the same accent even when a route adds its own stylesheet. */
+/* Anchors are text links by default. Shaped controls and image/card overlays
+   retain their own treatment; their textual labels opt in above. */
+:where(a[href]):not(
+  :where(
+    nav a,
+    [role="tab"],
+    [role="menuitem"],
+    .platform-navigation a,
+    .app-tabs a,
+    .page-links a,
+    .profile-social-links a,
+    a[class*="button"],
+    a[class*="action"],
+    a[class*="control"],
+    a[class*="avatar"],
+    a[class*="cover"],
+    a[class*="edit-link"],
+    .list-preview-link,
+    .list-preview-owner,
+    .quick-game-link,
+    .home-highlight-shot-image,
+    .profile-social-jump,
+    .home-community-actions a,
+    .not-found-actions a,
+    .spawnd-panel-primary a,
+    .spawnd-player-error-actions a,
+    .journey-manage a,
+    .verification-apply,
+    .verification-process > a,
+    .content-like,
+    .screenshot-gallery-meta a,
+    .activity-comment-link,
+    .activity-read-more,
+    [data-feedback],
+    [data-liked],
+    [data-mine]
+  )
+) {
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 34%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+:where(a[href]):not(
+    :where(
+      nav a,
+      [role="tab"],
+      [role="menuitem"],
+      .platform-navigation a,
+      .app-tabs a,
+      .page-links a,
+      .profile-social-links a,
+      a[class*="button"],
+      a[class*="action"],
+      a[class*="control"],
+      a[class*="avatar"],
+      a[class*="cover"],
+      a[class*="edit-link"],
+      .list-preview-link,
+      .list-preview-owner,
+      .quick-game-link,
+      .home-highlight-shot-image,
+      .profile-social-jump,
+      .home-community-actions a,
+      .not-found-actions a,
+      .spawnd-panel-primary a,
+      .spawnd-player-error-actions a,
+      .journey-manage a,
+      .verification-apply,
+      .verification-process > a,
+      .content-like,
+      .screenshot-gallery-meta a,
+      .activity-comment-link,
+      .activity-read-more,
+      [data-feedback],
+      [data-liked],
+      [data-mine]
+    )
+  ):is(:hover, :focus-visible) {
+  color: var(--brand-blurple-bright);
+  text-decoration-color: currentColor;
+}
+/* Content titles already read as links through their cards and accent hover. */
+:is(
+  h1 a,
+  h2 a,
+  h3 a,
+  .home-spotlight-name,
+  .home-highlight-shot-game,
+  .screenshot-gallery-game,
+  .screenshot-game,
+  .screenshot-game-title,
+  .diary-entry-game,
+  .journal-page-game,
+  .list-preview-name,
+  .md-gc-title a,
+  .md-gc-open,
+  .search-result,
+  .library-copies-list > li > a,
+  .series-progress-list a,
+  .game-similar-title,
+  .publisher-card-link,
+  .publisher-upcoming a,
+  .year-top-game,
+  .year-finished a
+) {
+  text-decoration-line: none !important;
+}
+/* Controls and display names keep plain labels; muted handles remain text links. */
+:is(
+  button,
+  [role="button"],
+  a[class*="button"],
+  a[class*="action"],
+  a[class*="control"],
+  a[class*="edit-link"],
+  .activity-comment-link,
+  .activity-read-more,
+  .comment-identity a,
+  .list-preview-owner b,
+  .wallet-transfer-copy a,
+  .profile-connection-card > a,
+  strong > a[href*="/u/"],
+  b > a[href*="/u/"],
+  a[href*="/u/"]:has(strong, b)
+) {
+  text-decoration: none !important;
+}
+.profile-connection-card > a:is(:hover, :focus-visible),
+strong > a[href*="/u/"]:is(:hover, :focus-visible),
+b > a[href*="/u/"]:is(:hover, :focus-visible) {
+  color: var(--brand-blurple-bright) !important;
+}
+.profile-connection-copy > small,
+a[href*="/u/"]:has(strong, b) > small {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 34%, transparent);
+  text-underline-offset: 2px;
+}
+:is(
+  .text-link,
+  .game-meta-company,
+  .game-title-company-link,
+  .game-details dd a,
+  .home-spotlight-name,
+  a.year-genre-name,
+  .platform-footer .platform-data-link,
+  .cookie-banner-copy a,
+  .cookie-modal > footer a,
+  .auth-legal a,
+  .spawnd-facts dd a,
+  .markdown-body a,
+  .user-mention,
+  .profile-connections-summary a,
+  .wallet-transfer-copy a,
+  .publisher-meta a,
+  .publisher-facts dd a,
+  .settings-api-keys > header p a,
+  .suspension-countdown a,
+  .quick-game-card h3 a,
+  .comment-identity a,
+  .home-highlight-shot-game,
+  .game-detail-filter-link
+):is(:hover, :focus-visible) {
+  color: var(--brand-blurple-bright) !important;
+  text-decoration-color: currentColor;
+}
+:is(
+  button,
+  a[class*="button"],
+  a[class*="action"],
+  a[class*="control"],
+  a[class*="edit-link"],
+  .page-links a,
+  .home-community-actions a,
+  .not-found-actions a,
+  .spawnd-panel-primary a,
+  .spawnd-player-error-actions a,
+  .journey-manage a,
+  .profile-social-links a
+):focus-visible {
+  outline: 2px solid var(--control-hover-border) !important;
+  outline-offset: 2px !important;
+}
+:is(
+    button,
+    a[class*="button"],
+    a[class*="action"],
+    a[class*="control"],
+    a[class*="edit-link"],
+    .page-links a,
+    .home-community-actions a,
+    .not-found-actions a,
+    .spawnd-panel-primary a,
+    .spawnd-player-error-actions a,
+    .journey-manage a,
+    .profile-social-links a
+  )
+  svg {
+  flex-shrink: 0;
+  overflow: visible;
+}
+:where(button:disabled) {
+  filter: saturate(0.72);
+  cursor: not-allowed;
+}
+:where(button[aria-pressed="true"] > svg) {
+  animation: global-state-confirm var(--motion-normal) var(--ease-out);
+}
+:where(
+  button:not([data-motion="none"]),
+  a[class*="button"],
+  a[class*="action"],
+  a[class*="control"],
+  a[class*="edit-link"],
+  .page-links a,
+  .home-community-actions a,
+  .not-found-actions a,
+  .spawnd-panel-primary a,
+  .spawnd-player-error-actions a,
+  .journey-manage a
+):focus-visible {
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+@keyframes global-state-confirm {
+  from {
+    opacity: 0.5;
+    transform: scale(0.76) rotate(-7deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(
+    button,
+    a[class*="button"],
+    a[class*="action"],
+    a[class*="control"],
+    a[class*="edit-link"],
+    .page-links a,
+    .home-community-actions a,
+    .not-found-actions a,
+    .spawnd-panel-primary a,
+    .spawnd-player-error-actions a,
+    .journey-manage a
+  ) {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+  :where(button, a):hover,
+  :where(button, a):active {
+    transform: none;
+  }
+}
+

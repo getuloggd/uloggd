@@ -1,0 +1,815 @@
+/* Adding a member: a handle and a button, sharing the push card's shell. */
+.organization-member-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.organization-member-add > input {
+  flex: 1;
+  min-width: 11rem;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-black);
+  color: var(--screen-white);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+.organization-member-add > input:focus-visible {
+  border-color: var(--brand-blurple);
+  outline: none;
+}
+
+/* A picture the viewer has to ask for.
+   Heavier than the spoiler disclosure it shares a base with: this one is about
+   who should be seeing the image, so it reads as a panel rather than as a line
+   of small text, and states what is behind it without needing the picture. */
+.sensitive-cover {
+  margin-top: 11px;
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--console-panel);
+  overflow: hidden;
+}
+.sensitive-cover > summary {
+  justify-content: center;
+  width: 100%;
+  min-height: 96px;
+  padding: 18px;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.sensitive-cover > summary:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+/* Open, it is just a frame around the picture: the border would otherwise sit
+   inside the image's own rounded corners and read as a double edge. */
+.sensitive-cover[open] {
+  border-color: transparent;
+  background: transparent;
+}
+.sensitive-cover[open] > summary {
+  min-height: 0;
+  padding: 0 0 8px;
+  justify-content: flex-start;
+}
+
+/* "Everything is already in this list" reads as a state, not as an error, so
+   it gets the icon and the centred treatment rather than the error colour. */
+.list-add-game-empty {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 26px 18px;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.list-add-game-empty > svg {
+  flex: none;
+}
+
+/* Result of the adult-content check under an image picker. Colour-coded by
+   outcome, since "checked and fine" and "flagged" are read at a glance and the
+   words are what carry the detail. */
+.image-screening {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 8px 0 0;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+.image-screening > svg {
+  flex: none;
+}
+.image-screening[data-status="clear"] {
+  color: var(--safe-green);
+}
+.image-screening[data-status="flagged"] {
+  color: var(--danger-text);
+}
+
+/* The screening dialog. Opens on the frame a picture is chosen, before the
+   model starts, so the interface never just appears to hang. */
+/* Width deliberately not restated. Below 620px the base turns dialogs into
+   bottom sheets with `left: 0`, and a narrower width declared here outranks
+   that media query by source order: the sheet kept its `left: 0` and became a
+   400px box against the left edge. The same mistake as the level dialog. */
+.screening-dialog {
+  gap: 12px;
+}
+.screening-dialog-mark {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 2px;
+  border-radius: 50%;
+  background: var(--console-inset);
+  color: var(--screen-dim);
+}
+.screening-dialog-mark[data-status="clear"] {
+  color: var(--safe-green);
+}
+.screening-dialog-mark[data-status="flagged"] {
+  color: var(--danger-text);
+}
+.screening-dialog-close {
+  min-height: 38px;
+  margin-top: 6px;
+  padding: 0 18px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-white);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.screening-dialog-close:hover {
+  border-color: var(--brand-blurple);
+  background: var(--console-hover);
+}
+
+/* The open session, in the corner of the eye.
+
+   A playlog is only worth keeping if writing in it costs nothing, so the bar
+   is one line until it is asked for: game, clock, the last thing noted, and
+   the two buttons that matter. It lives in the shell, so it does not restart
+   when somebody walks to another page. On a phone it is a strip along the
+   bottom that leaves the create button clear, because the create button is
+   still where everything else on the site begins. */
+.play-bar {
+  position: fixed;
+  z-index: 30;
+  /* Above the cookie notice while there is one: it measures how much of the
+     bottom edge it covers, and that already includes the system inset. */
+  bottom: calc(18px + var(--bottom-notice, env(safe-area-inset-bottom)));
+  left: calc(var(--sidebar-width) + 18px);
+  width: min(430px, calc(100vw - var(--sidebar-width) - 36px));
+  border: 1px solid var(--state-completed-border);
+  border-radius: 12px;
+  background: var(--overlay-panel-sticky);
+  backdrop-filter: blur(8px);
+  animation: play-bar-in var(--motion-normal) var(--ease-out);
+}
+@keyframes play-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.play-bar-head {
+  display: grid;
+  grid-template-columns: 8px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+}
+.play-bar:not([data-open]) .play-bar-head {
+  padding-block: 7px;
+}
+/* Recording, said without a word. */
+.play-bar-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state-completed-text);
+  outline: 3px solid var(--state-completed-soft-bg);
+  outline-offset: -1px;
+  animation: play-bar-beat 2.4s var(--ease-out) infinite;
+}
+@keyframes play-bar-beat {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-bar,
+  .play-bar-pulse {
+    animation: none;
+  }
+}
+.play-bar-cover {
+  display: block;
+  overflow: hidden;
+  width: 28px;
+  height: 38px;
+  border: 1px solid var(--surface-border);
+  border-radius: 5px;
+  background: var(--console-inset);
+}
+.play-bar-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.play-bar-identity {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.play-bar-identity strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.play-bar-identity > span {
+  overflow: hidden;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.play-bar-identity:hover strong {
+  color: var(--state-completed-text);
+}
+.play-bar-last {
+  color: var(--screen-dim);
+}
+.play-bar-stop,
+.play-bar-add button[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 550;
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.play-bar-stop:hover,
+.play-bar-add button[type="submit"]:hover:not(:disabled) {
+  border-color: var(--state-completed-border);
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.play-bar-add button[type="submit"]:disabled {
+  opacity: 0.5;
+}
+.play-bar-body {
+  display: grid;
+  gap: 8px;
+  padding: 10px 10px;
+  border-top: 1px solid var(--shell-line);
+}
+.play-bar-add {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 7px;
+}
+.play-bar-kinds {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+}
+.play-bar-kinds button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-height: 32px;
+  border: 0;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.play-bar-kinds button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.play-bar-kinds button[data-on] {
+  background: var(--state-completed-soft-bg);
+  color: var(--state-completed-text);
+}
+.play-bar-add input {
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-white);
+  font-size: 0.75rem;
+}
+.play-bar-add input::placeholder {
+  color: var(--screen-muted);
+}
+.play-bar-add input:focus-visible {
+  border-color: var(--brand-blurple);
+  outline: 0;
+}
+.play-bar-events {
+  display: grid;
+  gap: 4px;
+  max-height: 124px;
+  overflow-y: auto;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.play-bar-events li {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 0.6875rem;
+  line-height: 1.45;
+}
+.play-bar-events li > span:last-child {
+  overflow: hidden;
+  color: var(--screen-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.play-bar-events li[data-kind="PROGRESS"] > span:last-child {
+  color: var(--state-playing-text);
+}
+.play-bar-event-at {
+  color: var(--screen-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.play-bar-error,
+.play-start-error {
+  color: var(--danger-text);
+  font-size: 0.6875rem;
+}
+.play-start-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+/* The one action on a game page that is not a form. */
+.game-log-actions .play-start {
+  border-color: var(--state-completed-border);
+  background: var(--state-completed-soft-bg);
+  color: var(--state-completed-text);
+}
+.game-log-actions .play-start:hover:not(:disabled) {
+  border-color: var(--state-completed-text);
+  background: var(--state-completed-bg);
+  color: var(--screen-white);
+}
+.play-close-dialog {
+  width: min(460px, calc(100vw - 32px));
+}
+/* Prefixed: `.social-editor-form label` is a grid, and a checkbox row that
+   inherits it puts a full-width box above the words. */
+.social-editor-form .play-close-finished {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.play-close-finished span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+}
+/* These three action rows are the dialog's own sticky footer, which the
+   shared rule already pins to the bottom edge with its safe-area padding.
+   Only the arrangement inside it belongs here. */
+.social-editor-form .play-close-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.play-close-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 9px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  font-weight: 550;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.play-close-actions button:hover:not(:disabled) {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.play-close-discard {
+  margin-right: auto;
+}
+.play-close-discard:hover:not(:disabled) {
+  border-color: var(--danger-text);
+  color: var(--danger-text);
+}
+.play-close-confirm {
+  border-color: var(--state-completed-border);
+  background: var(--state-completed-soft-bg);
+  color: var(--state-completed-text);
+}
+.play-close-confirm:hover:not(:disabled) {
+  border-color: var(--state-completed-text);
+  background: var(--state-completed-bg);
+  color: var(--screen-white);
+}
+@media (max-width: 900px) {
+  /* The create button owns the bottom right corner, so the strip stops short
+     of it and stays one line tall until it is opened. */
+  .play-bar {
+    right: 86px;
+    left: 12px;
+    width: auto;
+  }
+  .play-bar[data-open] {
+    right: 12px;
+  }
+  .play-bar-stop {
+    width: 34px;
+    min-height: 34px;
+    justify-content: center;
+    padding: 0;
+  }
+  .play-bar-stop span {
+    display: none;
+  }
+  .play-bar-add {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .play-bar-add button[type="submit"] {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+}
+
+/* The playlog of a finished session.
+
+   A rail rather than a list of cards: these are moments in one sitting, and
+   what matters about each is where in the sitting it happened. The line makes
+   that visible without a label on every row. */
+.play-timeline {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 720px);
+  /* Clear of the chips above it: the session's facts and what happened in it
+     are two things, and they were touching. */
+  margin-top: 20px;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--console-panel);
+}
+.play-timeline > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.play-timeline h2 {
+  color: var(--screen-white);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.play-timeline > header span {
+  min-width: 22px;
+  padding: 2px 7px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.play-timeline ol {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.play-timeline li {
+  display: grid;
+  grid-template-columns: 22px 52px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 9px 0;
+}
+/* The rail: drawn on the mark column so it stops at the last row. */
+.play-timeline li:not(:last-child) .play-timeline-mark::after {
+  position: absolute;
+  top: 22px;
+  bottom: -16px;
+  left: 50%;
+  width: 1px;
+  background: var(--shell-line-strong);
+  content: "";
+}
+.play-timeline-mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--console-raised);
+  color: var(--screen-muted);
+}
+.play-timeline li[data-kind="PROGRESS"] .play-timeline-mark {
+  border-color: var(--state-playing-border);
+  background: var(--state-playing-soft-bg);
+  color: var(--state-playing-text);
+}
+.play-timeline li[data-kind="SHOT"] .play-timeline-mark {
+  border-color: var(--state-backlog-border);
+  background: var(--state-backlog-soft-bg);
+  color: var(--state-backlog-text);
+}
+.play-timeline li[data-kind="STOP"] .play-timeline-mark {
+  border-color: var(--state-completed-border);
+  background: var(--state-completed-soft-bg);
+  color: var(--state-completed-text);
+}
+.play-timeline-at {
+  padding-top: 3px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+.play-timeline-said {
+  min-width: 0;
+  padding-top: 2px;
+}
+.play-timeline-said p {
+  color: var(--screen-dim);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.play-timeline-said strong {
+  color: var(--state-playing-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.play-timeline-said a {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.play-timeline-said a:hover {
+  border-color: var(--shell-line-strong);
+  color: var(--screen-white);
+}
+.play-timeline-said a img {
+  display: block;
+  width: 104px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.play-timeline-gone {
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  font-style: italic;
+}
+@media (max-width: 620px) {
+  .play-timeline {
+    padding: 12px;
+  }
+  .play-timeline li {
+    grid-template-columns: 22px 42px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .play-timeline-said a img {
+    width: 84px;
+    height: 48px;
+  }
+}
+
+/* What kind of run this was: a line of small facts under the byline.
+
+   Chips rather than a definition list, because most runs carry one or two of
+   these and a table of mostly empty rows reads as a form somebody failed to
+   fill in. */
+.journey-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.journey-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 550;
+}
+.journey-fact svg {
+  color: var(--screen-muted);
+}
+.journey-fact-review,
+.journey-fact-edit {
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.journey-fact-review:hover,
+.journey-fact-edit:hover {
+  border-color: var(--brand-blurple);
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.journey-fact-review {
+  border-color: var(--state-wishlist-border);
+  color: var(--state-wishlist-text);
+}
+.journey-fact-review svg {
+  color: var(--state-wishlist-text);
+}
+.journey-fact-edit {
+  border-style: dashed;
+  background: none;
+  color: var(--screen-muted);
+}
+.journey-details-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+.journey-details-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.social-editor-form .journey-details-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.journey-details-check span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+}
+@media (max-width: 520px) {
+  .journey-details-dates {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* How far through a series somebody is.
+
+   A row of covers rather than a table: a series is looked at, and the two
+   things worth reading off it are what is in it and which ones are marked. */
+.series-progress {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--surface-border);
+  border-radius: 14px;
+  background: var(--console-panel);
+}
+.series-progress > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.series-progress > header span {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+}
+.series-progress h2 {
+  color: var(--screen-white);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.series-progress > header p {
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+.series-progress > header p {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  text-align: right;
+}
+.series-progress > header p b {
+  color: var(--screen-white);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.series-progress > header p span {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+/* Setting an entry of a series aside.
+   
+   It stays in the row, faded and struck, because the gap is part of the
+   series: a game nobody can play any more is a fact about the series, not
+   something to hide. What changes is the count, which stops holding it
+   against anybody. */
+.series-ignore {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--image-control-strong);
+  color: var(--image-secondary);
+  opacity: 0;
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.series-ignore:hover,
+.series-ignore:focus-visible,
+li[data-ignored] .series-ignore {
+  opacity: 1;
+  color: #fff;
+}
+li:hover > .series-ignore {
+  opacity: 0.85;
+}
+/* While the queue catches up: a hint, not a barrier. The control stays
+   pressable, because being unable to undo a press until the network answers
+   is the thing this was rebuilt to stop doing. */
+.series-ignore[data-pending] {
+  opacity: 0.75;
+}
+/* When a write failed, the strip says so once, quietly, where the press was. */
+.series-progress-failed,
+.library-series-failed {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 0.75rem;
+}
+/* No hover to reveal it with: on a touch screen the control has to be there
+   already, or the feature does not exist on a phone. */
+@media (hover: none) {
+  .series-ignore {
+    opacity: 0.9;
+  }
+}
+.series-ignore[data-on] {
+  border-color: var(--brand-blurple);
+  background: var(--brand-blurple);
+}

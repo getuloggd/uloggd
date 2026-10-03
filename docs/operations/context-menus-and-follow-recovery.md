@@ -33,7 +33,7 @@ fields no longer override that policy with native manual resizing.
 
 ## Follow recovery from notifications
 
-The operator script `scripts/restore-follow-notifications.ts` previews surviving
+The operator script `scripts/maintenance/restore-follow-notifications.ts` previews surviving
 `follow` notifications for a username. `--apply` restores missing edges only.
 An explicitly approved fallback list can be supplied with `--mutual PEER ...`
 after `--apply`; preview uses the same arguments without `--apply`. Each name

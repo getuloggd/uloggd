@@ -1,0 +1,620 @@
+/* Account age assurance,
+protected catalog states,
+and route recovery. */
+.auth-single .birth-date-panel {
+  align-self: auto;
+  margin: 0 auto;
+}
+.onboarding-progress {
+  display: grid;
+  grid-template-columns: 24px 44px 24px;
+  align-items: center;
+  width: max-content;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+.onboarding-progress span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--console-inset);
+}
+.onboarding-progress span:first-child,
+.onboarding-progress span[data-current] {
+  border-color: rgb(88 101 242 / 52%);
+  background: var(--brand-blurple-wash);
+  color: var(--screen-white);
+}
+.onboarding-progress i {
+  height: 1px;
+  background: rgb(88 101 242 / 38%);
+}
+.onboarding-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 16px;
+  border: 1px solid rgb(115 198 154 / 24%);
+  border-radius: 10px;
+  background: rgb(115 198 154 / 8%);
+  color: var(--safe-green);
+}
+.birth-date-input {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+}
+.birth-date-input > svg {
+  justify-self: center;
+}
+.birth-date-input input {
+  border: 0 !important;
+  border-left: 1px solid var(--shell-line) !important;
+  border-radius: 0 !important;
+  color-scheme: inherit;
+}
+.birth-date-input:focus-within {
+  border-color: rgb(88 101 242 / 58%);
+}
+.birth-date-confirmation {
+  grid-template-columns: 20px minmax(0, 1fr) !important;
+  align-items: start;
+  gap: 10px !important;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.birth-date-confirmation .ui-checkbox {
+  margin: 1px 0 0;
+}
+.birth-date-privacy {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+}
+.birth-date-privacy svg {
+  margin-top: 2px;
+  color: var(--safe-green);
+}
+.birth-date-privacy p {
+  margin: 0;
+  font-size: 0.6875rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.age-gate-catalog {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: min(100%, 620px);
+  margin: 0 auto 20px;
+}
+.age-gate-catalog h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.5vw, 2rem);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.age-gate-catalog p {
+  margin: 6px 0 0;
+  color: var(--screen-dim);
+  font-size: 0.8125rem;
+}
+.age-gate-cover {
+  flex-shrink: 0;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  object-fit: cover;
+}
+@media (max-width: 620px) {
+  .age-gate-catalog {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+.age-gate-page,
+.not-found-page {
+  display: grid;
+  place-items: center;
+  min-height: calc(100dvh - 64px);
+  padding: 48px 20px;
+}
+.age-gate-card,
+.not-found-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 620px);
+  padding: 40px;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  background: var(--console-panel);
+  text-align: center;
+}
+.age-gate-mark {
+  display: grid;
+  place-items: center;
+  min-width: 112px;
+  min-height: 112px;
+  margin-bottom: 24px;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--console-inset);
+  color: var(--safe-green);
+}
+.age-gate-mark img {
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+}
+.not-found-code {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+}
+.age-gate-card h2,
+.not-found-card h1 {
+  max-width: 520px;
+  margin: 0;
+  font-size: clamp(1.625rem, 4vw, 2.25rem);
+  font-weight: 650;
+  letter-spacing: -0.05em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+/* The 404 card still carries its code above the heading; the age gate no
+   longer carries anything, so only one of the two needs the gap. */
+.not-found-card h1 {
+  margin-top: 12px;
+}
+.age-gate-card > p,
+.not-found-card > p {
+  max-width: 460px;
+  margin: 14px 0 0;
+  color: var(--screen-dim);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.age-gate-actions,
+.not-found-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 28px;
+}
+.anonymous-age-form {
+  display: grid;
+  width: min(100%, 420px);
+  gap: 10px;
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  background: var(--console-inset);
+  text-align: left;
+}
+.anonymous-age-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 550;
+}
+.anonymous-age-form label > span {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-black);
+  color: var(--screen-muted);
+}
+.anonymous-age-form label svg {
+  justify-self: center;
+}
+.anonymous-age-form input {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 10px;
+  border: 0;
+  border-left: 1px solid var(--shell-line);
+  outline: 0;
+  background: transparent;
+  color: var(--screen-white);
+  color-scheme: inherit;
+}
+.anonymous-age-form label > span:focus-within {
+  border-color: rgb(88 101 242 / 58%);
+}
+.anonymous-age-form button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  border: 1px solid rgb(88 101 242 / 42%);
+  border-radius: 8px;
+  background: var(--brand-blurple-wash);
+  color: var(--screen-white);
+  font-size: 0.6875rem;
+  font-weight: 620;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    transform var(--motion-instant) var(--ease-out);
+}
+.anonymous-age-form button:hover:not(:disabled) {
+  background: rgb(88 101 242 / 23%);
+}
+.anonymous-age-form button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.anonymous-age-form button:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+.anonymous-age-form > p {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 0.6875rem;
+  line-height: 1.45;
+}
+.anonymous-age-form > small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.age-gate-actions a,
+.not-found-actions a,
+.not-found-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font: 620 0.6875rem var(--interface-font-family);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out),
+    transform var(--motion-instant) var(--ease-out);
+}
+.age-gate-actions a:first-child,
+.not-found-actions a {
+  border-color: rgb(88 101 242 / 48%);
+  background: var(--brand-blurple);
+  color: white;
+}
+.age-gate-actions-guest a:first-child {
+  border-color: var(--shell-line-strong);
+  background: var(--console-raised);
+  color: var(--screen-dim);
+}
+.age-gate-actions a:hover,
+.not-found-actions a:hover,
+.not-found-actions button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.age-gate-actions a:first-child:hover,
+.not-found-actions a:hover {
+  background: var(--brand-blurple-bright);
+  color: #fff;
+}
+.age-gate-actions-guest a:first-child:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.age-gate-actions a:active,
+.not-found-actions a:active,
+.not-found-actions button:active {
+  transform: scale(0.97);
+}
+.age-gate-actions a:focus-visible,
+.not-found-actions a:focus-visible,
+.not-found-actions button:focus-visible,
+.birth-date-confirmation .ui-checkbox:focus-visible {
+  outline: 2px solid rgb(121 131 245 / 82%);
+  outline-offset: 3px;
+}
+.age-gate-card small,
+.not-found-card small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 24px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+.not-found-orbit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 124px;
+  height: 124px;
+  margin-bottom: 24px;
+  border: 1px solid var(--surface-border);
+  border-radius: 50%;
+}
+.not-found-orbit::before {
+  position: absolute;
+  inset: 19px;
+  border: 1px dashed var(--shell-line-strong);
+  border-radius: 50%;
+  content: "";
+}
+.not-found-orbit span {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+}
+.not-found-orbit i {
+  position: absolute;
+  top: 9px;
+  right: 25px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--brand-blurple);
+  outline: 5px solid var(--brand-blurple-wash);
+  outline-offset: -1px;
+}
+
+@media (max-width: 620px) {
+  .age-gate-page,
+  .not-found-page {
+    min-height: calc(100dvh - 60px);
+    padding: 20px 14px;
+  }
+  .age-gate-card,
+  .not-found-card {
+    padding: 28px 20px;
+  }
+  .age-gate-actions,
+  .not-found-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+  .age-gate-actions a,
+  .not-found-actions a,
+  .not-found-actions button {
+    width: 100%;
+  }
+  .featured-game {
+    min-height: 390px;
+    margin: 0;
+    padding: 28px 18px;
+    border-radius: 0;
+  }
+  .featured-backdrop {
+    object-position: 58% center;
+  }
+  .featured-copy {
+    width: 100%;
+  }
+  .featured-copy h2 {
+    max-width: 88%;
+    font-size: 2.125rem;
+  }
+  .featured-copy p {
+    display: -webkit-box;
+    max-width: 92%;
+    font-size: 0.6875rem;
+    -webkit-line-clamp: 2;
+  }
+  .featured-meta span:last-child {
+    display: flex;
+  }
+  .featured-actions {
+    margin-top: 18px;
+  }
+  .featured-actions a {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+  .genre-section {
+    padding: 34px 18px 40px;
+  }
+  .genre-section-heading {
+    margin-bottom: 28px;
+  }
+  .genre-section-heading h2 {
+    font-size: 1.3125rem;
+    line-height: 1.15;
+  }
+  .genre-collections {
+    gap: 34px;
+  }
+  .home-popular-carousel,
+  .discovery-games {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin-right: 0;
+    padding-right: 0;
+    overflow: hidden;
+  }
+  .home-popular-carousel {
+    padding-top: 44px;
+  }
+  .home-popular-carousel .shelf-carousel-controls {
+    top: 0;
+    bottom: auto;
+  }
+  .home-popular-carousel .shelf-carousel-track,
+  .discovery-games .shelf-carousel-track {
+    padding-right: 0;
+  }
+  .genre-collection .shelf-carousel-track {
+    grid-auto-columns: clamp(112px, 28vw, 132px);
+    gap: 12px;
+    padding-right: 0;
+  }
+  .shelf-carousel-controls {
+    display: none;
+  }
+  .shelf-carousel[data-autoplay] .shelf-carousel-controls {
+    display: flex;
+  }
+  .shelf-carousel[data-autoplay]
+    .shelf-carousel-controls
+    button:not(.shelf-carousel-autoplay-control) {
+    display: none;
+  }
+  .discovery-games {
+    padding-top: 44px;
+  }
+}
+
+@media (max-width: 960px) {
+  .home-loading-rail {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .platform-content > .home-community-shell {
+    margin-top: 0;
+  }
+  .home-community-intro {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 20px;
+    min-height: 0;
+    padding: 88px 18px 22px;
+  }
+  .home-community-intro h1 {
+    font-size: 1.8125rem;
+  }
+  .home-community-intro p {
+    font-size: 0.6875rem;
+  }
+  .home-community-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-basis: auto;
+  }
+  .home-community-actions a {
+    min-width: 0;
+    white-space: normal;
+  }
+  .home-community-actions a:first-child:last-child {
+    grid-column: 1 / -1;
+  }
+  .home-playing-section,
+  .home-reviews-section,
+  .home-activity-section {
+    padding: 26px 18px 30px;
+  }
+  .home-section-heading {
+    align-items: end;
+    margin-bottom: 16px;
+  }
+  .home-section-heading h2 {
+    font-size: 1.0625rem;
+  }
+  .home-activity-section .activity-entry {
+    grid-template-columns: 58px minmax(0, 1fr);
+    padding: 12px;
+  }
+  .home-activity-section .activity-cover {
+    width: 58px;
+  }
+  .home-catalog-shelf {
+    padding-inline: 18px;
+  }
+  .home-loading-feature {
+    align-items: stretch;
+    flex-direction: column;
+    min-height: 230px;
+    padding: 88px 18px 22px;
+  }
+
+  .home-loading-feature > span {
+    width: 100%;
+    height: 40px;
+  }
+
+  .home-loading-section {
+    padding: 26px 18px 30px;
+  }
+
+  .home-loading-covers {
+    grid-auto-columns: 132px;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    overflow: hidden;
+  }
+
+  .home-loading-reviews {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-loading-discovery-lane {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-stage .game-page-content {
+    width: 100%;
+  }
+
+  .game-stage-description,
+  .game-stage .game-action-panel,
+  .game-stage .game-log-actions {
+    grid-column: auto;
+  }
+
+  .game-route-skeleton-stage .game-route-skeleton-cover {
+    width: 124px;
+  }
+
+  .game-route-skeleton-stage .game-route-skeleton-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-wide-content .game-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-wide-content .game-details > div:nth-child(2) {
+    border-top: 0;
+  }
+}
+

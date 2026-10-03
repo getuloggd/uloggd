@@ -1,0 +1,997 @@
+/* Social journal,
+reviews,
+profiles,
+and lists */
+.social-skeleton {
+  min-height: 70vh;
+}
+/**
+ * The shape of the fallback every route shares.
+ *
+ * Deliberately vague: a heading is coming and some content under it. The root
+ * skeleton used to draw the home page's feed, so every other route flashed a
+ * shape that was never coming. A route whose own shape is worth promising
+ * declares its own skeleton.
+ */
+/**
+ * A section showing its previous answer while the next one loads.
+ *
+ * Dimmed rather than replaced by a skeleton: the reader asked for a different
+ * view of something already on screen, and the old view is a better placeholder
+ * for it than a grey box, which is what made every tab click flicker.
+ */
+/* Asking again for a comment thread whose first read failed. In the global
+   sheet because the thread is drawn on reviews, lists and journeys as well as
+   profiles, and only some of those load the profile sheet. */
+.profile-comments-retry {
+  justify-self: start;
+  min-height: 34px;
+  margin: 12px 0;
+  padding: 0 14px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--console-panel);
+  color: var(--screen-white);
+  font: inherit;
+  cursor: pointer;
+}
+.profile-comments-retry:hover {
+  background: var(--console-hover);
+}
+
+/* A section whose read failed. Shaped like the empty states it replaces, so
+   it sits where they would, and says what actually happened instead. */
+.load-error {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 48px 24px;
+  border: 1px solid var(--surface-border);
+  border-radius: 11px;
+  color: var(--screen-muted);
+  text-align: center;
+}
+.load-error p {
+  margin: 0;
+  color: var(--screen-white);
+}
+.load-error button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--console-panel);
+  color: var(--screen-white);
+  font: inherit;
+  cursor: pointer;
+}
+.load-error button:hover {
+  background: var(--console-hover);
+}
+
+/* Named `data-stale`, not `data-pending`: the catalogue search already uses
+   that one on its whole page, with its own treatment scoped to the results. */
+[data-stale] {
+  opacity: 0.55;
+  transition: opacity 160ms ease;
+}
+.pending-region {
+  display: grid;
+  gap: inherit;
+}
+
+.page-loading {
+  display: grid;
+  gap: 26px;
+  padding: 34px 32px;
+}
+.page-loading-head {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+}
+.page-loading-head > span:first-child {
+  width: 42%;
+  height: 26px;
+  border-radius: 6px;
+}
+.page-loading-head > span:last-child {
+  width: 72%;
+  height: 12px;
+  border-radius: 4px;
+}
+.page-loading-body {
+  display: grid;
+  gap: 12px;
+}
+.page-loading-body > span {
+  height: 92px;
+  border-radius: 12px;
+}
+@media (max-width: 760px) {
+  .page-loading {
+    padding: 22px 16px;
+  }
+}
+
+.skeleton-block {
+  display: block;
+  border-radius: 7px;
+  background: var(--skeleton-fill);
+  animation: skeleton-pulse 1.4s ease-in-out infinite alternate;
+}
+.skeleton-title {
+  width: min(280px, 65%);
+  height: 32px;
+  margin-top: 32px;
+}
+.skeleton-subtitle {
+  width: min(460px, 85%);
+  height: 13px;
+  margin-top: 12px;
+}
+.skeleton-banner {
+  width: 100%;
+  height: clamp(144px, 15vw, 200px);
+  margin: 0;
+  border-radius: 12px;
+}
+.profile-page.social-skeleton .skeleton-banner {
+  width: calc(100% + var(--profile-page-gutter) * 2);
+  height: clamp(320px, 34vw, 430px);
+  margin-inline: calc(var(--profile-page-gutter) * -1);
+  border-radius: 12px;
+}
+.skeleton-profile-header {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  margin-top: -128px;
+  padding-inline: 28px;
+}
+.skeleton-profile-avatar {
+  width: 112px;
+  height: 112px;
+  margin-top: 56px;
+  border-radius: 50%;
+}
+.skeleton-profile-header > div {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 68px;
+}
+.skeleton-profile-header .skeleton-title,
+.skeleton-profile-header .skeleton-subtitle {
+  margin-top: 0;
+}
+/* Matches .page-back-link so the placeholder does not change shape when the
+   real pill arrives. */
+.skeleton-back {
+  width: 132px;
+  height: 34px;
+  margin-bottom: 16px;
+  border-radius: 999px;
+}
+.account-slot-skeleton {
+  cursor: default;
+}
+.account-slot-skeleton > span {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.account-slot-skeleton > div {
+  display: grid;
+  gap: 7px;
+}
+.account-slot-skeleton > div > span:first-child {
+  width: 70%;
+  height: 12px;
+}
+.account-slot-skeleton > div > span:last-child {
+  width: 45%;
+  height: 10px;
+}
+html[data-sidebar-collapsed] .account-slot-skeleton > div {
+  display: none;
+}
+.skeleton-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+  margin-top: 46px;
+}
+.skeleton-cover-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 14px;
+  margin-top: 46px;
+}
+.skeleton-cover-grid > span {
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+}
+.shelf-cover-skeleton {
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+}
+.skeleton-review-card {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 18px;
+  max-width: 780px;
+  margin-top: 32px;
+  padding: 22px;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+}
+.skeleton-review-card > span {
+  width: 96px;
+  aspect-ratio: 3 / 4;
+}
+.skeleton-review-card > div {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.skeleton-review-card > div span:nth-child(1) {
+  width: 30%;
+  height: 12px;
+}
+.skeleton-review-card > div span:nth-child(2) {
+  width: 55%;
+  height: 20px;
+}
+.skeleton-review-card > div span:nth-child(3) {
+  width: 92%;
+  height: 12px;
+}
+.skeleton-review-card > div span:nth-child(4) {
+  width: 78%;
+  height: 12px;
+}
+.skeleton-review-detail > header {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 18px;
+}
+.skeleton-review-detail > header > span {
+  width: 96px;
+  aspect-ratio: 3 / 4;
+  border-radius: 8px;
+}
+.skeleton-review-detail > header > div {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.skeleton-review-detail > header > div > span {
+  width: min(520px, 74%);
+  height: 30px;
+}
+.skeleton-review-byline,
+.skeleton-review-verdict,
+.skeleton-review-detail > footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.skeleton-review-byline span:first-child {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+.skeleton-review-byline span:nth-child(2) {
+  width: 116px;
+  height: 11px;
+}
+.skeleton-review-byline span:last-child {
+  width: 72px;
+  height: 10px;
+}
+.skeleton-review-verdict span {
+  width: 86px;
+  height: 28px;
+  border-radius: 7px;
+}
+.skeleton-review-verdict span:nth-child(2) {
+  width: 104px;
+}
+.skeleton-review-copy {
+  display: grid;
+  gap: 9px;
+  margin-top: 24px;
+}
+.skeleton-review-copy span {
+  width: 100%;
+  height: 11px;
+}
+.skeleton-review-copy span:nth-child(2) {
+  width: 93%;
+}
+.skeleton-review-copy span:nth-child(3) {
+  width: 97%;
+}
+.skeleton-review-copy span:nth-child(4) {
+  width: 88%;
+}
+.skeleton-review-copy span:last-child {
+  width: 61%;
+}
+/* Holds the shape of a journal entry's ordered gallery while it loads. */
+.skeleton-entry-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  margin-top: 20px;
+}
+.skeleton-entry-gallery span {
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+}
+.skeleton-review-aspects {
+  display: grid;
+  gap: 12px;
+  margin-top: 26px;
+}
+.skeleton-review-aspects > span {
+  width: 150px;
+  height: 16px;
+}
+.skeleton-review-aspects > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.skeleton-review-aspects > div span {
+  height: 82px;
+  border-radius: 9px;
+}
+.skeleton-review-detail > footer {
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--shell-line);
+}
+.skeleton-review-detail > footer span {
+  width: 92px;
+  height: 32px;
+}
+.skeleton-journal-detail > header {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 20px;
+  padding: 24px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.skeleton-journal-detail > header > span {
+  aspect-ratio: 3 / 4;
+  height: auto;
+  border-radius: 9px;
+}
+.skeleton-journal-detail > header > div {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.skeleton-journal-detail > header > div > span:first-child {
+  width: 72px;
+  height: 10px;
+}
+.skeleton-journal-detail > header > div > span:nth-child(2) {
+  width: min(360px, 82%);
+  height: 34px;
+}
+.skeleton-journal-detail > header > div > span:last-child {
+  width: 180px;
+  height: 24px;
+}
+.skeleton-journal-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--shell-line);
+}
+.skeleton-journal-stats > span {
+  height: 62px;
+  border-radius: 0;
+}
+.skeleton-journal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.skeleton-journal-layout > section {
+  padding: 24px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.skeleton-journal-layout > section > span {
+  width: 170px;
+  height: 20px;
+}
+.skeleton-journal-layout > section > div {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding-left: 18px;
+}
+.skeleton-journal-layout > section article {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+}
+.skeleton-journal-layout > section article > span {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.skeleton-journal-layout > section article > div {
+  display: grid;
+  gap: 9px;
+  min-height: 106px;
+  padding: 14px;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+}
+.skeleton-journal-layout > section article > div > span:first-child {
+  width: 42%;
+  height: 12px;
+}
+.skeleton-journal-layout > section article > div > span:nth-child(2) {
+  width: 88%;
+  height: 10px;
+}
+.skeleton-journal-layout > section article > div > span:last-child {
+  width: 64%;
+  height: 10px;
+}
+.skeleton-journal-layout > aside {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 24px 18px;
+  background: var(--console-inset);
+}
+.skeleton-journal-layout > aside > span:first-child {
+  width: 116px;
+  height: 16px;
+  margin-bottom: 5px;
+}
+.skeleton-journal-layout > aside > span:not(:first-child) {
+  width: 100%;
+  height: 44px;
+  border-radius: 8px;
+}
+.skeleton-review-comments {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--shell-line);
+}
+.skeleton-review-comments span:first-child {
+  width: 136px;
+  height: 18px;
+}
+.skeleton-review-comments span:last-child {
+  width: 100%;
+  height: 88px;
+  border-radius: 10px;
+}
+@media (max-width: 620px) {
+  .skeleton-review-detail > header {
+    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .skeleton-review-detail > header > span {
+    width: 68px;
+  }
+  .skeleton-review-detail > header > div > span {
+    width: 92%;
+    height: 22px;
+  }
+  .skeleton-journal-detail > header {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 14px;
+    padding: 18px 14px;
+  }
+  .skeleton-journal-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .skeleton-journal-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .skeleton-journal-layout > section {
+    padding: 20px 14px;
+    border-right: 0;
+  }
+  .skeleton-journal-layout > section > div {
+    padding-left: 0;
+  }
+  .skeleton-journal-layout > aside {
+    padding: 18px 14px;
+  }
+  .skeleton-review-verdict span:last-child {
+    display: none;
+  }
+  .skeleton-review-aspects > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.skeleton-stream {
+  display: grid;
+  gap: 0;
+  max-width: 780px;
+  margin-top: 46px;
+  border-top: 1px solid var(--shell-line);
+}
+.skeleton-entry {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 16px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--shell-line);
+}
+.skeleton-entry > span {
+  width: 72px;
+  height: 96px;
+}
+.skeleton-entry > div {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.skeleton-entry > div span:nth-child(1) {
+  width: 34%;
+  height: 12px;
+}
+.skeleton-entry > div span:nth-child(2) {
+  width: 58%;
+  height: 14px;
+}
+.skeleton-entry > div span:nth-child(3) {
+  width: 88%;
+  height: 34px;
+}
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.48;
+  }
+}
+
+/* Preserve the game layout silhouette during server navigation. */
+.game-route-skeleton-hero {
+  width: 100%;
+  height: 310px;
+  border-radius: 0;
+}
+
+.game-route-skeleton-cover {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+}
+
+/* Below the hero, the rest of the page's shape: the tab strip and the two
+   columns under it. Without them the skeleton was one screen tall, the footer
+   sat in the middle of it, and the page it stood in for pushed the footer
+   thousands of pixels down when it arrived. */
+.game-route-skeleton-body {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+}
+.game-route-skeleton-tabs {
+  height: 42px;
+  border-radius: 10px;
+}
+.game-route-skeleton-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: start;
+  gap: 16px;
+}
+.game-route-skeleton-panels > span {
+  height: 620px;
+  border-radius: 12px;
+}
+@media (max-width: 900px) {
+  .game-route-skeleton-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .game-route-skeleton-panels > span:last-child {
+    display: none;
+  }
+}
+
+.game-route-skeleton-copy {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.game-route-skeleton-copy > span:nth-child(1) {
+  width: 120px;
+  height: 10px;
+}
+
+.game-route-skeleton-copy > span:nth-child(2) {
+  width: min(460px, 85%);
+  height: 38px;
+}
+
+.game-route-skeleton-copy > span:nth-child(3) {
+  width: 102px;
+  height: 40px;
+  border-radius: 8px;
+}
+
+.game-route-skeleton-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 8px;
+  margin: 6px 0 20px;
+}
+
+.game-route-skeleton-actions span {
+  width: 100%;
+  height: 44px;
+  border-radius: 8px;
+}
+
+.game-route-skeleton-rail {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.game-route-skeleton-rail > span {
+  width: 100%;
+  height: 54px;
+  border-radius: 8px;
+}
+
+@media (max-width: 960px) {
+  .game-route-skeleton-rail {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .game-route-skeleton-hero {
+    height: 210px;
+  }
+
+  .game-route-skeleton-cover {
+    width: 132px;
+  }
+
+  .game-route-skeleton-copy > span:nth-child(2) {
+    height: 30px;
+  }
+}
+.library-toolbar {
+  align-items: center;
+  margin-bottom: 20px;
+}
+.library-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+}
+.library-toolbar label:first-child {
+  flex: 1;
+  max-width: 360px;
+}
+.library-toolbar input,
+.library-toolbar select {
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--screen-dim);
+  font: 400 0.75rem var(--interface-font-family);
+}
+.library-filter-empty {
+  border-top: 1px solid var(--shell-line);
+  font-size: 0.75rem;
+}
+.social-page,
+.profile-page {
+  width: 100%;
+  padding: 32px 36px 64px;
+}
+.profile-page {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.game-community-section {
+  margin-bottom: 36px;
+}
+.social-page-header {
+  max-width: 760px;
+  margin-bottom: 36px;
+}
+/* The eyebrow over the title, and only that. The author line is a span and a
+   direct child too, so it was being tracked out like a label: "por UesleiDev"
+   with a tenth of an em between every letter. */
+.social-page-header > span:not(.list-detail-author),
+.list-detail-header > span:not(.list-detail-author) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--brand-blurple-bright);
+  font: 600 0.6875rem var(--interface-font-family);
+  letter-spacing: 0.09em;
+}
+.social-page-header h1,
+.list-detail-header h1 {
+  margin-top: 9px;
+  color: var(--screen-white);
+  font-size: 1.75rem;
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.list-detail-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-top: 10px;
+  color: var(--screen-dim);
+}
+/* The name and avatar are a link; the level badge is a button beside it, so
+   the row is a plain element and the link is the flex child that used to be
+   the row. The avatar rule is scoped through the link for the same reason. */
+.list-detail-author > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: inherit;
+}
+.list-detail-author > a > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--console-raised);
+  font-size: 0.625rem;
+  font-weight: 650;
+}
+.list-detail-author img {
+  object-fit: cover;
+}
+.list-detail-author small {
+  font-size: 0.6875rem;
+  font-weight: 580;
+}
+.list-detail-author > a:hover {
+  color: var(--brand-blurple-bright);
+}
+.social-page-header p,
+.list-detail-header p {
+  max-width: 620px;
+  margin-top: 8px;
+  color: var(--screen-dim);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  /* Somebody who pressed enter twice in the description meant it. `pre-line`
+     keeps their line breaks and still collapses the runs of spaces that a
+     paste brings with it. */
+  white-space: pre-line;
+}
+.social-page-header-actions {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  max-width: none;
+  gap: 24px;
+}
+.explore-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 36px;
+  align-items: start;
+}
+/* One column. The lists used to sit in a 300px rail on the right here too,
+   which held cards drawn for a grid, followed the page as it scrolled and grew
+   as tall as however many lists somebody had; they are a row under the
+   activity now. */
+.profile-content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
+  align-items: start;
+}
+.profile-lists-section {
+  margin-top: 36px;
+}
+/* Five at most, so they fill the width rather than wrapping to a second row
+   on a wide page. */
+.profile-lists-row {
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 26px 20px;
+}
+.profile-lists-all {
+  flex: none;
+  padding: 7px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  color: var(--screen-dim);
+  font-size: 0.65625rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.profile-lists-all:hover {
+  border-color: var(--brand-blurple);
+  color: var(--screen-white);
+}
+.lists-loading-preview {
+  height: 168px;
+  border-radius: 12px;
+}
+.social-section-title {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.social-section-title h2 {
+  color: var(--screen-white);
+  font-size: 1.0625rem;
+  font-weight: 620;
+  letter-spacing: -0.025em;
+}
+.social-section-title p,
+.social-section-title a {
+  margin-top: 3px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.activity-stream {
+  display: grid;
+  gap: 16px;
+}
+/* Two columns wherever two readable cards fit. Pages grew wider than 1180px
+   and one card spanning 1600 left a short review as a single thin line with
+   the rest of the row empty; two of them fill it, and each line of text comes
+   back to a length that reads. Narrow columns keep one card per row. */
+.activity-stream[data-display="timeline"] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 600px), 1fr));
+}
+/* Cards side by side end on the same line. */
+.activity-stream[data-display="timeline"] > * > .activity-entry {
+  height: 100%;
+}
+.activity-stream + .activity-stream {
+  margin-top: 16px;
+}
+.load-more-row {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  margin-top: 18px;
+}
+.load-more-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 22px;
+  border: 1px solid var(--control-border);
+  border-radius: 9px;
+  background: var(--console-panel);
+  color: var(--screen-white);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out);
+}
+.load-more-row button:hover:not(:disabled) {
+  border-color: var(--brand-blurple);
+  background: var(--brand-blurple-wash);
+}
+.load-more-row button:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+.load-more-row span[role="alert"] {
+  color: var(--danger-text);
+  font-size: 0.6875rem;
+}
+.activity-entry {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--surface-border);
+  border-radius: 11px;
+  background: var(--console-panel);
+}
+.activity-entry[data-kind="review"] {
+  column-gap: 20px;
+}
+.activity-cover {
+  position: relative;
+  width: 72px;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--console-inset);
+  outline: 1px solid rgb(255 255 255 / 9%);
+  outline-offset: -1px;
+}
+.activity-cover img {
+  object-fit: cover;
+}
+.activity-body {
+  min-width: 0;
+}
+.activity-body > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.activity-user {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.activity-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--console-raised);
+  color: var(--screen-white);
+  font: 600 0.6875rem var(--interface-font-family);
+}
+.activity-avatar img {
+  object-fit: cover;
+}
+.activity-user strong,
+.activity-user small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-user strong {
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 580;
+}
+.activity-user small,
+.activity-body time {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.activity-edited {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-style: italic;
+}
+

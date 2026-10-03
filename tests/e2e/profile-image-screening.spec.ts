@@ -9,7 +9,7 @@ import {
   signIn,
 } from "./fixtures/account";
 import { removeFixtureMedia } from "./fixtures/media";
-import { mediaStorageKey } from "../../lib/media-url";
+import { mediaStorageKey } from "@/features/media/media-url";
 test.describe("server screened Square profile images", () => {
   test.skip(!canSignIn || !process.env.SQUARE_BLOB_ACCESS_KEY_ID);
   test.setTimeout(120000);

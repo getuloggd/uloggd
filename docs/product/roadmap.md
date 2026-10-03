@@ -264,7 +264,7 @@ actually changed, oldest first, and ends with what is next. Updated September
 - **The numbers**, at `/u/:username/stats`: everything somebody has played,
   counted in the database rather than added up in the page.
 - **Series progress** on the game page, with the normalisation policy written
-  down in `lib/series-policy.ts`.
+  down in `src/features/series/series-policy.ts`.
 
 ## Done in the depth pass (September 2026)
 

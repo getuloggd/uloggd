@@ -1,0 +1,594 @@
+html[data-sidebar-ready] .platform-shell {
+  transition: grid-template-columns var(--motion-normal) var(--ease-out);
+}
+html[data-sidebar-collapsed] {
+  --sidebar-width: 64px;
+}
+
+.platform-content {
+  display: flex;
+  flex-direction: column;
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 100dvh;
+}
+.content-header {
+  position: sticky;
+  z-index: 24;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 64px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--shell-line);
+  background: var(--header-glass-base);
+  backdrop-filter: blur(16px);
+}
+.content-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Every control in the header strip, from one rule.
+   The bell, the wallet and the locale switcher were written separately and
+   drifted into two backgrounds, two border tokens and two hover treatments for
+   three buttons that sit side by side. */
+.notification-trigger,
+.header-wallet-link,
+.locale-switcher-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--console-panel);
+  color: var(--screen-dim);
+  cursor: pointer;
+  transition:
+    transform var(--motion-instant) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.notification-trigger:hover,
+.header-wallet-link:hover,
+.locale-switcher-trigger:hover,
+.locale-switcher-trigger[data-popup-open] {
+  border-color: var(--brand-blurple-bright);
+  background: var(--console-hover);
+  color: var(--brand-blurple-bright);
+}
+/* Hover is the shared rule's; only the press belongs to this one. */
+.notification-trigger:active,
+.header-wallet-link:active,
+.locale-switcher-trigger:active {
+  transform: scale(0.97);
+}
+.notification-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--notification-red);
+  box-shadow: none;
+  color: #fff;
+  font: 700 0.5625rem var(--interface-font-family);
+}
+.notification-backdrop {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+  background: var(--overlay-scrim);
+  backdrop-filter: blur(3px);
+  will-change: opacity;
+}
+.notification-backdrop[data-open] {
+  animation: veil-in var(--motion-enter) var(--ease-out);
+}
+.notification-backdrop[data-closed] {
+  animation: veil-out var(--motion-quick) var(--ease-in);
+}
+.notification-dialog {
+  position: fixed;
+  z-index: 71;
+  top: 72px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(680px, calc(100dvh - 88px));
+  padding: 0;
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  outline: 0;
+  background: var(--console-panel);
+  color: var(--screen-white);
+  box-shadow: 0 24px 64px var(--shadow-raised);
+  transform-origin: calc(100% - 28px) top;
+  will-change: transform, opacity;
+}
+.notification-dialog[data-open] {
+  animation: notification-popover-in var(--motion-normal) var(--ease-out);
+}
+.notification-dialog[data-closed] {
+  animation: notification-popover-out var(--motion-quick) var(--ease-in);
+}
+.notification-header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.notification-header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 680;
+  letter-spacing: -0.03em;
+}
+.notification-header p {
+  margin: 4px 0 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.notification-header > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--console-inset);
+  color: var(--screen-dim);
+  cursor: pointer;
+}
+.notification-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.notification-toolbar button,
+.notification-back,
+.notification-state button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--screen-dim);
+  font: 600 0.625rem var(--interface-font-family);
+  cursor: pointer;
+}
+.notification-toolbar button:hover,
+.notification-back:hover,
+.notification-state button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.notification-toolbar button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.notification-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--shell-line-strong) transparent;
+}
+.notification-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 8px;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--shell-line);
+  color: var(--screen-dim);
+}
+.notification-scroll button.notification-item {
+  width: 100%;
+  border-top: 0;
+  border-right: 0;
+  border-left: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+.notification-item:hover {
+  background: var(--console-hover);
+}
+.notification-item[data-unread] {
+  background: var(--brand-blurple-wash);
+  color: var(--screen-white);
+}
+.notification-item[data-unread]:hover {
+  background: rgb(88 101 242 / 18%);
+}
+.notification-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--console-inset);
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.notification-avatar > img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.notification-avatar > span {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--console-panel);
+  border-radius: 50%;
+  background: var(--brand-blurple);
+  color: #fff;
+}
+.notification-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.notification-copy strong {
+  color: var(--screen-white);
+  font-weight: 650;
+}
+.notification-copy b {
+  font-weight: 600;
+}
+.notification-copy time {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+.notification-unread {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brand-blurple-bright);
+}
+.notification-state {
+  display: grid;
+  place-items: center;
+  min-height: 280px;
+  padding: 32px;
+  color: var(--screen-muted);
+  text-align: center;
+}
+.notification-state strong {
+  margin-top: 14px;
+  color: var(--screen-white);
+  font-size: 0.8125rem;
+}
+.notification-state span {
+  max-width: 240px;
+  margin-top: 6px;
+  font-size: 0.6875rem;
+  line-height: 1.55;
+}
+.notification-state button {
+  margin-top: 12px;
+  color: var(--brand-blurple-bright);
+}
+.notification-preferences {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-height: 280px;
+  padding: 12px;
+}
+.notification-back {
+  width: fit-content;
+  margin-bottom: 4px;
+}
+.notification-preference {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 52px;
+  padding: 0 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--console-surface);
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+}
+.notification-saving {
+  padding: 8px 12px;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+.notification-skeleton {
+  display: grid;
+}
+.notification-skeleton > div {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  gap: 12px;
+  min-height: 76px;
+  padding: 16px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.notification-skeleton span,
+.notification-skeleton i {
+  display: block;
+  background: var(--console-hover);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+.notification-skeleton span {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+.notification-skeleton p {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  margin: 0;
+}
+.notification-skeleton i {
+  width: 88%;
+  height: 9px;
+  border-radius: 4px;
+}
+.notification-skeleton i:last-child {
+  width: 34%;
+}
+.notification-detail-backdrop {
+  position: fixed;
+  z-index: var(--layer-dialog-backdrop);
+  inset: 0;
+  background: var(--overlay-scrim);
+  backdrop-filter: blur(5px);
+}
+.notification-detail-backdrop[data-open] {
+  animation: veil-in var(--motion-enter) var(--ease-out);
+}
+.notification-detail-backdrop[data-closed] {
+  animation: veil-out var(--motion-quick) var(--ease-in);
+}
+.notification-detail-dialog {
+  position: fixed;
+  z-index: var(--layer-dialog);
+  top: 50%;
+  left: 50%;
+  width: min(420px, calc(100vw - 28px));
+  padding: 22px;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  outline: 0;
+  background: var(--overlay-panel);
+  box-shadow: 0 24px 70px var(--overlay-shadow);
+  transform: translate(-50%, -50%);
+}
+.notification-detail-dialog[data-open] {
+  animation: dialog-in var(--motion-normal) var(--ease-out);
+}
+.notification-detail-dialog[data-closed] {
+  animation: dialog-out var(--motion-quick) var(--ease-in);
+}
+.notification-detail-dialog > button:first-child {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  color: var(--screen-muted);
+}
+.notification-detail-dialog > span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger-text) 10%, transparent);
+  color: var(--danger-text);
+}
+.notification-detail-dialog h2 {
+  padding-right: 34px;
+  color: var(--screen-white);
+  font-size: 1.125rem;
+}
+.notification-detail-dialog > p {
+  margin-top: 7px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.55;
+}
+.notification-detail-dialog > div {
+  margin-top: 18px;
+  padding: 13px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-inset);
+}
+.notification-detail-dialog small {
+  color: var(--screen-muted);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.notification-detail-dialog > div p {
+  margin-top: 6px;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.notification-detail-confirm {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 16px;
+  border-radius: 8px;
+  background: var(--brand-blurple);
+  color: white;
+  font-size: 0.6875rem;
+  font-weight: 650;
+}
+.profile-comment-removed-notice {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 18px;
+}
+.profile-comment-removed-notice > svg {
+  color: var(--danger-text);
+}
+.profile-comment-removed-notice p {
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+.profile-comment-removed-notice button {
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 8px;
+  background: var(--brand-blurple);
+  color: white;
+  font-size: 0.6875rem;
+  font-weight: 650;
+}
+.profile-comment-removed-notice footer {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 8px;
+  width: 100%;
+}
+.profile-comment-removed-notice footer button {
+  width: 100%;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+}
+.profile-comment-removed-notice footer button[data-danger] {
+  background: var(--danger-text);
+  color: var(--overlay-panel);
+}
+@media (max-width: 760px) {
+  .notification-dialog {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: min(84dvh, 720px);
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 14px 14px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    transform-origin: center bottom;
+  }
+  .notification-dialog[data-open] {
+    animation-name: sheet-rise-in;
+  }
+  .notification-dialog[data-closed] {
+    animation-name: modal-sheet-out;
+  }
+  .notification-header {
+    padding: 16px;
+  }
+  .notification-toolbar {
+    padding-inline: 8px;
+  }
+  .notification-scroll {
+    flex: 1;
+  }
+  .notification-item {
+    min-height: 80px;
+    padding-inline: 14px;
+  }
+}
+@keyframes notification-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.975);
+  }
+}
+@keyframes notification-popover-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+.smart-header {
+  transition:
+    transform var(--motion-normal) var(--ease-out),
+    opacity var(--motion-quick) var(--ease-out);
+  will-change: transform;
+}
+.smart-header[data-scroll-hidden="true"] {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(-100% - 20px));
+}
+
+/* One column: the home page's right-hand rail is gone, and the community
+   has the whole width. */
+.home-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  font-size: 1.4375rem;
+  font-weight: 760;
+  letter-spacing: -0.055em;
+}
+.brand-logo {
+  border-radius: 9px;
+  object-fit: cover;
+  outline: 1px solid rgb(255 255 255 / 10%);
+  outline-offset: -1px;
+}

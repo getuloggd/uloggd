@@ -141,7 +141,7 @@ Without runtime Redis configuration, the application uses its durable public cac
 Inspect counts, memory and policy without printing credentials:
 
 ```sh
-node --require ./scripts/catalog-runtime.cjs --conditions=react-server --import tsx scripts/check-igdb-redis.ts
+node --require ./scripts/catalog/catalog-runtime.cjs --conditions=react-server --import tsx scripts/catalog/check-igdb-redis.ts
 ```
 
 The first hydration reused all 1,170 assignments and 341 complete catalogues,
@@ -163,7 +163,7 @@ not a claim that every site page loads in that time.
 Rehydrate the current public snapshot, preserving timestamps, with:
 
 ```sh
-node --require ./scripts/catalog-runtime.cjs --conditions=react-server --import tsx scripts/warm-igdb-redis.ts
+node --require ./scripts/catalog/catalog-runtime.cjs --conditions=react-server --import tsx scripts/catalog/warm-igdb-redis.ts
 ```
 
 Before compression, a ready standalone server with three compiled workers was
@@ -218,19 +218,19 @@ catalogue used by the site, rather than one user's visible page.
 Run the repeatable warmup with backend credentials available:
 
 ```sh
-node --require ./scripts/catalog-runtime.cjs --conditions=react-server --import tsx scripts/warm-series-catalog.ts
+node --require ./scripts/catalog/catalog-runtime.cjs --conditions=react-server --import tsx scripts/catalog/warm-series-catalog.ts
 ```
 
 The warmup reads aggregate game ids from libraries, sends only those ids to IGDB,
 waits for fresh complete catalogues and prints counts, elapsed time and upstream
 request count. It requires authorization to send that aggregate usage information.
-`scripts/catalog-runtime.cjs` gives plain Node the same `server-only` marker
+`scripts/catalog/catalog-runtime.cjs` gives plain Node the same `server-only` marker
 resolution as Next's server build.
 
 Measure the actual authenticated endpoint with a disposable private account:
 
 ```sh
-npx tsx scripts/benchmark-series.ts http://localhost:3100
+npx tsx scripts/catalog/benchmark-series.ts http://localhost:3100
 ```
 
 The benchmark uses 100 games from the public catalogue, creates its own library

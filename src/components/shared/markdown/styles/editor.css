@@ -1,0 +1,770 @@
+/* Legacy Markdown workspace,
+adapted to the current uloggd surface system. */
+.md-editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: 11px;
+  background: var(--console-inset);
+}
+.md-editor-loading {
+  min-height: 336px;
+}
+.md-editor-loading-tabs,
+.md-editor-loading-toolbar,
+.md-editor-loading-stage {
+  display: flex;
+  align-items: center;
+}
+.md-editor-loading-tabs {
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--shell-line);
+  background: var(--console-panel);
+}
+.md-editor-loading-tabs span,
+.md-editor-loading-toolbar span,
+.md-editor-loading-stage span {
+  border-radius: 999px;
+  background: var(--console-hover);
+  animation: md-editor-loading-pulse 1.4s ease-in-out infinite;
+}
+.md-editor-loading-tabs span:first-child {
+  width: 72px;
+  height: 8px;
+}
+.md-editor-loading-tabs span:last-child {
+  width: 50px;
+  height: 8px;
+}
+.md-editor-loading-toolbar {
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--shell-line);
+  background: var(--console-raised);
+}
+.md-editor-loading-toolbar span {
+  width: 29px;
+  height: 29px;
+  border-radius: 6px;
+}
+.md-editor-loading-stage {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 250px;
+  padding: 18px 16px;
+}
+.md-editor-loading-stage span {
+  width: min(72%, 440px);
+  height: 9px;
+}
+.md-editor-loading-stage span:nth-child(2) {
+  width: min(55%, 330px);
+  animation-delay: 120ms;
+}
+.md-editor-loading-stage span:nth-child(3) {
+  width: min(64%, 380px);
+  animation-delay: 240ms;
+}
+@keyframes md-editor-loading-pulse {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-editor-loading span {
+    animation: none;
+  }
+}
+.md-editor-tabs {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--shell-line);
+  border-radius: 0;
+  background: var(--console-panel);
+}
+.md-editor-tabs > div {
+  display: flex;
+  align-self: stretch;
+}
+.md-editor-tabs button {
+  position: relative;
+  /* Without display:flex the gap does nothing and the icon wraps onto its own
+     line above the label. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 34px;
+  padding: 0 9px;
+  color: var(--screen-muted);
+  font-size: 0.71875rem;
+  font-weight: 560;
+}
+.md-editor-tabs button > svg {
+  flex: none;
+}
+.md-editor-tabs button:hover {
+  color: var(--screen-dim);
+}
+.md-editor-tabs button[aria-selected="true"] {
+  color: var(--screen-white);
+  font-weight: 640;
+}
+.md-editor-tabs button[aria-selected="true"]::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--brand-blurple-bright);
+  content: "";
+}
+.md-editor-tabs > span {
+  margin-left: auto;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+.md-editor-tabs > span[data-warning] {
+  color: var(--danger-text);
+}
+.md-editor-progress {
+  flex: none;
+  height: 2px;
+  background: var(--console-inset);
+}
+.md-editor-progress span {
+  display: block;
+  height: 100%;
+  background: color-mix(in srgb, var(--brand-blurple-bright) 46%, transparent);
+  transition: width var(--motion-enter) var(--ease-out);
+}
+.md-editor-progress span[data-warning] {
+  background: var(--danger-text);
+}
+.md-editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  padding: 6px 8px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--shell-line);
+  background: var(--console-raised);
+  scrollbar-width: none;
+}
+/* Pushes the insert menu to the far end and keeps it there while the
+   formatting groups scroll on narrow screens. */
+.md-editor-toolbar-end {
+  position: sticky;
+  right: 0;
+  margin-left: auto;
+  padding-left: 8px;
+  border-left: 1px solid var(--shell-line);
+  background: linear-gradient(90deg, transparent, var(--console-raised) 8px);
+}
+.md-editor-toolbar::-webkit-scrollbar {
+  display: none;
+}
+.md-editor-toolbar > div {
+  display: flex;
+  gap: 2px;
+  padding-left: 4px;
+  border-left: 1px solid var(--shell-line);
+}
+.md-editor-toolbar > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.md-editor-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: none;
+  width: 31px;
+  height: 31px;
+  border-radius: 6px;
+  color: var(--screen-muted);
+  transition:
+    color var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out),
+    transform var(--motion-instant) var(--ease-out);
+}
+.md-editor-toolbar button:hover,
+.md-editor-toolbar button[data-popup-open] {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.md-editor-toolbar button:active {
+  transform: scale(0.96);
+}
+.md-heading-menu {
+  z-index: var(--layer-popover);
+  min-width: 165px;
+  padding: 5px;
+  border: 1px solid var(--control-border);
+  border-radius: 9px;
+  background: var(--overlay-panel);
+  box-shadow: 0 16px 42px var(--overlay-shadow);
+  transform-origin: var(--transform-origin);
+  animation: quick-menu-in var(--motion-quick) var(--ease-out);
+}
+.md-heading-menu [role="menuitem"] {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 6px;
+  outline: 0;
+  color: var(--screen-dim);
+  cursor: pointer;
+}
+.md-heading-menu [role="menuitem"][data-highlighted] {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.md-heading-menu strong {
+  min-width: 22px;
+  font-size: 0.75rem;
+}
+.md-heading-menu span {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+.md-editor-stage {
+  display: flex;
+  flex: 1;
+  min-height: 250px;
+  overflow: hidden;
+}
+.md-editor-write {
+  min-width: 0;
+  height: 100%;
+  min-height: 250px;
+}
+.md-editor-write > div,
+.md-editor-write .cm-editor {
+  height: 100%;
+}
+.md-editor .cm-tooltip-autocomplete {
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: 9px;
+  background: var(--overlay-panel);
+  box-shadow: 0 14px 38px var(--overlay-shadow);
+}
+.md-editor .cm-tooltip-autocomplete > ul {
+  max-height: 210px;
+  font-family: var(--interface-font-family);
+}
+.md-editor .cm-tooltip-autocomplete > ul > li {
+  min-height: 36px;
+  padding: 7px 10px;
+  color: var(--screen-dim);
+}
+.md-editor .cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--brand-blurple-wash);
+  color: var(--screen-white);
+}
+.md-editor .cm-completionDetail {
+  margin-left: 10px;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+.md-editor .cm-uloggd-mention {
+  border-radius: 4px;
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
+  font-weight: 620;
+}
+.md-editor .cm-uloggd-spoiler {
+  border-radius: 3px;
+  background: var(--console-hover);
+  color: var(--screen-muted);
+}
+.md-editor .cm-uloggd-game {
+  color: var(--warning-text);
+  font-weight: 680;
+}
+.md-editor .cm-uloggd-alert {
+  color: var(--brand-blurple-bright);
+  font-weight: 650;
+}
+.md-editor[data-variant="review"] .cm-scroller {
+  font-family: var(--interface-font-family);
+  line-height: 1.65;
+}
+.md-editor[data-variant="review"] .cm-content {
+  padding: 16px;
+}
+.md-editor[data-variant="review"] .md-editor-toolbar {
+  padding-inline: 6px;
+}
+.md-editor-empty {
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+}
+/* The write pane scrolls inside CodeMirror's own scroller; the preview has no
+   such inner scroller, so without this the side-by-side view could only ever
+   scroll the editor half and long previews were unreachable. */
+.md-editor .md-editor-preview {
+  min-width: 0;
+  min-height: 250px;
+  max-height: none;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--console-panel);
+}
+.md-editor-split {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3px;
+  padding: 0;
+  border: 0;
+  background: var(--shell-line-strong);
+  color: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+.md-editor-split::before {
+  position: absolute;
+  width: 17px;
+  height: 100%;
+  content: "";
+}
+.md-editor-split:hover {
+  background: var(--brand-blurple-bright);
+  color: var(--screen-white);
+}
+.md-editor-split svg {
+  position: absolute;
+  padding-block: 3px;
+  border-radius: 5px;
+  background: var(--brand-blurple);
+  pointer-events: none;
+}
+.md-editor-fullscreen {
+  position: fixed;
+  z-index: var(--layer-dialog);
+  inset: 0;
+  display: grid;
+  padding: 16px;
+}
+.ui-dropdown-menu-positioner:has(.md-heading-menu, .md-insert-menu) {
+  z-index: var(--layer-popover);
+}
+.md-editor-fullscreen > button {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--overlay-scrim);
+  backdrop-filter: blur(7px);
+}
+.md-editor[data-fullscreen] {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 15px;
+  background: var(--overlay-panel);
+  animation: md-editor-fullscreen-in var(--motion-normal) var(--ease-out);
+}
+/* Markdown game references: !game(),
+!game:mini(),
+!game:grid(),
+!game:grid-auto() */
+/* Card anchors opt out of the generic .markdown-body link chrome. */
+.markdown-body a.md-gc-mini,
+.markdown-body a.md-gc-tile,
+.markdown-body a.md-gc-open,
+.markdown-body a.md-gc-cover {
+  color: inherit;
+  text-decoration: none;
+}
+/* The studio under a name is the same link here as on every other card:
+   markdown's own blue is for links somebody wrote in their text, not for the
+   furniture of a card. */
+.markdown-body a.game-meta-company {
+  color: inherit;
+  text-decoration-color: color-mix(in oklab, currentColor 34%, transparent);
+}
+.markdown-body a.game-meta-company:hover,
+.markdown-body a.game-meta-company:focus-visible {
+  color: var(--brand-blurple-bright);
+  text-decoration-color: currentColor;
+}
+/* The link that opens a showcase card lays out as nothing at all: its cover
+   and its name sit in the card's own grid, and the line underneath stays
+   outside it so the studio's name can be a link of its own. */
+.md-gc-open {
+  display: contents;
+}
+.markdown-body .md-gc-title a {
+  text-decoration: none;
+}
+.md-gc {
+  position: relative;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 13px;
+  width: 100%;
+  margin-block: 12px;
+  padding: 13px;
+  overflow: hidden;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--console-raised);
+  isolation: isolate;
+}
+.md-gc-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  opacity: 0.22;
+  filter: blur(18px) saturate(1.3);
+  transform: scale(1.25);
+}
+.md-gc-backdrop::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    var(--console-raised) 18%,
+    color-mix(in srgb, var(--console-raised) 55%, transparent) 100%
+  );
+  content: "";
+}
+.md-gc-cover {
+  display: block;
+  align-self: start;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.md-gc-cover img {
+  display: block;
+  width: 84px;
+  height: 112px;
+  margin: 0;
+  border-radius: 0;
+  object-fit: cover;
+  transition: transform var(--motion-normal) var(--ease-out);
+}
+.md-gc-cover:hover img {
+  transform: scale(1.05);
+}
+.md-gc-copy {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  min-width: 0;
+}
+.md-gc-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: baseline;
+}
+.md-gc-title a {
+  color: var(--screen-white);
+  font-size: 0.875rem;
+  font-weight: 640;
+  text-decoration: none;
+}
+.md-gc-title a:hover {
+  color: var(--brand-blurple-bright);
+}
+.md-gc-copy small {
+  overflow: hidden;
+  color: var(--screen-dim);
+  font-size: 0.625rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-gc-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.md-gc-platforms {
+  color: var(--screen-muted);
+}
+.md-gc-mini {
+  display: inline-grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+  max-width: 100%;
+  margin: 2px 4px 2px 0;
+  padding: 5px 11px 5px 5px;
+  overflow: hidden;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  vertical-align: middle;
+  text-decoration: none;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out);
+}
+.md-gc-mini:hover {
+  border-color: var(--brand-blurple);
+  background: var(--console-hover);
+}
+.md-gc-mini img {
+  display: block;
+  width: 34px;
+  height: 45px;
+  margin: 0;
+  border-radius: 5px;
+  object-fit: cover;
+}
+.md-gc-mini {
+  row-gap: 1px;
+}
+/* Cover on the left across both lines, name over the line that says the year
+   and the studio. */
+.md-gc-mini img {
+  grid-row: 1 / span 2;
+}
+.md-gc-mini strong {
+  align-self: end;
+}
+.md-gc-mini small {
+  align-self: start;
+}
+.md-gc-mini strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.71875rem;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-gc-mini small {
+  overflow: hidden;
+  color: var(--screen-muted);
+  font-size: 0.59375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-gc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 12px;
+}
+.md-gc-tile {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  width: 104px;
+  text-decoration: none;
+}
+.md-gc-tile-cover {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    transform var(--motion-enter) var(--ease-out);
+}
+.md-gc-tile:hover .md-gc-tile-cover {
+  border-color: var(--brand-blurple);
+}
+.md-gc-tile-cover img {
+  display: block;
+  width: 104px;
+  height: 139px;
+  margin: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+.md-gc-favorite {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--brand-blurple);
+  color: #fff;
+}
+.md-gc-tile strong {
+  overflow: hidden;
+  margin-top: 4px;
+  color: var(--screen-white);
+  font-size: 0.65625rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-gc-tile small {
+  color: var(--screen-muted);
+  font-size: 0.5625rem;
+}
+.md-gc-carousel {
+  display: block;
+  width: 100%;
+  margin-block: 12px;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 5%,
+    #000 95%,
+    transparent
+  );
+}
+.md-gc-carousel-track {
+  display: flex;
+  width: 100%;
+  /* Horizontal scrolling creates its own vertical clipping context. Keep the
+     hover lift inside that viewport instead of padding only the outer mask. */
+  padding-block: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.md-gc-carousel-track::-webkit-scrollbar {
+  display: none;
+}
+.md-gc-carousel-track:active {
+  cursor: grabbing;
+}
+.user-mention {
+  color: var(--brand-blurple-bright);
+  font-weight: 600;
+  text-decoration: none;
+}
+.user-mention:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.md-gc-row-loop {
+  flex: none;
+  flex-wrap: nowrap;
+  margin-block: 0;
+  padding-right: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-gc-carousel {
+    overflow-x: auto;
+  }
+}
+.md-gc-skeleton {
+  display: block;
+  border-radius: 10px;
+  /* Same fill and pulse as every other skeleton. This used to build its own
+     gradient and reference a skeleton-shimmer keyframe that was never
+     defined, so these blocks sat completely still. */
+  background: var(--skeleton-fill);
+  animation: skeleton-pulse 1.4s ease-in-out infinite alternate;
+}
+.md-gc-skeleton-card {
+  width: 100%;
+  height: 138px;
+  margin-block: 12px;
+}
+.md-gc-skeleton-mini {
+  display: inline-block;
+  width: 168px;
+  height: 55px;
+  margin: 2px 4px 2px 0;
+  vertical-align: middle;
+}
+.md-gc-skeleton-tile {
+  width: 104px;
+  height: 139px;
+}
+.md-gc-error {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 7px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  font-size: 0.65625rem;
+  vertical-align: middle;
+}
+@media (max-width: 620px) {
+  .md-gc {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .md-gc-cover img {
+    width: 64px;
+    height: 85px;
+  }
+  .md-gc-tile,
+  .md-gc-tile-cover img,
+  .md-gc-skeleton-tile {
+    width: 84px;
+  }
+  .md-gc-tile-cover img,
+  .md-gc-skeleton-tile {
+    height: 112px;
+  }
+}
+.md-editor[data-fullscreen] .md-editor-stage,
+.md-editor[data-fullscreen] .md-editor-write {
+  min-height: 0;
+}
+@keyframes md-editor-fullscreen-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+@media (max-width: 620px) {
+  .md-editor-tabs > span {
+    display: none;
+  }
+  .md-editor-tabs button {
+    padding-inline: 8px;
+  }
+  .md-editor-fullscreen {
+    padding: 0;
+  }
+  .md-editor[data-fullscreen] {
+    border: 0;
+    border-radius: 0;
+  }
+}

@@ -1,0 +1,377 @@
+/* "More" nav entry: inherits the nav item look above; only the bits a <button>
+   does not get for free are set here. */
+.nav-more-trigger {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-more-trigger[data-active] {
+  color: var(--screen-white);
+  font-weight: 650;
+}
+.nav-more-trigger[data-active] svg {
+  color: var(--screen-white);
+  stroke-width: 2.5;
+}
+.nav-more-menu {
+  z-index: var(--layer-popover);
+  min-width: 210px;
+  padding: 5px;
+  border: 1px solid var(--control-border);
+  border-radius: 11px;
+  background: var(--overlay-panel);
+  box-shadow: 0 18px 46px var(--overlay-shadow);
+  transform-origin: var(--transform-origin);
+  animation: quick-menu-in var(--motion-quick) var(--ease-out);
+}
+.nav-more-menu [role="menuitem"] {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  outline: 0;
+  color: var(--screen-dim);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.nav-more-menu [role="menuitem"][data-highlighted] {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.nav-more-menu [role="menuitem"][data-active] {
+  color: var(--screen-white);
+  font-weight: 640;
+}
+.nav-more-menu [role="menuitem"][data-active] svg {
+  color: var(--brand-blurple-bright);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-more-menu {
+    animation: none;
+  }
+}
+/* Whose list it is, under its name. Search used to answer with a wall of list
+   names and nothing saying who made any of them. */
+.list-preview-owner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin-top: -2px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+}
+.list-preview-owner b {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-preview-owner small {
+  overflow: hidden;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-preview-owner:is(:hover, :focus-visible) :is(b, small) {
+  color: var(--brand-blurple-bright);
+}
+.list-preview-owner:is(:hover, :focus-visible) b {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.list-preview-owner-avatar {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--console-inset);
+  color: var(--screen-dim);
+  font-size: 0.5625rem;
+  font-weight: 650;
+}
+.list-preview-owner-avatar img {
+  object-fit: cover;
+}
+
+/* A count, in the colour of the facts beside it. It used to turn red as soon
+   as anybody liked the list, which is the colour this site uses for a like of
+   your own, so every popular list looked like one you had liked. */
+.list-preview-likes {
+  color: var(--screen-muted);
+}
+/* The reader's own like, in the same colour every other liked thing on the
+   site uses. It is only ever a count here, never a control: the card is one
+   big link, and liking happens on the page it opens. */
+.list-preview-likes[data-mine] {
+  color: var(--state-liked-text);
+}
+
+/* Insert menu: the tools that are reached for occasionally, grouped and
+   labelled instead of sitting as anonymous icons in a scrolling strip. */
+.md-editor-toolbar .md-insert-trigger {
+  color: var(--brand-blurple-bright);
+}
+.md-insert-menu {
+  z-index: var(--layer-popover);
+  display: grid;
+  gap: 4px;
+  min-width: 208px;
+  max-height: min(420px, 70dvh);
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--control-border);
+  border-radius: 11px;
+  background: var(--overlay-panel);
+  box-shadow: 0 18px 46px var(--overlay-shadow);
+  transform-origin: var(--transform-origin);
+  animation: quick-menu-in var(--motion-quick) var(--ease-out);
+}
+.md-insert-menu > div + div {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--shell-line);
+}
+.md-insert-menu > div > span {
+  display: block;
+  padding: 2px 8px 5px;
+  color: var(--screen-muted);
+  font-size: 0.59375rem;
+  font-weight: 680;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.md-insert-menu [role="menuitem"] {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 9px;
+  border-radius: 7px;
+  outline: 0;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.md-insert-menu [role="menuitem"][data-highlighted] {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.md-insert-menu [role="menuitem"] svg {
+  flex: none;
+  color: var(--screen-muted);
+}
+.md-insert-menu [role="menuitem"][data-highlighted] svg {
+  color: var(--brand-blurple-bright);
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-insert-menu {
+    animation: none;
+  }
+}
+
+/* A pulsing placeholder is still motion; hold it still when motion is
+   unwelcome, but keep the fill so the layout still reads as loading. */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block,
+  .md-gc-skeleton {
+    animation: none;
+  }
+}
+
+/* Comments on lists and reviews. The thread itself reuses the profile comment
+   styles, so the two conversations look and behave the same; only the section
+   chrome around it is new. */
+
+/* Same shell as the profile conversation; only the spacing below the page
+   content is specific to these two surfaces. */
+.content-comments {
+  margin-top: 36px;
+}
+
+/* Pending request reads as neither following nor unfollowed. */
+.profile-follow-control button[data-requested] {
+  border-color: var(--shell-line-strong);
+  background: var(--console-raised);
+  color: var(--screen-muted);
+}
+
+/* Images attached to a journal entry. The editor is a numbered strip because
+   the order is the point: it is what the reader will see, left to right. */
+.journal-images {
+  display: grid;
+  gap: 10px;
+}
+.journal-images > header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.journal-images > header span {
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.journal-images > header small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+.journal-images-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.journal-images-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.journal-images-grid > li {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+}
+.journal-images-grid > li:not(.journal-image-add) {
+  border: 1px solid var(--surface-border);
+  background: var(--console-inset);
+}
+.journal-images-grid > li > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.journal-images-grid > li > b {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--console-black) 68%, transparent);
+  color: var(--screen-white);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.journal-image-tools {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  left: 5px;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.journal-image-tools button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--console-black) 72%, transparent);
+  color: var(--screen-white);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+.journal-image-tools button:hover:not(:disabled) {
+  background: var(--brand-blurple);
+}
+.journal-image-tools button[data-remove]:hover:not(:disabled) {
+  background: var(--danger-text);
+}
+.journal-image-tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.journal-image-add > label {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed var(--shell-line-strong);
+  border-radius: 10px;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.journal-image-add > label:hover {
+  border-color: var(--brand-blurple);
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.journal-image-add svg {
+  color: var(--brand-blurple-bright);
+}
+.journal-image-add input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* Reading side: the same ordered strip, sized for the surface it sits in. */
+.journal-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.journal-gallery[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.journal-gallery > li {
+  overflow: hidden;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  background: var(--console-inset);
+}
+.journal-gallery > li img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 480px;
+  object-fit: cover;
+}
+.journal-gallery-spoiler {
+  margin-top: 12px;
+}
+.journal-gallery-spoiler .journal-gallery {
+  margin-top: 8px;
+}
+

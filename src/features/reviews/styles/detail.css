@@ -1,0 +1,584 @@
+/* Dedicated review page */
+.review-page-card {
+  padding: 24px;
+  border: 1px solid var(--surface-border);
+  border-radius: 14px;
+  background: var(--console-panel);
+}
+.review-page-header {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 18px;
+}
+.review-page-cover {
+  position: relative;
+  align-self: start;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--console-raised);
+  outline: 1px solid rgb(255 255 255 / 9%);
+  outline-offset: -1px;
+}
+.review-page-cover img {
+  object-fit: cover;
+}
+.review-page-eyebrow {
+  color: var(--brand-blurple-bright);
+  font-size: 0.5625rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+}
+.review-page-identity {
+  min-width: 0;
+}
+.review-page-identity h1 {
+  margin: 6px 0 0;
+  color: var(--screen-white);
+  font-size: clamp(1.3125rem, 3.4vw, 1.875rem);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.review-page-byline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.review-page-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 620;
+}
+.review-page-avatar img {
+  object-fit: cover;
+}
+.review-page-byline strong {
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 580;
+}
+.review-page-byline time {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.review-page-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 16px;
+}
+.review-page-verdict span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 7px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 560;
+}
+.review-page-verdict .review-page-rating {
+  color: var(--achievement-gold);
+  font-variant-numeric: tabular-nums;
+}
+.review-page-content {
+  margin: 20px 0 0;
+  color: var(--screen-dim);
+  font-size: 0.875rem;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+.review-page-content .markdown-body {
+  gap: 12px;
+  font-size: inherit;
+  line-height: inherit;
+}
+details.review-page-content > .markdown-body {
+  margin-top: 10px;
+}
+.review-page-aspects {
+  margin-top: 26px;
+}
+.review-page-aspects h2 {
+  margin: 0;
+  color: var(--screen-white);
+  font-size: 0.9375rem;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+.review-page-aspects > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.review-page-aspects article {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  background: var(--console-raised);
+}
+.review-page-aspects article > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.review-page-aspects article strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 580;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-page-aspects article output {
+  color: var(--achievement-gold);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.review-page-aspect-meter {
+  height: 6px;
+  margin-top: 9px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--console-inset);
+}
+.review-page-aspect-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--brand-blurple);
+}
+.review-page-aspects article p {
+  margin: 9px 0 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.55;
+}
+.review-page-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--shell-line);
+}
+.content-share-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.content-share-action:hover {
+  background: var(--quiet-hover);
+  color: var(--screen-white);
+}
+.share-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font: 580 0.6875rem var(--interface-font-family);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform var(--motion-instant) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.share-action-button:hover {
+  border-color: var(--shell-line-strong);
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.share-action-button:active {
+  transform: scale(0.97);
+}
+@media (max-width: 620px) {
+  .share-action-button {
+    min-height: 40px;
+  }
+}
+.share-action-button.content-share-action {
+  min-height: 32px;
+  padding-inline: 10px;
+  border-color: var(--shell-line);
+  background: transparent;
+  color: var(--screen-dim);
+  font-weight: 600;
+}
+.share-action-button.content-share-action:hover {
+  border-color: var(--shell-line-strong);
+  background: var(--quiet-hover);
+  color: var(--screen-white);
+}
+.review-page-footer .activity-entry-actions {
+  margin: 0 0 0 auto;
+}
+@media (max-width: 620px) {
+  .review-page-card {
+    padding: 18px 14px;
+  }
+  .review-page-header {
+    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .review-page-footer .activity-entry-actions {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+.activity-verb {
+  margin-top: 11px;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+}
+.activity-verb a {
+  color: var(--screen-white);
+  font-weight: 580;
+}
+.activity-verb a:hover,
+.activity-verb a:focus-visible {
+  color: var(--brand-blurple-bright);
+}
+.activity-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 9px;
+  color: var(--achievement-gold);
+  font: 600 0.75rem var(--interface-font-family);
+}
+.activity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 9px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.activity-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.activity-content,
+.spoiler-content p {
+  margin-top: 11px;
+  color: var(--screen-dim);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  text-wrap: pretty;
+}
+.activity-entry-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+}
+/* Outlined like everything else in the footer. These were the only two
+   controls on a post drawn as bare text, at the far end of a row of bordered
+   buttons, which is how somebody looking straight at them can report that
+   there is no way to delete their own post. */
+.activity-entry-actions button,
+.activity-entry-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    border-color var(--motion-instant) var(--ease-out),
+    background-color var(--motion-instant) var(--ease-out),
+    color var(--motion-instant) var(--ease-out);
+}
+.activity-entry-actions button:hover,
+.activity-entry-actions a:hover {
+  border-color: var(--screen-dim);
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.activity-entry-actions button:last-of-type:hover {
+  border-color: color-mix(in srgb, var(--danger-text) 50%, transparent);
+  color: var(--danger-text);
+}
+.activity-entry-actions button[data-armed] {
+  border-color: var(--danger-text);
+  background: rgb(210 105 105 / 12%);
+  color: var(--danger-text);
+}
+/* Staff removal, on the post itself. Red from the start, unlike the author's
+   own remove: this one takes down something that is not yours, so it reads as
+   the serious thing it is before it is pressed rather than after. */
+.staff-remove-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--danger-text) 34%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--danger-text);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 620;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-instant) var(--ease-out),
+    background-color var(--motion-instant) var(--ease-out);
+}
+.staff-remove-action:hover:not(:disabled) {
+  border-color: var(--danger-text);
+  background: color-mix(in srgb, var(--danger-text) 12%, transparent);
+}
+.staff-remove-action[data-armed] {
+  border-color: var(--danger-text);
+  background: color-mix(in srgb, var(--danger-text) 18%, transparent);
+}
+.staff-remove-action:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+/* Beside a card's own small actions rather than under a post: shorter, and
+   the same height as the buttons it stands with. */
+.staff-remove-action[data-compact] {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 0.625rem;
+}
+/* A card that is one big link carries the control in its corner, over the
+   card, because a button inside a link is neither. The wrapper exists only
+   for staff, so every other reader's grid is untouched. */
+.staff-overlay {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.staff-overlay > .staff-remove-action {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  right: 8px;
+  border-color: rgb(255 255 255 / 22%);
+  background: rgb(8 7 10 / 66%);
+  color: #ffd9d9;
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+.staff-overlay:hover > .staff-remove-action,
+.staff-overlay > .staff-remove-action:focus-visible,
+.staff-overlay > .staff-remove-action[data-armed] {
+  opacity: 1;
+}
+.screenshot-gallery-staff > .staff-remove-action {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+  border-color: rgb(255 255 255 / 22%);
+  background: rgb(8 7 10 / 66%);
+  color: #ffd9d9;
+  backdrop-filter: blur(6px);
+}
+@media (hover: none) {
+  .staff-overlay > .staff-remove-action {
+    opacity: 1;
+  }
+}
+.activity-entry-actions span[role="alert"] {
+  color: var(--danger-text);
+  font-size: 0.6875rem;
+}
+.spoiler-content {
+  margin-top: 11px;
+}
+.spoiler-content summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  cursor: pointer;
+}
+.explore-lists,
+.explore-lists > a {
+  display: flex;
+  gap: 11px;
+  padding: 14px 0;
+  border-top: 1px solid var(--shell-line);
+  color: var(--screen-muted);
+}
+.explore-lists > a > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.explore-lists strong {
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 580;
+}
+.explore-lists p {
+  margin-top: 4px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+.explore-lists small {
+  display: block;
+  margin-top: 6px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.social-empty {
+  padding: 44px 20px;
+  border: 1px dashed var(--shell-line-strong);
+  border-radius: 12px;
+  text-align: center;
+}
+.social-empty > span[aria-hidden],
+.library-empty > span[aria-hidden],
+.library-filter-empty > span[aria-hidden],
+.catalog-results-empty > span[aria-hidden] {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 14px;
+  border-radius: 11px;
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
+}
+.social-empty h2 {
+  color: var(--screen-white);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.social-empty p {
+  margin-top: 7px;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+}
+.game-log-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+.game-log-actions button,
+.game-log-actions > a,
+.create-list-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 550;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.game-log-actions button:hover,
+.game-log-actions > a:hover,
+.create-list-trigger:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.social-editor-dialog {
+  position: fixed;
+  z-index: 90;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  overflow: hidden;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  background: var(--console-panel);
+  box-shadow: 0 24px 80px var(--shadow-raised);
+  animation: modal-center-in var(--motion-normal) var(--ease-out);
+}
+.social-editor-dialog[data-closed] {
+  pointer-events: none;
+  animation: modal-center-out var(--motion-quick) var(--ease-in);
+}
+.social-editor-dialog > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.social-editor-dialog > header span {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.social-editor-dialog > header h2 {
+  margin-top: 3px;
+  color: var(--screen-white);
+  font-size: 1.125rem;
+  font-weight: 620;
+}
+.social-editor-dialog > header button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--screen-muted);
+  cursor: pointer;
+}

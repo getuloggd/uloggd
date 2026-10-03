@@ -1,0 +1,250 @@
+/* Markdown content + editor */
+.markdown-body {
+  display: grid;
+  /* An explicit track stops wide children (tables, pre, carousels) from
+     stretching the grid past its container on narrow screens. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  color: var(--screen-dim);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.markdown-body > * {
+  min-width: 0;
+}
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  color: var(--screen-white);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+.markdown-body h1 {
+  font-size: 1.25rem;
+}
+.markdown-body h2 {
+  font-size: 1.0625rem;
+}
+.markdown-body h3 {
+  font-size: 0.9375rem;
+}
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  font-size: 0.8125rem;
+}
+.markdown-body a {
+  color: var(--brand-blurple-bright);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.markdown-body strong {
+  color: var(--screen-white);
+}
+.markdown-body ul,
+.markdown-body ol {
+  display: grid;
+  gap: 4px;
+  padding-left: 20px;
+}
+.markdown-body li > input[type="checkbox"] {
+  margin-right: 6px;
+}
+.markdown-body blockquote {
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--shell-line-strong);
+  color: var(--screen-muted);
+}
+.markdown-body code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--console-inset);
+  color: var(--screen-white);
+  font-size: 0.75rem;
+}
+.markdown-body pre {
+  padding: 12px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-inset);
+}
+.markdown-body pre code {
+  padding: 0;
+  background: transparent;
+}
+.markdown-body hr {
+  border: 0;
+  border-top: 1px solid var(--shell-line);
+}
+.markdown-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 9px;
+}
+.md-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.markdown-body table {
+  width: 100%;
+  min-width: 320px;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+.markdown-body td,
+.markdown-body th {
+  overflow-wrap: normal;
+}
+.md-video {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--surface-border);
+  border-radius: 11px;
+  background: var(--console-inset);
+}
+.md-video iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.md-details {
+  overflow: hidden;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-inset);
+}
+.md-summary {
+  padding: 9px 12px;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+.md-summary:hover {
+  background: var(--console-hover);
+}
+.md-details[open] .md-summary {
+  border-bottom: 1px solid var(--shell-line);
+}
+.md-details > *:not(.md-summary) {
+  margin: 0;
+  padding: 10px 12px;
+}
+.markdown-body li:has(input[type="checkbox"]:checked) {
+  color: var(--screen-muted);
+  text-decoration: line-through;
+}
+.markdown-body th,
+.markdown-body td {
+  padding: 6px 9px;
+  border: 1px solid var(--surface-border);
+  text-align: left;
+}
+.markdown-body th {
+  background: var(--console-inset);
+  color: var(--screen-white);
+}
+/* Language blocks are layout-transparent so they work inline and as blocks. */
+.md-lang {
+  display: contents;
+}
+.md-center {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  justify-items: center;
+  max-width: 100%;
+  text-align: center;
+}
+.md-center > * {
+  max-width: 100%;
+}
+.md-center .md-dark-only,
+.md-center .md-light-only {
+  width: 100%;
+  text-align: center;
+}
+.md-center img,
+.md-center .md-video {
+  margin-inline: auto;
+}
+.md-center .md-gc-row,
+.md-center .md-gc-title {
+  justify-content: center;
+}
+.md-mention {
+  display: inline-flex;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
+  font-weight: 560;
+  text-decoration: none;
+}
+.md-mention:hover {
+  background: rgb(88 101 242 / 24%);
+}
+.md-spoiler {
+  border-radius: 5px;
+  background: var(--screen-white);
+  color: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+  user-select: none;
+}
+.md-spoiler:not([data-revealed]) * {
+  visibility: hidden;
+}
+.md-spoiler[data-revealed] {
+  background: var(--console-inset);
+  color: inherit;
+  cursor: text;
+  user-select: text;
+}
+.md-alert {
+  --md-alert-tone: var(--brand-blurple-bright);
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--md-alert-tone) 32%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--md-alert-tone) 9%, transparent);
+}
+.md-alert > span {
+  display: grid;
+  place-items: start center;
+  padding-top: 2px;
+  color: var(--md-alert-tone);
+}
+.md-alert > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.md-alert[data-tone="success"] {
+  --md-alert-tone: var(--safe-green);
+}
+.md-alert[data-tone="warning"] {
+  --md-alert-tone: #e5a54b;
+}
+.md-alert[data-tone="danger"] {
+  --md-alert-tone: var(--danger-text);
+}
+.md-alert[data-tone="neutral"] {
+  --md-alert-tone: var(--screen-muted);
+}

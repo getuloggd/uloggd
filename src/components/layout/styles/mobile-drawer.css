@@ -1,0 +1,192 @@
+/* Base UI mobile drawer */
+.mobile-menu-button,
+.drawer-header button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--screen-white);
+  cursor: pointer;
+}
+.mobile-menu-identity {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--console-inset);
+  color: var(--screen-white);
+  font: 600 0.6875rem var(--interface-font-family);
+}
+.mobile-menu-identity img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.drawer-backdrop {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  background: var(--overlay-scrim);
+  backdrop-filter: blur(3px);
+}
+.drawer-backdrop[data-open] {
+  animation: veil-in var(--motion-enter) var(--ease-out);
+}
+.drawer-backdrop[data-closed] {
+  animation: veil-out var(--motion-quick) var(--ease-out);
+}
+.mobile-drawer {
+  position: fixed;
+  z-index: 61;
+  inset: 0 auto 0 0;
+  width: min(82vw, 296px);
+  padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+  border: 0;
+  border-right: 1px solid var(--shell-line-strong);
+  outline: 0;
+  background: var(--console-panel);
+  box-shadow: 24px 0 60px var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+.mobile-drawer[data-open] {
+  animation: drawer-in var(--motion-normal) var(--ease-out);
+}
+.mobile-drawer[data-closed] {
+  animation: drawer-out var(--motion-quick) var(--ease-in);
+}
+.drawer-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+.drawer-header button {
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
+  background: var(--console-hover);
+}
+.drawer-scroll {
+  min-height: 0;
+  flex: 1;
+  margin: 20px -8px 0;
+  padding: 0 8px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--shell-line-strong) transparent;
+}
+.drawer-navigation {
+  display: grid;
+  gap: 3px;
+  margin-top: 4px;
+}
+.drawer-navigation a,
+.drawer-secondary a,
+.drawer-navigation > .drawer-disabled,
+.drawer-secondary > .drawer-disabled {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--screen-dim);
+  font-size: 0.8125rem;
+  font-weight: 430;
+}
+.drawer-navigation a:hover,
+.drawer-secondary a:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.drawer-navigation > .drawer-disabled,
+.drawer-secondary > .drawer-disabled {
+  cursor: not-allowed;
+  color: var(--screen-muted);
+  opacity: 0.62;
+}
+.drawer-disabled .nav-lock {
+  margin-left: auto;
+  color: var(--screen-muted);
+}
+.drawer-navigation a[data-active] {
+  background: var(--console-hover);
+  color: white;
+  font-weight: 600;
+}
+.drawer-navigation a[data-active] svg,
+.drawer-secondary a[data-active] svg {
+  color: var(--screen-white);
+  stroke-width: 2.5;
+}
+.drawer-secondary a[data-active] {
+  background: var(--console-hover);
+  color: var(--screen-white);
+  font-weight: 600;
+}
+.drawer-secondary {
+  display: grid;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--shell-line);
+}
+.drawer-secondary a {
+  min-height: 52px;
+  color: var(--screen-dim);
+  font-size: 0.8125rem;
+}
+.drawer-account {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-raised);
+  margin-top: auto;
+}
+.drawer-account strong,
+.drawer-account > div span {
+  display: block;
+}
+.drawer-account strong {
+  font-size: 0.6875rem;
+}
+.drawer-account > div span {
+  margin-top: 3px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+@keyframes veil-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes veil-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes drawer-in {
+  from {
+    opacity: 0.85;
+    transform: translateX(-100%);
+  }
+}
+@keyframes drawer-out {
+  to {
+    opacity: 0.85;
+    transform: translateX(-100%);
+  }
+}
+

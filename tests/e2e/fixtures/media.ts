@@ -1,5 +1,5 @@
 import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
-import { ownsMedia } from "../../../lib/media-url";
+import { ownsMedia } from "@/features/media/media-url";
 export async function removeFixtureMedia(key: string | null, owner: string) {
   if (!key || !ownsMedia(key, owner)) return;
   const client = new S3Client({

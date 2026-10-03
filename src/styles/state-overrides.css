@@ -1,0 +1,423 @@
+/* Final liked-state lock: warm pink across every action surface. */
+.game-action-panel > button[data-action="liked"][aria-pressed="true"],
+.game-stage
+  .game-action-panel
+  > button[data-action="liked"][aria-pressed="true"] {
+  border-color: var(--state-liked-border);
+  background: var(--state-liked-bg);
+  color: var(--state-liked-text);
+  outline: 1px solid var(--state-liked-border);
+  outline-offset: -1px;
+}
+
+.quick-menu [role="menuitemcheckbox"][data-action="liked"][data-checked] {
+  background: var(--state-liked-soft-bg);
+  color: var(--state-liked-text);
+  outline: 1px solid var(--state-liked-border);
+  outline-offset: -1px;
+}
+
+.quick-menu
+  [role="menuitemcheckbox"][data-action="liked"][data-checked]
+  > span:last-child {
+  background: var(--state-liked-soft-bg);
+  color: var(--state-liked-text);
+}
+
+.quick-menu
+  [role="menuitemcheckbox"][data-action="liked"][data-checked]
+  > svg:first-child,
+.quick-card-flags span[data-action="liked"] {
+  color: var(--state-liked-text);
+}
+
+/* Profile header actions keep a reliable touch target without collapsing labels. */
+
+/* Report dialog: Base UI keeps both states mounted so entry and exit stay tactile. */
+.report-dialog-overlay {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  background: rgb(4 3 8 / 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.report-dialog-overlay[data-open] {
+  animation: veil-in var(--motion-enter) var(--ease-out) both;
+}
+
+.report-dialog-overlay[data-closed] {
+  animation: veil-out var(--motion-instant) var(--ease-in) both;
+}
+
+.report-dialog[data-open] {
+  animation: dialog-in var(--motion-normal) var(--ease-out) both;
+}
+
+.report-dialog[data-closed] {
+  pointer-events: none;
+  animation: dialog-out var(--motion-quick) var(--ease-in) both;
+}
+
+.report-dialog header button,
+.report-dialog form > button,
+.report-dialog fieldset label {
+  transition:
+    transform var(--motion-instant) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+
+.report-dialog header button:hover,
+.report-dialog fieldset label:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+
+.report-dialog header button:active,
+.report-dialog form > button:active:not(:disabled),
+.report-dialog fieldset label:active {
+  transform: scale(0.96);
+}
+
+.report-dialog form > button:hover:not(:disabled) {
+  background: var(--brand-blurple-bright);
+}
+
+.report-dialog form > button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.report-success {
+  animation: report-success-in var(--motion-normal) var(--ease-out) both;
+}
+
+@keyframes report-success-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@media (max-width: 620px) {
+  .report-dialog[data-open] {
+    animation-name: sheet-in;
+  }
+
+  .report-dialog[data-closed] {
+    animation-name: sheet-out;
+  }
+}
+
+:root[data-reduce-motion="true"] .shelf-carousel-autoplay-control {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-carousel-autoplay-control {
+    display: none;
+  }
+  .report-dialog-overlay[data-state],
+  .report-dialog[data-state],
+  .report-success {
+    animation: none;
+  }
+}
+
+/* Verified identity mark and complete TOTP security flow. */
+.verified-mark {
+  display: block;
+  flex: none;
+}
+
+.account-copy strong,
+.account-menu-identity strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.account-copy strong > span,
+.account-menu-identity strong > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-mfa-enroll-row input,
+.mfa-setup-dialog input,
+.mfa-remove-dialog input {
+  min-width: 0;
+  height: 42px;
+  padding: 0 11px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  outline: 0;
+  background: var(--console-inset);
+  color: var(--screen-white);
+  font-size: 0.6875rem;
+}
+
+.settings-mfa-enroll-row input:focus,
+.mfa-setup-dialog input:focus,
+.mfa-remove-dialog input:focus {
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 10px)) scale(0.98);
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 6px)) scale(0.985);
+  }
+}
+@keyframes mfa-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+@keyframes mfa-copy-confirm {
+  50% {
+    transform: scale(0.98);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* Profile statistics are compact navigation into complete public subpages. */
+
+@media (prefers-reduced-motion: reduce) {
+  .smart-header {
+    transition: opacity 0.01ms linear;
+  }
+  .smart-header[data-scroll-hidden="true"] {
+    transform: none;
+  }
+}
+
+/* The header meets the sidebar at the grid boundary and the viewport at top. */
+.content-header {
+  top: 0;
+  width: 100%;
+  height: 64px;
+  margin: 0;
+  padding: 0 20px;
+  overflow: visible;
+  border: 0;
+  border-bottom: 1px solid var(--shell-line-strong);
+  border-radius: 0;
+  background: var(--console-panel);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.content-header .desktop-search-surface {
+  width: min(620px, calc(100% - 150px));
+}
+
+/* Removed rather than extended to the others: the switcher was the only
+   control in the desktop header carrying its own border, fill and inset
+   highlight, and the shared rule above already dresses all three. */
+
+@media (max-width: 620px) {
+  .mobile-header {
+    top: 0;
+    width: 100%;
+    height: 60px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-bottom: 1px solid var(--shell-line-strong);
+    border-radius: 0;
+    background: var(--console-panel);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  /* The bar's controls all wear the panel treatment, borders included. They
+     used to be borderless over a translucent fill, except the wallet, which is
+     a link rather than a button and so never matched this selector: one solid
+     bordered control among borderless ones is what stood out. Matching the odd
+     one instead of hiding it, since a control with an edge is easier to aim at
+     on a phone than one that blends into the bar. */
+  .mobile-header button,
+  .mobile-header a.header-wallet-link,
+  .mobile-header .locale-switcher-trigger {
+    border-color: var(--shell-line);
+    background: var(--console-panel);
+    transition:
+      transform var(--motion-instant) var(--ease-out),
+      background-color var(--motion-quick) var(--ease-out),
+      color var(--motion-quick) var(--ease-out),
+      border-color var(--motion-quick) var(--ease-out);
+  }
+
+  .mobile-header button:hover,
+  .mobile-header a.header-wallet-link:hover,
+  .mobile-header .locale-switcher-trigger:hover {
+    border-color: var(--brand-blurple-bright);
+    background: var(--console-hover);
+  }
+
+  .mobile-header button:active,
+  .mobile-header a.header-wallet-link:active,
+  .mobile-header .locale-switcher-trigger:active {
+    transform: scale(0.95);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .content-header,
+  .mobile-header {
+    background: var(--console-panel);
+  }
+}
+
+:root[data-theme="light"] .main-nav a[data-active],
+:root[data-theme="light"] .sidebar-bottom a[data-active],
+:root[data-theme="light"] .drawer-navigation a[data-active],
+:root[data-theme="light"] .drawer-secondary a[data-active] {
+  color: var(--screen-white);
+}
+
+/* Light mode keeps neutral actions tactile and brand actions unmistakable. */
+:root[data-theme="light"] .catalog-search-field button,
+:root[data-theme="light"] .catalog-sort-trigger,
+:root[data-theme="light"] .settings-api-select,
+:root[data-theme="light"] .catalog-context-navigation button,
+:root[data-theme="light"] .pagination button,
+:root[data-theme="light"] .settings-passkey-list button,
+:root[data-theme="light"] .settings-mfa-list button,
+:root[data-theme="light"] .review-score-stage > header button,
+:root[data-theme="light"] .review-aspect-presets button {
+}
+
+:root[data-theme="light"] .catalog-search-field button:hover,
+:root[data-theme="light"] .catalog-sort-trigger:hover,
+:root[data-theme="light"] .settings-api-select:hover,
+:root[data-theme="light"]
+  .catalog-context-navigation
+  button:hover:not(:disabled),
+:root[data-theme="light"] .pagination button:hover:not(:disabled),
+:root[data-theme="light"] .settings-passkey-list button:hover,
+:root[data-theme="light"] .settings-mfa-list button:hover,
+:root[data-theme="light"] .review-score-stage > header button:hover,
+:root[data-theme="light"] .review-aspect-presets button:hover {
+  border-color: rgb(88 101 242 / 22%);
+}
+
+:root[data-theme="light"] .pagination-pages button[aria-current="page"] {
+  color: var(--brand-blurple-bright);
+}
+
+:root[data-theme="light"] .quick-menu [role="menuitem"]:hover,
+:root[data-theme="light"] .quick-menu [role="menuitem"]:focus,
+:root[data-theme="light"] .quick-menu [role="menuitemcheckbox"]:hover,
+:root[data-theme="light"] .quick-menu [role="menuitemcheckbox"]:focus,
+:root[data-theme="light"] .catalog-sort-option[data-highlighted],
+:root[data-theme="light"] .catalog-sort-option[data-checked],
+:root[data-theme="light"] .settings-api-select-option[data-highlighted],
+:root[data-theme="light"] .settings-api-select-option[data-checked] {
+  color: var(--screen-white);
+}
+
+:root[data-theme="light"] .content-header,
+:root[data-theme="light"] .mobile-header {
+  border-color: var(--shell-line-strong);
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .account-menu,
+:root[data-theme="light"] .locale-menu,
+:root[data-theme="light"] .cover-modal,
+:root[data-theme="light"] .profile-crop-modal,
+:root[data-theme="light"] .social-editor-dialog,
+:root[data-theme="light"] .catalog-filter-dialog,
+:root[data-theme="light"] .create-list-dialog,
+:root[data-theme="light"] .create-list-select-content,
+:root[data-theme="light"] .mobile-search-modal,
+:root[data-theme="light"] .share-dialog,
+:root[data-theme="light"] .report-dialog,
+:root[data-theme="light"] .verified-dialog,
+:root[data-theme="light"] .account-delete-dialog,
+:root[data-theme="light"] .mfa-setup-dialog,
+:root[data-theme="light"] .mfa-remove-dialog,
+:root[data-theme="light"] .cookie-modal {
+  box-shadow:
+    0 0 0 1px rgb(24 27 35 / 4%),
+    0 18px 48px rgb(40 44 54 / 14%);
+}
+
+:root[data-theme="light"] .game-surface,
+:root[data-theme="light"] .game-body-layout .game-section,
+:root[data-theme="light"] .activity-entry[data-kind="review"],
+:root[data-theme="light"] .settings-account-card,
+:root[data-theme="light"] .settings-security-card,
+:root[data-theme="light"] .profile-image-setting,
+:root[data-theme="light"] .profile-details-form,
+:root[data-theme="light"] .profile-birth-date-setting,
+:root[data-theme="light"] .profile-connection-card > a {
+}
+
+:root[data-theme="light"] .profile-thought-bubble,
+:root[data-theme="light"] .profile-connection-card > a:hover {
+}
+
+:root[data-theme="light"] .catalog-active-filters button,
+:root[data-theme="light"] .catalog-context-chips button,
+:root[data-theme="light"] .catalog-results-empty a,
+:root[data-theme="light"] .pagination-pages button[aria-current="page"],
+:root[data-theme="light"] .mfa-factor-picker > .ui-radio-item[data-checked] {
+  border-color: rgb(88 101 242 / 34%);
+  background: rgb(88 101 242 / 15%);
+  color: var(--tonal-brand-text);
+}
+
+:root[data-theme="light"] .settings-security-title-row small[data-active],
+:root[data-theme="light"] .settings-mfa-card > header > span[data-active],
+:root[data-theme="light"]
+  .review-recommend-control
+  button:first-child[aria-pressed="true"] {
+  border-color: rgb(45 132 84 / 42%);
+  background: rgb(53 151 99 / 15%);
+  color: var(--state-completed-text);
+}
+
+:root[data-theme="light"]
+  .review-recommend-control
+  button:last-child[aria-pressed="true"] {
+  border-color: rgb(202 60 91 / 42%);
+  background: rgb(226 76 110 / 14%);
+  color: var(--state-liked-text);
+}
+
+:root[data-theme="light"]
+  .review-achievement-toggles
+  button[aria-pressed="true"] {
+  border-color: rgb(143 116 35 / 42%);
+  background: rgb(211 181 91 / 17%);
+}
+

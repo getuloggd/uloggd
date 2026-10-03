@@ -72,19 +72,24 @@ jobs:
           npx next typegen
           npx tsc --noEmit
           npm run lint
+          npm run check:architecture
+          npm run format:check
           npm run test:unit
 
       - name: Build and assemble the deploy tree
-        run: bash scripts/package-square.sh
+        run: bash scripts/deploy/package-square.sh
 
       - name: Verify the deploy tree
         run: |
           required='
           squarecloud.app
           server.js
-          igdb-gate.js
-          igdb-client.js
+          src/server/runtime/server-memory.js
+          src/server/runtime/worker-guard.js
+          src/integrations/igdb/igdb-gate.js
+          src/integrations/igdb/igdb-client.js
           .next/standalone/server.js
+          .next/standalone/src/server/cache/next-handler.js
           .next/standalone/node_modules/redis/dist/index.js
           .next/standalone/node_modules/@redis/client/dist/index.js
           .next/standalone/node_modules/@aws-sdk/client-s3/dist-cjs/index.js
@@ -109,7 +114,7 @@ jobs:
             exit 1
           fi
           du -sh square-deploy
-          node scripts/verify-standalone-media.mjs square-deploy/.next/standalone
+          node scripts/deploy/verify-standalone-media.mjs square-deploy/.next/standalone
 
       - name: Upload the deploy tree as an artifact
         uses: actions/upload-artifact@v4

@@ -39,9 +39,9 @@ classification immediately through the existing optimistic write queue.
 - `GET /api/v1/library/ignored` no longer truncates at 500 ids. No migrations
   or new tables were necessary.
 
-Main implementation files are `lib/series-policy.ts`, `lib/series-shelf.ts`,
-`lib/series-catalog.ts`, `lib/series-view.ts`, `lib/library-series-data.ts`,
-`lib/igdb.ts`, `app/api/v1/library/series/route.ts`, and the shared Library
+Main implementation files are `src/features/series/series-policy.ts`, `src/features/series/series-shelf.ts`,
+`src/features/series/series-catalog.ts`, `src/features/series/series-view.ts`, `src/features/library/library-series-data.ts`,
+`src/integrations/igdb/igdb.ts`, `src/app/api/v1/library/series/route.ts`, and the shared Library
 views, row and workspace components.
 
 ## Related profile and control fixes

@@ -2,7 +2,7 @@ const net = require("node:net");
 
 (async () => {
   const { createCatalogRedisClient, catalogRedisOptions } =
-    await import("../../../lib/catalog-redis-client.ts");
+    await import("../../../src/integrations/redis/catalog-redis-client.ts");
   const sockets = new Set();
   let connections = 0;
   let evaluations = 0;

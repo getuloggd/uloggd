@@ -1,0 +1,13 @@
+/* Feed */
+.feed {
+  min-width: 0;
+  background: var(--console-canvas);
+}
+.mobile-header {
+  display: none;
+}
+.mobile-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

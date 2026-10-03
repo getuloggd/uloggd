@@ -7,8 +7,8 @@ about a game can try it without leaving.
 
 ## Where it lives
 
-`data/spawnd-games.json` holds the whole catalogue, about seventy games, and
-`lib/spawnd.ts` imports it at build time. It is shipped rather than fetched
+`src/integrations/spawnd/data/spawnd-games.json` holds the whole catalogue, about seventy games, and
+`src/integrations/spawnd/spawnd.ts` imports it at build time. It is shipped rather than fetched
 because it is small and because a game page should not wait on a third party
 to find out whether a demo exists; a page that asks at render time is a page
 that is slower for everybody so that a handful of games can be current.
@@ -21,7 +21,7 @@ That is also the trade: the list is as fresh as the last sync.
 npm run spawnd:sync
 ```
 
-`scripts/spawnd-sync.py` walks the sitemap and the catalogue pages and reads
+`scripts/integrations/spawnd/spawnd-sync.py` walks the sitemap and the catalogue pages and reads
 what the site renders, because there is no public API. It needs `curl_cffi`,
 which impersonates a browser's TLS fingerprint; a plain `requests` is refused
 by the origin.

@@ -1,0 +1,536 @@
+/* ── Editor ──────────────────────────────────────────────────────────────*/
+.tierlist-editor {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  touch-action: pan-y;
+}
+.tierlist-editor[data-dragging] {
+  touch-action: none;
+  cursor: grabbing;
+  user-select: none;
+}
+/* A plain action bar at the top of the editor, no sticky, no blur; it scrolls
+   with the board like a normal form header. */
+.tierlist-editor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--console-panel);
+}
+.tierlist-editor-bar p {
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+}
+/* Same primary action as the review studio and the list dialog. */
+.tierlist-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: none;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 9px;
+  background: var(--brand-blurple);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 620;
+  white-space: nowrap;
+}
+.tierlist-save .spin {
+  flex: none;
+}
+.tierlist-save:disabled {
+  opacity: 0.5;
+}
+.tierlist-editor-error {
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger-text) 30%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger-text) 10%, transparent);
+  color: var(--danger-text);
+  font-size: 0.71875rem;
+}
+.tierlist-rows {
+  display: grid;
+  gap: 8px;
+}
+.tierlist-edit-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: stretch;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--console-panel);
+  transition:
+    box-shadow var(--motion-quick) var(--ease-out),
+    opacity var(--motion-quick) var(--ease-out);
+}
+/* The tier being dragged reads as lifted, not faded away, while the rows
+   reflow live around it. */
+.tierlist-edit-row[data-dragging] {
+  position: relative;
+  z-index: 2;
+  opacity: 0.9;
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.tierlist-edit-label {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  font: 700 1.0625rem var(--interface-font-family);
+}
+.tierlist-edit-label b {
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.tierlist-tier-handle {
+  display: grid;
+  place-items: center;
+  color: inherit;
+  opacity: 0.75;
+  cursor: grab;
+  touch-action: none;
+}
+.tierlist-edit-games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-content: flex-start;
+  min-height: 84px;
+  padding: 6px;
+  background: var(--console-inset);
+  transition: background-color var(--motion-quick) var(--ease-out);
+}
+.tierlist-edit-games[data-active] {
+  background: var(--brand-blurple-wash);
+  outline: 1px solid var(--brand-blurple);
+  outline-offset: -1px;
+}
+.tierlist-cover-drag {
+  cursor: grab;
+  touch-action: none;
+  /* Long-pressing a cover on a phone must start a drag, not pop the browser's
+     "save image / open in new tab" callout. */
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tierlist-cover-drag img {
+  -webkit-touch-callout: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tierlist-cover-drag[data-dragging="true"] {
+  opacity: 0.3;
+}
+.tierlist-cover[data-drop-before] {
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.tierlist-drop-tail {
+  width: 3px;
+  align-self: stretch;
+  border-radius: 2px;
+  background: var(--brand-blurple);
+}
+.tierlist-edit-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  background: var(--console-panel);
+  border-left: 1px solid var(--shell-line);
+}
+.tierlist-edit-tools button,
+.tierlist-sort > button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: var(--screen-muted);
+}
+.tierlist-edit-tools button:hover,
+.tierlist-sort > button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.tierlist-edit-tools button[data-danger]:hover {
+  color: var(--danger-text);
+}
+.tierlist-edit-tools button:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+/* Base-UI-portaled menu, so the tier row's overflow no longer clips it. */
+.tierlist-sort-menu {
+  z-index: 200;
+  display: grid;
+  gap: 2px;
+  min-width: 160px;
+  padding: 5px;
+  border: 1px solid var(--control-border);
+  border-radius: 9px;
+  background: var(--overlay-panel);
+  box-shadow: 0 12px 34px var(--overlay-shadow);
+  animation: quick-menu-in var(--motion-quick) var(--ease-out);
+}
+.tierlist-sort-menu [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  outline: 0;
+  color: var(--screen-dim);
+  font-size: 0.71875rem;
+  cursor: pointer;
+}
+.tierlist-sort-menu [role="menuitem"][data-highlighted] {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.tierlist-add-tier {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border: 1px dashed var(--shell-line-strong);
+  border-radius: 10px;
+  color: var(--screen-dim);
+  font-size: 0.71875rem;
+  font-weight: 600;
+}
+.tierlist-add-tier:hover {
+  border-color: var(--brand-blurple);
+  color: var(--screen-white);
+}
+.tierlist-pool {
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--console-panel);
+}
+.tierlist-pool > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.tierlist-pool > header > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--brand-blurple-bright);
+}
+.tierlist-pool h3 {
+  color: var(--screen-white);
+  font-size: 0.8125rem;
+  font-weight: 620;
+}
+.tierlist-pool header small {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+/* Standard bordered search box, same height and treatment as the lists toolbar
+   and moderation search. */
+.tierlist-pool-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(240px, 46vw);
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 9px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  cursor: text;
+  transition: border-color var(--motion-quick) var(--ease-out);
+}
+.tierlist-pool-search:focus-within {
+  border-color: var(--brand-blurple);
+}
+.tierlist-pool-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+}
+.tierlist-pool-catalog {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--shell-line);
+}
+.tierlist-pool-section {
+  margin: 0 2px;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tierlist-cover-add {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.tierlist-cover-add > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: rgba(11, 10, 13, 0.55);
+  color: #fff;
+  opacity: 0;
+  transition: opacity var(--motion-instant) var(--ease-out);
+}
+.tierlist-cover-add:hover > span,
+.tierlist-cover-add:focus-visible > span {
+  opacity: 1;
+}
+.tierlist-pool-games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-content: flex-start;
+  min-height: 80px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 10px;
+  background: var(--console-inset);
+  transition: background-color var(--motion-quick) var(--ease-out);
+}
+.tierlist-pool-games[data-active] {
+  background: var(--brand-blurple-wash);
+  outline: 1px solid var(--brand-blurple);
+  outline-offset: -1px;
+}
+/* Follows the pointer from document.body; the offset centres it on the finger,
+   and pointer-events:none keeps it out of elementFromPoint hit-testing. */
+.tierlist-ghost {
+  position: fixed;
+  z-index: 320;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-3deg);
+}
+.tierlist-ghost-cover {
+  display: block;
+  border-radius: 5px;
+  overflow: hidden;
+  opacity: 0.92;
+}
+.tierlist-ghost-cover img {
+  display: block;
+  width: 84px;
+  height: 112px;
+  object-fit: cover;
+}
+.tierlist-ghost-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font: 700 1rem var(--interface-font-family);
+  opacity: 0.95;
+}
+.tierlist-ghost-tier small {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 22%);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.tierlist-dialog-overlay {
+  position: fixed;
+  z-index: var(--layer-dialog-backdrop);
+  inset: 0;
+  background: rgb(4 3 8 / 72%);
+  backdrop-filter: blur(6px);
+}
+.tierlist-dialog-overlay[data-open] {
+  animation: veil-in var(--motion-enter) var(--ease-out);
+}
+.tierlist-dialog-overlay[data-closed] {
+  animation: veil-out var(--motion-quick) var(--ease-out);
+}
+.tierlist-dialog {
+  position: fixed;
+  z-index: var(--layer-dialog);
+  top: 50%;
+  left: 50%;
+  width: min(380px, calc(100vw - 32px));
+  padding: 18px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--control-border);
+  border-radius: 13px;
+  background: var(--console-panel);
+  box-shadow: 0 28px 80px var(--overlay-shadow);
+  animation: modal-center-in var(--motion-normal) var(--ease-out);
+}
+.tierlist-dialog[data-closed] {
+  pointer-events: none;
+  animation: modal-center-out var(--motion-quick) var(--ease-in);
+}
+.tierlist-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.tierlist-dialog header h2 {
+  color: var(--screen-white);
+  font-size: 0.9375rem;
+  font-weight: 640;
+}
+.tierlist-dialog header button {
+  color: var(--screen-muted);
+}
+.tierlist-dialog-field {
+  display: grid;
+  gap: 6px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.tierlist-dialog-field input {
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-white);
+  font: 600 0.9375rem var(--interface-font-family);
+}
+.tierlist-dialog-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+}
+.tierlist-dialog-swatches > button,
+.tierlist-dialog-custom {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.tierlist-dialog-swatches > button[data-selected] {
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.tierlist-dialog-custom {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  position: relative;
+}
+.tierlist-dialog-custom input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.tierlist-dialog footer {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 8px;
+  margin-top: 18px;
+}
+.tierlist-dialog footer button {
+  min-height: 40px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 620;
+}
+.tierlist-dialog-save {
+  border-color: var(--brand-blurple) !important;
+  background: var(--brand-blurple);
+  color: white !important;
+}
+.tierlist-dialog-save:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 620px) {
+  .tierlist-edit-row {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+  }
+  .tierlist-edit-tools {
+    flex-direction: column;
+  }
+}
+
+/* Tierlist card preview: a miniature of the board, coloured tier rows with a
+   few covers each, in place of the fanned cover stack collections use. */
+.list-preview-tiers {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 7px;
+  padding: 5px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--console-inset);
+  outline: 1px solid rgb(255 255 255 / 8%);
+  outline-offset: -1px;
+}
+.list-preview-tier {
+  display: grid;
+  grid-template-columns: 4px minmax(0, 1fr);
+  gap: 5px;
+  align-items: center;
+}
+.list-preview-tier-swatch {
+  align-self: stretch;
+  min-height: 34px;
+  border-radius: 2px;
+}
+.list-preview-tier-covers {
+  display: flex;
+  gap: 3px;
+  min-width: 0;
+  height: 34px;
+  overflow: hidden;
+}
+.list-preview-tier-covers > span {
+  position: relative;
+  flex: none;
+  height: 100%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--console-raised);
+}
+.list-preview-tiers .list-preview-blank {
+  display: grid;
+  place-items: center;
+  min-height: 96px;
+  border-radius: 6px;
+  color: var(--screen-muted);
+}
+

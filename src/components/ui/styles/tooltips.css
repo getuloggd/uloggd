@@ -1,0 +1,63 @@
+/* Hover/focus hints replacing the native title attribute. */
+.app-tooltip-positioner {
+  z-index: var(--layer-tooltip);
+}
+.app-tooltip {
+  max-width: 260px;
+  padding: 6px 9px;
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
+  background: var(--overlay-panel);
+  box-shadow: 0 10px 28px var(--overlay-shadow);
+  color: var(--screen-white);
+  font-size: 0.6875rem;
+  font-weight: 550;
+  line-height: 1.45;
+  transform-origin: var(--transform-origin);
+  animation: quick-menu-in var(--motion-instant) var(--ease-out);
+}
+.app-tooltip[data-closed] {
+  animation: menu-out var(--motion-instant) var(--ease-in);
+}
+.app-tooltip-arrow {
+  fill: var(--overlay-panel);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-tooltip {
+    animation: none;
+  }
+}
+
+/* ── List previews ────────────────────────────────────────────────────────
+   One definition for every surface (lists index, profile subpage, profile
+   aside). Do not add page-scoped overrides here; a list must look the same
+   wherever it appears. Sizes are percentages so the stack adapts to whatever
+   column it lands in. */
+.lists-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 30px 22px;
+}
+.lists-row + .lists-row {
+  margin-top: 30px;
+}
+.list-preview {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+  text-decoration: none;
+}
+.list-preview-link {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  text-decoration: none;
+}
+.list-preview-link::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: "";
+}

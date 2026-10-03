@@ -3,8 +3,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 import { config } from "dotenv";
 import { createClient } from "redis";
-import { createRedisCatalogCache } from "../../lib/redis-catalog-cache.ts";
-import type { CatalogEntry } from "../../lib/public-catalog-cache.ts";
+import { createRedisCatalogCache } from "@/integrations/redis/redis-catalog-cache.ts";
+import type { CatalogEntry } from "@/server/cache/public-catalog-cache.ts";
 config({ path: ".env.local", quiet: true });
 
 test(

@@ -61,6 +61,8 @@ catalogue cache in PostgreSQL.
 
 ## Running it
 
+Code placement and dependency rules are documented in [Project structure](docs/architecture/project-structure.md). Run `npm run check:architecture` to check layer boundaries and runtime cycles, and `npm run format:check` to verify formatting.
+
 ```bash
 npm install
 npm run dev
@@ -76,7 +78,7 @@ database connections, and `npm run db:apply` applies the migrations in
 ## Environment variables
 
 `NEXT_PUBLIC_SITE_URL` is required and has no fallback: every canonical,
-hreflang, sitemap entry and social card is built from it, so `lib/seo.ts`
+hreflang, sitemap entry and social card is built from it, so `src/server/seo/seo.ts`
 refuses to load without it rather than shipping an empty origin.
 
 Everything prefixed `NEXT_PUBLIC_` is **inlined into the client bundle at build
@@ -176,7 +178,7 @@ They need `DATABASE_URL` like the site does.
   one request.
 - **The data cache is held in memory.** Next writes every cached fetch to disk
   and never removes one; the catalogue's queries are unbounded, so that filled
-  the container. `cache-handler.js` keeps them in memory behind a ceiling and an
+  the container. `src/server/cache/next-handler.js` keeps them in memory behind a ceiling and an
   eviction order.
 
 ## Deploy
@@ -187,7 +189,7 @@ process tree behind Cloudflare on `uloggd.com`.
 `next.config.ts` sets `output: "standalone"`, which emits a self-contained
 server at `.next/standalone`, but that folder carries neither `.next/static`
 nor `public/`, so a deploy that skips them serves the site with no CSS and no
-images. `scripts/package-square.sh` builds and assembles the tree correctly:
+images. `scripts/deploy/package-square.sh` builds and assembles the tree correctly:
 
 ```bash
 npm run package:square
@@ -231,7 +233,7 @@ open one: [architecture](docs/README.md#architecture) for how something works,
 [legal](docs/README.md#legal) for what needs qualified review.
 
 The API reference a person reads is generated from
-`lib/docs/api-reference.ts` and lives at `/developers` on the site.
+`src/features/docs/api-reference.ts` and lives at `/developers` on the site.
 
 ## Licence
 

@@ -1,10 +1,10 @@
 const cluster = require("node:cluster");
 const path = require("node:path");
-const { memoryPlan } = require("./server-memory");
-const { createIgdbGate, attachIgdbGate } = require("./igdb-gate");
+const { memoryPlan } = require("./src/server/runtime/server-memory");
+const { createIgdbGate, attachIgdbGate } = require("./src/integrations/igdb/igdb-gate");
 
 const entrypoint = path.join(__dirname, ".next", "standalone", "server.js");
-const guard = path.join(__dirname, "worker-guard.js");
+const guard = path.join(__dirname, "src/server/runtime/worker-guard.js");
 const workerCount = Number(process.env.WEB_CONCURRENCY) || 3;
 const port = Number(process.env.PORT) || 3000;
 const hostname = process.env.HOSTNAME || "0.0.0.0";

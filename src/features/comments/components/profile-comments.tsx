@@ -1,0 +1,938 @@
+"use client";
+import { getMediaUrl } from "@/features/media/media-url";
+
+import * as Dialog from "@/components/ui/dialog";
+import * as DropdownMenu from "@/components/ui/dropdown-menu";
+import {
+  Check,
+  CornerDownRight,
+  Flag,
+  Link2,
+  LoaderCircle,
+  MessageCircle,
+  MoreHorizontal,
+  Pencil,
+  Send,
+  Trash2,
+  UserRoundX,
+  X,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { api, settle } from "@/shared/api/api-client";
+import { useEffect, useMemo, useState } from "react";
+import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
+import { useProfileLevels } from "@/features/profile/use-profile-levels";
+import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { isValidCommentBody, normalizeCommentBody } from "@/features/comments/comments";
+import { VerifiedBadge } from "@/features/profile/components/verified-badge";
+import {
+  commentErrorMessage,
+  reasonOf,
+  buildCommentTree,
+  CommentArticle,
+  CommentInlineForm,
+  CommentLike,
+  CommentReportDialog,
+  CommunityTextArea,
+  PendingComment,
+} from "./comment-parts";
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { StaffRemove } from "@/features/moderation/components/staff-remove";
+import { AnimatePresence } from "motion/react";
+
+export type ProfileComment = {
+  id: string;
+  public_id: string;
+  author_id: string;
+  parent_id: string | null;
+  body: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  like_count: number;
+  liked_by_viewer: boolean;
+  author: {
+    username: string;
+    display_name: string | null;
+    avatar_url: string | null;
+    verified: boolean;
+  };
+};
+
+type CommentNode = ProfileComment & { replies: CommentNode[] };
+
+export function ProfileComments({
+  profileId,
+  username,
+  viewerId,
+  comments,
+  canComment,
+  commentsClosed,
+  lang,
+}: {
+  profileId: string;
+  username: string;
+  viewerId: string | null;
+  comments: ProfileComment[];
+  canComment: boolean;
+  commentsClosed: boolean;
+  lang: UiLang;
+}) {
+  const pt = lang === "pt-BR";
+  const t = uiText(lang);
+  const router = useRouter();
+  const tree = useMemo(
+    () => buildCommentTree(comments) as CommentNode[],
+    [comments],
+  );
+  const levels = useProfileLevels(
+    useMemo(() => comments.map((comment) => comment.author_id), [comments]),
+  );
+  const [body, setBody] = useState("");
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [replyBody, setReplyBody] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editBody, setEditBody] = useState("");
+  const [armedDelete, setArmedDelete] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const [awaitingCommentId, setAwaitingCommentId] = useState<string | null>(
+    null,
+  );
+  // The mirror of `awaitingCommentId`: a deletion is done when the comment
+  // stops arriving in props, not when the RPC returns. Clearing the spinner on
+  // the RPC left the comment on screen for a beat, apparently untouched.
+  const [awaitingRemovalId, setAwaitingRemovalId] = useState<string | null>(
+    null,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [errorTarget, setErrorTarget] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<ProfileComment | null>(null);
+  const [removedReplyNotice, setRemovedReplyNotice] = useState(false);
+  const [copiedComment, setCopiedComment] = useState<string | null>(null);
+  const [blocking, setBlocking] = useState<ProfileComment | null>(null);
+  const [likes, setLikes] = useState(() =>
+    Object.fromEntries(
+      comments.map((comment) => [
+        comment.id,
+        {
+          count: comment.like_count,
+          liked: comment.liked_by_viewer,
+          pending: false,
+        },
+      ]),
+    ),
+  );
+
+  useEffect(() => {
+    if (
+      awaitingCommentId &&
+      comments.some((comment) => comment.id === awaitingCommentId)
+    ) {
+      const frame = window.requestAnimationFrame(() => {
+        setAwaitingCommentId(null);
+        setPending(null);
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+  }, [awaitingCommentId, comments]);
+
+  useEffect(() => {
+    if (!awaitingRemovalId) return;
+    // A deletion here is a tombstone, not a disappearance. `delete_profile_
+    // comment` blanks the body and stamps `deleted_at` so replies keep their
+    // parent, and the row comes back in the list marked deleted. Waiting for
+    // it to stop arriving was waiting for something that never happens: the
+    // spinner stayed up and `pending` stayed set, which disabled every form on
+    // the page until a reload.
+    const settled = comments.find(
+      (comment) => comment.id === awaitingRemovalId,
+    );
+    if (settled && !settled.deleted_at) return;
+    // Same frame trick as the arrival effect above, for the same lint rule:
+    // the state change waits a frame instead of running inside the effect.
+    const frame = window.requestAnimationFrame(() => {
+      setAwaitingRemovalId(null);
+      setPending(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [awaitingRemovalId, comments]);
+
+  useEffect(() => {
+    if (!awaitingRemovalId) return;
+    // The same backstop the arrival path has. Whatever else goes wrong, a
+    // refresh that never lands must not leave the page unable to comment.
+    const fallback = window.setTimeout(() => {
+      setAwaitingRemovalId(null);
+      setPending(null);
+    }, 6000);
+    return () => window.clearTimeout(fallback);
+  }, [awaitingRemovalId]);
+
+  useEffect(() => {
+    if (!awaitingCommentId) return;
+    const fallback = window.setTimeout(() => {
+      setAwaitingCommentId(null);
+      setPending(null);
+    }, 6000);
+    return () => window.clearTimeout(fallback);
+  }, [awaitingCommentId]);
+
+  async function createComment(content: string, parentId: string | null) {
+    const clean = normalizeCommentBody(content);
+    if (!clean || pending) return;
+    const pendingKey = parentId ? `reply-${parentId}` : "create";
+    if (!isValidCommentBody(clean)) {
+      setError(commentErrorMessage("invalid comment", lang));
+      setErrorTarget(pendingKey);
+      return;
+    }
+    setPending(pendingKey);
+    setError(null);
+    setErrorTarget(null);
+    const { data: created, error: createError } = await settle(
+      api.post<{ data: Record<string, unknown> }>("/comments", {
+        on: "profile",
+        id: username,
+        body: clean,
+        parent_id: parentId,
+      }),
+    );
+    if (createError) {
+      if (
+        parentId &&
+        (reasonOf(createError).includes("parent comment removed") ||
+          reasonOf(createError).includes("parent comment not found"))
+      ) {
+        setReplyTo(null);
+        setReplyBody("");
+        setRemovedReplyNotice(true);
+        router.refresh();
+      } else {
+        setError(commentErrorMessage(reasonOf(createError), lang));
+        setErrorTarget(pendingKey);
+      }
+      setPending(null);
+    } else {
+      requestXpRefresh();
+      if (parentId) {
+        setReplyTo(null);
+        setReplyBody("");
+      } else setBody("");
+      if (created?.id) setAwaitingCommentId(String(created.id));
+      router.refresh();
+      if (!created?.id) setPending(null);
+    }
+  }
+
+  async function updateComment(commentId: string) {
+    const clean = normalizeCommentBody(editBody);
+    const pendingKey = `edit-${commentId}`;
+    if (!clean || pending) return;
+    if (!isValidCommentBody(clean)) {
+      setError(commentErrorMessage("invalid comment", lang));
+      setErrorTarget(pendingKey);
+      return;
+    }
+    setPending(pendingKey);
+    setError(null);
+    setErrorTarget(null);
+    const { error: updateError } = await settle(
+      api.patch<{ data: unknown }>(`/comments/${commentId}`, { body: clean }),
+    );
+    if (updateError) {
+      setError(commentErrorMessage(reasonOf(updateError), lang));
+      setErrorTarget(pendingKey);
+    } else {
+      setEditing(null);
+      setEditBody("");
+      router.refresh();
+    }
+    setPending(null);
+  }
+
+  async function remove(comment: ProfileComment) {
+    if (pending) return;
+    if (armedDelete !== comment.id) {
+      setArmedDelete(comment.id);
+      window.setTimeout(
+        () =>
+          setArmedDelete((current) =>
+            current === comment.id ? null : current,
+          ),
+        4000,
+      );
+      return;
+    }
+    setArmedDelete(null);
+    setPending(`delete-${comment.id}`);
+    setError(null);
+    setErrorTarget(null);
+    const { error: deleteError } = await settle(
+      api.delete<{ data: unknown }>(`/comments/${comment.id}`),
+    );
+    if (deleteError) {
+      setError(
+        tri(
+          lang,
+          "Não foi possível excluir.",
+          "Could not delete.",
+          "No se pudo eliminar.",
+        ),
+      );
+      setErrorTarget(null);
+      setPending(null);
+    } else {
+      requestXpRefresh(false);
+      // The spinner stays up until the refreshed list arrives without this
+      // comment; the effect above clears it.
+      setAwaitingRemovalId(comment.id);
+      router.refresh();
+    }
+  }
+
+  async function report(reason: string, details: string) {
+    if (!viewerId || !reporting || pending) return;
+    setPending(`report-${reporting.id}`);
+    setError(null);
+    setErrorTarget(null);
+    const { error: reportError } = await settle(
+      api.post<{ data: unknown }>("/reports", {
+        on: "PROFILE_COMMENT",
+        id: reporting.id,
+        username: reporting.author.username,
+        reason,
+        details: details || null,
+      }),
+    );
+    if (reportError) {
+      setError(
+        tri(
+          lang,
+          "Não foi possível enviar a denúncia.",
+          "Could not send report.",
+          "No se pudo enviar la denuncia.",
+        ),
+      );
+      setErrorTarget(null);
+    } else {
+      setReporting(null);
+    }
+    setPending(null);
+  }
+
+  async function copyCommentLink(commentId: string, publicId: string) {
+    try {
+      const url = new URL(window.location.href);
+      url.hash = `comment-${publicId}`;
+      await navigator.clipboard.writeText(url.toString());
+      setCopiedComment(commentId);
+      window.setTimeout(
+        () =>
+          setCopiedComment((current) =>
+            current === commentId ? null : current,
+          ),
+        1800,
+      );
+    } catch {
+      setError(
+        tri(
+          lang,
+          "Não foi possível copiar o link.",
+          "Could not copy the link.",
+          "No se pudo copiar el enlace.",
+        ),
+      );
+      setErrorTarget(null);
+    }
+  }
+
+  async function blockCommentAuthor() {
+    if (!blocking || pending) return;
+    setPending(`block-${blocking.author_id}`);
+    setError(null);
+    setErrorTarget(null);
+    const { error: blockError } = await settle(
+      api.put<{ data: unknown }>(`/social/blocks/${blocking.author.username}`),
+    );
+    if (blockError) {
+      setError(
+        tri(
+          lang,
+          "Não foi possível bloquear este usuário.",
+          "Could not block this user.",
+          "No se pudo bloquear a este usuario.",
+        ),
+      );
+      setErrorTarget(null);
+    } else {
+      setBlocking(null);
+      router.refresh();
+    }
+    setPending(null);
+  }
+
+  function startReply(comment: ProfileComment) {
+    setError(null);
+    setErrorTarget(null);
+    setEditing(null);
+    setReplyBody("");
+    setReplyTo(comment.id);
+  }
+
+  function startEdit(comment: ProfileComment) {
+    setError(null);
+    setErrorTarget(null);
+    setReplyTo(null);
+    setEditBody(comment.body);
+    setEditing(comment.id);
+  }
+
+  function clearTargetedError(target: string) {
+    if (errorTarget !== target) return;
+    setError(null);
+    setErrorTarget(null);
+  }
+
+  async function toggleLike(comment: ProfileComment) {
+    if (!viewerId || viewerId === comment.author_id) return;
+    const current = likes[comment.id] ?? {
+      count: comment.like_count,
+      liked: comment.liked_by_viewer,
+      pending: false,
+    };
+    if (current.pending) return;
+    const optimistic = {
+      liked: !current.liked,
+      count: Math.max(0, current.count + (current.liked ? -1 : 1)),
+      pending: true,
+    };
+    setLikes((value) => ({ ...value, [comment.id]: optimistic }));
+    const { data: result, error: likeError } = await settle(
+      api.post<{ data: { liked: boolean; like_count: number } }>("/likes", {
+        on: "profile_comment",
+        id: comment.id,
+      }),
+    );
+    if (likeError) {
+      setLikes((value) => ({
+        ...value,
+        [comment.id]: { ...current, pending: false },
+      }));
+      setError(commentErrorMessage(reasonOf(likeError), lang));
+      setErrorTarget(null);
+      return;
+    }
+    setLikes((value) => ({
+      ...value,
+      [comment.id]: {
+        liked: Boolean(result?.liked),
+        count: Number(result?.like_count ?? optimistic.count),
+        pending: false,
+      },
+    }));
+  }
+
+  function renderComment(comment: CommentNode, depth = 0): React.ReactNode {
+    const name = comment.author.display_name || `@${comment.author.username}`;
+    const canDelete = viewerId === comment.author_id || viewerId === profileId;
+    const isAuthor = viewerId === comment.author_id;
+    const deleted = Boolean(comment.deleted_at);
+    const edited =
+      !deleted &&
+      new Date(comment.updated_at).getTime() -
+        new Date(comment.created_at).getTime() >
+        1000;
+    const commentLike = likes[comment.id] ?? {
+      count: comment.like_count,
+      liked: comment.liked_by_viewer,
+      pending: false,
+    };
+
+    return (
+      <div
+        className="profile-comment-thread"
+        data-depth={Math.min(depth, 3)}
+        data-has-replies={comment.replies.length > 0 || undefined}
+        key={comment.id}
+      >
+        <CommentArticle
+          id={comment.public_id}
+          trunk={comment.replies.length > 0}
+          deleted={deleted}
+          lang={lang}
+          username={comment.author.username}
+          name={name}
+          avatarUrl={getMediaUrl(comment.author.avatar_url)}
+          createdAt={comment.created_at}
+          edited={edited}
+          badge={
+            <>
+              {levels.get(comment.author_id) && (
+                <ProfileLevelBadge
+                  lang={lang}
+                  standing={levels.get(comment.author_id)!}
+                />
+              )}
+              {comment.author.verified && (
+                <VerifiedBadge lang={lang} profileId={comment.author_id} />
+              )}
+            </>
+          }
+          body={comment.body}
+          editor={
+            editing === comment.id ? (
+              <CommentInlineForm
+                value={editBody}
+                lang={lang}
+                pending={Boolean(pending)}
+                submitLabel={t.save}
+                submitIcon={
+                  pending === `edit-${comment.id}` ? (
+                    <LoaderCircle className="spin" size={13} aria-hidden />
+                  ) : null
+                }
+                onChange={(value) => {
+                  setEditBody(value);
+                  clearTargetedError(`edit-${comment.id}`);
+                }}
+                onCancel={() => {
+                  clearTargetedError(`edit-${comment.id}`);
+                  setEditing(null);
+                }}
+                onSubmit={() => void updateComment(comment.id)}
+                error={
+                  errorTarget === `edit-${comment.id}`
+                    ? (error ?? undefined)
+                    : undefined
+                }
+              />
+            ) : null
+          }
+          actions={
+            !editing ? (
+              <footer className="profile-comment-actions">
+                {!deleted && (
+                  <CommentLike
+                    lang={lang}
+                    count={commentLike.count}
+                    liked={commentLike.liked}
+                    canLike={Boolean(viewerId)}
+                    pending={commentLike.pending}
+                    onToggle={() => void toggleLike(comment)}
+                  />
+                )}
+                {canComment && !deleted && (
+                  <button
+                    className="profile-comment-reply-action"
+                    data-context-action="reply"
+                    type="button"
+                    onClick={() => startReply(comment)}
+                  >
+                    <CornerDownRight size={13} /> {t.reply}
+                  </button>
+                )}
+                {isAuthor && !deleted && (
+                  <button
+                    type="button"
+                    data-context-action="edit"
+                    onClick={() => startEdit(comment)}
+                  >
+                    <Pencil size={13} /> {t.edit}
+                  </button>
+                )}
+                {!deleted && (
+                  <StaffRemove
+                    kind="PROFILE_COMMENT"
+                    id={comment.id}
+                    lang={lang}
+                    authorId={comment.author_id}
+                    compact
+                  />
+                )}
+                {canDelete && !deleted && (
+                  <button
+                    type="button"
+                    disabled={Boolean(pending)}
+                    data-armed={armedDelete === comment.id || undefined}
+                    data-context-action="delete"
+                    onClick={() => void remove(comment)}
+                  >
+                    {pending === `delete-${comment.id}` ? (
+                      <LoaderCircle className="spin" size={13} aria-hidden />
+                    ) : (
+                      <Trash2 size={13} />
+                    )}
+                    {pending === `delete-${comment.id}`
+                      ? t.deleting
+                      : armedDelete === comment.id
+                        ? tri(
+                            lang,
+                            "Excluir mesmo?",
+                            "Really delete?",
+                            "¿Eliminar de verdad?",
+                          )
+                        : t.delete}
+                  </button>
+                )}
+                {!deleted && (
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger asChild>
+                      <button
+                        className="profile-comment-more"
+                        data-context-action="more"
+                        type="button"
+                        aria-label={tri(
+                          lang,
+                          "Mais ações do comentário",
+                          "More comment actions",
+                          "Más acciones del comentario",
+                        )}
+                      >
+                        <MoreHorizontal size={15} />
+                      </button>
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content
+                        className="profile-comment-action-menu"
+                        sideOffset={6}
+                        align="end"
+                      >
+                        <DropdownMenu.Item
+                          onSelect={() =>
+                            void copyCommentLink(comment.id, comment.public_id)
+                          }
+                        >
+                          {copiedComment === comment.id ? (
+                            <Check size={14} />
+                          ) : (
+                            <Link2 size={14} />
+                          )}
+                          {copiedComment === comment.id
+                            ? t.linkCopied
+                            : t.copyLink}
+                        </DropdownMenu.Item>
+                        {viewerId && viewerId !== comment.author_id && (
+                          <>
+                            <DropdownMenu.Item
+                              onSelect={() => setReporting(comment)}
+                            >
+                              <Flag size={14} />
+                              {tri(
+                                lang,
+                                "Denunciar comentário",
+                                "Report comment",
+                                "Denunciar comentario",
+                              )}
+                            </DropdownMenu.Item>
+                            <DropdownMenu.Item
+                              data-danger
+                              onSelect={() => setBlocking(comment)}
+                            >
+                              <UserRoundX size={14} />
+                              {tri(
+                                lang,
+                                "Bloquear usuário",
+                                "Block user",
+                                "Bloquear usuario",
+                              )}
+                            </DropdownMenu.Item>
+                          </>
+                        )}
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </DropdownMenu.Root>
+                )}
+              </footer>
+            ) : null
+          }
+        />
+        {replyTo === comment.id && (
+          <CommentInlineForm
+            label={tri(
+              lang,
+              `Respondendo a ${name}`,
+              `Replying to ${name}`,
+              `Respondiendo a ${name}`,
+            )}
+            value={replyBody}
+            lang={lang}
+            pending={Boolean(pending)}
+            submitLabel={t.reply}
+            submitIcon={
+              pending === `reply-${comment.id}` ? (
+                <LoaderCircle className="spin" size={13} aria-hidden />
+              ) : (
+                <Send size={13} />
+              )
+            }
+            placeholder={tri(
+              lang,
+              "Escreva sua resposta…",
+              "Write your reply…",
+              "Escribe tu respuesta…",
+            )}
+            onChange={(value) => {
+              setReplyBody(value);
+              clearTargetedError(`reply-${comment.id}`);
+            }}
+            onCancel={() => {
+              clearTargetedError(`reply-${comment.id}`);
+              setReplyTo(null);
+            }}
+            onSubmit={() => void createComment(replyBody, comment.id)}
+            error={
+              errorTarget === `reply-${comment.id}`
+                ? (error ?? undefined)
+                : undefined
+            }
+          />
+        )}
+        {comment.replies.length > 0 && (
+          <div className="profile-comment-replies">
+            {comment.replies.map((reply) => renderComment(reply, depth + 1))}
+            {pending === `reply-${comment.id}` && (
+              <PendingComment lang={lang} />
+            )}
+          </div>
+        )}
+        {comment.replies.length === 0 && pending === `reply-${comment.id}` && (
+          <div className="profile-comment-replies">
+            <PendingComment lang={lang} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <section
+      className="profile-comments"
+      aria-labelledby="profile-comments-title"
+    >
+      <header>
+        <div>
+          <h2 id="profile-comments-title">
+            <MessageCircle size={16} /> {t.comments}
+          </h2>
+          <p>
+            {tri(
+              lang,
+              "Converse com respeito. Respostas, edições e denúncias ficam na mesma conversa.",
+              "Keep it respectful. Replies, edits, and reports stay in the same conversation.",
+              "Conversa con respeto. Respuestas, ediciones y denuncias quedan en la misma conversación.",
+            )}
+          </p>
+        </div>
+        <span>{comments.filter((comment) => !comment.deleted_at).length}</span>
+      </header>
+
+      {canComment && (
+        <form
+          className="profile-comment-composer"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void createComment(body, null);
+          }}
+        >
+          <CommunityTextArea
+            id="profile-comment-body"
+            value={body}
+            maxLength={500}
+            rows={2}
+            label={tri(
+              lang,
+              "Inicie uma conversa",
+              "Start a conversation",
+              "Inicia una conversación",
+            )}
+            placeholder={tri(
+              lang,
+              "Adicione algo à conversa…",
+              "Add something to the conversation…",
+              "Añade algo a la conversación…",
+            )}
+            onChange={(value) => {
+              setBody(value);
+              clearTargetedError("create");
+            }}
+            countCodePoints
+            error={errorTarget === "create" ? (error ?? undefined) : undefined}
+            action={
+              <button
+                type="submit"
+                disabled={!isValidCommentBody(body) || Boolean(pending)}
+              >
+                {pending === "create" ? (
+                  <LoaderCircle className="spin" size={14} aria-hidden />
+                ) : (
+                  <Send size={14} />
+                )}
+                {t.comment}
+              </button>
+            }
+          />
+        </form>
+      )}
+
+      {!canComment && (
+        <p className="profile-comments-notice">
+          {commentsClosed
+            ? tri(
+                lang,
+                "Os comentários estão desativados neste perfil.",
+                "Comments are disabled on this profile.",
+                "Los comentarios están desactivados en este perfil.",
+              )
+            : viewerId
+              ? tri(
+                  lang,
+                  "Somente seguidores podem comentar neste perfil.",
+                  "Only followers can comment on this profile.",
+                  "Solo los seguidores pueden comentar en este perfil.",
+                )
+              : tri(
+                  lang,
+                  "Entre na sua conta para comentar.",
+                  "Sign in to leave a comment.",
+                  "Inicia sesión para comentar.",
+                )}
+        </p>
+      )}
+
+      {error && !errorTarget && (
+        <p className="profile-comments-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="profile-comment-list">
+        {pending === "create" && <PendingComment lang={lang} />}
+        {/* Exit animations need the tree wrapped, since React removes a deleted
+             comment before any transition on it could run. */}
+        <AnimatePresence initial={false}>
+          {tree.map((comment) => renderComment(comment))}
+        </AnimatePresence>
+        {!tree.length && (
+          <div className="profile-comments-empty">
+            <MessageCircle size={20} />
+            <span>
+              {tri(
+                lang,
+                "Ainda não há comentários.",
+                "No comments yet.",
+                "Todavía no hay comentarios.",
+              )}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <CommentReportDialog
+        open={Boolean(reporting)}
+        onClose={() => setReporting(null)}
+        onSubmit={(reason, details) => void report(reason, details)}
+        pending={pending === `report-${reporting?.id}`}
+        lang={lang}
+        className="profile-comment-report"
+      />
+
+      <Dialog.Root
+        open={removedReplyNotice}
+        onOpenChange={setRemovedReplyNotice}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="report-dialog-overlay" />
+          <Dialog.Content className="report-dialog profile-comment-report">
+            <header>
+              <div>
+                <span>
+                  {tri(
+                    lang,
+                    "CONVERSA ATUALIZADA",
+                    "THREAD UPDATED",
+                    "CONVERSACIÓN ACTUALIZADA",
+                  )}
+                </span>
+                <Dialog.Title>
+                  {tri(
+                    lang,
+                    "Não é mais possível responder",
+                    "This comment can no longer receive replies",
+                    "Este comentario ya no admite respuestas",
+                  )}
+                </Dialog.Title>
+              </div>
+              <Dialog.Close aria-label={t.close}>
+                <X size={17} />
+              </Dialog.Close>
+            </header>
+            <div className="profile-comment-removed-notice">
+              <Trash2 size={20} />
+              <p>
+                {tri(
+                  lang,
+                  "O comentário foi removido enquanto você escrevia. Conteúdos removidos não podem receber novas respostas.",
+                  "The comment was removed while you were writing. Removed content cannot receive new replies.",
+                  "El comentario se eliminó mientras escribías. El contenido eliminado no admite nuevas respuestas.",
+                )}
+              </p>
+              <Dialog.Close>{t.gotIt}</Dialog.Close>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root
+        open={Boolean(blocking)}
+        onOpenChange={(open) => !open && !pending && setBlocking(null)}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="report-dialog-overlay" />
+          <Dialog.Content className="report-dialog profile-comment-report">
+            <header>
+              <div>
+                <Dialog.Title>
+                  {pt
+                    ? `Bloquear @${blocking?.author.username ?? ""}?`
+                    : `Block @${blocking?.author.username ?? ""}?`}
+                </Dialog.Title>
+              </div>
+              <Dialog.Close aria-label={t.close}>
+                <X size={17} />
+              </Dialog.Close>
+            </header>
+            <div className="profile-comment-removed-notice">
+              <UserRoundX size={20} />
+              <p>
+                {tri(
+                  lang,
+                  "Vocês deixarão de se seguir e não poderão ver o conteúdo nem interagir um com o outro.",
+                  "You will unfollow each other and will no longer see or interact with each other's content.",
+                  "Dejaréis de seguiros y no podréis ver el contenido ni interactuar entre vosotros.",
+                )}
+              </p>
+              <footer>
+                <Dialog.Close disabled={Boolean(pending)}>
+                  {t.cancel}
+                </Dialog.Close>
+                <button
+                  type="button"
+                  data-danger
+                  disabled={Boolean(pending)}
+                  onClick={() => void blockCommentAuthor()}
+                >
+                  {pending?.startsWith("block-") && (
+                    <LoaderCircle className="spin" size={14} />
+                  )}
+                  {pending?.startsWith("block-")
+                    ? tri(lang, "Bloqueando…", "Blocking…", "Bloqueando…")
+                    : t.block}
+                </button>
+              </footer>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </section>
+  );
+}

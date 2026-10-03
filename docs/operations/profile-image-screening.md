@@ -82,7 +82,7 @@ detection record remains. Reports and human moderation remain necessary.
 Validation:
 
 ```text
-npx tsx --test tests/unit/profile-image-screening.test.mts
+npx tsx --test tests/unit/server/media/profile-image-screening.test.mts
 npm run test:e2e:built -- profile-image-screening --project=desktop-chromium --workers=1
 npx tsx --test tests/db/image-upload-privileges.test.mts
 ```

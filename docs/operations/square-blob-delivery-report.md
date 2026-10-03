@@ -6,10 +6,10 @@ Novos uploads de avatar, banner, captura e imagem de jornada passam pelo Square 
 
 ## 2. Arquivos criados
 
-- `lib/user-image.ts`, `image-animation.ts`: processamento e detecção antes do crop.
-- `lib/square-blob.ts`, `blob-storage-core.ts`: fachada privada S3 e comandos testáveis.
-- `lib/media-url.ts`, `media-download.ts`, `media-cleanup.ts`, `media-migration.ts`: referências, download limitado, fila de limpeza e migração.
-- `lib/profile-image-error.ts`, `catalog-background.ts`: mensagens comuns e trabalho de catálogo fora do contexto de renderização.
+- `src/server/media/user-image.ts`, `image-animation.ts`: processamento e detecção antes do crop.
+- `src/integrations/square/square-blob.ts`, `blob-storage-core.ts`: fachada privada S3 e comandos testáveis.
+- `src/features/media/media-url.ts`, `media-download.ts`, `media-cleanup.ts`, `media-migration.ts`: referências, download limitado, fila de limpeza e migração.
+- `src/features/media/profile-image-error.ts`, `catalog-background.ts`: mensagens comuns e trabalho de catálogo fora do contexto de renderização.
 - Quatro scripts de mídia, três migrações SQL, testes unitários/DB/browser e documentação operacional.
 
 ## 3. Arquivos alterados

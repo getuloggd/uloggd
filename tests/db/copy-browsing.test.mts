@@ -6,7 +6,7 @@ import {
   copyOrderBy,
   copySortKey,
   type CopySort,
-} from "../../lib/copy-browsing.ts";
+} from "@/features/library/copy-browsing.ts";
 import { hasDatabase, makeProfile, withRollback } from "./harness.mts";
 
 /**

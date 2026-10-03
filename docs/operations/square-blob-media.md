@@ -4,7 +4,7 @@ New avatar, banner, screenshot and journal uploads use the S3-compatible Square 
 
 ## Pipeline
 
-The authenticated route checks ownership, request size and rate limits before expensive work. `lib/user-image.ts` validates actual decoded bytes and any claimed MIME, applies EXIF rotation to still images, resizes without enlargement, converts to sRGB, strips private metadata and produces only static AVIF or animated WebP. `lib/server-image-screening.ts` checks the exact published bytes; avatar/banner content is refused when sensitive, while screenshots/journal images retain their existing sensitive-content flags. No originals or separate thumbnails are stored.
+The authenticated route checks ownership, request size and rate limits before expensive work. `src/server/media/user-image.ts` validates actual decoded bytes and any claimed MIME, applies EXIF rotation to still images, resizes without enlargement, converts to sRGB, strips private metadata and produces only static AVIF or animated WebP. `src/server/media/server-image-screening.ts` checks the exact published bytes; avatar/banner content is refused when sensitive, while screenshots/journal images retain their existing sensitive-content flags. No originals or separate thumbnails are stored.
 
 Only one encoding/inference slot runs per worker by default (`IMAGE_PROCESSING_CONCURRENCY=1`, `SHARP_CONCURRENCY=2`, bounded queue). The resized raw pixels are reused across at most four static quality attempts or three animated attempts. Already-small output is encoded once.
 
@@ -20,7 +20,7 @@ Sharp's [output API](https://sharp.pixelplumbing.com/api-output/) documents that
 
 ## Storage and references
 
-The server-only `lib/square-blob.ts` owns the S3 client (`forcePathStyle: true`, two attempts, bounded request timeout). Only server credentials are passed to it. Keys are `avatars|banners|screenshots|journal/<owner UUID>/<random UUID>.avif|webp`; `PutObject` uses `If-None-Match: *` and `Cache-Control: public, max-age=31536000, immutable`. The database stores only the key. `lib/media-url.ts` resolves it to the configured public origin at rendering/API boundaries, and validates ownership and traversal restrictions for deletions.
+The server-only `src/integrations/square/square-blob.ts` owns the S3 client (`forcePathStyle: true`, two attempts, bounded request timeout). Only server credentials are passed to it. Keys are `avatars|banners|screenshots|journal/<owner UUID>/<random UUID>.avif|webp`; `PutObject` uses `If-None-Match: *` and `Cache-Control: public, max-age=31536000, immutable`. The database stores only the key. `src/features/media/media-url.ts` resolves it to the configured public origin at rendering/API boundaries, and validates ownership and traversal restrictions for deletions.
 
 The existing global Next image bypass is retained because this project already uses direct image delivery to avoid optimizer quotas; animated WebP therefore stays animated. The media origin is allowlisted. OG images decode AVIF/WebP to a bounded PNG for Satori.
 

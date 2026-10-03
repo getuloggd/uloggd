@@ -1,0 +1,1279 @@
+/* Named journeys: playthrough picker + naming panel inside the log modal. */
+/* Every journey for this game, listed like the review history strip: title,
+   size, a selected state, and its own delete. Rows lay out in a grid so long
+   titles ellipsis instead of widening the dialog. */
+.journey-history-strip {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid var(--surface-border);
+  border-radius: 11px;
+  background: var(--console-inset);
+}
+.journey-history-strip > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.journey-history-strip > header > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.journey-history-strip > header strong {
+  color: var(--screen-white);
+  font-size: 0.6875rem;
+  font-weight: 640;
+}
+.journey-history-strip > header small {
+  overflow: hidden;
+  color: var(--screen-muted);
+  font-size: 0.59375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.journey-history-strip > header > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 24px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+.journey-history-strip > ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: 7px;
+  min-width: 0;
+  max-height: 232px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.journey-history-strip li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.journey-history-strip li:not([data-lead]) > button:first-child {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  text-align: left;
+  cursor: pointer;
+}
+.journey-history-strip
+  li:not([data-lead])
+  > button:first-child:hover:not(:disabled) {
+  border-color: var(--shell-line-strong);
+  background: var(--console-hover);
+}
+.journey-history-strip li[data-active]:not([data-lead]) > button:first-child {
+  border-color: var(--state-playing-border);
+  background: var(--state-playing-soft-bg);
+  color: var(--state-playing-text);
+}
+.journey-history-strip li span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.journey-history-strip li strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.journey-history-strip li[data-active] strong {
+  color: var(--state-playing-text);
+}
+.journey-history-strip li small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+.journey-history-strip [data-delete] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--screen-muted);
+  cursor: pointer;
+}
+.journey-history-strip [data-delete]:hover:not(:disabled) {
+  border-color: rgb(231 154 154 / 34%);
+  color: var(--danger-text);
+}
+.journey-history-strip li[data-lead] {
+  display: grid;
+  grid-template-columns: auto;
+  justify-content: start;
+}
+.journey-history-strip [data-new] {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px dashed var(--brand-blurple);
+  border-radius: 999px;
+  background: var(--brand-blurple-wash);
+  color: var(--tonal-brand-text);
+  font-size: 0.6875rem;
+  font-weight: 640;
+  cursor: pointer;
+}
+.journey-history-strip [data-new][data-active] {
+  border-style: solid;
+}
+.journey-history-strip button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+/* Deleting a journey takes its sessions with it, so it asks first. */
+.journey-delete-backdrop {
+  position: fixed;
+  z-index: var(--layer-dialog-backdrop);
+  inset: 0;
+  background: var(--overlay-scrim);
+  backdrop-filter: blur(3px);
+}
+.journey-delete-backdrop[data-open] {
+  animation: veil-in var(--motion-enter) var(--ease-out);
+}
+.journey-delete-backdrop[data-closed] {
+  animation: veil-out var(--motion-quick) var(--ease-out);
+}
+.journey-delete-dialog {
+  position: fixed;
+  z-index: var(--layer-dialog);
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 12px;
+  width: min(400px, calc(100vw - 28px));
+  padding: 20px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  background: var(--console-panel);
+  box-shadow: 0 26px 70px var(--overlay-shadow);
+  animation: modal-center-in var(--motion-normal) var(--ease-out);
+}
+.journey-delete-dialog[data-closed] {
+  pointer-events: none;
+  animation: modal-center-out var(--motion-quick) var(--ease-in);
+}
+.journey-delete-dialog h2 {
+  margin: 0;
+  color: var(--screen-white);
+  font-size: 1rem;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+}
+.journey-delete-dialog p {
+  margin: 0;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+.journey-delete-dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.journey-delete-dialog footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-panel);
+  color: var(--screen-dim);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.journey-delete-dialog footer button[data-danger] {
+  border-color: color-mix(in srgb, var(--danger-text) 34%, transparent);
+  background: color-mix(in srgb, var(--danger-text) 10%, transparent);
+  color: var(--danger-text);
+}
+@media (max-width: 700px) {
+  .journey-delete-dialog {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+    border-radius: 15px 15px 0 0;
+    transform: none;
+    animation-name: modal-sheet-in;
+  }
+  .journey-delete-dialog[data-closed] {
+    animation-name: modal-sheet-out;
+  }
+}
+
+/* Both studios open on a chooser and step into the editor; this is the bar
+   that walks back, and the chooser's own footer. */
+.studio-step-bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 12px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--shell-line);
+  background: var(--console-inset);
+}
+.studio-step-bar > button {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.65625rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.studio-step-bar > button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.studio-step-bar > span {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--screen-white);
+  font-size: 0.71875rem;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Full-bleed inside the form, so the negative margin has to track the form's
+   padding, hard-coding the desktop value overflowed the tighter mobile
+   padding and put the horizontal scrollbar back. */
+.journey-editor .studio-step-bar {
+  margin: calc(var(--editor-pad-y) * -1) calc(var(--editor-pad-x) * -1) 0;
+  padding-inline: var(--editor-pad-x);
+}
+/* Both choosers sit inside a `.social-editor-form`, so the sticky-footer and
+   button styling already applied to editor footers carries over; only the
+   primary action needs saying. */
+/* Its children carry their own padding, so the step itself has none, and the
+   bleed variables have to say so or the footer would hang off the edge. */
+.social-editor-form.studio-choose-step {
+  --editor-pad-x: 0px;
+  --editor-pad-y: 0px;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+.studio-choose-actions {
+  flex: none;
+}
+.studio-choose-actions [data-primary] {
+  background: var(--brand-blurple);
+  color: white;
+}
+.studio-choose-actions [data-primary]:hover:not(:disabled) {
+  background: var(--brand-blurple-bright);
+}
+.studio-choose-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* As its own step the strip owns the dialog body, so it scrolls the list
+   instead of the row, and its cards wrap into a grid. */
+/* The strip on its own, as the whole body of the "new review" dialog.
+ *
+ * These rules aimed at `> div`, which is what the list used to be. It is a
+ * `ul` now, so none of them matched: the list kept the horizontal scrolling
+ * layout meant for a strip inside a form, the count floated off to the right
+ * of a header that had nothing to balance it, and the one chip in it sat in a
+ * box of its own with a dialog's worth of space around it. */
+.review-history-strip[data-standalone] {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 20px 24px 22px;
+  border-bottom: 0;
+  background: transparent;
+}
+/* The count belongs beside the heading it counts, not against the far edge
+   of the dialog. */
+.review-history-strip[data-standalone] > header {
+  /* Against the heading's own line, not the middle of a two-line block. */
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.review-history-strip[data-standalone] > header > span {
+  margin-top: 1px;
+}
+.review-history-strip[data-standalone] > header > div {
+  flex: 0 1 auto;
+}
+.review-history-strip[data-standalone] > header strong {
+  font-size: 0.8125rem;
+}
+.review-history-strip[data-standalone] > header small {
+  font-size: 0.6875rem;
+  white-space: normal;
+}
+/* Wrapping rows rather than one scrolling line: this is the list, not a
+   strip squeezed in beside a form. */
+.review-history-strip[data-standalone] > ul {
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.review-history-strip[data-standalone] > ul > li {
+  display: flex;
+  flex: 1 1 220px;
+}
+.review-history-strip[data-standalone] > ul > li[data-lead] {
+  flex: 0 0 auto;
+}
+.review-history-strip[data-standalone] > ul > li > a {
+  flex: 1 1 auto;
+  max-width: none;
+}
+.journey-manage {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: -3px;
+}
+.journey-manage button,
+.journey-manage a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 580;
+  transition:
+    background-color var(--motion-instant) var(--ease-out),
+    border-color var(--motion-instant) var(--ease-out),
+    color var(--motion-instant) var(--ease-out);
+}
+.journey-manage button:hover:not(:disabled),
+.journey-manage a:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.journey-manage button[data-armed] {
+  border-color: rgb(231 154 154 / 40%);
+  background: rgb(231 122 122 / 12%);
+  color: var(--danger-text);
+}
+.journey-naming {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 9px;
+  padding: 13px;
+  border: 1px solid var(--surface-border);
+  border-radius: 11px;
+  background: var(--console-inset);
+  animation: catalog-filter-content-in var(--motion-enter) var(--ease-out) both;
+}
+.journey-naming > span {
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 620;
+}
+.journey-naming > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.journey-naming input {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-white);
+  font-size: 0.75rem;
+}
+.journey-naming input:focus-visible {
+  outline: 2px solid var(--state-playing-border);
+  outline-offset: 1px;
+}
+.journey-naming > div > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid var(--state-playing-border);
+  border-radius: 8px;
+  background: var(--state-playing-soft-bg);
+  color: var(--state-playing-text);
+  font-size: 0.6875rem;
+  font-weight: 620;
+  transition:
+    background-color var(--motion-instant) var(--ease-out),
+    color var(--motion-instant) var(--ease-out),
+    opacity var(--motion-instant) var(--ease-out);
+}
+.journey-naming > div > button:hover:not(:disabled) {
+  background: var(--state-playing-bg);
+}
+.journey-naming > div > button:disabled {
+  opacity: 0.45;
+}
+.journey-naming > div > button[data-quiet] {
+  border-color: transparent;
+  background: none;
+  color: var(--screen-muted);
+}
+.journey-naming > div > button[data-quiet]:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.journey-naming > p {
+  margin: 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.55;
+}
+.journey-overview {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  border: 1px solid var(--surface-border);
+  border-radius: 11px;
+  background: var(--console-raised);
+}
+.journey-overview > header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 15px 12px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.journey-overview > header > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.journey-overview > header span {
+  color: var(--state-playing-text);
+  font-size: 0.5625rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+}
+.journey-overview > header strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.9375rem;
+  font-weight: 630;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.journey-overview > header p {
+  max-width: 280px;
+  margin: 0;
+  color: var(--screen-muted);
+  font-size: 0.65625rem;
+  line-height: 1.45;
+  text-align: right;
+}
+.journey-overview dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+.journey-overview dl > div {
+  min-width: 0;
+  padding: 12px 14px;
+  border-left: 1px solid var(--shell-line);
+}
+.journey-overview dl > div:first-child {
+  border-left: 0;
+}
+.journey-overview dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--screen-muted);
+  font-size: 0.59375rem;
+  font-weight: 560;
+}
+.journey-overview dt svg {
+  color: var(--state-playing-text);
+}
+.journey-overview dl > div[data-finished] dt svg {
+  color: var(--state-completed-text);
+}
+.journey-overview dd {
+  overflow: hidden;
+  margin: 7px 0 0;
+  color: var(--screen-white);
+  font-size: 0.8125rem;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.journey-studio-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  overflow-x: hidden;
+}
+.journey-studio-dialog .journey-editor {
+  gap: 12px;
+}
+.journey-editor-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.journey-editor-summary {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.journey-studio-dialog .journey-manage {
+  flex-wrap: wrap;
+}
+.journey-studio-dialog .journey-manage button,
+.journey-studio-dialog .journey-manage a {
+  flex: 0 0 auto;
+}
+/* Journey links on activity rows and the review page */
+.review-page-journey {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--state-playing-border);
+  border-radius: 7px;
+  background: var(--state-playing-soft-bg);
+  color: var(--state-playing-text);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  transition:
+    background-color var(--motion-instant) var(--ease-out),
+    color var(--motion-instant) var(--ease-out);
+}
+.review-page-journey:hover {
+  background: var(--state-playing-bg);
+  color: var(--screen-white);
+}
+
+/* Journey calendar: drag-across-days range picker inside the log modal. */
+.journey-calendar {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 11px;
+  background: var(--console-inset);
+}
+.journey-calendar > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.journey-calendar > header > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+/* `Intl` yields "julho de 2026"; only the first letter should rise.
+   `capitalize` lifts every word and produced "Julho De 2026", and the same
+   for the day heading, "Quinta-feira, 30 De Julho De 2026". */
+.journey-calendar > header strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.journey-calendar > header strong::first-letter {
+  text-transform: uppercase;
+}
+.journey-calendar > header button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--surface-border);
+  border-radius: 7px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+}
+.journey-calendar > header button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.journey-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.journey-calendar-weekday {
+  display: grid;
+  place-items: center;
+  min-height: 22px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+/* Day cells: the calendar is the session editor. Logged days show their
+   played time over a playing-blue heat scale; contiguous logged days fuse
+   into bars by dropping the radius between them and bridging the grid gap. */
+.journey-calendar-grid > span:not(.journey-calendar-weekday) {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  height: 42px;
+  min-width: 0;
+  border-radius: 7px;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--motion-instant) var(--ease-out),
+    color var(--motion-instant) var(--ease-out),
+    box-shadow var(--motion-instant) var(--ease-out),
+    transform var(--motion-instant) var(--ease-out);
+}
+.journey-calendar-grid > span b {
+  font-weight: inherit;
+  line-height: 1;
+}
+.journey-calendar-grid > span small {
+  color: inherit;
+  font-size: 0.5625rem;
+  line-height: 1;
+  opacity: 0.75;
+}
+.journey-calendar-grid > span[data-day] {
+  cursor: pointer;
+}
+.journey-calendar-grid > span[data-day]:active {
+  transform: scale(0.92);
+}
+.journey-calendar[data-busy] .journey-calendar-grid {
+  opacity: 0.6;
+  pointer-events: none;
+}
+/* Floats over the dimmed grid rather than sitting above it: inserting a row
+   would push the whole calendar down every time a save started. */
+.journey-calendar-busy {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--state-playing-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--console-raised) 92%, transparent);
+  color: var(--state-playing-text);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+  transform: translate(-50%, -50%);
+}
+.journey-calendar-grid:not([data-dragging]) > span[data-day]:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.journey-calendar-grid > span[data-disabled] {
+  color: var(--screen-muted);
+  opacity: 0.4;
+}
+.journey-calendar-grid > span[data-today]:not([data-logged]) {
+  outline: 1px solid var(--state-playing-border);
+  outline-offset: -1px;
+  color: var(--state-playing-text);
+}
+.journey-calendar-grid > span[data-logged] {
+  color: var(--state-playing-text);
+  font-weight: 600;
+}
+.journey-calendar-grid > span[data-level="1"] {
+  background: color-mix(in srgb, var(--state-playing-bg) 40%, transparent);
+}
+.journey-calendar-grid > span[data-level="2"] {
+  background: color-mix(in srgb, var(--state-playing-bg) 55%, transparent);
+}
+.journey-calendar-grid > span[data-level="3"] {
+  background: color-mix(in srgb, var(--state-playing-bg) 70%, transparent);
+}
+.journey-calendar-grid > span[data-level="4"] {
+  background: color-mix(in srgb, var(--state-playing-bg) 85%, transparent);
+}
+.journey-calendar-grid > span[data-level="5"] {
+  background: var(--state-playing-bg);
+}
+.journey-calendar-grid > span[data-conn-left] {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.journey-calendar-grid > span[data-conn-right] {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.journey-calendar-grid > span[data-adding] {
+  background: var(--brand-blurple-wash);
+  outline: 1px solid rgb(88 101 242 / 45%);
+  outline-offset: -1px;
+  color: var(--tonal-brand-text);
+  transform: scale(1.04);
+}
+.journey-calendar-grid > span[data-removing] {
+  background: rgb(231 154 154 / 14%);
+  outline: 1px solid rgb(231 154 154 / 45%);
+  outline-offset: -1px;
+  color: var(--danger-text);
+  transform: scale(1.04);
+}
+/* Painted stretch reads as one connected bar while dragging. */
+.journey-calendar-grid > span[data-sel-left] {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  transform: none;
+}
+.journey-calendar-grid > span[data-sel-right] {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  transform: none;
+}
+.journey-calendar-grid > span[data-adding][data-sel-left] {
+}
+.journey-calendar-grid > span[data-removing][data-sel-left] {
+}
+.journey-day-marks {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: inline-flex;
+  gap: 2px;
+  font-style: normal;
+}
+.journey-day-marks svg[data-mark="start"] {
+  color: var(--state-playing-text);
+}
+.journey-day-marks svg[data-mark="finish"] {
+  color: var(--state-completed-text);
+}
+/* A day holding more than one entry says so, so the summed time on the cell is
+   never mistaken for a single long session. */
+.journey-day-count {
+  position: absolute;
+  bottom: 3px;
+  left: 4px;
+  min-width: 13px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--console-black) 55%, transparent);
+  color: var(--screen-white);
+  font-size: 0.5rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+}
+.journey-calendar-jumps {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.journey-calendar-jumps > span {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+.journey-calendar-jumps button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--surface-border);
+  border-radius: 7px;
+  background: var(--console-raised);
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 600;
+}
+.journey-calendar-jumps button:hover:not(:disabled) {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.journey-calendar-jumps button:disabled {
+  opacity: 0.4;
+}
+.journey-calendar-hint {
+  margin: 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+/* Floating count pill while painting days */
+.journey-drag-pill {
+  position: fixed;
+  z-index: 140;
+  bottom: 26px;
+  left: 50%;
+  padding: 9px 16px;
+  border: 1px solid rgb(88 101 242 / 34%);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--console-raised) 82%, transparent);
+  backdrop-filter: blur(10px);
+  color: var(--tonal-brand-text);
+  font-size: 0.75rem;
+  font-weight: 620;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 12px) scale(0.9);
+  transition:
+    opacity var(--motion-normal) cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform var(--motion-normal) cubic-bezier(0.34, 1.56, 0.64, 1),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.journey-drag-pill[data-visible] {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+.journey-drag-pill[data-mode="remove"] {
+  border-color: rgb(231 154 154 / 40%);
+  color: var(--danger-text);
+}
+/* Accessible fallback + day editor */
+.journey-open-day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.journey-open-day > button {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.journey-open-day > button:hover:not(:disabled) {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.journey-day-editor {
+  animation: catalog-filter-content-in var(--motion-enter) var(--ease-out) both;
+}
+.journey-day-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.journey-day-heading > button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+}
+.journey-day-heading > button:hover:not(:disabled) {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.journey-day-heading > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.journey-day-heading span {
+  color: var(--brand-blurple-bright);
+  font-size: 0.5625rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+}
+.journey-day-heading strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.875rem;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.journey-day-heading strong::first-letter {
+  text-transform: uppercase;
+}
+.journey-time-fields > span {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.journey-time-fields > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.journey-time-fields > div > b {
+  margin-top: 8px;
+  color: var(--screen-muted);
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+.journey-time-fields label {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.journey-time-fields input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  outline: 0;
+  background: var(--console-inset);
+  color: var(--screen-white);
+  font: 560 0.9375rem var(--interface-font-family);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.journey-time-fields input:focus {
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.journey-time-fields small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+/* Optional clock time on a journal entry. Sits beside the played-time fields
+   but stays visually quieter: most entries never set it. */
+.journey-clock-field {
+  display: grid;
+  gap: 8px;
+}
+.journey-clock-field > label {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.journey-clock-field > label small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 500;
+}
+.journey-clock-field > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.journey-clock-field input {
+  min-width: 140px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  outline: 0;
+  background: var(--console-inset);
+  color: var(--screen-white);
+  font: 560 0.875rem var(--interface-font-family);
+  font-variant-numeric: tabular-nums;
+}
+.journey-clock-field input:focus {
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.journey-clock-field button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--screen-muted);
+}
+.journey-clock-field button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+
+/* One day of the journal, listing the entries already recorded on it. */
+.journey-day-sheet {
+  animation: catalog-filter-content-in var(--motion-enter) var(--ease-out) both;
+}
+.journey-day-heading > em {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.journey-day-entries {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.journey-day-entries button {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  text-align: left;
+  cursor: pointer;
+}
+.journey-day-entries button:hover:not(:disabled) {
+  border-color: var(--shell-line-strong);
+  background: var(--console-hover);
+}
+.journey-day-entries button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.journey-day-entries[aria-busy="true"] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.journey-day-entries b {
+  color: var(--brand-blurple-bright);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.journey-day-entries span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.journey-day-entries strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 580;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.journey-day-entries small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+/* Three actions live here once a day has entries, delete, back, add, so the
+   row wraps instead of squeezing the labels on a narrow dialog. */
+.journey-day-actions {
+  flex-wrap: wrap;
+}
+.journey-day-actions [data-primary] {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-color: transparent;
+  background: var(--brand-blurple);
+  color: white;
+}
+.journey-day-actions [data-primary]:hover:not(:disabled) {
+  background: var(--brand-blurple-bright);
+}
+.journey-day-actions .journey-day-remove {
+  margin-right: auto;
+  color: var(--danger-text);
+}
+.journey-day-actions .journey-day-remove:hover:not(:disabled) {
+  border-color: rgb(231 154 154 / 34%);
+}
+.journey-day-actions .journey-day-remove[data-armed] {
+  border-color: rgb(231 154 154 / 40%);
+  background: rgb(231 122 122 / 12%);
+}
+.journey-date-fields {
+  grid-column: 1 / -1;
+}
+.journey-milestones {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.journey-milestones button {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  min-height: 58px;
+  padding: 10px 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-panel);
+  color: var(--screen-muted);
+  text-align: left;
+}
+.journey-milestones button > span {
+  display: grid;
+  gap: 3px;
+}
+.journey-milestones strong {
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+}
+.journey-milestones small {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+.journey-milestones button[data-milestone="start"][aria-pressed="true"] {
+  border-color: var(--state-playing-border);
+  background: var(--state-playing-soft-bg);
+  color: var(--state-playing-text);
+}
+.journey-milestones button[data-milestone="finish"][aria-pressed="true"] {
+  border-color: var(--state-completed-border);
+  background: var(--state-completed-soft-bg);
+  color: var(--state-completed-text);
+}
+.journey-milestones button[aria-pressed="true"] strong,
+.journey-milestones button[aria-pressed="true"] small {
+  color: inherit;
+}
+.journey-milestone-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.journey-milestone-badge[data-milestone="start"] {
+  border-color: var(--state-playing-border);
+  background: var(--state-playing-soft-bg);
+  color: var(--state-playing-text);
+}
+.journey-milestone-badge[data-milestone="finish"] {
+  border-color: var(--state-completed-border);
+  background: var(--state-completed-soft-bg);
+  color: var(--state-completed-text);
+}
+@media (max-width: 620px) {
+  .journey-overview > header {
+    display: grid;
+    gap: 7px;
+  }
+  .journey-overview > header p {
+    max-width: none;
+    text-align: left;
+  }
+  .journey-overview dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .journey-overview dl > div:nth-child(3) {
+    border-left: 0;
+  }
+  .journey-overview dl > div:nth-child(n + 3) {
+    border-top: 1px solid var(--shell-line);
+  }
+  .journey-milestones {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journey-calendar-grid > span:not(.journey-calendar-weekday) {
+    transition-duration: 0.01ms;
+  }
+}
+

@@ -32,5 +32,7 @@ jobs:
       - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm run lint
+      - run: npm run check:architecture
+      - run: npm run format:check
       - run: npm run test:unit
       - run: npm run build

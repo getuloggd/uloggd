@@ -8,7 +8,7 @@ import {
   giveLibrary,
   type TestAccount,
 } from "./fixtures/account";
-import type { AwardAnswer } from "../../lib/awards";
+import type { AwardAnswer } from "@/features/awards/awards";
 
 test.describe("custom game awards", () => {
   test.skip(!canSignIn, "needs Supabase credentials");
@@ -64,6 +64,7 @@ test.describe("custom game awards", () => {
   });
 
   test("create, customize, publish and share an edition", async ({
+    baseURL,
     page,
     context,
     browser,
@@ -146,7 +147,7 @@ test.describe("custom game awards", () => {
     await expect(page.locator(".awards-winner")).toHaveText("Vencedor");
     const pathname = new URL(page.url()).pathname;
     const anonymous = await browser.newContext({
-      baseURL: "http://localhost:3100",
+      baseURL,
     });
     try {
       const shared = await anonymous.newPage();
@@ -189,6 +190,7 @@ test.describe("custom game awards", () => {
   });
 
   test("a published edition can be liked and commented on, and its owner hears about it", async ({
+    baseURL,
     context,
     browser,
   }) => {
@@ -217,7 +219,7 @@ test.describe("custom game awards", () => {
     const award = (await made.json()).data;
     const reader = await createAccount("awardfan");
     const theirs = await browser.newContext({
-      baseURL: "http://localhost:3100",
+      baseURL,
     });
     try {
       await signIn(theirs, reader);
@@ -270,6 +272,7 @@ test.describe("custom game awards", () => {
   });
 
   test("source lists restrict choices live; drafts and private pools stay private", async ({
+    baseURL,
     page,
     context,
     browser,
@@ -308,7 +311,7 @@ test.describe("custom game awards", () => {
     expect(made.ok(), await made.text()).toBe(true);
     const award = (await made.json()).data;
     const anonymous = await browser.newContext({
-      baseURL: "http://localhost:3100",
+      baseURL,
     });
     try {
       expect(

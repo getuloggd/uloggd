@@ -1,0 +1,710 @@
+/* Community-first Home: social context leads, catalogue shelves support it. */
+.home-community-main {
+  overflow: hidden;
+}
+.home-community-intro {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 28px;
+  /* Tall enough for the artwork to read as artwork. At a hundred and sixty
+     the picture was a strip behind two buttons, which is the shape that made
+     the band look like it was holding the page open rather than using it. */
+  min-height: 268px;
+  padding: 28px 32px 26px;
+  overflow: hidden;
+  isolation: isolate;
+  border-bottom: 1px solid var(--shell-line);
+  background:
+    radial-gradient(circle at 84% 12%, rgb(88 101 242 / 13%), transparent 36%),
+    var(--console-panel);
+}
+.home-community-intro > div:first-child {
+  max-width: 660px;
+}
+/* The artwork of whatever the band is pointing at.
+ *
+ * Masked rather than covered: the panel colour is underneath, and the picture
+ * is let through only on the side the text is not on. A scrim over a picture
+ * somebody chose to show is worth arguing about, which is why the profile
+ * banner no longer has one, but this picture is here to be a background and
+ * the name has to be readable on top of it.
+ */
+.home-spotlight-art {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-position: center 28%;
+  background-repeat: no-repeat;
+  background-size: cover;
+  opacity: 0.72;
+  mask-image:
+    linear-gradient(90deg, transparent 2%, black 52%),
+    linear-gradient(180deg, black 68%, transparent 100%);
+  mask-composite: intersect;
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 2%, black 52%),
+    linear-gradient(180deg, black 68%, transparent 100%);
+  -webkit-mask-composite: source-in;
+}
+/* No column free of the text on a phone, so the picture goes under the whole
+   band rather than beside it, and very quietly, because every word in the
+   band is then sitting on top of it. */
+@media (max-width: 620px) {
+  .home-spotlight-art {
+    opacity: 0.16;
+    mask-image: linear-gradient(180deg, black 30%, transparent 92%);
+    -webkit-mask-image: linear-gradient(180deg, black 30%, transparent 92%);
+  }
+}
+.home-spotlight {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 5px;
+  margin: 0;
+}
+.home-spotlight-kicker {
+  color: var(--brand-blurple-bright);
+  font-size: 0.6875rem;
+  font-weight: 680;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.home-spotlight-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  color: var(--screen-white);
+  font-size: clamp(1.375rem, 2.4vw, 1.875rem);
+  font-weight: 660;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  text-underline-offset: 4px;
+}
+.home-spotlight-name svg {
+  flex: none;
+  transition: transform var(--motion-quick) var(--ease-out);
+}
+.home-spotlight-name:hover svg {
+  transform: translateX(3px);
+}
+.home-spotlight-fact {
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+}
+.home-community-intro > div:first-child > span,
+.home-section-heading > div > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--brand-blurple-bright);
+  font-size: 0.625rem;
+  font-weight: 680;
+  letter-spacing: 0.1em;
+}
+.home-community-intro h1 {
+  max-width: 640px;
+  margin: 9px 0 0;
+  color: var(--screen-white);
+  font-size: clamp(1.6875rem, 3vw, 2.375rem);
+  font-weight: 660;
+  letter-spacing: -0.052em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.home-community-intro p {
+  max-width: 580px;
+  margin: 10px 0 0;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+/* Side by side, each as wide as its label: stacked in a 174px column the
+   second one ("Montar minha biblioteca") broke onto two lines. */
+.home-community-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 1 auto;
+  gap: 8px;
+}
+.home-community-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  white-space: nowrap;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 620;
+  transition:
+    transform var(--motion-instant) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out);
+}
+.home-community-actions a:first-child {
+  border-color: rgb(88 101 242 / 50%);
+  background: var(--brand-blurple);
+  color: white;
+}
+.home-community-actions a:hover {
+  border-color: rgb(88 101 242 / 52%);
+  background: var(--console-hover);
+}
+.home-community-actions a:first-child:hover {
+  background: var(--brand-blurple-bright);
+}
+.home-community-actions a:active {
+  transform: scale(0.98);
+}
+.home-playing-section,
+.home-reviews-section,
+.home-activity-section {
+  padding: 30px 32px 34px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.home-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+.home-section-heading h2 {
+  margin: 0;
+  color: var(--screen-white);
+  font-size: 1.125rem;
+  font-weight: 630;
+  letter-spacing: -0.032em;
+}
+.home-section-heading > svg {
+  color: var(--screen-muted);
+}
+.home-section-heading > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.home-section-heading > a:hover {
+  color: var(--screen-white);
+}
+.home-community-highlights {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+  border-bottom: 1px solid var(--shell-line);
+}
+.home-community-highlights[data-single] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.home-highlight-lists,
+.home-highlight-shots {
+  min-width: 0;
+  padding: 26px 32px 30px;
+}
+.home-highlight-lists {
+  border-right: 1px solid var(--shell-line);
+  background: var(--console-canvas);
+}
+.home-highlight-shots {
+  background: var(--console-panel);
+}
+.home-community-highlights[data-single] .home-highlight-lists {
+  border-right: 0;
+}
+.home-highlight-list-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.home-highlight-links {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  flex: none;
+}
+.home-highlight-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.home-highlight-links a:hover,
+.home-highlight-links a:focus-visible {
+  color: var(--screen-white);
+}
+.home-highlight-list-grid .list-preview-stack > span {
+  border-radius: 6px;
+}
+/* Two lines at most, and as few as the title needs. It used to reserve both
+   whatever the name was, which left a card called "all game come" with an
+   empty line between it and its author: the name and who made it read as one
+   thing, and a blank line is what takes that apart. */
+.home-highlight-list-grid .list-preview-name {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 1.25;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.home-highlight-list-loading {
+  height: 280px;
+  border-radius: 8px;
+}
+.home-highlight-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.home-highlight-photo-loading {
+  height: clamp(104px, 9vw, 130px);
+  border-radius: 8px;
+}
+.home-highlight-shot {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  text-decoration: none;
+}
+.home-highlight-shot-image {
+  position: relative;
+  display: block;
+  height: clamp(104px, 9vw, 130px);
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  transition: border-color var(--motion-quick) var(--ease-out);
+}
+.home-highlight-shot-image img {
+  object-fit: cover;
+}
+.home-highlight-shot-image:hover,
+.home-highlight-shot-image:focus-visible {
+  border-color: var(--brand-blurple-bright);
+}
+.home-highlight-shot-image:focus-visible {
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 3px;
+}
+.home-highlight-shot-game {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 640;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color var(--motion-quick) var(--ease-out);
+}
+.home-highlight-shot-game:hover,
+.home-highlight-shot-game:focus-visible {
+  color: var(--brand-blurple-bright);
+}
+.home-highlight-shot-meta {
+  display: flex;
+  gap: 10px;
+  font-size: 0.625rem;
+  font-weight: 600;
+}
+.home-highlight-shot-meta > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* The same row the list cards carry: a face, a name, a handle. A bare
+   "@someone" beside a full byline on the other half of the page read as two
+   different kinds of thing when they are the same kind of thing. */
+.home-highlight-shot-author {
+  min-width: 0;
+  margin-top: 1px;
+}
+.home-highlight-shot-author:is(:hover, :focus-visible) :is(b, small) {
+  color: var(--brand-blurple-bright);
+}
+/* Two of these fit in the column, so the card is about a hundred and eighty
+   pixels wide: the face and the name fit, the handle does not, and half a
+   name beside half a handle says less than a whole name. It comes back when
+   the screen is wide enough to hold both. */
+.home-highlight-shot-author small {
+  display: none;
+}
+@media (min-width: 1500px) {
+  .home-highlight-shot-author small {
+    display: inline;
+  }
+}
+@media (max-width: 1100px) {
+  .home-community-highlights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-highlight-lists {
+    border-right: 0;
+    border-bottom: 1px solid var(--shell-line);
+  }
+}
+@media (max-width: 620px) {
+  .home-highlight-lists,
+  .home-highlight-shots {
+    padding: 24px 18px 26px;
+  }
+  .home-highlight-list-grid {
+    grid-auto-flow: column;
+    grid-auto-columns: min(64vw, 220px);
+    grid-template-columns: none;
+    gap: 14px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .home-highlight-list-grid > * {
+    scroll-snap-align: start;
+  }
+  .home-highlight-list-grid::-webkit-scrollbar {
+    display: none;
+  }
+  .home-highlight-shot:nth-child(n + 3),
+  .home-highlight-photo-loading:nth-child(n + 3) {
+    display: none;
+  }
+}
+.home-playing-carousel {
+  margin-top: 0;
+}
+.home-playing-carousel .shelf-carousel-track {
+  gap: 12px;
+  padding: 6px 1px 8px;
+  scroll-snap-type: x mandatory;
+}
+.home-playing-carousel article {
+  min-width: 0;
+}
+/* The cover is `QuickGameCard`'s now, along with its hover and its fallback;
+   only the person row below it belongs to this shelf. */
+.home-playing-avatar img {
+  object-fit: cover;
+}
+.home-playing-person {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+}
+.home-playing-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border: 2px solid var(--console-canvas);
+  border-radius: 50%;
+  background: var(--console-raised);
+  color: var(--screen-white);
+  font-size: 0.625rem;
+  font-weight: 650;
+}
+.home-playing-person > span,
+.home-playing-person > span > a {
+  display: block;
+  min-width: 0;
+}
+/* Addressed by name rather than by position. These were `a:first-child` and
+   `a:last-child` back when the name and the game were the only two links in
+   here; the level badge moved the name into a wrapper of its own, which left
+   the game link matching `:first-child` and wearing the name's size. */
+.home-playing-person .home-playing-identity {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--screen-dim);
+  font-size: 0.625rem;
+  font-weight: 620;
+}
+.home-playing-person .home-playing-identity > a {
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-playing-person > span > a {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--screen-muted);
+  font-size: 0.59375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-community-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 13px 14px;
+  border: 1px dashed var(--shell-line-strong);
+  border-radius: 9px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+}
+.home-community-empty svg {
+  flex: none;
+  color: var(--achievement-gold);
+}
+.home-community-empty p {
+  margin: 0;
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+.home-activity-section .activity-stream {
+  gap: 10px;
+}
+.home-activity-section .activity-entry {
+  border-radius: 10px;
+}
+.home-catalog-shelf {
+  background: color-mix(in srgb, var(--console-panel) 34%, transparent);
+}
+
+/* Streamed Home shell follows the same geometry as the rendered community. */
+.home-loading-feature {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 188px;
+  padding: 34px 32px 28px;
+  border-bottom: 1px solid var(--shell-line);
+  background: var(--console-panel);
+}
+
+.home-loading-feature > span {
+  width: 174px;
+  height: 40px;
+  border-radius: 8px;
+}
+
+.home-loading-feature > div {
+  display: grid;
+  flex: 1;
+  gap: 10px;
+  max-width: 560px;
+}
+
+.home-loading-feature > div span {
+  height: 10px;
+  border-radius: 4px;
+  background: var(--skeleton-fill);
+}
+
+.home-loading-feature > div span:first-child {
+  width: 28%;
+  height: 10px;
+}
+
+.home-loading-feature > div span:nth-child(2) {
+  width: 82%;
+  height: 34px;
+}
+.home-loading-feature > div span:last-child {
+  width: 68%;
+}
+
+.home-loading-section {
+  display: grid;
+  gap: 18px;
+  padding: 30px 32px 34px;
+  border-bottom: 1px solid var(--shell-line);
+}
+
+.home-loading-section > span {
+  width: 190px;
+  height: 18px;
+}
+
+.home-loading-covers {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 132px;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.home-loading-covers .shelf-cover-placeholder > span {
+  aspect-ratio: 3 / 4;
+}
+.home-route-skeleton-intro > div:first-child {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 480px);
+}
+.home-route-skeleton-intro > div:first-child > span:first-child {
+  width: 70%;
+  height: 32px;
+}
+.home-route-skeleton-intro > div:first-child > span:last-child {
+  width: 48%;
+  height: 16px;
+}
+.home-route-skeleton-intro .home-community-actions > span {
+  width: 160px;
+  height: 48px;
+}
+.home-highlights-loading {
+  padding: 24px 36px;
+}
+@media (max-width: 620px) {
+  .home-route-skeleton-intro .home-community-actions > span {
+    width: 100%;
+  }
+  .home-highlights-loading {
+    padding-inline: 14px;
+  }
+}
+.shelf-cover-placeholder {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.shelf-cover-placeholder > i {
+  width: 88%;
+  height: 14px;
+}
+.shelf-cover-placeholder > i:last-child {
+  width: 70%;
+  height: 12px;
+}
+.home-catalog-shelf > .home-loading-covers {
+  padding-top: 44px;
+}
+
+.home-loading-reviews {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.home-loading-reviews > span {
+  height: 154px;
+  border-radius: 12px;
+}
+
+.home-loading-discoveries {
+  gap: 24px;
+}
+
+.home-loading-discovery-lanes {
+  display: grid;
+}
+
+.home-loading-discovery-lane {
+  display: grid;
+  grid-template-columns: 182px minmax(0, 1fr);
+  gap: 18px;
+  padding: 18px 0;
+  border-top: 1px solid var(--shell-line);
+}
+
+.home-loading-discovery-lane > span {
+  width: 130px;
+  height: 36px;
+}
+
+.home-loading-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.home-loading-rows > span {
+  height: 108px;
+}
+
+.home-loading-rail {
+  padding: 24px 20px;
+}
+
+.home-loading-rail > span {
+  display: block;
+  height: 220px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+}
+
+.game-route-skeleton-stage {
+  overflow: hidden;
+}
+
+.game-route-skeleton-stage .game-route-skeleton-hero {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  opacity: 0.42;
+}
+
+.game-route-skeleton-stage .game-stage-inner {
+  position: relative;
+}
+
+.game-route-skeleton-stage .game-route-skeleton-rail {
+  display: grid;
+}
+
+.game-route-skeleton-stage .game-route-skeleton-rail > span {
+  height: 112px;
+}
+
+.game-route-skeleton-personal {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 11px;
+  background: var(--console-panel);
+}
+
+.game-route-skeleton-personal > span {
+  height: 38px;
+}
+
+.game-route-skeleton-personal > span:first-child,
+.game-route-skeleton-personal > span:nth-child(2) {
+  grid-column: 1 / -1;
+}
+
+.game-route-skeleton-personal > span:first-child {
+  height: 44px;
+}
+
+.game-route-skeleton-nav {
+  width: 360px;
+  max-width: 80%;
+  height: 38px;
+  margin-top: 14px;
+}
+
+.game-route-skeleton-panel {
+  min-height: 260px;
+  border-radius: 11px;
+}
+

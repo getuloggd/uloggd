@@ -176,7 +176,7 @@ has to keep meaning games.
 - **The server answers, not the browser.** The page, the order, the filters,
   the search and the counts are all a query. It used to read the whole shelf
   and filter in memory, which works until somebody has two thousand copies and
-  then works for nobody. `lib/copy-browsing.ts` holds the decisions, free of
+  then works for nobody. `src/features/library/copy-browsing.ts` holds the decisions, free of
   the server, because a cursor that is not stable duplicates or drops rows and
   that is a bug nobody sees before their fourth page.
 - **The cursor is the sort key and the row's id, together.** Two copies
@@ -234,7 +234,7 @@ has to keep meaning games.
   all of it happens in the press. The reading stays on the server and the
   drawing moved to a client view beside it, which holds the set of ignored
   ids and recounts with the same pure functions the server uses.
-- **Intent and truth are kept apart**, in `lib/toggle-sync.ts`: what somebody
+- **Intent and truth are kept apart**, in `src/shared/utils/toggle-sync.ts`: what somebody
   pressed is shown at once, what the server is known to hold is tracked
   separately, and one queue per game walks the difference away. Only one
   request is ever in flight for a game, and the target is read fresh each
@@ -250,7 +250,7 @@ has to keep meaning games.
 
 ## Series equivalence
 
-A separate policy, in `lib/series-policy.ts`, because it is a judgement and
+A separate policy, in `src/features/series/series-policy.ts`, because it is a judgement and
 judgements belong somewhere a test can reach them.
 
 A remake, a remaster, a port and an edition are the same game arriving again,

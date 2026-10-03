@@ -88,9 +88,9 @@ RLS protects requests made through the Supabase Data API with the signed-in user
 
 Use:
 
-- `lib/supabase/client.ts` in Client Components.
-- `lib/supabase/server.ts` in Server Components, Route Handlers, and Server Actions.
-- `lib/supabase/admin.ts` only for trusted administrative operations.
+- `src/integrations/supabase/client.ts` in Client Components.
+- `src/integrations/supabase/server.ts` in Server Components, Route Handlers, and Server Actions.
+- `src/integrations/supabase/admin.ts` only for trusted administrative operations.
 
 ## Migration rules
 

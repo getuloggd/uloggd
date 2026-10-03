@@ -1,0 +1,114 @@
+/* Semantic saved states shared by game actions and quick actions. */
+.game-action-panel > button[data-active] {
+  color: var(--screen-white);
+  font-weight: 590;
+  outline: 1px solid rgb(255 255 255 / 16%);
+  outline-offset: -1px;
+}
+
+.game-stage .game-action-panel > button[data-action="playing"][data-active],
+.game-action-panel > button[data-action="playing"][data-active] {
+  border-color: var(--state-playing-border);
+  background: var(--state-playing-bg);
+  color: var(--state-playing-text);
+}
+
+.game-stage .game-action-panel > button[data-action="backlog"][data-active],
+.game-action-panel > button[data-action="backlog"][data-active],
+.quick-action-bar > button[data-action="backlog"][data-active] {
+  border-color: var(--state-backlog-border);
+  background: var(--state-backlog-bg);
+  color: var(--state-backlog-text);
+}
+
+.game-stage .game-action-panel > button[data-action="wishlist"][data-active],
+.game-action-panel > button[data-action="wishlist"][data-active] {
+  border-color: var(--state-wishlist-border);
+  background: var(--state-wishlist-bg);
+  color: var(--state-wishlist-text);
+}
+
+.game-stage .game-action-panel > button[data-action="liked"][data-active],
+.game-action-panel > button[data-action="liked"][data-active] {
+  border-color: var(--state-liked-border);
+  background: var(--state-liked-bg);
+  color: var(--state-liked-text);
+}
+
+.quick-action-bar > button[data-action="completed"][data-active] {
+  background: var(--state-completed-bg);
+  color: var(--state-completed-text);
+}
+
+.quick-menu [role="menuitemcheckbox"][data-action="playing"][data-checked] {
+  background: var(--state-playing-soft-bg);
+  color: var(--state-playing-text);
+  outline: 1px solid var(--state-playing-border);
+  outline-offset: -1px;
+}
+
+.quick-menu [role="menuitemcheckbox"][data-action="backlog"][data-checked] {
+  background: var(--state-backlog-soft-bg);
+  color: var(--state-backlog-text);
+  outline: 1px solid var(--state-backlog-border);
+  outline-offset: -1px;
+}
+
+.quick-menu [role="menuitemcheckbox"][data-action="wishlist"][data-checked] {
+  background: var(--state-wishlist-soft-bg);
+  color: var(--state-wishlist-text);
+  outline: 1px solid var(--state-wishlist-border);
+  outline-offset: -1px;
+}
+
+.quick-menu [role="menuitemcheckbox"][data-action="completed"][data-checked] {
+  background: var(--state-completed-soft-bg);
+  color: var(--state-completed-text);
+  outline: 1px solid var(--state-completed-border);
+  outline-offset: -1px;
+}
+
+.quick-card-flags span[data-action="wishlist"] {
+  color: #f1c968;
+}
+
+.quick-card-flags span[data-action="backlog"] {
+  color: #bdb3ff;
+}
+
+/* Library interaction polish, shared game-tab language and tactile saved states. */
+.library-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+/* Brand-only social marks and tactile sharing feedback. */
+
+.library-sort-option {
+  /* Icon, label, check. A grid rather than space-between now that each row
+     leads with a mark: flex would let the label drift as icons vary in width. */
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 9px;
+  border-radius: 5px;
+  outline: 0;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+/* Reviews on the search page. The results column is as wide as a grid of
+   cards needs to be, and a paragraph that wide is hard to track back to the
+   start of the next line, so the text stops before the column does. */
+/* No cap of its own. The stream already keeps each card to a readable
+   measure and lays two of them side by side when the page is wide, so this
+   width only made the results end halfway across a page whose tabs, filters
+   and every other scope ran the whole way. */
+.entity-search-reviews {
+  min-width: 0;
+}
+

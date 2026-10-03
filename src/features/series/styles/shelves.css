@@ -1,0 +1,671 @@
+/* The two strips draw the same set-aside game the same way. */
+.library-series-covers li[data-ignored] a,
+.series-progress-list li[data-ignored] .series-progress-cover {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+.series-progress-list li[data-ignored] strong {
+  color: var(--screen-muted);
+  text-decoration: line-through;
+}
+.library-series-covers > ol > li,
+.series-progress-list > ol > li {
+  position: relative;
+}
+
+/* Somebody's runs, as a list: the third way of reading the same archive, and
+   the one that was only reachable from a game's own page. */
+.profile-journeys {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-journeys > li > a {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--console-panel);
+  text-decoration: none;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out);
+}
+.profile-journeys > li > a:hover {
+  border-color: var(--brand-blurple);
+}
+.profile-journey-cover {
+  position: relative;
+  display: block;
+  width: 52px;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--console-inset);
+}
+.profile-journey-cover img {
+  object-fit: cover;
+}
+.profile-journey-text {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+.profile-journey-text > strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.875rem;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-journey-text > small {
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+}
+.profile-journey-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 3px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 550;
+}
+.profile-journey-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.profile-journey-facts > b {
+  padding: 2px 8px;
+  border: 1px solid var(--state-playing-border);
+  border-radius: 999px;
+  background: var(--state-playing-bg);
+  color: var(--state-playing-text);
+  font-size: 0.625rem;
+  font-weight: 640;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.profile-journey-facts > b[data-status="COMPLETED"] {
+  border-color: var(--state-completed-border);
+  background: var(--state-completed-bg);
+  color: var(--state-completed-text);
+}
+.profile-journey-facts > b[data-status="ON_HOLD"],
+.profile-journey-facts > b[data-status="DROPPED"] {
+  border-color: var(--shell-line-strong);
+  background: var(--console-inset);
+  color: var(--screen-muted);
+}
+.profile-journeys-empty {
+  margin: 22px 0 0;
+  color: var(--screen-muted);
+  font-size: 0.8125rem;
+}
+
+/* A strip that is dragged rather than scrolled. The scrollbar under a row of
+   covers is the worst control on the page: two pixels tall, under the thing
+   you wanted to move, and absent on a phone anyway. It is still a scroller, so
+   a wheel, a trackpad and the keyboard all keep working. */
+.drag-scroll {
+  min-width: 0;
+  overflow-y: hidden;
+  cursor: grab;
+  scrollbar-width: none;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  user-select: none;
+}
+.drag-scroll::-webkit-scrollbar {
+  display: none;
+}
+.drag-scroll:active {
+  cursor: grabbing;
+}
+.drag-scroll:focus-visible {
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+/* A drag over a cover must not start the browser's own image drag. */
+.drag-scroll img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+/* The same question asked of a whole library: which series it is made of, and
+   how far through each one it is. Narrower than the game page's version, since
+   it draws six of them at once and none of them is the thing being looked at.
+   The bars, the marks and the fading of what is missing are deliberately the
+   same, so the two readings of one number look like one idea. */
+.library-series {
+  display: grid;
+  gap: 14px;
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid var(--surface-border);
+  border-radius: 16px;
+  background: var(--console-panel);
+}
+.library-series > header {
+  display: grid;
+  gap: 4px;
+}
+.library-series > header h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--screen-white);
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.library-series > header p {
+  margin: 0;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.library-series-list {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.library-series-skeleton-row {
+  display: grid;
+  gap: 9px;
+  overflow: hidden;
+}
+.library-series-skeleton-row > span:first-child {
+  width: min(220px, 55%);
+  height: 17px;
+}
+.library-series-skeleton-row > span:nth-child(2) {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+}
+.library-series-skeleton-row > div {
+  display: flex;
+  gap: 8px;
+}
+.library-series-skeleton-row > div > span {
+  flex: none;
+  width: 58px;
+  aspect-ratio: 3 / 4;
+}
+.library-series-list > li {
+  display: grid;
+  gap: 8px;
+}
+.library-series-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.library-series-head strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.875rem;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-series-head > span {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: none;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 620;
+}
+.library-series-head small {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 520;
+}
+.library-series-track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--console-inset);
+}
+.library-series-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.library-series-track i[data-played] {
+  background: var(--brand-blurple);
+}
+.library-series-track i[data-finished] {
+  background: var(--state-completed-text);
+}
+.library-series-covers {
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.library-series-covers > ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 58px;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.library-series-covers a {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 58px;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--surface-border);
+  border-radius: 7px;
+  background: var(--console-inset);
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    opacity var(--motion-quick) var(--ease-out);
+}
+.library-series-covers a:hover {
+  border-color: var(--brand-blurple);
+}
+.library-series-covers img {
+  object-fit: cover;
+}
+/* What is not in the library is dimmed rather than hidden: the gap is the
+   information, and a series drawn only from what somebody owns cannot show
+   one. */
+.library-series-covers li[data-state="none"] a {
+  opacity: 0.45;
+}
+.library-series-covers b {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--image-control-strong);
+  color: var(--image-secondary);
+}
+.library-series-covers b[data-done] {
+  border: 1px solid var(--state-completed-border);
+  background: var(--state-completed-bg);
+  color: var(--state-completed-text);
+}
+.library-series-covers b[data-playing] {
+  border: 1px solid var(--state-playing-border);
+  background: var(--state-playing-bg);
+  color: var(--state-playing-text);
+}
+.library-series-next {
+  margin: 0;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+}
+.library-series-next a {
+  color: var(--screen-white);
+  font-weight: 600;
+}
+.library-series-next a:hover {
+  color: var(--brand-blurple-bright);
+}
+@media (max-width: 640px) {
+  .library-series {
+    padding: 14px;
+  }
+  .library-series-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+}
+/* Two bars in one lane: touched, and carried to the end. The second is drawn
+   over the first because it is always the shorter of the two. */
+.series-progress-track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--console-inset);
+}
+.series-progress-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.series-progress-track i[data-played] {
+  background: var(--brand-blurple);
+}
+.series-progress-track i[data-finished] {
+  background: var(--state-completed-text);
+}
+/* The mark, with a hint that another game answered for this slot. */
+.series-progress-stand {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: inline-flex;
+  align-items: center;
+}
+.series-progress-stand .series-progress-mark {
+  position: static;
+}
+.series-progress-stand > svg {
+  margin-left: -6px;
+  padding: 2px;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--image-control-strong);
+  color: var(--image-secondary);
+  width: 15px;
+  height: 15px;
+}
+.series-progress-list li[data-state="none"] .series-progress-cover {
+  opacity: 0.62;
+}
+.series-progress-list {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.series-progress-list > ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 88px;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.series-progress-list a {
+  display: grid;
+  gap: 5px;
+}
+.series-progress-loading-slot {
+  display: grid;
+  gap: 5px;
+}
+.series-progress-loading header p > b {
+  width: 90px;
+  height: 17px;
+}
+.series-progress-loading header p > span {
+  width: 80px;
+  height: 14px;
+}
+.series-progress-loading-slot > strong {
+  height: 15px;
+  width: 90%;
+}
+.series-progress-loading-slot > small {
+  height: 13px;
+  width: 50%;
+}
+.series-progress-loading-action {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.series-progress-cover {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 88px;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-inset);
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    opacity var(--motion-quick) var(--ease-out);
+}
+.series-progress-list a:hover .series-progress-cover {
+  border-color: var(--brand-blurple);
+}
+.series-progress-cover img {
+  object-fit: cover;
+}
+.series-progress-list li[data-current] .series-progress-cover {
+  border-color: var(--screen-white);
+}
+.series-progress-list strong {
+  overflow: hidden;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 560;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.series-progress-list li[data-current] strong {
+  color: var(--screen-white);
+}
+.series-progress-list a:hover strong {
+  color: var(--screen-white);
+}
+.series-progress-list small {
+  overflow: hidden;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+  /* Usually a year. Sometimes "Through Resident Evil Remake", which is a
+     sentence in an 88px column. */
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.series-progress-mark {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--image-control-strong);
+  color: var(--image-secondary);
+}
+.series-progress-mark[data-done] {
+  border-color: var(--state-completed-border);
+  background: var(--state-completed-bg);
+  color: var(--state-completed-text);
+}
+.series-progress-mark[data-playing] {
+  border-color: var(--state-playing-border);
+  background: var(--state-playing-bg);
+  color: var(--state-playing-text);
+}
+@media (max-width: 620px) {
+  .series-progress {
+    padding: 14px;
+  }
+  .series-progress-list > ol {
+    grid-auto-columns: 76px;
+    gap: 10px;
+  }
+  .series-progress-cover {
+    width: 76px;
+  }
+}
+
+/* The copies somebody has of a game, in the rail.
+
+   Quiet by design: one line of invitation while there is nothing, a short
+   list once there is. A person who only ever says "PS5" should not be able
+   to tell the other seven fields exist. */
+.game-copies {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--console-panel);
+}
+.game-copies > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.game-copies > header span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+}
+.game-copies > header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-height: 28px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.game-copies > header button:hover {
+  border-color: var(--brand-blurple);
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.game-copies > p {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  margin: 0;
+}
+.game-copies-error {
+  color: var(--danger-text);
+  font-size: 0.6875rem;
+  margin: 0;
+}
+.game-copies ul {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.game-copies li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px 28px;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 8px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-inset);
+}
+.game-copies li > div {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.game-copies li strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game-copies li small {
+  overflow: hidden;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game-copies li button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--screen-muted);
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.game-copies li button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.game-copies li button:last-child:hover {
+  color: var(--danger-text);
+}
+.game-copy-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+.game-copy-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+/* The seam between the fast answer and the rest of them. */
+.social-editor-form .game-copy-more {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px dashed var(--shell-line-strong);
+  border-radius: 9px;
+  background: none;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  font-weight: 550;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.social-editor-form .game-copy-more:hover {
+  border-color: var(--brand-blurple);
+  color: var(--screen-white);
+}
+@media (max-width: 520px) {
+  .game-copy-pair {
+    grid-template-columns: 1fr;
+  }
+}
+

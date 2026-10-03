@@ -1,0 +1,18 @@
+node_modules/
+.next/
+.source/
+square-deploy/
+test-results/
+playwright-report/
+coverage/
+.git/
+.env*
+*.tsbuildinfo
+next-env.d.ts
+# Historical SQL is deliberately unchanged.
+supabase/migrations/
+# External/generated catalog and model data is not authored source.
+src/integrations/spawnd/data/
+public/models/
+public/nsfw/
+package-lock.json

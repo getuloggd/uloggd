@@ -1,0 +1,211 @@
+"use client";
+
+import * as Dialog from "@/components/ui/dialog";
+import * as Select from "@/components/ui/select";
+import { Check, ChevronDown, Flag, LoaderCircle, X } from "lucide-react";
+import { useState } from "react";
+import { api, settle } from "@/shared/api/api-client";
+import { reportReasonOptions } from "@/features/moderation/report-reasons";
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+
+/**
+ * Report control for a list (collection or tierlist). Reports carry
+ * content_type 'LIST', which the moderation console already renders as a
+ * generic content report. Only shown to a signed-in non-owner.
+ */
+export function ListReport({
+  listId,
+  ownerUsername,
+  lang,
+}: {
+  listId: string;
+  ownerUsername: string;
+  lang: UiLang;
+}) {
+  const t = uiText(lang);
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("OTHER");
+  const [details, setDetails] = useState("");
+  const [pending, setPending] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit() {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    const { error: reportError } = await settle(
+      api.post<{ data: unknown }>("/reports", {
+        on: "LIST",
+        id: listId,
+        username: ownerUsername,
+        reason,
+        details: details.trim() || null,
+      }),
+    );
+    if (reportError) {
+      setError(
+        tri(
+          lang,
+          "Não foi possível enviar a denúncia.",
+          "Could not send the report.",
+          "No se pudo enviar la denuncia.",
+        ),
+      );
+      setPending(false);
+      return;
+    }
+    setDone(true);
+    setPending(false);
+  }
+
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          setDone(false);
+          setError(null);
+          setDetails("");
+          setReason("OTHER");
+        }
+      }}
+    >
+      <Dialog.Trigger asChild>
+        <button type="button" className="list-report-trigger">
+          <Flag size={14} aria-hidden />
+          {t.report}
+        </button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="drawer-backdrop" />
+        <Dialog.Content
+          className="social-editor-dialog list-report-dialog"
+          aria-describedby={undefined}
+        >
+          <header>
+            <div>
+              <Dialog.Title>
+                {tri(lang, "Denunciar lista", "Report list", "Denunciar lista")}
+              </Dialog.Title>
+            </div>
+            <Dialog.Close aria-label={t.close}>
+              <X size={18} />
+            </Dialog.Close>
+          </header>
+          {done ? (
+            <div className="list-report-done">
+              <Check size={22} aria-hidden />
+              <p>
+                {tri(
+                  lang,
+                  "Denúncia enviada. Obrigado.",
+                  "Report sent. Thank you.",
+                  "Denuncia enviada. Gracias.",
+                )}
+              </p>
+              <Dialog.Close className="list-report-done-close">
+                {t.close}
+              </Dialog.Close>
+            </div>
+          ) : (
+            <div className="social-editor-form">
+              <label>
+                <span>{t.reason}</span>
+                <Select.Root value={reason} onValueChange={setReason}>
+                  <Select.Trigger className="editor-select-trigger">
+                    <Select.Value />
+                    <Select.Icon>
+                      <ChevronDown size={14} />
+                    </Select.Icon>
+                  </Select.Trigger>
+                  <Select.Portal>
+                    <Select.Content
+                      className="editor-select-menu"
+                      position="popper"
+                      sideOffset={6}
+                      collisionPadding={12}
+                    >
+                      <Select.Viewport>
+                        {reportReasonOptions(
+                          [
+                            "HARASSMENT",
+                            "HATE_SPEECH",
+                            "SEXUAL_CONTENT",
+                            "SPAM",
+                            "OTHER",
+                          ],
+                          lang,
+                        ).map(({ value, label, Icon }) => {
+                          return (
+                            <Select.Item
+                              className="editor-select-option"
+                              value={value}
+                              key={value}
+                            >
+                              <Icon size={14} />
+                              <Select.ItemText>{label}</Select.ItemText>
+                              <Select.ItemIndicator>
+                                <Check size={13} />
+                              </Select.ItemIndicator>
+                            </Select.Item>
+                          );
+                        })}
+                      </Select.Viewport>
+                    </Select.Content>
+                  </Select.Portal>
+                </Select.Root>
+              </label>
+              <label>
+                <span>
+                  {tri(
+                    lang,
+                    "Detalhes (opcional)",
+                    "Details (optional)",
+                    "Detalles (opcional)",
+                  )}
+                </span>
+                <textarea
+                  value={details}
+                  maxLength={500}
+                  rows={3}
+                  onChange={(event) => setDetails(event.target.value)}
+                  placeholder={tri(
+                    lang,
+                    "O que há de errado com esta lista?",
+                    "What is wrong with this list?",
+                    "¿Qué problema tiene esta lista?",
+                  )}
+                />
+              </label>
+              {error && (
+                <p className="social-form-error" role="alert">
+                  {error}
+                </p>
+              )}
+              <footer>
+                <Dialog.Close type="button">{t.cancel}</Dialog.Close>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => void submit()}
+                >
+                  {pending && (
+                    <LoaderCircle className="spin" size={15} aria-hidden />
+                  )}
+                  {tri(
+                    lang,
+                    "Enviar denúncia",
+                    "Send report",
+                    "Enviar denuncia",
+                  )}
+                </button>
+              </footer>
+            </div>
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

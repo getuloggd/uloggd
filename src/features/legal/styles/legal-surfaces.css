@@ -1,0 +1,414 @@
+/* Legal */
+
+@media (max-width: 1100px) {
+  :root {
+    --sidebar-width: 64px;
+  }
+  .sidebar {
+    align-items: center;
+  }
+  .sidebar-frame {
+    padding-inline: 8px;
+  }
+  .sidebar-collapse-button {
+    display: none;
+  }
+  .sidebar-brand {
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+  }
+  .sidebar > .sidebar-frame > .account-button::before {
+    right: -8px;
+    left: -8px;
+  }
+  .sidebar-scroll {
+    width: 100%;
+    margin: 16px 0 0;
+    padding: 0 0 12px;
+  }
+  .sidebar-brand .brand span,
+  .main-nav a > span,
+  .main-nav > .nav-disabled > span,
+  .sidebar-bottom > a span,
+  .sidebar-bottom > .nav-disabled > span,
+  .account-copy,
+  .account-button > div,
+  .account-button > span:last-child,
+  .account-button > svg {
+    display: none;
+  }
+  .main-nav a,
+  .sidebar-bottom > a,
+  .main-nav > .nav-disabled,
+  .sidebar-bottom > .nav-disabled {
+    justify-content: center;
+    width: 48px;
+    padding: 0;
+  }
+  .quick-create-sidebar {
+    display: flex;
+    justify-content: center;
+  }
+  .quick-create-sidebar .quick-create-trigger {
+    width: 48px;
+    padding: 0;
+  }
+  .quick-create-sidebar .quick-create-trigger span,
+  .quick-create-sidebar
+    .quick-create-trigger
+    > svg:last-child:not(:first-child) {
+    display: none;
+  }
+  .nav-disabled .nav-lock {
+    display: none;
+  }
+  .account-button {
+    display: flex;
+    justify-content: center;
+    width: 48px;
+    margin: 0 auto 16px;
+    padding-inline: 6px;
+  }
+  .login-shell {
+    grid-template-columns: minmax(300px, 1fr) minmax(370px, 470px);
+  }
+  .login-library {
+    padding-inline: 30px;
+  }
+  .login-highlight-list {
+    display: none;
+  }
+  html .mobile-drawer .account-button {
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    align-self: stretch;
+    width: 100%;
+    min-height: 62px;
+    margin: auto 0 0;
+    padding: 12px;
+    border: 1px solid var(--surface-border);
+    border-radius: 9px;
+    background: var(--console-raised);
+  }
+  html .mobile-drawer .account-copy {
+    display: block;
+  }
+  html .mobile-drawer .account-button > svg {
+    display: block;
+  }
+}
+
+@media (max-width: 960px) {
+  .home-shell {
+    display: block;
+  }
+  .login-shell {
+    grid-template-columns: minmax(270px, 0.78fr) minmax(370px, 1fr);
+  }
+}
+
+@media (min-width: 621px) {
+  .mobile-menu-button {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .platform-shell {
+    display: block;
+    width: 100%;
+    border: 0;
+  }
+  .profile-crop-modal[data-closed],
+  .cookie-modal[data-closed] {
+    animation-name: modal-sheet-out;
+  }
+  .cookie-banner {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  html[data-sidebar-collapsed] .cookie-banner {
+    left: 12px;
+  }
+  .login-shell.auth-single {
+    min-height: calc(100dvh - 60px);
+    padding: 24px 16px;
+  }
+  .cookie-banner-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .cookie-banner-actions {
+    grid-column: 1 / -1;
+  }
+  .cookie-banner-actions button {
+    flex: 1;
+    min-height: 42px;
+  }
+  .cookie-modal {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: calc(100dvh - 28px);
+    border-radius: 14px 14px 0 0;
+    transform: none;
+    animation-name: modal-sheet-in;
+  }
+  .cookie-modal > header,
+  .cookie-categories,
+  .cookie-modal > footer {
+    padding-inline: 16px;
+  }
+  .cookie-modal > footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .cookie-modal > footer button {
+    min-height: 42px;
+  }
+  .platform-content {
+    min-width: 0;
+  }
+  .content-header {
+    display: none;
+  }
+  .sidebar {
+    display: none;
+  }
+  .quick-create-mobile {
+    position: fixed;
+    z-index: 29;
+    right: 16px;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    display: block;
+  }
+  .quick-create-mobile .quick-create-trigger {
+    width: 56px;
+    min-height: 56px;
+    padding: 0;
+    border-color: var(--brand-blurple);
+    border-radius: 50%;
+    background: var(--brand-blurple);
+    color: white;
+  }
+  .quick-create-mobile .quick-create-trigger:hover,
+  .quick-create-mobile .quick-create-trigger[data-popup-open] {
+    border-color: var(--brand-blurple-bright);
+    background: var(--brand-blurple-bright);
+  }
+  .quick-create-mobile .quick-create-trigger[data-popup-open] svg {
+    transform: rotate(45deg);
+  }
+  .quick-create-mobile .quick-create-trigger svg {
+    transition: transform var(--motion-quick) var(--ease-out);
+  }
+  .quick-create-mobile .quick-create-trigger:disabled {
+    border-color: var(--shell-line-strong);
+    background: var(--console-raised);
+    color: var(--screen-muted);
+    box-shadow: none;
+  }
+  .mobile-header {
+    position: sticky;
+    z-index: 30;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--shell-line-strong);
+    background: var(--header-glass-base);
+    backdrop-filter: blur(14px);
+  }
+  /* 8px, matching the shared header rule. It was 7 here and 8 there, and
+     dropping the line entirely left the search and menu buttons square,
+     because neither is named in that shared rule. */
+  .mobile-header button,
+  .mobile-header a.header-wallet-link {
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 8px;
+  }
+  .mobile-header .locale-switcher-trigger {
+    width: auto;
+    min-width: 40px;
+    padding: 0 9px;
+  }
+  .mobile-header .locale-switcher-trigger span,
+  .mobile-header .locale-switcher-trigger small {
+    display: none;
+  }
+  .platform-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    padding: 22px 18px 28px;
+  }
+  .platform-footer nav {
+    gap: 4px 16px;
+  }
+  .platform-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+  .platform-footer .platform-data-link {
+    display: inline;
+    min-height: 0;
+  }
+  .featured-game {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 16px;
+    min-height: 250px;
+    margin: 0 12px;
+    padding: 18px;
+    border-radius: 12px;
+  }
+  .featured-cover {
+    width: 96px;
+  }
+  .featured-copy h2 {
+    margin-top: 8px;
+    font-size: 1.625rem;
+  }
+  .featured-meta span:last-child,
+  .featured-copy p {
+    display: none;
+  }
+  .library-section,
+  .explore-section,
+  .discoveries-section {
+    padding: 30px 18px;
+  }
+  .discoveries-heading {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .discovery-lane {
+    display: block;
+  }
+  .discovery-lane > header {
+    margin-bottom: 14px;
+  }
+  .discovery-games {
+    display: flex;
+    gap: 12px;
+    margin-right: -18px;
+    padding-right: 18px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    scroll-padding-inline: 0 18px;
+    scroll-snap-type: x mandatory;
+  }
+  .discovery-games::-webkit-scrollbar {
+    display: none;
+  }
+  .discovery-games .quick-game-card {
+    flex: 0 0 clamp(112px, 28vw, 132px);
+    scroll-snap-align: start;
+  }
+  .cover-shelf {
+    display: flex;
+    gap: 13px;
+    margin-right: -18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+  }
+  .cover-shelf::-webkit-scrollbar {
+    display: none;
+  }
+  .shelf-game {
+    flex: 0 0 126px;
+    scroll-snap-align: start;
+  }
+  .cover-shelf .quick-game-card {
+    flex: 0 0 126px;
+    scroll-snap-align: start;
+  }
+  .shelf-game:last-child {
+    margin-right: 18px;
+  }
+  .cover-shelf .quick-game-card:last-child {
+    margin-right: 18px;
+  }
+  .shelf-cover > button {
+    opacity: 1;
+    transform: none;
+  }
+  .game-list-row {
+    grid-template-columns: 42px minmax(0, 1fr) 38px;
+  }
+  .list-rating span {
+    display: none;
+  }
+  .list-rating {
+    grid-template-columns: 14px 24px;
+  }
+  .legal-header .brand span {
+    display: none;
+  }
+  .login-shell {
+    display: block;
+    min-height: calc(100dvh - 60px);
+  }
+  .login-library {
+    display: flex;
+    min-height: 164px;
+    padding: 25px 22px 22px;
+    border-right: 0;
+    border-bottom: 1px solid var(--shell-line);
+  }
+  .login-library-copy h2 {
+    max-width: 270px;
+    margin: 10px 0 6px;
+    font-size: 1.5rem;
+  }
+  .login-library-copy p {
+    max-width: 280px;
+    font-size: 0.6875rem;
+  }
+  .login-panel {
+    max-width: none;
+    padding: 30px 20px 40px;
+  }
+  .login-panel-heading h1 {
+    font-size: 1.6875rem;
+  }
+}
+.md-mobile-only {
+  display: none;
+}
+@media (max-width: 767px) {
+  .md-desktop-only {
+    display: none;
+  }
+  .md-mobile-only {
+    display: block;
+  }
+}
+
+/*
+ * Theme blocks. Of the four themes only "light" is light, so gray, dark and
+ * onyx all read as dark here. The dark side is the default so that a reader
+ * whose theme has not been applied yet still sees content instead of a gap.
+ */
+.md-light-only {
+  display: none;
+}
+:root[data-theme="light"] .md-dark-only {
+  display: none;
+}
+:root[data-theme="light"] .md-light-only {
+  display: block;
+}
+

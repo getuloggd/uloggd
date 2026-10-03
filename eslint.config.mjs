@@ -24,13 +24,35 @@ const eslintConfig = defineConfig([
     // any bundler is involved, so they are CommonJS on purpose.
     files: [
       "server.js",
-      "server-memory.js",
-      "worker-guard.js",
-      "igdb-client.js",
+      "src/server/runtime/server-memory.js",
+      "src/server/runtime/worker-guard.js",
+      "src/integrations/igdb/igdb-client.js",
       "tests/unit/fixtures/*.cjs",
-      "scripts/catalog-runtime.cjs",
+      "scripts/catalog/catalog-runtime.cjs",
     ],
     rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
+  {
+    files: ["src/components/ui/**/*.{ts,tsx}", "src/shared/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["@/features/**", "@/server/**", "@/integrations/**", "@/app/**"],
+          message: "Shared code and UI primitives cannot depend on product domains, server code or providers.",
+        }],
+      }],
+    },
+  },
+  {
+    files: ["src/integrations/**/*.{ts,tsx,js}", "src/server/**/*.{ts,tsx,js}"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["@/features/**/components/**", "@/components/**", "@/app/**"],
+          message: "Server infrastructure and providers must not depend on page or feature UI.",
+        }],
+      }],
+    },
   },
 ]);
 

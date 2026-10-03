@@ -1,0 +1,168 @@
+/* Where this run was left last time: context above the quick-add field, not
+   a rule. It blocks nothing, which is the only reason writing a stop is
+   worth the press. */
+.play-bar-resume {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+.play-bar-resume svg {
+  flex: none;
+  transform: translateY(1px);
+}
+.play-bar-resume span {
+  overflow: hidden;
+  color: var(--state-completed-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.play-bar-events li[data-kind="STOP"] > span:last-child {
+  color: var(--state-completed-text);
+}
+
+/* The pictures a run claims, through a SHOT event on one of its sessions.
+   A strip rather than a gallery: the journey page is a timeline, and this is
+   a reminder that there are pictures in it. */
+.journal-page-shots {
+  display: grid;
+  gap: 10px;
+}
+.journal-page-shots > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.journal-page-shots h2 {
+  color: var(--screen-white);
+  font-size: 0.875rem;
+  font-weight: 620;
+}
+.journal-page-shots > header span {
+  min-width: 22px;
+  padding: 2px 7px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.journal-page-shots ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 168px;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 0 4px;
+  margin: 0;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.journal-page-shots img {
+  display: block;
+  width: 168px;
+  height: 94px;
+  object-fit: cover;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    filter var(--motion-quick) var(--ease-out);
+}
+.journal-page-shots img[data-veiled] {
+  filter: blur(14px) saturate(0.7);
+}
+.journal-page-shots a:hover img {
+  border-color: var(--brand-blurple);
+}
+.journal-page-shots a:hover img[data-veiled] {
+  filter: blur(10px) saturate(0.8);
+}
+@media (max-width: 620px) {
+  .journal-page-shots ul {
+    grid-auto-columns: 136px;
+  }
+  .journal-page-shots img {
+    width: 136px;
+    height: 76px;
+  }
+}
+
+/* The marker palette.
+ *
+ * Nine colours, named and nothing more: the site never decides that red is
+ * worse than green, because a list can mean the opposite of whatever anybody
+ * would assume. They live here as tokens so a palette change is one edit and
+ * so the light theme can lower them without every card knowing.
+ *
+ * `--mark-ink` is what a card paints with; the block below sets it from the
+ * colour the item carries. */
+:root {
+  --mark-red: #ff3b47;
+  --mark-orange: #ff8a1f;
+  --mark-yellow: #ffc933;
+  --mark-green: #2fd07a;
+  --mark-cyan: #19cfd8;
+  --mark-blue: #3d86ff;
+  --mark-purple: #9d5cff;
+  --mark-pink: #ff4fa3;
+  --mark-neutral: #97a0af;
+}
+/* Light: the same hues, darkened until an outline of one still reads against
+   white. A ring that is invisible on the theme somebody uses is not a mark. */
+:root[data-theme="light"] {
+  --mark-red: #e11d2c;
+  --mark-orange: #e0700a;
+  --mark-yellow: #c99700;
+  --mark-green: #10a45e;
+  --mark-cyan: #0a97a5;
+  --mark-blue: #2065e8;
+  --mark-purple: #7c37e8;
+  --mark-pink: #e01f7f;
+  --mark-neutral: #5f6674;
+}
+[data-mark-color="RED"],
+[data-color="RED"] {
+  --mark-ink: var(--mark-red);
+}
+[data-mark-color="ORANGE"],
+[data-color="ORANGE"] {
+  --mark-ink: var(--mark-orange);
+}
+[data-mark-color="YELLOW"],
+[data-color="YELLOW"] {
+  --mark-ink: var(--mark-yellow);
+}
+[data-mark-color="GREEN"],
+[data-color="GREEN"] {
+  --mark-ink: var(--mark-green);
+}
+[data-mark-color="CYAN"],
+[data-color="CYAN"] {
+  --mark-ink: var(--mark-cyan);
+}
+[data-mark-color="BLUE"],
+[data-color="BLUE"] {
+  --mark-ink: var(--mark-blue);
+}
+[data-mark-color="PURPLE"],
+[data-color="PURPLE"] {
+  --mark-ink: var(--mark-purple);
+}
+[data-mark-color="PINK"],
+[data-color="PINK"] {
+  --mark-ink: var(--mark-pink);
+}
+[data-mark-color="NEUTRAL"],
+[data-color="NEUTRAL"] {
+  --mark-ink: var(--mark-neutral);
+}
+
+.ui-popover-positioner {
+  z-index: var(--layer-popover);
+}

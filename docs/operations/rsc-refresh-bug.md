@@ -30,7 +30,7 @@ Next.js scheduler condition remains unconfirmed.
 ## Why the proxy hypothesis was wrong
 
 An earlier single run passed after inserting this diagnostic at the top of
-`proxy.ts`:
+`src/proxy.ts`:
 
 ```ts
 if (request.headers.get("rsc") === "1") return NextResponse.next();
@@ -108,7 +108,7 @@ independent hydration flake is gone.
 
 ## Other findings kept separate
 
-Commenting out `cache-handler.js` did not help. The service worker caches only
+Commenting out `src/server/cache/next-handler.js` did not help. The service worker caches only
 `/_next/static/`. The journal route is dynamic. Swapping `setOpen(false)` and
 `router.refresh()` did not help.
 

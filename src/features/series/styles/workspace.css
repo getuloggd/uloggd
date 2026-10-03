@@ -1,0 +1,116 @@
+/* The full series view keeps the existing compact strips and mobile column. */
+.series-workspace {
+  min-width: 0;
+  margin-top: 18px;
+}
+.series-workspace-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.series-workspace-controls .library-search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.series-workspace-controls .library-sort-trigger {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+}
+.series-workspace-controls
+  .library-sort-trigger:is(:hover, :focus-visible, [data-popup-open]) {
+  border-color: var(--brand-blurple);
+  color: var(--brand-blurple-bright);
+}
+.series-workspace .series-filters {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.series-workspace .library-series-list > li {
+  min-width: 0;
+}
+.series-workspace .library-series-head {
+  flex-wrap: wrap;
+}
+.series-workspace .library-series-head strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.series-workspace .library-series-head > span {
+  flex-wrap: wrap;
+}
+.series-workspace .library-series-covers {
+  min-width: 0;
+  max-width: 100%;
+}
+.series-workspace-empty {
+  color: var(--screen-muted);
+}
+.library-series-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  justify-self: start;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-white);
+  font: 600 0.8125rem var(--interface-font-family);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-quick),
+    color var(--motion-quick);
+}
+.library-series-all:is(:hover, :focus-visible) {
+  border-color: var(--brand-blurple-bright);
+  color: var(--brand-blurple-bright);
+  box-shadow: none;
+}
+.library-series-covers b:has(svg + svg) {
+  width: auto;
+  gap: 2px;
+  border-radius: 5px;
+  padding: 2px;
+}
+@media (max-width: 640px) {
+  .series-workspace-controls .library-sort-trigger {
+    width: 100%;
+  }
+}
+
+.profile-banner {
+  position: relative;
+}
+.profile-banner-trigger {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: zoom-in;
+}
+.profile-banner-trigger:is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 5%);
+}
+.profile-banner-trigger:focus-visible {
+  outline: 2px solid var(--brand-blurple-bright);
+  outline-offset: -4px;
+}
+
+.library-series-via {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+

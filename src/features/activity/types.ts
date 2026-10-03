@@ -1,0 +1,62 @@
+import type { Game } from "@/integrations/igdb/igdb";
+import type { RatingMode } from "@/features/reviews/review-rating";
+import type { JournalImage } from "@/features/journal/journal-images";
+import type { Visibility } from "@/features/privacy/visibility";
+import type { CommentScope } from "@/features/privacy/comment-scope";
+
+export type SocialEntry = {
+  id: string;
+  publicId?: string;
+  kind: "review" | "diary" | "screenshot";
+  profileId: string;
+  profile: {
+    username: string;
+    display_name: string | null;
+    avatar_url: string | null;
+    verified: boolean;
+  };
+  igdbId: number;
+  gameSlug: string;
+  game: Game | null;
+  rating?: number;
+  ratingMode?: RatingMode;
+  recommended?: boolean | null;
+  title?: string | null;
+  aspects?: Array<{
+    label: string;
+    rating: number;
+    note?: string | null;
+    custom?: boolean;
+  }>;
+  mastered?: boolean;
+  replay?: boolean;
+  platform?: string | null;
+  startedOn?: string | null;
+  finishedOn?: string | null;
+  content?: string | null;
+  imageUrl?: string;
+  /** Cover the pictures until the viewer asks. Screenshots and sessions. */
+  sensitive?: boolean;
+  imageWidth?: number;
+  imageHeight?: number;
+  images?: JournalImage[];
+  playedOn?: string;
+  endedOn?: string | null;
+  /** Optional wall-clock start of a journal entry, `HH:MM:SS`. */
+  startedAt?: string | null;
+  minutes?: number | null;
+  marksStart?: boolean;
+  marksFinish?: boolean;
+  journeyId?: string | null;
+  journeyTitle?: string | null;
+  journeyPublicId?: string | null;
+  spoilers: boolean;
+  visibility: Visibility;
+  commentsScope?: CommentScope;
+  createdAt: string;
+  updatedAt?: string;
+  likes?: number;
+  likedByViewer?: boolean;
+  /** How many replies the post has, for the feed to say so. */
+  comments?: number;
+};

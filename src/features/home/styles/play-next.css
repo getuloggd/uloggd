@@ -1,0 +1,144 @@
+/* How long a game has sat untouched, under its cover. Quiet on purpose: it
+   is a note, not an accusation, and the shelf only says it past two weeks. */
+/* Under the card, beside the note about how long it has sat. Quiet by default
+   because it is an offer, not the reason the shelf exists; the card itself is
+   still the thing you came to click. */
+.play-next-session {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 600;
+}
+.play-next-session:hover {
+  color: var(--brand-blurple-bright);
+}
+.play-next-idle {
+  margin: 6px 2px 0;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  letter-spacing: 0.02em;
+}
+
+.home-community-shell
+  :is(.home-playing-carousel, .home-popular-carousel, .discovery-games)
+  .shelf-carousel-track {
+  /* Match the Library's desktop cover width across every Home game shelf. */
+  grid-auto-columns: 132px;
+  gap: 12px;
+}
+
+/* The mark sizes itself from the name it follows.
+   A fixed 24px slot meant one badge served a 0.625rem username and a 1.5rem
+   display name alike, so it read as oversized in compact lists and undersized
+   on a profile header. Sizing in `em` keeps it proportional wherever it lands;
+   the clamp stops the extremes from getting silly. */
+
+@media (max-width: 620px) {
+  .platform-content > .home-community-shell {
+    margin-top: 0;
+  }
+  .home-community-intro {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 18px;
+    min-height: 0;
+    padding: 84px 18px 22px;
+  }
+  .home-community-intro p {
+    font-size: 0.6875rem;
+  }
+  .home-community-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-basis: auto;
+  }
+  .home-community-actions a {
+    min-width: 0;
+    white-space: normal;
+  }
+  .home-community-actions a:first-child:last-child {
+    grid-column: 1 / -1;
+  }
+  .home-playing-section,
+  .home-reviews-section,
+  .home-activity-section {
+    padding: 26px 18px 30px;
+  }
+  .home-section-heading {
+    align-items: end;
+    margin-bottom: 16px;
+  }
+  .home-section-heading h2 {
+    font-size: 1.0625rem;
+  }
+  .home-activity-section .activity-entry {
+    grid-template-columns: 58px minmax(0, 1fr);
+    padding: 12px;
+  }
+  .home-activity-section .activity-cover {
+    width: 58px;
+  }
+  .home-catalog-shelf {
+    padding-inline: 18px;
+  }
+  .home-loading-feature {
+    align-items: stretch;
+    flex-direction: column;
+    min-height: 230px;
+    padding: 88px 18px 22px;
+  }
+
+  .home-loading-feature > span {
+    width: 100%;
+    height: 40px;
+  }
+
+  .home-loading-section {
+    padding: 26px 18px 30px;
+  }
+
+  .home-loading-covers {
+    grid-auto-columns: 132px;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    overflow: hidden;
+  }
+
+  .home-loading-reviews {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-loading-discovery-lane {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-stage .game-page-content {
+    width: 100%;
+  }
+
+  .game-stage-description,
+  .game-stage .game-action-panel,
+  .game-stage .game-log-actions {
+    grid-column: auto;
+  }
+
+  .game-route-skeleton-stage .game-route-skeleton-cover {
+    width: 124px;
+  }
+
+  .game-route-skeleton-stage .game-route-skeleton-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-wide-content .game-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-wide-content .game-details > div:nth-child(2) {
+    border-top: 0;
+  }
+}
+

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { createCatalogStore } from "../../lib/catalog-store.ts";
-import { createPublicCatalogCache } from "../../lib/public-catalog-cache.ts";
+import { createCatalogStore } from "@/server/cache/catalog-store.ts";
+import { createPublicCatalogCache } from "@/server/cache/public-catalog-cache.ts";
 import { DATABASE_URL, hasDatabase, withRollback } from "./harness.mts";
 
 test(

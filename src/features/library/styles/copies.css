@@ -1,0 +1,366 @@
+/* Games or copies: the same shelf counted two ways.
+   A quiet pair of tabs above the shelves, because this is a change of
+   question rather than a filter of the answer. */
+.library-views {
+  justify-self: start;
+  width: fit-content;
+}
+/* A panel, not a run of controls loose on the page background. The shelf it
+   draws is a section of the library the same way the grid beside it is, and
+   the toolbar needs an edge to sit against or it reads as three stray
+   fields. */
+.library-copies {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: 16px;
+  background: var(--console-panel);
+}
+.library-copies > header p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--screen-white);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.library-copies > header p > svg {
+  color: var(--screen-muted);
+}
+/* The two counts are asides to the first one, so they read as pills beside it
+   rather than as more of the same sentence. */
+.library-copies > header small {
+  padding: 3px 9px;
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+.library-copies-facets {
+  display: grid;
+  gap: 8px;
+}
+.library-copies-facet {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+.library-copies-facet > span {
+  padding-top: 7px;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.library-copies-facet > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.library-copies-facet button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 550;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.library-copies-facet button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.library-copies-facet button[data-active] {
+  border-color: var(--brand-blurple);
+  background: var(--brand-blurple-wash);
+  color: var(--tonal-brand-text);
+}
+.library-copies-facet button strong {
+  color: var(--screen-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.library-copies-list {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.library-copies-list a {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid var(--surface-border);
+  border-radius: 11px;
+  background: var(--console-panel);
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out);
+}
+.library-copies-list a:hover {
+  border-color: var(--brand-blurple);
+  background: var(--console-hover);
+}
+.library-copies-cover {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 56px;
+  aspect-ratio: 3 / 4;
+  border-radius: 7px;
+  background: var(--console-inset);
+}
+.library-copies-cover img {
+  object-fit: cover;
+}
+.library-copies-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.library-copies-text strong {
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-copies-text > span {
+  overflow: hidden;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-copies-text small {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+/* The line that explains an empty shelf sits under the toolbar, not a screen
+   below it: there is nothing between them to make room for. */
+.library-copies-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 10px;
+  color: var(--screen-muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+@media (max-width: 620px) {
+  .library-copies {
+    padding: 13px;
+  }
+  .library-copies-search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .library-copies-toolbar .editor-select-trigger {
+    min-width: 0;
+  }
+  .library-copies-toolbar > .editor-select-trigger,
+  .library-copies-toolbar > button {
+    flex: 1 1 132px;
+  }
+  .library-copies-views {
+    margin-left: 0;
+    width: 100%;
+  }
+  .library-copies-views button {
+    flex: 1;
+  }
+  .library-copies-facet {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .library-copies-facet > span {
+    padding-top: 0;
+  }
+  .library-copies-facet button {
+    min-height: 34px;
+  }
+  .library-views button {
+    min-height: 34px;
+  }
+}
+
+/* The copies view's own controls: search, order, grouping, and the two
+   shapes it can take. Everything here asks the server, so the toolbar is
+   thin: it changes the address and the address is the question. */
+.library-copies-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--shell-line);
+}
+/* The field carries its own edge here, because it sits in a row beside two
+   menus that have one: without it the placeholder floated on the panel and
+   read as a heading rather than as somewhere to type. */
+.library-copies-search {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  flex: 1 1 200px;
+  /* Room to type a title and no more: left to grow it took the whole row and
+     pushed the two menus onto lines of their own, where they stretched edge
+     to edge and looked like form fields rather than filters. */
+  max-width: 320px;
+  min-width: 0;
+}
+.library-copies-toolbar .editor-select-trigger {
+  width: auto;
+  min-width: 148px;
+  min-height: 36px;
+}
+/* The two shapes go to the far end, where the eye looks for them: they change
+   how the same answer is drawn rather than what is being asked. */
+.library-copies-views {
+  margin-left: auto;
+}
+.library-copies-search input {
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+}
+.library-copies-search button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--screen-muted);
+}
+.library-copies-search button:hover {
+  background: var(--quiet-hover);
+  color: var(--screen-white);
+}
+.library-copies-views {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  background: var(--console-inset);
+}
+.library-copies-views button {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.library-copies-views button[data-active] {
+  background: var(--console-raised);
+  color: var(--screen-white);
+}
+.library-copies-group {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.library-copies-group h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--screen-white);
+  font-size: 0.8125rem;
+  font-weight: 620;
+}
+.library-copies-group h3 span {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+/* Grid: the artwork leads and the words follow it, for browsing rather than
+   for reading down a column. */
+.library-copies[data-view="grid"] .library-copies-list {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.library-copies[data-view="grid"] .library-copies-list a {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.library-copies[data-view="grid"] .library-copies-cover {
+  width: 100%;
+}
+.library-copies-more {
+  justify-self: start;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  font-weight: 560;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.library-copies-more:hover:not(:disabled) {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.library-copies-more:disabled {
+  opacity: 0.6;
+}
+/* While a page is being fetched the one on screen stays, dimmed. Emptying
+   the shelf and putting a spinner in its place makes every filter feel like
+   a page load. */
+.library-copies .pending-region[data-stale] {
+  opacity: 0.55;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .library-copies .pending-region[data-stale] {
+    transition: none;
+  }
+}
+@media (max-width: 620px) {
+  .library-copies-toolbar {
+    gap: 6px;
+  }
+  .library-copies-search {
+    flex-basis: 100%;
+  }
+  .library-copies[data-view="grid"] .library-copies-list {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  }
+}
+

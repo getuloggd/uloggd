@@ -1,0 +1,656 @@
+/* Library workspace */
+.library-page {
+  width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  margin-top: -76px;
+  padding: 0 0 72px;
+}
+.library-hero {
+  position: relative;
+  min-height: 344px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--shell-line);
+  background: var(--console-panel);
+}
+.library-hero > img {
+  object-fit: cover;
+  object-position: center 34%;
+  opacity: 0.34;
+  filter: saturate(0.62);
+}
+.library-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--console-canvas) 96%, transparent),
+      color-mix(in srgb, var(--console-canvas) 62%, transparent) 55%,
+      color-mix(in srgb, var(--console-canvas) 24%, transparent)
+    ),
+    linear-gradient(0deg, var(--console-canvas), transparent 72%);
+}
+.library-hero-content {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px;
+  min-height: 344px;
+  padding: 120px 36px 34px;
+}
+.library-owner-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--console-raised);
+  color: var(--screen-white);
+  font-size: 1.25rem;
+  font-weight: 680;
+  outline: 1px solid var(--shell-line);
+  outline-offset: -1px;
+}
+.library-owner-avatar img {
+  object-fit: cover;
+}
+.library-owner-copy {
+  min-width: 0;
+}
+.library-owner-copy h1 {
+  margin: 0;
+  font-size: clamp(1.875rem, 4vw, 2.625rem);
+  font-weight: 660;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  text-wrap: balance;
+}
+.library-owner-copy p {
+  max-width: 570px;
+  margin: 10px 0 0;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.library-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 82px);
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--console-panel) 82%, transparent);
+  backdrop-filter: blur(12px);
+}
+.library-hero-stats > div {
+  padding: 12px;
+  border-left: 1px solid var(--shell-line);
+}
+.library-hero-stats > div:first-child {
+  border-left: 0;
+}
+.library-hero-stats dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+.library-hero-stats dt svg {
+  color: var(--brand-blurple-bright);
+}
+.library-hero-stats dd {
+  margin: 5px 0 0;
+  color: var(--screen-white);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.library-page-body {
+  min-width: 0;
+  padding: 24px 36px 0;
+}
+.library-context-bar {
+  /* One row, because the field on the right now reads as a field: what made
+     these look like one thing before was that neither of them looked like
+     anything. The note a visitor gets is a sentence, so it takes a line of
+     its own underneath. */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  margin-bottom: 24px;
+}
+.library-context-bar > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 580;
+}
+.library-public-note {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 7px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.library-privacy-control {
+  position: relative;
+}
+/* The mark, the question and the answer on one surface, rather than a label
+   and a select floating side by side with nothing joining them. */
+.library-privacy-control > label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 4px 4px 11px;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  background: var(--console-panel);
+}
+.library-privacy-control > label:focus-within {
+  border-color: var(--brand-blurple);
+}
+.library-privacy-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--screen-muted);
+}
+/* The mark says what the answer is before anybody reads it. */
+.library-privacy-control[data-visibility="PUBLIC"] .library-privacy-mark {
+  color: var(--safe-green);
+}
+.library-privacy-control[data-visibility="PRIVATE"] .library-privacy-mark {
+  color: var(--screen-dim);
+}
+.library-privacy-label {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 560;
+  white-space: nowrap;
+}
+.library-privacy-control > p {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin: 4px 0 0;
+  color: var(--danger-text);
+  font-size: 0.625rem;
+}
+@media (max-width: 620px) {
+  /* The question goes, not the answer: at this width the row cannot hold
+     both, and the field is still labelled for a screen reader. */
+  .library-privacy-control {
+    flex: 1;
+  }
+  .library-privacy-label {
+    display: none;
+  }
+}
+.library-workspace {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  align-items: start;
+  gap: 0 24px;
+  min-width: 0;
+}
+.library-smart-shelves {
+  display: grid;
+  grid-column: 1;
+  grid-row: 1 / span 5;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  background: var(--console-panel);
+}
+.library-smart-shelves button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.library-smart-shelves button:hover,
+.library-smart-shelves button[data-active] {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.library-smart-shelves button[data-active] {
+  font-weight: 620;
+}
+.library-smart-shelves strong {
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.library-toolbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto auto;
+  grid-column: 2;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+.library-search,
+.library-sort {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+}
+.library-search {
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+}
+/* Wraps an icon + input so the entire field,
+padding included,
+focuses the
+   input on click. Neutralize the legacy toolbar label chrome so the field
+   doesn't grow a second border inside its container. */
+.library-toolbar label.search-field-hit {
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.search-field-hit {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  flex: 1;
+  gap: 9px;
+  min-width: 0;
+  cursor: text;
+}
+/* The single search action shared by every search field. The magnifier is
+   always drawn; only the word collapses when the field runs out of room. */
+.search-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 7px;
+  min-width: 84px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--brand-blurple);
+  color: white;
+  font-size: 0.6875rem;
+  font-weight: 620;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-quick) var(--ease-out);
+}
+.search-submit > svg {
+  flex: none;
+}
+.search-submit:hover:not(:disabled) {
+  background: var(--brand-blurple-bright);
+}
+.search-submit:focus-visible {
+  outline: 2px solid var(--brand-blurple-bright);
+  outline-offset: 2px;
+}
+.search-submit:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (max-width: 760px) {
+  .search-submit {
+    min-width: 38px;
+    padding: 0 10px;
+  }
+  .search-submit > span {
+    display: none;
+  }
+}
+.search-field-hit > svg {
+  flex: none;
+}
+.search-field-hit input {
+  align-self: stretch;
+  flex: 1;
+}
+.library-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--screen-white);
+  font-size: 0.6875rem;
+}
+/* Keeps its slot when empty so the submit button never shifts sideways. */
+.library-search-clear {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--screen-muted);
+  cursor: pointer;
+}
+.library-search-clear:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.library-search-clear[data-hidden] {
+  visibility: hidden;
+  pointer-events: none;
+}
+.library-sort {
+  gap: 7px;
+  padding: 0 10px;
+}
+.library-sort > span {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.library-sort select {
+  max-width: 170px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+}
+.view-switch {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 38px);
+  min-height: 40px;
+  margin-left: auto;
+  padding: 3px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+}
+.view-switch button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--screen-muted);
+  cursor: pointer;
+}
+.view-switch button:hover {
+  color: var(--screen-white);
+}
+.view-switch button[data-active] {
+  background: var(--console-raised);
+  color: var(--brand-blurple-bright);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.library-results-meta {
+  display: flex;
+  justify-content: space-between;
+  grid-column: 2;
+  margin-top: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--shell-line);
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+.library-results {
+  display: grid;
+  grid-column: 2;
+  min-width: 0;
+  margin-top: 18px;
+}
+.library-results[data-view="grid"] {
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 24px 14px;
+}
+.library-results[data-view="list"] {
+  gap: 4px;
+}
+.library-results[data-view="list"] .quick-game-card {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr;
+  gap: 0 12px;
+  min-height: 72px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.library-results[data-view="list"] .quick-game-card:hover {
+  border-color: var(--shell-line);
+  background: var(--console-panel);
+}
+.library-results[data-view="list"] .quick-cover {
+  grid-row: 1 / 3;
+  width: 52px;
+  height: 56px;
+  align-self: center;
+  aspect-ratio: auto;
+  border-radius: 5px;
+}
+.library-results[data-view="list"] .quick-action-bar {
+  display: none;
+}
+.library-results[data-view="list"] .quick-card-details {
+  padding: 2px;
+}
+.library-results[data-view="list"] .quick-card-details strong {
+  display: none;
+}
+.library-results[data-view="list"] .quick-card-details span {
+  gap: 2px;
+  padding: 2px;
+  font-size: 0.59375rem;
+}
+.library-results[data-view="list"] .quick-game-card h3 {
+  align-self: end;
+  margin: 0 0 3px;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+}
+.library-results[data-view="list"] .quick-card-meta {
+  align-self: start;
+  margin: 0;
+}
+.library-filter-empty {
+  display: grid;
+  justify-items: center;
+  grid-column: 2;
+  gap: 7px;
+  margin-top: 18px;
+  padding: 56px 20px;
+  border: 1px dashed var(--shell-line-strong);
+  border-radius: 10px;
+  color: var(--screen-muted);
+  text-align: center;
+}
+.library-filter-empty h2,
+.library-filter-empty p {
+  margin: 0;
+}
+.library-filter-empty h2 {
+  color: var(--screen-dim);
+  font-size: 0.875rem;
+}
+.library-filter-empty p {
+  font-size: 0.6875rem;
+}
+.library-filter-empty button {
+  min-height: 34px;
+  margin-top: 5px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  cursor: pointer;
+}
+.library-empty,
+.library-private {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 32px 36px;
+  padding: 64px 24px;
+  border: 1px dashed var(--shell-line-strong);
+  border-radius: 12px;
+  color: var(--screen-muted);
+  text-align: center;
+}
+.library-empty h2,
+.library-private h1 {
+  margin: 0;
+  color: var(--screen-white);
+  font-size: 1.125rem;
+  letter-spacing: -0.025em;
+}
+.library-empty p,
+.library-private p {
+  max-width: 440px;
+  margin: 0;
+  font-size: 0.6875rem;
+  line-height: 1.6;
+}
+
+@media (max-width: 960px) {
+  .library-hero-content {
+    grid-template-columns: 56px minmax(0, 1fr);
+    padding-inline: 24px;
+  }
+  .library-owner-avatar {
+    width: 56px;
+    height: 56px;
+  }
+  .library-hero-stats {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(100%, 360px);
+    margin-top: 4px;
+  }
+  .library-workspace {
+    display: block;
+  }
+  .library-smart-shelves {
+    display: flex;
+    margin-bottom: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+  .library-smart-shelves::-webkit-scrollbar {
+    display: none;
+  }
+  .library-smart-shelves button {
+    flex: 0 0 auto;
+    min-width: 104px;
+    scroll-snap-align: start;
+  }
+}
+
+@media (max-width: 620px) {
+  .library-page {
+    padding-bottom: 48px;
+  }
+  .library-hero,
+  .library-hero-content {
+    min-height: 284px;
+  }
+  .library-hero-content {
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-content: end;
+    gap: 12px;
+    padding: 28px 16px 22px;
+  }
+  .library-owner-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 9px;
+  }
+  .library-owner-copy h1 {
+    font-size: 1.75rem;
+  }
+  .library-owner-copy p {
+    font-size: 0.6875rem;
+    -webkit-line-clamp: 2;
+  }
+  .library-hero-stats {
+    width: 100%;
+  }
+  .library-hero-stats > div {
+    padding: 10px;
+  }
+  .library-page-body {
+    padding: 16px 14px 0;
+  }
+  .library-context-bar {
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .library-smart-shelves {
+    margin-right: 0;
+  }
+  .library-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .library-search {
+    grid-column: 1 / -1;
+  }
+  .library-sort {
+    min-width: 0;
+  }
+  .library-sort > span {
+    display: none;
+  }
+  .library-sort select {
+    width: 100%;
+    max-width: none;
+  }
+  .library-results[data-view="grid"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 12px;
+  }
+  .library-empty,
+  .library-private {
+    margin: 20px 14px;
+    padding: 48px 18px;
+  }
+}
+

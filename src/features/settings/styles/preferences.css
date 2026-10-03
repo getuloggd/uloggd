@@ -1,0 +1,527 @@
+/* Content preferences */
+.content-preferences-stack {
+  display: grid;
+  gap: 16px;
+}
+.content-preferences {
+  overflow: hidden;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--console-panel);
+}
+.content-preferences > header {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  padding: 20px;
+  border-bottom: 1px solid var(--shell-line);
+}
+.content-preferences > header > span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
+}
+.content-preferences h2 {
+  margin: 0;
+  color: var(--screen-white);
+  font-size: 1.125rem;
+  font-weight: 630;
+  letter-spacing: -0.03em;
+}
+.content-preferences header p {
+  margin: 6px 0 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.55;
+}
+/* Side by side where there is room, so the radio stays near the option it
+   selects instead of drifting to the far edge of a wide panel. */
+.content-preference-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 8px;
+  padding: 16px 20px 20px;
+}
+.content-preference-options > .ui-radio-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 16px;
+  min-height: 72px;
+  padding: 14px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  text-align: left;
+  cursor: pointer;
+}
+.content-preference-options > .ui-radio-item[data-disabled] {
+  cursor: not-allowed;
+}
+.content-preference-options > .ui-radio-item:hover:not([data-disabled]) {
+  border-color: var(--shell-line-strong);
+  background: var(--console-hover);
+}
+.content-preference-options > .ui-radio-item[data-checked] {
+  border-color: rgb(88 101 242 / 38%);
+  background: var(--brand-blurple-wash);
+}
+.content-preference-options strong,
+.content-preference-options small {
+  display: block;
+}
+.content-preference-options strong {
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 620;
+}
+.content-preference-options small {
+  margin-top: 5px;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  line-height: 1.5;
+}
+.content-preference-options i {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  color: white;
+}
+.content-preference-options > .ui-radio-item[data-checked] i {
+  border-color: var(--brand-blurple);
+  background: var(--brand-blurple);
+}
+.content-preferences > p[role="alert"] {
+  margin: -8px 20px 18px;
+  color: var(--danger-text);
+  font-size: 0.625rem;
+}
+
+.interface-preference-body {
+  display: grid;
+  gap: 20px;
+  padding: 18px 20px 20px;
+}
+.interface-preference-field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.interface-preference-field legend {
+  margin-bottom: 9px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 620;
+}
+.interface-font-options,
+.interface-size-options {
+  display: grid;
+  gap: 8px;
+}
+.interface-font-options {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+.interface-size-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.interface-font-options > .ui-radio-item {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  min-height: 104px;
+  padding: 13px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  text-align: left;
+}
+.interface-font-options > .ui-radio-item:hover,
+.interface-size-options > .ui-radio-item:hover {
+  border-color: var(--shell-line-strong);
+  background: var(--console-hover);
+}
+.interface-font-options > .ui-radio-item[data-checked],
+.interface-size-options > .ui-radio-item[data-checked] {
+  border-color: rgb(88 101 242 / 38%);
+  background: var(--brand-blurple-wash);
+}
+.interface-font-options > .ui-radio-item > span {
+  color: var(--screen-white);
+  font-size: 1.375rem;
+  font-weight: 650;
+  letter-spacing: -0.05em;
+}
+.interface-font-options > .ui-radio-item[data-font="inter"] {
+  font-family: var(--font-inter), sans-serif;
+}
+.interface-font-options > .ui-radio-item[data-font="system"] {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.interface-font-options > .ui-radio-item[data-font="source-sans"] {
+  font-family: var(--font-source-sans), sans-serif;
+}
+.interface-font-options > .ui-radio-item[data-font="readable"] {
+  font-family: var(--font-readable), Verdana, Tahoma, sans-serif;
+}
+.interface-font-options > .ui-radio-item[data-font="serif"] {
+  font-family: var(--font-source-serif), Georgia, serif;
+}
+.interface-font-options strong,
+.interface-font-options small {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.interface-font-options strong {
+  margin-top: 7px;
+  color: var(--screen-white);
+  font-size: 0.6875rem;
+  font-weight: 620;
+  line-height: 1.25;
+}
+.interface-font-options small {
+  margin-top: 3px;
+  color: var(--screen-muted);
+  font-size: 0.5625rem;
+  white-space: nowrap;
+}
+.interface-font-options i {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--brand-blurple);
+  color: white;
+}
+.interface-font-options i:empty {
+  display: none;
+}
+.interface-size-options > .ui-radio-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-raised);
+  color: var(--screen-muted);
+}
+.interface-size-options b {
+  color: var(--screen-white);
+  font-weight: 620;
+}
+.interface-size-options > .ui-radio-item[data-size="standard"] b {
+  font-size: 0.75rem;
+}
+.interface-size-options > .ui-radio-item[data-size="large"] b {
+  font-size: 0.9375rem;
+}
+.interface-size-options > .ui-radio-item[data-size="extra-large"] b {
+  font-size: 1.125rem;
+}
+.interface-size-options span {
+  font-size: 0.625rem;
+  font-weight: 600;
+}
+.interface-motion-option {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 64px;
+  padding: 11px 13px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-raised);
+}
+.interface-motion-option > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--quiet-hover);
+  color: var(--screen-dim);
+}
+.interface-motion-option label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.interface-motion-option strong {
+  color: var(--screen-white);
+  font-size: 0.6875rem;
+  font-weight: 620;
+}
+.interface-motion-option small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 620px) {
+  .interface-font-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .interface-font-options > .ui-radio-item {
+    grid-template-columns: 42px minmax(0, 1fr);
+    align-items: center;
+    min-height: 68px;
+  }
+  .interface-font-options > .ui-radio-item > span {
+    grid-row: 1 / span 2;
+  }
+  .interface-font-options strong {
+    margin-top: 0;
+  }
+  .interface-size-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Recent mutual-unfollow confirmation. */
+.recent-unfollow-overlay {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  background: rgb(4 3 8 / 72%);
+  backdrop-filter: blur(6px);
+}
+.recent-unfollow-overlay[data-open] {
+  animation: veil-in var(--motion-enter) var(--ease-out) both;
+}
+.recent-unfollow-overlay[data-closed] {
+  animation: veil-out var(--motion-quick) var(--ease-in) both;
+}
+.recent-unfollow-dialog {
+  position: fixed;
+  z-index: 121;
+  top: 50%;
+  left: 50%;
+  max-height: min(760px, calc(100dvh - 28px));
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: 14px;
+  outline: 0;
+  background: var(--console-panel);
+  color: var(--screen-white);
+  box-shadow: 0 28px 80px var(--shadow-modal);
+  transform: translate(-50%, -50%);
+}
+.recent-unfollow-dialog[data-open] {
+  animation: modal-center-in var(--motion-normal) var(--ease-out) both;
+}
+.recent-unfollow-dialog[data-closed] {
+  animation: modal-center-out var(--motion-quick) var(--ease-in) both;
+}
+.recent-unfollow-dialog > button:first-child {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+}
+.activity-journey-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid rgb(88 101 242 / 24%);
+  border-radius: 7px;
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
+  font-size: 0.625rem;
+  font-weight: 600;
+}
+.activity-journey-button:hover {
+  border-color: rgb(88 101 242 / 40%);
+}
+.recent-unfollow-dialog {
+  width: min(430px, calc(100vw - 28px));
+  overflow-y: auto;
+  padding: 24px;
+  text-align: center;
+}
+.recent-unfollow-dialog > button:first-child {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.recent-unfollow-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 14px;
+  border-radius: 10px;
+  background: rgb(211 181 91 / 12%);
+  color: var(--achievement-gold);
+}
+.recent-unfollow-dialog h2 {
+  margin: 0;
+  font-size: 1.1875rem;
+  letter-spacing: -0.03em;
+}
+.recent-unfollow-dialog p {
+  margin: 8px auto 0;
+  max-width: 340px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  line-height: 1.6;
+}
+.recent-unfollow-dialog footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 20px;
+}
+.recent-unfollow-dialog footer button {
+  min-height: 40px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.recent-unfollow-dialog footer button:last-child {
+  border-color: rgb(184 70 70 / 38%);
+  background: rgb(184 70 70 / 14%);
+  color: var(--danger-text);
+}
+@media (max-width: 620px) {
+  .content-preferences > header,
+  .content-preference-options {
+    padding-inline: 16px;
+  }
+  .activity-stream {
+    gap: 12px;
+  }
+  .activity-entry {
+    grid-template-columns: 60px minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+  .activity-entry[data-kind="review"] {
+    column-gap: 16px;
+  }
+  .activity-cover {
+    width: 60px;
+  }
+  .recent-unfollow-dialog {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: 88dvh;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 14px 14px 0 0;
+    transform: none;
+  }
+  .recent-unfollow-dialog[data-open] {
+    animation-name: sheet-rise-in;
+  }
+  .recent-unfollow-dialog[data-closed] {
+    animation-name: modal-sheet-out;
+  }
+  .recent-unfollow-dialog {
+    padding: 24px 18px max(18px, env(safe-area-inset-bottom));
+  }
+}
+
+:root[data-theme="light"] .search-message-error,
+:root[data-theme="light"] .quick-menu [role="menuitem"].quick-menu-remove,
+:root[data-theme="light"] .profile-crop-error,
+:root[data-theme="light"] .auth-field-error,
+:root[data-theme="light"] .field-error,
+:root[data-theme="light"] .review-delete-confirm span,
+:root[data-theme="light"] .settings-security-error,
+:root[data-theme="light"] .anonymous-age-form > p,
+:root[data-theme="light"] .mfa-setup-dialog [role="alert"],
+:root[data-theme="light"] .mfa-remove-dialog [role="alert"],
+:root[data-theme="light"] .mfa-challenge-card form > p {
+  color: var(--danger-text);
+}
+
+@media (max-width: 620px) {
+  .platform-content > .home-shell {
+    margin-top: -64px;
+  }
+
+  .home-shell .featured-game {
+    min-height: 454px;
+    padding-top: 92px;
+  }
+}
+
+@media (max-width: 620px) {
+  .mobile-menu-button,
+  .mobile-search-trigger {
+    display: grid;
+    place-items: center;
+    flex: 0 0 40px;
+    width: 40px;
+    min-width: 40px;
+    max-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    line-height: 0;
+  }
+
+  .mobile-search-trigger svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+
+  .mobile-header-actions {
+    flex: 0 0 auto;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 620px) {
+  .library-page {
+    margin-top: -64px;
+  }
+
+  .social-page.workspace-layout-page {
+    margin-top: -64px;
+  }
+
+  .library-hero,
+  .library-hero-content,
+  .library-loading-hero,
+  .workspace-layout-page .workspace-hero,
+  .workspace-layout-page .workspace-hero-content {
+    min-height: 348px;
+  }
+}
+

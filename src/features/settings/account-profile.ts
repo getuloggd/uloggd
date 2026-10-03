@@ -1,0 +1,12 @@
+import type { Profile } from "./profile-types";
+import type { CommentScope } from "@/features/privacy/comment-scope";
+export type SettingsProfile = Profile & {
+  custom_cover_scope: "OWN" | "EVERYONE";
+  profile_comment_scope: CommentScope;
+  content_comment_scope: CommentScope;
+  profile_visibility: "EVERYONE" | "FOLLOWERS";
+  is_private: boolean;
+  twitch_live_visible: boolean;
+  steam_playing_visible: boolean;
+  username_changed_at: string | null;
+};
