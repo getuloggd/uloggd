@@ -1,240 +1,266 @@
-# uloggd
+<div align="center">
+  <a href="https://uloggd.com">
+    <img src="public/logo-mark.webp" alt="uloggd logo" width="96" height="96" />
+  </a>
 
-A game journal and community. Log the sessions you play, write reviews, keep a
-library, build lists and tier lists, share screenshots, and follow what other
-people are playing. The interface ships in Portuguese, English and Spanish, and
-installs as a PWA.
+  <h1>uloggd</h1>
 
-Built with Next.js 16 (App Router, React 19, Tailwind 4), Supabase and
-PostgreSQL, and IGDB for catalogue data. It runs as a persistent Node server on
-Square Cloud behind Cloudflare, not on a serverless platform, which is why a
-few things here look unlike the usual Next deployment: a cluster of workers, a
-shared request budget for the catalogue, Redis acceleration and a durable public
-catalogue cache in PostgreSQL.
+  <p><strong>Your games. Your journeys. Your community.</strong></p>
 
-- [What is in it](#what-is-in-it)
-- [Running it](#running-it)
-- [Environment variables](#environment-variables)
-- [Scripts](#scripts)
-- [Tests](#tests)
-- [Architecture notes](#architecture-notes)
-- [Deploy](#deploy)
-- [Documentation](#documentation)
-- [Licence](#licence)
+  <p>A game journal and community for tracking what you play,<br />sharing your experiences, and building a library that tells your story.</p>
 
-## What is in it
+  <p>
+    <a href="https://uloggd.com">Explore uloggd</a> ·
+    <a href="https://uloggd.com/en/developers">API reference</a> ·
+    <a href="docs/README.md">Documentation</a>
+  </p>
 
-- **A library and a journal.** Status, rating and playtime per game; sessions
-  written into days, grouped into named journeys. A journey is a playthrough:
-  it carries its own state, dates, difficulty, progress and the copy it was
-  played on.
-- **Copies.** What you own or have access to, per game: platform, medium,
-  storefront, ownership, edition, region. "I played it on PS5" is a copy with
-  a platform and nothing else, and the rest is there for whoever wants it. The
-  library counts by copy as well as by game, a page at a time, with filters,
-  a search and counts that come from the database rather than the browser.
-- **Series.** How far through each one your library is, with a remake, a
-  remaster, a port or an edition counting for the game it is. An entry nobody
-  can play any more can be set aside: it leaves the count and stays in the
-  row.
-- **A playlog.** A session you open rather than a form you fill in: a bar that
-  follows you around the site while you play, quick notes, where you got to,
-  where you stopped, screenshots of the moment, and a timeline on the entry
-  afterwards.
-- **Numbers.** A year at `/u/:username/year/:year` and everything at
-  `/u/:username/stats`, counted in the database rather than in the browser,
-  down to what the shelf is made of: genres, studios and publishers.
-- **Reviews and lists.** Long-form reviews with aspect ratings and spoiler
-  controls; collections and tier lists, orderable, shareable, with items you
-  can mark in a colour of your own, and folders once one page of lists is not
-  enough.
-- **Screenshots**, with spoiler covers and their own galleries.
-- **A community.** Follows, blocks, comments on profiles and on posts, likes,
-  a feed, and people discovery by shared taste.
-- **Minerals and levels**, earned by using the site and sendable to other
-  people.
-- **Moderation.** Reports, a queue, warnings, suspensions, and removal of any
-  post, comment or screenshot, each one audited and each one explained to the
-  person it happened to.
-- **A public API** at `/api/v1`, with keys, scopes and a reference at
-  `/developers`.
+  <p>
+    <a href="https://github.com/uesleibros/uloggd/actions/workflows/checks.yml"><img src="https://github.com/uesleibros/uloggd/actions/workflows/checks.yml/badge.svg?branch=main" alt="Checks status" /></a>
+    <a href="https://github.com/uesleibros/uloggd/actions/workflows/deploy.yml"><img src="https://github.com/uesleibros/uloggd/actions/workflows/deploy.yml/badge.svg?branch=main" alt="Deploy status" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-5B5CF6?style=flat" alt="License: GNU GPL v3.0" /></a>
+  </p>
 
-## Running it
+  <p>
+    <img src="https://img.shields.io/badge/Next.js-16-111111?style=flat&amp;logo=nextdotjs&amp;logoColor=white" alt="Next.js 16" />
+    <img src="https://img.shields.io/badge/React-19-149ECA?style=flat&amp;logo=react&amp;logoColor=white" alt="React 19" />
+    <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat&amp;logo=typescript&amp;logoColor=white" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/Tailwind_CSS-4-0891B2?style=flat&amp;logo=tailwindcss&amp;logoColor=white" alt="Tailwind CSS 4" />
+  </p>
+</div>
 
-Code placement and dependency rules are documented in [Project structure](docs/architecture/project-structure.md). Run `npm run check:architecture` to check layer boundaries and runtime cycles, and `npm run format:check` to verify formatting.
+---
+
+## Overview
+
+uloggd brings your library, play sessions, reviews, and community into one place. Track individual copies of a game, document a playthrough, organize collections, and create your own annual awards.
+
+The interface is available in **Portuguese, English, and Spanish**, supports light and dark themes, and can be installed as a **Progressive Web App (PWA)**. The website and external integrations share the same versioned API.
+
+## Contents
+
+[Features](#features) · [Technology](#technology) · [Getting started](#getting-started) · [Environment variables](#environment-variables) · [Architecture](#architecture) · [Development and testing](#development-and-testing) · [Deploy](#deploy) · [Documentation](#documentation) · [Contributing](#contributing) · [License](#license)
+
+## Features
+
+| Area                         | Capabilities                                                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Library & copies**         | Track status, ratings, playtime, platforms, editions, storefronts, and ownership. Browse games and individual copies with search, filters, and pagination.         |
+| **Journeys & playlog**       | Organize playthroughs, record sessions, and capture notes, progress, and screenshots while you play.                                                               |
+| **Reviews & screenshots**    | Publish long-form reviews, rate individual aspects, and share galleries with spoiler controls.                                                                     |
+| **Collections & tier lists** | Build ordered collections and tier lists, personalize items, and organize lists into folders.                                                                      |
+| **Series & statistics**      | Follow series completion, explore your library's composition, and review your gaming year.                                                                         |
+| **Custom awards**            | Predict annual nominees or pick your own winners. Configure categories and rules, start from a preset, or limit eligibility to the current games in a chosen list. |
+| **Community & profiles**     | Follow players, discover shared interests, comment, like posts, and personalize your profile. Earn levels and minerals, and send minerals to other players.        |
+| **Privacy & moderation**     | Manage content visibility and blocks, with reporting, moderation queues, audited decisions, and account sanctions.                                                 |
+| **Public API**               | Integrate through `/api/v1` using scoped API keys and a multilingual reference with request and response examples.                                                 |
+
+## Technology
+
+| Layer                     | Implementation                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| Application               | Next.js 16 App Router, React 19, TypeScript                                        |
+| Interface                 | Tailwind CSS 4, Base UI, Lucide, Motion                                            |
+| Database & authentication | PostgreSQL, Supabase Auth, row-level security, SQL migrations                      |
+| Game catalog              | IGDB, batched queries, a request budget shared across workers                      |
+| Catalog caching           | Bounded local LRU, shared Redis acceleration, durable PostgreSQL cache             |
+| User media                | Square Cloud Blob through its S3-compatible API, Sharp processing, image screening |
+| Documentation             | Fumadocs and MDX                                                                   |
+| Quality                   | ESLint, Prettier, TypeScript, unit tests, database tests, Playwright               |
+| Production                | Persistent Node.js workers on Square Cloud, behind Cloudflare                      |
+
+## Getting started
+
+### Prerequisites
+
+- **Node.js 22** and npm, matching the CI runtime.
+- A Supabase project with PostgreSQL and Auth configured.
+- Twitch application credentials for IGDB access.
+- Storage and integration credentials for the features you intend to use; see [Environment variables](#environment-variables).
+
+### 1. Install
 
 ```bash
-npm install
+git clone https://github.com/uesleibros/uloggd.git
+cd uloggd
+npm ci
+```
+
+### 2. Configure your environment
+
+Copy [`.env.example`](.env.example) to `.env.local` and fill in the values for your development environment. Set `NEXT_PUBLIC_SITE_URL` to `http://localhost:3000`.
+
+<details>
+<summary>Copy the environment template</summary>
+
+**macOS / Linux**
+
+```bash
+cp .env.example .env.local
+```
+
+**Windows / PowerShell**
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+</details>
+
+### 3. Prepare the development database
+
+Check the configured connections, then apply the tracked migrations to your development database:
+
+```bash
+npm run db:check
+npm run db:apply
+```
+
+The migration history in [`supabase/migrations`](supabase/migrations) is the schema source of truth. See [Database architecture](docs/architecture/database.md) for grants, policies, and migration conventions.
+
+### 4. Start the application
+
+```bash
 npm run dev
 ```
 
-Then open <http://localhost:3000>.
-
-Most of the app needs a `.env.local` before it does anything. Copy
-`.env.example` and fill it in; `npm run db:check` verifies both configured
-database connections, and `npm run db:apply` applies the migrations in
-`supabase/migrations`.
+Open [localhost:3000](http://localhost:3000).
 
 ## Environment variables
 
-`NEXT_PUBLIC_SITE_URL` is required and has no fallback: every canonical,
-hreflang, sitemap entry and social card is built from it, so `src/server/seo/seo.ts`
-refuses to load without it rather than shipping an empty origin.
+[`.env.example`](.env.example) contains the complete configuration template. Keep `.env.local` out of version control.
 
-Everything prefixed `NEXT_PUBLIC_` is **inlined into the client bundle at build
-time**, not read at runtime. Setting one only in the Square Cloud panel has no
-effect: it has to be present in the environment that runs `next build`, which
-is why the deploy workflow carries them as Action secrets.
+| Configuration            | Variables                                                                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Site origin              | `NEXT_PUBLIC_SITE_URL`                                                                                                                                         |
+| PostgreSQL               | `DATABASE_URL`, `DIRECT_URL`                                                                                                                                   |
+| Supabase                 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`                                                                      |
+| IGDB                     | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`                                                                                                                     |
+| Redis cache, optional    | `REDIS_URL`, `REDIS_CA_CERT` or `REDIS_CA_CERT_PATH`                                                                                                           |
+| User media               | `SQUARE_BLOB_ENDPOINT`, `SQUARE_BLOB_REGION`, `SQUARE_BLOB_BUCKET`, `SQUARE_BLOB_ACCESS_KEY_ID`, `SQUARE_BLOB_SECRET_ACCESS_KEY`, `NEXT_PUBLIC_MEDIA_BASE_URL` |
+| Turnstile                | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                                                       |
+| Steam                    | `STEAM_API_KEY`                                                                                                                                                |
+| Web push                 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `PUSH_DISPATCH_SECRET`                                               |
+| Backloggd partner import | `BACKLOGGD_PARTNER_USER_AGENT`, `BACKLOGGD_PARTNER_HEADER_NAME`, `BACKLOGGD_PARTNER_HEADER_VALUE`                                                              |
 
-| Variable                                                      | What it is                                    |
-| ------------------------------------------------------------- | --------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`                                        | Public origin, e.g. `https://uloggd.com`      |
-| `DATABASE_URL`                                                | Supabase pooler, transaction mode (port 6543) |
-| `DIRECT_URL`                                                  | Direct connection, migrations only (5432)     |
-| `REDIS_URL`                                                   | Optional shared public IGDB cache             |
-| `REDIS_CA_CERT` / `_PATH`                                     | Trusted TLS certificate, inline or file       |
-| `NEXT_PUBLIC_SUPABASE_URL`                                    | Supabase project URL                          |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                        | Supabase publishable key                      |
-| `SUPABASE_SECRET_KEY`                                         | Service role key, server only                 |
-| `TWITCH_CLIENT_ID` / `_SECRET`                                | IGDB catalogue credentials                    |
-| `STEAM_API_KEY`                                               | Steam library import and presence             |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`                              | Turnstile widget key                          |
-| `TURNSTILE_SECRET_KEY`                                        | Turnstile verification key                    |
-| `SQUARE_BLOB_ENDPOINT` / `_REGION` / `_BUCKET`                | Square Cloud S3 storage connection            |
-| `SQUARE_BLOB_ACCESS_KEY_ID` / `SQUARE_BLOB_SECRET_ACCESS_KEY` | Server-only media credentials                 |
-| `NEXT_PUBLIC_MEDIA_BASE_URL`                                  | Public CDN origin for optimized user media    |
-| `VAPID_PUBLIC_KEY` / `_PRIVATE_KEY`                           | Web push signing pair                         |
-| `VAPID_SUBJECT`                                               | Web push contact, a `mailto:` URL             |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`                                | The public half, for the browser              |
-| `PUSH_DISPATCH_SECRET`                                        | Shared secret for the `pg_net` dispatch call  |
-| `BACKLOGGD_PARTNER_*`                                         | Partner import allowlisting, see docs         |
+**Build-time configuration.** `NEXT_PUBLIC_*` values are embedded in browser code during `next build`. Configure them in the build environment as well as the deployment environment. `NEXT_PUBLIC_SITE_URL` is required for canonical URLs, sitemaps, and social cards.
 
-`DATABASE_URL` must point at the Supabase pooler in transaction mode, because
-the app runs as three persistent worker processes and a direct connection per
-worker would exhaust the database's connection limit. `DIRECT_URL` bypasses the
-pooler and is used only by `db:apply` and the database tests, which need
-session-level features the pooler does not carry.
+**Database connections.** Use the Supabase transaction pooler for `DATABASE_URL`. `DIRECT_URL` must support session-level operations for migrations and database tests. Runtime pool sizing is configurable through `API_POOL_MAX`.
 
-## Scripts
+**Server credentials.** Supabase administrative access, storage credentials, and provider secrets remain server-only. Never put them behind a `NEXT_PUBLIC_` prefix.
 
-| Command                  | What it does                                |
-| ------------------------ | ------------------------------------------- |
-| `npm run dev`            | Development server                          |
-| `npm run build`          | Production build                            |
-| `npm run package:square` | Square Cloud deploy tree                    |
-| `npm run lint`           | ESLint                                      |
-| `npm run db:check`       | Checks both configured database connections |
-| `npm run db:apply`       | Applies pending migrations                  |
-| `npm run test:unit`      | Unit tests; needs no credentials            |
-| `npm run test:db`        | Database tests; needs `DIRECT_URL`          |
-| `npm run test:e2e`       | Playwright end-to-end tests                 |
-| `npm run test:e2e:built` | Playwright against a production build       |
-| `npm run e2e:clean`      | Removes accounts a test run left behind     |
+Integration setup: [media storage](docs/operations/square-blob-media.md) · [catalog cache](docs/operations/igdb-series-performance.md) · [web push](docs/operations/web-push.md) · [Backloggd imports](docs/operations/backloggd-import.md).
 
-## Tests
+## Architecture
 
-Three layers, and each one exists because something got past the other two.
+Routing, product domains, infrastructure, and providers have explicit owners:
 
-**Unit tests** cover pure logic and the seams where a mistake stays silent: the
-service worker's caching rules, push notification wording checked against the
-kinds the database will accept, placeholders checked against the grids they
-stand in for, and source-level guards against selecting columns that have been
-revoked or reaching the database from a page.
+```text
+src/
+├── app/             Routes, layouts, metadata, and composition
+├── features/        Product UI, contracts, hooks, readers, and styles
+├── server/          API infrastructure, database pool, cache, media, and runtime
+├── integrations/    Supabase, IGDB, Redis, Square, Steam, Twitch, and imports
+├── components/      Generic UI primitives, layout, and shared widgets
+├── shared/          Generic utilities, hooks, localization, and navigation
+└── styles/          Global entrypoint, tokens, and shared style rules
+scripts/             Database, media, catalog, deploy, and maintenance tooling
+tests/               Unit, database, and browser suites
+docs/                Architecture, operations, product, and development guides
+content/docs/        Public API documentation sources
+public/              Static assets and PWA resources
+supabase/migrations/ Tracked SQL migration history
+```
 
-**Database tests** run statements as `anon` or `authenticated` with the JWT
-claims set, which is what PostgREST does, so column privileges and row policies
-are what actually gets exercised. Each test runs inside a transaction that is
-always rolled back. That layer had no coverage until it produced two serious
-defects in a row: every profile's birth date was world-readable for the
-schema's entire life, and closing that broke every signed-in page. Both passed
-TypeScript, ESLint and a production build, because none of those ever talk to
-PostgREST.
+- **Pages use the application API.** `/api/v1` provides the shared contract for the website and integrations.
+- **Authorization includes database enforcement.** Row-level security, grants, and scoped database functions protect data alongside API identity and scope checks.
+- **Providers are isolated.** External protocols and SDKs live in `src/integrations`; domain behavior belongs to `src/features`.
+- **Catalog caches contain public IGDB data.** Local LRU, Redis, and PostgreSQL reduce repeated queries. User progress and private content are kept out of this cache.
+- **Runtime resources are bounded.** Cluster-wide catalog throttling, cache limits, and worker memory controls support the persistent deployment.
 
-**End-to-end tests** run Playwright against the real project, on desktop and on
-a phone viewport. The signed-in specs create a throwaway account, act as it and
-delete it afterwards; without `SUPABASE_SECRET_KEY` they skip rather than fail.
-They need `DATABASE_URL` like the site does.
+Read [Project structure](docs/architecture/project-structure.md) for dependency rules and code placement, and [AGENTS.md](AGENTS.md) for repository conventions. `npm run check:architecture` checks layer boundaries and runtime cycles.
 
-## Architecture notes
+## Development and testing
 
-- **Authorisation lives in the database.** Row-level security policies and
-  column privileges, rather than checks in page code. A page that forgets a
-  check is then a rendering bug instead of a data leak.
-- **Row-level security cannot restrict columns.** Anything that must stay
-  private needs a column privilege or a `security definer` function; a policy
-  alone will not do it.
-- **Permissive policies combine with OR.** A `using (true)` policy left beside
-  a careful one silently grants everything. Two separate leaks here had exactly
-  that shape, so a blanket policy deserves suspicion.
-- **Pages read through the API.** The website calls its own `/api/v1` rather
-  than the database, so the surface an integration uses is the surface the site
-  itself depends on. A unit test walks the imports and fails a page that
-  reaches for `pg` or Supabase directly.
-- **Notifications are written by triggers**, so there is no server request to
-  attach to. Web push is delivered by a `pg_net` call from the database into an
-  API route, carrying only a row id.
-- **IGDB has one budget for the whole cluster.** Four requests a second, shared
-  between workers over IPC, with `multiquery` folding up to ten questions into
-  one request.
-- **The data cache is held in memory.** Next writes every cached fetch to disk
-  and never removes one; the catalogue's queries are unbounded, so that filled
-  the container. `src/server/cache/next-handler.js` keeps them in memory behind a ceiling and an
-  eviction order.
+### Commands
+
+| Command                      | Purpose                                             |
+| ---------------------------- | --------------------------------------------------- |
+| `npm run dev`                | Start the development server                        |
+| `npm run build`              | Create a production build                           |
+| `npm run start`              | Serve a local production build                      |
+| `npm run lint`               | Check ESLint rules                                  |
+| `npm run check:architecture` | Check dependency boundaries and runtime cycles      |
+| `npm run format:check`       | Check repository formatting                         |
+| `npm run format`             | Apply Prettier formatting                           |
+| `npm run db:check`           | Verify both database connections                    |
+| `npm run db:apply`           | Apply pending SQL migrations                        |
+| `npm run test:unit`          | Run all recursively discovered unit tests           |
+| `npm run test:db`            | Run database tests sequentially                     |
+| `npm run test:e2e`           | Run Playwright against the development server       |
+| `npm run test:e2e:built`     | Run Playwright against a production build           |
+| `npm run e2e:clean`          | Clean up accounts left by interrupted browser tests |
+| `npm run package:square`     | Assemble the Square Cloud deployment artifact       |
+
+Media maintenance and catalog tooling are documented in the [operations guides](docs/README.md#operations) and exposed through [`package.json`](package.json).
+
+### Validation layers
+
+| Suite    | Coverage                                                                | Environment                                                                              |
+| -------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Unit     | Domain logic, cache and media policies, UI contracts, source boundaries | Local fixtures; individual integration checks may require configured services            |
+| Database | Grants, RLS, RPCs, request identity, and data behavior                  | Session-capable `DIRECT_URL`                                                             |
+| Browser  | Navigation, editors, authentication, and responsive flows               | Desktop and mobile Chromium; `DATABASE_URL` and Supabase credentials for signed-in flows |
+
+Signed-in browser tests use temporary accounts. Those cases skip when administrative Supabase credentials are unavailable. Install Chromium before the first browser run:
+
+```bash
+npx playwright install chromium
+npm run test:e2e:built
+```
+
+The [Checks workflow](.github/workflows/checks.yml) runs type generation, TypeScript, lint, architecture checks, formatting checks, unit tests, and a production build. Database and browser suites run separately with the configured test environment.
 
 ## Deploy
 
-The target is a Square Cloud container: 4 vCPU, 3 GB, one persistent Node
-process tree behind Cloudflare on `uloggd.com`.
-
-`next.config.ts` sets `output: "standalone"`, which emits a self-contained
-server at `.next/standalone`, but that folder carries neither `.next/static`
-nor `public/`, so a deploy that skips them serves the site with no CSS and no
-images. `scripts/deploy/package-square.sh` builds and assembles the tree correctly:
+Production runs as a persistent Node.js cluster on **Square Cloud**, behind **Cloudflare**. The root [`server.js`](server.js) is the launcher configured by [`squarecloud.app`](squarecloud.app).
 
 ```bash
 npm run package:square
 ```
 
-That produces `square-deploy/`, with `server.js` at its root. That `server.js`
-is not Next's: it is a `cluster` primary that forks three workers against
-`.next/standalone/server.js` and respawns them on exit, because Next serves
-requests single-threaded and would otherwise leave three of the four cores
-idle. `squarecloud.app` points `MAIN` at it.
+Run packaging in a Bash environment. [`scripts/deploy/package-square.sh`](scripts/deploy/package-square.sh) builds with Webpack and assembles `square-deploy/` with the standalone server, static assets, public files, runtime helpers, cache handler, and Linux Sharp binaries.
 
-Pushing to `main` runs `.github/workflows/deploy.yml`, which builds in CI and
-commits the assembled tree with `squarecloudofc/github-action@v2`. It needs
-`SQUARE_TOKEN` and `SQUARE_APPLICATION_ID` as repository secrets, plus every
-`NEXT_PUBLIC_*` variable, for the inlining reason above.
-`.github/workflows/checks.yml` validates installation, TypeScript, lint, unit
-tests and a production build on pushes and pull requests, using public build
-placeholders rather than database credentials. Both workflows generate route
-types and MDX sources before checking TypeScript. Deployment also runs TypeScript,
-lint and unit tests before building and uploading. Database and browser suites
-run locally with the configured test environment: `npm run test:db` and
-`npm run test:e2e:built`, with `npm run e2e:clean` to sweep up after an
-interrupted run. Configure the Checks job as a required branch check if merges
-must be blocked; a workflow alone does not enable branch protection.
+The [Deploy workflow](.github/workflows/deploy.yml) validates the application, builds the artifact, checks isolated storage SDK resolution, and uploads the verified ZIP to Square Cloud with a restart. It runs on pushes to `main` and can also be triggered manually.
 
-**Migrations go out before the code that stops needing the old shape.** A
-column dropped while the running build still selects it takes the site down
-until the deploy lands, which is a thing that has happened here.
+Configure the repository secrets required by the workflow, including `SQUARE_TOKEN`, `SQUARE_APPLICATION_ID`, the public build variables, and IGDB credentials. Configure runtime database, cache, authentication, and storage secrets in the Square Cloud application environment.
 
-> **On this project's Next.js version:** APIs and file conventions differ from
-> older releases in ways that matter. Read the relevant guide under
-> `node_modules/next/dist/docs/` before writing framework code, rather than
-> relying on memory. More than one bug here came from not doing that.
+Database migrations are managed separately from code deployment. Apply compatible schema changes before deploying code that requires them.
 
 ## Documentation
 
-[`docs/`](docs/README.md) holds the longer documents, grouped by why you would
-open one: [architecture](docs/README.md#architecture) for how something works,
-[operations](docs/README.md#operations) for running it,
-[product](docs/README.md#product) for what is decided and what is open, and
-[legal](docs/README.md#legal) for what needs qualified review.
+| Resource                             | Start here                                                                |
+| ------------------------------------ | ------------------------------------------------------------------------- |
+| Documentation index                  | [`docs/README.md`](docs/README.md)                                        |
+| Project structure & dependency rules | [Architecture guide](docs/architecture/project-structure.md)              |
+| Database & migrations                | [Database architecture](docs/architecture/database.md)                    |
+| API design                           | [Public API architecture](docs/architecture/public-api.md)                |
+| Live API reference                   | [uloggd.com/en/developers](https://uloggd.com/en/developers)              |
+| Media storage & processing           | [Square Cloud Blob operations](docs/operations/square-blob-media.md)      |
+| Catalog caching & rate limits        | [IGDB performance guide](docs/operations/igdb-series-performance.md)      |
+| Product plans                        | [Roadmap](docs/product/roadmap.md) and [backlog](docs/product/backlog.md) |
 
-The API reference a person reads is generated from
-`src/features/docs/api-reference.ts` and lives at `/developers` on the site.
+The public API reference is generated from [`src/features/docs/api-reference.ts`](src/features/docs/api-reference.ts) and [`content/docs`](content/docs).
 
-## Licence
+## Contributing
 
-[GNU General Public License v3.0](LICENSE).
+1. Read the [architecture guide](docs/architecture/project-structure.md) and [repository conventions](AGENTS.md).
+2. Keep changes focused, placing domain code and provider integrations in their owning layers.
+3. Run formatting, lint, architecture checks, and the test suites relevant to the change.
+4. Describe the change, verification, and any operational requirements in the pull request.
+
+For Next.js changes, consult the installed guides in `node_modules/next/dist/docs/`. Keep schema migrations explicit and provider credentials out of client code.
+
+## License
+
+Licensed under the [GNU General Public License v3.0](LICENSE).
