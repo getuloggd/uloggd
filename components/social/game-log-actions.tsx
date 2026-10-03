@@ -37,7 +37,14 @@ import {
   type JourneyOption,
   type JourneySession,
 } from "./journey-calendar";
-import { ReviewStudioForm, type ReviewFields } from "./review-studio-form";
+import {
+  ReviewStudioForm,
+  type ReviewFields,
+  type ReviewFormInitial,
+} from "./review-studio-form";
+import type { ComposerDraft } from "@/lib/drafts";
+import type { SessionDraftPayload } from "./journey-day-editor";
+import type { ScreenshotDraftPayload } from "./screenshot-studio-form";
 import { ScreenshotStudioForm } from "./screenshot-studio-form";
 import type { CommunityScope } from "./community-scope-select";
 import { AddGameToListDialog } from "./add-game-to-list-dialog";
@@ -77,6 +84,7 @@ export function GameLogActions({
   reviews = [],
   initialMode = null,
   initialJourneyId = null,
+  initialDraft = null,
 }: {
   game: { id: number; slug: string; name: string; releaseYear: number | null };
   platforms: string[];
@@ -92,7 +100,16 @@ export function GameLogActions({
    * at whichever one happens to be first.
    */
   initialJourneyId?: string | null;
+  /**
+   * A draft being picked up from `/drafts`. The composer it belongs to opens
+   * on its editor, filled in, rather than on the chooser in front of it.
+   */
+  initialDraft?: ComposerDraft | null;
 }) {
+  const sessionDraft =
+    initialDraft?.kind === "session"
+      ? (initialDraft as ComposerDraft<SessionDraftPayload>)
+      : null;
   const t = uiText(lang);
   const router = useRouter();
   const [mode, setMode] = useState<Mode | null>(initialMode);
@@ -112,8 +129,12 @@ export function GameLogActions({
   const [selectedJourney, setSelectedJourney] = useState<SelectedJourney>(
     // The one asked for, when it is real. A stale id in the URL falls back
     // rather than selecting nothing and leaving the form unusable.
-    (initialJourneyId &&
-      journeyOptions.find((option) => option.id === initialJourneyId)?.id) ||
+    (sessionDraft?.payload.journeyId &&
+      journeyOptions.find(
+        (option) => option.id === sessionDraft.payload.journeyId,
+      )?.id) ||
+      (initialJourneyId &&
+        journeyOptions.find((option) => option.id === initialJourneyId)?.id) ||
       journeyOptions[0]?.id ||
       (hasLoose ? "loose" : null),
   );
@@ -127,7 +148,9 @@ export function GameLogActions({
    * form was off-screen, and it got worse with every journey or review added.
    * `step` is what "Trocar" walks back to.
    */
-  const [step, setStep] = useState<"choose" | "work">("choose");
+  const [step, setStep] = useState<"choose" | "work">(
+    initialDraft?.kind === "review" || sessionDraft ? "work" : "choose",
+  );
   // A day is a list of entries now, so opening one lands on the day sheet;
   // the single-entry editor is a second step from there.
   const [openDay, setOpenDay] = useState<string | null>(null);
@@ -135,7 +158,11 @@ export function GameLogActions({
     day: string;
     session: JourneySession | null;
     savedId?: string;
-  } | null>(null);
+  } | null>(
+    sessionDraft?.payload.day
+      ? { day: sessionDraft.payload.day, session: null }
+      : null,
+  );
   const [openDayValue, setOpenDayValue] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -762,6 +789,17 @@ export function GameLogActions({
                   platforms={platforms}
                   journeyOptions={journeyList}
                   draftKey={`uloggd:review-draft:${game.id}`}
+                  draftGame={{ id: game.id, slug: game.slug }}
+                  draft={
+                    initialDraft?.kind === "review"
+                      ? (initialDraft as ComposerDraft<ReviewFormInitial>)
+                      : null
+                  }
+                  initial={
+                    initialDraft?.kind === "review"
+                      ? (initialDraft.payload as ReviewFormInitial)
+                      : undefined
+                  }
                   submitLabel={tri(
                     lang,
                     "Publicar nova avaliação",
@@ -789,6 +827,11 @@ export function GameLogActions({
                 game={game}
                 lang={lang}
                 onCancel={() => setOpen(false)}
+                draft={
+                  initialDraft?.kind === "screenshot"
+                    ? (initialDraft as ComposerDraft<ScreenshotDraftPayload>)
+                    : null
+                }
               />
             )}
             {mode === "diary" &&
@@ -1248,6 +1291,20 @@ export function GameLogActions({
                 onBack={() => setDayEditor(null)}
                 onSave={saveDay}
                 onRemove={dayEditor.session ? removeDay : undefined}
+                draftGame={
+                  dayEditor.session ? undefined : { id: game.id, slug: game.slug }
+                }
+                journeyId={
+                  selectedJourney && selectedJourney !== "loose"
+                    ? selectedJourney
+                    : null
+                }
+                draft={
+                  !dayEditor.session &&
+                  sessionDraft?.payload.day === dayEditor.day
+                    ? sessionDraft
+                    : null
+                }
               />
             )}
           </Dialog.Content>

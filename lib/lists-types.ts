@@ -18,6 +18,8 @@ export type ListPreview = {
   visibility: ListVisibility;
   ranked: boolean;
   kind: "COLLECTION" | "TIERLIST";
+  /** Being made: private until its owner publishes it. */
+  draft?: boolean;
   /** Miniature tier rows for the tierlist card; absent on collections. */
   tierRows?: {
     label: string;

@@ -14,6 +14,7 @@ import type { Visibility } from "@/lib/visibility";
 import { ImageProcessingBusyError } from "@/lib/image-processing";
 import { sameOrigin } from "@/lib/api/same-origin";
 import { classifyPublishedImage } from "@/lib/server-image-screening";
+import { contentKey } from "@/lib/public-id";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,29 @@ export async function POST(request: Request) {
 
   const input = await request.formData();
   const image = input.get("image");
+  // A screenshot draft already holds its processed, screened image. Publishing
+  // one sends the draft's id instead of the file and the stored image is used
+  // as it is; a new file sent alongside still wins, for a draft whose picture
+  // was swapped at the last moment.
+  const draftKey = contentKey(String(input.get("draft") ?? ""));
+  const fromDraft =
+    draftKey && !(image instanceof File)
+      ? (
+          await supabase
+            .from("drafts")
+            .select(
+              "id,kind,image_url,image_width,image_height,image_sensitive_detected",
+            )
+            .eq(draftKey[0], draftKey[1])
+            .maybeSingle()
+        ).data
+      : null;
+  if (
+    draftKey &&
+    !(image instanceof File) &&
+    (!fromDraft?.image_url || fromDraft.kind !== "screenshot")
+  )
+    return Response.json({ error: "invalid_input" }, { status: 400 });
   const gameId = Number(input.get("gameId"));
   const gameSlug = String(input.get("gameSlug") ?? "").trim();
   const description = String(input.get("description") ?? "").trim();
@@ -43,10 +67,11 @@ export async function POST(request: Request) {
   const commentsScope = String(input.get("commentsScope") ?? "EVERYONE");
 
   if (
-    !(image instanceof File) ||
-    !acceptedTypes.has(image.type) ||
-    image.size <= 0 ||
-    image.size > maxInputBytes ||
+    (!fromDraft &&
+      (!(image instanceof File) ||
+        !acceptedTypes.has(image.type) ||
+        image.size <= 0 ||
+        image.size > maxInputBytes)) ||
     !Number.isSafeInteger(gameId) ||
     gameId <= 0 ||
     !/^[a-z0-9-]{1,80}$/.test(gameSlug) ||
@@ -70,35 +95,46 @@ export async function POST(request: Request) {
   if ((count ?? 0) >= 20)
     return Response.json({ error: "rate_limited" }, { status: 429 });
 
-  let optimized: ProcessedUserImage;
-  try {
-    optimized = await processUserImage(
-      Buffer.from(await image.arrayBuffer()),
-      "screenshot",
-      image.type,
-    );
-  } catch {
-    return Response.json({ error: "invalid_image" }, { status: 400 });
-  }
-  const processed = optimized.buffer;
-  const { width, height } = optimized;
-
+  let width: number;
+  let height: number;
   let serverDetected: boolean;
-  try {
-    serverDetected = (await classifyPublishedImage(processed)).sensitive;
-  } catch (error) {
-    if (error instanceof ImageProcessingBusyError)
-      return Response.json({ error: "busy" }, { status: 503 });
-    return Response.json({ error: "screening_unavailable" }, { status: 503 });
+  let uploaded: { key: string };
+  if (fromDraft?.image_url) {
+    // Processed, screened and stored when the draft was saved.
+    width = Number(fromDraft.image_width);
+    height = Number(fromDraft.image_height);
+    serverDetected = Boolean(fromDraft.image_sensitive_detected);
+    uploaded = { key: fromDraft.image_url };
+  } else {
+    if (!(image instanceof File))
+      return Response.json({ error: "invalid_input" }, { status: 400 });
+    let optimized: ProcessedUserImage;
+    try {
+      optimized = await processUserImage(
+        Buffer.from(await image.arrayBuffer()),
+        "screenshot",
+        image.type,
+      );
+    } catch {
+      return Response.json({ error: "invalid_image" }, { status: 400 });
+    }
+    ({ width, height } = optimized);
+    try {
+      serverDetected = (await classifyPublishedImage(optimized.buffer))
+        .sensitive;
+    } catch (error) {
+      if (error instanceof ImageProcessingBusyError)
+        return Response.json({ error: "busy" }, { status: 503 });
+      return Response.json({ error: "screening_unavailable" }, { status: 503 });
+    }
+    try {
+      uploaded = await uploadImage(optimized, user.id, "screenshot");
+    } catch {
+      return Response.json({ error: "upload_failed" }, { status: 502 });
+    }
   }
 
   const id = crypto.randomUUID();
-  let uploaded;
-  try {
-    uploaded = await uploadImage(optimized, user.id, "screenshot");
-  } catch {
-    return Response.json({ error: "upload_failed" }, { status: 502 });
-  }
 
   const { data: screenshot, error: insertError } = await createAdminClient()
     .from("screenshots")
@@ -123,8 +159,15 @@ export async function POST(request: Request) {
 
   if (insertError || !screenshot) {
     console.error("[screenshots] database insert failed", insertError);
-    await rollbackMedia(uploaded.key, user.id);
+    // A draft's image stays with the draft; only a fresh upload is undone.
+    if (!fromDraft) await rollbackMedia(uploaded.key, user.id);
     return Response.json({ error: "publish_failed" }, { status: 500 });
+  }
+  // Published, so the draft is done. The image is the screenshot's now, and
+  // the deletion queue keeps anything a screenshot still points at.
+  if (fromDraft) {
+    await supabase.from("drafts").delete().eq("id", fromDraft.id);
+    scheduleMediaCleanup();
   }
   return Response.json({ id: screenshot.public_id }, { status: 201 });
 }

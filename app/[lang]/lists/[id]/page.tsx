@@ -24,6 +24,7 @@ import { StaffRemove } from "@/components/moderation/staff-remove";
 import { ListViewMode } from "@/components/social/list-view-mode";
 import { ListReport } from "@/components/social/list-report";
 import { ListsByUsername } from "@/components/social/lists-by-username";
+import { ListDraftPublish } from "@/components/social/list-draft-publish";
 import { TierlistSkeleton } from "@/components/social/tierlist-board";
 import { getGamesByIds } from "@/lib/igdb";
 import { resolveGameCover } from "@/lib/game-cover";
@@ -418,6 +419,9 @@ export default async function ListPage({ params, searchParams }: Props) {
               afterRemove={`/${lang}/u/${owner.username}`}
             />
           </div>
+          {isOwner && list.draft && (
+            <ListDraftPublish listId={list.id} lang={lang} />
+          )}
           {isOwner && (
             <div className="list-detail-owner-workspace">
               <ListViewMode href={listHref} lang={lang} />
@@ -541,6 +545,9 @@ export default async function ListPage({ params, searchParams }: Props) {
             afterRemove={`/${lang}/u/${owner.username}`}
           />
         </div>
+        {isOwner && list.draft && (
+          <ListDraftPublish listId={list.id} lang={lang} />
+        )}
         {isOwner && (
           <div className="list-detail-owner-workspace">
             <ListViewMode href={listHref} lang={lang} />

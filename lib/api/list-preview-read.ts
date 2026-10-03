@@ -91,6 +91,7 @@ export async function readListPreviews(
       visibility: ListVisibility;
       ranked: boolean | null;
       kind: string | null;
+      draft: boolean | null;
       updated_at: string;
       owner: {
         id: string;
@@ -106,7 +107,7 @@ export async function readListPreviews(
     games: number;
   }>(
     `with filtered as (
-        select id,public_id,name,description,visibility,ranked,kind,updated_at,
+        select id,public_id,name,description,visibility,ranked,kind,draft,updated_at,
           ${
             // Whose list it is, for a listing that spans more than one person.
             // A listing of one account's lists says the name once, above them
@@ -203,6 +204,7 @@ export async function readListPreviews(
       visibility: list.visibility,
       ranked: Boolean(list.ranked),
       kind: list.kind === "TIERLIST" ? "TIERLIST" : "COLLECTION",
+      draft: Boolean(list.draft),
       owner: list.owner,
       count: tier?.count ?? Number(items[0]?.item_count ?? 0),
       tierRows: tier?.rows,

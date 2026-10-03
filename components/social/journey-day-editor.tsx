@@ -25,6 +25,9 @@ import {
 import { JournalImageEditor, useJournalImages } from "./journal-image-editor";
 import { type JourneySession } from "./journey-calendar";
 import { playtimeCell } from "@/lib/playtime";
+import { useComposerDraft } from "@/components/drafts/use-composer-draft";
+import { SaveDraftButton } from "@/components/drafts/save-draft-button";
+import type { ComposerDraft } from "@/lib/drafts";
 import { VisibilitySelect } from "@/components/ui/visibility-select";
 import {
   CommunityScopeSelect,
@@ -280,6 +283,19 @@ export function JourneyDaySheet({
   );
 }
 
+/**
+ * A session in progress, as a draft keeps it: the day and the journey it is
+ * for, and the fields of the form. Pictures are not part of it; they are
+ * attached once the session itself exists.
+ */
+export type SessionDraftPayload = Omit<DayPayload, "minutes"> & {
+  day: string;
+  journeyId: string | null;
+  /** The two boxes as typed, not the total: a draft reopens as it was left. */
+  hours: string;
+  minutes: string;
+};
+
 export function JourneyEntryEditor({
   day,
   session,
@@ -289,6 +305,9 @@ export function JourneyEntryEditor({
   onBack,
   onSave,
   onRemove,
+  draftGame,
+  journeyId = null,
+  draft = null,
 }: {
   day: string;
   session: JourneySession | null;
@@ -301,24 +320,57 @@ export function JourneyEntryEditor({
     commitImages: (entryId: string) => Promise<boolean>,
   ) => Promise<SaveOutcome>;
   onRemove?: () => Promise<boolean>;
+  /** Given for a new session, which is the only kind there is a draft of. */
+  draftGame?: { id: number; slug: string };
+  journeyId?: string | null;
+  draft?: ComposerDraft<SessionDraftPayload> | null;
 }) {
   const t = uiText(lang);
   const images = useJournalImages(session?.id ?? null);
-  const [time, setTime] = useState(entryTimeInputValue(session?.startedAt));
+  const from = draft?.payload;
+  const [time, setTime] = useState(
+    from?.time ?? entryTimeInputValue(session?.startedAt),
+  );
   const total = session?.minutes ?? 0;
   const split = splitPlaytime(total);
-  const [hours, setHours] = useState(split.hours);
-  const [minutes, setMinutes] = useState(split.minutes);
-  const [note, setNote] = useState(session?.note ?? "");
-  const [marksStart, setMarksStart] = useState(Boolean(session?.marksStart));
-  const [marksFinish, setMarksFinish] = useState(Boolean(session?.marksFinish));
-  const [spoilers, setSpoilers] = useState(Boolean(session?.spoilers));
+  const [hours, setHours] = useState(from?.hours ?? split.hours);
+  const [minutes, setMinutes] = useState(from?.minutes ?? split.minutes);
+  const [note, setNote] = useState(from?.note ?? session?.note ?? "");
+  const [marksStart, setMarksStart] = useState(
+    from?.marksStart ?? Boolean(session?.marksStart),
+  );
+  const [marksFinish, setMarksFinish] = useState(
+    from?.marksFinish ?? Boolean(session?.marksFinish),
+  );
+  const [spoilers, setSpoilers] = useState(
+    from?.spoilers ?? Boolean(session?.spoilers),
+  );
   const [visibility, setVisibility] = useState<Visibility>(
-    session?.visibility ?? "PUBLIC",
+    from?.visibility ?? session?.visibility ?? "PUBLIC",
   );
   const [commentsScope, setCommentsScope] = useState<CommunityScope>(
-    session?.commentsScope ?? "EVERYONE",
+    from?.commentsScope ?? session?.commentsScope ?? "EVERYONE",
   );
+  const drafts = useComposerDraft<SessionDraftPayload>({
+    kind: "session",
+    game: draftGame ?? { id: 0, slug: "" },
+    initial: draft,
+  });
+  function saveDraft() {
+    void drafts.save(note.trim().slice(0, 80) || journeyTitle, {
+      day,
+      journeyId,
+      hours,
+      minutes,
+      time,
+      note,
+      marksStart,
+      marksFinish,
+      spoilers,
+      visibility,
+      commentsScope,
+    });
+  }
   const [failure, setFailure] = useState<"save" | "remove" | null>(null);
   // Owned here rather than read from the parent's `pending`: the form action
   // runs inside a transition, so the parent's flag is a low-priority update and
@@ -359,6 +411,7 @@ export function JourneyEntryEditor({
     // "images" already surfaced its own message inside the gallery editor, and
     // the entry is stored, so it must not claim the session failed to save.
     if (saved === "failed") setFailure("save");
+    else void drafts.clear();
     // On "saved" the editor is unmounting; leaving the spinner up avoids a
     // flash of the idle label on the way out.
     if (saved !== "saved") setSaving(false);
@@ -622,6 +675,14 @@ export function JourneyEntryEditor({
         <button type="button" onClick={onBack} disabled={pending || saving}>
           {t.back}
         </button>
+        {draftGame && (
+          <SaveDraftButton
+            lang={lang}
+            state={drafts.state}
+            disabled={pending || saving}
+            onSave={saveDraft}
+          />
+        )}
         <button
           type="submit"
           aria-busy={saving}

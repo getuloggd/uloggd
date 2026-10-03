@@ -681,6 +681,7 @@ export function ListsCollection({
                 visibility: list.visibility,
                 ranked: list.ranked,
                 kind: list.kind,
+                draft: list.draft,
                 count: list.count,
               }}
               covers={list.covers}

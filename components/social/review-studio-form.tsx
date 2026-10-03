@@ -32,6 +32,9 @@ import {
 } from "./community-scope-select";
 import { tri, uiText, type UiLang } from "@/lib/ui-text";
 import { useLocalToday } from "@/components/use-local-today";
+import { useComposerDraft } from "@/components/drafts/use-composer-draft";
+import { SaveDraftButton } from "@/components/drafts/save-draft-button";
+import type { ComposerDraft } from "@/lib/drafts";
 
 // The scale a review was given in, which the whole site reads the same way.
 export type ReviewRatingMode = RatingMode;
@@ -97,6 +100,8 @@ export function ReviewStudioForm({
   journeyOptions = [],
   initial,
   draftKey,
+  draftGame,
+  draft,
   submitLabel,
   busyLabel,
   successLabel,
@@ -107,6 +112,14 @@ export function ReviewStudioForm({
   journeyOptions?: JourneyOption[];
   initial?: ReviewFormInitial;
   draftKey?: string;
+  /**
+   * The game a new review is about. Given only where a review is being
+   * written for the first time: editing a published one has nothing to keep
+   * as a draft.
+   */
+  draftGame?: { id: number; slug: string };
+  /** The draft being picked up again, if this composer opened from one. */
+  draft?: ComposerDraft<ReviewFormInitial> | null;
   submitLabel: string;
   busyLabel: string;
   successLabel: string;
@@ -148,6 +161,32 @@ export function ReviewStudioForm({
   );
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const drafts = useComposerDraft<ReviewFormInitial>({
+    kind: "review",
+    game: draftGame ?? { id: 0, slug: "" },
+    initial: draft,
+  });
+
+  /** Everything on screen, in the shape the form opens from. */
+  function snapshot(): ReviewFormInitial {
+    return {
+      rating,
+      ratingMode,
+      recommended,
+      content,
+      spoilers,
+      visibility,
+      title,
+      mastered,
+      replay,
+      startedOn,
+      finishedOn,
+      platform,
+      aspects,
+      journeyId,
+      commentsScope,
+    };
+  }
 
   useEffect(() => {
     if (!draftKey || initial?.content) return;
@@ -208,6 +247,7 @@ export function ReviewStudioForm({
     if (saved) {
       setSuccess(successLabel);
       if (draftKey) localStorage.removeItem(draftKey);
+      void drafts.clear();
     } else {
       setError(
         tri(
@@ -558,6 +598,19 @@ export function ReviewStudioForm({
         <span className="review-action-status" aria-live="polite">
           {success || ""}
         </span>
+        {draftGame && !success && (
+          <SaveDraftButton
+            lang={lang}
+            state={drafts.state}
+            disabled={pending}
+            onSave={() =>
+              void drafts.save(
+                title.trim() || content.trim().slice(0, 80),
+                snapshot(),
+              )
+            }
+          />
+        )}
         <Dialog.Close type="button" disabled={pending}>
           {t.cancel}
         </Dialog.Close>

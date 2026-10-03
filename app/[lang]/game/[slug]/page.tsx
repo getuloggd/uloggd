@@ -1,4 +1,6 @@
 import { getMediaUrl } from "@/lib/media-url";
+import type { ComposerDraft } from "@/lib/drafts";
+import { contentKey } from "@/lib/public-id";
 import { serverApi, settleServer, captureApiRequest } from "@/lib/api-server";
 import type { CommentScope } from "@/lib/comment-scope";
 import type { Visibility } from "@/lib/visibility";
@@ -238,6 +240,17 @@ export default async function GamePage({ params, searchParams }: Props) {
     );
   }
   const savedGames = savedResult.data;
+  // A draft being picked up from `/drafts`. Read under the viewer's identity,
+  // so only their own answers, and used only when it is about this game.
+  const draftKey =
+    user && typeof query.draft === "string" ? contentKey(query.draft) : null;
+  const initialDraft = draftKey
+    ? await settleServer(
+        serverApi.get<{ data: ComposerDraft }>(`/drafts/${query.draft}`),
+      ).then(({ data }) =>
+        data?.data && data.data.igdb_id === game.id ? data.data : null,
+      )
+    : null;
   const ownJourneys = (logResult.data ?? []).map(
     (entry: {
       id: string;
@@ -427,6 +440,7 @@ export default async function GamePage({ params, searchParams }: Props) {
                 initialJourneyId={
                   typeof query.journey === "string" ? query.journey : null
                 }
+                initialDraft={initialDraft}
               />
             )}
           </div>

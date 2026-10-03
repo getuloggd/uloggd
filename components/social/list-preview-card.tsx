@@ -84,6 +84,8 @@ export function ListPreviewCard({
     visibility: Visibility;
     ranked?: boolean;
     kind?: "COLLECTION" | "TIERLIST";
+    /** Being made, and private until published; its owner alone sees it. */
+    draft?: boolean;
     count: number;
   };
   covers: { url: string; fallbackUrl?: string; name: string }[];
@@ -121,6 +123,7 @@ export function ListPreviewCard({
       <article
         className="list-preview"
         data-mode={mode}
+        data-draft={list.draft || undefined}
         data-context-kind="list"
         data-context-title={list.name}
       >
@@ -213,10 +216,16 @@ export function ListPreviewCard({
           </Link>
         )}
         <span className="list-preview-facts">
-          <span>
-            <VisibilityIcon size={11} />
-            {visibility}
-          </span>
+          {list.draft ? (
+            <span className="award-preview-draft">
+              {tri(lang, "Rascunho", "Draft", "Borrador")}
+            </span>
+          ) : (
+            <span>
+              <VisibilityIcon size={11} />
+              {visibility}
+            </span>
+          )}
           <span>
             {list.count} {t.gamesLower}
           </span>

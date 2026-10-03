@@ -27,7 +27,7 @@ export const GET = apiRoute({
 
     return await db(async (client) => {
       const { rows: lists } = await client.query<ListRecord>(
-        `select l.id,l.public_id,l.profile_id,l.name,l.description,l.visibility,l.ranked,l.kind,l.comments_scope,l.created_at,l.updated_at,
+        `select l.id,l.public_id,l.profile_id,l.name,l.description,l.visibility,l.ranked,l.kind,l.comments_scope,l.draft,l.created_at,l.updated_at,
           coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'public_id',f.public_id,'name',f.name) order by f.position asc, f.created_at asc)
              from public.list_folder_items i
              join public.list_folders f on f.id = i.folder_id
@@ -124,6 +124,21 @@ export const PATCH = apiRoute({
         ],
       );
 
+      // Publishing a draft, or turning a list back into one. Publishing is
+      // where the visibility is chosen; until then a draft is private.
+      const draft = optionalBool(body, "draft");
+      if (draft !== null)
+        await client.query(
+          `select public.set_game_list_draft(
+             target_list => $1, is_draft => $2,
+             next_visibility => $3::public."Visibility")`,
+          [
+            before.id,
+            draft,
+            optionalOneOf(body, "visibility", VISIBILITIES) ?? "PUBLIC",
+          ],
+        );
+
       // Filing, which is not editing: a folder is a heading the owner put
       // over some of their lists, and it carries no visibility of its own. A
       // list can be under several, because "Zelda" and "2026" are both true
@@ -151,7 +166,7 @@ export const PATCH = apiRoute({
 
       const { rows } = await client.query(
         `select l.id, l.public_id, l.name, l.description, l.visibility,
-                l.ranked, l.kind, l.comments_scope, l.updated_at,
+                l.ranked, l.kind, l.comments_scope, l.draft, l.updated_at,
                 coalesce((select jsonb_agg(jsonb_build_object(
                     'id', f.id, 'public_id', f.public_id, 'name', f.name)
                     order by f.position asc, f.created_at asc)

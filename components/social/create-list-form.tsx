@@ -5,8 +5,9 @@ import { api, ApiError, settle } from "@/lib/api-client";
 
 import * as Dialog from "@/components/ui/dialog";
 import {
-  LayoutGrid,
+  FilePen,
   Layers3,
+  LayoutGrid,
   ListOrdered,
   LoaderCircle,
   Plus,
@@ -91,6 +92,9 @@ export function CreateListForm({
     setError(null);
     const name = String(formData.get("name") ?? "").trim();
     const description = String(formData.get("description") ?? "").trim();
+    // Which of the two buttons was pressed. A draft is the list itself, kept
+    // private and marked until it is published from its own page.
+    const asDraft = formData.get("intent") === "draft";
     if (!name) {
       setError(
         tri(
@@ -109,6 +113,7 @@ export function CreateListForm({
         description: description || null,
         ranked: format === "COLLECTION" && ranked,
         kind: format,
+        ...(asDraft ? { draft: true } : {}),
       }),
     );
     if (actionError) {
@@ -129,7 +134,7 @@ export function CreateListForm({
       // A new tierlist opens straight into its editor, an empty board is
       // useless until games are dragged in.
       const tierlistId =
-        format === "TIERLIST" ? (created?.public_id ?? null) : null;
+        format === "TIERLIST" || asDraft ? (created?.public_id ?? null) : null;
       requestXpRefresh();
       startRefresh(() => {
         if (tierlistId) {
@@ -156,9 +161,7 @@ export function CreateListForm({
         <Dialog.Content className="create-list-dialog">
           <header>
             <div>
-              <Dialog.Title>
-                {t.createList}
-              </Dialog.Title>
+              <Dialog.Title>{t.createList}</Dialog.Title>
               <Dialog.Description>
                 {tri(
                   lang,
@@ -190,9 +193,7 @@ export function CreateListForm({
               />
             </label>
             <label>
-              <span>
-                {t.description}
-              </span>
+              <span>{t.description}</span>
               <textarea
                 name="description"
                 rows={3}
@@ -284,15 +285,35 @@ export function CreateListForm({
             <p className="create-list-hint">
               {tri(
                 lang,
-                "Visibilidade e comentários ficam nas configurações da lista após criar.",
-                "Visibility and comments live in the list settings after you create it.",
-                "La visibilidad y los comentarios están en la configuración de la lista tras crearla.",
+                "Visibilidade e comentários ficam nas configurações da lista após criar. Um rascunho fica só com você até você publicar.",
+                "Visibility and comments live in the list settings after you create it. A draft stays yours alone until you publish it.",
+                "La visibilidad y los comentarios están en la configuración de la lista tras crearla. Un borrador queda solo para ti hasta que lo publiques.",
               )}
             </p>
             {error && <p role="alert">{error}</p>}
             <footer>
               <Dialog.Close type="button">{t.cancel}</Dialog.Close>
-              <button type="submit" disabled={busy}>
+              <button
+                type="submit"
+                name="intent"
+                value="draft"
+                className="create-list-draft"
+                disabled={busy}
+              >
+                <FilePen size={14} aria-hidden />
+                {tri(
+                  lang,
+                  "Criar como rascunho",
+                  "Create as draft",
+                  "Crear como borrador",
+                )}
+              </button>
+              <button
+                type="submit"
+                name="intent"
+                value="publish"
+                disabled={busy}
+              >
                 {busy && <LoaderCircle className="spin" size={15} />}
                 {busy
                   ? tri(lang, "Criando…", "Creating…", "Creando…")

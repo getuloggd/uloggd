@@ -60,6 +60,7 @@ const publicSegments = new Set([
 // headers are already gone and notFound() can only mark the HTML noindex.
 const knownSegments = new Set([
   ...publicSegments,
+  "drafts",
   "explore",
   "moderation",
   "settings",

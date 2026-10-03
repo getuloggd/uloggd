@@ -109,6 +109,8 @@ export type ListRecord = Pick<
   description: string | null;
   ranked: boolean;
   kind: "COLLECTION" | "TIERLIST";
+  /** Being made: private until its owner publishes it. */
+  draft?: boolean;
   /**
    * The folders its owner filed it under, in their own order.
    *

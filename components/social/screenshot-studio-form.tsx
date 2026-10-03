@@ -22,50 +22,115 @@ import {
   type CommunityScope,
 } from "./community-scope-select";
 import { requestXpRefresh } from "@/lib/xp-feedback";
+import { getMediaUrl } from "@/lib/media-url";
+import { useComposerDraft } from "@/components/drafts/use-composer-draft";
+import { SaveDraftButton } from "@/components/drafts/save-draft-button";
+import type { ComposerDraft } from "@/lib/drafts";
+
+/** What a screenshot draft keeps besides its picture, which the server holds. */
+export type ScreenshotDraftPayload = {
+  description: string;
+  visibility: Visibility;
+  spoilers: boolean;
+  sensitive: boolean;
+  commentsScope: CommunityScope;
+};
 
 export function ScreenshotStudioForm({
   game,
   lang,
   onCancel,
+  draft = null,
 }: {
   game: { id: number; slug: string; name: string };
   lang: UiLang;
   onCancel: () => void;
+  draft?: ComposerDraft<ScreenshotDraftPayload> | null;
 }) {
   const t = uiText(lang);
   const router = useRouter();
+  const from = draft?.payload;
   const [image, setImage] = useState<File | null>(null);
-  const [description, setDescription] = useState("");
-  const [visibility, setVisibility] = useState<Visibility>("PUBLIC");
-  const [spoilers, setSpoilers] = useState(false);
-  const [sensitive, setSensitive] = useState(false);
+  // The picture a saved draft already holds, processed and screened. A new
+  // file replaces it; until then publishing uses this one.
+  const [storedImage, setStoredImage] = useState(draft?.image_url ?? null);
+  // Whether the file on screen has been handed to the draft yet.
+  const [imageInDraft, setImageInDraft] = useState(Boolean(draft?.image_url));
+  const [description, setDescription] = useState(from?.description ?? "");
+  const [visibility, setVisibility] = useState<Visibility>(
+    from?.visibility ?? "PUBLIC",
+  );
+  const [spoilers, setSpoilers] = useState(from?.spoilers ?? false);
+  const [sensitive, setSensitive] = useState(from?.sensitive ?? false);
   // Whether the automatic check is what set the flag. Cleared the moment the
   // author touches the box, so an override is recorded as theirs.
   const [sensitiveAuto, setSensitiveAuto] = useState(false);
   const screening = useImageScreening();
-  const [commentsScope, setCommentsScope] =
-    useState<CommunityScope>("EVERYONE");
+  const [commentsScope, setCommentsScope] = useState<CommunityScope>(
+    from?.commentsScope ?? "EVERYONE",
+  );
+  const drafts = useComposerDraft<ScreenshotDraftPayload>({
+    kind: "screenshot",
+    game,
+    initial: draft,
+  });
+  const [draftImageFailed, setDraftImageFailed] = useState(false);
+
+  /**
+   * Saves the fields, then the picture if it has not gone yet. The picture is
+   * uploaded to the draft by the same pipeline publishing uses, so a draft
+   * reopened on another device has it, already checked.
+   */
+  async function saveDraft() {
+    setDraftImageFailed(false);
+    const saved = await drafts.save(
+      description.trim().slice(0, 80) || game.name,
+      { description, visibility, spoilers, sensitive, commentsScope },
+    );
+    if (!saved || !image || imageInDraft) return;
+    try {
+      const body = new FormData();
+      body.set(
+        "image",
+        await prepareImageUpload(image, { name: "screenshot.webp" }),
+      );
+      const response = await fetch(`/api/drafts/${saved.public_id}/image`, {
+        method: "POST",
+        body,
+      });
+      if (!response.ok) throw new Error("upload");
+      const stored = (await response.json()) as { image_url: string };
+      setStoredImage(stored.image_url);
+      setImageInDraft(true);
+    } catch {
+      setDraftImageFailed(true);
+    }
+  }
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const preview = useMemo(
+  const local = useMemo(
     () => (image ? URL.createObjectURL(image) : null),
     [image],
   );
+  const preview = local ?? (storedImage ? getMediaUrl(storedImage) : null);
   useEffect(
     () => () => {
-      if (preview) URL.revokeObjectURL(preview);
+      if (local) URL.revokeObjectURL(local);
     },
-    [preview],
+    [local],
   );
+  const publishable = Boolean(image) || Boolean(drafts.draft && storedImage);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!image || pending) return;
+    if (!publishable || pending) return;
     setPending(true);
     setError(null);
     const body = new FormData();
-    body.set("image", image);
+    // A draft whose picture is already stored sends the draft rather than
+    // the file; a newly picked file is sent and wins.
+    if (drafts.draft) body.set("draft", drafts.draft.public_id);
     body.set("gameId", String(game.id));
     body.set("gameSlug", game.slug);
     body.set("description", description);
@@ -75,10 +140,11 @@ export function ScreenshotStudioForm({
     body.set("sensitiveAuto", String(sensitiveAuto));
     body.set("commentsScope", commentsScope);
     try {
-      body.set(
-        "image",
-        await prepareImageUpload(image, { name: "screenshot.webp" }),
-      );
+      if (image && !(imageInDraft && drafts.draft))
+        body.set(
+          "image",
+          await prepareImageUpload(image, { name: "screenshot.webp" }),
+        );
       const response = await fetch("/api/screenshots", {
         method: "POST",
         body,
@@ -94,6 +160,9 @@ export function ScreenshotStudioForm({
             : payload.error,
         );
       requestXpRefresh();
+      // Publishing with the draft clears it on the server; publishing a new
+      // file leaves a draft behind, so it is cleared here.
+      if (drafts.draft && !imageInDraft) void drafts.clear();
       router.push(`/${lang}/shot/${payload.id}`);
     } catch (reason) {
       const code = reason instanceof Error ? reason.message : "unknown";
@@ -185,6 +254,8 @@ export function ScreenshotStudioForm({
             }
             setError(null);
             setImage(selected);
+            setImageInDraft(false);
+            drafts.touched();
             setSensitive(false);
             setSensitiveAuto(false);
             // Runs on the picked file, in this browser, before anything is
@@ -267,11 +338,31 @@ export function ScreenshotStudioForm({
           {error}
         </p>
       )}
+      {draftImageFailed && (
+        <p className="social-form-error" role="alert">
+          {tri(
+            lang,
+            "O texto do rascunho foi salvo, mas a imagem não. Tente salvar de novo.",
+            "The draft's text was saved but its image was not. Try saving again.",
+            "El texto del borrador se guardó, pero la imagen no. Intenta guardar de nuevo.",
+          )}
+        </p>
+      )}
       <footer>
         <button type="button" onClick={onCancel} disabled={pending}>
           {t.cancel}
         </button>
-        <button type="submit" disabled={!image || pending} aria-busy={pending}>
+        <SaveDraftButton
+          lang={lang}
+          state={drafts.state}
+          disabled={pending}
+          onSave={() => void saveDraft()}
+        />
+        <button
+          type="submit"
+          disabled={!publishable || pending}
+          aria-busy={pending}
+        >
           {pending && <LoaderCircle className="spin" size={15} />}
           {pending
             ? tri(lang, "Publicando…", "Publishing…", "Publicando…")

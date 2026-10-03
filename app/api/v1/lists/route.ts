@@ -55,7 +55,17 @@ export const POST = apiRoute({
       );
       const made = rows[0];
       await applyCommentsScope(client, "list", made.id, body);
-      return made;
+      // A draft starts private and stays so until it is published, which is
+      // when its visibility is chosen.
+      if (optionalBool(body, "draft")) {
+        const { rows: marked } = await client.query(
+          `select draft, visibility from public.set_game_list_draft(
+             target_list => $1, is_draft => true)`,
+          [made.id],
+        );
+        return { ...made, ...marked[0] };
+      }
+      return { ...made, draft: false };
     });
 
     return { data: created };
