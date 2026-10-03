@@ -4,6 +4,14 @@
 
 Structural reorganization and mechanical formatting of uloggd, on the existing `main` branch. Runtime behavior, public URLs, API shapes, database schema/RLS/RPCs, auth, image formats, cache policy and public asset URLs are preserved. No provider or database migration is performed.
 
+The starting revision was `d3f66bc2`, which already contained the local draft implementation and its migration file. Those existing changes were preserved, not completed or introduced by this reorganization. Pushing the current branch includes that pre-existing commit.
+
+Delivery commits:
+
+- `d26370c9` — structural reorganization, committed before running Prettier.
+- `2321b434` — exclusively mechanical Prettier formatting, with no file moves.
+- A separate documentation commit records final validation results.
+
 ## 1. Final tree
 
 ```text
@@ -105,9 +113,15 @@ AGENTS retains local Next documentation and commit/push instructions. New rules 
 | Route tree                   | 251 non-style/non-dictionary route-tree files retain their relative paths                                                                      |
 | Historical SQL/public assets | Unchanged during structural work                                                                                                               |
 | Desktop/mobile E2E           | 150 distinct cases passed across the 162-case selection; 12 existing platform skips. All 8 award cases passed after repairing the test origin. |
-| Prettier                     | Scheduled after the structural commit, in an exclusive formatting commit                                                                       |
+| Prettier                     | Passed after structural commit; exclusive formatting commit `2321b434`                                                                         |
 
-The initial browser run had six award test failures because secondary contexts targeted another local instance on hardcoded port 3100. The corrected award file passed all eight cases; every other selected case had already passed or used its existing platform skip. Six desktop/mobile search, game and login views were captured and inspected; no horizontal overflow was found. Formatting and final browser/CI results will be recorded after their gates finish.
+The initial browser run had six award test failures because secondary contexts targeted another local instance on hardcoded port 3100. The corrected award file passed all eight cases; every other selected case had already passed or used its existing platform skip. Six desktop/mobile search, game and login views were captured and inspected; no horizontal overflow was found. This was a layout review, not a historical pixel-golden comparison.
+
+After formatting, ESLint, TypeScript, architecture checks, all 96 unit files (426 passed, one existing fixture skip), all 204 DB tests (zero skips), both database connections, Webpack production build (165 pages) and isolated standalone S3 resolution passed again. A canonical AST comparison of 221 changed code/CSS/JSON files found no executable, CSS-rule or configuration differences; JSX parentheses, comments and formatter whitespace were normalized. Markdown/MDX/YAML changes were reviewed separately.
+
+The repeated 162-case desktop/mobile browser selection returned 149 passed, 12 existing platform skips and one mobile drag automation failure before the tier sorting assertions. That exact test then passed **three consecutive isolated repetitions with tracing**, without changes to application code or test assertions. Thus all 150 applicable distinct cases passed after formatting; the intermittent drag failure is retained as a test reliability limitation, not hidden as an entirely green first run. Coverage includes home/routes, games, profile, library/copies/series, reviews, lists, journal, awards, settings, moderation, login, navigation/mobile controls and search.
+
+The default `npm run build` also passed after formatting: Turbopack compilation, TypeScript and all 165 generated pages. Production packaging intentionally continues using Webpack, as before. The final `format:check` passed with this report included. Remote Checks and Deploy run against the pushed revision; their completed status and production smoke results are reported with the delivery.
 
 ## 26. Risks
 
@@ -115,7 +129,7 @@ This is a large path change. Principal risks are tooling/standalone references, 
 
 ## 27. Remaining work
 
-Complete mechanical formatting, repeat the gates, push and verify the exact-SHA CI/deploy results. No database/Auth/storage/cache redesign is part of this delivery.
+No remaining structural or formatting implementation. The existing draft implementation remains as it was at the starting revision; completing it is outside this structural request. No database/Auth/storage/cache migration was executed. CI/deployment status follows the pushed revision in GitHub Actions.
 
 ## 28. Possible next refactors
 
