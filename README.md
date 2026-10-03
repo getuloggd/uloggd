@@ -29,8 +29,6 @@
   </p>
 </div>
 
----
-
 ## Overview
 
 uloggd brings your library, play sessions, reviews, and community into one place. Track individual copies of a game, document a playthrough, organize collections, and create your own annual awards.
