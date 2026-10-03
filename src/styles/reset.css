@@ -81,4 +81,3 @@ html {
   /* For things leaving, where a slow tail reads as lag rather than polish. */
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
 }
-

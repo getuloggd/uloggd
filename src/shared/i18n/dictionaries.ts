@@ -2,9 +2,17 @@ import "server-only";
 
 const dictionaries = {
   "pt-BR": () =>
-    import("@/shared/i18n/dictionaries/pt-BR.json").then((module) => module.default),
-  en: () => import("@/shared/i18n/dictionaries/en.json").then((module) => module.default),
-  es: () => import("@/shared/i18n/dictionaries/es.json").then((module) => module.default),
+    import("@/shared/i18n/dictionaries/pt-BR.json").then(
+      (module) => module.default,
+    ),
+  en: () =>
+    import("@/shared/i18n/dictionaries/en.json").then(
+      (module) => module.default,
+    ),
+  es: () =>
+    import("@/shared/i18n/dictionaries/es.json").then(
+      (module) => module.default,
+    ),
 };
 
 export type Locale = keyof typeof dictionaries;

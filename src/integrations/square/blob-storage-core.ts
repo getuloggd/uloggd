@@ -6,7 +6,10 @@ import {
 } from "@aws-sdk/client-s3";
 import { randomUUID } from "node:crypto";
 import { ownsMedia, MEDIA_KEY, getMediaUrl } from "@/features/media/media-url";
-import type { ProcessedUserImage, UserImageKind } from "@/server/media/user-image";
+import type {
+  ProcessedUserImage,
+  UserImageKind,
+} from "@/server/media/user-image";
 export type BlobTransport = Pick<S3Client, "send">;
 export function newMediaKey(
   kind: UserImageKind,

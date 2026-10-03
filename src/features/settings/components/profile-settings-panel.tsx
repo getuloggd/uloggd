@@ -36,7 +36,10 @@ import {
 } from "@/features/media/components/image-screening";
 
 const ImageCropDialog = dynamic(
-  () => import("@/features/settings/components/image-crop-dialog").then((mod) => mod.ImageCropDialog),
+  () =>
+    import("@/features/settings/components/image-crop-dialog").then(
+      (mod) => mod.ImageCropDialog,
+    ),
   { ssr: false },
 );
 
@@ -85,8 +88,6 @@ const SOCIAL_RULES = {
   instagram: /^[A-Za-z0-9._]{1,30}$/,
   twitter: /^[A-Za-z0-9_]{1,15}$/,
 } as const;
-
-
 
 export function ProfileSettingsPanel({
   initial,
@@ -182,7 +183,10 @@ export function ProfileSettingsPanel({
         retryAfter?: number;
       };
       if (!response.ok || !result.url) {
-        setImageError({ kind, text: profileImageError(lang, result.error, result.retryAfter) });
+        setImageError({
+          kind,
+          text: profileImageError(lang, result.error, result.retryAfter),
+        });
         setPending(null);
         return;
       }

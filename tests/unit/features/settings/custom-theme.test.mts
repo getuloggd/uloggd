@@ -149,7 +149,9 @@ test("the copied palettes still match the stylesheet", async () => {
   // so the values are copied. Copies drift; this is what notices. A theme
   // built on last month's surfaces would still look plausible and would be
   // measured against numbers the page no longer uses.
-  const css = await readProjectCss(path.join(process.cwd(), "src/styles/globals.css"));
+  const css = await readProjectCss(
+    path.join(process.cwd(), "src/styles/globals.css"),
+  );
   const blocks = {
     dark: css.indexOf(":root {"),
     light: css.indexOf('[data-theme="light"]'),

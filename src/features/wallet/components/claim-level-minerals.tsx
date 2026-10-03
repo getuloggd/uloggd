@@ -7,7 +7,11 @@ import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import { useStill } from "@/shared/hooks/use-still";
 import { X } from "lucide-react";
-import { MINERAL_ART, mineralName, type MineralKind } from "@/features/wallet/minerals";
+import {
+  MINERAL_ART,
+  mineralName,
+  type MineralKind,
+} from "@/features/wallet/minerals";
 import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 

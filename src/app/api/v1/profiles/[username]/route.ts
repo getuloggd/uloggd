@@ -1,6 +1,9 @@
 import { ApiFailure, apiRoute } from "@/server/api/route";
 import { lastSegment, HANDLE } from "@/server/api/path";
-import { PROFILE_COLUMNS, PROFILE_TARGET } from "@/features/profile/server/api/profile-read";
+import {
+  PROFILE_COLUMNS,
+  PROFILE_TARGET,
+} from "@/features/profile/server/api/profile-read";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

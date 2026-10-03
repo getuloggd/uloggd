@@ -8,7 +8,10 @@ import { useApi } from "@/shared/hooks/use-api";
 import { LoadError } from "@/components/ui/load-error";
 import { ArchiveStreamSkeleton } from "@/components/shared/workspace-body-skeletons";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-import { isJourneyStatus, journeyStatusLabel } from "@/features/games/game-status";
+import {
+  isJourneyStatus,
+  journeyStatusLabel,
+} from "@/features/games/game-status";
 
 type JourneyRow = {
   id: string;

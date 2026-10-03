@@ -1,7 +1,10 @@
 "use client";
 
 import type { NSFWJS, PredictionType } from "nsfwjs";
-import { verdictFor, type SensitivityResult } from "@/features/media/image-sensitivity";
+import {
+  verdictFor,
+  type SensitivityResult,
+} from "@/features/media/image-sensitivity";
 
 export { verdictFor } from "@/features/media/image-sensitivity";
 

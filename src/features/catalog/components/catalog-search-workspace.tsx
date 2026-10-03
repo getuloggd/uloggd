@@ -29,12 +29,18 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useApi } from "@/shared/hooks/use-api";
 import { LoadError } from "@/components/ui/load-error";
 import { SearchScopeTabs } from "@/features/search/components/search-scope-tabs";
-import { readCatalogFilters, writeCatalogFilters } from "@/features/catalog/catalog-filters";
+import {
+  readCatalogFilters,
+  writeCatalogFilters,
+} from "@/features/catalog/catalog-filters";
 import { ShallowLink, shallowNavigate } from "@/components/shared/shallow-link";
 import { CatalogResultsGridSkeleton } from "./catalog-results-skeleton";
 import type { LibrarySnapshot } from "@/features/library/server/library-state";
 import type { PublicGame } from "@/server/api/shapes";
-import { CATALOG_YEAR_MIN, CATALOG_YEAR_MAX } from "@/features/catalog/catalog-policy";
+import {
+  CATALOG_YEAR_MIN,
+  CATALOG_YEAR_MAX,
+} from "@/features/catalog/catalog-policy";
 
 /** One game as `/api/v1/games` answers it. */
 type ApiCatalogGame = PublicGame & { spawnd_available: boolean };

@@ -14,7 +14,10 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { shallowNavigate } from "@/components/shared/shallow-link";
 import { useState } from "react";
 import { SearchSubmit } from "@/features/search/components/search-submit";
-import { FilterSelect, type FilterOption } from "@/components/shared/filter-select";
+import {
+  FilterSelect,
+  type FilterOption,
+} from "@/components/shared/filter-select";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 /**

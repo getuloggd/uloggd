@@ -1,7 +1,11 @@
 import defaultComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
 import { Resource } from "@/features/docs/components/resource";
-import { ErrorTable, LimitTable, ScopeTable } from "@/features/docs/components/tables";
+import {
+  ErrorTable,
+  LimitTable,
+  ScopeTable,
+} from "@/features/docs/components/tables";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
 /**

@@ -23,9 +23,9 @@ com a API, então uma consulta que a alcance é recusada até para o próprio do
 ## O que uma recusa significa
 
 <Callout type="warn">
-Chave desconhecida, revogada, expirada ou malformada respondem todas o mesmo:
-`401 invalid_key`. Elas não são distinguidas de propósito, para que um token não
-possa ser sondado até se descobrir de que jeito ele está errado.
+  Chave desconhecida, revogada, expirada ou malformada respondem todas o mesmo:
+  `401 invalid_key`. Elas não são distinguidas de propósito, para que um token
+  não possa ser sondado até se descobrir de que jeito ele está errado.
 </Callout>
 
 Uma chave viva que não tem a permissão responde `403 insufficient_scope`, e o
@@ -60,7 +60,7 @@ seria uma chave que ninguém poderia revogar.
 Isso muda três coisas, e só três:
 
 - Uma sessão não tem escopos. Ela é a própria conta, então `403
-  insufficient_scope` nunca acontece com ela.
+insufficient_scope` nunca acontece com ela.
 - Uma sessão não gasta a cota de chave nenhuma, e a resposta não traz
   `X-RateLimit-*`. Os limites que a conta já tinha continuam valendo.
 - Em `/api/v1/me`, `key` vem `null`.

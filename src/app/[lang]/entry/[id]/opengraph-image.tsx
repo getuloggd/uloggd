@@ -1,4 +1,7 @@
-import type { ContentResponse, DiaryRecord } from "@/features/activity/content-types";
+import type {
+  ContentResponse,
+  DiaryRecord,
+} from "@/features/activity/content-types";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import {
   clamp,

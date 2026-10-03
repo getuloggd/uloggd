@@ -131,7 +131,10 @@ test("a refused connection moves on instead of taking the render down", async ()
 });
 
 test("the port comes from PORT first, then the host, then Next's default", async () => {
-  const body = bodyOf(await read("src/server/api/api-origin.ts"), "function servingPort");
+  const body = bodyOf(
+    await read("src/server/api/api-origin.ts"),
+    "function servingPort",
+  );
 
   assert.match(body, /process\.env\.PORT/);
   assert.match(body, /split\(":"\)\[1\]/);

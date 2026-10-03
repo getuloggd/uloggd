@@ -9,7 +9,9 @@ export async function readProjectCss(input: string | URL): Promise<string> {
   const imports = [...source.matchAll(/@import\s+"(\.[^"]+\.css)"\s*;/g)];
   let result = source;
   for (const match of imports) {
-    const nested = await readProjectCss(path.resolve(path.dirname(file), match[1]));
+    const nested = await readProjectCss(
+      path.resolve(path.dirname(file), match[1]),
+    );
     result = result.replace(match[0], nested);
   }
   return result;

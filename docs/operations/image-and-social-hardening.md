@@ -147,18 +147,18 @@ original, colour-edited, and blurred controls. The mineral test uses a real
 transfer between throwaway accounts and checks Portuguese, English, and Spanish
 copy, the icon, wallet link, and rendered wallet history.
 
-| Built spec | Projects | Passed | Skipped |
-| --- | --- | ---: | ---: |
-| `control-feedback.spec.ts` | Desktop and mobile Chromium | 8 | 0 |
-| `mineral-notifications.spec.ts` | Desktop and mobile Chromium | 2 | 0 |
-| `list-marks.spec.ts` | Desktop and mobile Chromium | 6 | 2 |
-| `search.spec.ts` | Desktop and mobile Chromium | 31 | 3 |
-| `image-upload-screening.spec.ts` | Desktop and mobile Chromium | 2 | 0 |
-| `profile-image-screening.spec.ts` | Desktop and mobile Chromium | 2 | 0 |
-| `moderation.spec.ts` | Desktop and mobile Chromium | 22 | 0 |
-| `signed-in-flows.spec.ts`, repeated four times | Desktop Chromium | 24 | 0 |
-| `api-only-browser.spec.ts` | Desktop Chromium | 4 | 0 |
-| `journal.spec.ts` | Desktop Chromium | 6 | 0 |
+| Built spec                                     | Projects                    | Passed | Skipped |
+| ---------------------------------------------- | --------------------------- | -----: | ------: |
+| `control-feedback.spec.ts`                     | Desktop and mobile Chromium |      8 |       0 |
+| `mineral-notifications.spec.ts`                | Desktop and mobile Chromium |      2 |       0 |
+| `list-marks.spec.ts`                           | Desktop and mobile Chromium |      6 |       2 |
+| `search.spec.ts`                               | Desktop and mobile Chromium |     31 |       3 |
+| `image-upload-screening.spec.ts`               | Desktop and mobile Chromium |      2 |       0 |
+| `profile-image-screening.spec.ts`              | Desktop and mobile Chromium |      2 |       0 |
+| `moderation.spec.ts`                           | Desktop and mobile Chromium |     22 |       0 |
+| `signed-in-flows.spec.ts`, repeated four times | Desktop Chromium            |     24 |       0 |
+| `api-only-browser.spec.ts`                     | Desktop Chromium            |      4 |       0 |
+| `journal.spec.ts`                              | Desktop Chromium            |      6 |       0 |
 
 These final built runs passed 107 tests with five existing skips. The installed
 ban preservation regression also passed after applying the migration; the full
@@ -190,12 +190,12 @@ the fixed-probability policy regression runs in CI.
 Built browser tests ran separately with one worker and port 3100 cleared before
 each invocation, on desktop and mobile Chromium:
 
-| Spec | Passed | Skipped |
-| --- | ---: | ---: |
-| `list-folders.spec.ts` | 12 | 0 |
-| `discovery.spec.ts` | 24 | 0 |
-| `profile-image-screening.spec.ts` | 2 | 0 |
-| `image-upload-screening.spec.ts` | 2 | 0 |
+| Spec                              | Passed | Skipped |
+| --------------------------------- | -----: | ------: |
+| `list-folders.spec.ts`            |     12 |       0 |
+| `discovery.spec.ts`               |     24 |       0 |
+| `profile-image-screening.spec.ts` |      2 |       0 |
+| `image-upload-screening.spec.ts`  |      2 |       0 |
 
 The folder regression checks anonymous and signed-in visitors, private-only
 and empty folders, permitted counts in mixed folders, a list in two folders,
@@ -209,7 +209,6 @@ legacy `/api/lists` read pinned visitors to PUBLIC even after the server page
 and folder counts included follower-only lists. That first expanded run failed
 in both browser projects. The legacy read now uses ALL for visitors under the
 existing row policies, matching the server page and folder filtering.
-
 
 ## Border evasion and shared presentation
 
@@ -258,14 +257,14 @@ input is unavailable.
 Built browser specs ran separately, with one worker and port 3100 cleared before
 each invocation:
 
-| Spec | Projects | Passed | Skipped |
-| --- | --- | ---: | ---: |
-| `control-feedback.spec.ts` | Desktop and mobile Chromium | 12 | 0 |
-| `discovery.spec.ts` | Desktop and mobile Chromium | 24 | 0 |
-| `list-marks.spec.ts` | Desktop and mobile Chromium | 6 | 2 |
-| `library-copies.spec.ts` | Desktop and mobile Chromium | 12 | 4 |
-| `signed-in-flows.spec.ts`, repeated four times | Desktop Chromium | 24 | 0 |
-| `moderation.spec.ts` | Desktop and mobile Chromium | 22 | 0 |
+| Spec                                           | Projects                    | Passed | Skipped |
+| ---------------------------------------------- | --------------------------- | -----: | ------: |
+| `control-feedback.spec.ts`                     | Desktop and mobile Chromium |     12 |       0 |
+| `discovery.spec.ts`                            | Desktop and mobile Chromium |     24 |       0 |
+| `list-marks.spec.ts`                           | Desktop and mobile Chromium |      6 |       2 |
+| `library-copies.spec.ts`                       | Desktop and mobile Chromium |     12 |       4 |
+| `signed-in-flows.spec.ts`, repeated four times | Desktop Chromium            |     24 |       0 |
+| `moderation.spec.ts`                           | Desktop and mobile Chromium |     22 |       0 |
 
 The final runs passed 100 browser tests with six existing viewport-specific
 skips. New checks cover the game-cover viewer's hover zoom, flat tabs and their

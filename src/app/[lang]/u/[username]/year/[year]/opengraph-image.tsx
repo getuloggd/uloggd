@@ -1,5 +1,8 @@
 import { ImageResponse } from "next/og";
-import { getYearShareSummary, parseWrappedYear } from "@/features/stats/server/year-wrapped";
+import {
+  getYearShareSummary,
+  parseWrappedYear,
+} from "@/features/stats/server/year-wrapped";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { BRAND_MARK, ogHeaders } from "@/server/seo/og-card";

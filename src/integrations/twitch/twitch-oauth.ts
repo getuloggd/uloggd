@@ -1,6 +1,9 @@
 import "server-only";
 import { SITE_URL } from "@/server/seo/seo";
-import { logIntegrationFailure, logIntegrationStatus } from "@/server/logging/server-log";
+import {
+  logIntegrationFailure,
+  logIntegrationStatus,
+} from "@/server/logging/server-log";
 
 /**
  * The pieces both halves of the Twitch connect flow have to agree on.

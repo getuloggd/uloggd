@@ -4,7 +4,11 @@ import { useRouter } from "next/navigation";
 import * as Dialog from "@/components/ui/dialog";
 import { Plus, X, LoaderCircle, Trophy } from "lucide-react";
 import { api } from "@/shared/api/api-client";
-import { awardPreset, parseAward, type AwardDocument } from "@/features/awards/awards";
+import {
+  awardPreset,
+  parseAward,
+  type AwardDocument,
+} from "@/features/awards/awards";
 import { AwardSettings } from "./award-settings";
 import { AwardSelect } from "./award-select";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";

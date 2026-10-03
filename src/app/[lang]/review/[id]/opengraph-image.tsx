@@ -1,4 +1,7 @@
-import type { ContentResponse, ReviewRecord } from "@/features/activity/content-types";
+import type {
+  ContentResponse,
+  ReviewRecord,
+} from "@/features/activity/content-types";
 import { formatRating } from "@/features/reviews/review-rating";
 import { getGameBySlug } from "@/integrations/igdb/igdb";
 import {

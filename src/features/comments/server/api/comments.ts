@@ -4,11 +4,7 @@ import { optionalOneOf } from "@/server/api/body";
 import { COMMENT_SCOPES } from "@/server/api/enums";
 
 export type CommentableKind =
-  | "review"
-  | "list"
-  | "screenshot"
-  | "diary"
-  | "award";
+  "review" | "list" | "screenshot" | "diary" | "award";
 
 /**
  * Who may reply, saved with whatever else the caller sent.

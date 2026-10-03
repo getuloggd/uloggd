@@ -80,7 +80,9 @@ const net = require("node:net");
       await client.hmGet("h", ["warm"]);
       const start = Date.now();
       const answers = await Promise.all(
-        Array.from({ length: 24 }, (_, index) => client.hmGet("h", ["f" + index])),
+        Array.from({ length: 24 }, (_, index) =>
+          client.hmGet("h", ["f" + index]),
+        ),
       );
       console.log(
         JSON.stringify({

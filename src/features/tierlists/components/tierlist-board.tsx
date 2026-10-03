@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { SafeImage } from "@/features/media/components/safe-image";
-import { readableInk, tierLabelFontSize } from "@/features/tierlists/tier-color";
-import type { TierlistItem, TierlistTier } from "@/features/tierlists/tierlists";
+import {
+  readableInk,
+  tierLabelFontSize,
+} from "@/features/tierlists/tier-color";
+import type {
+  TierlistItem,
+  TierlistTier,
+} from "@/features/tierlists/tierlists";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { Tooltip } from "@/components/ui/tooltip";
 

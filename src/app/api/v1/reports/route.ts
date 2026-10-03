@@ -60,8 +60,7 @@ export const POST = apiRoute({
     const kind = optionalOneOf(body, "on", KINDS);
     if (!kind) throw new ApiFailure("invalid_request", "on is required.");
     const reason = optionalOneOf(body, "reason", REASONS);
-    if (!reason)
-      throw new ApiFailure("invalid_request", "reason is required.");
+    if (!reason) throw new ApiFailure("invalid_request", "reason is required.");
     const contentId = optionalUuid(body, "id");
     if (kind !== "PROFILE" && !contentId)
       throw new ApiFailure(

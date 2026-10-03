@@ -1,5 +1,9 @@
 import { apiRoute } from "@/server/api/route";
-import { getForYouGames, getGamesByIds, type Game } from "@/integrations/igdb/igdb";
+import {
+  getForYouGames,
+  getGamesByIds,
+  type Game,
+} from "@/integrations/igdb/igdb";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const GET = apiRoute({

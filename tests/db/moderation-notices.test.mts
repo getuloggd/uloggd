@@ -154,10 +154,10 @@ test("a review is taken down, logged and answered for", { skip }, async () => {
 
     await tx.become("authenticated", moderatorId);
     assert.equal(
-      await tx.attempt(
-        `select public.moderate_post('REVIEW', $1, $2, null)`,
-        [review.id, "Spam"],
-      ),
+      await tx.attempt(`select public.moderate_post('REVIEW', $1, $2, null)`, [
+        review.id,
+        "Spam",
+      ]),
       null,
       "the review was not removed",
     );
@@ -211,8 +211,11 @@ test("only staff can take a post down", { skip }, async () => {
     // And the author's own list is still there.
     await tx.become("authenticated", authorId);
     assert.equal(
-      (await tx.query(`select 1 from public.game_lists where id = $1`, [list.id]))
-        .length,
+      (
+        await tx.query(`select 1 from public.game_lists where id = $1`, [
+          list.id,
+        ])
+      ).length,
       1,
     );
   });
@@ -279,10 +282,10 @@ test("a comment comes down without a report behind it", { skip }, async () => {
 
     await tx.become("authenticated", moderatorId);
     assert.equal(
-      await tx.attempt(
-        `select public.moderate_profile_comment($1, $2, null)`,
-        [comment.id, "Off the rules"],
-      ),
+      await tx.attempt(`select public.moderate_profile_comment($1, $2, null)`, [
+        comment.id,
+        "Off the rules",
+      ]),
       null,
       "the removal needed a report",
     );

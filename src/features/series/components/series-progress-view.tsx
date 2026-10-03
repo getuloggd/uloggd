@@ -7,7 +7,10 @@ import { DragScroll } from "@/components/shared/drag-scroll";
 import { SeriesIgnore } from "./series-ignore";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useIgnoredGames } from "@/features/series/hooks/use-ignored-games";
-import { countSeriesStates, slotIsIgnored } from "@/features/series/series-shelf";
+import {
+  countSeriesStates,
+  slotIsIgnored,
+} from "@/features/series/series-shelf";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 import type { SeriesSlotView } from "@/features/series/series-view";

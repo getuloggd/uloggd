@@ -2,7 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/integrations/supabase/server";
 import { createAdminClient } from "@/integrations/supabase/admin";
 import { hasLocale } from "@/shared/i18n/dictionaries";
-import { TWITCH_STATE_COOKIE, exchangeTwitchCode } from "@/integrations/twitch/twitch-oauth";
+import {
+  TWITCH_STATE_COOKIE,
+  exchangeTwitchCode,
+} from "@/integrations/twitch/twitch-oauth";
 
 export const runtime = "nodejs";
 

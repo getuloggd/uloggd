@@ -35,7 +35,10 @@ export async function serverApiOrigins() {
 export const captureApiRequest = cache(async () => {
   const [jar, heads] = await Promise.all([cookies(), headers()]);
   return {
-    cookie: jar.getAll().map(one => `${one.name}=${one.value}`).join("; "),
+    cookie: jar
+      .getAll()
+      .map((one) => `${one.name}=${one.value}`)
+      .join("; "),
     origins: orderedOrigins(heads.get("host") ?? heads.get("x-forwarded-host")),
   };
 });

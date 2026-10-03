@@ -31,7 +31,10 @@ import { resolveGameCover } from "@/features/games/game-cover";
 import { getPublicProfile } from "@/features/profile/server/profiles";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import type { ProfileYear } from "@/features/profile/profile-types";
-import { MIN_WRAPPED_YEAR, parseWrappedYear } from "@/features/stats/server/year-wrapped";
+import {
+  MIN_WRAPPED_YEAR,
+  parseWrappedYear,
+} from "@/features/stats/server/year-wrapped";
 import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
 import "@/features/profile/styles/profile.css";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";

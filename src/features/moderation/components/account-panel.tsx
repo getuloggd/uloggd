@@ -20,7 +20,10 @@ import { avatarInitial } from "@/features/profile/avatar";
 import Link from "next/link";
 import { useState } from "react";
 import { SearchSubmit } from "@/features/search/components/search-submit";
-import { VerifiedMark, VerifiedNameMark } from "@/features/profile/components/verified-badge";
+import {
+  VerifiedMark,
+  VerifiedNameMark,
+} from "@/features/profile/components/verified-badge";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useNow } from "@/shared/hooks/use-now";
@@ -242,10 +245,7 @@ function AccountCard({
       className="moderation-account-card"
       data-banned={banned || undefined}
     >
-      <span
-        className="moderation-account-avatar"
-        aria-hidden
-      >
+      <span className="moderation-account-avatar" aria-hidden>
         {profile.avatar_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={getMediaUrl(profile.avatar_url)} alt="" />

@@ -39,7 +39,10 @@ test("the list owner can switch between the visitor view and editor", () => {
 
 test("the quick-create plus keeps list creation available", async () => {
   const source = await readFile(
-    new URL("../../../../src/components/layout/quick-create-action.tsx", import.meta.url),
+    new URL(
+      "../../../../src/components/layout/quick-create-action.tsx",
+      import.meta.url,
+    ),
     "utf8",
   );
   assert.match(source, /href=\{`\$\{listsHref\}\?create=1`\}/);
@@ -94,15 +97,24 @@ test("an unrated star control renders completely empty", () => {
 test("navigation and account actions keep the requested hierarchy", async () => {
   const [navigation, mobile, account] = await Promise.all([
     readFile(
-      new URL("../../../../src/components/layout/platform-navigation.tsx", import.meta.url),
+      new URL(
+        "../../../../src/components/layout/platform-navigation.tsx",
+        import.meta.url,
+      ),
       "utf8",
     ),
     readFile(
-      new URL("../../../../src/components/layout/mobile-sidebar.tsx", import.meta.url),
+      new URL(
+        "../../../../src/components/layout/mobile-sidebar.tsx",
+        import.meta.url,
+      ),
       "utf8",
     ),
     readFile(
-      new URL("../../../../src/components/layout/account-menu.tsx", import.meta.url),
+      new URL(
+        "../../../../src/components/layout/account-menu.tsx",
+        import.meta.url,
+      ),
       "utf8",
     ),
   ]);
@@ -119,9 +131,14 @@ test("navigation and account actions keep the requested hierarchy", async () => 
 test("showcase overlays and card list actions share the intended surfaces", async () => {
   const [styles, stars, quickActions, gameActions, listDialog, listOptions] =
     await Promise.all([
-      readProjectCss(new URL("../../../../src/styles/globals.css", import.meta.url)),
+      readProjectCss(
+        new URL("../../../../src/styles/globals.css", import.meta.url),
+      ),
       readFile(
-        new URL("../../../../src/features/library/components/star-rating.tsx", import.meta.url),
+        new URL(
+          "../../../../src/features/library/components/star-rating.tsx",
+          import.meta.url,
+        ),
         "utf8",
       ),
       readFile(
@@ -146,7 +163,10 @@ test("showcase overlays and card list actions share the intended surfaces", asyn
         "utf8",
       ),
       readFile(
-        new URL("../../../../src/app/api/lists/options/route.ts", import.meta.url),
+        new URL(
+          "../../../../src/app/api/lists/options/route.ts",
+          import.meta.url,
+        ),
         "utf8",
       ),
     ]);
@@ -187,7 +207,10 @@ test("showcase overlays and card list actions share the intended surfaces", asyn
 
 test("missing minerals use one neutral silhouette in light and dark themes", async () => {
   const styles = await readFile(
-    new URL("../../../../src/features/profile/styles/profile.css", import.meta.url),
+    new URL(
+      "../../../../src/features/profile/styles/profile.css",
+      import.meta.url,
+    ),
     "utf8",
   );
   assert.match(

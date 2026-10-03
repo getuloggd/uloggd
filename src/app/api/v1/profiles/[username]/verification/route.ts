@@ -10,8 +10,7 @@ import { resolveUsername } from "@/features/connections/server/api/social";
  * one of them would only make every caller look up what it already knew.
  */
 const NAME_OR_ID = /^[A-Za-z0-9_-]{1,64}$/;
-const IS_ID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const IS_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,9 +28,7 @@ export const GET = apiRoute({
     const who = segmentBefore(request, 1, "username", NAME_OR_ID);
 
     return await db(async (client) => {
-      const target = IS_ID.test(who)
-        ? who
-        : await resolveUsername(client, who);
+      const target = IS_ID.test(who) ? who : await resolveUsername(client, who);
       const { rows } = await client.query(
         `select verified_at, verifier_username, verifier_display_name,
                 verifier_avatar_url

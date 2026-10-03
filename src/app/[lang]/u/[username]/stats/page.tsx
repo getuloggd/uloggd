@@ -18,7 +18,10 @@ import {
 import { notFound } from "next/navigation";
 import { ShareButton } from "@/components/shared/share-button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { getCatalogSearchOptions, getGamesByIds } from "@/integrations/igdb/igdb";
+import {
+  getCatalogSearchOptions,
+  getGamesByIds,
+} from "@/integrations/igdb/igdb";
 import { readTaste, tasteIsWorthDrawing } from "@/features/stats/stats-taste";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { getPublicProfile } from "@/features/profile/server/profiles";
@@ -491,7 +494,9 @@ export default async function ProfileStatsPage({ params }: Props) {
               </div>
               <p className="sr-only">
                 {years
-                  .map((row) => `${row.year}: ${playtimeHours(row.minutes, lang)}`)
+                  .map(
+                    (row) => `${row.year}: ${playtimeHours(row.minutes, lang)}`,
+                  )
                   .join(", ")}
               </p>
             </section>

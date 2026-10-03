@@ -1,4 +1,7 @@
-import type { CatalogEntry, CatalogStore } from "@/server/cache/public-catalog-cache";
+import type {
+  CatalogEntry,
+  CatalogStore,
+} from "@/server/cache/public-catalog-cache";
 import { mapCatalogQueries } from "@/server/cache/catalog-concurrency";
 import { promisify } from "node:util";
 import { gzip, gunzip } from "node:zlib";

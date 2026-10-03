@@ -6,7 +6,10 @@ import * as Dialog from "@/components/ui/dialog";
 import { Check, Images, LoaderCircle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { originalGameCover, resolveGameCover } from "@/features/games/game-cover";
+import {
+  originalGameCover,
+  resolveGameCover,
+} from "@/features/games/game-cover";
 import { MediaLightbox } from "@/features/media/components/media-lightbox";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 

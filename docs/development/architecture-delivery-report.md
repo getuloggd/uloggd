@@ -91,21 +91,21 @@ AGENTS retains local Next documentation and commit/push instructions. New rules 
 
 ## 20–25. Validation
 
-| Gate | Structural result |
-| --- | --- |
-| ESLint | Passed, no warnings |
-| TypeScript | Passed |
-| Architecture | Passed: zero runtime cycles/layer violations |
-| Unit | 426 passed, 1 existing operator-fixture skip, 0 failed; 96 files discovered |
-| Database | 204 passed, 0 skipped, 0 failed |
-| Database connections | Both configured connections verified |
-| Webpack production build | Passed, 165 generated pages |
-| Standalone S3 runtime | Resolved entirely inside the deploy tree |
-| Executable equivalence | 694 unchanged application modules after normalizing imports/types; deliberate contract/doc splits reviewed separately |
-| Route tree | 251 non-style/non-dictionary route-tree files retain their relative paths |
-| Historical SQL/public assets | Unchanged during structural work |
-| Desktop/mobile E2E | 150 distinct cases passed across the 162-case selection; 12 existing platform skips. All 8 award cases passed after repairing the test origin. |
-| Prettier | Scheduled after the structural commit, in an exclusive formatting commit |
+| Gate                         | Structural result                                                                                                                              |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| ESLint                       | Passed, no warnings                                                                                                                            |
+| TypeScript                   | Passed                                                                                                                                         |
+| Architecture                 | Passed: zero runtime cycles/layer violations                                                                                                   |
+| Unit                         | 426 passed, 1 existing operator-fixture skip, 0 failed; 96 files discovered                                                                    |
+| Database                     | 204 passed, 0 skipped, 0 failed                                                                                                                |
+| Database connections         | Both configured connections verified                                                                                                           |
+| Webpack production build     | Passed, 165 generated pages                                                                                                                    |
+| Standalone S3 runtime        | Resolved entirely inside the deploy tree                                                                                                       |
+| Executable equivalence       | 694 unchanged application modules after normalizing imports/types; deliberate contract/doc splits reviewed separately                          |
+| Route tree                   | 251 non-style/non-dictionary route-tree files retain their relative paths                                                                      |
+| Historical SQL/public assets | Unchanged during structural work                                                                                                               |
+| Desktop/mobile E2E           | 150 distinct cases passed across the 162-case selection; 12 existing platform skips. All 8 award cases passed after repairing the test origin. |
+| Prettier                     | Scheduled after the structural commit, in an exclusive formatting commit                                                                       |
 
 The initial browser run had six award test failures because secondary contexts targeted another local instance on hardcoded port 3100. The corrected award file passed all eight cases; every other selected case had already passed or used its existing platform skip. Six desktop/mobile search, game and login views were captured and inspected; no horizontal overflow was found. Formatting and final browser/CI results will be recorded after their gates finish.
 

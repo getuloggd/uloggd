@@ -6,7 +6,10 @@ import path from "node:path";
 const ROOT = process.cwd();
 
 test("localized social metadata keeps canonical, hreflang and cards aligned", async () => {
-  const source = await readFile(path.join(ROOT, "src/server/seo/seo.ts"), "utf8");
+  const source = await readFile(
+    path.join(ROOT, "src/server/seo/seo.ts"),
+    "utf8",
+  );
   assert.match(source, /alternates: localeAlternates\(lang, path\)/);
   assert.match(source, /const url = `\/\$\{lang\}\$\{suffix\}`/);
   assert.match(source, /url,\s*locale: socialLocale\(lang\)/);
@@ -15,7 +18,10 @@ test("localized social metadata keeps canonical, hreflang and cards aligned", as
 });
 
 test("viewer-only pages use the shared noindex policy", async () => {
-  const source = await readFile(path.join(ROOT, "src/server/seo/seo.ts"), "utf8");
+  const source = await readFile(
+    path.join(ROOT, "src/server/seo/seo.ts"),
+    "utf8",
+  );
   assert.match(
     source,
     /privatePageMetadata = \{\s*robots: \{ index: false, follow: false \}/,

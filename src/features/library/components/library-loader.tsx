@@ -3,10 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, isReadAccessFailure } from "@/shared/api/api-client";
 import { LibraryLiveStats } from "./library-live-stats";
-import {
-  LibraryCollection,
-  type LibraryRecord,
-} from "./library-collection";
+import { LibraryCollection, type LibraryRecord } from "./library-collection";
 import {
   LibraryCollectionSkeleton,
   LibraryStatsSkeleton,

@@ -42,11 +42,11 @@ export const POST = apiRoute({
     if (!name) throw new ApiFailure("invalid_request", "name is required.");
 
     const scopes = body.scopes;
-    if (
-      !Array.isArray(scopes) ||
-      scopes.some((one) => typeof one !== "string")
-    )
-      throw new ApiFailure("invalid_request", "scopes must be a list of names.");
+    if (!Array.isArray(scopes) || scopes.some((one) => typeof one !== "string"))
+      throw new ApiFailure(
+        "invalid_request",
+        "scopes must be a list of names.",
+      );
 
     const days = body.expires_in_days;
     if (days !== undefined && days !== null && typeof days !== "number")

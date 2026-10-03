@@ -4,7 +4,8 @@ config({ path: ".env.local", quiet: true });
 
 async function main() {
   if (!process.env.REDIS_URL) throw new Error("REDIS_URL is not configured");
-  const { catalogRedisOptions } = await import("@/integrations/redis/catalog-redis-client");
+  const { catalogRedisOptions } =
+    await import("@/integrations/redis/catalog-redis-client");
   const client = createClient(catalogRedisOptions());
   client.on("error", () => {});
   const deadline = setTimeout(() => {

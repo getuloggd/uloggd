@@ -24,14 +24,26 @@ test("shelves, counters and filters read the flag", async () => {
   const cases: [file: string, pattern: RegExp][] = [
     ["src/app/api/v1/library/cards/route.ts", /filter\(where playing\)/],
     ["src/app/api/v1/discovery/people/route.ts", /where g\.playing\b/],
-    ["src/features/library/components/library-collection.tsx", /return record\.playing;/],
+    [
+      "src/features/library/components/library-collection.tsx",
+      /return record\.playing;/,
+    ],
     [
       "src/features/library/components/library-live-stats.tsx",
       /\(record\) => record\.playing\)/,
     ],
-    ["src/features/home/server/api/play-next-read.ts", /\(entry\) => entry\.state\.playing\)/],
-    ["src/features/library/components/game-action-panel.tsx", /state\?\.playing \?\? false/],
-    ["src/features/library/components/game-quick-actions.tsx", /checked=\{state\?\.playing/],
+    [
+      "src/features/home/server/api/play-next-read.ts",
+      /\(entry\) => entry\.state\.playing\)/,
+    ],
+    [
+      "src/features/library/components/game-action-panel.tsx",
+      /state\?\.playing \?\? false/,
+    ],
+    [
+      "src/features/library/components/game-quick-actions.tsx",
+      /checked=\{state\?\.playing/,
+    ],
   ];
   for (const [file, pattern] of cases) {
     const source = await readFile(path.join(ROOT, file), "utf8");

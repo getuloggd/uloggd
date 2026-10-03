@@ -55,7 +55,10 @@ async function routeSegments() {
 }
 
 test("every top-level route is known to the proxy", async () => {
-  const proxy = await readFile(path.join(process.cwd(), "src/proxy.ts"), "utf8");
+  const proxy = await readFile(
+    path.join(process.cwd(), "src/proxy.ts"),
+    "utf8",
+  );
 
   // Both lists matter: `knownSegments` decides what exists at all, and it is
   // built from `publicSegments` plus a handful of authenticated ones.
@@ -78,7 +81,10 @@ test("the proxy does not list segments that no longer exist", async () => {
   // The other direction. A stale entry is harmless on its own, but it makes
   // the list stop being a reliable answer to "what does this app serve", which
   // is the only reason to read it.
-  const proxy = await readFile(path.join(process.cwd(), "src/proxy.ts"), "utf8");
+  const proxy = await readFile(
+    path.join(process.cwd(), "src/proxy.ts"),
+    "utf8",
+  );
   const knownBlock = proxy.match(
     /const knownSegments = new Set\(\[([\s\S]*?)\]\);/,
   );
@@ -114,7 +120,10 @@ test("the proxy does not list segments that no longer exist", async () => {
 });
 
 test("username wallets are public while the personal shortcut stays private", async () => {
-  const proxy = await readFile(path.join(process.cwd(), "src/proxy.ts"), "utf8");
+  const proxy = await readFile(
+    path.join(process.cwd(), "src/proxy.ts"),
+    "utf8",
+  );
   const publicBlock = proxy.match(
     /const publicSegments = new Set\(\[([\s\S]*?)\]\);/,
   );

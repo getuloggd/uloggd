@@ -1,9 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/integrations/supabase/admin";
-import {
-  RATE_CEILINGS as CEILING,
-  type RateBucket,
-} from "./api-rate-policy";
+import { RATE_CEILINGS as CEILING, type RateBucket } from "./api-rate-policy";
 
 export type { RateBucket } from "./api-rate-policy";
 

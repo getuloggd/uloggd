@@ -50,7 +50,10 @@ import type { CommunityScope } from "@/components/shared/community-scope-select"
 import { AddGameToListDialog } from "@/features/lists/components/add-game-to-list-dialog";
 import { StartPlaySession } from "@/features/play/components/start-play-session";
 import { JourneyDaySheet, JourneyEntryEditor } from "./journey-day-editor";
-import type { DayPayload, SaveOutcome } from "@/features/journal/types/journey-types";
+import type {
+  DayPayload,
+  SaveOutcome,
+} from "@/features/journal/types/journey-types";
 
 type Mode = "review" | "diary" | "screenshot";
 export type ReviewOption = {
@@ -1292,7 +1295,9 @@ export function GameLogActions({
                 onSave={saveDay}
                 onRemove={dayEditor.session ? removeDay : undefined}
                 draftGame={
-                  dayEditor.session ? undefined : { id: game.id, slug: game.slug }
+                  dayEditor.session
+                    ? undefined
+                    : { id: game.id, slug: game.slug }
                 }
                 journeyId={
                   selectedJourney && selectedJourney !== "loose"

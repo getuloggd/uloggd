@@ -15,8 +15,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { VerifiedBadge, VerifiedNameMark } from "@/features/profile/components/verified-badge";
-import { LevelMark, ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
+import {
+  VerifiedBadge,
+  VerifiedNameMark,
+} from "@/features/profile/components/verified-badge";
+import {
+  LevelMark,
+  ProfileLevelBadge,
+} from "@/features/profile/components/profile-level-badge";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useXpStanding } from "@/features/profile/components/xp-feedback-provider";
 import { createClient } from "@/integrations/supabase/client";
@@ -98,7 +104,11 @@ export function AccountMenu({
     <DropdownMenu.Root>
       <DropdownMenu.Trigger className="account-button">
         <span className="account-initial">
-          {account.avatarUrl ? <img src={getMediaUrl(account.avatarUrl)} alt="" /> : initial}
+          {account.avatarUrl ? (
+            <img src={getMediaUrl(account.avatarUrl)} alt="" />
+          ) : (
+            initial
+          )}
         </span>
         <span className="account-copy">
           <strong>

@@ -1,5 +1,8 @@
 import "server-only";
-import { CATALOG_PAGE_SIZE, CATALOG_MAX_PAGE } from "@/features/catalog/catalog-policy";
+import {
+  CATALOG_PAGE_SIZE,
+  CATALOG_MAX_PAGE,
+} from "@/features/catalog/catalog-policy";
 import type { Series } from "@/features/series/series-policy";
 import type {
   CatalogGame,

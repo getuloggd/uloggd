@@ -19,7 +19,11 @@ import { HomeSpotlight } from "@/features/home/components/home-spotlight";
 import { chooseSpotlight } from "@/features/home/home-spotlight";
 import { ViewerEmptyLibrary } from "@/features/home/components/viewer-library-summary";
 import { getCommunityGameRatings } from "@/features/games/server/community-ratings";
-import { getDiscoveryGames, getPopularGames, type Game } from "@/integrations/igdb/igdb";
+import {
+  getDiscoveryGames,
+  getPopularGames,
+  type Game,
+} from "@/integrations/igdb/igdb";
 import { socialMetadata } from "@/server/seo/seo";
 import { getAuthUser } from "@/integrations/supabase/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";

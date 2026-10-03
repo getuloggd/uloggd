@@ -937,4 +937,3 @@ html[data-sidebar-collapsed]
 .account-menu-signout[data-highlighted] {
   background: color-mix(in srgb, var(--danger-text) 10%, transparent);
 }
-

@@ -1,11 +1,13 @@
 "use client";
 import type { ConnectionPerson } from "@/features/connections/types";
 
-
 import { LoaderCircle, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { api, settle } from "@/shared/api/api-client";
-import type { ConnectionRow, ConnectionTab } from "@/features/connections/connections";
+import type {
+  ConnectionRow,
+  ConnectionTab,
+} from "@/features/connections/connections";
 import { ConnectionCard } from "./connection-card";
 import { useProfileLevels } from "@/features/profile/use-profile-levels";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";

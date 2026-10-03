@@ -34,7 +34,11 @@ import {
   type CommunityScope,
 } from "@/components/shared/community-scope-select";
 import { CommunityTextArea } from "@/features/comments/components/comment-parts";
-import type { DayPayload, SaveOutcome, Visibility } from "@/features/journal/types/journey-types";
+import type {
+  DayPayload,
+  SaveOutcome,
+  Visibility,
+} from "@/features/journal/types/journey-types";
 
 /**
  * One day of the journal. A day can hold several entries, a morning run and a

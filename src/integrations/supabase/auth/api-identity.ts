@@ -4,8 +4,6 @@ import { createAdminClient } from "@/integrations/supabase/admin";
 import { createClient } from "@/integrations/supabase/server";
 import { sameOrigin } from "@/server/api/same-origin";
 
-
-
 type ResolvedRow = { key_id: string; profile_id: string; scopes: string[] };
 
 async function fromKey(request: Request): Promise<ApiIdentity | null> {
@@ -58,4 +56,3 @@ export async function identifyRequest(
 }
 
 /** A session is the account itself, so it is bounded by nothing but the rules. */
-

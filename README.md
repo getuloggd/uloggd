@@ -86,28 +86,28 @@ time**, not read at runtime. Setting one only in the Square Cloud panel has no
 effect: it has to be present in the environment that runs `next build`, which
 is why the deploy workflow carries them as Action secrets.
 
-| Variable                               | What it is                                    |
-| -------------------------------------- | --------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`                 | Public origin, e.g. `https://uloggd.com`      |
-| `DATABASE_URL`                         | Supabase pooler, transaction mode (port 6543) |
-| `DIRECT_URL`                           | Direct connection, migrations only (5432)     |
-| `REDIS_URL`                            | Optional shared public IGDB cache             |
-| `REDIS_CA_CERT` / `_PATH`               | Trusted TLS certificate, inline or file       |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Supabase project URL                          |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key                      |
-| `SUPABASE_SECRET_KEY`                  | Service role key, server only                 |
-| `TWITCH_CLIENT_ID` / `_SECRET`         | IGDB catalogue credentials                    |
-| `STEAM_API_KEY`                        | Steam library import and presence             |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`       | Turnstile widget key                          |
-| `TURNSTILE_SECRET_KEY`                 | Turnstile verification key                    |
-| `SQUARE_BLOB_ENDPOINT` / `_REGION` / `_BUCKET` | Square Cloud S3 storage connection       |
-| `SQUARE_BLOB_ACCESS_KEY_ID` / `SQUARE_BLOB_SECRET_ACCESS_KEY` | Server-only media credentials |
-| `NEXT_PUBLIC_MEDIA_BASE_URL`           | Public CDN origin for optimized user media    |
-| `VAPID_PUBLIC_KEY` / `_PRIVATE_KEY`    | Web push signing pair                         |
-| `VAPID_SUBJECT`                        | Web push contact, a `mailto:` URL             |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`         | The public half, for the browser              |
-| `PUSH_DISPATCH_SECRET`                 | Shared secret for the `pg_net` dispatch call  |
-| `BACKLOGGD_PARTNER_*`                  | Partner import allowlisting, see docs         |
+| Variable                                                      | What it is                                    |
+| ------------------------------------------------------------- | --------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                                        | Public origin, e.g. `https://uloggd.com`      |
+| `DATABASE_URL`                                                | Supabase pooler, transaction mode (port 6543) |
+| `DIRECT_URL`                                                  | Direct connection, migrations only (5432)     |
+| `REDIS_URL`                                                   | Optional shared public IGDB cache             |
+| `REDIS_CA_CERT` / `_PATH`                                     | Trusted TLS certificate, inline or file       |
+| `NEXT_PUBLIC_SUPABASE_URL`                                    | Supabase project URL                          |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                        | Supabase publishable key                      |
+| `SUPABASE_SECRET_KEY`                                         | Service role key, server only                 |
+| `TWITCH_CLIENT_ID` / `_SECRET`                                | IGDB catalogue credentials                    |
+| `STEAM_API_KEY`                                               | Steam library import and presence             |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`                              | Turnstile widget key                          |
+| `TURNSTILE_SECRET_KEY`                                        | Turnstile verification key                    |
+| `SQUARE_BLOB_ENDPOINT` / `_REGION` / `_BUCKET`                | Square Cloud S3 storage connection            |
+| `SQUARE_BLOB_ACCESS_KEY_ID` / `SQUARE_BLOB_SECRET_ACCESS_KEY` | Server-only media credentials                 |
+| `NEXT_PUBLIC_MEDIA_BASE_URL`                                  | Public CDN origin for optimized user media    |
+| `VAPID_PUBLIC_KEY` / `_PRIVATE_KEY`                           | Web push signing pair                         |
+| `VAPID_SUBJECT`                                               | Web push contact, a `mailto:` URL             |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`                                | The public half, for the browser              |
+| `PUSH_DISPATCH_SECRET`                                        | Shared secret for the `pg_net` dispatch call  |
+| `BACKLOGGD_PARTNER_*`                                         | Partner import allowlisting, see docs         |
 
 `DATABASE_URL` must point at the Supabase pooler in transaction mode, because
 the app runs as three persistent worker processes and a direct connection per
@@ -117,19 +117,19 @@ session-level features the pooler does not carry.
 
 ## Scripts
 
-| Command                  | What it does                               |
-| ------------------------ | ------------------------------------------ |
-| `npm run dev`            | Development server                         |
-| `npm run build`          | Production build                           |
-| `npm run package:square` | Square Cloud deploy tree                   |
-| `npm run lint`           | ESLint                                     |
+| Command                  | What it does                                |
+| ------------------------ | ------------------------------------------- |
+| `npm run dev`            | Development server                          |
+| `npm run build`          | Production build                            |
+| `npm run package:square` | Square Cloud deploy tree                    |
+| `npm run lint`           | ESLint                                      |
 | `npm run db:check`       | Checks both configured database connections |
-| `npm run db:apply`       | Applies pending migrations                 |
-| `npm run test:unit`      | Unit tests; needs no credentials           |
-| `npm run test:db`        | Database tests; needs `DIRECT_URL`         |
-| `npm run test:e2e`       | Playwright end-to-end tests                |
-| `npm run test:e2e:built` | Playwright against a production build      |
-| `npm run e2e:clean`      | Removes accounts a test run left behind    |
+| `npm run db:apply`       | Applies pending migrations                  |
+| `npm run test:unit`      | Unit tests; needs no credentials            |
+| `npm run test:db`        | Database tests; needs `DIRECT_URL`          |
+| `npm run test:e2e`       | Playwright end-to-end tests                 |
+| `npm run test:e2e:built` | Playwright against a production build       |
+| `npm run e2e:clean`      | Removes accounts a test run left behind     |
 
 ## Tests
 

@@ -18,7 +18,9 @@ const CONTROLS = [
 ];
 
 async function css() {
-  const source = await readProjectCss(path.join(process.cwd(), "src/styles/globals.css"));
+  const source = await readProjectCss(
+    path.join(process.cwd(), "src/styles/globals.css"),
+  );
   // Comments sit between rules and get swept into the selector by the crude
   // split below, which turns a rule's explanation into part of its name.
   return source.replace(/\/\*[\s\S]*?\*\//g, "");

@@ -1,4 +1,7 @@
-import { scheduleMediaCleanup, rollbackMedia } from "@/server/media/media-cleanup";
+import {
+  scheduleMediaCleanup,
+  rollbackMedia,
+} from "@/server/media/media-cleanup";
 import {
   processUserImage,
   IMAGE_MIME_TYPES,

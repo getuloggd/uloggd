@@ -102,10 +102,11 @@ export async function AwardsShelf({
         ]}
       >
         <div className="awards-shelf-actions">
-          {owner && (
-            <AwardCreate lang={lang} year={new Date().getFullYear()} />
-          )}
-          <Link className="awards-community-link" href={`/${lang}/awards?view=community`}>
+          {owner && <AwardCreate lang={lang} year={new Date().getFullYear()} />}
+          <Link
+            className="awards-community-link"
+            href={`/${lang}/awards?view=community`}
+          >
             <Users size={15} />
             {tri(
               lang,
@@ -173,7 +174,10 @@ export async function AwardsCommunity({
           )}
         </p>
         {signedInAs && (
-          <Link className="awards-community-link" href={`/${lang}/awards/${signedInAs}`}>
+          <Link
+            className="awards-community-link"
+            href={`/${lang}/awards/${signedInAs}`}
+          >
             <Trophy size={15} />
             {tri(lang, "Minhas premiações", "My awards", "Mis premios")}
           </Link>

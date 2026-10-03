@@ -56,14 +56,14 @@ Only folders with actual responsibilities and files are created. Feature names f
 
 ## Dependency rules
 
-| Layer | Allowed dependencies | Avoid |
-| --- | --- | --- |
-| app | Features, shared components, shared helpers; server modules in server contexts | Implementing reusable domain logic in route files |
-| features | Shared helpers, shared components, related domain contracts; server and integrations in server contexts | Importing another domain's UI to obtain a type |
-| server | Shared helpers, integrations and pure domain contracts | Page or feature components |
-| integrations | Shared helpers, server contracts, pure domain policies | Feature UI and routes |
-| components/ui | Generic shared helpers and UI libraries | Domains, backend infrastructure and provider SDKs |
-| shared | Other generic shared helpers | Features, server code and provider implementations |
+| Layer         | Allowed dependencies                                                                                    | Avoid                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| app           | Features, shared components, shared helpers; server modules in server contexts                          | Implementing reusable domain logic in route files  |
+| features      | Shared helpers, shared components, related domain contracts; server and integrations in server contexts | Importing another domain's UI to obtain a type     |
+| server        | Shared helpers, integrations and pure domain contracts                                                  | Page or feature components                         |
+| integrations  | Shared helpers, server contracts, pure domain policies                                                  | Feature UI and routes                              |
+| components/ui | Generic shared helpers and UI libraries                                                                 | Domains, backend infrastructure and provider SDKs  |
+| shared        | Other generic shared helpers                                                                            | Features, server code and provider implementations |
 
 ESLint rejects explicit alias imports that violate the final three rules. These are deliberately small rules, not an invented dependency framework. Imports within a cohesive directory can stay relative; use `@/` for application modules across directories. `.source` is the one generated-root exception: `@/.source/*` continues pointing to Fumadocs output.
 

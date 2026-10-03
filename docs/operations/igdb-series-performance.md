@@ -306,7 +306,6 @@ The complete unit suite subsequently passed on both Node 22.23.3 and Node 24:
 393 passed, zero failed, one existing private-fixture skip. Typecheck, full ESLint
 and the standard production build passed again before the follow-up commit.
 
-
 ## Redis made the site slower, and why (3 October 2026)
 
 Measured against the real instance, 24 concurrent lookups (the shape of one

@@ -23,7 +23,10 @@ import { useEffect, useMemo, useState } from "react";
 import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { useProfileLevels } from "@/features/profile/use-profile-levels";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
-import { isValidCommentBody, normalizeCommentBody } from "@/features/comments/comments";
+import {
+  isValidCommentBody,
+  normalizeCommentBody,
+} from "@/features/comments/comments";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import {
   commentErrorMessage,

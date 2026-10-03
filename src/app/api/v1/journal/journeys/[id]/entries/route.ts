@@ -2,7 +2,10 @@ import { readContent } from "@/features/activity/server/api/content-read";
 import { readJournalImages } from "@/features/journal/server/api/journal-image-read";
 import { segmentBefore, LIST_ID } from "@/server/api/path";
 import { ApiFailure, apiRoute } from "@/server/api/route";
-import type { JourneyRecord, JourneySessions } from "@/features/activity/content-types";
+import type {
+  JourneyRecord,
+  JourneySessions,
+} from "@/features/activity/content-types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

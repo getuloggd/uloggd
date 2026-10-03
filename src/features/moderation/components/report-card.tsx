@@ -18,7 +18,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { RelativeTime } from "@/components/shared/relative-time";
-import { reportContentLabel, reportStatusLabel } from "@/features/moderation/moderation";
+import {
+  reportContentLabel,
+  reportStatusLabel,
+} from "@/features/moderation/moderation";
 import { reportReasonLabel } from "@/features/moderation/report-reasons";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import type {

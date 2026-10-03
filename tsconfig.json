@@ -23,7 +23,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"], "@/.source/*": ["./.source/*"]
+      "@/*": ["./src/*"],
+      "@/.source/*": ["./.source/*"]
     }
   },
   "include": [

@@ -17,7 +17,10 @@ import path from "node:path";
  */
 /** The banner. Owns when to appear and when to stay quiet. */
 const banner = await readFile(
-  path.join(process.cwd(), "src/features/install/components/install-prompt.tsx"),
+  path.join(
+    process.cwd(),
+    "src/features/install/components/install-prompt.tsx",
+  ),
   "utf8",
 );
 /** The shared hook. Owns platform detection and the install call itself, so
@@ -119,7 +122,10 @@ test("the banner and the settings card read one source of truth", async () => {
   assert.match(banner, /useInstallState/, "the banner forked its own logic");
 
   const card = await readFile(
-    path.join(process.cwd(), "src/features/settings/components/install-settings.tsx"),
+    path.join(
+      process.cwd(),
+      "src/features/settings/components/install-settings.tsx",
+    ),
     "utf8",
   );
   assert.match(

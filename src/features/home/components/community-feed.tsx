@@ -1,7 +1,6 @@
 "use client";
 import type { SocialEntry } from "@/features/activity/types";
 
-
 import Link from "next/link";
 import { ArrowRight, Star } from "lucide-react";
 import { useApi } from "@/shared/hooks/use-api";

@@ -1,6 +1,9 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import type { ContentContext, ContentRecord } from "@/features/activity/content-types";
+import type {
+  ContentContext,
+  ContentRecord,
+} from "@/features/activity/content-types";
 import { ApiFailure } from "@/server/api/route";
 import { contentKey } from "@/shared/utils/public-id";
 

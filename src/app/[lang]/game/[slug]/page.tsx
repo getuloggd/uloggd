@@ -1,7 +1,11 @@
 import { getMediaUrl } from "@/features/media/media-url";
 import type { ComposerDraft } from "@/features/drafts/drafts";
 import { contentKey } from "@/shared/utils/public-id";
-import { serverApi, settleServer, captureApiRequest } from "@/server/api/api-server";
+import {
+  serverApi,
+  settleServer,
+  captureApiRequest,
+} from "@/server/api/api-server";
 import type { CommentScope } from "@/features/privacy/comment-scope";
 import type { Visibility } from "@/features/privacy/visibility";
 import { calendarDateFromSeconds } from "@/shared/utils/dates";
@@ -110,16 +114,19 @@ export default async function GamePage({ params, searchParams }: Props) {
   const [{ lang, slug }, query] = await Promise.all([params, searchParams]);
   if (!hasLocale(lang)) notFound();
   const t = uiText(lang);
-  const [game, user, cookieJar] = await Promise.all([getGameBySlug(slug), requestUser, requestCookies, requestData]);
+  const [game, user, cookieJar] = await Promise.all([
+    getGameBySlug(slug),
+    requestUser,
+    requestCookies,
+    requestData,
+  ]);
   if (!game) notFound();
 
   const brazilRating = game.ageRatings.find((rating) => rating.region === "BR");
   const minimumAge = brazilRating?.minimumAge ?? 0;
   const anonymousAge = user
     ? null
-    : readAnonymousAgeAssertion(
-        cookieJar.get(ANONYMOUS_AGE_COOKIE)?.value,
-      );
+    : readAnonymousAgeAssertion(cookieJar.get(ANONYMOUS_AGE_COOKIE)?.value);
   const relatedIds = game.related.flatMap((group) =>
     group.games.map((related) => related.id),
   );

@@ -52,8 +52,7 @@ export default async function GameLogsPage({ params }: Props) {
   return (
     <main className="social-page game-logs-page">
       <Link className="page-back-link" href={`/${lang}/game/${slug}`}>
-        <ArrowLeft size={14} />{" "}
-        {t.backToGame}
+        <ArrowLeft size={14} /> {t.backToGame}
       </Link>
       <header className="social-page-header">
         <h1>{game.name}</h1>
@@ -62,9 +61,7 @@ export default async function GameLogsPage({ params }: Props) {
           {totalDays > 0
             ? ` · ${totalDays} ${tri(lang, totalDays === 1 ? "dia" : "dias", totalDays === 1 ? "day" : "days", totalDays === 1 ? "día" : "días")}`
             : ""}
-          {totalMinutes > 0
-            ? ` · ${playtime(totalMinutes)}`
-            : ""}
+          {totalMinutes > 0 ? ` · ${playtime(totalMinutes)}` : ""}
         </p>
       </header>
       <ActivityStream entries={stream} lang={lang} viewerId={user.id} />

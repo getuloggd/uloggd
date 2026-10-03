@@ -1,4 +1,3 @@
-
 export type TierlistTier = {
   id: string;
   label: string;

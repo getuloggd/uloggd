@@ -1,7 +1,10 @@
 const cluster = require("node:cluster");
 const path = require("node:path");
 const { memoryPlan } = require("./src/server/runtime/server-memory");
-const { createIgdbGate, attachIgdbGate } = require("./src/integrations/igdb/igdb-gate");
+const {
+  createIgdbGate,
+  attachIgdbGate,
+} = require("./src/integrations/igdb/igdb-gate");
 
 const entrypoint = path.join(__dirname, ".next", "standalone", "server.js");
 const guard = path.join(__dirname, "src/server/runtime/worker-guard.js");

@@ -24,7 +24,10 @@ export const PATCH = apiRoute({
     });
 
     if (!read)
-      throw new ApiFailure("not_found", "No notification of yours with that id.");
+      throw new ApiFailure(
+        "not_found",
+        "No notification of yours with that id.",
+      );
     return { data: { id, read_at: read } };
   },
 });

@@ -15,7 +15,10 @@ export function AwardSelect({
 }) {
   return (
     <Select.Root value={value} onValueChange={onChange}>
-      <Select.Trigger className="editor-select-trigger awards-select-trigger" aria-label={label}>
+      <Select.Trigger
+        className="editor-select-trigger awards-select-trigger"
+        aria-label={label}
+      >
         <Select.Value />
         <Select.Icon>
           <ChevronDown size={14} />

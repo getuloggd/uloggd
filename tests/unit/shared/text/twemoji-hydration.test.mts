@@ -42,7 +42,8 @@ test("the company flag is drawn by React, not rewritten", async () => {
  * bio ending in ✌️✌️ stayed as text on every page that drew it.
  */
 test("the emoji twemoji's pattern misses are still drawn whole", async () => {
-  const { findEmoji, splitEmoji } = await import("@/shared/text/emoji-match.ts");
+  const { findEmoji, splitEmoji } =
+    await import("@/shared/text/emoji-match.ts");
   const peace = findEmoji("paulista \u270C\uFE0F\u270C\uFE0F");
   assert.deepEqual(
     peace.map((match) => [match.raw, match.offset, match.src.split("/").pop()]),

@@ -1,5 +1,9 @@
 import { MAX_IMAGE_INPUT_BYTES } from "./user-image";
-import { getMediaUrl, LEGACY_MEDIA_URL, mediaStorageKey } from "@/features/media/media-url";
+import {
+  getMediaUrl,
+  LEGACY_MEDIA_URL,
+  mediaStorageKey,
+} from "@/features/media/media-url";
 export async function downloadUserMedia(reference: string) {
   if (!LEGACY_MEDIA_URL.test(reference) && !mediaStorageKey(reference))
     throw new Error("untrusted image location");

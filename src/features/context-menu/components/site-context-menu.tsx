@@ -30,7 +30,10 @@ import {
   type ContextLinkKind,
 } from "@/features/context-menu/context-menu";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-import { MediaLightbox, type LightboxItem } from "@/features/media/components/media-lightbox";
+import {
+  MediaLightbox,
+  type LightboxItem,
+} from "@/features/media/components/media-lightbox";
 
 type Action = {
   id: string;

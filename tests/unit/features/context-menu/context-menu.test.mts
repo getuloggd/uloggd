@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contextImageUrl, contextLink } from "@/features/context-menu/context-menu.ts";
+import {
+  contextImageUrl,
+  contextLink,
+} from "@/features/context-menu/context-menu.ts";
 
 test("context navigation classifies only same-origin platform destinations", () => {
   const origin = "https://uloggd.com";

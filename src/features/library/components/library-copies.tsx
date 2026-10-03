@@ -17,7 +17,11 @@ import {
   type Copy,
 } from "@/features/library/library-copies";
 import { COPIES_CHANGED_EVENT } from "@/features/library/copies-event";
-import { COPY_GROUPS, COPY_SORTS, type CopyGroup } from "@/features/library/copy-browsing";
+import {
+  COPY_GROUPS,
+  COPY_SORTS,
+  type CopyGroup,
+} from "@/features/library/copy-browsing";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 type CatalogGame = {

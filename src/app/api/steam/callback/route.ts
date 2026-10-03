@@ -2,7 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/integrations/supabase/server";
 import { createAdminClient } from "@/integrations/supabase/admin";
 import { hasLocale } from "@/shared/i18n/dictionaries";
-import { STEAM_STATE_COOKIE, verifySteamCallback } from "@/integrations/steam/steam-openid";
+import {
+  STEAM_STATE_COOKIE,
+  verifySteamCallback,
+} from "@/integrations/steam/steam-openid";
 import { getSteamPlayer } from "@/integrations/steam/steam";
 
 export const runtime = "nodejs";

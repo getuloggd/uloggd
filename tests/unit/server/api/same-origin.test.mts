@@ -62,13 +62,10 @@ test("a request with no Origin is judged by sec-fetch-site", () => {
 
 test("nothing keeps a copy of it", () => {
   // `--untracked`, so the file that owns it counts on the run that adds it.
-  const own = execSync(
-    'git grep -l --untracked "function sameOrigin" -- src',
-    {
-      cwd: process.cwd(),
-      encoding: "utf8",
-    },
-  )
+  const own = execSync('git grep -l --untracked "function sameOrigin" -- src', {
+    cwd: process.cwd(),
+    encoding: "utf8",
+  })
     .trim()
     .split(/\r?\n/)
     .filter(Boolean);

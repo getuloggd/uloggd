@@ -35,7 +35,11 @@ import {
   TIER_LABEL_MAX,
   tierLabelFontSize,
 } from "@/features/tierlists/tier-color";
-import type { TierlistData, TierlistGame, TierlistTier } from "@/features/tierlists/tierlists";
+import type {
+  TierlistData,
+  TierlistGame,
+  TierlistTier,
+} from "@/features/tierlists/tierlists";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { Tooltip } from "@/components/ui/tooltip";
 

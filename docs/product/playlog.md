@@ -51,14 +51,14 @@ row the composer produces today.
 
 `diary_entries` already carries most of the shape:
 
-| Column                        | Note                                                    |
-| ----------------------------- | ------------------------------------------------------- |
-| `played_on`, `ended_on`       | `date`, so a session across midnight is expressible     |
-| `minutes`                     | nullable, 0–100000                                      |
+| Column                        | Note                                                   |
+| ----------------------------- | ------------------------------------------------------ |
+| `played_on`, `ended_on`       | `date`, so a session across midnight is expressible    |
+| `minutes`                     | nullable, 0–100000                                     |
 | `started_at`                  | `time without time zone`, a wall clock, not an instant |
-| `note`                        | `varchar`, capped at 1000 characters                    |
-| `marks_start`, `marks_finish` | the "began it" / "finished it" markers                  |
-| `journey_id`                  | the named playthrough it belongs to                     |
+| `note`                        | `varchar`, capped at 1000 characters                   |
+| `marks_start`, `marks_finish` | the "began it" / "finished it" markers                 |
+| `journey_id`                  | the named playthrough it belongs to                    |
 
 `diary_entry_images` already attaches images to an entry in a given order, so
 pictures inside an entry are not new ground.

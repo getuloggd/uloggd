@@ -2,7 +2,10 @@ import { getMediaUrl } from "@/features/media/media-url";
 import { getReview } from "@/features/activity/server/content";
 import { avatarInitial } from "@/features/profile/avatar";
 import { calendarFormatter } from "@/shared/utils/dates";
-import { formatRating, ratingOutOfFive } from "@/features/reviews/review-rating";
+import {
+  formatRating,
+  ratingOutOfFive,
+} from "@/features/reviews/review-rating";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";

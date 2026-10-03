@@ -1,7 +1,6 @@
 "use client";
 import type { SocialEntry } from "@/features/activity/types";
 
-
 import { Checkbox } from "@/components/ui/checkbox";
 import { splitPlaytime } from "@/features/play/playtime";
 

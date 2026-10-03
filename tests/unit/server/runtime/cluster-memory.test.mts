@@ -16,7 +16,9 @@ import path from "node:path";
 
 const ROOT = process.cwd();
 const require = createRequire(import.meta.url);
-const { memoryPlan } = require(path.join(ROOT, "src/server/runtime/server-memory.js")) as {
+const { memoryPlan } = require(
+  path.join(ROOT, "src/server/runtime/server-memory.js"),
+) as {
   memoryPlan: (options: { workers: number; env: Record<string, string> }) => {
     budgetMb: number;
     heapMb: number;
@@ -106,10 +108,20 @@ test("the deploy ships what the launcher requires", async () => {
     ([, name]) => `${name}.js`,
   );
   assert.ok(required.includes("src/integrations/igdb/igdb-gate.js"));
-  const client = await readFile(path.join(ROOT, "src/integrations/igdb/igdb-client.js"), "utf8");
+  const client = await readFile(
+    path.join(ROOT, "src/integrations/igdb/igdb-client.js"),
+    "utf8",
+  );
   assert.match(client, /require\("\.\/igdb-gate"\)/);
-  assert.match(script, /cp "\$\{root\}\/src\/integrations\/igdb\/igdb-client\.js"/);
-  for (const file of ["server.js", "src/server/runtime/worker-guard.js", ...required])
+  assert.match(
+    script,
+    /cp "\$\{root\}\/src\/integrations\/igdb\/igdb-client\.js"/,
+  );
+  for (const file of [
+    "server.js",
+    "src/server/runtime/worker-guard.js",
+    ...required,
+  ])
     assert.match(
       script,
       new RegExp(`cp "\\$\\{root\\}/${file.replace(".", "\\.")}"`),

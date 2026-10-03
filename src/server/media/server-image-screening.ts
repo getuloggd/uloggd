@@ -156,7 +156,11 @@ export async function screenProfileImage(
   const release = await acquireImageSlot({ timeoutMs: 2000, maxQueued: 2 });
   try {
     const image = await processUserImageInSlot(input, kind, mime);
-    return { processed: image.buffer, image, verdict: await verifiedVerdict(image.buffer) };
+    return {
+      processed: image.buffer,
+      image,
+      verdict: await verifiedVerdict(image.buffer),
+    };
   } finally {
     release();
   }

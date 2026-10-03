@@ -3,7 +3,10 @@
 import { Switch } from "@/components/ui/switch";
 import type { Visibility } from "@/features/privacy/visibility";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
-import { formatRating, type RatingMode } from "@/features/reviews/review-rating";
+import {
+  formatRating,
+  type RatingMode,
+} from "@/features/reviews/review-rating";
 import { Toggle } from "@/components/ui/toggle";
 
 import * as Dialog from "@/components/ui/dialog";

@@ -28,7 +28,10 @@ import { themeBootstrapScript } from "@/features/settings/theme";
 import { interfacePreferencesBootstrapScript } from "@/features/settings/interface-preferences";
 import { jsonLd, SITE_URL } from "@/server/seo/seo";
 import { WalletHeaderLink } from "@/features/wallet/components/wallet-header-link";
-import { getAuthUser, getNavigationAccount } from "@/integrations/supabase/auth/session";
+import {
+  getAuthUser,
+  getNavigationAccount,
+} from "@/integrations/supabase/auth/session";
 import {
   getDictionary,
   hasLocale,

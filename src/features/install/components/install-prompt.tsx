@@ -115,8 +115,7 @@ export function InstallPrompt({ lang }: { lang: UiLang }) {
           <p className="install-prompt-steps">
             {tri(lang, "Toque em", "Tap", "Toca")}{" "}
             <Share size={13} aria-hidden="true" />
-            <b>{t.share}</b>{" "}
-            {tri(lang, "e depois", "then", "y luego")}{" "}
+            <b>{t.share}</b> {tri(lang, "e depois", "then", "y luego")}{" "}
             <SquarePlus size={13} aria-hidden="true" />
             <b>
               {tri(

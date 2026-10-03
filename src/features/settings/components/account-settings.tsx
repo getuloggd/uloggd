@@ -1,7 +1,6 @@
 "use client";
 import type { SettingsProfile as Profile } from "@/features/settings/account-profile";
 
-
 import {
   AlertTriangle,
   CalendarDays,
@@ -42,7 +41,6 @@ import { LoginMethods } from "./login-methods";
 import { EmailSettings } from "./email-settings";
 import { PasswordSettings } from "./password-settings";
 import { ConnectionSettings } from "./connection-settings";
-
 
 type BlockedProfile = {
   id: string;

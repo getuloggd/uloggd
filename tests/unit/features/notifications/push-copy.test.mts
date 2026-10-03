@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { isPushKind, pushMessage, type PushKind } from "@/features/notifications/push-copy.ts";
+import {
+  isPushKind,
+  pushMessage,
+  type PushKind,
+} from "@/features/notifications/push-copy.ts";
 
 /**
  * Every notification kind the database can write needs wording here.

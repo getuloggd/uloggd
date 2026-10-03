@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { defaultLocale, locales, type Locale } from "@/shared/i18n/dictionaries";
+import {
+  defaultLocale,
+  locales,
+  type Locale,
+} from "@/shared/i18n/dictionaries";
 import { getSiteConfig } from "@/shared/constants/site-config";
 
 export const SITE_URL = getSiteConfig().siteUrl;

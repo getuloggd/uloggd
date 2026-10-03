@@ -111,9 +111,7 @@ export default async function VerificationPage({ params }: Props) {
             <VerifiedMark size={54} />
           </div>
           <div>
-            <h1>
-              {tri(lang, "Verificação", "Verification", "Verificación")}
-            </h1>
+            <h1>{tri(lang, "Verificação", "Verification", "Verificación")}</h1>
             <p>
               {tri(
                 lang,

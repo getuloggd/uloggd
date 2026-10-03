@@ -3,7 +3,10 @@ config({ path: ".env.local", quiet: true });
 import { createAdminClient } from "@/integrations/supabase/admin";
 import { downloadUserMedia } from "@/server/media/media-download";
 import { processUserImage } from "@/server/media/user-image";
-import { uploadImage, verifyStoredImage } from "@/integrations/square/square-blob";
+import {
+  uploadImage,
+  verifyStoredImage,
+} from "@/integrations/square/square-blob";
 import { rollbackMedia } from "@/server/media/media-cleanup";
 import {
   groupLegacyMedia,
@@ -118,14 +121,12 @@ async function main() {
         },
         rollback: (key) => rollbackMedia(key, first.owner),
         remember: async (key) => {
-          const { error } = await db
-            .from("media_migrations")
-            .insert({
-              profile_id: first.owner,
-              kind: first.kind,
-              legacy_url: first.value,
-              storage_key: key,
-            });
+          const { error } = await db.from("media_migrations").insert({
+            profile_id: first.owner,
+            kind: first.kind,
+            legacy_url: first.value,
+            storage_key: key,
+          });
           if (error) throw new Error("migration ledger write failed");
         },
         update: async (ref, key) => {

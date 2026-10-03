@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  hasDatabase,
-  makeProfile,
-  withRollback,
-} from "./harness.mts";
+import { hasDatabase, makeProfile, withRollback } from "./harness.mts";
 
 test(
   "an admin can ban and unban an account",

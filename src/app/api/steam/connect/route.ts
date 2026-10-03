@@ -2,7 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/integrations/supabase/server";
 import { AUTH_COOKIE_OPTIONS } from "@/integrations/supabase/cookie-options";
 import { hasLocale } from "@/shared/i18n/dictionaries";
-import { STEAM_STATE_COOKIE, steamAuthorizeUrl } from "@/integrations/steam/steam-openid";
+import {
+  STEAM_STATE_COOKIE,
+  steamAuthorizeUrl,
+} from "@/integrations/steam/steam-openid";
 
 export const runtime = "nodejs";
 

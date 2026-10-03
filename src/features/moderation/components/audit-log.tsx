@@ -6,7 +6,10 @@ import { Pagination } from "@/components/shared/pagination";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { moderationActionLabel } from "@/features/moderation/moderation";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-import type { ModerationAction, ModerationProfile } from "@/features/moderation/types";
+import type {
+  ModerationAction,
+  ModerationProfile,
+} from "@/features/moderation/types";
 
 /**
  * Who did what, in order.

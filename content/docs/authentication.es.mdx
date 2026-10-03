@@ -24,9 +24,9 @@ propio dueño.
 ## Qué significa un rechazo
 
 <Callout type="warn">
-Una llave desconocida, revocada, expirada o malformada responden todas lo mismo:
-`401 invalid_key`. No se distinguen a propósito, para que un token no pueda ser
-sondeado hasta descubrir de qué modo está mal.
+  Una llave desconocida, revocada, expirada o malformada responden todas lo
+  mismo: `401 invalid_key`. No se distinguen a propósito, para que un token no
+  pueda ser sondeado hasta descubrir de qué modo está mal.
 </Callout>
 
 Una llave viva que no tiene el permiso responde `403 insufficient_scope`, y el
@@ -61,7 +61,7 @@ mismo sería una que nadie podría revocar.
 Eso cambia tres cosas, y solo tres:
 
 - Una sesión no tiene permisos. Es la cuenta misma, así que `403
-  insufficient_scope` nunca le ocurre.
+insufficient_scope` nunca le ocurre.
 - Una sesión no gasta la cuota de ninguna llave, y la respuesta no trae
   `X-RateLimit-*`. Los límites que la cuenta ya tenía siguen valiendo.
 - En `/api/v1/me`, `key` viene `null`.

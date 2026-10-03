@@ -22,7 +22,9 @@ const ROOT = process.cwd();
 const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
 
 test("the auto-scrolling showcase grid can still be clicked", async () => {
-  const source = await read("src/components/shared/markdown/markdown-content.tsx");
+  const source = await read(
+    "src/components/shared/markdown/markdown-content.tsx",
+  );
   const down = source.slice(
     source.indexOf("function onPointerDown"),
     source.indexOf("function onPointerMove"),

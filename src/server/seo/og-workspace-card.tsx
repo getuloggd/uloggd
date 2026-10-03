@@ -2,7 +2,10 @@ import "server-only";
 import { clamp, ogResponse } from "./og-card";
 import { renderableImage } from "./og-image-source";
 import { cachedCardData } from "./og-data";
-import type { ProfileResponse, ProfileSummary } from "@/features/profile/profile-types";
+import type {
+  ProfileResponse,
+  ProfileSummary,
+} from "@/features/profile/profile-types";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**

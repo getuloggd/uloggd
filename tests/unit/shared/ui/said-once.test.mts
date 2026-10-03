@@ -9,9 +9,15 @@ import {
   playtimeClock,
   playtimeHours,
 } from "@/features/play/playtime.ts";
-import { formatRating, formatVerdict } from "@/features/reviews/review-rating.ts";
+import {
+  formatRating,
+  formatVerdict,
+} from "@/features/reviews/review-rating.ts";
 import { calendarDate, localDate } from "@/shared/utils/dates.ts";
-import { COMMENT_SCOPES, isCommentScope } from "@/features/privacy/comment-scope.ts";
+import {
+  COMMENT_SCOPES,
+  isCommentScope,
+} from "@/features/privacy/comment-scope.ts";
 import {
   VISIBILITIES,
   isVisibility,
@@ -126,7 +132,8 @@ test("a verdict without a number says yes or no, or nothing", () => {
 test("nothing divides a rating back down on its own", () => {
   const offenders = app.filter(
     ({ rel, source }) =>
-      rel !== "src/features/reviews/review-rating.ts" && /rating\s*\/\s*20/.test(source),
+      rel !== "src/features/reviews/review-rating.ts" &&
+      /rating\s*\/\s*20/.test(source),
   );
   assert.deepEqual(
     offenders.map(({ rel }) => rel),
@@ -298,7 +305,10 @@ test("no report menu writes the reasons out again", () => {
 // --- the shared vocabulary ----------------------------------------------
 
 test("no screen re-spells a word the shared dictionary already has", async () => {
-  const dictionary = await readFile(path.join(ROOT, "src/shared/i18n/ui-text.ts"), "utf8");
+  const dictionary = await readFile(
+    path.join(ROOT, "src/shared/i18n/ui-text.ts"),
+    "utf8",
+  );
   const known = new Map<string, string>();
   const table = dictionary
     .split("const strings = {")[1]

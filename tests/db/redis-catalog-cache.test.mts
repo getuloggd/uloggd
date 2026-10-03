@@ -136,7 +136,12 @@ test(
       // The ceiling is 4 MiB per answer, decoded. It was 256 KiB once, and
       // this assertion still said so after the limit moved.
       await wide.put(
-        new Map([["oversized", entry([randomBytes(4 * 1024 * 1024).toString("base64")])]]),
+        new Map([
+          [
+            "oversized",
+            entry([randomBytes(4 * 1024 * 1024).toString("base64")]),
+          ],
+        ]),
       );
       assert.equal(
         (await wide.read(["oversized"])).size,

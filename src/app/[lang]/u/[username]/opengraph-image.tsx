@@ -1,6 +1,14 @@
 import { getMediaUrl } from "@/features/media/media-url";
-import type { ProfileResponse, ProfileSummary } from "@/features/profile/profile-types";
-import { clamp, ogResponse, OG_CONTENT_TYPE, OG_SIZE } from "@/server/seo/og-card";
+import type {
+  ProfileResponse,
+  ProfileSummary,
+} from "@/features/profile/profile-types";
+import {
+  clamp,
+  ogResponse,
+  OG_CONTENT_TYPE,
+  OG_SIZE,
+} from "@/server/seo/og-card";
 import { renderableImage } from "@/server/seo/og-image-source";
 import { cachedCardData } from "@/server/seo/og-data";
 import { resolveLocale } from "@/shared/i18n/dictionaries";

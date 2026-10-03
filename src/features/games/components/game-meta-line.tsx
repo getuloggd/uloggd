@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { gameMetaLine, primaryGameCompany } from "@/features/games/game-company";
+import {
+  gameMetaLine,
+  primaryGameCompany,
+} from "@/features/games/game-company";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
 type MetaGame = {

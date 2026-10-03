@@ -34,7 +34,9 @@ const nextConfig: NextConfig = {
    * standalone tree. The packaging script rewrites the recorded value for the
    * server, which is also where the Windows separators are turned around.
    */
-  cacheHandler: fileURLToPath(new URL("./src/server/cache/next-handler.js", import.meta.url)),
+  cacheHandler: fileURLToPath(
+    new URL("./src/server/cache/next-handler.js", import.meta.url),
+  ),
   // Ours holds the memory, so Next's own copy would be a second one.
   cacheMaxMemorySize: 0,
   experimental: {

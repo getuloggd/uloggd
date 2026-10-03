@@ -123,7 +123,11 @@ export function ImageCropDialog({
         method: "POST",
         body,
       });
-      const result = (await response.json()) as { url?: string; error?: string; retryAfter?: number };
+      const result = (await response.json()) as {
+        url?: string;
+        error?: string;
+        retryAfter?: number;
+      };
       if (!response.ok || !result.url) {
         setError(profileImageError(lang, result.error, result.retryAfter));
         return;
@@ -131,7 +135,12 @@ export function ImageCropDialog({
       onSaved(result.url);
       close();
     } catch (reason) {
-      setError(profileImageError(lang, reason instanceof Error ? reason.message : undefined));
+      setError(
+        profileImageError(
+          lang,
+          reason instanceof Error ? reason.message : undefined,
+        ),
+      );
     } finally {
       setPending(false);
     }

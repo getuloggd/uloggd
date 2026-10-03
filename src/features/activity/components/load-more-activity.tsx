@@ -1,7 +1,6 @@
 "use client";
 import type { SocialEntry } from "@/features/activity/types";
 
-
 import { LoaderCircle, Plus } from "lucide-react";
 import { useState } from "react";
 import { ActivityStream } from "./activity-stream";

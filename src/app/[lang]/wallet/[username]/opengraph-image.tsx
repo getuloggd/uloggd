@@ -1,5 +1,8 @@
 import { getMediaUrl } from "@/features/media/media-url";
-import type { ProfileResponse, ProfileWallet } from "@/features/profile/profile-types";
+import type {
+  ProfileResponse,
+  ProfileWallet,
+} from "@/features/profile/profile-types";
 import { ogResponse, OG_CONTENT_TYPE, OG_SIZE } from "@/server/seo/og-card";
 import { renderableImage } from "@/server/seo/og-image-source";
 import { cachedCardData } from "@/server/seo/og-data";

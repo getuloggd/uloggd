@@ -2,7 +2,10 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { readListPreviews } from "@/features/lists/server/api/list-preview-read";
 import { asOwner } from "@/server/api/owner";
-import { LIST_PAGE_SIZE, LIST_PAGE_SIZE_MAX } from "@/features/lists/lists-types";
+import {
+  LIST_PAGE_SIZE,
+  LIST_PAGE_SIZE_MAX,
+} from "@/features/lists/lists-types";
 import { getAuthUser } from "@/integrations/supabase/auth/session";
 
 const querySchema = z.object({

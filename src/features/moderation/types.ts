@@ -69,12 +69,7 @@ export type ModerationScreenshot = {
 };
 
 /** What the profile dialog is about to do. */
-export type ProfileAction =
-  | "WARN"
-  | "BAN"
-  | "UNBAN"
-  | "VERIFY"
-  | "UNVERIFY";
+export type ProfileAction = "WARN" | "BAN" | "UNBAN" | "VERIFY" | "UNVERIFY";
 
 /**
  * What the removal dialog is about to take down.

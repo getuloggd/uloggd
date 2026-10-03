@@ -7,12 +7,7 @@ import { useState } from "react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 type ContentType =
-  | "review"
-  | "diary"
-  | "list"
-  | "screenshot"
-  | "award"
-  | "content_comment";
+  "review" | "diary" | "list" | "screenshot" | "award" | "content_comment";
 
 export function LikeButton({
   contentType,

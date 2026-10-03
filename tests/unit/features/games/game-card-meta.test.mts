@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { gameMetaLine, primaryGameCompany } from "@/features/games/game-company";
+import {
+  gameMetaLine,
+  primaryGameCompany,
+} from "@/features/games/game-company";
 
 /**
  * The small print under a game's name, and the promise that it is the same

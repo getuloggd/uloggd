@@ -110,9 +110,7 @@ export function QuickCreateAction({
                   <Layers3 size={18} />
                 </span>
                 <span>
-                  <strong>
-                    {t.createList}
-                  </strong>
+                  <strong>{t.createList}</strong>
                   <small>
                     {tri(
                       lang,

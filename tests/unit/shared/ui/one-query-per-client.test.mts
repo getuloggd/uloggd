@@ -62,7 +62,8 @@ test("no concurrent queries share one pg client", async () => {
       const source = await readFile(file, "utf8");
       // The helper itself explains the rule, and its own text names the thing
       // it replaces.
-      if (file.endsWith(path.join("src/features/series/server/api/series.ts"))) continue;
+      if (file.endsWith(path.join("src/features/series/server/api/series.ts")))
+        continue;
 
       for (const opener of OPENERS) {
         let at = source.indexOf(opener);

@@ -228,7 +228,12 @@ export function AwardDetail({
           <small className="awards-source-line">
             {doc.source === "LIST" ? (
               <>
-                {tri(lang, "Jogos da lista ", "Games from ", "Juegos de la lista ")}
+                {tri(
+                  lang,
+                  "Jogos da lista ",
+                  "Games from ",
+                  "Juegos de la lista ",
+                )}
                 {initial.source_list &&
                 doc.source_list_id === initial.data.source_list_id ? (
                   <Link

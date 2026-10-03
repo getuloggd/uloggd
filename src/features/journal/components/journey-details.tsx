@@ -29,7 +29,10 @@ import {
   storefrontLabel,
   type Copy,
 } from "@/features/library/library-copies";
-import { COPIES_CHANGED_EVENT, announceCopies } from "@/features/library/copies-event";
+import {
+  COPIES_CHANGED_EVENT,
+  announceCopies,
+} from "@/features/library/copies-event";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { journeyStatusLabel } from "@/features/games/game-status";
 
@@ -441,9 +444,7 @@ export function JourneyDetails({
                   </label>
                   {chosen === "NEW" && platforms.length > 0 && (
                     <label>
-                      <span>
-                        {t.platform}
-                      </span>
+                      <span>{t.platform}</span>
                       <Picker
                         value={platform}
                         onChange={setPlatform}

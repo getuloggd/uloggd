@@ -7,14 +7,35 @@ const ROOT = process.cwd();
 
 test("every XP-earning surface requests confirmed feedback", async () => {
   const surfaces = [
-    ["src/features/games/game-actions.ts", 'api.post<{ data: unknown }>("/library"'],
+    [
+      "src/features/games/game-actions.ts",
+      'api.post<{ data: unknown }>("/library"',
+    ],
     ["src/features/journal/components/game-log-actions.tsx", '"/reviews"'],
-    ["src/features/journal/components/game-log-actions.tsx", '"/journal/journeys"'],
-    ["src/features/journal/components/game-log-actions.tsx", '"/journal/entries"'],
-    ["src/features/lists/components/create-list-form.tsx", 'api.post<{ data: { public_id: string } }>("/lists"'],
-    ["src/features/screenshots/components/screenshot-studio-form.tsx", "/api/screenshots"],
-    ["src/features/comments/components/content-comments.tsx", 'api.post<{ data: unknown }>("/comments"'],
-    ["src/features/comments/components/profile-comments.tsx", 'api.post<{ data: Record<string, unknown> }>("/comments"'],
+    [
+      "src/features/journal/components/game-log-actions.tsx",
+      '"/journal/journeys"',
+    ],
+    [
+      "src/features/journal/components/game-log-actions.tsx",
+      '"/journal/entries"',
+    ],
+    [
+      "src/features/lists/components/create-list-form.tsx",
+      'api.post<{ data: { public_id: string } }>("/lists"',
+    ],
+    [
+      "src/features/screenshots/components/screenshot-studio-form.tsx",
+      "/api/screenshots",
+    ],
+    [
+      "src/features/comments/components/content-comments.tsx",
+      'api.post<{ data: unknown }>("/comments"',
+    ],
+    [
+      "src/features/comments/components/profile-comments.tsx",
+      'api.post<{ data: Record<string, unknown> }>("/comments"',
+    ],
     [
       "src/features/settings/components/backloggd-import-settings.tsx",
       "/api/imports/backloggd/commit",

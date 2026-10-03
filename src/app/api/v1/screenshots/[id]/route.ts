@@ -1,4 +1,7 @@
-import { readContent, readContentContext } from "@/features/activity/server/api/content-read";
+import {
+  readContent,
+  readContentContext,
+} from "@/features/activity/server/api/content-read";
 import type { ScreenshotRecord } from "@/features/activity/content-types";
 import {
   jsonBody,

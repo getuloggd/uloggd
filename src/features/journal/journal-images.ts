@@ -1,4 +1,3 @@
-
 export type JournalImage = {
   id: string;
   url: string;

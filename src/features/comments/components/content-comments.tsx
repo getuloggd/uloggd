@@ -19,7 +19,10 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
-import { isValidCommentBody, normalizeCommentBody } from "@/features/comments/comments";
+import {
+  isValidCommentBody,
+  normalizeCommentBody,
+} from "@/features/comments/comments";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { useProfileLevels } from "@/features/profile/use-profile-levels";

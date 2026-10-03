@@ -4,7 +4,10 @@ import { readFile } from "node:fs/promises";
 
 test("desktop settings tabs wrap instead of hiding destinations", async () => {
   const css = await readFile(
-    new URL("../../../../src/features/settings/styles/settings.css", import.meta.url),
+    new URL(
+      "../../../../src/features/settings/styles/settings.css",
+      import.meta.url,
+    ),
     "utf8",
   );
   const desktop = css.match(
@@ -19,7 +22,10 @@ test("desktop settings tabs wrap instead of hiding destinations", async () => {
 
 test("all account settings destinations remain in the tab model", async () => {
   const source = await readFile(
-    new URL("../../../../src/features/settings/components/account-settings.tsx", import.meta.url),
+    new URL(
+      "../../../../src/features/settings/components/account-settings.tsx",
+      import.meta.url,
+    ),
     "utf8",
   );
   for (const id of [

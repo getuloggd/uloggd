@@ -348,7 +348,12 @@ test("a lookup writes nothing and runs no script", async () => {
   const stored = new Map<string, string>([
     [
       "q",
-      JSON.stringify({ value: [1], fetchedAt: Date.now(), retryAt: 0, error: null }),
+      JSON.stringify({
+        value: [1],
+        fetchedAt: Date.now(),
+        retryAt: 0,
+        error: null,
+      }),
     ],
   ]);
   const redis = createRedisCatalogCache({
@@ -405,7 +410,11 @@ test("population is cut into short scripts and checks memory on a timer", async 
   assert.equal(scripts[1][4], "0");
   assert.equal(scripts[2][4], "0");
   clock += 31_000;
-  await redis.put(new Map([["late", { value: [1], fetchedAt: clock, retryAt: 0, error: null }]]));
+  await redis.put(
+    new Map([
+      ["late", { value: [1], fetchedAt: clock, retryAt: 0, error: null }],
+    ]),
+  );
   assert.notEqual(scripts[3][4], "0");
 });
 

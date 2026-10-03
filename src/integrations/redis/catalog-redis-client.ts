@@ -165,10 +165,7 @@ export function createCatalogRedisClient(
         throw new Error("Redis catalogue unavailable; using durable cache");
       }
       try {
-        const values = await within(
-          current.hmGet(key, fields),
-          readDeadlineMs,
-        );
+        const values = await within(current.hmGet(key, fields), readDeadlineMs);
         slowReads = 0;
         return values as (string | null)[];
       } catch (error) {

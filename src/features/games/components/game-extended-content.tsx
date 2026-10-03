@@ -24,9 +24,7 @@ export function GameExtendedContent({
   showRelated?: boolean;
 }) {
   const eventDate = (timestamp: number | null) =>
-    timestamp
-      ? calendarDateFromSeconds(timestamp, lang)
-      : null;
+    timestamp ? calendarDateFromSeconds(timestamp, lang) : null;
 
   return (
     <div className="game-primary-sections">
@@ -83,7 +81,12 @@ export function GameExtendedContent({
                 <a key={event.id} href={href} target="_blank" rel="noreferrer">
                   <div className="game-event-image">
                     {event.imageUrl ? (
-                      <Image src={getMediaUrl(event.imageUrl)} alt="" fill sizes="90px" />
+                      <Image
+                        src={getMediaUrl(event.imageUrl)}
+                        alt=""
+                        fill
+                        sizes="90px"
+                      />
                     ) : (
                       <CalendarDays size={18} />
                     )}

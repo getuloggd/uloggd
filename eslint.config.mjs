@@ -35,23 +35,44 @@ const eslintConfig = defineConfig([
   {
     files: ["src/components/ui/**/*.{ts,tsx}", "src/shared/**/*.{ts,tsx}"],
     rules: {
-      "no-restricted-imports": ["error", {
-        patterns: [{
-          group: ["@/features/**", "@/server/**", "@/integrations/**", "@/app/**"],
-          message: "Shared code and UI primitives cannot depend on product domains, server code or providers.",
-        }],
-      }],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@/features/**",
+                "@/server/**",
+                "@/integrations/**",
+                "@/app/**",
+              ],
+              message:
+                "Shared code and UI primitives cannot depend on product domains, server code or providers.",
+            },
+          ],
+        },
+      ],
     },
   },
   {
     files: ["src/integrations/**/*.{ts,tsx,js}", "src/server/**/*.{ts,tsx,js}"],
     rules: {
-      "no-restricted-imports": ["error", {
-        patterns: [{
-          group: ["@/features/**/components/**", "@/components/**", "@/app/**"],
-          message: "Server infrastructure and providers must not depend on page or feature UI.",
-        }],
-      }],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@/features/**/components/**",
+                "@/components/**",
+                "@/app/**",
+              ],
+              message:
+                "Server infrastructure and providers must not depend on page or feature UI.",
+            },
+          ],
+        },
+      ],
     },
   },
 ]);

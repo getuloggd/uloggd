@@ -8,11 +8,11 @@ The authenticated route checks ownership, request size and rate limits before ex
 
 Only one encoding/inference slot runs per worker by default (`IMAGE_PROCESSING_CONCURRENCY=1`, `SHARP_CONCURRENCY=2`, bounded queue). The resized raw pixels are reused across at most four static quality attempts or three animated attempts. Already-small output is encoded once.
 
-| Kind | Maximum dimensions | Static target | Static hard limit | Animation hard limit/duration |
-| --- | --- | --- | --- | --- |
-| Avatar | 512 × 512 | 100 KiB | 500 KiB | 4 MiB / 15 seconds |
-| Banner | 1600 × 600 | 320 KiB | 1 MiB | 6 MiB / 20 seconds |
-| Screenshot/journal | 1920 × 1080, fit inside | 650 KiB | 2 MiB | Not accepted |
+| Kind               | Maximum dimensions      | Static target | Static hard limit | Animation hard limit/duration |
+| ------------------ | ----------------------- | ------------- | ----------------- | ----------------------------- |
+| Avatar             | 512 × 512               | 100 KiB       | 500 KiB           | 4 MiB / 15 seconds            |
+| Banner             | 1600 × 600              | 320 KiB       | 1 MiB             | 6 MiB / 20 seconds            |
+| Screenshot/journal | 1920 × 1080, fit inside | 650 KiB       | 2 MiB             | Not accepted                  |
 
 Every source is limited to 15 MiB, 40 million aggregate decoded pixels and 300 frames. Output targets guide encoding; the separate hard limit is mandatory. Pixel art is never enlarged. Static AVIF uses quality 58 → 54 → 50 → 46, effort 3, 4:4:4 chroma. Animated WebP uses quality 82 → 78 → 75, effort 4, alpha quality 100 and smart chroma sampling. Alpha is retained. Animation comes from real `pages`, `pageHeight`, `delay` and `loop` metadata; the output frame count/timing/loop are checked before upload. Unsupported APNG/AVIF sequences are refused rather than silently frozen. Animated WebP and GIF bypass the browser crop canvas; static crop behavior remains available.
 

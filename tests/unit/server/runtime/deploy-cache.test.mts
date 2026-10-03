@@ -43,7 +43,10 @@ test("the deploy ships the handler and can resolve it", async () => {
   assert.match(script, /cp "\$\{root\}\/src\/server\/cache\/next-handler\.js"/);
   // The recorded path is rewritten with forward slashes, since the build runs
   // on Windows and the server does not.
-  assert.match(script, /cacheHandler = "\.\.\/src\/server\/cache\/next-handler\.js"/);
+  assert.match(
+    script,
+    /cacheHandler = "\.\.\/src\/server\/cache\/next-handler\.js"/,
+  );
   assert.match(script, /required-server-files\.json/);
 
   // And whatever an older deploy left behind is removed before the workers

@@ -75,8 +75,7 @@ function ListAuthor({
           )}
         </span>
         <small>
-          {t.by}{" "}
-          {owner.display_name || `@${owner.username}`}
+          {t.by} {owner.display_name || `@${owner.username}`}
         </small>
       </Link>
       {/* Siblings of the link: the level badge is a button. */}
@@ -455,9 +454,7 @@ export default async function ListPage({ params, searchParams }: Props) {
               owner?.content_comment_scope === "EVERYONE" ||
               (owner?.content_comment_scope === "FOLLOWERS" && Boolean(follow)))
           }
-          commentsScope={
-            owner?.content_comment_scope as CommentScope
-          }
+          commentsScope={owner?.content_comment_scope as CommentScope}
           lang={lang}
         />
       </main>
@@ -596,9 +593,7 @@ export default async function ListPage({ params, searchParams }: Props) {
             owner?.content_comment_scope === "EVERYONE" ||
             (owner?.content_comment_scope === "FOLLOWERS" && Boolean(follow)))
         }
-        commentsScope={
-          owner?.content_comment_scope as CommentScope
-        }
+        commentsScope={owner?.content_comment_scope as CommentScope}
         lang={lang}
       />
     </main>

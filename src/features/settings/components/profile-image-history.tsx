@@ -72,7 +72,9 @@ export function ProfileImageHistory({
   }
 
   // The one on the profile right now is not offered as something to switch to.
-  const offered = slots.filter((slot) => getMediaUrl(slot.image_url) !== current);
+  const offered = slots.filter(
+    (slot) => getMediaUrl(slot.image_url) !== current,
+  );
   if (offered.length === 0 && !read.error && !failed) return null;
 
   return (

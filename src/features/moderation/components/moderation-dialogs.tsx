@@ -99,9 +99,7 @@ export function ModerationDialogs({
   // and a warning is nothing but its words: it is the one action whose whole
   // point is the sentence the person reads.
   const reasonRequired =
-    action === "WARN" ||
-    action === "BAN" ||
-    action === "UNBAN";
+    action === "WARN" || action === "BAN" || action === "UNBAN";
   const reasonShort = reason.trim().length < 3;
 
   async function confirmProfile() {
@@ -377,9 +375,7 @@ export function ModerationDialogs({
                 {busy && (
                   <LoaderCircle className="spin" size={14} aria-hidden />
                 )}
-                {busy
-                  ? t.applying
-                  : t.confirm}
+                {busy ? t.applying : t.confirm}
               </button>
             </footer>
           </Dialog.Content>

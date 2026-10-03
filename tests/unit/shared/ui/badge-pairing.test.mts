@@ -28,7 +28,9 @@ const INERT = ["LevelMark", "VerifiedNameMark"];
  * The account menu has a trigger, which is a button and cannot contain
  * another, and a menu below it, which can. Everything else uses one pair.
  */
-const MIXED_ALLOWED = new Set([path.join("src/components/layout/account-menu.tsx")]);
+const MIXED_ALLOWED = new Set([
+  path.join("src/components/layout/account-menu.tsx"),
+]);
 
 async function tsxFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });

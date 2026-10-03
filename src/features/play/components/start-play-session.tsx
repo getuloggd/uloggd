@@ -4,7 +4,10 @@ import { LoaderCircle, Radio } from "lucide-react";
 import { useState } from "react";
 import { api, settle } from "@/shared/api/api-client";
 import { ApiError } from "@/shared/api/api-client";
-import { announcePlaySession, type OpenSession } from "@/features/play/play-session";
+import {
+  announcePlaySession,
+  type OpenSession,
+} from "@/features/play/play-session";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**

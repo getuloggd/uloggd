@@ -349,9 +349,7 @@ export default async function DiaryEntryPage({ params }: Props) {
         ownerId={entry.profile_id}
         viewerId={user?.id ?? null}
         canComment={canComment}
-        commentsScope={
-          entry.comments_scope as CommentScope
-        }
+        commentsScope={entry.comments_scope as CommentScope}
         lang={lang}
       />
     </main>

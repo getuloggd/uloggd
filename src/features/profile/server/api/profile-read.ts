@@ -1,6 +1,9 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import type { PublicProfile, ProfileSummary } from "@/features/profile/profile-types";
+import type {
+  PublicProfile,
+  ProfileSummary,
+} from "@/features/profile/profile-types";
 import { ApiFailure } from "@/server/api/route";
 
 // Enumerating public columns keeps new account settings private by default.

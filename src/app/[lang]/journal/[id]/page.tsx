@@ -38,7 +38,12 @@ import { ProfileLevelBadge } from "@/features/profile/components/profile-level-b
 import { JourneyDetails } from "@/features/journal/components/journey-details";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import { formatEntryTime } from "@/features/journal/journal-entry";
-import { jsonLd, localeAlternates, SITE_URL, socialLocale } from "@/server/seo/seo";
+import {
+  jsonLd,
+  localeAlternates,
+  SITE_URL,
+  socialLocale,
+} from "@/server/seo/seo";
 import { getAuthUser } from "@/integrations/supabase/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";

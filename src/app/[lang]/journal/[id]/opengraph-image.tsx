@@ -1,4 +1,7 @@
-import type { JourneyResponse, JourneySessions } from "@/features/activity/content-types";
+import type {
+  JourneyResponse,
+  JourneySessions,
+} from "@/features/activity/content-types";
 import { playtimeHours } from "@/features/play/playtime";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import {

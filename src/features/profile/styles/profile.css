@@ -396,14 +396,18 @@
   flex: none;
   margin: 12px 20px 0;
   padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--danger-text) 28%, var(--shell-line));
+  border: 1px solid
+    color-mix(in srgb, var(--danger-text) 28%, var(--shell-line));
   border-radius: 8px;
   background: color-mix(in srgb, var(--danger-text) 7%, var(--console-panel));
   color: var(--danger-text);
   font-size: 0.8125rem;
   line-height: 1.5;
 }
-.profile-crop-error svg { flex: none; margin-top: 1px; }
+.profile-crop-error svg {
+  flex: none;
+  margin-top: 1px;
+}
 .profile-crop-modal > footer {
   flex: none;
   display: flex;
@@ -567,7 +571,8 @@
   align-items: flex-start;
   margin: 12px 0 0;
   padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--danger-text) 28%, var(--shell-line));
+  border: 1px solid
+    color-mix(in srgb, var(--danger-text) 28%, var(--shell-line));
   border-radius: 8px;
   background: color-mix(in srgb, var(--danger-text) 7%, var(--console-panel));
   color: var(--danger-text);

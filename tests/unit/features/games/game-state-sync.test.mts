@@ -51,7 +51,9 @@ test("only one module broadcasts it", async () => {
       if (/function broadcastGameState/.test(source))
         declarers.push(path.relative(process.cwd(), file));
     }
-  assert.deepEqual(declarers, [path.join("src/features/games/game-actions.ts")]);
+  assert.deepEqual(declarers, [
+    path.join("src/features/games/game-actions.ts"),
+  ]);
 });
 
 test("the shelf can act on what it shows", async () => {
@@ -102,7 +104,10 @@ test("one menu serves every surface", async () => {
 
   // And the card renders it rather than its own.
   const card = await readFile(
-    path.join(process.cwd(), "src/features/library/components/quick-game-card.tsx"),
+    path.join(
+      process.cwd(),
+      "src/features/library/components/quick-game-card.tsx",
+    ),
     "utf8",
   );
   assert.ok(

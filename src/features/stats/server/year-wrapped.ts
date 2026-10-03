@@ -1,6 +1,9 @@
 import "server-only";
 import { cachedCardData } from "@/server/seo/og-data";
-import type { ProfileResponse, ProfileYear } from "@/features/profile/profile-types";
+import type {
+  ProfileResponse,
+  ProfileYear,
+} from "@/features/profile/profile-types";
 
 export const MIN_WRAPPED_YEAR = 2000;
 

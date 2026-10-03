@@ -1,6 +1,9 @@
 import { getMediaUrl } from "@/features/media/media-url";
 import { contentKey } from "@/shared/utils/public-id";
-import type { ContentResponse, ScreenshotRecord } from "@/features/activity/content-types";
+import type {
+  ContentResponse,
+  ScreenshotRecord,
+} from "@/features/activity/content-types";
 import { getGameBySlug } from "@/integrations/igdb/igdb";
 import {
   clamp,
@@ -46,7 +49,9 @@ async function card({ params }: Props) {
     const covered = shot.contains_spoilers || shot.sensitive;
     const [gameCover, rendered] = await Promise.all([
       renderableImage(game?.coverUrl),
-      covered ? Promise.resolve(null) : renderableImage(getMediaUrl(shot.image_url)),
+      covered
+        ? Promise.resolve(null)
+        : renderableImage(getMediaUrl(shot.image_url)),
     ]);
     return {
       shot,

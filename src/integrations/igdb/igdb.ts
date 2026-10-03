@@ -6,7 +6,10 @@ import {
   seriesRowsFromIgdb,
   type Series,
 } from "@/features/series/series-policy";
-import { readSeriesPages, seriesIdBatches } from "@/features/series/series-catalog";
+import {
+  readSeriesPages,
+  seriesIdBatches,
+} from "@/features/series/series-catalog";
 import { createHash } from "node:crypto";
 import { publicCatalogue } from "@/features/catalog/server/catalog-runtime";
 import { mapCatalogQueries } from "@/server/cache/catalog-concurrency";

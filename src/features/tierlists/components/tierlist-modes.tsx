@@ -5,10 +5,7 @@ import { LayoutGrid } from "lucide-react";
 import { useApi } from "@/shared/hooks/use-api";
 import { LoadError } from "@/components/ui/load-error";
 import { useListEditing } from "@/features/lists/components/list-mode";
-import {
-  TierlistBoard,
-  TierlistSkeleton,
-} from "./tierlist-board";
+import { TierlistBoard, TierlistSkeleton } from "./tierlist-board";
 import { TierlistEditor } from "./tierlist-editor";
 import type { TierlistResponse } from "@/features/activity/content-types";
 

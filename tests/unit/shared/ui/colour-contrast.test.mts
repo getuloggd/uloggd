@@ -57,7 +57,9 @@ function token(css: string, blockStart: number, name: string) {
 const AA_NORMAL = 4.5;
 
 test("muted text is readable on every surface it lands on", async () => {
-  const css = await readProjectCss(path.join(process.cwd(), "src/styles/globals.css"));
+  const css = await readProjectCss(
+    path.join(process.cwd(), "src/styles/globals.css"),
+  );
   // Anchored at the start of each block so the reader stays inside it.
   const themes = [
     { name: "dark", at: css.indexOf(":root {") },

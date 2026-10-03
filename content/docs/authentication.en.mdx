@@ -23,9 +23,9 @@ to the API, so a query reaching for it is refused even to the key's own owner.
 ## What a refusal means
 
 <Callout type="warn">
-A key that is unknown, revoked, expired or malformed all answer the same:
-`401 invalid_key`. They are deliberately not told apart, so a token cannot be
-probed for which kind of wrong it is.
+  A key that is unknown, revoked, expired or malformed all answer the same: `401
+  invalid_key`. They are deliberately not told apart, so a token cannot be
+  probed for which kind of wrong it is.
 </Callout>
 
 A key that is live but lacks the permission answers `403 insufficient_scope`,
@@ -60,7 +60,7 @@ one nobody could revoke.
 That changes three things, and only three:
 
 - A session holds no scopes. It is the account itself, so `403
-  insufficient_scope` never happens to it.
+insufficient_scope` never happens to it.
 - A session spends no key's allowance, and the answer carries no
   `X-RateLimit-*`. The limits the account already had still apply.
 - On `/api/v1/me`, `key` comes back `null`.

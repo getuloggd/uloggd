@@ -20,9 +20,7 @@ export function NotFoundView() {
           </span>
           <i />
         </div>
-        <span className="not-found-code">
-          404
-        </span>
+        <span className="not-found-code">404</span>
         <h1>
           {tri(
             lang,

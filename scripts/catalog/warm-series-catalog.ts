@@ -12,7 +12,8 @@ async function main() {
     return originalFetch(...args);
   };
   try {
-    const { getGamesSeries, getSeriesGamesMany } = await import("@/integrations/igdb/igdb");
+    const { getGamesSeries, getSeriesGamesMany } =
+      await import("@/integrations/igdb/igdb");
     const { rows } = await pool.query<{ id: number }>(
       "select distinct igdb_id as id from public.user_games order by igdb_id",
     );

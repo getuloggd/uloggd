@@ -19,7 +19,9 @@ const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
 test("a collection's placeholder has one cell per game in the list", async () => {
   const page = await read("src/app/[lang]/lists/[id]/page.tsx");
   assert.match(page, /<CollectionGridSkeleton count=\{items\.length\}/);
-  const skeleton = await read("src/features/lists/components/collection-grid-skeleton.tsx");
+  const skeleton = await read(
+    "src/features/lists/components/collection-grid-skeleton.tsx",
+  );
   // The grid the real cards use, so the columns and gaps cannot drift apart.
   assert.match(skeleton, /className="library-grid list-items-loading"/);
   const loading = await read("src/app/[lang]/lists/[id]/loading.tsx");
@@ -30,16 +32,22 @@ test("the search placeholder holds a page of results", async () => {
   // The count travels from the page size into the skeleton, which is now its
   // own component so the shape of a waiting result can follow the card it
   // becomes rather than being a rectangle declared inline.
-  const workspace = await read("src/features/catalog/components/entity-search-workspace.tsx");
+  const workspace = await read(
+    "src/features/catalog/components/entity-search-workspace.tsx",
+  );
   assert.match(
     workspace,
     /<EntityResultsSkeleton scope=\{scope\} count=\{perPage\}/,
   );
-  const skeleton = await read("src/features/catalog/components/entity-results-skeleton.tsx");
+  const skeleton = await read(
+    "src/features/catalog/components/entity-results-skeleton.tsx",
+  );
   assert.match(skeleton, /Array\.from\(\{ length: count \}/);
   // The same grid the results land in, so the columns cannot drift apart.
   assert.match(skeleton, /className="entity-search-grid"/);
-  const client = await read("src/features/catalog/components/entity-search-client.tsx");
+  const client = await read(
+    "src/features/catalog/components/entity-search-client.tsx",
+  );
   assert.match(client, /perPage=\{perPage\}/);
 });
 

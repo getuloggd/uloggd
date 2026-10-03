@@ -82,4 +82,3 @@
 .header-wallet-link:is(:hover, :focus-visible) {
   color: var(--brand-blurple-bright);
 }
-

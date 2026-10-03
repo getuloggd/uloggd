@@ -1,7 +1,10 @@
 import "server-only";
 import { S3Client } from "@aws-sdk/client-s3";
 import { createBlobStore, type BlobTransport } from "./blob-storage-core";
-import type { ProcessedUserImage, UserImageKind } from "@/server/media/user-image";
+import type {
+  ProcessedUserImage,
+  UserImageKind,
+} from "@/server/media/user-image";
 export { newMediaKey } from "./blob-storage-core";
 let client: S3Client | undefined;
 export function squareBlobConfigured() {

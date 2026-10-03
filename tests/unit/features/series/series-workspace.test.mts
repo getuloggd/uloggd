@@ -10,8 +10,14 @@ import {
   slotProgress,
   type Series,
 } from "@/features/series/series-policy";
-import { selectSeries, type SeriesIndexEntry } from "@/features/series/series-view";
-import { readSeriesPages, seriesIdBatches } from "@/features/series/series-catalog";
+import {
+  selectSeries,
+  type SeriesIndexEntry,
+} from "@/features/series/series-view";
+import {
+  readSeriesPages,
+  seriesIdBatches,
+} from "@/features/series/series-catalog";
 
 const index: SeriesIndexEntry[] = Array.from({ length: 8 }, (_, i) => ({
   id: i + 1,

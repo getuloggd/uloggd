@@ -17,8 +17,6 @@ import type { ProfileLevel } from "@/features/profile/profile-level";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { withEmoji } from "@/shared/text/emoji";
 
-
-
 /**
  * How the viewer already knows this person, in one short phrase.
  *

@@ -1,6 +1,9 @@
 import "server-only";
 import { SITE_URL } from "@/server/seo/seo";
-import { logIntegrationFailure, logIntegrationStatus } from "@/server/logging/server-log";
+import {
+  logIntegrationFailure,
+  logIntegrationStatus,
+} from "@/server/logging/server-log";
 
 /**
  * Steam's sign-in, which is OpenID 2.0 rather than OAuth 2.

@@ -1,7 +1,6 @@
 "use client";
 import type { SocialEntry } from "@/features/activity/types";
 
-
 import { ShallowLink } from "@/components/shared/shallow-link";
 import { LoadError } from "@/components/ui/load-error";
 import { useSearchParams } from "next/navigation";

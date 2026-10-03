@@ -9,8 +9,14 @@ import {
   saveThemePreference,
   THEME_CHANGE_EVENT,
 } from "./theme-manager";
-import { deriveCustomTheme, customThemeStyle } from "@/features/settings/custom-theme";
-import { isThemePreference, type ThemePreference } from "@/features/settings/theme";
+import {
+  deriveCustomTheme,
+  customThemeStyle,
+} from "@/features/settings/custom-theme";
+import {
+  isThemePreference,
+  type ThemePreference,
+} from "@/features/settings/theme";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 const themes: Array<{

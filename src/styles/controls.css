@@ -362,4 +362,3 @@ a[href*="/u/"]:has(strong, b) > small {
     transform: none;
   }
 }
-

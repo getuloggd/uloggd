@@ -23,7 +23,6 @@ const AUDIENCES = ["EVERYONE", "FOLLOWERS"] as const;
 /** A chosen cover is either the owner's alone or everybody's. */
 const COVER_SCOPES = ["OWN", "EVERYONE"] as const;
 
-
 /**
  * The settings that are a column apiece with a function apiece.
  *

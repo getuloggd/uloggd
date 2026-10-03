@@ -91,7 +91,7 @@ Primary typeface: Inter Variable through `next/font`, followed by the native App
 
 Preferences may replace the interface family on one device. Reading size has Standard, Large, and Extra Large steps; CSS typography uses rem units so the root preference scales the whole type hierarchy while fixed control geometry and responsive breakpoints remain stable. Font, reading size, and an explicit reduced-motion override live together in the Preferences tab, persist locally, synchronize across tabs, and are applied before hydration.
 
-Approximate scale (raised in July 2026 after desktop legibility feedback 
+Approximate scale (raised in July 2026 after desktop legibility feedback
 nothing in the product renders below 9px):
 
 - Micro metadata and eyebrows: 9–10px, 500–650, muted, optionally tracked.

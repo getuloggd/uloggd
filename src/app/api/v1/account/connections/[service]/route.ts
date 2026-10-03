@@ -16,9 +16,7 @@ export const DELETE = apiRoute({
   bucket: "write",
   handle: async ({ request, db }) => {
     const service = lastSegment(request, "service", /^(twitch|steam)$/);
-    await db((client) =>
-      client.query(`select public.disconnect_${service}()`),
-    );
+    await db((client) => client.query(`select public.disconnect_${service}()`));
     return { data: { service, connected: false } };
   },
 });

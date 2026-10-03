@@ -70,7 +70,10 @@ export const POST = apiRoute({
     });
 
     if (!saved)
-      throw new ApiFailure("conflict", "That endpoint belongs to another account.");
+      throw new ApiFailure(
+        "conflict",
+        "That endpoint belongs to another account.",
+      );
     return { data: saved };
   },
 });

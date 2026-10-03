@@ -80,9 +80,7 @@ export function PlayTimeline({
                           sizes="104px"
                         />
                       )}
-                      <span>
-                        {t.screenshot}
-                      </span>
+                      <span>{t.screenshot}</span>
                     </Link>
                   ) : (
                     <span className="play-timeline-gone">

@@ -1,8 +1,5 @@
 import type { SettingsProfile } from "@/features/settings/account-profile";
-export type AccountProfile = Omit<
-  SettingsProfile,
-  "birth_date"
->;
+export type AccountProfile = Omit<SettingsProfile, "birth_date">;
 export type AccountState = {
   data: {
     suspended: boolean;

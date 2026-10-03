@@ -87,9 +87,7 @@ export function VerifiedBadge({
         avatar_url: details.verifier_avatar_url,
       }
     : null;
-  const grantedOn = verifiedAt
-    ? localDate(verifiedAt, lang, "long")
-    : null;
+  const grantedOn = verifiedAt ? localDate(verifiedAt, lang, "long") : null;
 
   return (
     <Dialog.Root

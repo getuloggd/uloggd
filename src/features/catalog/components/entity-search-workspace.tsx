@@ -17,7 +17,10 @@ import { EntityResultsSkeleton } from "./entity-results-skeleton";
 import { EntitySearchControls } from "./entity-search-controls";
 import { EntitySearchForm } from "./entity-search-form";
 import { SearchEntityPagination } from "@/features/search/components/search-entity-pagination";
-import { SearchScopeTabs, type SearchScope } from "@/features/search/components/search-scope-tabs";
+import {
+  SearchScopeTabs,
+  type SearchScope,
+} from "@/features/search/components/search-scope-tabs";
 
 type FilterOption = { value: string; label: string };
 

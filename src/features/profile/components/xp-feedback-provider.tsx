@@ -31,10 +31,17 @@ import {
   type ProfileLevel,
   type XpActivity,
 } from "@/features/profile/profile-level";
-import { MINERAL_ART, mineralName, type MineralKind } from "@/features/wallet/minerals";
+import {
+  MINERAL_ART,
+  mineralName,
+  type MineralKind,
+} from "@/features/wallet/minerals";
 import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { XP_REFRESH_EVENT, type XpRefreshDetail } from "@/features/profile/xp-feedback";
+import {
+  XP_REFRESH_EVENT,
+  type XpRefreshDetail,
+} from "@/features/profile/xp-feedback";
 import { useInterfacePreferences } from "@/features/settings/use-interface-preferences";
 
 type Grant = { level: number; mineral: MineralKind };

@@ -42,7 +42,10 @@ async function imageRoutes(): Promise<string[]> {
 test("every card answers with a shared-cache header", async () => {
   // One place sets it, so the assertion is that nothing builds an
   // `ImageResponse` without going through it.
-  const card = await readFile(path.join(ROOT, "src/server/seo/og-card.tsx"), "utf8");
+  const card = await readFile(
+    path.join(ROOT, "src/server/seo/og-card.tsx"),
+    "utf8",
+  );
   assert.match(
     card,
     /s-maxage=\d+/,
@@ -54,7 +57,10 @@ test("every card answers with a shared-cache header", async () => {
     "the hour boundary now costs somebody a full render",
   );
 
-  const routes = [...(await imageRoutes()), "src/server/seo/og-tierlist-card.tsx"];
+  const routes = [
+    ...(await imageRoutes()),
+    "src/server/seo/og-tierlist-card.tsx",
+  ];
   const uncached: string[] = [];
   for (const route of routes) {
     const source = await readFile(path.join(ROOT, route), "utf8");

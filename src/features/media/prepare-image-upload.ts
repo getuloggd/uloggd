@@ -16,7 +16,8 @@ export async function prepareImageUpload(
     name = "upload.webp",
   }: { maxSide?: number; name?: string } = {},
 ) {
-  if (await isAnimatedImage(file)) throw new Error("animated_image_unsupported");
+  if (await isAnimatedImage(file))
+    throw new Error("animated_image_unsupported");
   const sourceUrl = URL.createObjectURL(file);
   try {
     const source = new Image();

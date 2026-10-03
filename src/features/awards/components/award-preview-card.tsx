@@ -1,5 +1,12 @@
 import Link from "next/link";
-import { Globe2, Heart, Lock, MessageCircle, Trophy, Users } from "lucide-react";
+import {
+  Globe2,
+  Heart,
+  Lock,
+  MessageCircle,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { getMediaUrl } from "@/features/media/media-url";
 import { avatarInitial } from "@/features/profile/avatar";
 import { withEmoji } from "@/shared/text/emoji";

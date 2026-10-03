@@ -34,11 +34,11 @@ Qualidades 82 → 78 → 75, effort 4, alphaQuality 100 e smartSubsample. Timing
 
 ## 8–10. Limites por uso
 
-| Uso | Dimensões máximas | Alvo estático | Limite estático | Limite animado |
-|---|---|---|---|---|
-| Avatar | 512 × 512 | 100 KiB | 500 KiB | 4 MiB |
-| Banner | 1600 × 600 | 320 KiB | 1 MiB | 6 MiB |
-| Captura/jornada | 1920 × 1080 | 650 KiB | 2 MiB | Recusado |
+| Uso             | Dimensões máximas | Alvo estático | Limite estático | Limite animado |
+| --------------- | ----------------- | ------------- | --------------- | -------------- |
+| Avatar          | 512 × 512         | 100 KiB       | 500 KiB         | 4 MiB          |
+| Banner          | 1600 × 600        | 320 KiB       | 1 MiB           | 6 MiB          |
+| Captura/jornada | 1920 × 1080       | 650 KiB       | 2 MiB           | Recusado       |
 
 Redimensionamento dentro da caixa, sem ampliar arquivos pequenos. Capturas e imagens de jornada continuam estáticas.
 
@@ -50,14 +50,14 @@ Entrada até 15 MiB, 40 milhões de pixels decodificados no total e 300 quadros.
 
 Resultados medidos neste Windows; fixtures sintéticas exceto logo e o GIF fornecido. Tempos são de conversão, **não incluem NSFW nem upload**.
 
-| Amostra | Entrada | Saída | Redução | Conversão |
-|---|---:|---:|---:|---:|
-| HUD PNG 1920 × 1080 | 143.575 B | AVIF 6.698 B | 95,3% | 212 ms |
-| HUD JPEG | 45.499 B | AVIF 7.371 B | 83,8% | 139 ms |
-| Arte | 44.405 B | AVIF 3.384 B | 92,4% | 56 ms |
-| Pixel art | 8.030 B | AVIF 884 B | 89,0% | 25 ms |
-| Logo/avatar | 37.872 B | AVIF 1.877 B | 95,0% | 48 ms |
-| GIF enviado, 50 quadros | 7.032.728 B | WebP 1.417.812 B | 79,8% | 3.393 ms |
+| Amostra                 |     Entrada |            Saída | Redução | Conversão |
+| ----------------------- | ----------: | ---------------: | ------: | --------: |
+| HUD PNG 1920 × 1080     |   143.575 B |     AVIF 6.698 B |   95,3% |    212 ms |
+| HUD JPEG                |    45.499 B |     AVIF 7.371 B |   83,8% |    139 ms |
+| Arte                    |    44.405 B |     AVIF 3.384 B |   92,4% |     56 ms |
+| Pixel art               |     8.030 B |       AVIF 884 B |   89,0% |     25 ms |
+| Logo/avatar             |    37.872 B |     AVIF 1.877 B |   95,0% |     48 ms |
+| GIF enviado, 50 quadros | 7.032.728 B | WebP 1.417.812 B |   79,8% |  3.393 ms |
 
 No HUD, effort AVIF 2/3/4 levou 92/102/226 ms, respectivamente. Effort 3 mantém uma troca adequada entre CPU e tamanho. Compressão varia com ruído, transparência e movimento; arquivos minúsculos podem crescer por overhead do codec.
 

@@ -1002,4 +1002,3 @@ article[id^="comment-"][data-highlight]:focus-visible {
   color: var(--screen-muted);
   font-size: 0.75rem;
 }
-

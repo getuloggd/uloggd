@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { api, settle } from "@/shared/api/api-client";
-import type { ComposerDraft, ComposerDraftKind } from "@/features/drafts/drafts";
+import type {
+  ComposerDraft,
+  ComposerDraftKind,
+} from "@/features/drafts/drafts";
 
 type DraftRef = { public_id: string };
 

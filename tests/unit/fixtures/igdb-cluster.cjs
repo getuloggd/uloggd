@@ -1,6 +1,11 @@
 const cluster = require("node:cluster");
-const { createIgdbGate, attachIgdbGate } = require("../../../src/integrations/igdb/igdb-gate");
-const { createIgdbClient } = require("../../../src/integrations/igdb/igdb-client");
+const {
+  createIgdbGate,
+  attachIgdbGate,
+} = require("../../../src/integrations/igdb/igdb-gate");
+const {
+  createIgdbClient,
+} = require("../../../src/integrations/igdb/igdb-client");
 
 if (cluster.isPrimary) {
   const gate = createIgdbGate();

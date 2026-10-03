@@ -5,7 +5,10 @@ import { Check, Gamepad2, Library, Repeat } from "lucide-react";
 import { DragScroll } from "@/components/shared/drag-scroll";
 import { SeriesIgnore } from "@/features/series/components/series-ignore";
 import { Tooltip } from "@/components/ui/tooltip";
-import { countSeriesStates, seriesStatus } from "@/features/series/series-shelf";
+import {
+  countSeriesStates,
+  seriesStatus,
+} from "@/features/series/series-shelf";
 import type { LibrarySeriesShelf } from "@/features/series/series-view";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 

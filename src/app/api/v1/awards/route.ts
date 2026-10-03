@@ -1,6 +1,9 @@
 import { apiRoute } from "@/server/api/route";
 import { jsonBody } from "@/server/api/body";
-import { awardBody, checkAwardGames } from "@/features/awards/server/api/awards";
+import {
+  awardBody,
+  checkAwardGames,
+} from "@/features/awards/server/api/awards";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 
 export const runtime = "nodejs";

@@ -61,18 +61,22 @@ test("both keys reach every caller that decides availability", async () => {
   }
   // And nowhere else asks, which is what makes the list above complete.
   const { execSync } = await import("node:child_process");
-  const callers = execSync(
-    'git grep -l --untracked "getSpawndGame(" -- src',
-    { cwd: ROOT, encoding: "utf8" },
-  )
+  const callers = execSync('git grep -l --untracked "getSpawndGame(" -- src', {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
     .trim()
     .split(/\r?\n/)
-    .filter((line) => line && !line.endsWith("src/integrations/spawnd/spawnd.ts"));
+    .filter(
+      (line) => line && !line.endsWith("src/integrations/spawnd/spawnd.ts"),
+    );
   assert.equal(callers.length, 3, `callers: ${callers.join(", ")}`);
 });
 
 test("the shipped catalogue still carries the ids this relies on", async () => {
-  const catalogue = JSON.parse(await read("src/integrations/spawnd/data/spawnd-games.json")) as {
+  const catalogue = JSON.parse(
+    await read("src/integrations/spawnd/data/spawnd-games.json"),
+  ) as {
     games: { igdb_id: number | null; steam_app_id: number | null }[];
   };
   assert.ok(catalogue.games.length > 0);

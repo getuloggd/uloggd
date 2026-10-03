@@ -21,7 +21,6 @@ import {
   X,
 } from "lucide-react";
 
-
 import { formatEntryTime } from "@/features/journal/journal-entry";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { JournalGallery } from "@/features/journal/components/journal-gallery";
@@ -32,12 +31,13 @@ import { ReviewMarkdownPreview } from "@/features/reviews/components/review-mark
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { StreamLevelBadge, StreamLevelProvider } from "@/features/profile/components/stream-levels";
+import {
+  StreamLevelBadge,
+  StreamLevelProvider,
+} from "@/features/profile/components/stream-levels";
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import { ScreenshotLightbox } from "@/features/screenshots/components/screenshot-lightbox";
 import { Reveal } from "@/components/ui/reveal";
-
-
 
 export function ActivityStream({
   entries,
