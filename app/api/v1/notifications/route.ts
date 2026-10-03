@@ -18,6 +18,7 @@ type Row = {
   actor_avatar_url: string | null;
   review_public_id: string | null;
   list_public_id: string | null;
+  award_public_id: string | null;
   screenshot_public_id: string | null;
   entry_public_id: string | null;
   wall_public_id: string | null;
@@ -70,7 +71,9 @@ function pathOf(row: Row) {
             ? "lists"
             : row.post_parent_kind === "diary"
               ? "entry"
-              : null;
+              : row.post_parent_kind === "award"
+                ? "awards"
+                : null;
       return route && row.post_parent_public_id
         ? anchor(
             `${route}/${row.post_parent_public_id}`,
@@ -82,6 +85,8 @@ function pathOf(row: Row) {
       return row.review_public_id ? `review/${row.review_public_id}` : null;
     case "list_like":
       return row.list_public_id ? `lists/${row.list_public_id}` : null;
+    case "award_like":
+      return row.award_public_id ? `awards/${row.award_public_id}` : null;
     case "screenshot_like":
       return row.screenshot_public_id
         ? `shot/${row.screenshot_public_id}`
@@ -106,6 +111,7 @@ const QUERY = `
          actor.avatar_url as actor_avatar_url,
          liked_review.public_id as review_public_id,
          liked_list.public_id as list_public_id,
+         liked_award.public_id as award_public_id,
          liked_shot.public_id as screenshot_public_id,
          liked_entry.public_id as entry_public_id,
          wall.public_id as wall_public_id,
@@ -115,7 +121,8 @@ const QUERY = `
          (post_comment.parent_id is not null) as post_comment_is_reply,
          post_comment.content_type as post_parent_kind,
          coalesce(parent_review.public_id, parent_list.public_id,
-                  parent_entry.public_id, parent_shot.public_id)
+                  parent_entry.public_id, parent_shot.public_id,
+                  parent_award.public_id)
            as post_parent_public_id
     from public.notifications notification
     left join public.profiles actor on actor.id = notification.actor_id
@@ -126,6 +133,9 @@ const QUERY = `
     left join public.game_lists liked_list
       on liked_list.id = notification.target_id
      and notification.kind = 'list_like'
+    left join public.game_awards liked_award
+      on liked_award.id = notification.target_id
+     and notification.kind = 'award_like'
     left join public.screenshots liked_shot
       on liked_shot.id = notification.target_id
      and notification.kind = 'screenshot_like'
@@ -149,6 +159,9 @@ const QUERY = `
     left join public.screenshots parent_shot
       on parent_shot.id = post_comment.content_id
      and post_comment.content_type = 'screenshot'
+    left join public.game_awards parent_award
+      on parent_award.id = post_comment.content_id
+     and post_comment.content_type = 'award'
    where notification.recipient_id = $1
    order by notification.created_at desc
    limit $2`;

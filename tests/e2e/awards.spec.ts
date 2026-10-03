@@ -22,9 +22,19 @@ test.describe("custom game awards", () => {
     if (owner) await destroyAccount(owner);
   });
 
-  test("loading grid stays visible until the response and an API error has an immediate retry", async ({
+  test("a shelf that fails to refilter says so and offers to try again", async ({
     page,
   }) => {
+    await page.goto("/pt-BR/awards");
+    // Streamed under the layout's loading state, so the redirect lands once
+    // the page hydrates rather than as a 307.
+    await expect(page).toHaveURL(
+      new RegExp(`/pt-BR/awards/${owner.username}$`),
+      {
+        timeout: 20_000,
+      },
+    );
+    await expect(page.locator(".workspace-hero h1")).toHaveText("Premiações");
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -39,18 +49,15 @@ test.describe("custom game awards", () => {
         }),
       });
     });
-    await page.goto("/pt-BR/awards");
-    await expect(page.locator("[data-awards-skeleton]")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("combobox", { name: "Ordenar" }).click();
+    await page.getByRole("option", { name: "Mais curtidas" }).click();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,
       ),
     ).toBe(true);
-    await page.screenshot({
-      path: `test-results/awards-loading-${test.info().project.name}.png`,
-    });
     release();
-    await expect(page.locator("[data-awards-skeleton]")).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Tentar de novo", exact: true }),
     ).toBeVisible();
@@ -66,9 +73,15 @@ test.describe("custom game awards", () => {
       { game: 2, status: "PLAYING" },
     ]);
     await page.goto("/pt-BR/awards");
-    await expect(
-      page.getByRole("button", { name: "Minhas premiações", exact: true }),
-    ).toHaveAttribute("aria-current", "page");
+    // Streamed under the layout's loading state, so the redirect lands once
+    // the page hydrates rather than as a 307.
+    await expect(page).toHaveURL(
+      new RegExp(`/pt-BR/awards/${owner.username}$`),
+      {
+        timeout: 20_000,
+      },
+    );
+    await page.waitForLoadState("networkidle");
     await page
       .getByRole("button", { name: "Nova premiação", exact: true })
       .click();
@@ -150,11 +163,10 @@ test.describe("custom game awards", () => {
           .locator(".awards-game-name")
           .evaluate((el) => getComputedStyle(el).textDecorationLine),
       ).toBe("none");
-      expect(
-        await shared
-          .locator(".awards-back")
-          .evaluate((el) => getComputedStyle(el).textDecorationLine),
-      ).toBe("none");
+      await expect(shared.locator(".list-detail-author a")).toHaveAttribute(
+        "href",
+        `/pt-BR/u/${owner.username}`,
+      );
       await expect(
         shared.getByRole("button", { name: "Editar", exact: true }),
       ).toHaveCount(0);
@@ -174,6 +186,87 @@ test.describe("custom game awards", () => {
       `/api/v1/awards/${pathname.split("/").at(-1)}`,
     );
     expect(read.ok()).toBe(true);
+  });
+
+  test("a published edition can be liked and commented on, and its owner hears about it", async ({
+    context,
+    browser,
+  }) => {
+    const made = await context.request.post("/api/v1/awards", {
+      data: {
+        name: "Liked awards",
+        year: 2026,
+        mode: "PERSONAL",
+        rules: "",
+        source: "CATALOG",
+        visibility: "PUBLIC",
+        status: "PUBLISHED",
+        categories: [
+          {
+            id: randomUUID(),
+            name: "Best game",
+            description: "",
+            max_nominees: 2,
+            nominees: [900001],
+            winner: 900001,
+          },
+        ],
+      },
+    });
+    expect(made.ok(), await made.text()).toBe(true);
+    const award = (await made.json()).data;
+    const reader = await createAccount("awardfan");
+    const theirs = await browser.newContext({
+      baseURL: "http://localhost:3100",
+    });
+    try {
+      await signIn(theirs, reader);
+      const page = await theirs.newPage();
+      await page.goto(`/pt-BR/awards/${award.public_id}`);
+      const like = page.locator(".list-detail-social .content-like");
+      await expect(like).toContainText("0");
+      // The count moves before the request lands; wait for the request,
+      // since what is checked below is the database's answer.
+      await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.url().includes("/api/v1/likes") && response.ok(),
+        ),
+        like.click(),
+      ]);
+      await expect(like).toContainText("1");
+      const composer = page.getByPlaceholder("Adicione algo à conversa…");
+      await composer.fill("Que lista boa de vencedores");
+      await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.url().includes("/api/v1/comments") &&
+            response.request().method() === "POST" &&
+            response.ok(),
+        ),
+        page.getByRole("button", { name: "Comentar", exact: true }).click(),
+      ]);
+      await expect(page.locator(".content-comments")).toContainText(
+        "Que lista boa de vencedores",
+      );
+      // The like and the comment both reached the owner's inbox, pointing
+      // at the edition.
+      const inbox = await context.request.get("/api/v1/notifications");
+      expect(inbox.ok()).toBe(true);
+      const kinds = (await inbox.json()).data as {
+        kind: string;
+        path: string | null;
+      }[];
+      const liked = kinds.find((one) => one.kind === "award_like");
+      expect(liked?.path).toBe(`awards/${award.public_id}`);
+      const commented = kinds.find((one) => one.kind === "post_comment");
+      expect(commented?.path).toMatch(
+        new RegExp(`^awards/${award.public_id}#comment-`),
+      );
+    } finally {
+      await theirs.close();
+      await destroyAccount(reader);
+    }
   });
 
   test("source lists restrict choices live; drafts and private pools stay private", async ({

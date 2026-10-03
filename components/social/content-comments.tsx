@@ -66,7 +66,7 @@ export function ContentComments({
   commentsScope = "EVERYONE",
   lang,
 }: {
-  contentType: "list" | "review" | "screenshot" | "diary";
+  contentType: "list" | "review" | "screenshot" | "diary" | "award";
   contentId: string;
   ownerId: string;
   viewerId: string | null;
@@ -607,12 +607,19 @@ export function ContentComments({
                       "Talk about this screenshot. Replies stay in the same conversation.",
                       "Habla sobre esta captura. Las respuestas quedan en la misma conversación.",
                     )
-                  : tri(
-                      lang,
-                      "Converse sobre esta sessão. Respostas ficam na mesma conversa.",
-                      "Talk about this session. Replies stay in the same conversation.",
-                      "Habla sobre esta sesión. Las respuestas quedan en la misma conversación.",
-                    )}
+                  : contentType === "award"
+                    ? tri(
+                        lang,
+                        "Converse sobre esta premiação. Respostas ficam na mesma conversa.",
+                        "Talk about these awards. Replies stay in the same conversation.",
+                        "Habla sobre estos premios. Las respuestas quedan en la misma conversación.",
+                      )
+                    : tri(
+                        lang,
+                        "Converse sobre esta sessão. Respostas ficam na mesma conversa.",
+                        "Talk about this session. Replies stay in the same conversation.",
+                        "Habla sobre esta sesión. Las respuestas quedan en la misma conversación.",
+                      )}
           </p>
         </div>
         <span>{total}</span>

@@ -4,19 +4,47 @@ import { hasLocale } from "../../dictionaries";
 import { serverApi, settleServer } from "@/lib/api-server";
 import { ApiError } from "@/lib/api-client";
 import { contentKey } from "@/lib/public-id";
+import { getAuthUser } from "@/lib/supabase/auth";
 import { socialMetadata, privatePageMetadata } from "@/lib/seo";
 import { tri } from "@/lib/ui-text";
-import type { AwardAnswer } from "@/lib/awards";
+import { awardsLabel, type AwardAnswer } from "@/lib/awards";
 import { AwardDetail } from "@/components/awards/award-detail";
+import { AwardsShelf } from "@/components/awards/awards-shelf";
 import { ReloadError } from "@/components/ui/reload-error";
+import { getPublicProfile } from "@/lib/profiles";
 
 type Props = { params: Promise<{ lang: string; id: string }> };
 const read = cache((id: string) =>
   settleServer(serverApi.get<AwardAnswer>(`/awards/${id}`)),
 );
+
+/**
+ * One segment, two kinds of page, the way `/lists/:id` works: a public id is
+ * an edition, anything else is somebody's shelf. A username that happens to
+ * look like a public id falls through to the shelf when no edition answers.
+ */
 export async function generateMetadata({ params }: Props) {
   const { lang, id } = await params;
-  if (!hasLocale(lang) || !contentKey(id)) return privatePageMetadata;
+  if (!hasLocale(lang)) return privatePageMetadata;
+  if (!contentKey(id)) {
+    const profile = (await getPublicProfile(id))?.data;
+    if (!profile?.username) return privatePageMetadata;
+    const title = `${awardsLabel(lang)} · @${profile.username}`;
+    return {
+      title,
+      ...socialMetadata({
+        lang,
+        path: `/awards/${profile.username}`,
+        title,
+        description: tri(
+          lang,
+          `As premiações de @${profile.username} no uloggd.`,
+          `Awards by @${profile.username} on uloggd.`,
+          `Los premios de @${profile.username} en uloggd.`,
+        ),
+      }),
+    };
+  }
   const { data } = await read(id);
   if (
     !data ||
@@ -44,18 +72,20 @@ export async function generateMetadata({ params }: Props) {
     }),
   };
 }
+
 export default async function AwardPage({ params }: Props) {
   const { lang, id } = await params;
-  if (!hasLocale(lang) || !contentKey(id)) notFound();
-  const { data, error } = await read(id);
+  if (!hasLocale(lang)) notFound();
+  if (!contentKey(id)) return <AwardsShelf lang={lang} username={id} />;
+  const [{ data, error }, user] = await Promise.all([read(id), getAuthUser()]);
   if (
     error instanceof ApiError &&
     (error.status === 404 || error.status === 403)
   )
-    notFound();
+    return <AwardsShelf lang={lang} username={id} />;
   if (!data)
     return (
-      <main className="awards-page">
+      <main className="social-page awards-page">
         <ReloadError lang={lang} />
       </main>
     );
@@ -63,6 +93,7 @@ export default async function AwardPage({ params }: Props) {
     <AwardDetail
       key={`${data.data.id}:${data.data.version}`}
       initial={data}
+      viewerId={user?.id ?? null}
       lang={lang}
     />
   );

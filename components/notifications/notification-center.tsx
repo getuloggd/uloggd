@@ -592,12 +592,15 @@ export function NotificationCenter({
                                                     ? labels.postCommentLike
                                                     : item.kind === "list_like"
                                                       ? labels.listLike
-                                                      : tri(
-                                                          lang,
-                                                          "enviou uma atualização",
-                                                          "sent an update",
-                                                          "envió una actualización",
-                                                        )}
+                                                      : item.kind ===
+                                                          "award_like"
+                                                        ? labels.awardLike
+                                                        : tri(
+                                                            lang,
+                                                            "enviou uma atualização",
+                                                            "sent an update",
+                                                            "envió una actualización",
+                                                          )}
                               {item.target_title && (
                                 <>
                                   {" "}

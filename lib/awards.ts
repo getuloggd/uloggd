@@ -1,5 +1,6 @@
 import { tri, type UiLang } from "@/lib/ui-text";
 import { isVisibility, type Visibility } from "@/lib/visibility";
+import type { CommentScope } from "@/lib/comment-scope";
 
 export const AWARD_LIMITS = {
   categories: 30,
@@ -44,10 +45,18 @@ export type AwardAnswer = {
   data: AwardRecord;
   owned: boolean;
   author: {
+    id: string;
     username: string;
     display_name: string | null;
     avatar_url: string | null;
     verified: boolean;
+    content_comment_scope: CommentScope;
+  };
+  social: {
+    like_count: number;
+    liked_by_viewer: boolean;
+    comment_count: number;
+    viewer_follows: boolean;
   };
   games: AwardGame[];
   invalid_ids: number[];
@@ -63,9 +72,20 @@ export type AwardPreview = Pick<
   | "visibility"
   | "updated_at"
 > & {
+  id: string;
+  rules: string;
   category_count: number;
   winner_count: number;
-  author: AwardAnswer["author"];
+  author: Omit<AwardAnswer["author"], "content_comment_scope">;
+  like_count: number;
+  liked_by_viewer: boolean;
+  comment_count: number;
+  /** A few categories, winner first, for the card to draw as a board. */
+  rows: {
+    name: string;
+    winner: number | null;
+    covers: { id: number; url: string }[];
+  }[];
 };
 
 export class AwardValidationError extends Error {}

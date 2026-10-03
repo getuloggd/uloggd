@@ -5,44 +5,6 @@
   min-width: 0;
   color: var(--screen-white);
 }
-.awards-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  min-height: 148px;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.awards-hero h1 {
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
-  font-weight: 700;
-  line-height: 1.2;
-  margin: 10px 0;
-  overflow-wrap: anywhere;
-}
-.awards-hero p {
-  max-width: 620px;
-  color: var(--screen-muted);
-  font-size: 0.875rem;
-  line-height: 1.6;
-}
-.awards-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--brand-blurple-bright);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.awards-body {
-  padding-top: 20px;
-}
-.awards-tabs {
-  margin-top: 0;
-  margin-bottom: 24px;
-  min-height: 44px;
-}
 .awards-select-trigger {
   font-size: 0.875rem;
 }
@@ -124,114 +86,6 @@
   width: 34px;
   min-height: 34px;
   padding: 7px;
-}
-.awards-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-.awards-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 218px;
-  padding: 22px;
-  border: 1px solid var(--surface-border);
-  border-radius: 12px;
-  background: var(--console-panel);
-}
-.awards-preview-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--brand-blurple-bright);
-  font-size: 0.875rem;
-}
-.awards-badge {
-  display: inline-flex;
-  padding: 3px 8px;
-  border-radius: 5px;
-  background: var(--console-inset);
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.4;
-}
-.awards-preview-meta .awards-badge {
-  margin-left: auto;
-}
-.awards-preview h2 {
-  font-size: 1.15rem;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-  line-height: 1.35;
-}
-.awards-preview h2 a {
-  text-decoration: none !important;
-}
-.awards-preview h2 a:hover {
-  color: var(--brand-blurple-bright);
-}
-.awards-preview > p,
-.awards-preview-counts {
-  color: var(--screen-muted);
-  font-size: 0.8125rem;
-}
-.awards-preview-counts {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-top: auto;
-}
-.awards-author {
-  font-size: 0.8125rem;
-  color: var(--screen-muted);
-}
-.awards-author:is(:hover, :focus-visible) {
-  color: var(--brand-blurple-bright);
-  text-decoration: underline;
-}
-.awards-header-meta,
-.awards-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.awards-back {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--screen-muted);
-  font-size: 0.8125rem;
-  text-decoration: none !important;
-  margin-bottom: 18px;
-}
-.awards-back:hover {
-  color: var(--brand-blurple-bright);
-}
-.awards-rules {
-  padding: 22px 0;
-}
-.awards-rules h2 {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-.awards-rule-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 0.875rem;
-  line-height: 1.65;
-}
-.awards-help {
-  color: var(--screen-muted);
-  font-size: 0.8125rem;
-  line-height: 1.6;
-  margin-top: 8px;
-}
-.awards-help a:hover {
-  color: var(--brand-blurple-bright);
-  text-decoration: underline;
 }
 .awards-editor-bar,
 .awards-save-bar {
@@ -400,33 +254,6 @@
 .awards-error {
   color: var(--status-danger, #ed4245);
 }
-.awards-empty {
-  padding: 64px 16px;
-  text-align: center;
-  color: var(--screen-muted);
-}
-.awards-empty > svg {
-  margin: 0 auto 16px;
-  color: var(--brand-blurple-bright);
-}
-.awards-empty h2 {
-  font-size: 1.1rem;
-  color: var(--screen-white);
-  margin-bottom: 8px;
-}
-.awards-empty p {
-  font-size: 0.875rem;
-  line-height: 1.6;
-}
-.awards-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-top: 28px;
-  font-size: 0.8125rem;
-  color: var(--screen-muted);
-}
 .awards-create-dialog {
   width: min(600px, calc(100vw - 28px));
 }
@@ -538,7 +365,6 @@
 .awards-search:focus-within {
   border-color: var(--brand-blurple);
 }
-.awards-picker-dialog > .awards-help,
 .awards-picker-dialog > .load-error {
   margin: 0 20px 16px;
 }
@@ -609,39 +435,6 @@
   border-color: var(--brand-blurple);
   color: var(--brand-blurple-bright);
 }
-.awards-hero-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 12px;
-}
-.awards-hero-loading > .skeleton-block:nth-child(1) {
-  width: 180px;
-  height: 16px;
-}
-.awards-hero-loading > .skeleton-block:nth-child(2) {
-  width: 280px;
-  height: 35px;
-  max-width: 100%;
-}
-.awards-hero-loading > .skeleton-block:nth-child(3) {
-  width: 450px;
-  height: 18px;
-  max-width: 100%;
-}
-.awards-preview-loading > .skeleton-block {
-  height: 18px;
-  width: 70%;
-}
-.awards-preview-loading > .skeleton-block:first-child {
-  height: 24px;
-  width: 45%;
-}
-.awards-preview-loading > .skeleton-block:nth-child(2) {
-  height: 28px;
-  width: 90%;
-}
 .awards-category-loading > .skeleton-block {
   width: 40%;
   height: 24px;
@@ -654,22 +447,9 @@
 .awards-category-loading > .awards-nominees {
   margin-top: 18px;
 }
-@media (max-width: 1000px) {
-  .awards-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @media (max-width: 600px) {
   .awards-page {
     padding: 20px 16px 36px;
-  }
-  .awards-hero {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .awards-grid {
-    grid-template-columns: 1fr;
   }
   .awards-category {
     padding: 16px;
@@ -701,17 +481,6 @@
   .awards-save-bar > .awards-button {
     flex: 1;
   }
-  .awards-tabs {
-    overflow-x: auto;
-  }
-  .awards-hero-loading {
-    min-height: 180px;
-  }
-}
-
-.awards-tabs > button {
-  min-height: 44px;
-  font-size: 0.875rem;
 }
 .awards-button:disabled {
   cursor: not-allowed;
@@ -733,81 +502,222 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--danger-text) 7%, var(--console-panel));
 }
-.awards-tabs-loading {
-  display: flex;
-  gap: 20px;
-  min-height: 44px;
-  align-items: center;
-}
-.awards-tabs-loading .skeleton-block {
-  height: 16px;
-  width: 150px;
-}
-.awards-hero-loading-text {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  flex: 1;
-}
-.awards-hero-loading-text .skeleton-block:nth-child(1) {
-  width: 180px;
-  height: 16px;
-}
-.awards-hero-loading-text .skeleton-block:nth-child(2) {
-  width: 280px;
-  height: 35px;
-  max-width: 100%;
-}
-.awards-hero-loading-text .skeleton-block:nth-child(3) {
-  width: 450px;
-  height: 18px;
-  max-width: 100%;
-}
-.awards-hero-loading {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-.awards-hero-loading > .awards-loading-action {
-  width: 145px;
-  height: 38px;
-}
-.awards-preview-loading > .skeleton-block:nth-child(3) {
-  width: 40%;
-  height: 17px;
-}
-.awards-preview-loading > .skeleton-block:last-child {
-  margin-top: auto;
-  width: 70%;
-  height: 17px;
-}
-.awards-back-loading {
-  width: 120px;
-  height: 20px;
-}
-.awards-rules-loading {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.awards-rules-loading > .skeleton-block:first-child {
-  width: 180px;
-  height: 20px;
-}
-.awards-rules-loading > .skeleton-block:nth-child(2) {
-  width: min(620px, 100%);
-  height: 22px;
-}
-.awards-rules-loading > .skeleton-block:last-child {
-  width: min(340px, 90%);
-  height: 22px;
-}
 @media (max-width: 600px) {
-  .awards-hero-loading {
-    flex-direction: column;
-    align-items: flex-start;
-  }
   .awards-select-menu {
     max-width: calc(100vw - 24px);
+  }
+}
+
+/* ── The shelf ────────────────────────────────────────────────────────────
+   The page is the lists page now (hero, toolbar, grid), so almost nothing
+   here is of its own. What is: the two actions under the hero's title. */
+.awards-shelf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.awards-community-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-white);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.awards-community-link:is(:hover, :focus-visible) {
+  border-color: var(--brand-blurple);
+  color: var(--brand-blurple-bright);
+}
+.awards-community-header .awards-community-link {
+  margin-top: 16px;
+}
+
+/* ── The card: a list card in tierlist mode, plus who won. ─────────────── */
+.award-preview .list-preview-tier-covers > span[data-winner] {
+  box-shadow: 0 0 0 2px var(--brand-blurple);
+}
+.award-preview[data-draft] .list-preview-tiers {
+  opacity: 0.72;
+}
+.award-preview-draft {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  font-weight: 600;
+}
+
+/* ── An edition's page: the list page's header. ───────────────────────── */
+.awards-detail-header .list-detail-author img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.awards-detail-header > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.awards-draft-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px dashed var(--control-border);
+  border-radius: 999px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 650;
+}
+.list-detail-meta .awards-source-line,
+.list-detail-meta small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.awards-detail .awards-categories {
+  margin-top: 8px;
+}
+.awards-detail .content-comments,
+.awards-detail > section:last-of-type {
+  margin-top: 28px;
+}
+
+/* The nominees, at the size covers are everywhere else: a row of game cards,
+   not a wall of posters. Four columns of 210 px on a desktop and two of half
+   the screen on a phone made one category taller than a whole list. */
+.awards-detail .awards-nominees {
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 14px;
+}
+.awards-detail .awards-nominee {
+  max-width: 160px;
+}
+
+/* ── The editor on a phone ─────────────────────────────────────────────── */
+@media (max-width: 620px) {
+  /* The bottom sheet is the full width of the screen. The dialog's own
+     width rule is for the centred version and was leaving a 28 px strip of
+     page down the right of the sheet. */
+  .awards-create-dialog,
+  .awards-picker-dialog {
+    width: 100%;
+  }
+
+  .awards-detail .awards-nominees {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .awards-detail .awards-nominee {
+    max-width: none;
+  }
+  .awards-winner {
+    padding: 5px 2px;
+    font-size: 0.625rem;
+    gap: 4px;
+  }
+  .awards-game-name {
+    font-size: 0.75rem;
+  }
+
+  /* Number and name on one line, the description under them at full width,
+     the reorder and delete buttons on their own line: side by side, the
+     name field was squeezed to a third of the card. */
+  .awards-category-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 8px 10px;
+  }
+  .awards-category-header > div:first-of-type {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .awards-category-controls {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+
+  /* Under a cover a third of the screen wide there is room for two small
+     buttons, not a labelled one and an icon. The trophy alone says it; the
+     label stays for screen readers. */
+  .awards-nominee-actions {
+    gap: 4px;
+  }
+  .awards-nominee-actions .awards-button {
+    font-size: 0;
+    padding: 6px;
+    gap: 0;
+  }
+  .awards-nominee-actions .awards-button svg {
+    width: 15px;
+    height: 15px;
+  }
+  .awards-nominee-actions .awards-icon-button {
+    width: 30px;
+    min-height: 30px;
+  }
+
+  /* Saving is what the page is for while editing, so it stays in reach at
+     the bottom of the screen instead of at the end of thirty categories. */
+  .awards-save-bar {
+    position: sticky;
+    z-index: 5;
+    bottom: 0;
+    margin: 24px -16px 0;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: var(--console-panel);
+    box-shadow: 0 -10px 24px var(--shadow-soft, rgb(0 0 0 / 12%));
+  }
+  .awards-save-bar > span {
+    flex-basis: 100%;
+    order: -1;
+  }
+  .awards-save-bar > .awards-button {
+    flex: 1;
+  }
+  .awards-save-bar > .awards-button[data-danger] {
+    flex: none;
+    font-size: 0;
+    gap: 0;
+    width: 40px;
+  }
+  .awards-editor-bar {
+    flex-wrap: wrap;
+  }
+}
+
+/* The owner's edit switch, in the like and share row and their size. */
+.awards-edit-toggle {
+  cursor: pointer;
+}
+.awards-edit-toggle:not(:disabled):is(:hover, :focus-visible),
+.awards-edit-toggle[data-active] {
+  border-color: var(--brand-blurple);
+  color: var(--brand-blurple-bright);
+}
+.awards-edit-toggle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 767px) {
+  /* While an edition is being edited its save bar holds the bottom of the
+     screen, and the floating "create" button sat on top of "Publish". Making
+     something else is not what anybody halfway through this is about to do. */
+  body:has(.awards-save-bar) .quick-create-mobile {
+    display: none;
   }
 }

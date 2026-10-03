@@ -54,24 +54,46 @@ export async function readAward(
       live_categories: AwardCategory[];
       author: Record<string, unknown>;
       source_list: { public_id: string; name: string } | null;
+      like_count: number;
+      liked_by_viewer: boolean;
+      comment_count: number;
+      viewer_follows: boolean;
     }
   >(
+    // The like and comment counts ride the same read, the way a list page's
+    // do: three more round trips for three numbers is the shape that made
+    // pages slow before.
     `select a.*,public.live_award_categories(a.id) as live_categories,
-     json_build_object('username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,'verified',p.verified) as author,
-     case when l.id is not null then json_build_object('public_id',l.public_id,'name',l.name) else null end as source_list
+     json_build_object('id',p.id,'username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,'verified',p.verified,
+       'content_comment_scope',p.content_comment_scope) as author,
+     case when l.id is not null then json_build_object('public_id',l.public_id,'name',l.name) else null end as source_list,
+     (select count(*)::integer from public.content_likes k where k.content_type='award' and k.content_id=a.id) as like_count,
+     exists(select 1 from public.content_likes k where k.content_type='award' and k.content_id=a.id and k.profile_id=$2::uuid) as liked_by_viewer,
+     (select count(*)::integer from public.content_comments c where c.content_type='award' and c.content_id=a.id and c.deleted_at is null) as comment_count,
+     exists(select 1 from public.follows f where f.follower_id=$2::uuid and f.following_id=a.profile_id) as viewer_follows
      from public.game_awards a join public.profiles p on p.id=a.profile_id
      left join public.game_lists l on l.id=a.source_list_id
      where a.${key[0]}=$1 limit 1`,
-    [key[1]],
+    [key[1], viewer],
   );
   const row = rows[0];
   if (!row) throw new ApiFailure("not_found", "No visible award with that id.");
-  const { live_categories, author, source_list, ...record } = row;
+  const {
+    live_categories,
+    author,
+    source_list,
+    like_count,
+    liked_by_viewer,
+    comment_count,
+    viewer_follows,
+    ...record
+  } = row;
   const valid = new Set(awardGameIds(live_categories));
   return {
     data: { ...record, categories: live_categories },
     author,
     source_list,
+    social: { like_count, liked_by_viewer, comment_count, viewer_follows },
     owned: row.profile_id === viewer,
     invalid_ids:
       row.profile_id === viewer

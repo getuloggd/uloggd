@@ -4,18 +4,26 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft,
   ArrowUp,
   ArrowDown,
-  Copy,
+  Eye,
+  FilePen,
+  Layers3,
   Pencil,
   Plus,
   Save,
+  Settings2,
   Trash2,
   Trophy,
   X,
   LoaderCircle,
 } from "lucide-react";
+import { getMediaUrl } from "@/lib/media-url";
+import { avatarInitial } from "@/lib/avatar";
+import { LikeButton } from "@/components/social/like-button";
+import { ContentComments } from "@/components/social/content-comments";
+import { ShareButton } from "@/components/share-button";
+import { VerifiedMark } from "@/components/verified-badge";
 import * as Dialog from "@/components/ui/dialog";
 import { Tooltip } from "@/components/ui/tooltip";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
@@ -37,9 +45,11 @@ import { AwardNomineePicker } from "./award-nominee-picker";
 
 export function AwardDetail({
   initial,
+  viewerId,
   lang,
 }: {
   initial: AwardAnswer;
+  viewerId: string | null;
   lang: UiLang;
 }) {
   const t = uiText(lang);
@@ -153,7 +163,7 @@ export function AwardDetail({
     setError(null);
     try {
       await api.delete(`/awards/${saved.public_id}`);
-      router.replace(`/${lang}/awards`);
+      router.replace(`/${lang}/awards/${initial.author.username}`);
     } catch {
       setError(
         tri(
@@ -175,134 +185,122 @@ export function AwardDetail({
     settingsDoc.source_list_id !== doc.source_list_id ||
     (settingsDoc.source === "PLAYED_YEAR" && settingsDoc.year !== doc.year);
   return (
-    <main className="awards-page awards-detail">
+    <main className="social-page awards-page awards-detail">
       <UnsavedChangesGuard dirty={dirty && !pending} lang={lang} />
-      <Link className="awards-back" href={`/${lang}/awards`}>
-        <ArrowLeft size={16} />
-        {tri(lang, "Premiações", "Awards", "Premios")}
-      </Link>
-      <header className="awards-hero">
-        <div>
-          <span className="awards-eyebrow">
-            <Trophy size={16} />
-            {doc.year} · {awardModeLabel(doc.mode, lang)}
-          </span>
-          <h1>{doc.name}</h1>
-          <div className="awards-header-meta">
-            <Link
-              className="awards-author"
-              href={`/${lang}/u/${initial.author.username}`}
-            >
-              @{initial.author.username}
-            </Link>
-            <span className="awards-badge">
-              {saved.status === "DRAFT"
-                ? tri(lang, "Rascunho", "Draft", "Borrador")
-                : tri(lang, "Publicado", "Published", "Publicado")}
+      <header className="list-detail-header awards-detail-header">
+        <span>
+          <Trophy size={14} />
+          {doc.year} · {awardModeLabel(doc.mode, lang)}
+        </span>
+        <h1>{doc.name}</h1>
+        <span className="list-detail-author">
+          <Link href={`/${lang}/u/${initial.author.username}`}>
+            <span>
+              {initial.author.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={getMediaUrl(initial.author.avatar_url)} alt="" />
+              ) : (
+                avatarInitial(initial.author)
+              )}
             </span>
-          </div>
+            <small>
+              {t.by}{" "}
+              {initial.author.display_name || `@${initial.author.username}`}
+            </small>
+          </Link>
+          {initial.author.verified && <VerifiedMark size={13} />}
+        </span>
+        {doc.rules && <p>{doc.rules}</p>}
+        <div className="list-detail-meta">
+          {saved.status === "DRAFT" ? (
+            <span className="awards-draft-chip">
+              <FilePen size={13} aria-hidden />
+              {tri(lang, "Rascunho", "Draft", "Borrador")}
+            </span>
+          ) : null}
+          <small>
+            <Layers3 size={13} aria-hidden />
+            {doc.categories.length}{" "}
+            {doc.categories.length === 1
+              ? tri(lang, "categoria", "category", "categoría")
+              : tri(lang, "categorias", "categories", "categorías")}
+          </small>
+          <small className="awards-source-line">
+            {doc.source === "LIST" ? (
+              <>
+                {tri(lang, "Jogos da lista ", "Games from ", "Juegos de la lista ")}
+                {initial.source_list &&
+                doc.source_list_id === initial.data.source_list_id ? (
+                  <Link
+                    className="text-link"
+                    href={`/${lang}/lists/${initial.source_list.public_id}`}
+                  >
+                    {sourceName}
+                  </Link>
+                ) : (
+                  sourceName ||
+                  tri(lang, "Lista base", "Source list", "Lista base")
+                )}
+              </>
+            ) : doc.source === "PLAYED_YEAR" ? (
+              tri(
+                lang,
+                `Jogos registrados em ${doc.year}`,
+                `Games logged in ${doc.year}`,
+                `Juegos registrados en ${doc.year}`,
+              )
+            ) : (
+              tri(
+                lang,
+                "Todo o catálogo é elegível",
+                "The whole catalogue is eligible",
+                "Todo el catálogo es elegible",
+              )
+            )}
+          </small>
         </div>
-        <div className="awards-actions">
-          <button
-            type="button"
-            className="awards-button"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(
-                  `${location.origin}/${lang}/awards/${saved.public_id}`,
-                );
-                setMessage(
-                  tri(lang, "Link copiado.", "Link copied.", "Enlace copiado."),
-                );
-              } catch {
-                setError(
-                  tri(
-                    lang,
-                    "Não foi possível copiar o link.",
-                    "Could not copy the link.",
-                    "No se pudo copiar el enlace.",
-                  ),
-                );
-              }
-            }}
-          >
-            <Copy size={15} />
-            {t.copyLink}
-          </button>
-          {initial.owned && !edit && (
+        <div className="list-detail-social">
+          {/* A draft is its owner's alone, so there is nobody to like it
+              and nobody to share it with yet. */}
+          {saved.status === "PUBLISHED" && (
+            <>
+              <LikeButton
+                contentType="award"
+                contentId={saved.id}
+                count={initial.social.like_count}
+                liked={initial.social.liked_by_viewer}
+                canLike={Boolean(viewerId)}
+                lang={lang}
+              />
+              <ShareButton
+                className="content-share-action"
+                title={doc.name}
+                text={tri(
+                  lang,
+                  `Premiação por @${initial.author.username} no uloggd`,
+                  `Awards by @${initial.author.username} on uloggd`,
+                  `Premios de @${initial.author.username} en uloggd`,
+                )}
+                label={t.share}
+                copiedLabel={t.linkCopied}
+                lang={lang}
+              />
+            </>
+          )}
+          {initial.owned && (
             <button
               type="button"
-              className="awards-button"
-              data-primary
-              onClick={() => setEdit(true)}
+              className="content-share-action awards-edit-toggle"
+              data-active={edit || undefined}
+              onClick={() => setEdit((current) => !current)}
+              disabled={pending || (edit && dirty)}
             >
-              <Pencil size={15} />
-              {t.edit}
+              {edit ? <Eye size={15} /> : <Pencil size={15} />}
+              {edit ? tri(lang, "Visualizar", "View", "Ver") : t.edit}
             </button>
           )}
         </div>
       </header>
-      <section className="awards-rules">
-        <h2>
-          {tri(
-            lang,
-            "Regras desta edição",
-            "Edition rules",
-            "Reglas de la edición",
-          )}
-        </h2>
-        <p className="awards-rule-text">
-          {doc.rules ||
-            tri(
-              lang,
-              "As categorias e os limites de indicados são definidos pelo autor.",
-              "Categories and nominee limits are set by the author.",
-              "El autor define las categorías y los límites de nominados.",
-            )}
-        </p>
-        <p className="awards-help">
-          {doc.source === "LIST" ? (
-            <>
-              {tri(
-                lang,
-                "Jogos da lista atual: ",
-                "Games from the current list: ",
-                "Juegos de la lista actual: ",
-              )}
-              {initial.source_list &&
-              doc.source_list_id === initial.data.source_list_id ? (
-                <Link href={`/${lang}/lists/${initial.source_list.public_id}`}>
-                  {sourceName}
-                </Link>
-              ) : (
-                sourceName ||
-                tri(lang, "Lista base", "Source list", "Lista base")
-              )}
-              .{" "}
-              {tri(
-                lang,
-                "Se um jogo sair da lista, sua indicação e vitória deixam de aparecer.",
-                "If a game leaves the list, its nomination and win stop appearing.",
-                "Si un juego sale de la lista, su nominación y victoria dejan de aparecer.",
-              )}
-            </>
-          ) : doc.source === "PLAYED_YEAR" ? (
-            tri(
-              lang,
-              `Jogos registrados pelo autor em ${doc.year}.`,
-              `Games logged by the author in ${doc.year}.`,
-              `Juegos registrados por el autor en ${doc.year}.`,
-            )
-          ) : (
-            tri(
-              lang,
-              "Todo o catálogo de jogos é elegível.",
-              "The entire game catalogue is eligible.",
-              "Todo el catálogo de juegos es elegible.",
-            )
-          )}
-        </p>
-      </section>
       {invalid && initial.owned && (
         <p className="awards-notice" role="status">
           {tri(
@@ -335,7 +333,7 @@ export function AwardDetail({
               setSettings(true);
             }}
           >
-            <Pencil size={15} />
+            <Settings2 size={15} />
             {tri(lang, "Nome e regras", "Name and rules", "Nombre y reglas")}
           </button>
           <span>
@@ -639,6 +637,23 @@ export function AwardDetail({
           </section>
         ))}
       </div>
+      {!edit && saved.status === "PUBLISHED" && (
+        <ContentComments
+          contentType="award"
+          contentId={saved.id}
+          ownerId={saved.profile_id}
+          viewerId={viewerId}
+          canComment={
+            Boolean(viewerId) &&
+            (initial.owned ||
+              initial.author.content_comment_scope === "EVERYONE" ||
+              (initial.author.content_comment_scope === "FOLLOWERS" &&
+                initial.social.viewer_follows))
+          }
+          commentsScope={initial.author.content_comment_scope}
+          lang={lang}
+        />
+      )}
       {edit && (
         <footer className="awards-save-bar">
           <button

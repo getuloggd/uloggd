@@ -3,7 +3,12 @@ import type { PoolClient } from "pg";
 import { optionalOneOf } from "./body";
 import { COMMENT_SCOPES } from "./enums";
 
-export type CommentableKind = "review" | "list" | "screenshot" | "diary";
+export type CommentableKind =
+  | "review"
+  | "list"
+  | "screenshot"
+  | "diary"
+  | "award";
 
 /**
  * Who may reply, saved with whatever else the caller sent.

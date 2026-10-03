@@ -1,14 +1,16 @@
-import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { notFound, redirect } from "next/navigation";
 import { hasLocale } from "../dictionaries";
-import { getAuthUser } from "@/lib/supabase/auth";
-import { AwardsWorkspace } from "@/components/awards/awards-workspace";
-import { AwardsPageSkeleton } from "@/components/awards/award-skeleton";
+import { serverApi, settleServer } from "@/lib/api-server";
+import { AwardsCommunity } from "@/components/awards/awards-shelf";
 import { awardsLabel } from "@/lib/awards";
 import { socialMetadata } from "@/lib/seo";
 import { tri } from "@/lib/ui-text";
 
-type Props = { params: Promise<{ lang: string }> };
+type Props = {
+  params: Promise<{ lang: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
 export async function generateMetadata({ params }: Props) {
   const { lang } = await params;
   if (!hasLocale(lang)) return {};
@@ -32,17 +34,22 @@ export async function generateMetadata({ params }: Props) {
     }),
   };
 }
-export default async function AwardsPage({ params }: Props) {
-  const { lang } = await params;
+
+/**
+ * `/awards` is where the sidebar points.
+ *
+ * Signed in, it is your own shelf, the same way `/lists` is your own lists.
+ * Signed out, or asked for `?view=community`, it is everybody's published
+ * editions, since there is no shelf of yours to show.
+ */
+export default async function AwardsPage({ params, searchParams }: Props) {
+  const [{ lang }, query] = await Promise.all([params, searchParams]);
   if (!hasLocale(lang)) notFound();
-  const user = await getAuthUser();
-  return (
-    <Suspense fallback={<AwardsPageSkeleton />}>
-      <AwardsWorkspace
-        lang={lang}
-        signedIn={Boolean(user)}
-        year={new Date().getFullYear()}
-      />
-    </Suspense>
+  const { data: me } = await settleServer(
+    serverApi.get<{ owner: { username: string | null } }>("/me"),
   );
+  const username = me?.owner.username ?? null;
+  if (query.view !== "community" && username)
+    redirect(`/${lang}/awards/${username}`);
+  return <AwardsCommunity lang={lang} signedInAs={username} />;
 }

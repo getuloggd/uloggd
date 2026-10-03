@@ -15,6 +15,7 @@ export const COMMENTABLE = [
   "list",
   "screenshot",
   "diary",
+  "award",
   "profile",
 ] as const;
 
@@ -23,6 +24,7 @@ export const LIKEABLE = [
   "list",
   "screenshot",
   "diary",
+  "award",
   "profile_comment",
   "content_comment",
 ] as const;

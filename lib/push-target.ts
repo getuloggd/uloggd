@@ -30,6 +30,7 @@ const POST_ROUTE: Record<string, string> = {
   list: "lists",
   screenshot: "shot",
   diary: "entry",
+  award: "awards",
 };
 
 async function publicId(
@@ -89,6 +90,11 @@ export async function resolvePushTarget(
       const id = await publicId(admin, "game_lists", target);
       return id ? `/${lang}/lists/${id}` : feed;
     }
+    case "award_like": {
+      if (!target) return feed;
+      const id = await publicId(admin, "game_awards", target);
+      return id ? `/${lang}/awards/${id}` : feed;
+    }
     case "screenshot_like": {
       if (!target) return feed;
       const id = await publicId(admin, "screenshots", target);
@@ -141,7 +147,9 @@ export async function resolvePushTarget(
             ? "game_lists"
             : comment.content_type === "screenshot"
               ? "screenshots"
-              : "diary_entries";
+              : comment.content_type === "award"
+                ? "game_awards"
+                : "diary_entries";
       const postId = await publicId(admin, table, comment.content_id);
       return postId
         ? `/${lang}/${segment}/${postId}#comment-${comment.public_id}`

@@ -1,69 +1,18 @@
-export function AwardCardsSkeleton({ detail = false }: { detail?: boolean }) {
+/** The categories of an edition, waiting: a heading and a row of covers each. */
+export function AwardCategoriesSkeleton() {
   return (
-    <div
-      className={detail ? "awards-categories" : "awards-grid"}
-      aria-hidden
-      data-awards-skeleton
-    >
-      {Array.from({ length: 6 }, (_, i) => (
-        <div
-          className={
-            detail
-              ? "awards-category awards-category-loading"
-              : "awards-preview awards-preview-loading"
-          }
-          key={i}
-        >
+    <div className="awards-categories" aria-hidden data-awards-skeleton>
+      {Array.from({ length: 3 }, (_, i) => (
+        <div className="awards-category awards-category-loading" key={i}>
           <span className="skeleton-block" />
           <span className="skeleton-block" />
-          {detail ? (
-            <div className="awards-nominees">
-              {Array.from({ length: 5 }, (_, j) => (
-                <span className="skeleton-block awards-nominee-cover" key={j} />
-              ))}
-            </div>
-          ) : (
-            <>
-              <span className="skeleton-block" />
-              <span className="skeleton-block" />
-            </>
-          )}
+          <div className="awards-nominees">
+            {Array.from({ length: 5 }, (_, j) => (
+              <span className="skeleton-block awards-nominee-cover" key={j} />
+            ))}
+          </div>
         </div>
       ))}
     </div>
-  );
-}
-
-export function AwardsPageSkeleton({ detail = false }: { detail?: boolean }) {
-  return (
-    <main className="awards-page" aria-busy="true" aria-hidden>
-      {detail && (
-        <span className="skeleton-block awards-back awards-back-loading" />
-      )}
-      <header className="awards-hero awards-hero-loading">
-        <div className="awards-hero-loading-text">
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
-        </div>
-        <span className="skeleton-block awards-loading-action" />
-      </header>
-      {detail && (
-        <section className="awards-rules awards-rules-loading">
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
-        </section>
-      )}
-      <div className={detail ? undefined : "awards-body"}>
-        {!detail && (
-          <div className="awards-tabs awards-tabs-loading">
-            <span className="skeleton-block" />
-            <span className="skeleton-block" />
-          </div>
-        )}
-        <AwardCardsSkeleton detail={detail} />
-      </div>
-    </main>
   );
 }
