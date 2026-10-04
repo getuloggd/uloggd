@@ -119,7 +119,7 @@ See [delivery report](../development/architecture-delivery-report.md) for counts
 
 - **Database host:** Export and restore the portable PostgreSQL schema and data, update connection URLs, then validate. Native auth UUIDs, RLS settings and domain queries are independent of the hosting provider.
 - **Authentication:** Better Auth, Drizzle and Resend own identity, sessions and email. The private auth schema travels with the PostgreSQL database.
-- **IGDB:** Redis owns all cached answers and leases. A bounded local LRU remains available during a Redis outage; PostgreSQL is never a cache fallback.
+- **IGDB:** A separate catalog PostgreSQL database owns persistent public documents, entities and local search. Redis owns shared hot answers and leases, with a bounded local LRU per process. Catalog readers use this independent database on a cold cache; user holdings and permissions stay in the main database. See [infrastructure pass](../development/infrastructure-media-pass.md).
 - **Square Blob → another S3-compatible store:** Sharp/media validation and cleanup orchestration are separate from the current S3 provider. Keys, public URLs, rollback and storage commands remain explicit. A provider change still needs compatibility checks and media migration planning.
 - **Current Redis → another Redis-compatible provider:** Cache policy/contracts are separate from the connection/Redis adapter. A compatible provider can use the existing adapter after TLS, scripting, compression and memory-cap support are verified.
 

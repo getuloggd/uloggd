@@ -25,7 +25,7 @@ if (cluster.isWorker && typeof process.send === "function") {
     if (!process.connected) return;
     const { rss, heapUsed } = process.memoryUsage();
     process.send(
-      { type: "uloggd:memory", rss, heapUsed },
+      { type: "uloggd:memory", rss, heapUsed, imageProcessingActive: globalThis.uloggdImageProcessingActive ?? 0 },
       undefined,
       {},
       () => {

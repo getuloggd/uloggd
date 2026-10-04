@@ -2,6 +2,9 @@ import sharp from "sharp";
 import { readFile } from "node:fs/promises";
 import { processUserImage } from "@/server/media/user-image";
 async function main() {
+  if(process.argv.includes("--suite")){
+    await import("./benchmark-profile-pipeline.mts");return;
+  }
   const hud = Buffer.from(
     `<svg width="1920" height="1080"><defs><linearGradient id="g"><stop stop-color="#205040"/><stop offset="1" stop-color="#7483ba"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#g)"/><path d="M0 1050L900 200L1600 1080" fill="#455343"/><rect x="30" y="35" width="400" height="90" rx="8" fill="#17202b"/><text x="55" y="70" fill="white" font-size="24">HP 100 / 100 · QUEST COMPLETE</text><text x="55" y="105" fill="#80c0ff" font-size="24">Find the next checkpoint</text></svg>`,
   );

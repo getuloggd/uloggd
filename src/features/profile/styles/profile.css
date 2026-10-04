@@ -87,7 +87,7 @@
   place-items: center;
   overflow: hidden;
   width: calc(100% - 40px);
-  aspect-ratio: 3 / 1;
+  aspect-ratio: 8 / 3;
   max-height: 220px;
   margin: 18px 20px 0;
   border: 1px solid var(--surface-border);
@@ -446,7 +446,7 @@
 }
 @media (max-width: 620px) {
   .profile-banner-preview {
-    aspect-ratio: 2.35 / 1;
+    aspect-ratio: 8 / 3;
     width: calc(100% - 28px);
     margin-inline: 14px;
   }
@@ -693,7 +693,8 @@
   position: relative;
   width: calc(100% + var(--profile-page-gutter) * 2);
   margin-inline: calc(var(--profile-page-gutter) * -1);
-  height: clamp(320px, 34vw, 430px);
+  height: auto;
+  aspect-ratio: 8 / 3;
   overflow: hidden;
   border-radius: 12px;
   /* Empty banner mirrors the treatment used when a real image is present: a
@@ -726,7 +727,8 @@
   top: 0;
   right: calc(var(--profile-page-gutter) * -1);
   left: calc(var(--profile-page-gutter) * -1);
-  height: clamp(300px, 34vw, 430px);
+  height: auto;
+  aspect-ratio: 8 / 3;
   /* Enough fade to read the name over, and no more.
      
      It used to wash the whole picture: a dark sheet over the top, the canvas
@@ -746,7 +748,7 @@
       color-mix(in oklab, var(--console-canvas) 55%, transparent) 82%,
       var(--console-canvas) 100%
     ),
-    var(--profile-banner-image) center 32% / cover no-repeat;
+    var(--profile-banner-image) center / cover no-repeat;
   content: "";
   filter: saturate(0.96);
 }
@@ -1063,7 +1065,8 @@
     width: 104px;
   }
   .profile-banner {
-    height: 360px;
+    height: auto;
+    aspect-ratio: 8 / 3;
     border-radius: 0;
   }
   .profile-header {
@@ -1071,7 +1074,7 @@
     grid-template-columns: 82px minmax(0, 1fr);
     align-items: start;
     gap: 13px;
-    margin-top: -104px;
+    margin-top: -32px;
     padding: 0 8px;
   }
   .profile-identity {
@@ -3788,3 +3791,12 @@ a.year-top-game:hover .year-top-copy strong {
   background: var(--brand-blurple-bright);
   transition: width 120ms linear;
 }
+.profile-crop-progress {
+  position: relative;
+  height: 72px;
+  margin: 12px 24px;
+  border: 1px solid var(--console-border);
+  border-radius: 10px;
+}
+.profile-crop-progress .image-upload-progress > img { display: none; }
+.profile-crop-progress .image-upload-progress { background: var(--console-inset); }

@@ -55,6 +55,10 @@ mkdir -p "${out}/src/server/runtime" "${out}/src/integrations/igdb" "${out}/.nex
 cp "${root}/src/server/runtime/server-memory.js" "${out}/src/server/runtime/server-memory.js"
 cp "${root}/src/server/runtime/worker-guard.js" "${out}/src/server/runtime/worker-guard.js"
 cp "${root}/src/server/runtime/push-worker.js" "${out}/src/server/runtime/push-worker.js"
+cp "${root}/src/server/runtime/catalog-worker.js" "${out}/src/server/runtime/catalog-worker.js"
+node scripts/deploy/build-catalog-runner.mjs
+mkdir -p "${out}/src/server/db"
+cp "${root}/src/server/db/postgres-tls.js" "${out}/src/server/db/postgres-tls.js"
 cp "${root}/src/integrations/igdb/igdb-gate.js" "${out}/src/integrations/igdb/igdb-gate.js"
 cp "${root}/src/integrations/igdb/igdb-client.js" "${out}/src/integrations/igdb/igdb-client.js"
 # Beside the standalone server, where Next's own tracing puts it and where the
@@ -111,4 +115,12 @@ if [ -d "${img_dir}" ]; then
   echo "package-square: linux sharp binaries installed"
 fi
 
+# Windows tracing sees the Windows companion, so add the target Linux binding.
+argon_dir="${out}/.next/standalone/node_modules/@node-rs/argon2-linux-x64-gnu"
+argon_version="$(node -p 'require("./node_modules/@node-rs/argon2/package.json").optionalDependencies["@node-rs/argon2-linux-x64-gnu"]')"
+argon_tmp="$(mktemp -d)"
+(cd "${argon_tmp}" && npm pack "@node-rs/argon2-linux-x64-gnu@${argon_version}" >/dev/null)
+mkdir -p "${argon_dir}"
+tar -xzf "$(ls "${argon_tmp}"/*.tgz | head -1)" -C "${argon_dir}" --strip-components=1
+rm -rf "${argon_tmp}"
 echo "package-square: deploy tree ready at ${out}"

@@ -7,6 +7,13 @@ import {
   destroyAccount,
   signIn,
 } from "./fixtures/account";
+async function currentTotp(secret:string){
+  // Don't submit a token during its final second: clicks and real HTTP can cross
+  // the period boundary. This keeps the browser test independent of wall time.
+  const remaining=30000-Date.now()%30000;
+  if(remaining<1500)await new Promise(resolve=>setTimeout(resolve,remaining+20));
+  return createOTP(secret,{digits:6,period:30}).totp();
+}
 
 test.describe("native account security", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
@@ -84,7 +91,7 @@ test.describe("native account security", () => {
       await dialog.getByRole("checkbox").check();
       await dialog
         .locator('input[inputmode="numeric"]')
-        .fill(await createOTP(decoded, { digits: 6, period: 30 }).totp());
+        .fill(await currentTotp(decoded));
       await dialog
         .getByRole("button", { name: "Ativar proteção", exact: true })
         .click();
@@ -97,10 +104,12 @@ test.describe("native account security", () => {
         .click();
       await dialog
         .locator('input[inputmode="numeric"]')
-        .fill(await createOTP(decoded, { digits: 6, period: 30 }).totp());
+        .fill(await currentTotp(decoded));
+      const regeneration = page.waitForResponse(response => response.url().includes("/two-factor/generate-backup-codes"));
       await dialog
         .getByRole("button", { name: "Gerar novos códigos", exact: true })
         .click();
+      expect((await regeneration).status()).toBe(200);
       await expect(dialog.locator(".settings-mfa-recovery pre")).toBeVisible();
       expect(
         await dialog.locator(".settings-mfa-recovery pre").textContent(),

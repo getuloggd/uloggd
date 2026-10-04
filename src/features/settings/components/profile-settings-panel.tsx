@@ -4,8 +4,6 @@ import type { Profile } from "@/features/settings/profile-types";
 import { getMediaUrl } from "@/features/media/media-url";
 
 import { ShallowLink } from "@/components/shared/shallow-link";
-import { isAnimatedImage } from "@/features/media/image-animation";
-import { profileImageError } from "@/features/media/profile-image-error";
 import { avatarInitial } from "@/features/profile/avatar";
 import { api, settle } from "@/shared/api/api-client";
 
@@ -23,22 +21,13 @@ import {
 import { FaInstagram, FaXTwitter, FaYoutube } from "react-icons/fa6";
 import { SiSteam, SiTwitch } from "react-icons/si";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
 import { RotateCcw } from "lucide-react";
 import dynamic from "next/dynamic";
 import { MarkdownEditor } from "@/components/shared/markdown/lazy-markdown-editor";
 import { ProfileImageHistory } from "./profile-image-history";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import {
-  ScreeningDialog,
-  useImageScreening,
-} from "@/features/media/components/image-screening";
-import {
-  ImageUploadProgress,
-  postWithProgress,
-  type ImageUploadState,
-} from "./image-upload-progress";
 
 const ImageCropDialog = dynamic(
   () =>
@@ -113,6 +102,7 @@ export function ProfileSettingsPanel({
   const [drawerError, setDrawerError] = useState<string | null>(null);
   const [crop, setCrop] = useState<{
     source: string;
+    file: File;
     kind: "avatar" | "banner";
   } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -126,8 +116,7 @@ export function ProfileSettingsPanel({
     kind: "avatar" | "banner";
     text: string;
   } | null>(null);
-  const screening = useImageScreening();
-  const [upload, setUpload] = useState<ImageUploadState | null>(null);
+  useEffect(() => () => { if(crop) URL.revokeObjectURL(crop.source); },[crop]);
   const avatarInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
 
@@ -135,7 +124,7 @@ export function ProfileSettingsPanel({
     file: File | undefined,
     kind: "avatar" | "banner",
   ) {
-    if (!file) return;
+    if (!file || pending) return;
     if (
       !file.type.match(/^image\/(jpeg|png|webp|gif|avif)$/) ||
       file.size > 15 * 1024 * 1024
@@ -153,85 +142,7 @@ export function ProfileSettingsPanel({
     }
     setImageError(null);
 
-    // Refused rather than marked, which is the opposite of what a screenshot
-    // gets. A screenshot can sit behind a cover the reader chooses to open; an
-    // avatar is drawn beside every comment its owner writes and every entry
-    // they post, where nobody chose to look at it and no cover would fit. The
-    // browser check gives early feedback. The upload endpoint independently
-    // classifies the final bytes before changing the profile.
-    const verdict = await screening.screen(file);
-    if (verdict.sensitive) return;
-
-    // Cropping runs through a canvas, which would flatten an animated GIF
-    // to a single frame. GIFs upload untouched instead.
-    if (await isAnimatedImage(file)) {
-      void uploadOriginal(file, kind);
-      return;
-    }
-    setCrop({ source: URL.createObjectURL(file), kind });
-  }
-
-  async function uploadOriginal(file: File, kind: "avatar" | "banner") {
-    if (pending) return;
-    setPending(kind);
-    setImageError(null);
-    const preview = URL.createObjectURL(file);
-    setUpload({ kind, preview, phase: "sending", progress: 0 });
-    const body = new FormData();
-    body.append("kind", kind);
-    body.append("image", file, file.name);
-    const fail = (text: string) => {
-      setImageError({ kind, text });
-      setUpload(null);
-      URL.revokeObjectURL(preview);
-    };
-    try {
-      const { ok, json } = await postWithProgress(
-        "/api/profile/image",
-        body,
-        (progress) =>
-          setUpload((current) =>
-            current?.preview === preview ? { ...current, progress } : current,
-          ),
-        () =>
-          setUpload((current) =>
-            current?.preview === preview
-              ? { ...current, phase: "processing", progress: 100 }
-              : current,
-          ),
-      );
-      const result = json as {
-        url?: string;
-        error?: string;
-        retryAfter?: number;
-      };
-      if (!ok || !result.url) {
-        fail(profileImageError(lang, result.error, result.retryAfter));
-        setPending(null);
-        return;
-      }
-      setProfile((current) => ({
-        ...current,
-        [kind === "avatar" ? "avatar_url" : "banner_url"]: result.url,
-      }));
-      setUpload({ kind, preview, phase: "done", progress: 100 });
-      // Long enough to be read, then the real picture takes its place.
-      window.setTimeout(() => {
-        setUpload((current) => (current?.preview === preview ? null : current));
-        URL.revokeObjectURL(preview);
-      }, 1800);
-      router.refresh();
-    } catch {
-      fail(
-        tri(
-          lang,
-          "Não foi possível enviar a imagem. A anterior continua no lugar.",
-          "Could not upload the image. The previous one is still in place.",
-          "No se pudo subir la imagen. La anterior sigue en su lugar.",
-        ),
-      );
-    }
-    setPending(null);
+    setCrop({source:URL.createObjectURL(file),file,kind});
   }
 
   async function saveDetails(event: React.FormEvent<HTMLFormElement>) {
@@ -765,9 +676,6 @@ export function ProfileSettingsPanel({
               ) : (
                 <span>{avatarInitial(profile)}</span>
               )}
-              {upload?.kind === "avatar" && (
-                <ImageUploadProgress state={upload} lang={lang} compact />
-              )}
             </div>
             <div>
               <strong>{profile.display_name || `@${profile.username}`}</strong>
@@ -858,9 +766,6 @@ export function ProfileSettingsPanel({
             ) : (
               <ImageIcon size={28} />
             )}
-            {upload?.kind === "banner" && (
-              <ImageUploadProgress state={upload} lang={lang} />
-            )}
           </div>
           <ProfileImageHistory
             kind="BANNER"
@@ -899,14 +804,6 @@ export function ProfileSettingsPanel({
             </small>
           </div>
           <ImageError error={imageError} kind="banner" />
-          {/* One notice for both pickers: they share the check, and only one
-              picture is being chosen at a time. */}
-          <ScreeningDialog
-            state={screening.state}
-            lang={lang}
-            outcome="refuses"
-            onClose={screening.reset}
-          />
           <input
             ref={avatarInput}
             hidden
@@ -1006,10 +903,10 @@ export function ProfileSettingsPanel({
       {crop && (
         <ImageCropDialog
           source={crop.source}
+          file={crop.file}
           kind={crop.kind}
           lang={lang}
           onClose={() => {
-            URL.revokeObjectURL(crop.source);
             setCrop(null);
           }}
           onSaved={(url) => {

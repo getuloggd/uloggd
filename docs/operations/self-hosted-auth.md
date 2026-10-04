@@ -76,6 +76,21 @@ unchanged for audit purposes.
 
 ## Recovery and account security
 
+All password creation and replacement flows use Argon2id v19, 64 MiB,
+three iterations, one lane and a 32-byte output. Compatible bcrypt `$2a`,
+`$2b` and `$2y` credentials remain usable. Only a verified successful credential
+login promotes a legacy or weaker hash, with a conditional update against the
+original account ID, provider and password. Failed logins and OAuth accounts
+cannot promote it. A concurrent password change wins over the promotion.
+Hash work has a bounded queue and at most two active operations per process.
+The existing 72-byte password limit remains compatible with legacy bcrypt.
+
+Remote PostgreSQL connections use verified TLS. Set `DATABASE_CA_CERT` and,
+when required, the paired `DATABASE_CLIENT_CERT`/`DATABASE_CLIENT_KEY` for
+mTLS. Direct tooling inherits these certificates. `SOURCE_DATABASE_*` and `CATALOG_DATABASE_*`
+are independent. URL SSL options never override verification. Never disable
+certificate validation to resolve a connection error.
+
 Password login requires verified email. Password reset tokens are one use and
 revoke existing sessions. Email changes confirm both the previous and new
 addresses. OAuth linking requires verified ownership and matching email; an
@@ -89,6 +104,14 @@ their format and relying party binding cannot be assumed compatible. The
 interface displays reenrollment status without importing unverified secrets.
 
 ## Rollback
+
+Before reopening writes after a physical host migration, the previous artifact
+and untouched source are a coordinated rollback. Once users write to Square,
+Square is authoritative: freeze it and capture its latest data before any
+reversal. The previous bcrypt-only artifact cannot verify newly created
+Argon2id passwords. Do not switch blindly to that artifact or the old source
+after release. Prefer a compatible forward fix, or reconcile the latest data
+with an application that supports both hash formats.
 
 Keep the full backup, provider environment and previous deployment available.
 Rollback requires stopping writes, restoring the verified archive to a clean

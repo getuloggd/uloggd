@@ -129,8 +129,18 @@ export async function reachApi(
 
   for (const origin of origins) {
     try {
+      let headers=init.headers;
+      const hostname=new URL(origin).hostname;
+      // Never disclose an operations secret to a request-host fallback.
+      const internal=["127.0.0.1","[::1]","localhost",process.env.HOSTNAME].includes(hostname)||origin===process.env.ULOGGD_INTERNAL_ORIGIN;
+      if(process.env.ULOGGD_MAINTENANCE==="1"&&internal&&process.env.ULOGGD_MAINTENANCE_SECRET){
+        const candidateHeaders=new Headers(headers);
+        candidateHeaders.set("x-uloggd-maintenance",process.env.ULOGGD_MAINTENANCE_SECRET);
+        headers=candidateHeaders;
+      }
       const response = await fetch(`${origin}${path}`, {
         ...init,
+        headers,
         // Never follow a redirect out of cleartext. This is the rule that makes
         // "http only" true rather than merely intended.
         redirect: "manual",

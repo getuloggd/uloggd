@@ -2,12 +2,15 @@ import { loadSharp } from "./image-processing";
 import { createHash } from "node:crypto";
 
 export const SCREENING_INPUT = 224;
+export type ScreeningFrame = { data: Buffer; width: number; height: number; channels: 3 | 4 };
 
 /** Bounded, sequential views of the published bytes, never replacement uploads. */
-async function* candidateViews(processed: Buffer) {
+async function* candidateViews(processed: Buffer | ScreeningFrame) {
   const sharp = await loadSharp();
-  const source = await sharp(processed, { limitInputPixels: 40_000_000 })
-    .rotate()
+  const input = Buffer.isBuffer(processed)
+    ? sharp(processed, { limitInputPixels: 40_000_000 }).rotate()
+    : sharp(processed.data, { raw: { width: processed.width, height: processed.height, channels: processed.channels } });
+  const source = await input
     .flatten({ background: "#ffffff" })
     .toColourspace("srgb")
     .resize({
@@ -16,9 +19,11 @@ async function* candidateViews(processed: Buffer) {
       fit: "inside",
       withoutEnlargement: true,
     })
-    .png()
-    .toBuffer();
-  const { width = 1, height = 1 } = await sharp(source).metadata();
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = source.info;
+  const fromSource = () => sharp(source.data, { raw: { width, height, channels } });
   const raw = (image: ReturnType<typeof sharp>) =>
     image
       .resize(SCREENING_INPUT, SCREENING_INPUT, { fit: "fill" })
@@ -27,33 +32,33 @@ async function* candidateViews(processed: Buffer) {
       .raw()
       .toBuffer();
 
-  yield await raw(sharp(source));
+  yield await raw(fromSource());
   // Large uniform borders must not shrink the actual content out of view.
   if (width >= 3 && height >= 3) {
-    const trimmed = await sharp(source)
+    const trimmed = await fromSource()
       .trim({ threshold: 10 })
-      .png()
+      .raw()
       .toBuffer({ resolveWithObject: true });
     if (
       trimmed.info.width > 1 &&
       trimmed.info.height > 1 &&
       (trimmed.info.width < width || trimmed.info.height < height)
     )
-      yield await raw(sharp(trimmed.data));
+      yield await raw(sharp(trimmed.data, { raw: { width: trimmed.info.width, height: trimmed.info.height, channels: trimmed.info.channels } }));
   }
   // Colour casts and mild loss of contrast should not be the only view.
-  yield await raw(sharp(source).normalise().sharpen({ sigma: 1 }));
-  const monochrome = await sharp(source)
+  yield await raw(fromSource().normalise().sharpen({ sigma: 1 }));
+  const monochrome = await fromSource()
     .greyscale()
     .normalise()
     .sharpen({ sigma: 1 })
-    .png()
-    .toBuffer();
-  yield await raw(sharp(monochrome));
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  yield await raw(sharp(monochrome.data, { raw: { width: monochrome.info.width, height: monochrome.info.height, channels: monochrome.info.channels } }));
   const side = Math.min(width, height);
   if (width !== height)
     yield await raw(
-      sharp(source).extract({
+      fromSource().extract({
         left: Math.floor((width - side) / 2),
         top: Math.floor((height - side) / 2),
         width: side,
@@ -64,7 +69,7 @@ async function* candidateViews(processed: Buffer) {
   if (Math.max(width, height) / side >= 1.5) {
     for (const end of [0, 1]) {
       yield await raw(
-        sharp(source)
+        fromSource()
           .extract({
             left: width > height ? end * (width - side) : 0,
             top: height > width ? end * (height - side) : 0,
@@ -79,8 +84,7 @@ async function* candidateViews(processed: Buffer) {
 }
 
 /** At most seven views; identical model inputs only require one inference. */
-export async function* screeningViews(processed: Buffer) {
-  const seen = new Set<string>();
+export async function* screeningViews(processed: Buffer | ScreeningFrame, seen = new Set<string>()) {
   for await (const raw of candidateViews(processed)) {
     const digest = createHash("sha256").update(raw).digest("hex");
     if (seen.has(digest)) continue;
