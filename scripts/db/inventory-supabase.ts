@@ -1,3 +1,4 @@
+import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 import { loadEnvConfig } from "@next/env";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -5,7 +6,7 @@ import { Client } from "pg";
 
 loadEnvConfig(process.cwd(), true);
 
-const client = new Client({ connectionString: process.env.DIRECT_URL });
+const client = new Client({ ...postgresConnection(process.env,"DIRECT_URL") });
 const output = path.resolve(".migration-artifacts/inventory.json");
 
 async function rows(sql: string) {

@@ -1,3 +1,4 @@
+import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 import { config } from "dotenv";
 import { Client } from "pg";
 
@@ -22,7 +23,7 @@ async function main() {
       "Usage: tsx scripts/restore-follow-notifications.ts USERNAME [--apply] [--mutual PEER ...]",
     );
   const client = new Client({
-    connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL,
+    ...postgresConnection(process.env,"DIRECT_URL"),
     connectionTimeoutMillis: 10_000,
   });
   await client.connect();

@@ -1,6 +1,8 @@
 import nextEnv from "@next/env";
 import { Client } from "pg";
-import { spawn } from "node:child_process";
+import { postgresCommand } from "./postgres-command.mts";
+import { postgresConnection } from "../../src/server/db/postgres-tls.js";
+import { databaseIntegrity } from "./database-integrity.mts";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -9,58 +11,10 @@ nextEnv.loadEnvConfig(process.cwd(), true);
 const directory = path.resolve(
   process.env.PORTABLE_DATABASE_DIR ?? ".migration-artifacts/portable-database",
 );
-const tools = path.resolve(
-  process.env.POSTGRES_TOOLS_DIR ?? ".migration-artifacts/tools/pgsql/bin",
-);
 const schemas = ["public", "private", "uloggd_auth", "uloggd_migrations"];
 const identifier = (value: string) => '"' + value.replaceAll('"', '""') + '"';
 const roles = ["uloggd_anon", "uloggd_authenticated", "uloggd_backend"];
 const archive = path.join(directory, "database.dump");
-
-async function command(name: string, args: string[], url: string) {
-  const connection = new URL(url);
-  return new Promise<void>((resolve, reject) => {
-    const child = spawn(
-      path.join(tools, name + (process.platform === "win32" ? ".exe" : "")),
-      args,
-      {
-        windowsHide: true,
-        env: {
-          ...process.env,
-          PGHOST: connection.hostname,
-          PGPORT: connection.port || "5432",
-          PGDATABASE: decodeURIComponent(connection.pathname.slice(1)),
-          PGUSER: decodeURIComponent(connection.username),
-          PGPASSWORD: decodeURIComponent(connection.password),
-          PGSSLMODE:
-            connection.searchParams.get("sslmode") ??
-            (connection.hostname === "127.0.0.1" ||
-            connection.hostname === "localhost"
-              ? "disable"
-              : "require"),
-        },
-      },
-    );
-    let diagnostics = "";
-    child.stdout.resume();
-    child.stderr.on("data", (value) => {
-      diagnostics += value;
-    });
-    child.once("error", () =>
-      reject(new Error("PostgreSQL executable unavailable")),
-    );
-    child.once("close", async (code) => {
-      await writeFile(path.join(directory, name + ".private.log"), diagnostics);
-      if (code === 0) resolve();
-      else
-        reject(
-          new Error(
-            `Portable ${name} failed (${code}); inspect private diagnostics`,
-          ),
-        );
-    });
-  });
-}
 
 const prepare = `DO $roles$ BEGIN
   IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='uloggd_anon') THEN CREATE ROLE uloggd_anon NOLOGIN NOINHERIT NOBYPASSRLS; END IF;
@@ -95,16 +49,15 @@ async function counts(client: Client) {
 
 async function main() {
   const restore = process.argv.includes("restore");
-  const url = restore
-    ? process.env.TARGET_DATABASE_URL
-    : process.env.DIRECT_URL;
+  const connectionName = restore ? "TARGET_DATABASE_URL" : process.env.SOURCE_DATABASE_URL ? "SOURCE_DATABASE_URL" : "DIRECT_URL";
+  const url = postgresConnection(process.env, connectionName).connectionString;
   if (!url)
     throw new Error(
       restore ? "TARGET_DATABASE_URL is required" : "DIRECT_URL is required",
     );
   await mkdir(directory, { recursive: true });
   const client = new Client({
-    connectionString: url,
+    ...postgresConnection(process.env, connectionName),
     connectionTimeoutMillis: 10000,
   });
   await client.connect();
@@ -116,6 +69,7 @@ async function main() {
         sha256: string;
         grantsSha256: string;
         counts: Record<string, number>;
+        integrity?: Awaited<ReturnType<typeof databaseIntegrity>>;
       };
       const bytes = await readFile(archive);
       const grants = await readFile(path.join(directory, "grants.sql"), "utf8");
@@ -138,17 +92,23 @@ async function main() {
           "Restore target must be empty; existing tables are never overwritten",
         );
       await client.query(prepare);
-      await command(
+      const listing = await postgresCommand("pg_restore", ["--list", archive], connectionName, directory);
+      const selected = listing.split(/\r?\n/).filter((line) => !/;\s+\d+\s+\d+\s+SCHEMA - public\s/.test(line)).join("\n");
+      const listFile = path.join(directory, "restore.list");
+      await writeFile(listFile, selected);
+      await postgresCommand(
         "pg_restore",
         [
           "--exit-on-error",
+          "--single-transaction",
+          "--use-list", listFile,
           "--no-owner",
           "--no-acl",
           "--dbname",
           new URL(url).pathname.slice(1),
           archive,
         ],
-        url,
+        connectionName, directory,
       );
       await client.query("begin");
       try {
@@ -161,6 +121,12 @@ async function main() {
       const restored = await counts(client);
       if (JSON.stringify(restored) !== JSON.stringify(manifest.counts))
         throw new Error("Restored row counts differ; keep the target offline");
+      const integrity = await databaseIntegrity(client);
+      await writeFile(path.join(directory,"target-integrity.private.json"),JSON.stringify(integrity,null,2),{mode:0o600});
+      if (!manifest.integrity || integrity.fingerprint !== manifest.integrity.fingerprint || integrity.invalidIndexes || integrity.unvalidatedConstraints)
+        throw new Error("Restored schema integrity differs; keep target offline");
+      const comparison = Object.entries(manifest.counts).map(([table, source]) => ({table,source,target:restored[table],result:source===restored[table]?"OK":"MISMATCH"}));
+      await writeFile(path.join(directory,"validation.json"),JSON.stringify({comparison,integrity},null,2));
       const dependency = (
         await client.query(
           "select to_regnamespace('auth') is not null as legacy_auth, to_regnamespace('net') is not null as network_extension, to_regclass('private.igdb_catalog_cache') is not null as sql_cache",
@@ -190,11 +156,14 @@ async function main() {
       throw new Error(
         "Native authentication must be installed before a portable export",
       );
-    await client.query("begin isolation level repeatable read read only");
+    // CHECK canonicalization uses transaction-local temporary tables only.
+    // Product data remains untouched and every dump read shares this snapshot.
+    await client.query("begin isolation level repeatable read");
     const snapshot = (
       await client.query("select pg_export_snapshot() as snapshot")
     ).rows[0].snapshot;
     const tableCounts = await counts(client);
+    const integrity = await databaseIntegrity(client);
     const privileges = (
       await client.query<{ sql: string }>(
         `select format('GRANT %s ON %s %I.%I TO %I;',a.privilege_type,case when c.relkind='S' then 'SEQUENCE' else 'TABLE' end,n.nspname,c.relname,r.rolname) as sql
@@ -236,7 +205,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA uloggd_auth GRANT SELECT,INSERT,UPDATE,DELETE
         .join("\n") +
       "\n";
     await writeFile(path.join(directory, "grants.sql"), grants);
-    await command(
+    await postgresCommand(
       "pg_dump",
       [
         "--format=custom",
@@ -249,7 +218,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA uloggd_auth GRANT SELECT,INSERT,UPDATE,DELETE
         "--file",
         archive,
       ],
-      url,
+      connectionName, directory,
     );
     await client.query("commit");
     const sha256 = createHash("sha256")
@@ -263,6 +232,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA uloggd_auth GRANT SELECT,INSERT,UPDATE,DELETE
           sha256,
           grantsSha256: createHash("sha256").update(grants).digest("hex"),
           counts: tableCounts,
+          integrity,
         },
         null,
         2,

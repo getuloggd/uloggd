@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { createRequire } = require("node:module");
 const path = require("node:path");
+const { postgresConnection } = require("../db/postgres-tls.js");
 
 /** One bounded pool in the launcher; jobs survive process exits in PostgreSQL. */
 function startPushWorker({
@@ -25,7 +26,7 @@ function startPushWorker({
   const pool =
     suppliedPool ??
     new Pool({
-      connectionString: env.DATABASE_URL,
+      ...postgresConnection(env),
       max: 1,
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 30_000,

@@ -1,3 +1,4 @@
+import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 import { config } from "dotenv";
 import { Client } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -15,7 +16,7 @@ config({ path: ".env.local", quiet: true });
 /** Offline cutover tooling only. Application modules never import this file. */
 async function main() {
   const apply = process.argv.includes("--apply");
-  const client = new Client({ connectionString: process.env.DIRECT_URL });
+  const client = new Client({ ...postgresConnection(process.env,"DIRECT_URL") });
   await client.connect();
   const database = drizzle(client, { schema });
   const summary = {

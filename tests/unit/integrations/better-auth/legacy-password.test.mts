@@ -4,6 +4,7 @@ import bcrypt from "bcrypt";
 import {
   hashPassword,
   verifyPassword,
+  needsPasswordRehash,
 } from "../../../../src/integrations/better-auth/password.ts";
 
 test("existing bcrypt hashes remain usable and reject a wrong password", async () => {
@@ -25,12 +26,14 @@ test("existing bcrypt hashes remain usable and reject a wrong password", async (
   );
 });
 
-test("new passwords use bcrypt and never silently truncate UTF-8 bytes", async () => {
+test("new passwords use Argon2id and never silently truncate UTF-8 bytes", async () => {
   const hash = await hashPassword("NewAccess123!");
-  assert.match(hash, /^\$2b\$12\$/);
+  assert.match(hash, /^\$argon2id\$v=19\$m=65536,t=3,p=1\$/);
+  assert.equal(needsPasswordRehash(hash), false);
   assert.equal(await verifyPassword({ hash, password: "NewAccess123!" }), true);
   await assert.rejects(hashPassword("é".repeat(37)), /byte limit/);
   const truncatedHash = await bcrypt.hash("a".repeat(72), 4);
+  assert.equal(needsPasswordRehash(truncatedHash), true);
   assert.equal(
     await verifyPassword({ hash: truncatedHash, password: "a".repeat(73) }),
     false,

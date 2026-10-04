@@ -1,3 +1,4 @@
+import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 import { config } from "dotenv";
 import { Client } from "pg";
 import { applyMigrations, readMigrations } from "./migration-runner";
@@ -5,9 +6,9 @@ import { applyMigrations, readMigrations } from "./migration-runner";
 config({ path: ".env.local", quiet: true });
 
 async function main() {
-  if (!process.env.DIRECT_URL) throw new Error("DIRECT_URL is not configured");
+  if (!process.env.DIRECT_URL && !process.env.DATABASE_URL) throw new Error("DIRECT_URL is not configured");
   const db = new Client({
-    connectionString: process.env.DIRECT_URL,
+    ...postgresConnection(process.env,"DIRECT_URL"),
     connectionTimeoutMillis: 10_000,
   });
   await db.connect();
@@ -20,10 +21,9 @@ async function main() {
     if (!hasDomain) {
       // The baseline includes native auth, domain tables, functions, grants and RLS.
       await applyMigrations(db, await readMigrations("db/baseline"));
-    } else {
-      await applyMigrations(db, await readMigrations("db/drizzle"));
-      await applyMigrations(db, await readMigrations("db/migrations"));
     }
+    await applyMigrations(db, await readMigrations("db/drizzle"));
+    await applyMigrations(db, await readMigrations("db/migrations"));
   } finally {
     await db.end();
   }

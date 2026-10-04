@@ -1,5 +1,6 @@
 import "server-only";
 import { Pool, types } from "pg";
+import { postgresConnection } from "./postgres-tls";
 
 // A date column is a calendar day, not an instant. Left alone, the driver
 // hands back a Date at local midnight and JSON turns it into a UTC timestamp,
@@ -15,10 +16,8 @@ declare global {
 }
 
 function createPool() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL is not configured");
   const pool = new Pool({
-    connectionString,
+    ...postgresConnection(),
     max: Math.max(1, Math.min(16, Number(process.env.API_POOL_MAX) || 4)),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
@@ -37,11 +36,8 @@ function createPool() {
   // it was seen doing exactly that, "Connection terminated unexpectedly". The
   // pool has already discarded the broken client and opens a new one on the
   // next checkout, so there is nothing to do but say so.
-  pool.on("error", (error) => {
-    console.error(
-      "[pool] an idle database connection was lost:",
-      error.message,
-    );
+  pool.on("error", () => {
+    console.error("[pool] an idle database connection was lost");
   });
   return pool;
 }

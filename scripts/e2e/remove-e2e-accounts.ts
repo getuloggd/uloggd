@@ -1,12 +1,13 @@
+import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 import { config } from "dotenv";
 import { Client } from "pg";
 config({ path: ".env.local", quiet: true });
 
 /** Reserved fixture emails only; moderation of real accounts aborts cleanup. */
 async function main() {
-  const connectionString = process.env.DIRECT_URL;
+  const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DIRECT_URL is required");
-  const db = new Client({ connectionString, connectionTimeoutMillis: 10_000 });
+  const db = new Client({ ...postgresConnection(process.env,"DIRECT_URL"), connectionTimeoutMillis: 10_000 });
   await db.connect();
   try {
     await db.query("begin");
