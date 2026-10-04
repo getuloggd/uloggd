@@ -68,7 +68,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Content-Security-Policy",
-            value: `base-uri 'self'; object-src 'none'; frame-ancestors 'self'; connect-src 'self' blob: https://challenges.cloudflare.com https://cdn.jsdelivr.net ${new URL(process.env.NEXT_PUBLIC_MEDIA_BASE_URL || "https://media.uloggd.com").origin} https://images.igdb.com https://cloudflareinsights.com`,
+            value: `base-uri 'self'; object-src 'none'; frame-ancestors 'self'; connect-src 'self' blob: https://challenges.cloudflare.com https://cdn.jsdelivr.net ${new URL(process.env.NEXT_PUBLIC_MEDIA_BASE_URL || "https://media.uloggd.com").origin} https://blob.squarecloud.dev https://images.igdb.com https://cloudflareinsights.com`,
           },
         ],
       },

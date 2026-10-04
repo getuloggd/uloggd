@@ -1,6 +1,7 @@
 import { build } from "esbuild";
 import path from "node:path";
 import { writeFile } from "node:fs/promises";
+import { copyRuntimeDependencies } from "./copy-runtime-dependencies.mjs";
 
 const output = path.resolve(
   process.argv[2] ??
@@ -56,5 +57,9 @@ const dependencies = [
 await writeFile(
   path.join(path.dirname(output), "runtime-dependencies.json"),
   JSON.stringify(dependencies),
+);
+await copyRuntimeDependencies(
+  dependencies,
+  path.resolve(path.dirname(output), "../../.."),
 );
 console.log("Standalone catalog runner assembled");
