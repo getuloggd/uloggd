@@ -7,7 +7,7 @@ import {
   visibilityLabel,
   type Visibility,
 } from "@/features/privacy/visibility";
-import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
  * The mark that says which answer is in force, wherever one is drawn without
@@ -32,7 +32,7 @@ export function VisibilitySelect({
   onChange,
   lang,
   name = "visibility",
-  label = tri(lang, "Visibilidade", "Visibility", "Visibilidad"),
+  label = uiText(lang).visibility,
 }: {
   value: Visibility;
   onChange?: (value: Visibility) => void;
