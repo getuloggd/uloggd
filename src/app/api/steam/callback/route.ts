@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthSession } from "@/server/auth/session";
+import { publicUrl } from "@/server/auth/public-url";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { connectSteam } from "@/features/connections/server/connect-provider";
 import { hasLocale } from "@/shared/i18n/dictionaries";
@@ -24,10 +25,7 @@ export async function GET(request: NextRequest) {
   const nonce = separator === -1 ? "" : cookie.slice(0, separator);
   const cookieLang = separator === -1 ? "" : cookie.slice(separator + 1);
   const lang = hasLocale(cookieLang) ? cookieLang : "pt-BR";
-  const back = new URL(
-    `/${lang}/settings?tab=connections`,
-    request.nextUrl.origin,
-  );
+  const back = publicUrl(`/${lang}/settings?tab=connections`);
 
   const finish = (status: string) => {
     back.searchParams.set("steam", status);

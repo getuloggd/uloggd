@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthSession } from "@/server/auth/session";
+import { publicUrl } from "@/server/auth/public-url";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { connectTwitch } from "@/features/connections/server/connect-provider";
 import { hasLocale } from "@/shared/i18n/dictionaries";
@@ -25,10 +26,7 @@ export async function GET(request: NextRequest) {
   const cookie = request.cookies.get(TWITCH_STATE_COOKIE)?.value ?? "";
   const [expectedState, cookieLang] = cookie.split(":");
   const lang = hasLocale(cookieLang ?? "") ? cookieLang! : "pt-BR";
-  const back = new URL(
-    `/${lang}/settings?tab=connections`,
-    request.nextUrl.origin,
-  );
+  const back = publicUrl(`/${lang}/settings?tab=connections`);
 
   const finish = (status: string) => {
     back.searchParams.set("twitch", status);

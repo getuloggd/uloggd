@@ -68,7 +68,17 @@ export function AccountMenu({
     : `/${lang}/onboarding/username`;
   const standing = useXpStanding();
 
-  /** Revoke the native session, then navigate after the server clears its cookies. */
+  /**
+   * Revoke the native session, then navigate after the server clears its
+   * cookies.
+   *
+   * The route answers with a redirect meant for a form post. Followed here,
+   * it was one more request whose failure left the tab looking signed in:
+   * when that redirect pointed at the internal listener, the cookies were
+   * already gone but the fetch threw, so the page never moved until a manual
+   * reload. The cookies arrive with the redirect itself, so it is not
+   * followed; this navigates on its own.
+   */
   async function signOut() {
     if (signingOut) return;
     setSigningOut(true);
@@ -76,8 +86,10 @@ export function AccountMenu({
       const response = await fetch(`/${lang}/auth/signout`, {
         method: "POST",
         credentials: "same-origin",
+        redirect: "manual",
       });
-      if (!response.ok) throw new Error("signout_failed");
+      if (!response.ok && response.type !== "opaqueredirect")
+        throw new Error("signout_failed");
       window.location.replace(`/${lang}/login`);
     } catch {
       setSigningOut(false);

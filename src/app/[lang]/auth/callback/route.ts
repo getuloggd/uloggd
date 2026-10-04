@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { sessionFromHeaders } from "@/server/auth/session";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { safeInternalNext } from "@/features/auth/auth-validation";
+import { publicUrl } from "@/server/auth/public-url";
 
 export async function GET(
   request: NextRequest,
@@ -10,9 +11,7 @@ export async function GET(
 ) {
   const { lang } = await params;
   if (!hasLocale(lang)) {
-    return NextResponse.redirect(
-      new URL("/pt-BR/login?error=locale", request.url),
-    );
+    return NextResponse.redirect(publicUrl("/pt-BR/login?error=locale"));
   }
 
   const next = safeInternalNext(request.nextUrl.searchParams.get("next"), lang);
@@ -26,13 +25,9 @@ export async function GET(
       adopt_twitch: true,
     });
     if (!profile?.username && !next.endsWith("/auth/reset-password"))
-      return NextResponse.redirect(
-        new URL(`/${lang}/onboarding/username`, request.url),
-      );
-    return NextResponse.redirect(new URL(next, request.url));
+      return NextResponse.redirect(publicUrl(`/${lang}/onboarding/username`));
+    return NextResponse.redirect(publicUrl(next));
   }
 
-  return NextResponse.redirect(
-    new URL(`/${lang}/login?error=oauth`, request.url),
-  );
+  return NextResponse.redirect(publicUrl(`/${lang}/login?error=oauth`));
 }

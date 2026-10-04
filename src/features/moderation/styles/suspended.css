@@ -222,7 +222,8 @@
   gap: 9px;
   width: 100%;
 }
-.suspension-actions a {
+.suspension-actions a,
+.suspension-actions button {
   display: inline-flex;
   gap: 7px;
   align-items: center;
@@ -236,7 +237,8 @@
   font-weight: 620;
   text-decoration: none;
 }
-.suspension-actions a:hover {
+.suspension-actions a:hover,
+.suspension-actions button:hover {
   border-color: var(--brand-blurple);
   color: var(--screen-white);
 }
@@ -250,11 +252,14 @@
 }
 /* Signing out is the way off this screen, not an action to take: it sits last
    and quiet so the appeal is the thing being offered. */
-.suspension-actions a:last-child {
+.suspension-actions > form {
   margin-left: auto;
+}
+.suspension-actions button {
   border-color: transparent;
   background: transparent;
   color: var(--screen-muted);
+  cursor: pointer;
 }
 @media (max-width: 560px) {
   .suspension-screen {

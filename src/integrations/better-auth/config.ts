@@ -3,6 +3,7 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { passkey } from "@better-auth/passkey";
 import { captcha, twoFactor, lastLoginMethod } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
+import { canonicalAuthOrigin } from "./origin";
 import {
   APIError,
   createAuthMiddleware,
@@ -170,24 +171,7 @@ export function createUloggdAuth(
   const secret = required(environment, "BETTER_AUTH_SECRET");
   if (secret.length < 32)
     throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters");
-  const baseURL = new URL(required(environment, "BETTER_AUTH_URL"));
-  const origin = baseURL.origin;
-  if (
-    baseURL.pathname !== "/" ||
-    baseURL.username ||
-    baseURL.password ||
-    baseURL.search ||
-    baseURL.hash
-  )
-    throw new Error("BETTER_AUTH_URL must be an origin");
-  if (
-    baseURL.protocol !== "https:" &&
-    !(
-      baseURL.protocol === "http:" &&
-      ["localhost", "127.0.0.1"].includes(baseURL.hostname)
-    )
-  )
-    throw new Error("BETTER_AUTH_URL must use HTTPS");
+  const origin = canonicalAuthOrigin(environment);
   return betterAuth({
     appName: "uloggd",
     secret,
@@ -401,7 +385,7 @@ export function createUloggdAuth(
       }),
     },
     plugins: [
-      passkey({ rpName: "uloggd", rpID: baseURL.hostname, origin }),
+      passkey({ rpName: "uloggd", rpID: new URL(origin).hostname, origin }),
       twoFactor({ issuer: "uloggd", allowPasswordless: true }),
       captcha({
         provider: "cloudflare-turnstile",

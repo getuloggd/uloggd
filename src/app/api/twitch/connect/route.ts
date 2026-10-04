@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthSession } from "@/server/auth/session";
+import { publicUrl } from "@/server/auth/public-url";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { STATE_COOKIE_OPTIONS } from "@/integrations/better-auth/cookies";
 import { hasLocale } from "@/shared/i18n/dictionaries";
@@ -22,10 +23,7 @@ export const runtime = "nodejs";
 export async function GET(request: NextRequest) {
   const requested = request.nextUrl.searchParams.get("lang");
   const lang = hasLocale(requested ?? "") ? requested! : "pt-BR";
-  const settings = new URL(
-    `/${lang}/settings?tab=connections`,
-    request.nextUrl.origin,
-  );
+  const settings = publicUrl(`/${lang}/settings?tab=connections`);
 
   if (!twitchConfigured()) {
     settings.searchParams.set("twitch", "unavailable");
@@ -34,14 +32,11 @@ export async function GET(request: NextRequest) {
 
   const current = await getAuthSession();
   const user = current?.user;
-  if (!user)
-    return NextResponse.redirect(
-      new URL(`/${lang}/login`, request.nextUrl.origin),
-    );
+  if (!user) return NextResponse.redirect(publicUrl(`/${lang}/login`));
 
   if (mfaChallengeRequired(current))
     return NextResponse.redirect(
-      new URL(`/${lang}/auth/mfa?next=/${lang}/settings`, request.url),
+      publicUrl(`/${lang}/auth/mfa?next=/${lang}/settings`),
     );
 
   // Ties the callback to the browser that started this. Without it, anyone

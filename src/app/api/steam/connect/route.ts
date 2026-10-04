@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthSession } from "@/server/auth/session";
+import { publicUrl } from "@/server/auth/public-url";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { STATE_COOKIE_OPTIONS } from "@/integrations/better-auth/cookies";
 import { hasLocale } from "@/shared/i18n/dictionaries";
@@ -17,14 +18,11 @@ export async function GET(request: NextRequest) {
 
   const current = await getAuthSession();
   const user = current?.user;
-  if (!user)
-    return NextResponse.redirect(
-      new URL(`/${lang}/login`, request.nextUrl.origin),
-    );
+  if (!user) return NextResponse.redirect(publicUrl(`/${lang}/login`));
 
   if (mfaChallengeRequired(current))
     return NextResponse.redirect(
-      new URL(`/${lang}/auth/mfa?next=/${lang}/settings`, request.url),
+      publicUrl(`/${lang}/auth/mfa?next=/${lang}/settings`),
     );
 
   // OpenID 2.0 has no state parameter, so this rides in `return_to`, which

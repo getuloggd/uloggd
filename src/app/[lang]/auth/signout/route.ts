@@ -1,5 +1,6 @@
 import { getAuth } from "@/server/auth/auth";
 import { sameOrigin } from "@/server/api/same-origin";
+import { publicUrl } from "@/server/auth/public-url";
 import { NextResponse, type NextRequest } from "next/server";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 
@@ -10,10 +11,7 @@ export async function POST(
   if (!sameOrigin(request)) return new Response(null, { status: 403 });
   const { lang } = await params;
   const locale = hasLocale(lang) ? lang : "pt-BR";
-  const response = NextResponse.redirect(
-    new URL(`/${locale}/login`, request.url),
-    303,
-  );
+  const response = NextResponse.redirect(publicUrl(`/${locale}/login`), 303);
   const signedOut = await getAuth().api.signOut({
     headers: request.headers,
     asResponse: true,

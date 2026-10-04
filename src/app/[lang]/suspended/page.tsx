@@ -236,10 +236,14 @@ export default async function SuspendedPage({ params }: Props) {
           <Link href={`/${lang}/legal/terms`} prefetch={false}>
             {tri(lang, "Regras da comunidade", "Community rules", "Reglas")}
           </Link>
-          <Link href={`/${lang}/auth/signout`} prefetch={false}>
-            <LogOut size={15} />
-            {t.signOut}
-          </Link>
+          {/* A form, not a link: the route only signs out on POST, so a
+              link here answered 405 and left the account signed in. */}
+          <form action={`/${lang}/auth/signout`} method="post">
+            <button type="submit">
+              <LogOut size={15} />
+              {t.signOut}
+            </button>
+          </form>
         </div>
       </div>
     </main>
