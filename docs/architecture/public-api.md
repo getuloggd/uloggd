@@ -9,17 +9,18 @@ listed at the end, and the reference a person reads lives at `/developers`.
 
 This project keeps authorisation in the database. Row-level security policies,
 column privileges and `security definer` functions decide what a request may
-read and write, and every one of them answers `auth.uid()`. The README says it
+read and write, and every one of them answers `private.current_profile_id()`
+(it was Supabase's `auth.uid()` until October 2026). The README says it
 plainly: a page that forgets a check is a rendering bug, not a data leak.
 
 An API key has to preserve that. There are two ways to give a key request an
 identity, and only one of them keeps the property.
 
-**A key resolves to its owner, and the request runs as that user.** The key is
-exchanged for a short-lived Supabase access token for the owner, and every
-query goes through PostgREST exactly as the website's do. All 108 definer
-functions, every policy and every column grant keep working untouched. A key
-can never do something its owner could not.
+**A key resolves to its owner, and the request runs as that user.** The
+request opens a transaction as `uloggd_authenticated` with the owner's id as
+the transaction's identity, exactly as the website's requests do. Every
+definer function, every policy and every column grant keeps working
+untouched. A key can never do something its owner could not.
 
 **A key talks to the service role and the API checks permissions itself.** This
 is the one to refuse. It moves authorisation out of the database and into
@@ -119,9 +120,9 @@ create table public.api_keys (
 - `expires_at` is nullable, but the interface should default to an expiry
   rather than to forever.
 - Row-level security: a row is readable and writable by
-  `profile_id = auth.uid()` and nobody else. `token_hash` is revoked from
-  `authenticated` entirely, and lookup happens inside a definer function, so a
-  stolen publishable key cannot enumerate hashes.
+  `profile_id = private.current_profile_id()` and nobody else. `token_hash` is
+  revoked from `uloggd_authenticated` entirely, and lookup happens inside a
+  definer function, so no request role can enumerate hashes.
 
 Format: `ulg_live_` followed by 32 url-safe characters. The prefix makes the
 string recognisable in a log or a paste, which is what makes leak scanning
@@ -136,13 +137,13 @@ Authorization: Bearer ulg_live_...
         |- reject: unknown, revoked, expired
         |- reject: scope not on the key        -> 403 insufficient_scope
         |- rate limit, keyed on the key rather than the account
-        |- mint a short-lived token for profile_id
-        `- run the query through PostgREST as that user
+        |- open a transaction as uloggd_authenticated
+        `- set the transaction's identity to profile_id and run the query
 ```
 
 Rate limiting already exists. `private.claim_rate_limit(action, allowance,
 window)` is what the comment and follow triggers use, and it keys on
-`auth.uid()`. It needs a variant keyed on a key id, or one noisy integration
+`private.current_profile_id()`. It needs a variant keyed on a key id, or one noisy integration
 spends its owner's website allowance and locks them out of their own account.
 
 Suggested ceilings, per key: 600 reads an hour, 60 writes an hour, and
@@ -212,8 +213,8 @@ Where this does **not** apply is server rendering. A server component and a
 route handler run in the same process, so a page that fetched its own HTTP
 endpoint would pay a round trip to reach code it could call directly, and would
 lose streaming while it waited. Discord's client is a browser; its server is
-not calling itself over the network either. Pages keep reading through
-Supabase on the server; the browser goes through v1.
+not calling itself over the network either. Pages read through the same
+server-side API layer and PostgreSQL transactions; the browser goes through v1.
 
 ## Order it was built in
 
@@ -230,11 +231,12 @@ Supabase on the server; the browser goes through v1.
 
 ### What deviated from this plan
 
-Requests do not mint a token. They open a transaction, become the
-`authenticated` role and set `request.jwt.claims` to the owner's id, which
-reaches the same place, since `auth.uid()` is the owner and every policy
-applies,
-without a signing secret the project does not have.
+Requests do not mint a token. They open a transaction, become
+`uloggd_authenticated` and set the transaction-local `uloggd.profile_id` (and
+`uloggd.mfa_verified`) to the owner's state, which reaches the same place,
+since `private.current_profile_id()` is the owner and every policy applies,
+without a signing secret. Until October 2026 this used Supabase's
+`authenticated` role and `request.jwt.claims`; the switch kept every policy.
 
 The write scopes did not wait for the reads to be trusted. That was a
 deliberate call to build the surface in one pass, and it is the one step here
@@ -243,8 +245,8 @@ taken on less evidence than the plan asked for.
 ### Still not built
 
 Nothing the website does. Every button in the browser goes through a route
-now; a grep for a Supabase `.from(` or `.rpc(` in a client component comes back
-empty.
+now, and no browser code talks to the database: the Supabase SDK is gone from
+the dependency tree, which `npm run check:independence` enforces.
 
 Two things stayed out of v1 on purpose, and both are internal routes under
 `/api` instead:
@@ -261,7 +263,7 @@ is one that can disagree with the first.
 (Organization members used to sit here for the same reason. The account type
 was removed in September 2026, and the route with it.)
 
-Signing in stays on the Supabase client, and should. Passwords, one-time
-codes, passkeys and the OAuth round trips are GoTrue's, and routing them
-through our own API would mean handling credentials that currently never touch
-our code.
+Signing in stays on Better Auth's own endpoints under `/api/auth`, and should.
+Passwords, one-time codes, passkeys and the OAuth round trips belong to the
+authentication service, not to an integration contract, so none of them is
+part of v1.

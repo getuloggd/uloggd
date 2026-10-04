@@ -54,7 +54,7 @@ usage as the tables grow. Review these indexes before adding more, because
 GIN indexes add work to inserts and updates.
 
 References: [PostgreSQL trigram indexes](https://www.postgresql.org/docs/17/pgtrgm.html),
-[Supabase query optimization](https://supabase.com/docs/guides/database/query-optimization).
+[PostgreSQL: using EXPLAIN](https://www.postgresql.org/docs/17/using-explain.html).
 
 ## Release candidate recheck, 30 September 2026
 

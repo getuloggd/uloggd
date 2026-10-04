@@ -1,0 +1,212 @@
+/* ── 404 and error screens ──────────────────────────────────────────────
+   No card and no illustration: the page's own column, type and colours,
+   with the large code as the only ornament. Left-aligned like every other
+   page heading on the site, so the screen reads as part of uloggd rather
+   than as a dialog dropped on top of it. */
+.status-screen {
+  display: flex;
+  align-items: center;
+  width: min(var(--page-max), 100%);
+  min-height: calc(100dvh - 64px);
+  margin: 0 auto;
+  padding: 48px 24px 64px;
+}
+.status-screen-body {
+  display: grid;
+  justify-items: start;
+  width: min(560px, 100%);
+}
+.status-screen-code {
+  margin: 0 0 14px;
+  color: var(--screen-muted);
+  font-size: clamp(4rem, 11vw, 6.5rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.06em;
+  line-height: 0.85;
+  opacity: 0.32;
+  user-select: none;
+}
+.status-screen h1 {
+  margin: 0;
+  color: var(--screen-white);
+  font-size: clamp(1.5rem, 3.4vw, 2rem);
+  font-weight: 680;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.status-screen-copy {
+  max-width: 480px;
+  margin: 12px 0 0;
+  color: var(--screen-dim);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.status-screen-search {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-top: 28px;
+}
+.status-screen-search label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  transition: border-color var(--motion-quick) var(--ease-out);
+}
+.status-screen-search label:focus-within {
+  border-color: rgb(88 101 242 / 58%);
+}
+.status-screen-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--screen-white);
+  font-size: 0.875rem;
+}
+.status-screen-search input::placeholder {
+  color: var(--screen-muted);
+  opacity: 0.75;
+}
+.status-screen-search button,
+.status-screen-primary {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--brand-blurple);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: filter var(--motion-quick) var(--ease-out);
+}
+.status-screen-search button:hover,
+.status-screen-primary:hover {
+  filter: brightness(1.08);
+}
+
+.status-screen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.status-screen-search + .status-screen-actions {
+  margin-top: 10px;
+}
+.status-screen-copy + .status-screen-actions {
+  margin-top: 28px;
+}
+.status-screen-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--screen-dim);
+  font-size: 0.8125rem;
+  font-weight: 620;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.status-screen-primary + .status-screen-secondary {
+  height: 44px;
+}
+.status-screen-secondary:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.status-screen-search button:active,
+.status-screen-primary:active,
+.status-screen-secondary:active {
+  transform: scale(0.97);
+}
+.status-screen :is(button, a, input):focus-visible {
+  outline: 2px solid rgb(121 131 245 / 82%);
+  outline-offset: 3px;
+}
+
+.status-screen-digest {
+  margin: 16px 0 0;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+}
+.status-screen-digest code {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--console-inset);
+  color: var(--screen-dim);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.6875rem;
+  user-select: all;
+}
+
+.status-screen-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  width: 100%;
+  margin-top: 36px;
+  padding-top: 18px;
+  border-top: 1px solid var(--shell-line);
+  font-size: 0.8125rem;
+}
+.status-screen-links > span {
+  color: var(--screen-muted);
+}
+.status-screen-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.status-screen-links a {
+  color: var(--screen-dim);
+}
+
+@media (max-width: 600px) {
+  .status-screen {
+    align-items: flex-start;
+    min-height: 0;
+    padding: 40px 16px 48px;
+  }
+  .status-screen-search {
+    flex-direction: column;
+  }
+  /* In a column, flex: 1 is a zero height basis and the field collapses. */
+  .status-screen-search label {
+    flex: none;
+  }
+  .status-screen-search button {
+    width: 100%;
+  }
+}

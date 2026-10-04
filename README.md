@@ -27,6 +27,13 @@
     <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat&amp;logo=typescript&amp;logoColor=white" alt="TypeScript" />
     <img src="https://img.shields.io/badge/Tailwind_CSS-4-0891B2?style=flat&amp;logo=tailwindcss&amp;logoColor=white" alt="Tailwind CSS 4" />
   </p>
+
+  <p>
+    <img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat&amp;logo=postgresql&amp;logoColor=white" alt="PostgreSQL 17" />
+    <img src="https://img.shields.io/badge/Drizzle_ORM-C5F74F?style=flat&amp;logo=drizzle&amp;logoColor=black" alt="Drizzle ORM" />
+    <img src="https://img.shields.io/badge/Better_Auth-111111?style=flat" alt="Better Auth" />
+    <img src="https://img.shields.io/badge/Redis-DC382D?style=flat&amp;logo=redis&amp;logoColor=white" alt="Redis" />
+  </p>
 </div>
 
 ## Overview
@@ -41,31 +48,36 @@ The interface is available in **Portuguese, English, and Spanish**, supports lig
 
 ## Features
 
-| Area                         | Capabilities                                                                                                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Library & copies**         | Track status, ratings, playtime, platforms, editions, storefronts, and ownership. Browse games and individual copies with search, filters, and pagination.         |
-| **Journeys & playlog**       | Organize playthroughs, record sessions, and capture notes, progress, and screenshots while you play.                                                               |
-| **Reviews & screenshots**    | Publish long-form reviews, rate individual aspects, and share galleries with spoiler controls.                                                                     |
-| **Collections & tier lists** | Build ordered collections and tier lists, personalize items, and organize lists into folders.                                                                      |
-| **Series & statistics**      | Follow series completion, explore your library's composition, and review your gaming year.                                                                         |
-| **Custom awards**            | Predict annual nominees or pick your own winners. Configure categories and rules, start from a preset, or limit eligibility to the current games in a chosen list. |
-| **Community & profiles**     | Follow players, discover shared interests, comment, like posts, and personalize your profile. Earn levels and minerals, and send minerals to other players.        |
-| **Privacy & moderation**     | Manage content visibility and blocks, with reporting, moderation queues, audited decisions, and account sanctions.                                                 |
-| **Public API**               | Integrate through `/api/v1` using scoped API keys and a multilingual reference with request and response examples.                                                 |
+| Area                         | Capabilities                                                                                                                                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Library & copies**         | Track status, ratings, playtime, platforms, editions, storefronts, and ownership. Browse games and individual copies with search, filters, and pagination.                                                 |
+| **Journeys & playlog**       | Organize playthroughs, record sessions, and capture notes, progress, and screenshots while you play.                                                                                                       |
+| **Reviews & screenshots**    | Publish long-form reviews, rate individual aspects, and share galleries with spoiler controls.                                                                                                             |
+| **Collections & tier lists** | Build ordered collections and tier lists, personalize items, and organize lists into folders.                                                                                                              |
+| **Series & statistics**      | Follow series completion, explore your library's composition, and review your gaming year.                                                                                                                 |
+| **Custom awards**            | Predict annual nominees or pick your own winners. Configure categories and rules, start from a preset, or limit eligibility to the current games in a chosen list. Editions can be liked and commented on. |
+| **Drafts**                   | Save a review, session, screenshot, list, tier list, or award as a draft and pick it up later from one page, filtered by kind.                                                                             |
+| **Community & profiles**     | Follow players, discover shared interests, comment, like posts, and personalize your profile. Earn levels and minerals, and send minerals to other players.                                                |
+| **Accounts & security**      | Sign in with email and password, Google, Discord, or Twitch. Protect the account with passkeys, authenticator codes, and recovery codes.                                                                   |
+| **Privacy & moderation**     | Manage content visibility and blocks, with reporting, moderation queues, audited decisions, and account sanctions.                                                                                         |
+| **Public API**               | Integrate through `/api/v1` using scoped API keys and a multilingual reference with request and response examples.                                                                                         |
 
 ## Technology
 
-| Layer                     | Implementation                                                                     |
-| ------------------------- | ---------------------------------------------------------------------------------- |
-| Application               | Next.js 16 App Router, React 19, TypeScript                                        |
-| Interface                 | Tailwind CSS 4, Base UI, Lucide, Motion                                            |
-| Database & authentication | PostgreSQL, Drizzle, Better Auth, row-level security, SQL migrations               |
-| Game catalog              | IGDB, batched queries, a request budget shared across workers                      |
-| Catalog caching           | Redis storage and refresh leases, bounded local LRU                                |
-| User media                | Square Cloud Blob through its S3-compatible API, Sharp processing, image screening |
-| Documentation             | Fumadocs and MDX                                                                   |
-| Quality                   | ESLint, Prettier, TypeScript, unit tests, database tests, Playwright               |
-| Production                | Persistent Node.js workers on Square Cloud, behind Cloudflare                      |
+| Layer           | Implementation                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| Application     | Next.js 16 App Router, React 19, TypeScript                                                       |
+| Interface       | Tailwind CSS 4, Base UI, Lucide, Motion                                                           |
+| Database        | PostgreSQL 17 through `pg` and Drizzle ORM, row-level security, checksummed SQL migrations        |
+| Authentication  | Better Auth: email and password, Google, Discord and Twitch OAuth, passkeys, TOTP, recovery codes |
+| Email           | Resend for verification, password reset, and email change messages                                |
+| Game catalog    | IGDB, batched queries, a request budget shared across workers                                     |
+| Catalog caching | Redis storage and refresh leases, bounded local LRU                                               |
+| User media      | Square Cloud Blob through its S3-compatible API, Sharp processing, image screening                |
+| Notifications   | Web push delivered from a PostgreSQL outbox by a worker in the launcher                           |
+| Documentation   | Fumadocs and MDX                                                                                  |
+| Quality         | ESLint, Prettier, TypeScript, unit tests, database tests, Playwright                              |
+| Production      | Persistent Node.js workers on Square Cloud, behind Cloudflare                                     |
 
 ## Getting started
 
@@ -128,25 +140,27 @@ Open [localhost:3000](http://localhost:3000).
 
 [`.env.example`](.env.example) contains the complete configuration template. Keep `.env.local` out of version control.
 
-| Configuration            | Variables                                                                                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Site origin              | `NEXT_PUBLIC_SITE_URL`                                                                                                                                         |
-| PostgreSQL               | `DATABASE_URL`, `DIRECT_URL`                                                                                                                                   |
-| Authentication           | `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`                              |
-| Authentication email     | `RESEND_API_KEY`, `AUTH_FROM_EMAIL` (a verified sender domain)                                                                                                 |
-| IGDB                     | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`                                                                                                                     |
-| Redis catalog storage    | `REDIS_URL`, `REDIS_CA_CERT` or `REDIS_CA_CERT_PATH`                                                                                                           |
-| User media               | `SQUARE_BLOB_ENDPOINT`, `SQUARE_BLOB_REGION`, `SQUARE_BLOB_BUCKET`, `SQUARE_BLOB_ACCESS_KEY_ID`, `SQUARE_BLOB_SECRET_ACCESS_KEY`, `NEXT_PUBLIC_MEDIA_BASE_URL` |
-| Turnstile                | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                                                       |
-| Steam                    | `STEAM_API_KEY`                                                                                                                                                |
-| Web push                 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `PUSH_DISPATCH_SECRET`                                               |
-| Backloggd partner import | `BACKLOGGD_PARTNER_USER_AGENT`, `BACKLOGGD_PARTNER_HEADER_NAME`, `BACKLOGGD_PARTNER_HEADER_VALUE`                                                              |
+| Configuration            | Variables                                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Site origin              | `NEXT_PUBLIC_SITE_URL`, optional `CONTACT_EMAIL` and `SUPPORT_EMAIL`                                                                                               |
+| PostgreSQL               | `DATABASE_URL`, `DIRECT_URL`, optional `API_POOL_MAX`                                                                                                              |
+| Authentication           | `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, optional `AGE_ASSERTION_SECRET` |
+| Authentication email     | `RESEND_API_KEY`, `AUTH_FROM_EMAIL` (a verified sender domain)                                                                                                     |
+| IGDB and Twitch sign-in  | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, optional `IGDB_REQUESTS_PER_SECOND`                                                                                    |
+| Redis catalog storage    | `REDIS_URL`, `REDIS_CA_CERT` or `REDIS_CA_CERT_PATH`                                                                                                               |
+| User media               | `SQUARE_BLOB_ENDPOINT`, `SQUARE_BLOB_REGION`, `SQUARE_BLOB_BUCKET`, `SQUARE_BLOB_ACCESS_KEY_ID`, `SQUARE_BLOB_SECRET_ACCESS_KEY`, `NEXT_PUBLIC_MEDIA_BASE_URL`     |
+| Turnstile                | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                                                           |
+| Steam                    | `STEAM_API_KEY`                                                                                                                                                    |
+| Web push                 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `PUSH_DISPATCH_SECRET`                                                   |
+| Backloggd partner import | `BACKLOGGD_PARTNER_USER_AGENT`, `BACKLOGGD_PARTNER_HEADER_NAME`, `BACKLOGGD_PARTNER_HEADER_VALUE`                                                                  |
 
 **Build-time configuration.** `NEXT_PUBLIC_*` values are embedded in browser code during `next build`. Configure them in the build environment as well as the deployment environment. `NEXT_PUBLIC_SITE_URL` is required for canonical URLs, sitemaps, and social cards.
 
 **Database connections.** Use a standard PostgreSQL URL or compatible transaction pooler for `DATABASE_URL`. `DIRECT_URL` must support session-level operations for migrations and database tests. Runtime pool sizing is configurable through `API_POOL_MAX`.
 
 **Server credentials.** Database credentials, authentication secrets, storage credentials, and provider secrets remain server-only. Never put them behind a `NEXT_PUBLIC_` prefix.
+
+**Public origin.** `BETTER_AUTH_URL` must be the exact public origin, such as `https://uloggd.com`. Route handlers build every absolute redirect from it, because behind the edge a request's own URL is the internal listener.
 
 **OAuth callbacks.** Register `/api/auth/callback/google`, `/api/auth/callback/discord`, and `/api/auth/callback/twitch` under your `BETTER_AUTH_URL` origin. Public profiles start empty; provider names and photos are never copied into them automatically. See [authentication operations](docs/operations/self-hosted-auth.md).
 
@@ -193,10 +207,11 @@ Read [Project structure](docs/architecture/project-structure.md) for dependency 
 | `npm run start`              | Serve a local production build                      |
 | `npm run lint`               | Check ESLint rules                                  |
 | `npm run check:architecture` | Check dependency boundaries and runtime cycles      |
+| `npm run check:independence` | Check that nothing depends on Supabase again        |
 | `npm run format:check`       | Check repository formatting                         |
 | `npm run format`             | Apply Prettier formatting                           |
 | `npm run db:check`           | Verify both database connections                    |
-| `npm run db:apply`           | Apply pending SQL migrations                        |
+| `npm run db:apply`           | Apply pending SQL migrations from `db/`             |
 | `npm run test:unit`          | Run all recursively discovered unit tests           |
 | `npm run test:db`            | Run database tests sequentially                     |
 | `npm run test:e2e`           | Run Playwright against the development server       |
@@ -221,7 +236,7 @@ npx playwright install chromium
 npm run test:e2e:built
 ```
 
-The [Checks workflow](.github/workflows/checks.yml) runs type generation, TypeScript, lint, architecture checks, formatting checks, unit tests, and a production build. Database and browser suites run separately with the configured test environment.
+The [Checks workflow](.github/workflows/checks.yml) runs type generation, TypeScript, lint, architecture and provider independence checks, formatting checks, unit tests, and a production build. Database and browser suites run separately with the configured test environment.
 
 ## Deploy
 
@@ -237,7 +252,7 @@ The [Deploy workflow](.github/workflows/deploy.yml) validates the application, b
 
 Configure the repository secrets required by the workflow, including `SQUARE_TOKEN`, `SQUARE_APPLICATION_ID`, the public build variables, and IGDB credentials. Configure runtime database, cache, authentication, and storage secrets in the Square Cloud application environment.
 
-Database migrations are managed separately from code deployment. Apply compatible schema changes before deploying code that requires them.
+Database migrations are managed separately from code deployment. Apply compatible schema changes with `npm run db:apply` before deploying code that requires them. Backup, restore, and moving to another PostgreSQL host are covered in [authentication and PostgreSQL operations](docs/operations/self-hosted-auth.md).
 
 ## Documentation
 
@@ -246,6 +261,7 @@ Database migrations are managed separately from code deployment. Apply compatibl
 | Documentation index                  | [`docs/README.md`](docs/README.md)                                        |
 | Project structure & dependency rules | [Architecture guide](docs/architecture/project-structure.md)              |
 | Database & migrations                | [Database architecture](docs/architecture/database.md)                    |
+| Authentication, backup & portability | [Authentication operations](docs/operations/self-hosted-auth.md)          |
 | API design                           | [Public API architecture](docs/architecture/public-api.md)                |
 | Live API reference                   | [uloggd.com/en/developers](https://uloggd.com/en/developers)              |
 | Media storage & processing           | [Square Cloud Blob operations](docs/operations/square-blob-media.md)      |

@@ -310,7 +310,7 @@ chunked by 100, with every edition page retained. `readSeriesPages` schedules
 rounds of still-incomplete queries; the shared IGDB adapter packs ten queries
 per multiquery request and uses its existing 12-hour Next cache and in-flight
 sharing. Fields are limited to names, covers, release dates and explicit relations.
-No new React cache or Supabase catalogue mirror is introduced. Failed/incomplete
+No new React cache or SQL catalogue mirror is introduced. Failed/incomplete
 catalogue reads throw on this endpoint, so a failure cannot claim an empty shelf.
 The browser retains already read pages on transient errors and offers retry;
 access denial clears retained private content.

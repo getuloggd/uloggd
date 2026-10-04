@@ -1,10 +1,14 @@
 "use client";
 
-import { RotateCcw, Compass, TriangleAlert } from "lucide-react";
+import { House, RotateCcw } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { tri } from "@/shared/i18n/ui-text";
+import {
+  StatusScreen,
+  StatusScreenLinks,
+  useBoundaryLang,
+} from "@/components/shared/status-screen";
 
 export default function Error({
   error,
@@ -13,11 +17,7 @@ export default function Error({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
-  const pathname = usePathname();
-  // These boundaries render outside the [lang] params, so the locale is read
-  // back off the path.
-  const segment = pathname.split("/")[1];
-  const lang: UiLang = segment === "en" || segment === "es" ? segment : "pt-BR";
+  const lang = useBoundaryLang();
   useEffect(() => {
     console.error(error);
     void fetch("/api/telemetry", {
@@ -33,46 +33,44 @@ export default function Error({
     }).catch(() => undefined);
   }, [error]);
   return (
-    <main className="not-found-page">
-      <section className="not-found-card">
-        <div className="not-found-orbit" aria-hidden>
-          <span>
-            <TriangleAlert size={27} />
-          </span>
-          <i />
-        </div>
-        <h1>
-          {tri(
-            lang,
-            "Algo deu errado por aqui",
-            "Something went wrong here",
-            "Algo salió mal por aquí",
-          )}
-        </h1>
-        <p>
-          {tri(
-            lang,
-            "Não foi possível carregar esta página agora. Tente novamente em instantes. Se continuar, volte para o catálogo.",
-            "This page could not be loaded right now. Try again in a moment. If it keeps happening, head back to the catalog.",
-            "No se pudo cargar esta página ahora. Inténtalo en un momento; si sigue pasando, vuelve al catálogo.",
-          )}
+    <StatusScreen
+      code={tri(lang, "Erro", "Error", "Error")}
+      title={tri(
+        lang,
+        "Não foi possível carregar esta página",
+        "This page could not be loaded",
+        "No se pudo cargar esta página",
+      )}
+      description={tri(
+        lang,
+        "Foi um problema do nosso lado, não do que você fez. Tente de novo; se continuar, volte em alguns minutos.",
+        "The problem was on our side, not something you did. Try again; if it keeps happening, come back in a few minutes.",
+        "El problema fue de nuestro lado, no algo que hiciste. Inténtalo de nuevo; si sigue pasando, vuelve en unos minutos.",
+      )}
+    >
+      <div className="status-screen-actions">
+        <button
+          type="button"
+          className="status-screen-primary"
+          onClick={() => retry()}
+        >
+          <RotateCcw size={15} aria-hidden />
+          {tri(lang, "Tentar de novo", "Try again", "Reintentar")}
+        </button>
+        <Link className="status-screen-secondary" href={`/${lang}`}>
+          <House size={15} aria-hidden />
+          {tri(lang, "Ir para o início", "Go home", "Ir al inicio")}
+        </Link>
+      </div>
+      {/* The digest is how a report finds this error in the logs; the
+          message itself never reaches the browser in production. */}
+      {error.digest && (
+        <p className="status-screen-digest">
+          {tri(lang, "Código do erro", "Error code", "Código del error")}{" "}
+          <code>{error.digest}</code>
         </p>
-        <div className="not-found-actions">
-          <button type="button" onClick={() => retry()}>
-            <RotateCcw size={17} />
-            {tri(lang, "Tentar novamente", "Try again", "Reintentar")}
-          </button>
-          <Link href={`/${lang}`}>
-            <Compass size={17} />
-            {tri(
-              lang,
-              "Explorar o catálogo",
-              "Explore catalog",
-              "Explorar el catálogo",
-            )}
-          </Link>
-        </div>
-      </section>
-    </main>
+      )}
+      <StatusScreenLinks lang={lang} />
+    </StatusScreen>
   );
 }

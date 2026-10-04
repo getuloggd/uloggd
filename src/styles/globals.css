@@ -24,6 +24,7 @@
 @import "../components/shared/styles/content-surfaces.css";
 @import "../features/journal/styles/journeys.css";
 @import "../components/shared/styles/content-actions.css";
+@import "../components/shared/styles/status-screen.css";
 @import "../features/reviews/styles/detail.css";
 @import "../features/lists/styles/editor-controls.css";
 @import "../features/home/styles/community.css";
