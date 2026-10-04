@@ -29,9 +29,9 @@ function createIgdbClient({
       for (const accept of pending.values()) accept({ refused: true });
     });
   }
-  const acquire = () => {
+  const acquire = (priority) => {
     const id = ++sequence;
-    if (!clustered) return local.acquire(String(id));
+    if (!clustered) return local.acquire(String(id), priority);
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         pending.delete(id);
@@ -53,16 +53,16 @@ function createIgdbClient({
           },
         });
       });
-      send({ type: "uloggd:igdb-slot", id }, (error) => {
+      send({ type: "uloggd:igdb-slot", id, priority }, (error) => {
         if (error) pending.get(id)?.({ refused: true });
       });
     });
   };
   return {
-    async acquire() {
+    async acquire(priority = "foreground") {
       const deadline = Date.now() + 16000;
       while (Date.now() < deadline) {
-        const lease = await acquire();
+        const lease = await acquire(priority);
         // A worker delayed by rendering cannot burst previously granted slots.
         if (Date.now() - lease.at <= 50) return lease.release;
         lease.release();

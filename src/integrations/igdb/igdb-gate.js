@@ -1,4 +1,13 @@
-/** Grants live request leases, rather than booking sends that can outlive a hold. */
+/**
+ * Grants live request leases, rather than booking sends that can outlive a hold.
+ *
+ * Two lines. A page waiting on a game is "foreground" and always goes first.
+ * A refresh of an answer that is already being served from cache is
+ * "background": it only takes a slot no page is waiting for, a few at a time,
+ * and gives up quietly rather than queueing behind pages. Without the split,
+ * a burst of stale answers refreshing after a deploy took the whole budget,
+ * and the pages that had nothing cached were the ones told "rate limited".
+ */
 function createIgdbGate({
   limit = 4,
   windowMs = 1100,
@@ -6,12 +15,17 @@ function createIgdbGate({
   maxQueue = 128,
   maxWaitMs = 15000,
   maxLeaseMs = 11000,
+  backgroundLimit = 2,
+  backgroundQueue = 32,
+  backgroundWaitMs = 8000,
   now = Date.now,
 } = {}) {
   const rate = Math.max(1, Math.min(4, Math.floor(limit)));
   const openLimit = Math.max(1, Math.min(8, Math.floor(concurrency)));
   const queued = new Map();
+  const behind = new Map();
   const active = new Map();
+  const backgroundActive = new Set();
   const starts = [];
   let heldUntil = 0;
   let timer;
@@ -20,7 +34,13 @@ function createIgdbGate({
     timer = undefined;
     const at = now();
     while (starts.length && starts[0] <= at - windowMs) starts.shift();
-    while (queued.size && active.size < openLimit) {
+    const next = () =>
+      queued.size
+        ? queued
+        : behind.size && backgroundActive.size < backgroundLimit
+          ? behind
+          : null;
+    while (next() && active.size < openLimit) {
       const wait = Math.max(
         heldUntil - at,
         starts.length >= rate ? starts[0] + windowMs - at : 0,
@@ -29,11 +49,14 @@ function createIgdbGate({
         timer = setTimeout(pump, wait);
         return;
       }
-      const [key, pending] = queued.entries().next().value;
-      queued.delete(key);
+      const line = next();
+      const [key, pending] = line.entries().next().value;
+      line.delete(key);
       clearTimeout(pending.timer);
       starts.push(at);
+      if (line === behind) backgroundActive.add(key);
       const release = () => {
+        backgroundActive.delete(key);
         if (!active.delete(key)) return;
         clearTimeout(expiry);
         pump();
@@ -44,18 +67,23 @@ function createIgdbGate({
     }
   }
   return {
-    acquire(key) {
-      if (queued.has(key) || active.has(key))
+    acquire(key, priority = "foreground") {
+      if (queued.has(key) || behind.has(key) || active.has(key))
         return Promise.reject(new Error("Duplicate IGDB lease"));
-      if (queued.size >= maxQueue)
+      const background = priority === "background";
+      const line = background ? behind : queued;
+      if (line.size >= (background ? backgroundQueue : maxQueue))
         return Promise.reject(new Error("IGDB is rate limited right now"));
       return new Promise((resolve, reject) => {
-        const expiry = setTimeout(() => {
-          queued.delete(key);
-          reject(new Error("IGDB is rate limited right now"));
-          pump();
-        }, maxWaitMs);
-        queued.set(key, { resolve, reject, timer: expiry });
+        const expiry = setTimeout(
+          () => {
+            line.delete(key);
+            reject(new Error("IGDB is rate limited right now"));
+            pump();
+          },
+          background ? backgroundWaitMs : maxWaitMs,
+        );
+        line.set(key, { resolve, reject, timer: expiry });
         pump();
       });
     },
@@ -63,10 +91,11 @@ function createIgdbGate({
       active.get(key)?.();
     },
     cancel(key) {
-      const pending = queued.get(key);
-      if (pending) {
+      for (const line of [queued, behind]) {
+        const pending = line.get(key);
+        if (!pending) continue;
         clearTimeout(pending.timer);
-        queued.delete(key);
+        line.delete(key);
         pending.reject(new Error("IGDB request cancelled"));
       }
       active.get(key)?.();
@@ -75,6 +104,7 @@ function createIgdbGate({
     cancelOwner(prefix, includeActive = true) {
       for (const key of [
         ...queued.keys(),
+        ...behind.keys(),
         ...(includeActive ? active.keys() : []),
       ])
         if (key.startsWith(prefix)) this.cancel(key);
@@ -94,7 +124,7 @@ function attachIgdbGate(cluster, gate) {
     if (message?.type === "uloggd:igdb-release") gate.release(key);
     if (message?.type === "uloggd:igdb-cancel") gate.cancel(key);
     if (message?.type !== "uloggd:igdb-slot") return;
-    void gate.acquire(key).then(
+    void gate.acquire(key, message.priority).then(
       (lease) => {
         if (!worker.isConnected()) return lease.release();
         worker.send(

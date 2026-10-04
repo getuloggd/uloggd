@@ -1,3 +1,15 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
+const background = new AsyncLocalStorage<true>();
+
+/**
+ * Whether the running code is a background refresh, so whatever it sends
+ * upstream can wait behind a page that is rendering.
+ */
+export function inCatalogBackground() {
+  return background.getStore() === true;
+}
+
 /** Bounded process work for the persistent cluster. No request APIs or Next after context. */
 export function createCatalogBackgroundQueue(limit = 4, maxQueued = 64) {
   let active = 0;
@@ -7,7 +19,7 @@ export function createCatalogBackgroundQueue(limit = 4, maxQueued = 64) {
       active++;
       const task = queue.shift()!;
       void Promise.resolve()
-        .then(task)
+        .then(() => background.run(true, task))
         .catch(() => {})
         .finally(() => {
           active--;

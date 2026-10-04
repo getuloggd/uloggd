@@ -1,4 +1,5 @@
+import type { IgdbPriority } from "./igdb-gate";
 export function createIgdbClient(options?: { limit?: number }): {
-  acquire(): Promise<() => void>;
+  acquire(priority?: IgdbPriority): Promise<() => void>;
   hold(ms: number): void;
 };

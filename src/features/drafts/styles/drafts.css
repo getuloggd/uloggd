@@ -176,28 +176,107 @@
   font-size: 0.75rem;
 }
 .drafts-continue {
-  margin-left: auto;
-  color: var(--brand-blurple-bright);
-  font-size: 0.75rem;
-  font-weight: 650;
-}
-.drafts-remove,
-.drafts-confirm button {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 6px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0 12px;
+  border: 1px solid rgb(88 101 242 / 30%);
+  border-radius: 8px;
+  background: var(--brand-blurple-wash);
+  color: var(--tonal-brand-text);
+  font-size: 0.75rem;
+  font-weight: 650;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out);
 }
+.drafts-row:hover .drafts-continue {
+  border-color: rgb(88 101 242 / 48%);
+  background: rgb(88 101 242 / 20%);
+}
+/* The bin: a square of its own beside the row, quiet until it is aimed at. */
+.drafts-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--screen-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.drafts-remove:hover {
+  background: color-mix(in srgb, var(--danger-text) 10%, transparent);
+  color: var(--danger-text);
+}
+/* Asking before deleting: one line, the question then the two answers, in
+   place of the bin. */
 .drafts-confirm {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
   gap: 8px;
-  max-width: 320px;
+  max-width: 440px;
+  padding-left: 12px;
+  border-left: 1px solid var(--shell-line);
 }
 .drafts-confirm small {
-  flex-basis: 100%;
+  min-width: 0;
+  margin-right: 4px;
   color: var(--screen-muted);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.drafts-confirm button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  font-weight: 620;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    filter var(--motion-quick) var(--ease-out);
+}
+.drafts-confirm button:hover:not(:disabled) {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.drafts-confirm button[data-danger] {
+  border-color: transparent;
+  background: var(--danger-text);
+  color: #fff;
+}
+.drafts-confirm button[data-danger]:hover:not(:disabled) {
+  background: var(--danger-text);
+  color: #fff;
+  filter: brightness(1.08);
+}
+.drafts-confirm button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.drafts-remove:focus-visible,
+.drafts-confirm button:focus-visible,
+.drafts-row:focus-visible {
+  outline: 2px solid rgb(121 131 245 / 82%);
+  outline-offset: 2px;
 }
 @media (max-width: 620px) {
   .drafts-list > li {
@@ -205,6 +284,17 @@
   }
   .drafts-continue {
     display: none;
+  }
+  .drafts-confirm {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    max-width: none;
+    padding: 10px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--shell-line);
+  }
+  .drafts-confirm small {
+    flex-basis: 100%;
   }
 }
 .drafts-list[aria-busy="true"]:not(.drafts-loading) {

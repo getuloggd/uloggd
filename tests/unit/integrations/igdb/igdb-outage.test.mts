@@ -31,13 +31,18 @@ test("the readers that decorate a page degrade instead of throwing", async () =>
 
 test("a failed lookup is never remembered as a missing game", async () => {
   const igdb = await read("src/integrations/igdb/igdb.ts");
-  // The early return comes before the memo is written, so the ids are asked
-  // for again once IGDB is back rather than hidden for the memo's lifetime.
-  const byId = igdb.slice(igdb.indexOf("export async function getGamesByIds"));
-  assert.ok(
-    byId.indexOf("if (!fetched) return found;") <
-      byId.indexOf("gameMemo.set(game.id"),
+  // A game IGDB does not have is cached as an empty answer. That answer may
+  // only come from a response: the upstream call has to come first and must
+  // not be caught inside the loader, so a failure throws past the cache,
+  // which then stores nothing and asks again once IGDB is back.
+  const loader = igdb.slice(
+    igdb.indexOf("async function readGamesKeyed"),
+    igdb.indexOf("export async function getGamesByIds"),
   );
+  const fetched = loader.indexOf("await fetchMultiquery");
+  const empty = loader.indexOf("row ? [normalize(row)] : []");
+  assert.ok(fetched > 0 && empty > fetched);
+  assert.doesNotMatch(loader, /catch/);
 });
 
 test("a list or library whose games did not load says so", async () => {

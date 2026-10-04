@@ -36,8 +36,11 @@ const store = createRedisCatalogStore(
 export const publicCatalogue = (globalThis.uloggdPublicCatalogue ??=
   createPublicCatalogCache({
     store,
-    maxBytes: 8 * 1024 * 1024,
-    maxEntries: 5000,
+    // Each worker's first stop before Redis. Games are cached one apiece
+    // now, a couple of kilobytes each, so this holds a working set of a few
+    // thousand games and the answers around them without a network hop.
+    maxBytes: 64 * 1024 * 1024,
+    maxEntries: 30_000,
     defer: deferCatalogue,
     onRefreshError: () => {
       if (Date.now() - warnedAt < 60_000) return;

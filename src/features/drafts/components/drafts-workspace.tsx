@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
+  ArrowRight,
   Camera,
   FilePen,
   LayoutGrid,
@@ -220,6 +221,7 @@ export function DraftsWorkspace({
                   </span>
                   <span className="drafts-continue">
                     {tri(lang, "Continuar", "Continue", "Continuar")}
+                    <ArrowRight size={13} aria-hidden />
                   </span>
                 </Link>
                 {confirming === draft.id ? (
@@ -228,9 +230,9 @@ export function DraftsWorkspace({
                       {owns
                         ? tri(
                             lang,
-                            "Isso exclui o rascunho de vez, com tudo o que já foi montado nele.",
-                            "This deletes the draft for good, with everything already built in it.",
-                            "Esto elimina el borrador para siempre, con todo lo que ya tiene.",
+                            "Excluir de vez, com tudo o que tem nele?",
+                            "Delete it for good, with everything in it?",
+                            "¿Eliminarlo para siempre, con todo lo que tiene?",
                           )
                         : tri(
                             lang,

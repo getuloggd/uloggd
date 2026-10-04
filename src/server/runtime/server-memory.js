@@ -83,4 +83,24 @@ function memoryPlan({ workers, env = process.env }) {
   return { budgetMb, heapMb, rssLimitMb };
 }
 
-module.exports = { memoryPlan, readCgroupLimitBytes };
+/**
+ * How many workers this machine can carry.
+ *
+ * One fewer than the cores, so the primary (which also runs the IGDB gate and
+ * the push worker) keeps one, and no more than the memory allows at about
+ * 900MB a worker, which is what a warm Next worker with its caches settles at.
+ * A larger plan therefore grows the cluster by itself; WEB_CONCURRENCY still
+ * pins it.
+ */
+function workerCountFor({ env = process.env } = {}) {
+  const pinned = positive(env.WEB_CONCURRENCY);
+  if (pinned) return Math.floor(pinned);
+  const { budgetMb } = memoryPlan({ workers: 1, env });
+  const cores =
+    typeof os.availableParallelism === "function"
+      ? os.availableParallelism()
+      : os.cpus().length;
+  return Math.max(2, Math.min(cores - 1, Math.floor(budgetMb / 900), 8));
+}
+
+module.exports = { memoryPlan, readCgroupLimitBytes, workerCountFor };

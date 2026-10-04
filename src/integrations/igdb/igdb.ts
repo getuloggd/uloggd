@@ -13,6 +13,7 @@ import {
 import { createHash } from "node:crypto";
 import { publicCatalogue } from "@/features/catalog/server/catalog-runtime";
 import { mapCatalogQueries } from "@/server/cache/catalog-concurrency";
+import { inCatalogBackground } from "@/server/cache/catalog-background";
 import { resolveAgeRating } from "@/features/age/age-ratings";
 import {
   CATALOG_PAGE_SIZE,
@@ -420,7 +421,9 @@ async function igdbFetch<T>(endpoint: string, body: string): Promise<T[]> {
   const token = await getAccessToken();
   for (let attempt = 0; ; attempt += 1) {
     if (breakerOpen()) throw new Error("IGDB is rate limited right now");
-    const release = await igdbClient.acquire();
+    const release = await igdbClient.acquire(
+      inCatalogBackground() ? "background" : "foreground",
+    );
     let delay = 0;
     try {
       if (breakerOpen()) throw new Error("IGDB is rate limited right now");
@@ -465,6 +468,57 @@ async function igdbFetch<T>(endpoint: string, body: string): Promise<T[]> {
   }
 }
 
+/** Throws unless every named sub-query of a multiquery came back. */
+function assertMultiquery(body: string, rows: unknown[]) {
+  const expected = [...body.matchAll(/query\s+\S+\s+"(q\d+)"/g)].map(
+    (match) => match[1],
+  );
+  const results = new Map(
+    (rows as { name?: string; result?: unknown[]; count?: number }[]).map(
+      (row) => [row.name, row],
+    ),
+  );
+  if (
+    expected.some((name) => {
+      const row = results.get(name);
+      return !Array.isArray(row?.result) && typeof row?.count !== "number";
+    })
+  )
+    throw new Error("IGDB omitted a query result");
+}
+
+/**
+ * Sub-queries packed ten to a request, straight to IGDB. For readers that
+ * cache each answer under its own key: caching the packed request as well
+ * would only store the same rows a second time, under a key nobody repeats.
+ */
+async function fetchMultiquery<T>(
+  parts: { endpoint: string; body: string }[],
+): Promise<T[][]> {
+  const groups = Array.from(
+    { length: Math.ceil(parts.length / 10) },
+    (_, index) => parts.slice(index * 10, index * 10 + 10),
+  );
+  const answers = await mapCatalogQueries(groups, async (group) => {
+    const body = group
+      .map(
+        (part, index) =>
+          `query ${part.endpoint} "q${index}" {
+${part.body.trim()}
+};`,
+      )
+      .join("\n");
+    const rows = await igdbFetch<{ name: string; result?: T[] }>(
+      "multiquery",
+      body,
+    );
+    assertMultiquery(body, rows);
+    const byName = new Map(rows.map((row) => [row.name, row]));
+    return group.map((_, index) => byName.get(`q${index}`)?.result ?? []);
+  });
+  return answers.flat();
+}
+
 async function queryIgdbRaw<T>(
   endpoint: string,
   body: string,
@@ -480,25 +534,7 @@ async function queryIgdbRaw<T>(
     [key],
     async () => {
       const rows = await igdbFetch<T>(endpoint, body);
-      if (endpoint === "multiquery") {
-        const expected = [...body.matchAll(/query\s+\S+\s+"(q\d+)"/g)].map(
-          (match) => match[1],
-        );
-        const results = new Map(
-          (rows as { name?: string; result?: unknown[]; count?: number }[]).map(
-            (row) => [row.name, row],
-          ),
-        );
-        if (
-          expected.some((name) => {
-            const row = results.get(name);
-            return (
-              !Array.isArray(row?.result) && typeof row?.count !== "number"
-            );
-          })
-        )
-          throw new Error("IGDB omitted a query result");
-      }
+      if (endpoint === "multiquery") assertMultiquery(body, rows);
       return new Map([[key, rows]]);
     },
     {
@@ -1151,12 +1187,73 @@ export async function getPopularGames(): Promise<Game[]> {
   ).catch(unavailable("popular games", [] as Game[]));
 }
 
-// Pages hydrate heavily overlapping id sets (covers, lists, activity), so a
-// per-id memo keeps repeat lookups off IGDB entirely. Misses are negative
-// cached briefly so unknown ids don't refetch on every render.
-const GAME_MEMO_TTL = 30 * 60 * 1000;
-const GAME_MEMO_MAX = 4000;
-const gameMemo = new Map<number, { game: Game | null; expires: number }>();
+const GAME_BY_ID_FIELDS = `fields name,slug,summary,total_rating,total_rating_count,first_release_date,cover.image_id,artworks.image_id,screenshots.image_id,genres.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source;`;
+const GAME_BY_SLUG_FIELDS = `fields name,slug,summary,total_rating,total_rating_count,first_release_date,
+      cover.image_id,artworks.image_id,screenshots.image_id,genres.name,platforms.name,
+      involved_companies.developer,involved_companies.publisher,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source;`;
+
+/**
+ * One game, cached as itself.
+ *
+ * These readers used to cache the whole query, which is the exact set of ids
+ * a page asked for. Every list, shelf and profile asks for a different set,
+ * so the key almost never came round again: Redis held the answers and
+ * nothing read them, each worker kept a private 30-minute memo, and nearly
+ * every page went to IGDB. That is what spent the four requests a second and
+ * answered "rate limited" to everything else.
+ *
+ * Keyed per game, a game read once is read from Redis by every page and
+ * every worker after that, and only the games nobody has asked for yet go
+ * upstream: a hundred to a query, ten queries to a request. A game IGDB does
+ * not have is remembered as an empty answer, so it is not asked for again on
+ * every render. Game details barely change, so a stale answer is served for
+ * a week while it refreshes in the background.
+ */
+const GAME_CACHE = {
+  ttlMs: 12 * CACHE_HOURS * 1000,
+  staleMs: 7 * 24 * CACHE_HOURS * 1000,
+};
+
+async function readGamesKeyed<K extends string | number>(
+  wanted: K[],
+  prefix: string,
+  keyOf: (game: IgdbGameResponse) => K,
+  query: (batch: K[]) => string,
+): Promise<Map<K, Game>> {
+  const numeric = typeof wanted[0] === "number";
+  const cached = await publicCatalogue.read<Game>(
+    wanted.map((one) => prefix + one),
+    async (keys) => {
+      const missing = keys.map(
+        (key) =>
+          (numeric
+            ? Number(key.slice(prefix.length))
+            : key.slice(prefix.length)) as K,
+      );
+      const batches = Array.from(
+        { length: Math.ceil(missing.length / 100) },
+        (_, index) => missing.slice(index * 100, index * 100 + 100),
+      );
+      const rows = await fetchMultiquery<IgdbGameResponse>(
+        batches.map((batch) => ({ endpoint: "games", body: query(batch) })),
+      );
+      const byKey = new Map(rows.flat().map((row) => [keyOf(row), row]));
+      return new Map(
+        keys.map((key, index) => {
+          const row = byKey.get(missing[index]);
+          return [key, row ? [normalize(row)] : []];
+        }),
+      );
+    },
+    GAME_CACHE,
+  );
+  const found = new Map<K, Game>();
+  for (const one of wanted) {
+    const game = cached.get(prefix + one)?.[0];
+    if (game) found.set(one, game);
+  }
+  return found;
+}
 
 export async function getGamesByIds(ids: number[]): Promise<Game[]> {
   if (E2E_ENABLED) {
@@ -1167,59 +1264,24 @@ export async function getGamesByIds(ids: number[]): Promise<Game[]> {
     .filter((id) => Number.isInteger(id) && id > 0)
     .sort((a, b) => a - b);
   if (!safeIds.length) return [];
-  const now = Date.now();
-  const found: Game[] = [];
-  const missing: number[] = [];
-  for (const id of safeIds) {
-    const memo = gameMemo.get(id);
-    if (memo && memo.expires > now) {
-      if (memo.game) found.push(memo.game);
-    } else missing.push(id);
-  }
-  if (!missing.length) return found;
-  const batches = Array.from(
-    { length: Math.ceil(missing.length / 100) },
-    (_, index) => missing.slice(index * 100, index * 100 + 100),
-  );
-  // A hundred ids at a time, ten of those batches per request: a library of a
-  // thousand games is one request rather than ten, one after another.
-  const fetched = (
-    await queryGamesMulti(
-      batches.map(
-        (batch) => `
-          fields name,slug,summary,total_rating,total_rating_count,first_release_date,cover.image_id,artworks.image_id,screenshots.image_id,genres.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source;
+  try {
+    const found = await readGamesKeyed(
+      safeIds,
+      "game:v1:",
+      (row) => row.id,
+      (batch) => `
+          ${GAME_BY_ID_FIELDS}
           where id = (${batch.join(",")});
           limit ${batch.length};
         `,
-      ),
-      12 * CACHE_HOURS,
-    ).catch(unavailable("games by id", null))
-  )?.flat();
-  // A failed read answers with what was already known and remembers
-  // nothing: marking these as missing would hide them for the memo's
-  // whole lifetime after IGDB came back.
-  if (!fetched) return found;
-  const fetchedIds = new Set(fetched.map((game) => game.id));
-  const expires = now + GAME_MEMO_TTL;
-  for (const game of fetched) gameMemo.set(game.id, { game, expires });
-  for (const id of missing) {
-    if (!fetchedIds.has(id)) gameMemo.set(id, { game: null, expires });
+    );
+    return [...found.values()];
+  } catch (error) {
+    return unavailable("games by id", [] as Game[])(error);
   }
-  while (gameMemo.size > GAME_MEMO_MAX) {
-    const oldest = gameMemo.keys().next().value;
-    if (oldest === undefined) break;
-    gameMemo.delete(oldest);
-  }
-  return [...found, ...fetched];
 }
 
-// Markdown game cards reference games by slug; same memo strategy as ids.
-const slugMemo = new Map<string, { game: Game | null; expires: number }>();
-// Importers can validate hundreds of exact IGDB slugs at once. A 100-item body
-// remains small while cutting large-library validation from dozens of upstream
-// round trips to a handful.
-const SLUG_BATCH = 100;
-
+// Markdown game cards reference games by slug; cached per slug the same way.
 export async function getGamesBySlugs(slugs: string[]): Promise<Game[]> {
   const safeSlugs = [...new Set(slugs.map((slug) => slug.trim().toLowerCase()))]
     .filter((slug) => /^[a-z0-9-]{1,80}$/.test(slug))
@@ -1232,54 +1294,21 @@ export async function getGamesBySlugs(slugs: string[]): Promise<Game[]> {
     const { e2eGamesBySlugs } = await import("@/integrations/igdb/igdb-e2e");
     return e2eGamesBySlugs(safeSlugs);
   }
-  const now = Date.now();
-  const found: Game[] = [];
-  const missing: string[] = [];
-  for (const slug of safeSlugs) {
-    const memo = slugMemo.get(slug);
-    if (memo && memo.expires > now) {
-      if (memo.game) found.push(memo.game);
-    } else missing.push(slug);
-  }
-  if (!missing.length) return found;
-  // Split into batches instead of one oversized query: a long drawer can ask
-  // for dozens of slugs at once, and a single truncated request used to drop
-  // whatever fell past the limit.
-  const batches: string[][] = [];
-  for (let index = 0; index < missing.length; index += SLUG_BATCH) {
-    batches.push(missing.slice(index, index + SLUG_BATCH));
-  }
-  // Ten batches to a request, rather than one request per batch in a row.
-  const fetched = (
-    await queryGamesMulti(
-      batches.map(
-        (batch) => `
-    fields name,slug,summary,total_rating,total_rating_count,first_release_date,
-      cover.image_id,artworks.image_id,screenshots.image_id,genres.name,platforms.name,
-      involved_companies.developer,involved_companies.publisher,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source;
+  try {
+    const found = await readGamesKeyed(
+      safeSlugs,
+      "game-slug:v1:",
+      (row) => row.slug,
+      (batch) => `
+    ${GAME_BY_SLUG_FIELDS}
     where slug = (${batch.map((slug) => `"${slug}"`).join(",")});
     limit ${batch.length};
   `,
-      ),
-      12 * CACHE_HOURS,
-    ).catch(unavailable("games by slug", null))
-  )?.flat();
-  // A failed read answers with what was already known and remembers
-  // nothing: marking these as missing would hide them for the memo's
-  // whole lifetime after IGDB came back.
-  if (!fetched) return found;
-  const fetchedSlugs = new Set(fetched.map((game) => game.slug));
-  const expires = now + GAME_MEMO_TTL;
-  for (const game of fetched) slugMemo.set(game.slug, { game, expires });
-  for (const slug of missing) {
-    if (!fetchedSlugs.has(slug)) slugMemo.set(slug, { game: null, expires });
+    );
+    return [...found.values()];
+  } catch (error) {
+    return unavailable("games by slug", [] as Game[])(error);
   }
-  while (slugMemo.size > GAME_MEMO_MAX) {
-    const oldest = slugMemo.keys().next().value;
-    if (oldest === undefined) break;
-    slugMemo.delete(oldest);
-  }
-  return [...found, ...fetched];
 }
 
 export type DiscoveryGames = {
