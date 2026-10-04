@@ -682,6 +682,12 @@ export function LoginPanel({
           <input
             name="email"
             type="email"
+            placeholder={tri(
+              lang,
+              "voce@exemplo.com",
+              "you@example.com",
+              "tu@ejemplo.com",
+            )}
             autoComplete="email"
             required
             aria-invalid={Boolean(fieldErrors.email)}
@@ -702,6 +708,16 @@ export function LoginPanel({
             <input
               name="password"
               type="password"
+              placeholder={
+                mode === "signup"
+                  ? tri(
+                      lang,
+                      "Crie uma senha",
+                      "Create a password",
+                      "Crea una contraseña",
+                    )
+                  : tri(lang, "Sua senha", "Your password", "Tu contraseña")
+              }
               autoComplete={
                 mode === "signup" ? "new-password" : "current-password"
               }
@@ -738,6 +754,12 @@ export function LoginPanel({
               <input
                 name="confirmPassword"
                 type="password"
+                placeholder={tri(
+                  lang,
+                  "Repita a senha",
+                  "Repeat the password",
+                  "Repite la contraseña",
+                )}
                 autoComplete="new-password"
                 required
                 aria-invalid={Boolean(fieldErrors.confirmPassword)}

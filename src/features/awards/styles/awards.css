@@ -559,7 +559,7 @@
 }
 
 /* ── An edition's page: the list page's header. ───────────────────────── */
-.awards-detail-header .list-detail-author img {
+.awards-detail-header .list-detail-author > a > span img {
   width: 100%;
   height: 100%;
   object-fit: cover;

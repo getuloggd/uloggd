@@ -131,9 +131,9 @@
 }
 .verified-dialog > p {
   max-width: 350px;
-  margin-top: 10px;
+  margin-top: 8px;
   color: var(--screen-muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.6;
   text-wrap: pretty;
 }
@@ -207,41 +207,42 @@
 }
 .verified-dialog-facts {
   display: grid;
-  gap: 8px;
   width: 100%;
-  margin-top: 18px;
+  margin-top: 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 11px;
   text-align: left;
 }
 .verified-dialog-facts > div {
-  padding: 12px 0;
-  border-top: 1px solid var(--shell-line);
+  padding: 12px 14px;
 }
-.verified-dialog-facts > div:last-child {
-  border-bottom: 1px solid var(--shell-line);
+.verified-dialog-facts > div + div {
+  border-top: 1px solid var(--shell-line);
 }
 .verified-dialog-facts p {
   display: grid;
-  gap: 4px;
+  gap: 3px;
+  margin: 0;
 }
 .verified-dialog-facts strong {
   color: var(--screen-white);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 620;
 }
 .verified-dialog-facts span {
   color: var(--screen-muted);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 .verified-dialog-confirm {
   width: 100%;
-  min-height: 44px;
+  min-height: 42px;
   margin-top: 20px;
   border: 0;
   border-radius: 9px;
   background: var(--brand-blurple);
   color: white;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 620;
 }
 .verified-dialog-learn {
@@ -250,18 +251,26 @@
   justify-content: center;
   gap: 7px;
   width: 100%;
-  min-height: 44px;
+  min-height: 42px;
   margin-top: 20px;
   border-radius: 9px;
   background: var(--brand-blurple);
   color: white;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 620;
 }
+/* With "learn more" as the primary, "got it" steps back to a quiet button,
+   and stays one on hover: the generic confirm hover below painted it blurple
+   while its text kept the muted color, which read as disabled. */
 .verified-dialog-learn + .verified-dialog-confirm {
-  margin-top: 7px;
+  margin-top: 8px;
+  border: 1px solid var(--control-border);
   background: transparent;
-  color: var(--screen-muted);
+  color: var(--screen-white);
+}
+.verified-dialog-learn + .verified-dialog-confirm:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
 }
 .verified-dialog-learn:hover {
   background: var(--brand-blurple-bright);

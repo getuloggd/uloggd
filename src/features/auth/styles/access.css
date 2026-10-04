@@ -284,6 +284,10 @@
   background: var(--console-inset);
   color: var(--screen-white);
 }
+.auth-form input::placeholder {
+  color: var(--screen-muted);
+  opacity: 0.7;
+}
 .auth-form input:focus {
   border-color: rgb(88 101 242 / 58%);
 }
@@ -617,9 +621,23 @@
   text-transform: none;
   white-space: nowrap;
 }
+.provider-grid button {
+  position: relative;
+}
+/* A tag on the button's top edge rather than a chip beside the name: in the
+   two-column grid the name and the chip together were wider than the button,
+   and the chip spilled over its border. Up here it takes no width at all, so
+   the names still line up and nothing has to be hidden on a narrow screen. */
 .provider-grid button .auth-last-used {
-  /* Pushed to the far edge so the provider names still line up. */
-  margin-left: auto;
+  position: absolute;
+  top: -8px;
+  right: 10px;
+  border: 1px solid rgb(88 101 242 / 35%);
+  background: color-mix(
+    in srgb,
+    var(--brand-blurple) 14%,
+    var(--console-raised)
+  );
 }
 .provider-grid button[data-last-used="true"],
 .passkey-button[data-last-used="true"] {
@@ -633,13 +651,6 @@
 }
 .auth-divider .auth-last-used {
   margin-left: 7px;
-}
-@media (max-width: 420px) {
-  /* The badge would push the provider name out of a narrow button. The
-     accessible name still carries it, so nothing is lost to a reader. */
-  .provider-grid button .auth-last-used {
-    display: none;
-  }
 }
 .auth-error {
   margin: 0;

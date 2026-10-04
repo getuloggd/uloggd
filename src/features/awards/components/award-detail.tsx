@@ -23,7 +23,7 @@ import { avatarInitial } from "@/features/profile/avatar";
 import { LikeButton } from "@/components/shared/like-button";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { ShareButton } from "@/components/shared/share-button";
-import { VerifiedMark } from "@/features/profile/components/verified-badge";
+import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import * as Dialog from "@/components/ui/dialog";
 import { Tooltip } from "@/components/ui/tooltip";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
@@ -208,7 +208,10 @@ export function AwardDetail({
               {initial.author.display_name || `@${initial.author.username}`}
             </small>
           </Link>
-          {initial.author.verified && <VerifiedMark size={13} />}
+          {/* A sibling of the link, as on a list's page: the badge is a button. */}
+          {initial.author.verified && (
+            <VerifiedBadge lang={lang} profileId={initial.author.id} />
+          )}
         </span>
         {doc.rules && <p>{doc.rules}</p>}
         <div className="list-detail-meta">

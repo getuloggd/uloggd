@@ -109,7 +109,11 @@ export function ConnectionCard({
             {person.verified && <VerifiedNameMark />}
           </strong>
           <small>
-            @{person.username}
+            {/* Its own element so only the handle carries the link's
+                underline, not the relationship chips beside it. */}
+            <span className="profile-connection-handle">
+              @{person.username}
+            </span>
             {/* The reason first, then the relationship. On a suggestion the
                 reason is the new information and the relationship is context;
                 on every other list there is no reason and nothing moves. */}

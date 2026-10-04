@@ -68,7 +68,12 @@ export function ListDraftPublish({
           onChange={setVisibility}
           lang={lang}
         />
-        <button type="button" onClick={() => void publish()} disabled={pending}>
+        <button
+          type="button"
+          className="list-draft-publish-button"
+          onClick={() => void publish()}
+          disabled={pending}
+        >
           {pending ? (
             <LoaderCircle className="spin" size={14} aria-hidden />
           ) : (
