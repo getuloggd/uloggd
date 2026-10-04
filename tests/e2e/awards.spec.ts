@@ -106,7 +106,9 @@ test.describe("custom game awards", () => {
       "Modelo inicial",
     ]) {
       await create.getByRole("combobox", { name: label, exact: true }).click();
-      const options = page.locator(".editor-select-option:visible");
+      const options = page.locator(
+        ".editor-select-menu:not([data-closed]) .editor-select-option",
+      );
       await expect(options.first()).toBeVisible();
       for (const option of await options.all()) {
         const row = await option.boundingBox();
@@ -120,6 +122,7 @@ test.describe("custom game awards", () => {
         expect(text!.height).toBeLessThan(80);
       }
       await page.keyboard.press("Escape");
+      await expect(options.first()).toBeHidden();
     }
     await create
       .getByRole("combobox", { name: "Objetivo", exact: true })
