@@ -34,7 +34,9 @@ test.describe("custom game awards", () => {
         timeout: 20_000,
       },
     );
-    await expect(page.getByRole("heading", { name: "Premiações", exact: true })).toBeVisible({
+    await expect(
+      page.getByRole("heading", { name: "Premiações", exact: true }),
+    ).toBeVisible({
       timeout: 20_000,
     });
     let release!: () => void;
@@ -108,7 +110,9 @@ test.describe("custom game awards", () => {
       await expect(options.first()).toBeVisible();
       for (const option of await options.all()) {
         const row = await option.boundingBox();
-        const text = await option.locator(".awards-select-option-label").boundingBox();
+        const text = await option
+          .locator(".awards-select-option-label")
+          .boundingBox();
         expect(text!.width).toBeGreaterThan(row!.width * 0.7);
         expect(text!.x - row!.x).toBeLessThan(16);
         expect(text!.height).toBeLessThan(80);

@@ -127,8 +127,7 @@ export function AwardsCollection({
   }
 
   const filtersActive =
-    filters.status !== DEFAULTS.status ||
-    filters.sort !== DEFAULTS.sort;
+    filters.status !== DEFAULTS.status || filters.sort !== DEFAULTS.sort;
 
   const statusOptions = [
     { value: "ALL" as const, label: t.all, icon: Layers3 },
