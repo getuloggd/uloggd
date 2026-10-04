@@ -41,6 +41,7 @@ yarn-error.log*
 # square cloud deploy artefacts
 /square-deploy/
 /square-deploy.zip
+/.migration-artifacts/
 
 # typescript
 *.tsbuildinfo

@@ -1,4 +1,13 @@
 import {
+  readOwnDiaryEntry,
+  readDiaryImagePositions,
+  markDiaryImageSensitive,
+  publishDiaryImage,
+  readOwnDiaryImage,
+  deleteDiaryImage,
+  readDiaryImages,
+} from "@/features/media/server/media-records";
+import {
   scheduleMediaCleanup,
   rollbackMedia,
 } from "@/server/media/media-cleanup";
@@ -13,8 +22,7 @@ import {
   squareBlobConfigured,
 } from "@/integrations/square/square-blob";
 import { getMediaUrl } from "@/features/media/media-url";
-import { createClient } from "@/integrations/supabase/server";
-import { createAdminClient } from "@/integrations/supabase/admin";
+import { getAuthUser } from "@/server/auth/session";
 import { JOURNAL_IMAGE_LIMIT } from "@/features/journal/journal-entry";
 import { ImageProcessingBusyError } from "@/server/media/image-processing";
 import { sameOrigin } from "@/server/api/same-origin";
@@ -32,13 +40,11 @@ export async function GET(request: Request) {
   if (!entryId || !uuid.test(entryId))
     return Response.json({ error: "invalid_input" }, { status: 400 });
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("diary_entry_images")
-    .select("id,image_url,caption,width,height,position")
-    .eq("entry_id", entryId)
-    .order("position", { ascending: true })
-    .limit(JOURNAL_IMAGE_LIMIT);
+  const { data, error } = await readDiaryImages(
+    await getAuthUser(),
+    entryId,
+    JOURNAL_IMAGE_LIMIT,
+  );
   if (error) {
     console.error("[journal-images] read failed", error);
     return Response.json({ error: "service_unavailable" }, { status: 503 });
@@ -58,10 +64,7 @@ export async function POST(request: Request) {
   if (!sameOrigin(request))
     return Response.json({ error: "invalid_origin" }, { status: 403 });
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
   if (!squareBlobConfigured())
@@ -85,20 +88,15 @@ export async function POST(request: Request) {
 
   // The entry must be the caller's own: RLS would reject the insert anyway, but
   // failing before the upload keeps orphans off storage entirely.
-  const { data: entry } = await supabase
-    .from("diary_entries")
-    .select("id,profile_id")
-    .eq("id", entryId)
-    .maybeSingle();
+  const entry = await readOwnDiaryEntry(user, entryId);
   if (!entry || entry.profile_id !== user.id)
     return Response.json({ error: "not_found" }, { status: 404 });
 
-  const { data: existing, error: countError } = await supabase
-    .from("diary_entry_images")
-    .select("position")
-    .eq("entry_id", entryId)
-    .order("position", { ascending: false })
-    .limit(JOURNAL_IMAGE_LIMIT);
+  const { data: existing, error: countError } = await readDiaryImagePositions(
+    user,
+    entryId,
+    JOURNAL_IMAGE_LIMIT,
+  );
   if (countError) {
     console.error("[journal-images] count failed", countError);
     return Response.json({ error: "service_unavailable" }, { status: 503 });
@@ -132,11 +130,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "screening_unavailable" }, { status: 503 });
   }
   if (serverDetected) {
-    const { error } = await supabase.rpc("mark_diary_sensitive", {
-      entry: entryId,
-      value: true,
-      detected: true,
-    });
+    const { error } = await markDiaryImageSensitive(user, entryId);
     if (error) {
       console.error("[journal-images] sensitive mark failed", error);
       return Response.json({ error: "screening_unavailable" }, { status: 503 });
@@ -152,20 +146,16 @@ export async function POST(request: Request) {
   const url = uploaded.key;
   const remoteId = null;
 
-  const { data: created, error: insertError } = await createAdminClient()
-    .from("diary_entry_images")
-    .insert({
-      entry_id: entryId,
-      profile_id: user.id,
-      image_url: url,
-      remote_id: remoteId,
-      caption: caption || null,
-      width,
-      height,
-      position,
-    })
-    .select("id")
-    .single();
+  const { data: created, error: insertError } = await publishDiaryImage(user, {
+    entryId: entryId,
+    profileId: user.id,
+    imageUrl: url,
+    remoteId: remoteId,
+    caption: caption || null,
+    width,
+    height,
+    position,
+  });
   if (insertError || !created) {
     console.error("[journal-images] database insert failed", insertError);
     await rollbackMedia(uploaded.key, user.id);
@@ -187,28 +177,17 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   if (!sameOrigin(request))
     return Response.json({ error: "invalid_origin" }, { status: 403 });
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
   const id = new URL(request.url).searchParams.get("id");
   if (!id || !uuid.test(id))
     return Response.json({ error: "invalid_input" }, { status: 400 });
 
-  const { data: image } = await supabase
-    .from("diary_entry_images")
-    .select("id,profile_id,image_url")
-    .eq("id", id)
-    .maybeSingle();
+  const image = await readOwnDiaryImage(user, id);
   if (!image || image.profile_id !== user.id)
     return Response.json({ error: "not_found" }, { status: 404 });
 
-  const { error: deleteError } = await supabase
-    .from("diary_entry_images")
-    .delete()
-    .eq("id", id)
-    .eq("profile_id", user.id);
+  const { error: deleteError } = await deleteDiaryImage(user, id);
   if (deleteError)
     return Response.json({ error: "delete_failed" }, { status: 500 });
   scheduleMediaCleanup();

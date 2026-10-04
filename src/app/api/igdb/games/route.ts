@@ -1,7 +1,11 @@
 import type { NextRequest } from "next/server";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { getGamesBySlugs } from "@/integrations/igdb/igdb";
-import { createClient } from "@/integrations/supabase/server";
+import { getAuthUser } from "@/server/auth/session";
+import {
+  readCustomCoverScope,
+  readSavedCatalogCovers,
+} from "@/features/catalog/server/catalog-personalization";
 
 // Resolves markdown game-card slugs to hydrated games in one batch.
 export async function GET(request: NextRequest) {
@@ -15,9 +19,8 @@ export async function GET(request: NextRequest) {
     .slice(0, 120);
   if (!slugs.length) return Response.json({ results: [] });
   try {
-    const supabase = await createClient();
-    const { data: claimsData } = await supabase.auth.getClaims();
-    const viewerId = claimsData?.claims?.sub ?? null;
+    const viewer = await getAuthUser();
+    const viewerId = viewer?.id ?? null;
     const requestedOwner = request.nextUrl.searchParams.get("coverOwner");
     const coverOwner =
       requestedOwner &&
@@ -26,31 +29,24 @@ export async function GET(request: NextRequest) {
       )
         ? requestedOwner
         : viewerId;
-    const [results, { data: viewerPreference }] = await Promise.all([
+    const [results, viewerPreference] = await Promise.all([
       getGamesBySlugs(slugs),
-      viewerId && coverOwner && viewerId !== coverOwner
-        ? supabase
-            .from("profiles")
-            .select("custom_cover_scope")
-            .eq("id", viewerId)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
+      viewer && coverOwner && viewerId !== coverOwner
+        ? readCustomCoverScope(viewer)
+        : Promise.resolve(null),
     ]);
     const showCreatorCovers =
       Boolean(coverOwner) &&
       (viewerId === coverOwner ||
         viewerPreference?.custom_cover_scope === "EVERYONE");
-    const { data: savedCovers } =
-      showCreatorCovers && results.length
-        ? await supabase
-            .from("user_games")
-            .select("igdb_id,custom_cover_url")
-            .eq("profile_id", coverOwner)
-            .in(
-              "igdb_id",
-              results.map((game) => game.id),
-            )
-        : { data: [] };
+    const savedCovers =
+      showCreatorCovers && coverOwner && results.length
+        ? await readSavedCatalogCovers(
+            viewer,
+            coverOwner,
+            results.map((game) => game.id),
+          )
+        : [];
     const customById = new Map(
       (savedCovers ?? []).map((item) => [item.igdb_id, item.custom_cover_url]),
     );

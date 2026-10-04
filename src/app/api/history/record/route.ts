@@ -1,10 +1,15 @@
 import type { NextRequest } from "next/server";
-import { createClient } from "@/integrations/supabase/server";
+import { getAuthUser } from "@/server/auth/session";
+import { asOwner } from "@/server/api/owner";
+import { sameOrigin } from "@/server/api/same-origin";
+import { settleDatabase } from "@/server/db/settle-database";
 
 // Records a view. The client posts here on the game/profile/list pages; auth
 // comes from the request cookies (server-side), so the RPC always runs as the
 // signed-in viewer, no dependence on the browser session being warm yet.
 export async function POST(request: NextRequest) {
+  if (!sameOrigin(request))
+    return Response.json({ ok: false }, { status: 403 });
   let body: {
     type?: "game" | "profile" | "list";
     gameIgdbId?: number;
@@ -21,14 +26,24 @@ export async function POST(request: NextRequest) {
     return Response.json({ ok: false }, { status: 400 });
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("record_content_view", {
-    p_type: body.type,
-    p_game_igdb_id: body.gameIgdbId ?? null,
-    p_game_slug: body.gameSlug ?? null,
-    p_profile_id: body.profileId ?? null,
-    p_list_id: body.listId ?? null,
-  });
+  const user = await getAuthUser();
+  const { error } = await settleDatabase(
+    asOwner(
+      user?.id ?? null,
+      (client) =>
+        client.query(
+          "select public.record_content_view(p_type=>$1,p_game_igdb_id=>$2,p_game_slug=>$3,p_profile_id=>$4::uuid,p_list_id=>$5::uuid)",
+          [
+            body.type,
+            body.gameIgdbId ?? null,
+            body.gameSlug ?? null,
+            body.profileId ?? null,
+            body.listId ?? null,
+          ],
+        ),
+      user?.mfaVerified,
+    ),
+  );
   if (error) {
     console.error("record_content_view failed", error);
     return Response.json({ ok: false }, { status: 500 });

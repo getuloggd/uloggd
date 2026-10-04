@@ -19,12 +19,19 @@ function createPool() {
   if (!connectionString) throw new Error("DATABASE_URL is not configured");
   const pool = new Pool({
     connectionString,
-    max: Number(process.env.API_POOL_MAX ?? 4),
+    max: Math.max(1, Math.min(16, Number(process.env.API_POOL_MAX) || 4)),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
+    onConnect: async (client) => {
+      // Awaited by pg before checkout. Application code never inherits the
+      // migration login's ownership or superuser privileges.
+      await client.query(
+        "set role uloggd_backend; set time zone 'UTC'; set statement_timeout='8s'; set lock_timeout='8s'",
+      );
+    },
   });
   // An idle connection the database drops is reported here, not to any query:
-  // Supabase's pooler closes connections it has held too long, and restarts
+  // A pooler can close connections it has held too long, and restarts
   // take all of them. With no listener, Node treats the event as an uncaught
   // exception and the whole worker dies, with every request it was serving;
   // it was seen doing exactly that, "Connection terminated unexpectedly". The

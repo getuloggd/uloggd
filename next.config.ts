@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
     "nsfwjs",
     "redis",
     "@aws-sdk/client-s3",
+    "pg",
+    "bcrypt",
   ],
   outputFileTracingIncludes: {
     "/api/**": [
@@ -17,6 +19,7 @@ const nextConfig: NextConfig = {
       "./node_modules/@aws-sdk/**/*",
       "./node_modules/@smithy/**/*",
       "./node_modules/@aws-crypto/**/*",
+      "./node_modules/bcrypt/prebuilds/linux-x64/*.node",
     ],
   },
   /**

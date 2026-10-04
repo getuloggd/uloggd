@@ -23,7 +23,7 @@ import {
  * so the next account to sign in here inherited the answer.
  */
 test.describe("signing out", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
     await Promise.all(accounts.map(destroyAccount));

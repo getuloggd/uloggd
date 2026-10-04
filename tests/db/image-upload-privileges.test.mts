@@ -27,13 +27,13 @@ test(
       const screenshot = await tx.attempt(
         `insert into public.screenshots
          (profile_id, igdb_id, game_slug, image_url, width, height)
-       values (auth.uid(), 911, 'image-boundary',
+       values (private.current_profile_id(), 911, 'image-boundary',
                'https://cdn.imgchest.com/files/bypass.webp', 800, 600)`,
       );
       const journal = await tx.attempt(
         `insert into public.diary_entry_images
          (entry_id, profile_id, image_url, width, height)
-       values ($1, auth.uid(), 'https://cdn.imgchest.com/files/bypass.webp', 800, 600)`,
+       values ($1, private.current_profile_id(), 'https://cdn.imgchest.com/files/bypass.webp', 800, 600)`,
         [entry.id],
       );
       const changed = await tx.attempt(

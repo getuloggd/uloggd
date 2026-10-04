@@ -186,8 +186,16 @@ test("showcase overlays and card list actions share the intended surfaces", asyn
   assert.match(listDialog, /data-member=\{list\.containsGame/);
   assert.match(listDialog, /disabled=\{list\.containsGame\}/);
   assert.match(listOptions, /getAuthUser\(\)/);
-  assert.match(listOptions, /\.from\("game_list_items"\)/);
-  assert.match(listOptions, /containsGame: memberships\.has\(list\.id\)/);
+  assert.match(listOptions, /readOwnerListOptions/);
+  const listReader = await readFile(
+    new URL(
+      "../../../../src/features/lists/server/list-options.ts",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.match(listReader, /ownedDatabase/);
+  assert.match(listReader, /exists.*game_list_items/s);
   // The order, not the numbers. What this dialog needs is a backdrop above
   // the page and a panel above the backdrop; pinning 1100 made the test fail
   // when the ladder was renumbered to put popovers above dialogs, which is a

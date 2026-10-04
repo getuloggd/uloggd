@@ -212,8 +212,8 @@ test("signing in with Twitch fills the handle in, once", { skip }, async () => {
   await withRollback(async (tx) => {
     const id = await makeProfile(tx, { username: "twitchadopt" });
     await tx.query(
-      `insert into auth.identities (provider_id, user_id, identity_data, provider)
-       values ($1::text, $2::uuid, '{"nickname": "adoptedchan"}'::jsonb, 'twitch')`,
+      `insert into uloggd_auth.account (id, account_id, user_id, provider_username, provider_id, updated_at)
+       values (gen_random_uuid(), $1::text, $2::uuid, 'adoptedchan', 'twitch', now())`,
       ["7777", id],
     );
 
@@ -251,8 +251,8 @@ test(
         ownerId,
       ]);
       await tx.query(
-        `insert into auth.identities (provider_id, user_id, identity_data, provider)
-       values ($1::text, $2::uuid, '{"nickname": "takenchan"}'::jsonb, 'twitch')`,
+        `insert into uloggd_auth.account (id, account_id, user_id, provider_username, provider_id, updated_at)
+       values (gen_random_uuid(), $1::text, $2::uuid, 'takenchan', 'twitch', now())`,
         ["5150", laterId],
       );
 

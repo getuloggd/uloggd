@@ -19,7 +19,7 @@ import {
  * at, and nothing failed.
  */
 test.describe("journal", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.describe.configure({ mode: "serial" });
 
   const accounts: TestAccount[] = [];

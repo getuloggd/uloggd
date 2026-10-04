@@ -9,7 +9,7 @@ import {
   getCatalogSearchOptions,
   getCatalogPublisherOptions,
 } from "@/integrations/igdb/igdb";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { socialMetadata } from "@/server/seo/seo";
 import { tri } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";

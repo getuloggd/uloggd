@@ -7,25 +7,12 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { useState } from "react";
-import { createClient } from "@/integrations/supabase/client";
+import { useRouter } from "next/navigation";
+import { authClient } from "@/integrations/better-auth/client";
 import { passwordSchema } from "@/features/auth/auth-validation";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
-/**
- * Setting or changing this account's password.
- *
- * Works for accounts that never had one. Somebody who signed up through
- * Discord a year ago has no way back in if that Discord account goes; a
- * password is the fallback, and refusing to offer one because there is nothing
- * to "change" would be the wrong reading of the word.
- *
- * The confirmation code path exists because Supabase can be configured to
- * require a fresh proof of identity before a password moves. Rather than
- * guessing which setting is on, this asks for the password, and only if the
- * server says a code is needed does it send one and ask again. That also
- * avoids re-running a full sign-in here, which would drop a two-factor session
- * back down a level as a side effect of changing a password.
- */
+/** Set the first password or verify the current password before changing it. */
 export function PasswordSettings({
   hasPassword,
   lang,
@@ -34,8 +21,8 @@ export function PasswordSettings({
   lang: UiLang;
 }) {
   const t = uiText(lang);
+  const router = useRouter();
   const [pending, setPending] = useState(false);
-  const [needsCode, setNeedsCode] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,7 +33,7 @@ export function PasswordSettings({
     const values = new FormData(form);
     const password = String(values.get("password") ?? "");
     const confirm = String(values.get("confirm") ?? "");
-    const nonce = String(values.get("nonce") ?? "").trim();
+    const currentPassword = String(values.get("currentPassword") ?? "");
 
     if (!passwordSchema.safeParse(password).success || password !== confirm) {
       setError(
@@ -59,65 +46,55 @@ export function PasswordSettings({
       );
       return;
     }
-    if (needsCode && !nonce) {
-      setError(
-        tri(
-          lang,
-          "Digite o código que enviamos para o seu e-mail.",
-          "Enter the code we sent to your email.",
-          "Escribe el código que enviamos a tu correo.",
-        ),
-      );
-      return;
-    }
-
     setPending(true);
     setError(null);
     setDone(false);
-    const supabase = createClient();
-    const { error: authError } = await supabase.auth.updateUser(
-      nonce ? { password, nonce } : { password },
-    );
-
-    if (authError) {
-      // The server asking for a fresh proof is not a failure; it is the next
-      // step. Send the code and say so, rather than showing "could not save"
-      // over a request that was understood perfectly.
-      if (/reauthentication|nonce/i.test(authError.message)) {
-        await supabase.auth.reauthenticate();
-        setNeedsCode(true);
+    try {
+      const failed = hasPassword
+        ? (
+            await authClient.changePassword({
+              currentPassword,
+              newPassword: password,
+              revokeOtherSessions: false,
+            })
+          ).error != null
+        : !(
+            await fetch("/api/account/password", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ newPassword: password }),
+            })
+          ).ok;
+      if (failed) {
         setError(
           tri(
             lang,
-            "Enviamos um código para o seu e-mail. Digite abaixo e salve de novo.",
-            "We sent a code to your email. Enter it below and save again.",
-            "Enviamos un código a tu correo. Escríbelo abajo y guarda otra vez.",
+            "Não foi possível salvar. Confira a senha atual e tente novamente.",
+            "Could not save. Check your current password and try again.",
+            "No se pudo guardar. Revisa tu contraseña actual e inténtalo de nuevo.",
           ),
         );
-      } else
-        setError(
-          /same/i.test(authError.message)
-            ? tri(
-                lang,
-                "A nova senha precisa ser diferente da atual.",
-                "The new password must differ from the current one.",
-                "La nueva contraseña debe ser distinta de la actual.",
-              )
-            : tri(
-                lang,
-                "Não foi possível salvar a senha. Tente de novo.",
-                "Could not save the password. Try again.",
-                "No se pudo guardar la contraseña. Inténtalo de nuevo.",
-              ),
-        );
+        setPending(false);
+        return;
+      }
+    } catch {
+      setError(
+        tri(
+          lang,
+          "A conexão falhou. Tente novamente.",
+          "Connection failed. Try again.",
+          "La conexión falló. Inténtalo de nuevo.",
+        ),
+      );
       setPending(false);
       return;
     }
 
     setDone(true);
-    setNeedsCode(false);
     form.reset();
     setPending(false);
+    if (!hasPassword) router.refresh();
   }
 
   return (
@@ -156,6 +133,24 @@ export function PasswordSettings({
       </header>
 
       <form className="settings-email-form" onSubmit={submit}>
+        {hasPassword && (
+          <label>
+            {tri(lang, "Senha atual", "Current password", "Contraseña actual")}
+            <input
+              name="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              placeholder={tri(
+                lang,
+                "Sua senha atual",
+                "Your current password",
+                "Tu contraseña actual",
+              )}
+              required
+              disabled={pending}
+            />
+          </label>
+        )}
         <label>
           {hasPassword
             ? tri(lang, "Nova senha", "New password", "Nueva contraseña")
@@ -195,28 +190,6 @@ export function PasswordSettings({
             minLength={8}
           />
         </label>
-        {needsCode && (
-          <label className="settings-nonce-field">
-            {tri(
-              lang,
-              "Código enviado por e-mail",
-              "Code sent by email",
-              "Código enviado por correo",
-            )}
-            <input
-              name="nonce"
-              placeholder={tri(
-                lang,
-                "Digite o código recebido",
-                "Enter the code you received",
-                "Escribe el código recibido",
-              )}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={10}
-            />
-          </label>
-        )}
         <div className="settings-email-footer">
           <span
             className="settings-save-status"
@@ -248,6 +221,7 @@ export function PasswordSettings({
             ) : null}
           </span>
           <button type="submit" disabled={pending}>
+            {pending && <LoaderCircle className="spin" size={15} />}
             {hasPassword
               ? tri(
                   lang,

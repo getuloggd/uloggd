@@ -1,6 +1,6 @@
 # Project structure
 
-This structure separates routing, product domains, server infrastructure and external providers. The reorganization preserves the existing application: it does not migrate the database, authentication, storage, routes or API contracts.
+This structure separates routing, product domains, server infrastructure and external providers. Public routes and API contracts remain stable through the migration to native authentication and direct PostgreSQL.
 
 ## Map
 
@@ -19,8 +19,8 @@ src/
     seo/               Share-card rendering, metadata and render cache
     testing/           Explicitly gated browser fixture mode
   integrations/
-    supabase/          SSR/browser/admin clients and schema compatibility
-      auth/            Current Supabase sessions and API identity resolution
+    better-auth/       Native auth configuration, client and cookie contracts
+    resend/            Authentication email delivery
     igdb/              Queries, normalization, client, IPC request gate
     redis/             Redis connection, compression, scripts and adapter
     square/            Current S3/Square media provider
@@ -67,7 +67,7 @@ Only folders with actual responsibilities and files are created. Feature names f
 
 ESLint rejects explicit alias imports that violate the final three rules. These are deliberately small rules, not an invented dependency framework. Imports within a cohesive directory can stay relative; use `@/` for application modules across directories. `.source` is the one generated-root exception: `@/.source/*` continues pointing to Fumadocs output.
 
-Existing domain readers still use the current API and database queries. Provider isolation is an organizational boundary, not a claim that every Supabase-specific query is already provider-independent. Authentication routes still use Supabase, and PostgreSQL transactions still establish the existing request identity/RLS context.
+Domain readers use the existing API and PostgreSQL queries. Better Auth verifies native sessions; own transaction roles and settings establish RLS identity. Redis holds all IGDB answers and refresh leases. Provider SDKs and browser database clients have been removed.
 
 ## Where new code belongs
 
@@ -84,7 +84,7 @@ Do not place new product code in `shared` merely because two components use it. 
 
 ## Server/client boundaries
 
-Keep `"use client"` as a directive before imports in client modules. Preserve `server-only` on existing credential-bearing and request-only implementations. Pure serializable types do not need a runtime guard: journal image and tierlist contracts no longer carry a misleading server-only marker. The browser continues using the site's API for data and the existing Supabase browser client only for authentication.
+Keep `"use client"` before imports in client modules. Preserve `server-only` on credential-bearing and request-only implementations. Pure serializable types do not need a runtime guard. The browser uses the site's API for data and Better Auth's native endpoints for authentication.
 
 Media processing stays in `server/media`; the current S3 implementation stays in `integrations/square`. Browser-safe media URLs, animation checks, upload preparation and error labels stay in `features/media`. Cache policy and bounded storage contracts stay in `server/cache`; Redis commands, compression and connection behavior stay in `integrations/redis`. No cache deadlines, limits, eviction policies, image formats or validation thresholds were changed.
 
@@ -100,7 +100,7 @@ Avoid merging scattered rules by domain without reviewing the cascade. Global im
 
 - Next/tooling configs, package manifests, environment files and the generated `next-env.d.ts` stay at the root because tooling resolves them there.
 - `public` stays at the root to preserve asset URLs. `content/docs` stays at the root because `source.config.ts` defines Fumadocs there; `.source` remains generated and ignored.
-- `supabase/migrations` remains the current database history. No SQL migrations were moved or rewritten.
+- `supabase/migrations` remains unchanged historical evidence. New bootstrap and SQL migrations live under `db`.
 - `server.js` stays at the root as the Square Cloud `MAIN` launcher. Its plain Node worker/gate dependencies now live in semantic `src` folders; packaging explicitly copies that same hierarchy outside the standalone tree.
 - The Next cache handler now lives in `src/server/cache/next-handler.js`. Its absolute build path is configured in Next; packaging copies it and rewrites the standalone path with forward slashes.
 - `src/proxy.ts` sits alongside `src/app`, as required by the installed Next guide.
@@ -117,9 +117,9 @@ See [delivery report](../development/architecture-delivery-report.md) for counts
 
 ## READY FOR DATABASE INDEPENDENCE
 
-- **Supabase client → Drizzle:** Provider clients are isolated, domain readers have clear owners and the PostgreSQL pool is separate from UI. A later migration can replace query implementations without moving page components again. SQL/RPC/schema fallback coupling still needs deliberate migration.
-- **Supabase Auth → Uloggd Auth:** The current session and request-identity implementation is visibly under the Supabase auth integration. Scope/identity contracts can be reused; OAuth, MFA, passkeys, cookies and token verification still require an explicitly designed replacement.
-- **Supabase PostgreSQL → another PostgreSQL:** Pool/transaction infrastructure and domain queries are distinguishable from Supabase SDK setup. Existing RLS, request claims, RPCs and migration history are preserved and must be audited before changing the database host.
+- **Database host:** Export and restore the portable PostgreSQL schema and data, update connection URLs, then validate. Native auth UUIDs, RLS settings and domain queries are independent of the hosting provider.
+- **Authentication:** Better Auth, Drizzle and Resend own identity, sessions and email. The private auth schema travels with the PostgreSQL database.
+- **IGDB:** Redis owns all cached answers and leases. A bounded local LRU remains available during a Redis outage; PostgreSQL is never a cache fallback.
 - **Square Blob → another S3-compatible store:** Sharp/media validation and cleanup orchestration are separate from the current S3 provider. Keys, public URLs, rollback and storage commands remain explicit. A provider change still needs compatibility checks and media migration planning.
 - **Current Redis → another Redis-compatible provider:** Cache policy/contracts are separate from the connection/Redis adapter. A compatible provider can use the existing adapter after TLS, scripting, compression and memory-cap support are verified.
 

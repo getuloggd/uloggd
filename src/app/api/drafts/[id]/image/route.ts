@@ -1,4 +1,8 @@
 import {
+  readScreenshotDraft,
+  saveDraftImage,
+} from "@/features/media/server/media-records";
+import {
   scheduleMediaCleanup,
   rollbackMedia,
 } from "@/server/media/media-cleanup";
@@ -9,8 +13,7 @@ import {
   type ProcessedUserImage,
 } from "@/server/media/user-image";
 import { uploadImage } from "@/integrations/square/square-blob";
-import { createClient } from "@/integrations/supabase/server";
-import { createAdminClient } from "@/integrations/supabase/admin";
+import { getAuthUser } from "@/server/auth/session";
 import { ImageProcessingBusyError } from "@/server/media/image-processing";
 import { sameOrigin } from "@/server/api/same-origin";
 import { classifyPublishedImage } from "@/server/media/server-image-screening";
@@ -36,19 +39,12 @@ export async function POST(
   const key = contentKey((await params).id);
   if (!key) return Response.json({ error: "invalid_input" }, { status: 400 });
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
   // Read under the caller's identity: the policy answers with their drafts
   // alone, so a draft that is not theirs is simply not found.
-  const { data: draft } = await supabase
-    .from("drafts")
-    .select("id,kind")
-    .eq(key[0], key[1])
-    .maybeSingle();
+  const draft = await readScreenshotDraft(user, key);
   if (!draft || draft.kind !== "screenshot")
     return Response.json({ error: "not_found" }, { status: 404 });
 
@@ -89,17 +85,13 @@ export async function POST(
     return Response.json({ error: "upload_failed" }, { status: 502 });
   }
 
-  const { error } = await createAdminClient()
-    .from("drafts")
-    .update({
-      image_url: uploaded.key,
-      image_width: optimized.width,
-      image_height: optimized.height,
-      image_sensitive_detected: detected,
-    })
-    .eq("id", draft.id)
-    .eq("profile_id", user.id);
-  if (error) {
+  const { error, data: saved } = await saveDraftImage(user, draft.id, {
+    imageUrl: uploaded.key,
+    imageWidth: optimized.width,
+    imageHeight: optimized.height,
+    imageSensitiveDetected: detected,
+  });
+  if (error || !saved) {
     await rollbackMedia(uploaded.key, user.id);
     return Response.json({ error: "save_failed" }, { status: 500 });
   }

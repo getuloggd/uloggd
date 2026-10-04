@@ -7,6 +7,7 @@ import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { avatarInitial } from "@/features/profile/avatar";
 import {
   ChevronDown,
+  FilePen,
   LoaderCircle,
   LogOut,
   Settings,
@@ -25,7 +26,6 @@ import {
 } from "@/features/profile/components/profile-level-badge";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useXpStanding } from "@/features/profile/components/xp-feedback-provider";
-import { createClient } from "@/integrations/supabase/client";
 
 export type NavigationAccount = {
   id: string;
@@ -68,27 +68,11 @@ export function AccountMenu({
     : `/${lang}/onboarding/username`;
   const standing = useXpStanding();
 
-  /**
-   * Signing out has to reach this tab's own Supabase client, not only the
-   * server.
-   *
-   * The route clears the session cookie, and that was the whole of it. But
-   * the client in this tab still held the session in memory, and it writes
-   * that session back to the cookie whenever it refreshes or is asked
-   * anything, which a signed-in page keeps doing. So the cookie came back
-   * within a second of being cleared, the reload that followed was answered
-   * as the account that had just left, and the page came back signed in.
-   *
-   * `scope: "local"` because the route below ends the session everywhere;
-   * this is only about forgetting it here.
-   */
+  /** Revoke the native session, then navigate after the server clears its cookies. */
   async function signOut() {
     if (signingOut) return;
     setSigningOut(true);
     try {
-      await createClient()
-        .auth.signOut({ scope: "local" })
-        .catch(() => {});
       const response = await fetch(`/${lang}/auth/signout`, {
         method: "POST",
         credentials: "same-origin",
@@ -163,6 +147,16 @@ export function AccountMenu({
             >
               <Settings size={16} />
               {tri(lang, "Configurações", "Settings", "Configuración")}
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild>
+            <Link
+              className="account-menu-drafts"
+              href={`/${lang}/drafts`}
+              onClick={onNavigate}
+            >
+              <FilePen size={16} />
+              {tri(lang, "Rascunhos", "Drafts", "Borradores")}
             </Link>
           </DropdownMenu.Item>
           {(account.role === "ADMIN" || account.role === "MODERATOR") && (

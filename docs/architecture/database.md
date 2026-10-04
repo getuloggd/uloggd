@@ -1,13 +1,13 @@
 # Database architecture
 
-uloggd uses Supabase for PostgreSQL, Auth, Storage, Realtime, and row-level security. SQL migrations in `supabase/migrations` are the schema source of truth.
+uloggd uses PostgreSQL directly through `pg` and Drizzle, with Better Auth in the private `uloggd_auth` schema. The application does not use a hosted data API, provider JWTs or database HTTP extensions. `db/baseline` bootstraps PostgreSQL 17; `db/drizzle` owns native auth migrations and `db/migrations` owns subsequent domain SQL. `supabase/migrations` is historical evidence.
 
 ## Connections
 
-- `DATABASE_URL`: Supavisor transaction pooler on port 6543. Reserved for server-side PostgreSQL jobs that cannot use the Data API.
-- `DIRECT_URL`: Supavisor session connection on port 5432. Used only by migrations, introspection, and administrative database scripts.
-- `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: safe to use in the browser with RLS enabled.
-- `SUPABASE_SECRET_KEY`: server-only administrative access. It must never be imported by a Client Component or exposed with a `NEXT_PUBLIC_` prefix.
+- `DATABASE_URL`: a standard PostgreSQL connection or compatible transaction pooler. Auth and domain queries share one bounded pool per web worker.
+- `DIRECT_URL`: a session-capable migration connection, used by offline tools and tests.
+- Connections start as `uloggd_backend`. Owner transactions use `uloggd_authenticated` or `uloggd_anon` and transaction-local `uloggd.profile_id` / `uloggd.mfa_verified`. Commit and rollback clear that identity before pool reuse.
+- The cluster launcher owns a separate pool of one connection for durable push jobs. It does not create a second pool inside a web worker.
 
 ## Data ownership
 
@@ -28,7 +28,7 @@ but public media links are reachable by anyone holding them. Database triggers
 queue deletion of unreferenced objects, including cascaded account deletes.
 See [media operations](../operations/square-blob-media.md).
 
-Supabase Auth owns identities in `auth.users`. `public.profiles.id` references `auth.users.id` with cascade deletion. A database trigger creates the public profile after signup.
+Better Auth owns users, sessions, accounts, verification tokens, passkeys, TOTP secrets and rate limits in `uloggd_auth`. `public.profiles.id` references `uloggd_auth.user.id` with cascade deletion. An atomic trigger creates an empty public profile at signup; the existing user UUID is preserved during migration. Legacy auth records remain offline rollback material.
 
 ## Shelves, folders and what stops counting
 
@@ -80,21 +80,21 @@ npm run db:check
 npm run db:apply
 ```
 
-The runner reads timestamped SQL files from `supabase/migrations`, uses `DIRECT_URL`, a PostgreSQL advisory lock, transactions, and Supabase's `supabase_migrations.schema_migrations` history table.
+The runner uses `DIRECT_URL`, an advisory lock, checksummed SQL, transactions and `uloggd_migrations.schema_migrations`. A blank database receives the complete baseline. Existing migrated databases receive pending auth and domain migrations. A legacy database needs the coordinated user migration before its profile FK changes; see the [cutover guide](../operations/self-hosted-auth.md).
 
 ## Authorization boundary
 
-RLS protects requests made through the Supabase Data API with the signed-in user's JWT. Administrative operations use the server-only service role or tightly scoped security-definer database functions.
+RLS protects direct PostgreSQL queries using verified native sessions or resolved API key identities. Public roles cannot read private profile columns or the auth schema. Sensitive mutations check database-backed MFA assurance and suspension state. Backend media writes use owner-bound RLS policies; operational functions have explicit execution grants.
 
 Use:
 
-- `src/integrations/supabase/client.ts` in Client Components.
-- `src/integrations/supabase/server.ts` in Server Components, Route Handlers, and Server Actions.
-- `src/integrations/supabase/admin.ts` only for trusted administrative operations.
+- `src/integrations/better-auth/client.ts` for browser authentication.
+- `src/server/auth/session.ts` for database-backed native sessions.
+- Feature server readers and services for domain queries on `src/server/db` infrastructure.
 
 ## Migration rules
 
-1. Add a timestamped SQL file to `supabase/migrations`.
+1. Add a new numbered SQL file to `db/migrations`; use Drizzle migrations for native auth model changes.
 2. Review grants, RLS policies, constraints, and triggers in the same migration.
 3. Apply it with `npm run db:apply`; never make untracked production schema changes.
 4. Run `npm run db:check`, lint, TypeScript, and the production build before deployment.

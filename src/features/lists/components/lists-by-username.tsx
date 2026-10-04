@@ -10,7 +10,7 @@ import {
   type ListFilters,
   type ListSort,
 } from "@/features/lists/lists-types";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { ListsCollection } from "./lists-collection";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";

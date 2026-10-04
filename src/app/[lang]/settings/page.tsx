@@ -7,7 +7,7 @@ import type {
 import type { OwnAgeProfile } from "@/features/age/own-age-profile";
 import { notFound, redirect } from "next/navigation";
 import { AccountSettings } from "@/features/settings/components/account-settings";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 
 export default async function SettingsPage({

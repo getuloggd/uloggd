@@ -23,7 +23,7 @@ async function answer(route: Route, results = [game(1)]) {
 }
 
 test.describe("catalogue search in list editors", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
     await Promise.all(accounts.map(destroyAccount));

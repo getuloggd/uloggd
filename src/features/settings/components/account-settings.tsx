@@ -397,7 +397,7 @@ export function AccountSettings({
                 below is protection layered on top of those two. */}
             <EmailSettings currentEmail={currentEmail} lang={lang} />
             <PasswordSettings hasPassword={hasPassword} lang={lang} />
-            <TwoFactorSettings lang={lang} />
+            <TwoFactorSettings lang={lang} hasPassword={hasPassword} />
             <PasskeySettings lang={lang} />
             <SessionSettings lang={lang} />
           </div>

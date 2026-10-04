@@ -3,6 +3,7 @@ node_modules/
 .source/
 square-deploy/
 test-results/
+.migration-artifacts/
 playwright-report/
 coverage/
 .git/

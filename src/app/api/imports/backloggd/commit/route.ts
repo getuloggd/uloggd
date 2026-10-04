@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { getAuthUser, getSupabase } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
+import { commitBackloggdImport } from "@/features/imports/server/import-records";
 import { sameOrigin } from "@/server/api/same-origin";
 
 const inputSchema = z.object({ importId: z.uuid() });
@@ -39,11 +40,12 @@ export async function POST(request: Request) {
   if (!parsed.success)
     return Response.json({ error: "invalid_import" }, { status: 400 });
 
-  const [user, supabase] = await Promise.all([getAuthUser(), getSupabase()]);
+  const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
-  const { data, error } = await supabase.rpc("commit_backloggd_import", {
-    import_id: parsed.data.importId,
-  });
+  const { data, error } = await commitBackloggdImport(
+    user,
+    parsed.data.importId,
+  );
   if (error) {
     const message = error.message.toLowerCase();
     const code = message.includes("expired")

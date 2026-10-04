@@ -21,7 +21,7 @@ import {
  * alone is the failure this exists to catch.
  */
 test.describe("a playthrough, end to end", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.describe.configure({ mode: "serial" });
   test.setTimeout(180_000);
 

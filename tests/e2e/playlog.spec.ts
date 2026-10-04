@@ -19,7 +19,7 @@ import {
  * nothing.
  */
 test.describe("playlog", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.describe.configure({ mode: "serial" });
   // Each of these walks several pages and four routes, and in dev every one
   // of them is compiled the first time it is asked for.

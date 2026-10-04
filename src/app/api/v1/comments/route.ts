@@ -75,7 +75,7 @@ export const GET = apiRoute({
                   comment.deleted_at, comment.created_at,
                   comment.updated_at,
                   count(likes.profile_id)::int as like_count,
-                  coalesce(bool_or(likes.profile_id = auth.uid()), false)
+                  coalesce(bool_or(likes.profile_id = private.current_profile_id()), false)
                     as liked_by_viewer,
                   author.username, author.display_name, author.avatar_url,
                   author.verified

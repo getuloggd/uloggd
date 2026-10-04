@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/integrations/supabase/server";
-import { AUTH_COOKIE_OPTIONS } from "@/integrations/supabase/cookie-options";
+import { getAuthSession } from "@/server/auth/session";
+import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
+import { STATE_COOKIE_OPTIONS } from "@/integrations/better-auth/cookies";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import {
   STEAM_STATE_COOKIE,
@@ -14,13 +15,16 @@ export async function GET(request: NextRequest) {
   const requested = request.nextUrl.searchParams.get("lang");
   const lang = hasLocale(requested ?? "") ? requested! : "pt-BR";
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const current = await getAuthSession();
+  const user = current?.user;
   if (!user)
     return NextResponse.redirect(
       new URL(`/${lang}/login`, request.nextUrl.origin),
+    );
+
+  if (mfaChallengeRequired(current))
+    return NextResponse.redirect(
+      new URL(`/${lang}/auth/mfa?next=/${lang}/settings`, request.url),
     );
 
   // OpenID 2.0 has no state parameter, so this rides in `return_to`, which
@@ -28,7 +32,7 @@ export async function GET(request: NextRequest) {
   const nonce = crypto.randomUUID();
   const response = NextResponse.redirect(steamAuthorizeUrl(nonce));
   response.cookies.set(STEAM_STATE_COOKIE, `${nonce}:${lang}`, {
-    ...AUTH_COOKIE_OPTIONS,
+    ...STATE_COOKIE_OPTIONS,
     httpOnly: true,
     maxAge: 600,
   });

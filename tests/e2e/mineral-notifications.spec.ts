@@ -1,30 +1,27 @@
 import { expect, test } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
 import {
   canSignIn,
   createAccount,
   destroyAccount,
   signIn,
+  fixtureQuery,
 } from "./fixtures/account";
 
 test("a real mineral transfer opens the recipient wallet and never looks like a list like", async ({
   page,
   context,
 }) => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const sender = await createAccount("mineralfrom");
   const recipient = await createAccount("mineralto");
   try {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    const admin = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SECRET_KEY!,
+    await fixtureQuery(
+      sender,
+      "insert into public.mineral_grants(profile_id,level,mineral) values($1,2,'COPPER')",
+      [sender.id],
     );
-    const { error } = await admin
-      .from("mineral_grants")
-      .insert({ profile_id: sender.id, level: 2, mineral: "COPPER" });
-    expect(error).toBeNull();
     await signIn(context, sender);
     const sent = await context.request.post("/api/v1/minerals/transfers", {
       data: { username: recipient.username, items: { COPPER: 1 } },

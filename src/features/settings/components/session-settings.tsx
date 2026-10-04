@@ -13,7 +13,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { api, settle, isReadAccessFailure } from "@/shared/api/api-client";
-import { createClient } from "@/integrations/supabase/client";
+import { authClient } from "@/integrations/better-auth/client";
 import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -93,11 +93,10 @@ export function SessionSettings({ lang }: { lang: UiLang }) {
 
   useEffect(() => {
     let active = true;
-    const supabase = createClient();
     void (async () => {
       const [listed, { data: claims }] = await Promise.all([
         settle(api.get<{ data: Session[] }>("/account/sessions")),
-        supabase.auth.getClaims(),
+        authClient.getSession(),
       ]);
       if (!active) return;
       if (listed.error) {
@@ -107,7 +106,7 @@ export function SessionSettings({ lang }: { lang: UiLang }) {
         setReadError(false);
         setSessions(listed.data ?? []);
       }
-      setCurrentId((claims?.claims.session_id as string | undefined) ?? null);
+      setCurrentId(claims?.session.id ?? null);
     })();
     return () => {
       active = false;

@@ -6,10 +6,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { Fingerprint, LoaderCircle, ShieldCheck } from "lucide-react";
-import type { Provider } from "@supabase/supabase-js";
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
-import { createClient } from "@/integrations/supabase/client";
+import { authClient } from "@/integrations/better-auth/client";
 import { emailSchema, safeInternalNext } from "@/features/auth/auth-validation";
 import { DiscordIcon, GoogleIcon, TwitchIcon } from "./provider-icons";
 import { AuthTurnstile } from "./turnstile";
@@ -26,6 +25,7 @@ const providers = [
 ] as const;
 
 type Mode = "signin" | "signup" | "forgot" | "check-email";
+type Provider = "google" | "discord" | "twitch";
 type FieldName = "email" | "password" | "confirmPassword" | "terms";
 type FieldErrors = Partial<Record<FieldName, string>>;
 
@@ -337,18 +337,22 @@ export function LoginPanel({
   }
 
   function authErrorMessage(authError: { code?: string; status?: number }) {
-    if (authError.status === 429 || authError.code?.includes("rate_limit"))
+    if (
+      authError.status === 429 ||
+      authError.code?.toLowerCase().includes("rate_limit")
+    )
       return copy.rate;
     switch (authError.code) {
-      case "email_not_confirmed":
+      case "EMAIL_NOT_VERIFIED":
+      case "PROVIDER_EMAIL_NOT_VERIFIED":
         return copy.unconfirmed;
-      case "invalid_credentials":
+      case "INVALID_EMAIL_OR_PASSWORD":
         return copy.invalidCredentials;
-      case "captcha_failed":
+      case "CAPTCHA_VERIFICATION_FAILED":
         return copy.captchaFailed;
-      case "signup_disabled":
+      case "SIGN_UP_DISABLED":
         return copy.signupDisabled;
-      case "weak_password":
+      case "INVALID_PASSWORD":
         return copy.passwordRules;
       default:
         return copy.invalid;
@@ -360,12 +364,18 @@ export function LoginPanel({
     setError(null);
     const next = safeInternalNext(searchParams.get("next"), lang);
     const redirectTo = `${window.location.origin}/${lang}/auth/callback?next=${encodeURIComponent(next)}`;
-    const { error: authError } = await createClient().auth.signInWithOAuth({
-      provider,
-      options: { redirectTo },
-    });
-    if (authError) {
-      setError(d.auth.oauthError.replace("{provider}", label));
+    try {
+      const { error: authError } = await authClient.signIn.social({
+        provider,
+        callbackURL: redirectTo,
+        errorCallbackURL: `${window.location.origin}/${lang}/login?error=oauth`,
+      });
+      if (authError) {
+        setError(d.auth.oauthError.replace("{provider}", label));
+        setPending(null);
+      }
+    } catch {
+      setError(copy.network);
       setPending(null);
     }
   }
@@ -382,22 +392,25 @@ export function LoginPanel({
     }
     setPending("passkey");
     try {
-      const { error: authError } = await createClient().auth.signInWithPasskey({
-        options: { captchaToken },
+      const { error: authError } = await authClient.signIn.passkey({
+        fetchOptions: { headers: { "x-captcha-response": captchaToken } },
       });
       if (!authError) {
         rememberSignInMethod("passkey");
-        router.replace(`/${lang}/onboarding/username`);
+        router.replace(
+          `/${lang}/auth/callback?next=${encodeURIComponent(safeInternalNext(searchParams.get("next"), lang))}`,
+        );
         router.refresh();
         return;
       }
+      const errorCode = "code" in authError ? authError.code : undefined;
       setError(
-        authError.code === "captcha_failed"
+        errorCode === "CAPTCHA_VERIFICATION_FAILED"
           ? copy.captchaFailed
           : ("status" in authError && authError.status === 429) ||
-              authError.code?.includes("rate_limit")
+              errorCode?.includes("RATE_LIMIT")
             ? copy.rate
-            : authError.code === "passkey_disabled"
+            : errorCode === "PASSKEY_DISABLED"
               ? d.auth.passkeyDisabled
               : d.auth.passkeyCancelled,
       );
@@ -424,27 +437,36 @@ export function LoginPanel({
       return;
     }
     setPending(mode);
-    const supabase = createClient();
     try {
       if (mode === "signin") {
-        const { error: authError } = await supabase.auth.signInWithPassword({
-          email: submittedEmail,
-          password,
-          options: { captchaToken },
-        });
+        const { data: signedIn, error: authError } =
+          await authClient.signIn.email({
+            email: submittedEmail,
+            password,
+            fetchOptions: { headers: { "x-captcha-response": captchaToken } },
+          });
         if (authError) {
           setError(authErrorMessage(authError));
           return;
         }
         rememberSignInMethod("email");
-        router.replace(safeInternalNext(searchParams.get("next"), lang));
+        const destination = safeInternalNext(searchParams.get("next"), lang);
+        router.replace(
+          signedIn &&
+            "twoFactorRedirect" in signedIn &&
+            signedIn.twoFactorRedirect
+            ? `/${lang}/auth/mfa?next=${encodeURIComponent(destination)}`
+            : destination,
+        );
         router.refresh();
       } else if (mode === "signup") {
         const redirect = `${window.location.origin}/${lang}/auth/callback`;
-        const { error: authError } = await supabase.auth.signUp({
+        const { error: authError } = await authClient.signUp.email({
           email: submittedEmail,
           password,
-          options: { captchaToken, emailRedirectTo: redirect },
+          name: "",
+          callbackURL: redirect,
+          fetchOptions: { headers: { "x-captcha-response": captchaToken } },
         });
         if (authError) {
           setError(authErrorMessage(authError));
@@ -453,13 +475,11 @@ export function LoginPanel({
         setEmail(submittedEmail);
         setMode("check-email");
       } else {
-        const { error: authError } = await supabase.auth.resetPasswordForEmail(
-          submittedEmail,
-          {
-            redirectTo: `${window.location.origin}/${lang}/auth/callback?next=/${lang}/auth/reset-password`,
-            captchaToken,
-          },
-        );
+        const { error: authError } = await authClient.requestPasswordReset({
+          email: submittedEmail,
+          redirectTo: `${window.location.origin}/${lang}/auth/reset-password`,
+          fetchOptions: { headers: { "x-captcha-response": captchaToken } },
+        });
         if (
           authError?.status === 429 ||
           authError?.code?.includes("rate_limit")
@@ -481,12 +501,21 @@ export function LoginPanel({
     if (cooldown) return;
     setPending("resend");
     setError(null);
+    if (!captchaToken) {
+      setError(copy.captcha);
+      setPending(null);
+      return;
+    }
     try {
-      await createClient().auth.resend({
-        type: "signup",
+      const { error: resendError } = await authClient.sendVerificationEmail({
         email,
-        options: captchaToken ? { captchaToken } : undefined,
+        callbackURL: `${window.location.origin}/${lang}/auth/callback`,
+        fetchOptions: { headers: { "x-captcha-response": captchaToken } },
       });
+      if (resendError) {
+        setError(authErrorMessage(resendError));
+        return;
+      }
       setMessage(copy.resent);
       setCooldown(true);
       window.setTimeout(() => setCooldown(false), 60_000);

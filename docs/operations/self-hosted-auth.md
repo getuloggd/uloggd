@@ -1,0 +1,118 @@
+# Authentication and PostgreSQL operations
+
+uloggd owns its authentication with Better Auth and the official Drizzle
+PostgreSQL adapter. Private credentials, sessions, verification tokens, passkeys
+and second factors live in `uloggd_auth`. Public profiles retain their UUIDs.
+The PostgreSQL host can be changed without replacing authentication.
+
+## Required environment
+
+| Variable                                                 | Purpose                                                                          |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                           | Runtime PostgreSQL connection; pool defaults to four connections per web process |
+| `DIRECT_URL`                                             | Offline migrations, backup and database tests                                    |
+| `BETTER_AUTH_URL`                                        | Exact HTTPS site origin, without a path                                          |
+| `BETTER_AUTH_SECRET`                                     | Stable random secret, at least 32 characters                                     |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`               | Google OAuth                                                                     |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`             | Discord OAuth                                                                    |
+| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`               | Twitch OAuth                                                                     |
+| `RESEND_API_KEY`, `AUTH_FROM_EMAIL`                      | Mail API key and verified sender                                                 |
+| `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | CAPTCHA                                                                          |
+| `REDIS_URL`, optional `REDIS_CA_CERT`                    | IGDB cache                                                                       |
+
+Retain the existing Square Blob, IGDB and push variables in `.env.example`.
+The authentication secret must match across workers and remain stable across
+deployments. Changing it invalidates signed cookies and can invalidate encrypted
+second factor data. Never copy secrets into a dump report, Git commit or chat.
+
+Register the exact provider callbacks:
+
+```text
+https://uloggd.com/api/auth/callback/google
+https://uloggd.com/api/auth/callback/discord
+https://uloggd.com/api/auth/callback/twitch
+```
+
+## New installations
+
+With an empty PostgreSQL 17 database, `npm run db:apply` installs
+`db/baseline/0200_postgresql_baseline.sql`. It contains native authentication,
+domain constraints, indexes, RLS, functions and own roles. A checksummed ledger
+records all included migrations. A repeated application makes no changes.
+Applied SQL files are immutable; subsequent changes require a new migration.
+
+The migration login needs permission to create schemas, extensions and roles.
+The runtime pool immediately assumes `uloggd_backend`, a role without login,
+superuser or RLS bypass. Domain transactions further assume `uloggd_anon` or
+`uloggd_authenticated`, with transaction local verified identity and MFA state.
+Neither client input nor an old provider JWT can establish this context.
+
+## Existing installation cutover
+
+1. Create a full custom archive with `scripts/db/backup-database.mts`. Verify its
+   checksum, archive contents and an actual isolated restore. Private artifacts
+   default to `.migration-artifacts`, outside Playwright's cleaned output.
+2. Inventory the existing database with `scripts/db/inventory-supabase.ts`.
+   Check email collisions, orphan profiles and identity ownership.
+3. Prepare only `db/drizzle` with `tsx scripts/auth/prepare-native-auth.ts`. Run
+   `scripts/auth/migrate-supabase-users.ts` in dry run mode, then with `--apply`.
+   It preserves UUIDs, verified emails, timestamps and compatible bcrypt hashes.
+   It uses keyset batches and never exports OAuth access or refresh tokens.
+4. Stop writes from the old application for final synchronization. Recheck source
+   counts and hashes before applying `db/migrations`. The account migration does
+   not overwrite a password changed in the new system on a repeated run.
+5. Apply the domain migrations and deploy the matching native application during
+   the same maintenance window. Old application workers must remain stopped while
+   profile ownership and permission helpers switch to the native schema.
+6. Verify login, email verification/reset, provider callbacks, MFA, passkeys,
+   sensitive settings, public reads, ownership denial, cache and push delivery.
+   Existing browser sessions must sign in again.
+7. Keep the legacy `auth` schema offline for a documented rollback window. Drop
+   the obsolete SQL IGDB cache only after Redis hydration and production checks.
+
+The account migration is offline tooling. Its references to legacy tables do
+not belong to the application runtime. Historical `supabase/migrations` remain
+unchanged for audit purposes.
+
+## Recovery and account security
+
+Password login requires verified email. Password reset tokens are one use and
+revoke existing sessions. Email changes confirm both the previous and new
+addresses. OAuth linking requires verified ownership and matching email; an
+unverified provider cannot claim an existing email. Provider names and images
+never automatically populate a new public profile.
+
+TOTP, one use recovery codes and trusted devices use the native implementation.
+An OAuth or passkey login does not bypass the MFA requirement on sensitive
+actions. Old passkeys and encrypted MFA secrets require reenrollment because
+their format and relying party binding cannot be assumed compatible. The
+interface displays reenrollment status without importing unverified secrets.
+
+## Rollback
+
+Keep the full backup, provider environment and previous deployment available.
+Rollback requires stopping writes, restoring the verified archive to a clean
+database, switching both database and application back together and checking
+counts and permissions. It discards writes made after the backup unless those
+are separately reconciled. Do not run an old application against a partly
+migrated database or restore a backup over a live database.
+
+## Move the database tomorrow
+
+1. Quiesce writes and dump the application database with `pg_dump --format=custom
+--no-owner --no-acl`. Save the own role and grant definitions from the baseline.
+2. Prepare a clean PostgreSQL 17 target with `pgcrypto` and `pg_trgm`; create the
+   three own roles and their membership before restoring. Restore schema and
+   data with `pg_restore --no-owner --no-acl`, then restore own grants.
+3. Grant the target runtime login membership in `uloggd_backend`. Keep its
+   privileges bounded; the migration login is an offline operations credential.
+4. Change `DATABASE_URL` and `DIRECT_URL`, restart the application and run the
+   database, native auth and public API checks. Provider callbacks and the
+   authentication secret stay tied to the site origin, not the database host.
+5. Check row counts, native user/profile ownership, RLS, sessions, push leases,
+   indexes and Redis hits before reopening writes.
+
+Redis holds IGDB data only. It does not hold the authoritative account or
+domain records and does not need copying when moving PostgreSQL. The managed
+cache may deny Redis `CONFIG`; the application enforces a shared memory budget
+and reserves headroom, but server configuration remains the provider's concern.

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { FilePen, Layers3, Trophy, Users } from "lucide-react";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import { getPublicProfile } from "@/features/profile/server/profiles";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
 import { ReloadError } from "@/components/ui/reload-error";
 import { awardsLabel, type AwardPreview } from "@/features/awards/awards";

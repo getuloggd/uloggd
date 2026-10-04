@@ -20,8 +20,6 @@ jobs:
     timeout-minutes: 20
     env:
       NEXT_PUBLIC_SITE_URL: https://uloggd.example
-      NEXT_PUBLIC_SUPABASE_URL: https://project.supabase.co
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-public-placeholder
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,6 +31,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run lint
       - run: npm run check:architecture
+      - run: npm run check:independence
       - run: npm run format:check
       - run: npm run test:unit
       - run: npm run build

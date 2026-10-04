@@ -16,8 +16,6 @@ jobs:
     timeout-minutes: 20
     env:
       NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
       NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
       NEXT_PUBLIC_MEDIA_BASE_URL: ${{ secrets.NEXT_PUBLIC_MEDIA_BASE_URL || 'https://media.uloggd.com' }}
@@ -30,8 +28,7 @@ jobs:
           SQUARE_APPLICATION_ID: ${{ secrets.SQUARE_APPLICATION_ID }}
         run: |
           missing=""
-          for name in NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_SUPABASE_URL \
-            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY NEXT_PUBLIC_TURNSTILE_SITE_KEY \
+          for name in NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_TURNSTILE_SITE_KEY \
             NEXT_PUBLIC_VAPID_PUBLIC_KEY TWITCH_CLIENT_ID TWITCH_CLIENT_SECRET \
             SQUARE_TOKEN SQUARE_APPLICATION_ID; do
             if [ -z "${!name:-}" ]; then
@@ -73,6 +70,7 @@ jobs:
           npx tsc --noEmit
           npm run lint
           npm run check:architecture
+          npm run check:independence
           npm run format:check
           npm run test:unit
 
@@ -81,11 +79,16 @@ jobs:
 
       - name: Verify the deploy tree
         run: |
+          if find square-deploy -name '.env*' -type f | grep -q .; then
+            echo '::error::deploy tree contains an environment file'
+            exit 1
+          fi
           required='
           squarecloud.app
           server.js
           src/server/runtime/server-memory.js
           src/server/runtime/worker-guard.js
+          src/server/runtime/push-worker.js
           src/integrations/igdb/igdb-gate.js
           src/integrations/igdb/igdb-client.js
           .next/standalone/server.js
@@ -93,6 +96,9 @@ jobs:
           .next/standalone/node_modules/redis/dist/index.js
           .next/standalone/node_modules/@redis/client/dist/index.js
           .next/standalone/node_modules/@aws-sdk/client-s3/dist-cjs/index.js
+          .next/standalone/node_modules/pg/lib/index.js
+          .next/standalone/node_modules/bcrypt/bcrypt.js
+          .next/standalone/node_modules/bcrypt/prebuilds/linux-x64/bcrypt.glibc.node
           .next/standalone/node_modules/@smithy/core/dist-cjs/index.js
           .next/standalone/.next/static
           .next/standalone/public
@@ -115,6 +121,7 @@ jobs:
           fi
           du -sh square-deploy
           node scripts/deploy/verify-standalone-media.mjs square-deploy/.next/standalone
+          node scripts/deploy/verify-standalone-auth.mjs square-deploy/.next/standalone
 
       - name: Upload the deploy tree as an artifact
         uses: actions/upload-artifact@v4

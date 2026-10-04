@@ -9,7 +9,7 @@ import {
   type TestAccount,
 } from "./fixtures/account";
 test.describe("site API reads", () => {
-  test.skip(!canSignIn, "needs the Supabase test credentials");
+  test.skip(!canSignIn, "needs a database fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
     await Promise.all(accounts.map(destroyAccount));
@@ -158,11 +158,8 @@ test.describe("site API reads", () => {
       "/api/v1/search/reviews?sort=wrong",
     ])
       expect((await request.get(path)).status()).toBe(400);
-    const supabaseHost = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!)
-      .hostname;
     await context.route(
-      (url) =>
-        url.hostname === supabaseHost && !url.pathname.startsWith("/auth/v1/"),
+      (url) => /supabase\.(co|in)$/.test(url.hostname),
       (route) => route.abort(),
     );
     for (const path of [

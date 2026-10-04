@@ -17,8 +17,8 @@ async function fakeSession(
   agent: string,
 ) {
   const [row] = await tx.query<{ id: string }>(
-    `insert into auth.sessions (id, user_id, created_at, updated_at, user_agent, ip)
-     values (gen_random_uuid(), $1, now(), now(), $2, '203.0.113.7')
+    `insert into uloggd_auth.session (id, user_id, token, expires_at, created_at, updated_at, user_agent, ip_address)
+     values (gen_random_uuid(), $1, gen_random_uuid()::text, now()+interval '1 day', now(), now(), $2, '203.0.113.7')
      returning id`,
     [userId, agent],
   );
@@ -58,11 +58,11 @@ test("revoking deletes yours and refuses theirs", { skip }, async () => {
     await tx.query("reset role");
 
     const [mine] = await tx.query<{ n: string }>(
-      `select count(*)::text as n from auth.sessions where id = $1`,
+      `select count(*)::text as n from uloggd_auth.session where id = $1`,
       [mineSession],
     );
     const [theirs] = await tx.query<{ n: string }>(
-      `select count(*)::text as n from auth.sessions where id = $1`,
+      `select count(*)::text as n from uloggd_auth.session where id = $1`,
       [theirSession],
     );
     assert.equal(Number(mine.n), 0, "my session was not revoked");
@@ -130,8 +130,8 @@ test(
           // twice: `provider_id` is text and `user_id` is uuid, and Postgres
           // deduces one type per parameter, so a single `$1` used as both is
           // refused before the statement runs.
-          `insert into auth.identities (provider_id, user_id, identity_data, provider)
-           values ($1::text, $2::uuid, '{}'::jsonb, $3::text)`,
+          `insert into uloggd_auth.account (id, account_id, user_id, provider_id, updated_at)
+           values (gen_random_uuid(), $1::text, $2::uuid, $3::text, now())`,
           [id, id, provider],
         );
 

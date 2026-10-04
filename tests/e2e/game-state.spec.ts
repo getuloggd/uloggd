@@ -17,7 +17,7 @@ import {
  * both of them went wrong.
  */
 test.describe("game state", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.describe.configure({ mode: "serial" });
   test.setTimeout(120_000);
 

@@ -4,7 +4,7 @@ import { hasLocale } from "@/shared/i18n/dictionaries";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import { ApiError } from "@/shared/api/api-client";
 import { contentKey } from "@/shared/utils/public-id";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { socialMetadata, privatePageMetadata } from "@/server/seo/seo";
 import { tri } from "@/shared/i18n/ui-text";
 import { awardsLabel, type AwardAnswer } from "@/features/awards/awards";

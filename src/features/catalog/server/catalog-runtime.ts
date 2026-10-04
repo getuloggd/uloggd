@@ -1,13 +1,8 @@
 import "server-only";
 import { createCatalogBackgroundQueue } from "@/server/cache/catalog-background";
-import { apiPool } from "@/server/db/pool";
-import { createCatalogStore } from "@/server/cache/catalog-store";
 import { createPublicCatalogCache } from "@/server/cache/public-catalog-cache";
 import { catalogRedis } from "@/integrations/redis/catalog-redis-client";
-import {
-  accelerateCatalogStore,
-  createRedisCatalogCache,
-} from "@/integrations/redis/redis-catalog-cache";
+import { createRedisCatalogStore } from "@/integrations/redis/redis-catalog-store";
 
 declare global {
   var uloggdCatalogueCli: boolean | undefined;
@@ -20,32 +15,22 @@ let redisWarnedAt = 0;
 // still resume a shared catalogue promise and then read cookies in that phase.
 // Public cache work belongs to the persistent worker, rather than that request.
 const deferCatalogue = createCatalogBackgroundQueue();
-const durable = {
-  read: (keys: string[]) => createCatalogStore(apiPool()).read(keys),
-  claim: (keys: string[], ttl: number) =>
-    createCatalogStore(apiPool()).claim(keys, ttl),
-  write: (
-    ...args: Parameters<ReturnType<typeof createCatalogStore>["write"]>
-  ) => createCatalogStore(apiPool()).write(...args),
-  fail: (...args: Parameters<ReturnType<typeof createCatalogStore>["fail"]>) =>
-    createCatalogStore(apiPool()).fail(...args),
-};
-const store = process.env.REDIS_URL
-  ? accelerateCatalogStore(
-      durable,
-      createRedisCatalogCache({
-        hmGet: (key, fields) => catalogRedis().hmGet(key, fields),
-        eval: (script, options) => catalogRedis().eval(script, options),
-      }),
-      () => {
-        if (Date.now() - redisWarnedAt < 60_000) return;
-        redisWarnedAt = Date.now();
-        console.warn("[igdb] Redis unavailable; using durable catalogue cache");
-      },
-      Date.now,
-      globalThis.uloggdCatalogueCli ? undefined : deferCatalogue,
-    )
-  : durable;
+const store = createRedisCatalogStore(
+  {
+    hmGet: (key, fields) => catalogRedis().hmGet(key, fields),
+    eval: (script, options) => catalogRedis().eval(script, options),
+  },
+  {
+    onError: () => {
+      if (Date.now() - redisWarnedAt < 60_000) return;
+      redisWarnedAt = Date.now();
+      console.warn(
+        "[igdb] Redis unavailable; using the bounded local catalogue cache",
+      );
+    },
+    defer: globalThis.uloggdCatalogueCli ? undefined : deferCatalogue,
+  },
+);
 
 /** Backend storage of public IGDB responses. This boundary never reads user tables. */
 export const publicCatalogue = (globalThis.uloggdPublicCatalogue ??=

@@ -8,7 +8,7 @@ import { LoadMoreActivity } from "@/features/activity/components/load-more-activ
 import { getGameBySlug } from "@/integrations/igdb/igdb";
 import { serverApi } from "@/server/api/api-server";
 import type { SocialEntry } from "@/features/activity/types";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 

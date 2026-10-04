@@ -18,7 +18,7 @@ import {
  * pass on a page that renders its frame and never fills it.
  */
 test.describe("screenshot gallery", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
 
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {

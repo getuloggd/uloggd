@@ -59,9 +59,9 @@ The interface is available in **Portuguese, English, and Spanish**, supports lig
 | ------------------------- | ---------------------------------------------------------------------------------- |
 | Application               | Next.js 16 App Router, React 19, TypeScript                                        |
 | Interface                 | Tailwind CSS 4, Base UI, Lucide, Motion                                            |
-| Database & authentication | PostgreSQL, Supabase Auth, row-level security, SQL migrations                      |
+| Database & authentication | PostgreSQL, Drizzle, Better Auth, row-level security, SQL migrations               |
 | Game catalog              | IGDB, batched queries, a request budget shared across workers                      |
-| Catalog caching           | Bounded local LRU, shared Redis acceleration, durable PostgreSQL cache             |
+| Catalog caching           | Redis storage and refresh leases, bounded local LRU                                |
 | User media                | Square Cloud Blob through its S3-compatible API, Sharp processing, image screening |
 | Documentation             | Fumadocs and MDX                                                                   |
 | Quality                   | ESLint, Prettier, TypeScript, unit tests, database tests, Playwright               |
@@ -72,7 +72,7 @@ The interface is available in **Portuguese, English, and Spanish**, supports lig
 ### Prerequisites
 
 - **Node.js 22** and npm, matching the CI runtime.
-- A Supabase project with PostgreSQL and Auth configured.
+- PostgreSQL 17 and Redis, with credentials for your own development environment.
 - Twitch application credentials for IGDB access.
 - Storage and integration credentials for the features you intend to use; see [Environment variables](#environment-variables).
 
@@ -86,7 +86,7 @@ npm ci
 
 ### 2. Configure your environment
 
-Copy [`.env.example`](.env.example) to `.env.local` and fill in the values for your development environment. Set `NEXT_PUBLIC_SITE_URL` to `http://localhost:3000`.
+Copy [`.env.example`](.env.example) to `.env.local` and fill in the values for your development environment. Set `NEXT_PUBLIC_SITE_URL` and `BETTER_AUTH_URL` to `http://localhost:3000`.
 
 <details>
 <summary>Copy the environment template</summary>
@@ -114,7 +114,7 @@ npm run db:check
 npm run db:apply
 ```
 
-The migration history in [`supabase/migrations`](supabase/migrations) is the schema source of truth. See [Database architecture](docs/architecture/database.md) for grants, policies, and migration conventions.
+The portable schema is in [`db/baseline`](db/baseline), native auth migrations in [`db/drizzle`](db/drizzle), and subsequent SQL migrations in [`db/migrations`](db/migrations). [`supabase/migrations`](supabase/migrations) remains read-only historical evidence. See [Database architecture](docs/architecture/database.md) for grants, policies, and migration conventions.
 
 ### 4. Start the application
 
@@ -132,9 +132,10 @@ Open [localhost:3000](http://localhost:3000).
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Site origin              | `NEXT_PUBLIC_SITE_URL`                                                                                                                                         |
 | PostgreSQL               | `DATABASE_URL`, `DIRECT_URL`                                                                                                                                   |
-| Supabase                 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`                                                                      |
+| Authentication           | `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`                              |
+| Authentication email     | `RESEND_API_KEY`, `AUTH_FROM_EMAIL` (a verified sender domain)                                                                                                 |
 | IGDB                     | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`                                                                                                                     |
-| Redis cache, optional    | `REDIS_URL`, `REDIS_CA_CERT` or `REDIS_CA_CERT_PATH`                                                                                                           |
+| Redis catalog storage    | `REDIS_URL`, `REDIS_CA_CERT` or `REDIS_CA_CERT_PATH`                                                                                                           |
 | User media               | `SQUARE_BLOB_ENDPOINT`, `SQUARE_BLOB_REGION`, `SQUARE_BLOB_BUCKET`, `SQUARE_BLOB_ACCESS_KEY_ID`, `SQUARE_BLOB_SECRET_ACCESS_KEY`, `NEXT_PUBLIC_MEDIA_BASE_URL` |
 | Turnstile                | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                                                       |
 | Steam                    | `STEAM_API_KEY`                                                                                                                                                |
@@ -143,9 +144,11 @@ Open [localhost:3000](http://localhost:3000).
 
 **Build-time configuration.** `NEXT_PUBLIC_*` values are embedded in browser code during `next build`. Configure them in the build environment as well as the deployment environment. `NEXT_PUBLIC_SITE_URL` is required for canonical URLs, sitemaps, and social cards.
 
-**Database connections.** Use the Supabase transaction pooler for `DATABASE_URL`. `DIRECT_URL` must support session-level operations for migrations and database tests. Runtime pool sizing is configurable through `API_POOL_MAX`.
+**Database connections.** Use a standard PostgreSQL URL or compatible transaction pooler for `DATABASE_URL`. `DIRECT_URL` must support session-level operations for migrations and database tests. Runtime pool sizing is configurable through `API_POOL_MAX`.
 
-**Server credentials.** Supabase administrative access, storage credentials, and provider secrets remain server-only. Never put them behind a `NEXT_PUBLIC_` prefix.
+**Server credentials.** Database credentials, authentication secrets, storage credentials, and provider secrets remain server-only. Never put them behind a `NEXT_PUBLIC_` prefix.
+
+**OAuth callbacks.** Register `/api/auth/callback/google`, `/api/auth/callback/discord`, and `/api/auth/callback/twitch` under your `BETTER_AUTH_URL` origin. Public profiles start empty; provider names and photos are never copied into them automatically. See [authentication operations](docs/operations/self-hosted-auth.md).
 
 Integration setup: [media storage](docs/operations/square-blob-media.md) · [catalog cache](docs/operations/igdb-series-performance.md) · [web push](docs/operations/web-push.md) · [Backloggd imports](docs/operations/backloggd-import.md).
 
@@ -158,7 +161,7 @@ src/
 ├── app/             Routes, layouts, metadata, and composition
 ├── features/        Product UI, contracts, hooks, readers, and styles
 ├── server/          API infrastructure, database pool, cache, media, and runtime
-├── integrations/    Supabase, IGDB, Redis, Square, Steam, Twitch, and imports
+├── integrations/    Better Auth, Resend, IGDB, Redis, Square, Steam, Twitch, and imports
 ├── components/      Generic UI primitives, layout, and shared widgets
 ├── shared/          Generic utilities, hooks, localization, and navigation
 └── styles/          Global entrypoint, tokens, and shared style rules
@@ -167,13 +170,14 @@ tests/               Unit, database, and browser suites
 docs/                Architecture, operations, product, and development guides
 content/docs/        Public API documentation sources
 public/              Static assets and PWA resources
-supabase/migrations/ Tracked SQL migration history
+db/                  Portable baseline, native auth and domain migrations
+supabase/migrations/ Historical SQL migrations (not executed by runtime)
 ```
 
 - **Pages use the application API.** `/api/v1` provides the shared contract for the website and integrations.
 - **Authorization includes database enforcement.** Row-level security, grants, and scoped database functions protect data alongside API identity and scope checks.
 - **Providers are isolated.** External protocols and SDKs live in `src/integrations`; domain behavior belongs to `src/features`.
-- **Catalog caches contain public IGDB data.** Local LRU, Redis, and PostgreSQL reduce repeated queries. User progress and private content are kept out of this cache.
+- **Catalog caches contain public IGDB data.** Redis owns cached answers and refresh leases; a bounded local LRU serves repeated reads. User progress and private content are kept out of this cache.
 - **Runtime resources are bounded.** Cluster-wide catalog throttling, cache limits, and worker memory controls support the persistent deployment.
 
 Read [Project structure](docs/architecture/project-structure.md) for dependency rules and code placement, and [AGENTS.md](AGENTS.md) for repository conventions. `npm run check:architecture` checks layer boundaries and runtime cycles.
@@ -204,13 +208,13 @@ Media maintenance and catalog tooling are documented in the [operations guides](
 
 ### Validation layers
 
-| Suite    | Coverage                                                                | Environment                                                                              |
-| -------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Unit     | Domain logic, cache and media policies, UI contracts, source boundaries | Local fixtures; individual integration checks may require configured services            |
-| Database | Grants, RLS, RPCs, request identity, and data behavior                  | Session-capable `DIRECT_URL`                                                             |
-| Browser  | Navigation, editors, authentication, and responsive flows               | Desktop and mobile Chromium; `DATABASE_URL` and Supabase credentials for signed-in flows |
+| Suite    | Coverage                                                                | Environment                                                                             |
+| -------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Unit     | Domain logic, cache and media policies, UI contracts, source boundaries | Local fixtures; individual integration checks may require configured services           |
+| Database | Grants, RLS, RPCs, request identity, and data behavior                  | Session-capable `DIRECT_URL`                                                            |
+| Browser  | Navigation, editors, authentication, and responsive flows               | Desktop and mobile Chromium; a direct PostgreSQL fixture connection for signed-in flows |
 
-Signed-in browser tests use temporary accounts. Those cases skip when administrative Supabase credentials are unavailable. Install Chromium before the first browser run:
+Signed-in browser tests use temporary accounts. Those cases skip when a direct PostgreSQL fixture connection is unavailable. Install Chromium before the first browser run:
 
 ```bash
 npx playwright install chromium

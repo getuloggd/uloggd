@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { LibraryScreen } from "@/features/library/components/library-screen";
 import { LibrarySeriesSkeleton } from "@/features/library/components/library-skeleton";
 import { privatePageMetadata, socialMetadata } from "@/server/seo/seo";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { getPublicProfile } from "@/features/profile/server/profiles";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import type { ProfileSummary } from "@/features/profile/profile-types";

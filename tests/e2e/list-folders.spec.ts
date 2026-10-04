@@ -17,7 +17,7 @@ import {
  * the lists that were in it.
  */
 test.describe("list folders", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.setTimeout(120_000);
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
@@ -62,6 +62,8 @@ test.describe("list folders", () => {
     expect(filed.status(), await filed.text()).toBe(200);
 
     await page.goto(`/pt-BR/u/${owner.username}/lists`);
+
+    await page.waitForLoadState("networkidle");
     const chips = page.locator(".list-folders-chips");
     await expect(chips).toBeVisible({ timeout: 30_000 });
     await expect(chips).toContainText("Séries");
@@ -80,6 +82,7 @@ test.describe("list folders", () => {
     // And the list's own page says where it was filed, with a way back to
     // the rest of that folder.
     await page.goto(`/pt-BR/lists/${zelda.public_id}`);
+    await page.waitForLoadState("networkidle");
     const inFolder = page.locator(".list-detail-folder");
     await expect(inFolder).toContainText("Séries", { timeout: 30_000 });
     await inFolder.click();
@@ -88,7 +91,9 @@ test.describe("list folders", () => {
       timeout: 30_000,
     });
     await page.goBack();
+    await page.waitForLoadState("networkidle");
     await page.goBack();
+    await page.waitForLoadState("networkidle");
 
     // The count follows the filter, and nothing offers to load the rest of a
     // list that is already whole: it used to keep the number the page was
@@ -112,6 +117,7 @@ test.describe("list folders", () => {
     );
     expect(gone.status()).toBe(200);
     await page.reload();
+    await page.waitForLoadState("networkidle");
     await expect(page.locator(".lists-row .list-preview")).toHaveCount(2, {
       timeout: 30_000,
     });

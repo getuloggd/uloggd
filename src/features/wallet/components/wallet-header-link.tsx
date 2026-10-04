@@ -1,7 +1,7 @@
 import "server-only";
 import Link from "next/link";
 import { Wallet } from "lucide-react";
-import { getNavigationAccount } from "@/integrations/supabase/auth/session";
+import { getNavigationAccount } from "@/server/auth/session";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 /**

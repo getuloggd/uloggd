@@ -94,9 +94,9 @@ export function CookieConsent({ lang }: { lang: UiLang }) {
       name: tri(lang, "Necessários", "Necessary", "Necesarias"),
       description: tri(
         lang,
-        "Autenticação do Supabase, segurança e prevenção de abuso pelo Turnstile.",
-        "Supabase authentication, security, and Turnstile abuse prevention.",
-        "Autenticación de Supabase, seguridad y prevención de abuso con Turnstile.",
+        "Autenticação do uloggd, segurança e prevenção de abuso pelo Turnstile.",
+        "uloggd authentication, security, and Turnstile abuse prevention.",
+        "Autenticación de uloggd, seguridad y prevención de abuso con Turnstile.",
       ),
       enabled: true,
       status: tri(lang, "Sempre ativos", "Always active", "Siempre activas"),

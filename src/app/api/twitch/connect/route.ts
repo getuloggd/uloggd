@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/integrations/supabase/server";
-import { AUTH_COOKIE_OPTIONS } from "@/integrations/supabase/cookie-options";
+import { getAuthSession } from "@/server/auth/session";
+import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
+import { STATE_COOKIE_OPTIONS } from "@/integrations/better-auth/cookies";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import {
   TWITCH_AUTHORIZE,
@@ -31,13 +32,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(settings);
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const current = await getAuthSession();
+  const user = current?.user;
   if (!user)
     return NextResponse.redirect(
       new URL(`/${lang}/login`, request.nextUrl.origin),
+    );
+
+  if (mfaChallengeRequired(current))
+    return NextResponse.redirect(
+      new URL(`/${lang}/auth/mfa?next=/${lang}/settings`, request.url),
     );
 
   // Ties the callback to the browser that started this. Without it, anyone
@@ -59,8 +63,8 @@ export async function GET(request: NextRequest) {
 
   const response = NextResponse.redirect(authorize);
   response.cookies.set(TWITCH_STATE_COOKIE, `${state}:${lang}`, {
-    ...AUTH_COOKIE_OPTIONS,
-    // This one never has to be read by script, unlike the session cookies, so
+    ...STATE_COOKIE_OPTIONS,
+    // This one never has to be read by script, just like the session cookies, so
     // it gets the protection they cannot have.
     httpOnly: true,
     maxAge: 600,

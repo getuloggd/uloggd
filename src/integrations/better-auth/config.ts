@@ -1,0 +1,422 @@
+import { betterAuth } from "better-auth/minimal";
+import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { passkey } from "@better-auth/passkey";
+import { captcha, twoFactor, lastLoginMethod } from "better-auth/plugins";
+import { nextCookies } from "better-auth/next-js";
+import {
+  APIError,
+  createAuthMiddleware,
+  getSessionFromCtx,
+  isAPIError,
+} from "better-auth/api";
+import type { BetterAuthPlugin } from "better-auth";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { eq, and, like } from "drizzle-orm";
+import * as schema from "@/server/db/schema/auth";
+import type {
+  AuthenticationMailer,
+  AuthEmail,
+} from "@/server/auth/email-contract";
+import { passwordSchema } from "@/features/auth/auth-validation";
+import { hashPassword, verifyPassword } from "./password";
+
+type Environment = Record<string, string | undefined>;
+
+function required(environment: Environment, name: string) {
+  const value = environment[name];
+  if (!value) throw new Error(`${name} is not configured`);
+  return value;
+}
+
+function emailLocale(request?: Request): AuthEmail["locale"] {
+  const referer = request?.headers.get("referer");
+  if (!referer) return "pt-BR";
+  try {
+    const locale = new URL(referer).pathname.split("/")[1];
+    return locale === "en" || locale === "es" ? locale : "pt-BR";
+  } catch {
+    return "pt-BR";
+  }
+}
+
+const verificationPaths = new Set([
+  "/two-factor/verify-totp",
+  "/two-factor/verify-backup-code",
+]);
+const sensitivePaths = new Set([
+  "/change-email",
+  "/change-password",
+  "/set-password",
+  "/link-social",
+  "/unlink-account",
+  "/delete-user",
+  "/passkey/generate-register-options",
+  "/passkey/verify-registration",
+  "/passkey/delete-passkey",
+  "/passkey/update-passkey",
+  "/two-factor/enable",
+  "/two-factor/disable",
+  "/two-factor/generate-backup-codes",
+  "/revoke-session",
+  "/revoke-sessions",
+  "/revoke-other-sessions",
+]);
+
+/** Runs after the official 2FA plugin; pending password challenges have no newSession. */
+function assurancePlugin(
+  database: NodePgDatabase<typeof schema>,
+): BetterAuthPlugin {
+  return {
+    id: "uloggd-session-assurance",
+    hooks: {
+      before: [
+        {
+          matcher: (context) => sensitivePaths.has(context.path ?? ""),
+          handler: createAuthMiddleware(async (context) => {
+            const current = await getSessionFromCtx(context);
+            if (!current) return; // The official endpoint applies its authentication requirement.
+            if (
+              current.user.twoFactorEnabled &&
+              current.session.mfaVerified !== true
+            ) {
+              throw new APIError("FORBIDDEN", {
+                code: "MFA_REQUIRED",
+                message: "Complete two-factor verification to continue.",
+              });
+            }
+          }),
+        },
+      ],
+      after: [
+        {
+          matcher: (context) =>
+            verificationPaths.has(context.path ?? "") ||
+            context.path === "/sign-in/email" ||
+            context.path === "/two-factor/enable" ||
+            context.path === "/two-factor/disable" ||
+            context.path === "/passkey/verify-registration",
+          handler: createAuthMiddleware(async (context) => {
+            if (isAPIError(context.context.returned)) return;
+            const current =
+              context.context.newSession ?? context.context.session;
+            if (!current) return;
+            if (context.path === "/passkey/verify-registration") {
+              await database
+                .update(schema.user)
+                .set({ legacyPasskeyReenrollment: false })
+                .where(eq(schema.user.id, current.user.id));
+              return;
+            }
+            if (
+              context.path === "/two-factor/enable" ||
+              context.path === "/two-factor/disable"
+            ) {
+              await database.transaction(async (transaction) => {
+                await transaction
+                  .update(schema.session)
+                  .set({ mfaVerified: false })
+                  .where(eq(schema.session.userId, current.user.id));
+                await transaction
+                  .delete(schema.verification)
+                  .where(
+                    and(
+                      eq(schema.verification.value, current.user.id),
+                      like(schema.verification.identifier, "trust-device-%"),
+                    ),
+                  );
+              });
+              return;
+            }
+            const verified =
+              verificationPaths.has(context.path) ||
+              (context.path === "/sign-in/email" &&
+                current.user.twoFactorEnabled === true &&
+                context.context.newSession != null);
+            if (verified) {
+              await database.transaction(async (transaction) => {
+                await transaction
+                  .update(schema.session)
+                  .set({ mfaVerified: true })
+                  .where(
+                    and(
+                      eq(schema.session.id, current.session.id),
+                      eq(schema.session.userId, current.user.id),
+                    ),
+                  );
+                await transaction
+                  .update(schema.user)
+                  .set({ legacyMfaReenrollment: false })
+                  .where(eq(schema.user.id, current.user.id));
+              });
+            }
+          }),
+        },
+      ],
+    },
+  };
+}
+
+export function createUloggdAuth(
+  database: NodePgDatabase<typeof schema>,
+  mailer: AuthenticationMailer,
+  environment: Environment = process.env,
+) {
+  // Native validation receives the verified provider profile. Request-bound
+  // metadata never comes from the browser and never changes a public profile.
+  const providerMetadata = new WeakMap<
+    object,
+    { providerId: string; email: string; username: string | null }
+  >();
+  const secret = required(environment, "BETTER_AUTH_SECRET");
+  if (secret.length < 32)
+    throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters");
+  const baseURL = new URL(required(environment, "BETTER_AUTH_URL"));
+  const origin = baseURL.origin;
+  if (
+    baseURL.pathname !== "/" ||
+    baseURL.username ||
+    baseURL.password ||
+    baseURL.search ||
+    baseURL.hash
+  )
+    throw new Error("BETTER_AUTH_URL must be an origin");
+  if (
+    baseURL.protocol !== "https:" &&
+    !(
+      baseURL.protocol === "http:" &&
+      ["localhost", "127.0.0.1"].includes(baseURL.hostname)
+    )
+  )
+    throw new Error("BETTER_AUTH_URL must use HTTPS");
+  return betterAuth({
+    appName: "uloggd",
+    secret,
+    baseURL: origin,
+    basePath: "/api/auth",
+    trustedOrigins: [origin],
+    logger: {
+      level: "warn",
+      log: (level) => {
+        if (level === "warn" || level === "error")
+          console.warn("[auth]", level, "authentication operation failed");
+      },
+    },
+    database: drizzleAdapter(database, {
+      provider: "pg",
+      schemaName: "uloggd_auth",
+      transaction: true,
+    }),
+    advanced: { database: { generateId: "uuid" }, cookiePrefix: "uloggd" },
+    emailAndPassword: {
+      enabled: true,
+      requireEmailVerification: true,
+      minPasswordLength: 8,
+      maxPasswordLength: 72,
+      password: { hash: hashPassword, verify: verifyPassword },
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }, request) =>
+        mailer.send({
+          to: user.email,
+          url,
+          kind: "reset-password",
+          locale: emailLocale(request),
+        }),
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+      sendVerificationEmail: async ({ user, url }, request) =>
+        mailer.send({
+          to: user.email,
+          url,
+          kind: "verify-email",
+          locale: emailLocale(request),
+        }),
+    },
+    user: {
+      validateUserInfo: async ({ user, source }, context) => {
+        if (source.method !== "oauth" || !source.oauth) return;
+        if (user.emailVerified !== true || typeof user.email !== "string")
+          return {
+            error: "PROVIDER_EMAIL_NOT_VERIFIED",
+            errorDescription: "Verify your provider email before signing in.",
+          };
+        const profile = source.oauth.profile;
+        const username =
+          profile?.preferred_username ?? profile?.username ?? profile?.login;
+        providerMetadata.set(context.context, {
+          providerId: source.oauth.providerId,
+          email: user.email,
+          username: typeof username === "string" ? username : null,
+        });
+      },
+      changeEmail: {
+        enabled: true,
+        sendChangeEmailConfirmation: async ({ user, url }, request) =>
+          mailer.send({
+            to: user.email,
+            url,
+            kind: "confirm-email-change",
+            locale: emailLocale(request),
+          }),
+      },
+      additionalFields: {
+        legacyMfaReenrollment: {
+          type: "boolean",
+          input: false,
+          defaultValue: false,
+        },
+        legacyPasskeyReenrollment: {
+          type: "boolean",
+          input: false,
+          defaultValue: false,
+        },
+      },
+    },
+    session: {
+      expiresIn: 60 * 60 * 24 * 30,
+      cookieCache: { enabled: false },
+      additionalFields: {
+        mfaVerified: { type: "boolean", input: false, defaultValue: false },
+      },
+    },
+    account: {
+      additionalFields: {
+        providerEmail: { type: "string", required: false, input: false },
+        providerUsername: { type: "string", required: false, input: false },
+        lastSignInAt: { type: "date", required: false, input: false },
+      },
+      accountLinking: {
+        enabled: true,
+        allowDifferentEmails: false,
+        allowUnlinkingAll: false,
+        updateUserInfoOnLink: false,
+      },
+    },
+    socialProviders: {
+      google: {
+        clientId: required(environment, "GOOGLE_CLIENT_ID"),
+        clientSecret: required(environment, "GOOGLE_CLIENT_SECRET"),
+      },
+      discord: {
+        clientId: required(environment, "DISCORD_CLIENT_ID"),
+        clientSecret: required(environment, "DISCORD_CLIENT_SECRET"),
+      },
+      twitch: {
+        clientId: required(environment, "TWITCH_CLIENT_ID"),
+        clientSecret: required(environment, "TWITCH_CLIENT_SECRET"),
+      },
+    },
+    databaseHooks: {
+      account: {
+        create: {
+          before: async (account, context) => {
+            const provider = context && providerMetadata.get(context.context);
+            return {
+              data: {
+                ...account,
+                ...(provider?.providerId === account.providerId
+                  ? {
+                      providerEmail: provider.email,
+                      providerUsername: provider.username,
+                      lastSignInAt: new Date(),
+                    }
+                  : {}),
+              },
+            };
+          },
+        },
+        update: {
+          before: async (account, context) => {
+            const provider = context && providerMetadata.get(context.context);
+            return {
+              data: {
+                ...account,
+                ...(provider
+                  ? {
+                      providerEmail: provider.email,
+                      providerUsername: provider.username,
+                      lastSignInAt: new Date(),
+                    }
+                  : {}),
+              },
+            };
+          },
+        },
+      },
+      session: {
+        create: {
+          after: async (session, context) => {
+            const provider = context && providerMetadata.get(context.context);
+            const providerId =
+              provider?.providerId ??
+              (context?.path === "/sign-in/email" ? "credential" : null);
+            if (providerId)
+              await database
+                .update(schema.account)
+                .set({ lastSignInAt: new Date() })
+                .where(
+                  and(
+                    eq(schema.account.userId, session.userId),
+                    eq(schema.account.providerId, providerId),
+                  ),
+                );
+          },
+        },
+      },
+    },
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      window: 60,
+      max: 100,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 10 },
+        "/sign-up/email": { window: 60, max: 5 },
+        "/request-password-reset": { window: 60, max: 5 },
+      },
+    },
+    hooks: {
+      before: createAuthMiddleware(async (context) => {
+        const password =
+          context.path === "/sign-up/email"
+            ? context.body?.password
+            : ["/change-password", "/reset-password", "/set-password"].includes(
+                  context.path,
+                )
+              ? context.body?.newPassword
+              : undefined;
+        if (
+          password !== undefined &&
+          (!passwordSchema.safeParse(password).success ||
+            Buffer.byteLength(password, "utf8") > 72)
+        ) {
+          throw new APIError("BAD_REQUEST", {
+            code: "INVALID_PASSWORD",
+            message:
+              "Choose a password with letters and numbers, between 8 and 72 bytes.",
+          });
+        }
+      }),
+    },
+    plugins: [
+      passkey({ rpName: "uloggd", rpID: baseURL.hostname, origin }),
+      twoFactor({ issuer: "uloggd", allowPasswordless: true }),
+      captcha({
+        provider: "cloudflare-turnstile",
+        secretKey: required(environment, "TURNSTILE_SECRET_KEY"),
+        endpoints: [
+          "/sign-up/email",
+          "/sign-in/email",
+          "/request-password-reset",
+          "/send-verification-email",
+          "/passkey/generate-authenticate-options",
+        ],
+      }),
+      assurancePlugin(database),
+      lastLoginMethod({ cookieName: "uloggd.last_used_login_method" }),
+      nextCookies(),
+    ],
+  });
+}

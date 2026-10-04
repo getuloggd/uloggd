@@ -11,7 +11,7 @@ test("review action controls and display names stay plain while handles stay und
   page,
   context,
 }) => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const account = await createAccount("plaincontrols");
   try {
     await signIn(context, account);
@@ -55,7 +55,7 @@ test("profile banner opens the same original-image viewer as the avatar", async 
   page,
   context,
 }) => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const account = await createAccount("bannerview");
   try {
     await giveProfileImages(account);
@@ -91,7 +91,7 @@ test("password fields explain their input and profile text grows without manual 
   page,
   context,
 }) => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const account = await createAccount("inputfeedback");
   try {
     await signIn(context, account);
@@ -189,7 +189,7 @@ test("a card rating stays legible on the cover without repeating below it", asyn
   page,
   context,
 }) => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const account = await createAccount("ratingcontrast");
   try {
     await signIn(context, account);
@@ -270,7 +270,7 @@ test("a game favourite keeps its colour without a generic hover outline", async 
   page,
   context,
 }) => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const account = await createAccount("feedback");
   try {
     await signIn(context, account);

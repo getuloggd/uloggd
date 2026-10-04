@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { RelativeTime } from "@/components/shared/relative-time";
-import { createClient } from "@/integrations/supabase/client";
+import { authClient } from "@/integrations/better-auth/client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { LoadError } from "@/components/ui/load-error";
 
@@ -19,34 +19,59 @@ type Passkey = {
   created_at: string;
   last_used_at?: string;
 };
+function displayPasskeys(
+  items: Array<{
+    id: string;
+    name?: string | null;
+    createdAt?: Date | string | null;
+  }>,
+): Passkey[] {
+  return items.map((item) => ({
+    id: item.id,
+    friendly_name: item.name ?? undefined,
+    created_at: item.createdAt
+      ? new Date(item.createdAt).toISOString()
+      : new Date(0).toISOString(),
+  }));
+}
 
 export function PasskeySettings({ lang }: { lang: UiLang }) {
+  const current = authClient.useSession();
   const [items, setItems] = useState<Passkey[]>([]);
   const [pending, setPending] = useState<string | null>("load");
   const [error, setError] = useState<string | null>(null);
   const [readError, setReadError] = useState(false);
 
   async function load() {
-    const { data, error: actionError } =
-      await createClient().auth.passkey.list();
-    if (actionError) {
-      if ([401, 403, 404].includes(actionError.status ?? 0)) setItems([]);
+    try {
+      const { data, error: actionError } =
+        await authClient.passkey.listUserPasskeys();
+      if (actionError) {
+        if ([401, 403, 404].includes(actionError.status ?? 0)) setItems([]);
+        setReadError(true);
+      } else {
+        setItems(displayPasskeys(data ?? []));
+        setReadError(false);
+      }
+      setPending(null);
+    } catch {
       setReadError(true);
-    } else {
-      setItems(data ?? []);
-      setReadError(false);
+      setPending(null);
     }
-    setPending(null);
   }
   useEffect(() => {
-    void createClient()
-      .auth.passkey.list()
+    void authClient.passkey
+      .listUserPasskeys()
       .then(({ data, error: actionError }) => {
         if (actionError) setReadError(true);
         else {
-          setItems(data ?? []);
+          setItems(displayPasskeys(data ?? []));
           setReadError(false);
         }
+        setPending(null);
+      })
+      .catch(() => {
+        setReadError(true);
         setPending(null);
       });
   }, [lang]);
@@ -65,34 +90,57 @@ export function PasskeySettings({ lang }: { lang: UiLang }) {
     }
     setPending("register");
     setError(null);
-    const { error: actionError } = await createClient().auth.registerPasskey();
-    if (actionError)
+    try {
+      const { error: actionError } = await authClient.passkey.addPasskey();
+      if (actionError)
+        setError(
+          "code" in actionError && actionError.code === "PASSKEY_DISABLED"
+            ? tri(
+                lang,
+                "Passkeys ainda não estão habilitadas no projeto.",
+                "Passkeys are not enabled for this project yet.",
+                "Las passkeys todavía no están habilitadas en el proyecto.",
+              )
+            : tri(
+                lang,
+                "Cadastro cancelado ou não concluído.",
+                "Registration was cancelled or not completed.",
+                "Registro cancelado o no completado.",
+              ),
+        );
+      else await load();
+    } catch {
       setError(
-        actionError.code === "passkey_disabled"
-          ? tri(
-              lang,
-              "Passkeys ainda não estão habilitadas no projeto.",
-              "Passkeys are not enabled for this project yet.",
-              "Las passkeys todavía no están habilitadas en el proyecto.",
-            )
-          : tri(
-              lang,
-              "Cadastro cancelado ou não concluído.",
-              "Registration was cancelled or not completed.",
-              "Registro cancelado o no completado.",
-            ),
+        tri(
+          lang,
+          "Não foi possível cadastrar. Tente novamente.",
+          "Could not register. Try again.",
+          "No se pudo registrar. Inténtalo de nuevo.",
+        ),
       );
-    else await load();
-    setPending(null);
+    } finally {
+      setPending(null);
+    }
   }
 
   async function remove(id: string) {
     setPending(id);
     setError(null);
-    const { error: actionError } = await createClient().auth.passkey.delete({
-      passkeyId: id,
-    });
-    if (actionError)
+    try {
+      const { error: actionError } = await authClient.passkey.deletePasskey({
+        id,
+      });
+      if (actionError)
+        setError(
+          tri(
+            lang,
+            "Não foi possível remover esta passkey.",
+            "Could not remove this passkey.",
+            "No se pudo quitar esta passkey.",
+          ),
+        );
+      else setItems((current) => current.filter((item) => item.id !== id));
+    } catch {
       setError(
         tri(
           lang,
@@ -101,8 +149,9 @@ export function PasskeySettings({ lang }: { lang: UiLang }) {
           "No se pudo quitar esta passkey.",
         ),
       );
-    else setItems((current) => current.filter((item) => item.id !== id));
-    setPending(null);
+    } finally {
+      setPending(null);
+    }
   }
 
   return (
@@ -123,6 +172,16 @@ export function PasskeySettings({ lang }: { lang: UiLang }) {
           </p>
         </div>
       </header>
+      {current.data?.user.legacyPasskeyReenrollment && (
+        <p className="settings-security-status" role="status">
+          {tri(
+            lang,
+            "Cadastre sua passkey novamente após a atualização de segurança. Entre com sua senha ou um serviço conectado enquanto isso.",
+            "Register your passkey again after the security update. Use your password or a linked provider meanwhile.",
+            "Registra tu passkey de nuevo tras la actualización de seguridad. Usa tu contraseña o un proveedor conectado mientras tanto.",
+          )}
+        </p>
+      )}
       {pending === "load" ? (
         <div className="settings-passkey-loading">
           <LoaderCircle className="spin" size={18} />

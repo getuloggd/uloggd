@@ -130,7 +130,7 @@
     "oauthError": "We couldn't start sign-in with {provider}. Try again.",
     "callbackError": "Sign-in could not be completed. Try again.",
     "passkeyUnsupported": "This browser or device does not support passkeys.",
-    "passkeyDisabled": "Passkeys still need to be enabled for this Supabase project.",
+    "passkeyDisabled": "Passkey sign-in is unavailable. Try another method.",
     "passkeyCancelled": "Confirmation was cancelled or could not be completed.",
     "secureAccess": "Phishing-resistant sign-in"
   },

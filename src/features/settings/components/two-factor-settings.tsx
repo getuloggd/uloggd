@@ -11,12 +11,14 @@ import {
   Plus,
   ShieldCheck,
   Smartphone,
+  RefreshCw,
   Trash2,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { RelativeTime } from "@/components/shared/relative-time";
-import { createClient } from "@/integrations/supabase/client";
+import { Checkbox } from "@/components/ui/checkbox";
+import { authClient } from "@/integrations/better-auth/client";
+import { toDataURL } from "qrcode";
 import "@/features/auth/styles/mfa.css";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -24,154 +26,249 @@ type TotpFactor = {
   id: string;
   friendly_name?: string;
   status: "verified" | "unverified";
-  created_at: string;
 };
 
 type Enrollment = {
   id: string;
   qr: string;
   secret: string;
+  backupCodes: string[];
 };
 
-export function TwoFactorSettings({ lang }: { lang: UiLang }) {
+export function TwoFactorSettings({
+  lang,
+  hasPassword,
+}: {
+  lang: UiLang;
+  hasPassword: boolean;
+}) {
   const t = uiText(lang);
   const [factors, setFactors] = useState<TotpFactor[]>([]);
   const [pending, setPending] = useState<string | null>("load");
   const [error, setError] = useState<string | null>(null);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
-  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [savedBackupCodes, setSavedBackupCodes] = useState(false);
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
   const [removeFactor, setRemoveFactor] = useState<TotpFactor | null>(null);
   const [removeCode, setRemoveCode] = useState("");
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [recoverySaved, setRecoverySaved] = useState(false);
 
-  async function loadFactors() {
-    const { data, error: actionError } =
-      await createClient().auth.mfa.listFactors();
-    if (actionError) {
+  async function regenerateRecovery(event: React.FormEvent) {
+    event.preventDefault();
+    if (pending || removeCode.length !== 6 || (hasPassword && !password))
+      return;
+    setPending("recovery");
+    setError(null);
+    try {
+      const verification = await authClient.twoFactor.verifyTotp({
+        code: removeCode,
+      });
+      if (verification.error) throw new Error("Invalid verification");
+      const result = await authClient.twoFactor.generateBackupCodes({
+        password: password || undefined,
+      });
+      if (result.error || !result.data)
+        throw new Error("Recovery generation failed");
+      setRecoveryCodes(result.data.backupCodes);
+      setRemoveCode("");
+      setPassword("");
+    } catch {
       setError(
         tri(
           lang,
-          "Não foi possível carregar a verificação em duas etapas.",
-          "Could not load two-factor authentication.",
-          "No se pudo cargar la verificación en dos pasos.",
+          "Não foi possível gerar os códigos. Confira sua senha e o código atual.",
+          "Could not generate codes. Check your password and current code.",
+          "No se pudieron generar los códigos. Revisa tu contraseña y el código actual.",
         ),
       );
-    } else {
-      setFactors(
-        (data.totp ?? []).map((factor) => ({
-          id: factor.id,
-          friendly_name: factor.friendly_name,
-          status: "verified",
-          created_at: factor.created_at,
-        })),
-      );
+    } finally {
+      setPending(null);
     }
-    setPending(null);
   }
 
+  async function loadFactors() {
+    try {
+      const { data, error: actionError } = await authClient.getSession();
+      if (actionError || !data)
+        setError(
+          tri(
+            lang,
+            "Não foi possível carregar a proteção da conta.",
+            "Could not load account protection.",
+            "No se pudo cargar la protección de la cuenta.",
+          ),
+        );
+      else
+        setFactors(
+          data.user.twoFactorEnabled
+            ? [{ id: "totp", status: "verified" }]
+            : [],
+        );
+      setPending(null);
+    } catch {
+      setError(
+        tri(
+          lang,
+          "Não foi possível carregar a proteção da conta.",
+          "Could not load account protection.",
+          "No se pudo cargar la protección de la cuenta.",
+        ),
+      );
+      setPending(null);
+    }
+  }
   useEffect(() => {
-    void createClient()
-      .auth.mfa.listFactors()
-      .then(({ data, error: actionError }) => {
-        if (actionError) {
+    let active = true;
+    void authClient
+      .getSession()
+      .then(({ data, error: failed }) => {
+        if (!active) return;
+        if (failed || !data)
           setError(
             tri(
               lang,
-              "Não foi possível carregar a verificação em duas etapas.",
-              "Could not load two-factor authentication.",
-              "No se pudo cargar la verificación en dos pasos.",
+              "Não foi possível carregar a proteção da conta.",
+              "Could not load account protection.",
+              "No se pudo cargar la protección de la cuenta.",
             ),
           );
-        } else {
+        else
           setFactors(
-            (data.totp ?? []).map((factor) => ({
-              id: factor.id,
-              friendly_name: factor.friendly_name,
-              status: "verified",
-              created_at: factor.created_at,
-            })),
+            data.user.twoFactorEnabled
+              ? [{ id: "totp", status: "verified" }]
+              : [],
           );
-        }
         setPending(null);
+      })
+      .catch(() => {
+        if (active) {
+          setError(
+            tri(
+              lang,
+              "Não foi possível carregar a proteção da conta.",
+              "Could not load account protection.",
+              "No se pudo cargar la protección de la cuenta.",
+            ),
+          );
+          setPending(null);
+        }
       });
+    return () => {
+      active = false;
+    };
   }, [lang]);
-
   async function beginEnrollment() {
+    if (pending || factors.length) return;
     setPending("enroll");
     setError(null);
-    const supabase = createClient();
-    const existing = await supabase.auth.mfa.listFactors();
-    await Promise.all(
-      (existing.data?.all ?? [])
-        .filter(
-          (factor) =>
-            factor.factor_type === "totp" && factor.status === "unverified",
-        )
-        .map((factor) => supabase.auth.mfa.unenroll({ factorId: factor.id })),
-    );
-    const { data, error: actionError } = await supabase.auth.mfa.enroll({
-      factorType: "totp",
-      friendlyName:
-        name.trim() ||
-        tri(lang, "Meu autenticador", "My authenticator", "Mi autenticador"),
-      issuer: "uloggd",
-    });
-    if (actionError || !data.totp) {
+    try {
+      const { data, error: failed } = await authClient.twoFactor.enable({
+        password: password || undefined,
+        issuer: "uloggd",
+        method: "totp",
+      });
+      if (failed || !data || !("totpURI" in data) || !data.totpURI) {
+        setError(
+          tri(
+            lang,
+            "Não foi possível iniciar. Confira sua senha atual e tente novamente.",
+            "Could not start. Check your current password and try again.",
+            "No se pudo iniciar. Revisa tu contraseña actual e inténtalo de nuevo.",
+          ),
+        );
+      } else {
+        const qr = await toDataURL(data.totpURI, { width: 240, margin: 4 });
+        setEnrollment({
+          id: "totp",
+          qr,
+          secret: new URL(data.totpURI).searchParams.get("secret") ?? "",
+          backupCodes: data.backupCodes,
+        });
+        setSavedBackupCodes(false);
+        setCode("");
+      }
+    } catch {
       setError(
         tri(
           lang,
-          "Não foi possível iniciar a configuração. Tente novamente.",
-          "Could not start setup. Try again.",
-          "No se pudo iniciar la configuración. Inténtalo de nuevo.",
+          "A conexão falhou. Tente novamente.",
+          "Connection failed. Try again.",
+          "La conexión falló. Inténtalo de nuevo.",
         ),
       );
-    } else {
-      setEnrollment({
-        id: data.id,
-        qr: data.totp.qr_code,
-        secret: data.totp.secret,
-      });
-      setCode("");
+    } finally {
+      setPending(null);
     }
-    setPending(null);
   }
-
   async function cancelEnrollment() {
-    if (enrollment) {
-      await createClient().auth.mfa.unenroll({ factorId: enrollment.id });
+    if (pending) return;
+    setPending("cancel");
+    try {
+      if (
+        enrollment &&
+        (
+          await authClient.twoFactor.disable({
+            password: password || undefined,
+          })
+        ).error
+      )
+        throw new Error("Could not cancel");
+      setEnrollment(null);
+      setCode("");
+      setError(null);
+      setPassword("");
+    } catch {
+      setError(
+        tri(
+          lang,
+          "Não foi possível cancelar. Tente novamente.",
+          "Could not cancel. Try again.",
+          "No se pudo cancelar. Inténtalo de nuevo.",
+        ),
+      );
+    } finally {
+      setPending(null);
     }
-    setEnrollment(null);
-    setCode("");
-    setError(null);
   }
-
   async function verifyEnrollment(event: React.FormEvent) {
     event.preventDefault();
-    if (!enrollment || !/^\d{6}$/.test(code)) return;
+    if (pending || !enrollment || !savedBackupCodes || !/^\d{6}$/.test(code))
+      return;
     setPending("verify");
     setError(null);
-    const { error: actionError } =
-      await createClient().auth.mfa.challengeAndVerify({
-        factorId: enrollment.id,
-        code,
-      });
-    if (actionError) {
+    try {
+      const { error: failed } = await authClient.twoFactor.verifyTotp({ code });
+      if (failed)
+        setError(
+          tri(
+            lang,
+            "Código inválido ou expirado. Confira o aplicativo.",
+            "Invalid or expired code. Check your app.",
+            "Código inválido o caducado. Revisa la aplicación.",
+          ),
+        );
+      else {
+        setEnrollment(null);
+        setPassword("");
+        setCode("");
+        await loadFactors();
+      }
+    } catch {
       setError(
         tri(
           lang,
-          "Código inválido ou expirado. Confira o aplicativo e tente novamente.",
-          "Invalid or expired code. Check your app and try again.",
-          "Código inválido o caducado. Revisa la aplicación e inténtalo de nuevo.",
+          "A conexão falhou. Tente novamente.",
+          "Connection failed. Try again.",
+          "La conexión falló. Inténtalo de nuevo.",
         ),
       );
-    } else {
-      setEnrollment(null);
-      setName("");
-      setCode("");
-      await loadFactors();
+    } finally {
+      setPending(null);
     }
-    setPending(null);
   }
 
   async function copySecret() {
@@ -186,32 +283,45 @@ export function TwoFactorSettings({ lang }: { lang: UiLang }) {
     if (!removeFactor || !/^\d{6}$/.test(removeCode)) return;
     setPending(removeFactor.id);
     setError(null);
-    const supabase = createClient();
-    const verification = await supabase.auth.mfa.challengeAndVerify({
-      factorId: removeFactor.id,
-      code: removeCode,
-    });
-    const removal = verification.error
-      ? null
-      : await supabase.auth.mfa.unenroll({ factorId: removeFactor.id });
-    if (verification.error || removal?.error) {
+    try {
+      const verification = await authClient.twoFactor.verifyTotp({
+        code: removeCode,
+      });
+      const removal = verification.error
+        ? null
+        : await authClient.twoFactor.disable({
+            password: password || undefined,
+          });
+      if (verification.error || removal?.error) {
+        setError(
+          tri(
+            lang,
+            "Não foi possível remover. Confira o código atual.",
+            "Could not remove it. Check the current code.",
+            "No se pudo quitar. Revisa el código actual.",
+          ),
+        );
+      } else {
+        setFactors((current) =>
+          current.filter((factor) => factor.id !== removeFactor.id),
+        );
+        setRemoveFactor(null);
+        setRemoveCode("");
+        setPassword("");
+        await loadFactors();
+      }
+    } catch {
       setError(
         tri(
           lang,
-          "Não foi possível remover. Confira o código atual.",
-          "Could not remove it. Check the current code.",
-          "No se pudo quitar. Revisa el código actual.",
+          "A conexão falhou. Tente novamente.",
+          "Connection failed. Try again.",
+          "La conexión falló. Inténtalo de nuevo.",
         ),
       );
-    } else {
-      setFactors((current) =>
-        current.filter((factor) => factor.id !== removeFactor.id),
-      );
-      setRemoveFactor(null);
-      setRemoveCode("");
-      await supabase.auth.refreshSession();
+    } finally {
+      setPending(null);
     }
-    setPending(null);
   }
 
   return (
@@ -260,10 +370,6 @@ export function TwoFactorSettings({ lang }: { lang: UiLang }) {
               </span>
               <div>
                 <strong>{factor.friendly_name || t.authenticatorApp}</strong>
-                <small>
-                  {tri(lang, "Adicionado em", "Added", "Añadido el")}{" "}
-                  <RelativeTime value={factor.created_at} lang={lang} />
-                </small>
               </div>
               <button
                 type="button"
@@ -290,22 +396,43 @@ export function TwoFactorSettings({ lang }: { lang: UiLang }) {
                 <strong>
                   {tri(
                     lang,
-                    "Adicione um segundo autenticador",
-                    "Add a second authenticator",
-                    "Añade un segundo autenticador",
+                    "Guarde seus códigos de recuperação",
+                    "Keep your recovery codes",
+                    "Guarda tus códigos de recuperación",
                   )}
                 </strong>
                 <span>
                   {tri(
                     lang,
-                    "O Supabase não gera códigos de recuperação. Um segundo dispositivo evita perder o acesso se o primeiro não estiver disponível.",
-                    "Supabase does not generate recovery codes. A second device helps preserve access if the first is unavailable.",
-                    "Supabase no genera códigos de recuperación. Un segundo dispositivo evita perder el acceso si el primero no está disponible.",
+                    "Cada código pode ser usado uma vez se você perder o autenticador. Guarde-os em um local seguro.",
+                    "Each code works once if you lose your authenticator. Keep them somewhere safe.",
+                    "Cada código se usa una vez si pierdes tu autenticador. Guárdalos en un lugar seguro.",
                   )}
                 </span>
               </p>
             </div>
           )}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={Boolean(pending)}
+            onClick={() => {
+              setRecoveryOpen(true);
+              setRecoveryCodes(null);
+              setRecoverySaved(false);
+              setRemoveCode("");
+              setPassword("");
+              setError(null);
+            }}
+          >
+            <RefreshCw size={15} />
+            {tri(
+              lang,
+              "Gerar novos códigos",
+              "Generate new codes",
+              "Generar nuevos códigos",
+            )}
+          </button>
         </div>
       ) : (
         <div className="settings-mfa-empty">
@@ -344,39 +471,47 @@ export function TwoFactorSettings({ lang }: { lang: UiLang }) {
         }}
       >
         <div className="settings-mfa-enroll-row">
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={40}
-            placeholder={tri(
-              lang,
-              "Nome do dispositivo (opcional)",
-              "Device name (optional)",
-              "Nombre del dispositivo (opcional)",
-            )}
-            aria-label={tri(
-              lang,
-              "Nome do autenticador",
-              "Authenticator name",
-              "Nombre del autenticador",
-            )}
-          />
+          {hasPassword && !factors.length && (
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+              placeholder={tri(
+                lang,
+                "Senha atual",
+                "Current password",
+                "Contraseña actual",
+              )}
+              aria-label={tri(
+                lang,
+                "Senha atual",
+                "Current password",
+                "Contraseña actual",
+              )}
+              disabled={Boolean(pending)}
+            />
+          )}
           <button
             type="button"
             onClick={beginEnrollment}
-            disabled={Boolean(pending) || factors.length >= 10}
+            disabled={
+              Boolean(pending) ||
+              factors.length > 0 ||
+              (hasPassword && !password)
+            }
           >
             {pending === "enroll" ? (
               <LoaderCircle className="spin" size={15} />
             ) : (
               <Plus size={15} />
             )}
-            {factors.length >= 10
+            {factors.length > 0
               ? tri(
                   lang,
-                  "Limite atingido",
-                  "Limit reached",
-                  "Límite alcanzado",
+                  "Proteção ativa",
+                  "Protection enabled",
+                  "Protección activada",
                 )
               : tri(
                   lang,
@@ -456,6 +591,53 @@ export function TwoFactorSettings({ lang }: { lang: UiLang }) {
                     </button>
                   </div>
                 </div>
+                <section className="settings-mfa-recovery">
+                  <h3>
+                    {tri(
+                      lang,
+                      "Códigos de recuperação",
+                      "Recovery codes",
+                      "Códigos de recuperación",
+                    )}
+                  </h3>
+                  <p>
+                    {tri(
+                      lang,
+                      "Guarde estes códigos antes de continuar. Cada um funciona uma única vez.",
+                      "Save these codes before continuing. Each works once.",
+                      "Guarda estos códigos antes de continuar. Cada uno funciona una vez.",
+                    )}
+                  </p>
+                  <pre>{enrollment.backupCodes.join("\n")}</pre>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void navigator.clipboard.writeText(
+                        enrollment.backupCodes.join("\n"),
+                      )
+                    }
+                  >
+                    <Clipboard size={15} />
+                    {tri(
+                      lang,
+                      "Copiar códigos",
+                      "Copy codes",
+                      "Copiar códigos",
+                    )}
+                  </button>
+                  <label>
+                    <Checkbox
+                      checked={savedBackupCodes}
+                      onCheckedChange={setSavedBackupCodes}
+                    />
+                    {tri(
+                      lang,
+                      "Guardei os códigos",
+                      "I saved the codes",
+                      "Guardé los códigos",
+                    )}
+                  </label>
+                </section>
                 <label>
                   {tri(
                     lang,
@@ -480,7 +662,11 @@ export function TwoFactorSettings({ lang }: { lang: UiLang }) {
                   <Dialog.Close type="button">{t.cancel}</Dialog.Close>
                   <button
                     type="submit"
-                    disabled={pending === "verify" || code.length !== 6}
+                    disabled={
+                      pending === "verify" ||
+                      code.length !== 6 ||
+                      !savedBackupCodes
+                    }
                   >
                     {pending === "verify" && (
                       <LoaderCircle className="spin" size={15} />
@@ -493,6 +679,132 @@ export function TwoFactorSettings({ lang }: { lang: UiLang }) {
                     )}
                   </button>
                 </footer>
+              </form>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root
+        open={recoveryOpen}
+        onOpenChange={(next) => {
+          if (!next && !pending && (!recoveryCodes || recoverySaved)) {
+            setRecoveryOpen(false);
+            setRecoveryCodes(null);
+            setPassword("");
+            setRemoveCode("");
+          }
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="mfa-dialog-overlay" />
+          <Dialog.Content className="mfa-remove-dialog">
+            <Dialog.Title>
+              {tri(
+                lang,
+                "Códigos de recuperação",
+                "Recovery codes",
+                "Códigos de recuperación",
+              )}
+            </Dialog.Title>
+            <Dialog.Description>
+              {tri(
+                lang,
+                "Os códigos antigos deixam de funcionar. Guarde os novos em um local seguro.",
+                "Old codes stop working. Keep the new codes somewhere safe.",
+                "Los códigos anteriores dejan de funcionar. Guarda los nuevos en un lugar seguro.",
+              )}
+            </Dialog.Description>
+            {recoveryCodes ? (
+              <section className="settings-mfa-recovery">
+                <pre>{recoveryCodes.join("\n")}</pre>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void navigator.clipboard.writeText(recoveryCodes.join("\n"))
+                  }
+                >
+                  <Clipboard size={15} />
+                  {tri(lang, "Copiar códigos", "Copy codes", "Copiar códigos")}
+                </button>
+                <label>
+                  <Checkbox
+                    checked={recoverySaved}
+                    onCheckedChange={setRecoverySaved}
+                  />
+                  {tri(
+                    lang,
+                    "Guardei os códigos",
+                    "I saved the codes",
+                    "Guardé los códigos",
+                  )}
+                </label>
+                <Dialog.Close disabled={!recoverySaved}>{t.close}</Dialog.Close>
+              </section>
+            ) : (
+              <form onSubmit={regenerateRecovery}>
+                {hasPassword && (
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete="current-password"
+                    placeholder={tri(
+                      lang,
+                      "Senha atual",
+                      "Current password",
+                      "Contraseña actual",
+                    )}
+                    aria-label={tri(
+                      lang,
+                      "Senha atual",
+                      "Current password",
+                      "Contraseña actual",
+                    )}
+                    required
+                  />
+                )}
+                <input
+                  value={removeCode}
+                  onChange={(event) =>
+                    setRemoveCode(
+                      event.target.value.replace(/\D/g, "").slice(0, 6),
+                    )
+                  }
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  placeholder="000000"
+                  aria-label={tri(
+                    lang,
+                    "Código atual",
+                    "Current code",
+                    "Código actual",
+                  )}
+                  required
+                />
+                {error && <p role="alert">{error}</p>}
+                <button
+                  type="submit"
+                  disabled={
+                    Boolean(pending) ||
+                    removeCode.length !== 6 ||
+                    (hasPassword && !password)
+                  }
+                >
+                  {pending === "recovery" && (
+                    <LoaderCircle className="spin" size={15} />
+                  )}{" "}
+                  {tri(
+                    lang,
+                    "Gerar novos códigos",
+                    "Generate new codes",
+                    "Generar nuevos códigos",
+                  )}
+                </button>
+                <Dialog.Close disabled={Boolean(pending)}>
+                  {t.cancel}
+                </Dialog.Close>
               </form>
             )}
           </Dialog.Content>
@@ -530,6 +842,27 @@ export function TwoFactorSettings({ lang }: { lang: UiLang }) {
             </Dialog.Description>
             {error && <p role="alert">{error}</p>}
             <form onSubmit={confirmRemoval}>
+              {hasPassword && (
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="current-password"
+                  placeholder={tri(
+                    lang,
+                    "Senha atual",
+                    "Current password",
+                    "Contraseña actual",
+                  )}
+                  aria-label={tri(
+                    lang,
+                    "Senha atual",
+                    "Current password",
+                    "Contraseña actual",
+                  )}
+                  required
+                />
+              )}
               <input
                 value={removeCode}
                 onChange={(event) =>

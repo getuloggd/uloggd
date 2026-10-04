@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Coins, Gem, TrendingUp } from "lucide-react";
 import { hasLocale } from "@/shared/i18n/dictionaries";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { getPublicProfile } from "@/features/profile/server/profiles";
 import { serverApi } from "@/server/api/api-server";
 import type { ProfileWallet } from "@/features/profile/profile-types";

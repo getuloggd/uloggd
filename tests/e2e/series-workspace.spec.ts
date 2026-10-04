@@ -11,7 +11,7 @@ import {
 } from "./fixtures/account";
 
 test.describe("global series progress", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.setTimeout(120_000);
   let owner: TestAccount;
   let visitor: TestAccount;

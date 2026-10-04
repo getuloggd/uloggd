@@ -25,7 +25,7 @@ import {
   type Game,
 } from "@/integrations/igdb/igdb";
 import { socialMetadata } from "@/server/seo/seo";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { getDictionary, hasLocale } from "@/shared/i18n/dictionaries";
 

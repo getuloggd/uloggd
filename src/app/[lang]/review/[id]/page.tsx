@@ -34,7 +34,7 @@ import { getGamesByIds } from "@/integrations/igdb/igdb";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
 import { MentionText } from "@/features/comments/components/mention-text";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText } from "@/shared/i18n/ui-text";

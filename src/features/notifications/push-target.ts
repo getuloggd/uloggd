@@ -1,4 +1,16 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import "server-only";
+import { eq } from "drizzle-orm";
+import type { DomainDatabase } from "@/server/db/domain-database";
+import {
+  profiles,
+  reviews,
+  gameLists,
+  gameAwards,
+  screenshots,
+  diaryEntries,
+  profileComments,
+  contentComments,
+} from "@/server/db/schema/domain";
 import type { PushKind } from "./push-copy";
 
 /**
@@ -34,31 +46,39 @@ const POST_ROUTE: Record<string, string> = {
 };
 
 async function publicId(
-  admin: SupabaseClient,
-  table: string,
+  database: DomainDatabase,
+  table:
+    "reviews" | "game_lists" | "game_awards" | "screenshots" | "diary_entries",
   id: string,
 ): Promise<string | null> {
-  const { data } = await admin
-    .from(table)
-    .select("public_id")
-    .eq("id", id)
-    .maybeSingle();
-  return (data as { public_id?: string } | null)?.public_id ?? null;
+  const model = {
+    reviews,
+    game_lists: gameLists,
+    game_awards: gameAwards,
+    screenshots,
+    diary_entries: diaryEntries,
+  }[table];
+  const [data] = await database
+    .select({ publicId: model.publicId })
+    .from(model)
+    .where(eq(model.id, id))
+    .limit(1);
+  return data?.publicId ?? null;
 }
 
 export async function resolvePushTarget(
-  admin: SupabaseClient,
+  database: DomainDatabase,
   notification: Notification,
   lang: string,
 ): Promise<string> {
   const feed = `/${lang}`;
   const actorProfile = async () => {
     if (!notification.actor_id) return feed;
-    const { data } = await admin
-      .from("profiles")
-      .select("username")
-      .eq("id", notification.actor_id)
-      .maybeSingle();
+    const [data] = await database
+      .select({ username: profiles.username })
+      .from(profiles)
+      .where(eq(profiles.id, notification.actor_id))
+      .limit(1);
     return data?.username ? `/${lang}/u/${data.username}` : feed;
   };
 
@@ -70,11 +90,12 @@ export async function resolvePushTarget(
     case "mineral_transfer": {
       // Straight to what changed: the recipient's own wallet, where the
       // transfer sits at the top of the ledger.
-      const { data: recipient } = await admin
-        .from("profiles")
-        .select("username")
-        .eq("id", notification.recipient_id)
-        .maybeSingle();
+      if (!notification.recipient_id) return feed;
+      const [recipient] = await database
+        .select({ username: profiles.username })
+        .from(profiles)
+        .where(eq(profiles.id, notification.recipient_id))
+        .limit(1);
       return recipient?.username
         ? `/${lang}/wallet/${recipient.username}`
         : feed;
@@ -82,27 +103,27 @@ export async function resolvePushTarget(
 
     case "review_like": {
       if (!target) return feed;
-      const id = await publicId(admin, "reviews", target);
+      const id = await publicId(database, "reviews", target);
       return id ? `/${lang}/review/${id}` : feed;
     }
     case "list_like": {
       if (!target) return feed;
-      const id = await publicId(admin, "game_lists", target);
+      const id = await publicId(database, "game_lists", target);
       return id ? `/${lang}/lists/${id}` : feed;
     }
     case "award_like": {
       if (!target) return feed;
-      const id = await publicId(admin, "game_awards", target);
+      const id = await publicId(database, "game_awards", target);
       return id ? `/${lang}/awards/${id}` : feed;
     }
     case "screenshot_like": {
       if (!target) return feed;
-      const id = await publicId(admin, "screenshots", target);
+      const id = await publicId(database, "screenshots", target);
       return id ? `/${lang}/shot/${id}` : feed;
     }
     case "journal_like": {
       if (!target) return feed;
-      const id = await publicId(admin, "diary_entries", target);
+      const id = await publicId(database, "diary_entries", target);
       return id ? `/${lang}/entry/${id}` : feed;
     }
 
@@ -111,19 +132,22 @@ export async function resolvePushTarget(
       if (!target) return feed;
       // The wall it was written on, which is not always the recipient's: a like
       // on your comment can arrive from someone else's profile.
-      const { data: comment } = await admin
-        .from("profile_comments")
-        .select("public_id,profile_id")
-        .eq("id", target)
-        .maybeSingle();
-      if (!comment?.public_id) return feed;
-      const { data: owner } = await admin
-        .from("profiles")
-        .select("username")
-        .eq("id", comment.profile_id)
-        .maybeSingle();
+      const [comment] = await database
+        .select({
+          publicId: profileComments.publicId,
+          profileId: profileComments.profileId,
+        })
+        .from(profileComments)
+        .where(eq(profileComments.id, target))
+        .limit(1);
+      if (!comment?.publicId) return feed;
+      const [owner] = await database
+        .select({ username: profiles.username })
+        .from(profiles)
+        .where(eq(profiles.id, comment.profileId))
+        .limit(1);
       return owner?.username
-        ? `/${lang}/u/${owner.username}#comment-${comment.public_id}`
+        ? `/${lang}/u/${owner.username}#comment-${comment.publicId}`
         : feed;
     }
 
@@ -132,27 +156,31 @@ export async function resolvePushTarget(
     case "post_comment":
     case "post_comment_like": {
       if (!target) return feed;
-      const { data: comment } = await admin
-        .from("content_comments")
-        .select("public_id,content_type,content_id")
-        .eq("id", target)
-        .maybeSingle();
-      if (!comment?.public_id) return feed;
-      const segment = POST_ROUTE[comment.content_type as string];
+      const [comment] = await database
+        .select({
+          publicId: contentComments.publicId,
+          contentType: contentComments.contentType,
+          contentId: contentComments.contentId,
+        })
+        .from(contentComments)
+        .where(eq(contentComments.id, target))
+        .limit(1);
+      if (!comment?.publicId) return feed;
+      const segment = POST_ROUTE[comment.contentType];
       if (!segment) return feed;
       const table =
-        comment.content_type === "review"
+        comment.contentType === "review"
           ? "reviews"
-          : comment.content_type === "list"
+          : comment.contentType === "list"
             ? "game_lists"
-            : comment.content_type === "screenshot"
+            : comment.contentType === "screenshot"
               ? "screenshots"
-              : comment.content_type === "award"
+              : comment.contentType === "award"
                 ? "game_awards"
                 : "diary_entries";
-      const postId = await publicId(admin, table, comment.content_id);
+      const postId = await publicId(database, table, comment.contentId);
       return postId
-        ? `/${lang}/${segment}/${postId}#comment-${comment.public_id}`
+        ? `/${lang}/${segment}/${postId}#comment-${comment.publicId}`
         : feed;
     }
 

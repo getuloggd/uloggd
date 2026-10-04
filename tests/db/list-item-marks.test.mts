@@ -18,7 +18,7 @@ type Tx = Awaited<Parameters<Parameters<typeof withRollback>[0]>[0]>;
 async function makeList(tx: Tx, name: string, visibility = "PUBLIC") {
   const [row] = await tx.query<{ id: string }>(
     `insert into public.game_lists (profile_id, name, visibility)
-     values (auth.uid(), $1, $2::public."Visibility") returning id`,
+     values (private.current_profile_id(), $1, $2::public."Visibility") returning id`,
     [name, visibility],
   );
   return row.id;

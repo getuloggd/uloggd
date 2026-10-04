@@ -6,7 +6,7 @@ import {
   LIST_PAGE_SIZE,
   LIST_PAGE_SIZE_MAX,
 } from "@/features/lists/lists-types";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 
 const querySchema = z.object({
   profile: z.uuid(),

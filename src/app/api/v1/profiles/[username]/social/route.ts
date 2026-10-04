@@ -18,10 +18,10 @@ export const GET = apiRoute({
         lateral public.get_profile_comment_threads(target_profile => target.id, root_limit => 30) threads),
       likes as (select * from public.get_content_likes(target_type => 'profile_comment',target_ids => array(select id from threads)))
       select
-        ${identity ? "case when auth.uid() <> target.id then public.is_recent_mutual_follow(target_profile => target.id) else false end" : "false"} as recent_mutual,
+        ${identity ? "case when private.current_profile_id() <> target.id then public.is_recent_mutual_follow(target_profile => target.id) else false end" : "false"} as recent_mutual,
         ${
           identity
-            ? `coalesce((select to_jsonb(b) from public.get_profile_block_state(target_profile => target.id) b where auth.uid() <> target.id),
+            ? `coalesce((select to_jsonb(b) from public.get_profile_block_state(target_profile => target.id) b where private.current_profile_id() <> target.id),
           '{"viewer_blocked":false,"blocked_by_target":false}'::jsonb)`
             : `'{"viewer_blocked":false,"blocked_by_target":false}'::jsonb`
         } as block_state,
@@ -31,8 +31,8 @@ export const GET = apiRoute({
           from threads join public.profiles author on author.id=threads.author_id
           left join likes on likes.content_id=threads.id where author.username is not null
         ) c),'[]'::jsonb) as comments,
-        case when auth.uid() is not null and auth.uid() <> target.id then
-          coalesce((select jsonb_agg(w) from public.profile_minerals(target => auth.uid()) w),'[]'::jsonb) else '[]'::jsonb end as viewer_wallet
+        case when private.current_profile_id() is not null and private.current_profile_id() <> target.id then
+          coalesce((select jsonb_agg(w) from public.profile_minerals(target => private.current_profile_id()) w),'[]'::jsonb) else '[]'::jsonb end as viewer_wallet
       from target`,
         [segmentBefore(request, 1, "username", HANDLE)],
       );

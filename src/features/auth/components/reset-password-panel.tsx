@@ -1,13 +1,14 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
-import { createClient } from "@/integrations/supabase/client";
+import { authClient } from "@/integrations/better-auth/client";
 import { passwordSchema } from "@/features/auth/auth-validation";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 export function ResetPasswordPanel({ lang }: { lang: UiLang }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -30,11 +31,8 @@ export function ResetPasswordPanel({ lang }: { lang: UiLang }) {
       return;
     }
     setPending(true);
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
+    const token = searchParams.get("token");
+    if (!token) {
       setError(
         tri(
           lang,
@@ -46,7 +44,10 @@ export function ResetPasswordPanel({ lang }: { lang: UiLang }) {
       setPending(false);
       return;
     }
-    const { error: authError } = await supabase.auth.updateUser({ password });
+    const { error: authError } = await authClient.resetPassword({
+      newPassword: password,
+      token,
+    });
     if (authError) {
       setError(
         tri(

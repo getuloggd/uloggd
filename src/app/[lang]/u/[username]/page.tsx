@@ -51,7 +51,7 @@ import type { ProfileSocial } from "@/features/profile/profile-social-types";
 import type { ListPreview } from "@/features/lists/lists-types";
 import { getActivity } from "@/features/activity/server/activity";
 import { jsonLd, socialMetadata, SITE_URL } from "@/server/seo/seo";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import "@/features/profile/styles/profile.css";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";

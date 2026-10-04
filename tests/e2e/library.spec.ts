@@ -17,7 +17,7 @@ import {
  * anything.
  */
 test.describe("a public library", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
 
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {

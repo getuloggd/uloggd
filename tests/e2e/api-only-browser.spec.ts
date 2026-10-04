@@ -22,7 +22,7 @@ import {
  * enrolling a factor are an identity provider's job, not ours.
  */
 test.describe("the browser goes through the API", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
 
   const accounts: TestAccount[] = [];
 
@@ -46,9 +46,8 @@ test.describe("the browser goes through the API", () => {
     await signIn(context, owner);
 
     const reached: string[] = [];
-    const upstream = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).host;
     await context.route(
-      (url) => url.host === upstream && !url.pathname.startsWith("/auth/v1/"),
+      (url) => /supabase\.(co|in)$/.test(url.hostname),
       (route) => route.abort(),
     );
     page.on("request", (request) => {
@@ -57,7 +56,6 @@ test.describe("the browser goes through the API", () => {
       // `/auth/v1/*` is the identity provider. Everything else on that host is
       // the database: `/rest/v1/*` for tables, `/rest/v1/rpc/*` for functions,
       // `/storage/v1/*` for files, `/realtime/v1/*` for subscriptions.
-      if (url.includes("/auth/v1/")) return;
       reached.push(`${request.method()} ${url.replace(/\?.*$/, "")}`);
     });
 

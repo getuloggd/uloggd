@@ -17,6 +17,7 @@ const eslintConfig = defineConfig([
     ".source/**",
     // Playwright replaces these directories while a browser suite runs.
     "test-results/**",
+    ".migration-artifacts/**",
     "playwright-report/**",
   ]),
   {

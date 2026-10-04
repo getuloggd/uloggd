@@ -22,7 +22,7 @@ import {
  * the search and the counts. A shelf is not always small.
  */
 test.describe("the copies view", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.setTimeout(180_000);
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {

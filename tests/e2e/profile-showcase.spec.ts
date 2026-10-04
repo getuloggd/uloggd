@@ -17,7 +17,7 @@ import {
  * take, and a drag is only known once the pointer has moved.
  */
 test.describe("a showcase's scrolling game grid", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
     await Promise.all(accounts.map(destroyAccount));

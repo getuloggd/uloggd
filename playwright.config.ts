@@ -12,6 +12,7 @@ loadEnvConfig(process.cwd(), !built);
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  outputDir: "./test-results/playwright",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -70,6 +71,7 @@ export default defineConfig({
     env: {
       ...process.env,
       ULOGGD_E2E: "1",
+      BETTER_AUTH_URL: "http://localhost:3100",
     },
   },
 });

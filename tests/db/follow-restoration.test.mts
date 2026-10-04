@@ -11,7 +11,7 @@ const run = promisify(execFile);
 test(
   "inbox restoration preserves notification state and timestamps and is idempotent",
   {
-    skip: !process.env.DIRECT_URL || !process.env.SUPABASE_SECRET_KEY,
+    skip: !process.env.DIRECT_URL,
   },
   async () => {
     const { createAccount, destroyAccount } =

@@ -20,7 +20,7 @@ import {
  * here a stranger is owed.
  */
 test.describe("the series a library is made of", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.setTimeout(120_000);
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {

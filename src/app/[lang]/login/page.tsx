@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { redirect, notFound } from "next/navigation";
 import { LoginPanel } from "@/features/auth/components/login-panel";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import { getDictionary, hasLocale } from "@/shared/i18n/dictionaries";
 import { tri } from "@/shared/i18n/ui-text";

@@ -1,5 +1,5 @@
 import "server-only";
-import { getNavigationAccount } from "@/integrations/supabase/auth/session";
+import { getNavigationAccount } from "@/server/auth/session";
 
 /**
  * Whether whoever is reading this page moderates the platform.

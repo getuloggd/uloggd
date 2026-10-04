@@ -198,10 +198,7 @@ test.describe("reading the community", () => {
 });
 
 test.describe("shelves that read your own library", () => {
-  test.skip(
-    !canSignIn,
-    "needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY and the publishable key",
-  );
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   // Serial for the same reason the other signed-in file is: these create
   // accounts against the one shared database.
   test.describe.configure({ mode: "serial" });

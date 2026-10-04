@@ -2,7 +2,7 @@ import "server-only";
 import { scheduleMediaCleanup } from "@/server/media/media-cleanup";
 import { resolveMediaValues } from "@/features/media/media-url";
 import type { PoolClient } from "pg";
-import { identifyRequest } from "@/integrations/supabase/auth/api-identity";
+import { identifyRequest } from "@/server/auth/api-identity";
 import { holdsScope, type ApiIdentity } from "@/server/auth/identity";
 import { apiError } from "./errors";
 import {
@@ -207,7 +207,12 @@ export function apiRoute(
       const body = await handle({
         request,
         identity,
-        db: (run) => asOwner(identity?.profileId ?? null, run),
+        db: (run) =>
+          asOwner(
+            identity?.profileId ?? null,
+            run,
+            identity?.kind === "session" && identity.mfaVerified,
+          ),
       });
       if (!read) scheduleMediaCleanup();
       return Response.json(resolveMediaValues(body), {

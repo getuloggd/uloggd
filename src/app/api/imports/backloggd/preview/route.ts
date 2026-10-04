@@ -6,8 +6,12 @@ import {
   collectAndValidateBackloggdGames,
 } from "@/features/imports/server/backloggd-import";
 import { normalizeBackloggdUsername } from "@/integrations/backloggd//parser";
-import { getAuthUser, getSupabase } from "@/integrations/supabase/auth/session";
-import { createAdminClient } from "@/integrations/supabase/admin";
+import { getAuthUser } from "@/server/auth/session";
+import {
+  reserveBackloggdImport,
+  existingImportedGameIds,
+  updateBackloggdImport,
+} from "@/features/imports/server/import-records";
 import { sameOrigin } from "@/server/api/same-origin";
 
 export const runtime = "nodejs";
@@ -56,30 +60,6 @@ function failedImportResponse(
   );
 }
 
-async function existingGameIds(
-  profileId: string,
-  ids: number[],
-  supabase: Awaited<ReturnType<typeof getSupabase>>,
-) {
-  const batches: number[][] = [];
-  for (let index = 0; index < ids.length; index += 300)
-    batches.push(ids.slice(index, index + 300));
-  const rows = await Promise.all(
-    batches.map((batch) =>
-      supabase
-        .from("user_games")
-        .select("igdb_id")
-        .eq("profile_id", profileId)
-        .in("igdb_id", batch),
-    ),
-  );
-  const failure = rows.find(({ error }) => error)?.error;
-  if (failure) throw failure;
-  return new Set(
-    rows.flatMap(({ data }) => data ?? []).map((row) => row.igdb_id),
-  );
-}
-
 export async function POST(request: Request) {
   if (!sameOrigin(request))
     return Response.json({ error: "invalid_origin" }, { status: 403 });
@@ -90,47 +70,24 @@ export async function POST(request: Request) {
   if (!username)
     return Response.json({ error: "invalid_profile" }, { status: 400 });
 
-  const [user, supabase] = await Promise.all([getAuthUser(), getSupabase()]);
+  const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
-  let admin: ReturnType<typeof createAdminClient>;
-  try {
-    admin = createAdminClient();
-  } catch {
-    return Response.json({ error: "service_unavailable" }, { status: 503 });
-  }
-
   const now = Date.now();
-  const tenMinutesAgo = new Date(now - 10 * 60 * 1_000).toISOString();
-  const oneDayAgo = new Date(now - 24 * 60 * 60 * 1_000).toISOString();
-  await admin
-    .from("backloggd_imports")
-    .delete()
-    .eq("profile_id", user.id)
-    .lt("created_at", oneDayAgo);
-  const { count, error: limitError } = await admin
-    .from("backloggd_imports")
-    .select("id", { count: "exact", head: true })
-    .eq("profile_id", user.id)
-    .gte("created_at", tenMinutesAgo);
-  if (limitError)
+  const importId = crypto.randomUUID();
+  const { data: reserved, error: reserveError } = await reserveBackloggdImport(
+    user,
+    importId,
+    username,
+    now,
+  );
+  if (reserveError)
     return Response.json({ error: "service_unavailable" }, { status: 503 });
-  if ((count ?? 0) >= 3)
+  if (!reserved)
     return Response.json(
       { error: "rate_limited" },
       { status: 429, headers: { "Retry-After": "600" } },
     );
-
-  const importId = crypto.randomUUID();
-  const { error: createError } = await admin.from("backloggd_imports").insert({
-    id: importId,
-    profile_id: user.id,
-    source_username: username,
-    status: "FETCHING",
-  });
-  if (createError)
-    return Response.json({ error: "service_unavailable" }, { status: 503 });
-
   const startedAt = Date.now();
   try {
     const result = await collectAndValidateBackloggdGames(username);
@@ -142,10 +99,9 @@ export async function POST(request: Request) {
         (sourceOrder.get(a.slug) ?? Number.MAX_SAFE_INTEGER) -
         (sourceOrder.get(b.slug) ?? Number.MAX_SAFE_INTEGER),
     );
-    const existing = await existingGameIds(
-      user.id,
+    const existing = await existingImportedGameIds(
+      user,
       validated.map((game) => game.id),
-      supabase,
     );
     const expiresAt = new Date(now + 30 * 60 * 1_000).toISOString();
     const sourceBySlug = new Map(
@@ -169,18 +125,14 @@ export async function POST(request: Request) {
         quick_rating: metadata.quickRating,
       };
     });
-    const { error: updateError } = await admin
-      .from("backloggd_imports")
-      .update({
-        status: "PREVIEWED",
-        source_count: result.sourceGames.length,
-        validated_count: validated.length,
-        items,
-        error_code: null,
-        expires_at: expiresAt,
-      })
-      .eq("id", importId)
-      .eq("profile_id", user.id);
+    const { error: updateError } = await updateBackloggdImport(user, importId, {
+      status: "PREVIEWED",
+      sourceCount: result.sourceGames.length,
+      validatedCount: validated.length,
+      items,
+      errorCode: null,
+      expiresAt,
+    });
     if (updateError) throw updateError;
 
     const games = validated.slice(0, 48).map((game) => {
@@ -227,11 +179,11 @@ export async function POST(request: Request) {
       error instanceof BackloggdImportError
         ? error.code
         : "catalog_unavailable";
-    const { error: failureUpdateError } = await admin
-      .from("backloggd_imports")
-      .update({ status: "FAILED", error_code: code, items: [] })
-      .eq("id", importId)
-      .eq("profile_id", user.id);
+    const { error: failureUpdateError } = await updateBackloggdImport(
+      user,
+      importId,
+      { status: "FAILED", errorCode: code, items: [] },
+    );
     const diagnostic = {
       importId,
       code,

@@ -18,7 +18,7 @@ import {
  * nobody is allowed to see is not in anybody else's total.
  */
 test.describe("the numbers add up", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.describe.configure({ mode: "serial" });
   test.setTimeout(120_000);
 

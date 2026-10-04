@@ -20,6 +20,9 @@ Start with [Project structure](architecture/project-structure.md) for code place
 
 ## Operations
 
+Authentication cutover, backup, recovery and database portability are documented
+in [Self-hosted authentication](operations/self-hosted-auth.md).
+
 | Document                                                               | About                                                                                        |
 | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | [Web push](operations/web-push.md)                                     | Generating the VAPID pair, the dispatch secret, and what the database sends                  |

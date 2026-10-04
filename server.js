@@ -135,9 +135,13 @@ if (cluster.isPrimary) {
   });
   attachIgdbGate(cluster, igdb);
 
+  const { startPushWorker } = require("./src/server/runtime/push-worker");
+  const pushWorker = startPushWorker({ port });
+
   const shutdown = (signal) => {
     if (shuttingDown) return;
     shuttingDown = true;
+    void pushWorker.stop();
     const workers = Object.values(cluster.workers ?? {});
     if (workers.length === 0) process.exit(0);
     for (const worker of workers) worker?.kill(signal);

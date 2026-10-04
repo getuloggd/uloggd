@@ -33,7 +33,7 @@ import { PlayTimeline } from "@/features/play/components/play-timeline";
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import { formatEntryTime } from "@/features/journal/journal-entry";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { socialMetadata } from "@/server/seo/seo";

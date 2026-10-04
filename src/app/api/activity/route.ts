@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { readActivity } from "@/features/activity/server/api/activity-read";
 import { asOwner } from "@/server/api/owner";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 
 const querySchema = z.object({
   profile: z.uuid().optional(),

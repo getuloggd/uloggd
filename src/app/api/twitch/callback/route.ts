@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/integrations/supabase/server";
-import { createAdminClient } from "@/integrations/supabase/admin";
+import { getAuthSession } from "@/server/auth/session";
+import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
+import { connectTwitch } from "@/features/connections/server/connect-provider";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import {
   TWITCH_STATE_COOKIE,
@@ -46,24 +47,18 @@ export async function GET(request: NextRequest) {
   if (!code || !state || !expectedState || state !== expectedState)
     return finish("failed");
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return finish("failed");
+  const current = await getAuthSession();
+  const user = current?.user;
+  if (!user || mfaChallengeRequired(current)) return finish("failed");
 
   const account = await exchangeTwitchCode(code);
   if (!account) return finish("failed");
 
-  // The write goes through the service role because `connect_twitch` is
+  // The verified write uses the restricted backend role because `connect_twitch` is
   // revoked from every role a browser can reach. That is what makes the
   // handle a statement by Twitch rather than by whoever typed it.
   try {
-    const { error } = await createAdminClient().rpc("connect_twitch", {
-      target: user.id,
-      handle: account.login,
-      channel_id: account.id,
-    });
+    const { error } = await connectTwitch(user, account.login, account.id);
     if (error) return finish(error.code === "23505" ? "taken" : "failed");
   } catch {
     return finish("failed");

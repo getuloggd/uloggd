@@ -4,7 +4,7 @@ import * as Dialog from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AlertTriangle, LoaderCircle, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import { createClient } from "@/integrations/supabase/client";
+import { authClient } from "@/integrations/better-auth/client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 export function DeleteAccount({
@@ -73,7 +73,7 @@ export function DeleteAccount({
         setPending(false);
         return;
       }
-      await createClient().auth.signOut({ scope: "local" });
+      await authClient.signOut();
       window.location.replace(`/${lang}`);
     } catch {
       setError(

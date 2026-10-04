@@ -22,7 +22,7 @@ const pt: Record<LegalDocument, LegalContent> = {
       {
         title: "1. Uso atual",
         paragraphs: [
-          "Atualmente, o uloggd usa cookies estritamente necessários do Supabase para manter e renovar a sessão de autenticação. O Cloudflare Turnstile pode usar dados técnicos e armazenamento necessário para prevenção de abuso. A interface também pode usar armazenamento local para preferências funcionais.",
+          "Atualmente, o uloggd usa cookies estritamente necessários da própria aplicação para manter a sessão de autenticação. O Cloudflare Turnstile pode usar dados técnicos e armazenamento necessário para prevenção de abuso. A interface também pode usar armazenamento local para preferências funcionais.",
           "O player opcional do spawnd.gg não é carregado automaticamente. Ao selecionar “Carregar e jogar”, seu navegador se conecta ao spawnd, que pode usar armazenamento e dados técnicos conforme a própria política.",
         ],
       },
@@ -112,7 +112,7 @@ const pt: Record<LegalDocument, LegalContent> = {
         paragraphs: [
           "Tratamos dados técnicos essenciais, como endereço IP, tipo de navegador e registros de segurança, além de e-mail, username, perfil, biblioteca, avaliações, listas, comentários, bloqueios, denúncias e preferências quando você usa esses recursos.",
           "No cadastro, coletamos sua data de nascimento para aplicar proteção etária conforme a Classificação Indicativa brasileira. Ela não aparece no perfil e, como medida de integridade, não pode ser alterada depois da confirmação. A data informada pelo usuário é uma autodeclaração e poderá ser complementada por métodos de aferição adequados ao risco.",
-          "Supabase fornece autenticação e banco de dados; Resend entrega e-mails transacionais configurados no Supabase; Cloudflare Turnstile previne abuso; e o ImgChest hospeda avatares e banners enviados voluntariamente. Google, Discord ou Twitch tratam dados quando você escolhe o respectivo login. Dados de catálogo vêm da IGDB.",
+          "A autenticação é gerenciada pelo uloggd com Better Auth; o PostgreSQL atualmente hospedado no Supabase armazena os dados da conta; Resend entrega e-mails transacionais; Cloudflare Turnstile previne abuso; e Square Cloud Blob hospeda avatares, banners e imagens enviados voluntariamente. Google, Discord ou Twitch tratam dados quando você escolhe o respectivo login. Dados de catálogo vêm da IGDB.",
           "Quando você escolhe carregar uma demo incorporada, o player do spawnd.gg é conectado e pode tratar endereço IP, dados técnicos, cookies e informações da sessão de jogo conforme os termos e a política do próprio spawnd. O player permanece bloqueado até essa ação explícita.",
           "Quando você solicita uma importação do Backloggd, enviamos ao serviço apenas a requisição necessária para ler a coleção pública indicada. Processamos somente links de jogos, validamos as correspondências com a IGDB e mantemos a prévia temporária pelo período necessário para sua confirmação; não coletamos credenciais, avaliações, notas ou diário do Backloggd.",
           "Usamos cookies de sessão necessários e armazenamento funcional conforme descrito na Política de Cookies. Não usamos atualmente analytics ou marketing.",
@@ -223,7 +223,7 @@ const en: Record<LegalDocument, LegalContent> = {
       {
         title: "1. Current use",
         paragraphs: [
-          "uloggd currently uses strictly necessary Supabase cookies to maintain and refresh authentication sessions. Cloudflare Turnstile may use technical data and necessary storage to prevent abuse. The interface may also use local storage for functional preferences.",
+          "uloggd currently uses strictly necessary application cookies to maintain authentication sessions. Cloudflare Turnstile may use technical data and necessary storage to prevent abuse. The interface may also use local storage for functional preferences.",
           "The optional spawnd.gg player is not loaded automatically. When you select “Load and play,” your browser connects to spawnd, which may use storage and technical data under its own policy.",
         ],
       },
@@ -313,7 +313,7 @@ const en: Record<LegalDocument, LegalContent> = {
         paragraphs: [
           "We process essential technical data such as IP address, browser type, and security logs, as well as email, username, profile, game library, reviews, lists, comments, blocks, reports, and preferences when you use those features.",
           "During registration, we collect your birth date to apply age protection based on Brazil's age-rating system. It is not shown on your profile and, as an integrity measure, cannot be changed after confirmation. The date entered by the user is self-declared and may be supplemented by risk-appropriate age-assurance methods.",
-          "Supabase provides authentication and database services; Resend delivers transactional email configured through Supabase; Cloudflare Turnstile prevents abuse; and ImgChest hosts avatars and banners you voluntarily upload. Google, Discord, or Twitch process data when you choose that sign-in provider. Catalog data comes from IGDB.",
+          "uloggd manages authentication with Better Auth; PostgreSQL currently hosted on Supabase stores account data; Resend delivers transactional email; Cloudflare Turnstile prevents abuse; and Square Cloud Blob hosts avatars, banners, and images you voluntarily upload. Google, Discord, or Twitch process data when you choose that sign-in provider. Catalog data comes from IGDB.",
           "When you choose to load an embedded demo, the spawnd.gg player connects and may process your IP address, technical data, cookies, and play-session information under spawnd's own terms and privacy policy. The player remains blocked until that explicit action.",
           "When you request a Backloggd import, we send only the request needed to read the public collection you identify. We process game links only, validate matches against IGDB, and retain the temporary preview only as long as needed for your confirmation; we do not collect Backloggd credentials, reviews, notes, or journal data.",
           "We use necessary session cookies and functional storage as described in the Cookie Policy. We do not currently use analytics or marketing.",

@@ -1,79 +1,63 @@
-# Turning on push notifications
+# Web push
 
-The code ships inert. Without the variables below the dispatch route answers
-204 and does nothing, the database trigger calls nobody, and the card in
-Settings does not render. Nothing breaks by being switched off.
+Notifications and delivery jobs are committed in the same PostgreSQL transaction.
+The database writes an outbox row; the application launcher polls it. Delivery
+does not require a database HTTP extension or a provider webhook.
 
-Three steps, all deliberately outside the repository, because they involve
-secrets.
+## Configuration
 
-## 1. Generate the VAPID keys
+Generate a VAPID pair once with `web-push.generateVAPIDKeys()` and keep the
+private key in the deployment environment.
 
-One pair per environment. Run once and keep the output:
+| Variable                       | Purpose                                          |
+| ------------------------------ | ------------------------------------------------ |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Browser subscription public key                  |
+| `VAPID_PUBLIC_KEY`             | The same public key for the sender               |
+| `VAPID_PRIVATE_KEY`            | Server signing key                               |
+| `VAPID_SUBJECT`                | Contact URI, such as `mailto:contact@uloggd.com` |
+| `PUSH_DISPATCH_SECRET`         | Random server secret of at least 32 bytes        |
+| `DATABASE_URL`                 | Application PostgreSQL connection                |
 
-```bash
-node -e "console.log(require('web-push').generateVAPIDKeys())"
-```
+The secret and private key must never appear in a browser bundle. Restart the
+application after updating these variables. Missing delivery configuration
+leaves the worker disabled; existing jobs remain durable.
 
-## 2. Environment variables on Square Cloud
+## Delivery lifecycle
 
-| Variable                       | Value                       |
-| ------------------------------ | --------------------------- |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | the public key              |
-| `VAPID_PUBLIC_KEY`             | the same public key         |
-| `VAPID_PRIVATE_KEY`            | the private key             |
-| `VAPID_SUBJECT`                | `mailto:contact@uloggd.com` |
-| `PUSH_DISPATCH_SECRET`         | a random secret, see below  |
+The launcher uses one connection and claims up to two jobs with
+`FOR UPDATE SKIP LOCKED`. Claims have a unique token and expire after 120 seconds.
+The loopback dispatch request carries that token and the server secret. The
+route verifies an active claim before reading recipient subscriptions and
+constructing a destination through the recipient's ordinary authorization context.
 
-The public key appears twice because the browser needs it to subscribe and the
-server needs it to sign. The private key never reaches the client.
+Each dispatch sends to at most 32 devices with four concurrent requests and an
+eight second timeout per request. HTTP 404/410 removes only that recipient's
+expired subscription. Other failures schedule a bounded retry. After twelve
+attempts a job remains in the dead letter state for inspection. Delivery is
+at least once: an interrupted acknowledgement can cause a repeated push.
 
-For the secret:
+The launcher polls every five seconds, backs off during outages, prunes expired
+completed jobs and stops its pool on shutdown. Database leases allow another
+launcher to resume after a crash.
 
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-```
+## Verification and diagnosis
 
-## 3. Point the database at the application
-
-The trigger on `notifications` only calls the application if this row exists.
-Run it with service credentials, using the same secret as step 2:
+Enable push in Settings, accept the browser permission and trigger an ordinary
+notification from another account. Inspect aggregate states using a migration
+or operations connection; do not log endpoints or subscription keys:
 
 ```sql
-insert into private.push_config (dispatch_url, secret)
-values ('https://uloggd.com/api/push/dispatch', 'SECRET_HERE')
-on conflict (id) do update
-  set dispatch_url = excluded.dispatch_url,
-      secret = excluded.secret;
+SELECT state, count(*) FROM private.push_outbox GROUP BY state;
+SELECT attempts, last_error_code, count(*)
+FROM private.push_outbox WHERE state='dead'
+GROUP BY attempts, last_error_code;
 ```
 
-The table lives in `private`, with no access for `anon` or `authenticated`.
+Check deployment variables, launcher warnings, active leases and dead letters
+in that order. Repeated `service_unavailable` indicates the application could
+not finish delivery; `request_timeout` indicates an expired dispatch request.
+Requeuing dead jobs is an operations action after their cause is corrected.
 
-## Checking it works
-
-1. Settings → Preferences → Push notifications → "Turn on for this device".
-   The browser asks for permission; accept it.
-2. Have someone like something of yours, or insert a notification by hand.
-3. It should arrive with uloggd closed.
-
-If nothing arrives, look in this order:
-
-- `select * from net.http_request_queue order by id desc limit 5` shows whether
-  the database tried to call at all.
-- `select * from net._http_response order by id desc limit 5` shows what the
-  application answered. A 401 means the secret differs between steps 2 and 3.
-- A 204 with nothing in the queue means the route ran but the recipient has no
-  device registered.
-
-## Platform notes
-
-Android Chrome works without installing: it only asks for permission. iPhone
-delivers push **only to a site installed to the home screen**; in a regular
-Safari tab there is no subscription to make, and the settings card says so.
-
-## What this does not decide
-
-Notification preferences still choose which kinds are delivered. This only
-decides whether a device can be reached at all. Preferences are per person,
-the device list is per device, and a notification that preferences suppressed
-never reaches the trigger in the first place.
+Android Chrome supports ordinary browser subscriptions. On iPhone, install the
+site on the home screen before enabling push. The interface explains when the
+current browser cannot subscribe.

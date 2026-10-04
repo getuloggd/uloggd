@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import {
   canSignIn,
@@ -8,6 +7,7 @@ import {
   destroyAccount,
   giveJourney,
   signIn,
+  fixtureQuery,
 } from "./fixtures/account";
 
 test("screened screenshot and journal routes publish safe images", async ({
@@ -25,15 +25,11 @@ test("screened screenshot and journal routes publish safe images", async ({
       sessions: [{ daysAgo: 1, note: "A safe image" }],
     });
     await signIn(context, owner);
-    const admin = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SECRET_KEY!,
+    const [entry] = await fixtureQuery<{ id: string }>(
+      owner,
+      "select id from public.diary_entries where profile_id=$1 and journey_id=$2",
+      [owner.id, journey.id],
     );
-    const { data: entry } = await admin
-      .from("diary_entries")
-      .select("id")
-      .eq("journey_id", journey.id)
-      .single();
     expect(entry?.id).toBeTruthy();
     const image = await readFile("public/logo.jpg");
     const file = {
@@ -51,11 +47,15 @@ test("screened screenshot and journal routes publish safe images", async ({
     });
     expect(website.status(), await website.text()).toBe(201);
     const websitePublicId = (await website.json()).id as string;
-    const { data: websiteRow } = await admin
-      .from("screenshots")
-      .select("id,sensitive,sensitive_detected")
-      .eq("public_id", websitePublicId)
-      .single();
+    const [websiteRow] = await fixtureQuery<{
+      id: string;
+      sensitive: boolean;
+      sensitive_detected: boolean;
+    }>(
+      owner,
+      "select id,sensitive,sensitive_detected from public.screenshots where profile_id=$1 and public_id=$2",
+      [owner.id, websitePublicId],
+    );
     expect(websiteRow?.sensitive).toBe(false);
     expect(websiteRow?.sensitive_detected).toBe(false);
     screenshotIds.push(websiteRow!.id);

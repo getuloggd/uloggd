@@ -1,5 +1,9 @@
-import { createClient } from "@/integrations/supabase/server";
-import { createAdminClient } from "@/integrations/supabase/admin";
+import {
+  claimProfileImageChange,
+  replaceProfileMedia,
+  readProfileImageHistory,
+} from "@/features/media/server/media-records";
+import { getAuthUser } from "@/server/auth/session";
 import { sameOrigin } from "@/server/api/same-origin";
 import { ImageProcessingBusyError } from "@/server/media/image-processing";
 import {
@@ -46,10 +50,7 @@ function isKind(
 export async function POST(request: Request) {
   if (!sameOrigin(request))
     return Response.json({ error: "invalid_origin" }, { status: 403 });
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
   if (!squareBlobConfigured())
@@ -70,9 +71,9 @@ export async function POST(request: Request) {
   }
 
   // Charge before decoding or inference so a caller cannot flood the model.
-  const { data: waitFor, error: limitError } = await supabase.rpc(
-    "claim_profile_image_change",
-    { image_kind: kind === "avatar" ? "AVATAR" : "BANNER" },
+  const { data: waitFor, error: limitError } = await claimProfileImageChange(
+    user,
+    kind,
   );
   if (limitError)
     return Response.json({ error: "service_unavailable" }, { status: 503 });
@@ -107,11 +108,7 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "upload_failed" }, { status: 502 });
   }
-  const { error } = await createAdminClient().rpc("replace_profile_media", {
-    owner: user.id,
-    kind,
-    key: uploaded.key,
-  });
+  const { error } = await replaceProfileMedia(user, kind, uploaded.key);
   if (error) {
     await rollbackMedia(uploaded.key, user.id);
     return Response.json({ error: "profile_update_failed" }, { status: 500 });
@@ -123,20 +120,13 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   if (!sameOrigin(request))
     return Response.json({ error: "invalid_origin" }, { status: 403 });
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
   const kind = new URL(request.url).searchParams.get("kind");
   if (kind !== "avatar" && kind !== "banner") {
     return Response.json({ error: "invalid_kind" }, { status: 400 });
   }
-  const { error } = await createAdminClient().rpc("replace_profile_media", {
-    owner: user.id,
-    kind,
-    key: null,
-  });
+  const { error } = await replaceProfileMedia(user, kind, null);
   if (error)
     return Response.json({ error: "profile_update_failed" }, { status: 500 });
   scheduleMediaCleanup();
@@ -154,10 +144,7 @@ export async function DELETE(request: Request) {
 export async function PATCH(request: Request) {
   if (!sameOrigin(request))
     return Response.json({ error: "invalid_origin" }, { status: 403 });
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
   let body: unknown;
@@ -170,10 +157,8 @@ export async function PATCH(request: Request) {
   if ((kind !== "avatar" && kind !== "banner") || typeof url !== "string")
     return Response.json({ error: "invalid_input" }, { status: 400 });
 
-  const { data: reuseWait, error: reuseLimitError } = await supabase.rpc(
-    "claim_profile_image_change",
-    { image_kind: kind === "avatar" ? "AVATAR" : "BANNER" },
-  );
+  const { data: reuseWait, error: reuseLimitError } =
+    await claimProfileImageChange(user, kind);
   if (reuseLimitError)
     return Response.json({ error: "service_unavailable" }, { status: 503 });
   if ((reuseWait ?? 0) > 0)
@@ -183,12 +168,7 @@ export async function PATCH(request: Request) {
     );
 
   const reference = mediaStorageKey(url) ?? url;
-  const { data: known } = await supabase
-    .from("profile_image_history")
-    .select("id,image_url")
-    .eq("kind", kind === "avatar" ? "AVATAR" : "BANNER")
-    .eq("image_url", reference)
-    .maybeSingle();
+  const known = await readProfileImageHistory(user, kind, reference);
   if (
     !known ||
     !(
@@ -213,12 +193,7 @@ export async function PATCH(request: Request) {
     return Response.json({ error: "screening_unavailable" }, { status: 503 });
   }
 
-  const { error } = await createAdminClient().rpc("replace_profile_media", {
-    owner: user.id,
-    kind,
-    key: reference,
-    reuse: true,
-  });
+  const { error } = await replaceProfileMedia(user, kind, reference, true);
   if (error)
     return Response.json({ error: "profile_update_failed" }, { status: 500 });
   scheduleMediaCleanup();

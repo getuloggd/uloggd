@@ -2,8 +2,8 @@ import { config } from "dotenv";
 import pg from "pg";
 
 /**
- * Exercises the database the way PostgREST does: as `anon` or `authenticated`,
- * with the JWT claims set, so column privileges and row-level security are the
+ * Exercises the database through its own anonymous/authenticated roles,
+ * with transaction-local Uloggd identity, so column privileges and RLS are the
  * ones actually being tested rather than the superuser's view of the world.
  *
  * This layer had no coverage, and it is where the two worst defects of the
@@ -37,7 +37,7 @@ export type Tx = {
    * noise.
    */
   attempt: (sql: string, values?: unknown[]) => Promise<string | null>;
-  /** Switches to a PostgREST role, with claims when signed in. */
+  /** Switches to the corresponding Uloggd role, with identity when signed in. */
   become: (role: "anon" | "authenticated", userId?: string) => Promise<void>;
 };
 
@@ -70,14 +70,12 @@ export async function withRollback(
       },
       become: async (role, userId) => {
         await client.query("reset role");
-        await client.query(`set local role ${role}`);
         await client.query(
-          `select set_config('request.jwt.claims', $1, true)`,
-          [
-            userId
-              ? JSON.stringify({ sub: userId, role })
-              : JSON.stringify({ role }),
-          ],
+          `set local role ${role === "anon" ? "uloggd_anon" : "uloggd_authenticated"}`,
+        );
+        await client.query(
+          `select set_config('uloggd.profile_id', $1, true), set_config('uloggd.mfa_verified', 'false', true)`,
+          [userId ?? ""],
         );
       },
     };
@@ -132,8 +130,8 @@ export async function anotherUser(tx: Tx, notId: string) {
 /**
  * Creates a throwaway account inside the transaction.
  *
- * `public.profiles.id` references `auth.users`, so a profile cannot be
- * conjured on its own, and a trigger on `auth.users` already inserts the
+ * `public.profiles.id` references the self-hosted auth user, so a profile cannot be
+ * conjured on its own, and a trigger on the auth table already inserts the
  * profile row: this inserts the user and then updates what the trigger left,
  * rather than inserting a profile that would collide with it.
  *
@@ -142,10 +140,8 @@ export async function anotherUser(tx: Tx, notId: string) {
  */
 export async function makeProfile(tx: Tx, fields: Record<string, string> = {}) {
   const [user] = await tx.query<{ id: string }>(
-    `insert into auth.users (id, instance_id, aud, role, email)
-     values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000',
-             'authenticated', 'authenticated',
-             'test-' || gen_random_uuid() || '@uloggd.invalid')
+    `insert into uloggd_auth."user" (id, name, email, email_verified)
+     values (gen_random_uuid(), '', 'test-' || gen_random_uuid() || '@uloggd.invalid', true)
      returning id`,
   );
   const columns = Object.keys(fields);

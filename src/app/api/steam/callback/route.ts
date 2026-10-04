@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/integrations/supabase/server";
-import { createAdminClient } from "@/integrations/supabase/admin";
+import { getAuthSession } from "@/server/auth/session";
+import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
+import { connectSteam } from "@/features/connections/server/connect-provider";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import {
   STEAM_STATE_COOKIE,
@@ -40,11 +41,9 @@ export async function GET(request: NextRequest) {
     return finish("cancelled");
   if (!nonce) return finish("failed");
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return finish("failed");
+  const current = await getAuthSession();
+  const user = current?.user;
+  if (!user || mfaChallengeRequired(current)) return finish("failed");
 
   const steamId = await verifySteamCallback(
     request.nextUrl.searchParams,
@@ -59,11 +58,11 @@ export async function GET(request: NextRequest) {
   const player = await getSteamPlayer(steamId);
 
   try {
-    const { error } = await createAdminClient().rpc("connect_steam", {
-      target: user.id,
-      steam_id: steamId,
-      persona: player?.persona ?? null,
-    });
+    const { error } = await connectSteam(
+      user,
+      steamId,
+      player?.persona ?? null,
+    );
     if (error) return finish(error.code === "23505" ? "taken" : "failed");
   } catch {
     return finish("failed");

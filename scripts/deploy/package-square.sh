@@ -37,6 +37,11 @@ rm -rf "${out}"
 mkdir -p "${out}/.next"
 
 cp -R "${root}/.next/standalone" "${out}/.next/standalone"
+# Runtime secrets come from the host environment. Local Next builds can trace
+# .env files into standalone output; never include them in a deploy archive.
+for env_file in "${out}/.next/standalone"/.env*; do
+  if [ -f "${env_file}" ]; then rm -f -- "${env_file}"; fi
+done
 cp -R "${root}/.next/static" "${out}/.next/standalone/.next/static"
 
 if [ -d "${root}/public" ]; then
@@ -49,6 +54,7 @@ cp "${root}/server.js" "${out}/server.js"
 mkdir -p "${out}/src/server/runtime" "${out}/src/integrations/igdb" "${out}/.next/standalone/src/server/cache"
 cp "${root}/src/server/runtime/server-memory.js" "${out}/src/server/runtime/server-memory.js"
 cp "${root}/src/server/runtime/worker-guard.js" "${out}/src/server/runtime/worker-guard.js"
+cp "${root}/src/server/runtime/push-worker.js" "${out}/src/server/runtime/push-worker.js"
 cp "${root}/src/integrations/igdb/igdb-gate.js" "${out}/src/integrations/igdb/igdb-gate.js"
 cp "${root}/src/integrations/igdb/igdb-client.js" "${out}/src/integrations/igdb/igdb-client.js"
 # Beside the standalone server, where Next's own tracing puts it and where the

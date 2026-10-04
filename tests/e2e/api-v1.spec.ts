@@ -24,10 +24,7 @@ import {
  * signed-in specs use and cannot reach anybody else's rows.
  */
 test.describe("api v1", () => {
-  test.skip(
-    !canSignIn,
-    "needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY and the publishable key",
-  );
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   // The allowances are per key but the database is shared, and each spec makes
   // an account, so these do not overlap.
   test.describe.configure({ mode: "serial" });
@@ -1766,7 +1763,7 @@ test.describe("api v1", () => {
  * signed out, and these are the two answers that only exist signed in.
  */
 test.describe("a feed read by a signed-in viewer", () => {
-  test.skip(!canSignIn, "needs the Supabase test credentials");
+  test.skip(!canSignIn, "needs a database fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
     await Promise.all(accounts.map((account) => destroyAccount(account)));

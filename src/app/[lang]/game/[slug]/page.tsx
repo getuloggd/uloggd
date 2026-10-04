@@ -47,7 +47,7 @@ import {
 import { resolveGameCover } from "@/features/games/game-cover";
 import { GameMetaLine } from "@/features/games/components/game-meta-line";
 import { jsonLd, socialMetadata, SITE_URL } from "@/server/seo/seo";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { getActivity } from "@/features/activity/server/activity";
 import { getSpawndGame } from "@/integrations/spawnd/spawnd";
 import { SpawndLogo } from "@/features/games/components/spawnd-logo";

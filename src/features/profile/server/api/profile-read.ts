@@ -50,7 +50,7 @@ export async function readProfileSummary(client: PoolClient, username: string) {
       (select count(*)::int from public.screenshots where profile_id = target.id and contains_spoilers) as screenshot_spoilers,
       (select count(*)::int from public.follows where following_id = target.id) as followers,
       (select count(*)::int from public.follows where follower_id = target.id) as following,
-      exists(select 1 from public.follows where following_id = target.id and follower_id = auth.uid()) as viewer_follows from target`,
+      exists(select 1 from public.follows where following_id = target.id and follower_id = private.current_profile_id()) as viewer_follows from target`,
     [username],
   );
   if (!rows[0]) throw new ApiFailure("not_found", "No account with that name.");

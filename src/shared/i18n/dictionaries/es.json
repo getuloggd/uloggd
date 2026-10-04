@@ -130,7 +130,7 @@
     "oauthError": "No pudimos iniciar sesión con {provider}. Inténtalo de nuevo.",
     "callbackError": "No se pudo completar el inicio de sesión. Inténtalo de nuevo.",
     "passkeyUnsupported": "Este navegador o dispositivo no admite passkeys.",
-    "passkeyDisabled": "Todavía hay que habilitar las passkeys en este proyecto de Supabase.",
+    "passkeyDisabled": "El acceso con passkey no está disponible. Prueba otro método.",
     "passkeyCancelled": "La confirmación se canceló o no se pudo completar.",
     "secureAccess": "Inicio de sesión resistente al phishing"
   },

@@ -6,7 +6,7 @@ import { WorkspaceHero } from "@/components/shared/workspace-hero";
 import { ShotsGallery } from "@/features/screenshots/components/shots-gallery";
 import { ProfileSummaryCount } from "@/features/profile/components/profile-summary-count";
 import { socialMetadata } from "@/server/seo/seo";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { getPublicProfile } from "@/features/profile/server/profiles";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";

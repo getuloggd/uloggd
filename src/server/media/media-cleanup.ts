@@ -1,6 +1,6 @@
 import "server-only";
 import { after } from "next/server";
-import { createAdminClient } from "@/integrations/supabase/admin";
+import { apiPool } from "@/server/db/pool";
 import { removeImage } from "@/integrations/square/square-blob";
 import { ownsMedia } from "@/features/media/media-url";
 
@@ -8,23 +8,26 @@ let flight: Promise<void> | undefined;
 /** Failed deletes remain in the database queue, including cascaded account/content deletes. */
 export function drainMediaCleanup() {
   return (flight ??= (async () => {
-    const db = createAdminClient();
-    const { data } = await db
-      .from("media_delete_queue")
-      .select("storage_key,profile_id")
-      .order("created_at")
-      .limit(16);
-    for (const row of data ?? []) {
-      const { data: referenced, error } = await db.rpc("media_is_referenced", {
-        key: row.storage_key,
-      });
-      if (error) continue;
+    const db = apiPool();
+    const { rows } = await db.query<{
+      storage_key: string;
+      profile_id: string;
+    }>(
+      "select storage_key,profile_id from public.media_delete_queue order by created_at limit 16",
+    );
+    for (const row of rows) {
       try {
+        const referenced = (
+          await db.query<{ referenced: boolean }>(
+            "select public.media_is_referenced($1) as referenced",
+            [row.storage_key],
+          )
+        ).rows[0].referenced;
         if (!referenced) await removeImage(row.storage_key, row.profile_id);
-        await db
-          .from("media_delete_queue")
-          .delete()
-          .eq("storage_key", row.storage_key);
+        await db.query(
+          "delete from public.media_delete_queue where storage_key=$1",
+          [row.storage_key],
+        );
       } catch {
         /* Retry on a later mutation or maintenance run. */
       }
@@ -42,12 +45,13 @@ export async function rollbackMedia(key: string, owner: string) {
   try {
     await removeImage(key, owner);
   } catch {
-    const { error } = await createAdminClient()
-      .from("media_delete_queue")
-      .upsert(
-        { storage_key: key, profile_id: owner },
-        { onConflict: "storage_key" },
+    try {
+      await apiPool().query(
+        "insert into public.media_delete_queue(storage_key,profile_id) values($1,$2) on conflict(storage_key) do nothing",
+        [key, owner],
       );
-    if (error) console.error("media.rollback.queue_failed", { key });
+    } catch {
+      console.error("media.rollback.queue_failed", { key });
+    }
   }
 }

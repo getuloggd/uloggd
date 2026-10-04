@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Compass } from "lucide-react";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { BackloggdImportSettings } from "@/features/settings/components/backloggd-import-settings";
 import { privatePageMetadata } from "@/server/seo/seo";
 import { tri } from "@/shared/i18n/ui-text";

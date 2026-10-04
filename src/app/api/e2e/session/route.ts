@@ -1,24 +1,17 @@
 import type { NextRequest } from "next/server";
-import { createClient } from "@/integrations/supabase/server";
+import { getAuth } from "@/server/auth/auth";
+import { apiPool } from "@/server/db/pool";
+import { serializeSignedCookie } from "better-call";
+import { sameOrigin } from "@/server/api/same-origin";
 
 export const runtime = "nodejs";
 
 /**
- * Turns a pair of tokens into session cookies, for the end-to-end suite only.
- *
- * The signed-in specs cannot reach a session any other way. The login form
- * requires a Turnstile token, and the workflow has no Turnstile key, so the
- * button never submits; there is no captcha to solve, only a field that
- * renders as unconfigured.
- *
- * This grants nothing. It takes an access token the caller already holds and
- * writes it where the browser keeps one: anybody able to call this could
- * already act as that user by sending the token directly. What it buys is the
- * app's own cookie handling, so the specs exercise the same session plumbing
- * production uses rather than a guess at its cookie format.
- *
- * Gated on the suite's own flag, and answering 404 without it, so the route
- * does not exist in a real deployment.
+ * Installs a signed cookie for an existing, unexpired native fixture session.
+ * Direct database tooling provisions only accounts in the reserved test domain.
+ * This route cannot create users or sessions and refuses non-fixture owners.
+ * Both the explicit suite flag and a loopback host are required; normal
+ * deployments always answer 404.
  */
 export async function POST(request: NextRequest) {
   const host = request.headers.get("host") ?? "";
@@ -26,6 +19,9 @@ export async function POST(request: NextRequest) {
     return new Response(null, { status: 404 });
   if (process.env.ULOGGD_E2E !== "1")
     return new Response(null, { status: 404 });
+  if (!sameOrigin(request)) return new Response(null, { status: 403 });
+  if (Number(request.headers.get("content-length")) > 1024)
+    return new Response(null, { status: 400 });
 
   let body: unknown;
   try {
@@ -33,19 +29,31 @@ export async function POST(request: NextRequest) {
   } catch {
     return new Response(null, { status: 400 });
   }
-  const { accessToken, refreshToken } = (body ?? {}) as {
-    accessToken?: string;
-    refreshToken?: string;
+  const { sessionToken } = (body ?? {}) as {
+    sessionToken?: string;
   };
-  if (!accessToken || !refreshToken) return new Response(null, { status: 400 });
-
-  const supabase = await createClient();
-  // `setSession` is what writes the cookies, through the same adapter every
-  // other server call uses.
-  const { error } = await supabase.auth.setSession({
-    access_token: accessToken,
-    refresh_token: refreshToken,
+  if (
+    typeof sessionToken !== "string" ||
+    !/^[A-Za-z0-9_-]{43}$/.test(sessionToken)
+  )
+    return new Response(null, { status: 400 });
+  const matched = (
+    await apiPool().query(
+      "select 1 from uloggd_auth.session s join uloggd_auth.\"user\" u on u.id=s.user_id where s.token=$1 and s.expires_at>now() and u.email like '%@uloggd-e2e.test'",
+      [sessionToken],
+    )
+  ).rowCount;
+  if (!matched) return new Response(null, { status: 401 });
+  const context = await getAuth().$context;
+  const cookie = context.authCookies.sessionToken;
+  const serialized = await serializeSignedCookie(
+    cookie.name,
+    sessionToken,
+    context.secret,
+    cookie.attributes,
+  );
+  return new Response(null, {
+    status: 204,
+    headers: { "set-cookie": serialized },
   });
-  if (error) return new Response(error.message, { status: 401 });
-  return new Response(null, { status: 204 });
 }

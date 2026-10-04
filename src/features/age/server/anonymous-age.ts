@@ -7,7 +7,7 @@ const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 function secret() {
   const value =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.TWITCH_CLIENT_SECRET;
+    process.env.AGE_ASSERTION_SECRET ?? process.env.BETTER_AUTH_SECRET;
   if (!value) throw new Error("Missing server secret for age assertion");
   return value;
 }

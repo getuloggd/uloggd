@@ -19,7 +19,7 @@ import {
  * can be checked rather than hoped about.
  */
 test.describe("game log composer", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.describe.configure({ mode: "serial" });
 
   const accounts: TestAccount[] = [];

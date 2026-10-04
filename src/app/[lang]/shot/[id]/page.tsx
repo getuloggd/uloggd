@@ -20,7 +20,7 @@ import { RelativeTime } from "@/components/shared/relative-time";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { GameMetaLine } from "@/features/games/components/game-meta-line";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { socialMetadata } from "@/server/seo/seo";

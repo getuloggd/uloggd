@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { createClient } from "@/integrations/supabase/client";
+import { authClient } from "@/integrations/better-auth/client";
 import {
   rememberSignInMethod,
   type SignInMethod,
@@ -27,14 +27,12 @@ const OAUTH: readonly SignInMethod[] = ["google", "discord", "twitch"];
 export function RememberSignInMethod() {
   useEffect(() => {
     let active = true;
-    void createClient()
-      .auth.getSession()
-      .then(({ data }) => {
-        const provider = data.session?.user.app_metadata?.provider;
-        if (!active || !provider) return;
-        if (OAUTH.includes(provider as SignInMethod))
-          rememberSignInMethod(provider as SignInMethod);
-      });
+    void authClient.getSession().then(({ data }) => {
+      const provider = authClient.getLastUsedLoginMethod();
+      if (!active || !data?.session || !provider) return;
+      if (OAUTH.includes(provider as SignInMethod))
+        rememberSignInMethod(provider as SignInMethod);
+    });
     return () => {
       active = false;
     };

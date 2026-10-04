@@ -11,7 +11,7 @@ test("a delayed library uses the actual card widths and gaps", async ({
   page,
   context,
 }) => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.setTimeout(90_000);
   const owner = await createAccount("loadinggrid");
   let release!: () => void;
@@ -78,7 +78,7 @@ test("opening Series never inserts a collection while its answer is delayed", as
   page,
   context,
 }) => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.setTimeout(90_000);
   const owner = await createAccount("loadingseries");
   let release!: () => void;

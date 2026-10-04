@@ -33,7 +33,7 @@ import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import type { ProfileLevel } from "@/features/profile/profile-level";
 import { jsonLd, socialMetadata, SITE_URL } from "@/server/seo/seo";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { contentKey } from "@/shared/utils/public-id";

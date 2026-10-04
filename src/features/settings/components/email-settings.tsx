@@ -2,14 +2,14 @@
 
 import { AlertTriangle, CheckCircle2, LoaderCircle, Mail } from "lucide-react";
 import { useState } from "react";
-import { createClient } from "@/integrations/supabase/client";
+import { authClient } from "@/integrations/better-auth/client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
  * Changing the address this account signs in with.
  *
  * The address is the account's last way back in: whoever holds it can reset
- * the password. So this is deliberately not instant. Supabase sends a
+ * the password. So this is deliberately not instant. The application sends a
  * confirmation to the old address as well as the new one, and neither side
  * moves until both are clicked, which means a stolen session cannot quietly
  * walk off with the account while its owner is away from the keyboard.
@@ -79,17 +79,15 @@ export function EmailSettings({
     setPending(true);
     setError(null);
     setSentTo(null);
-    const { error: authError } = await createClient().auth.updateUser(
-      { email },
-      {
-        emailRedirectTo: `${window.location.origin}/${lang}/auth/callback?next=/${lang}/settings?tab=security`,
-      },
-    );
+    const { error: authError } = await authClient.changeEmail({
+      newEmail: email,
+      callbackURL: `${window.location.origin}/${lang}/settings?tab=security`,
+    });
     if (authError)
       setError(
         // The one case worth naming: everything else is a transport failure
         // and reads the same to the person either way.
-        /already|registered|exists/i.test(authError.message)
+        /already|registered|exists/i.test(authError.message ?? "")
           ? tri(
               lang,
               "Esse e-mail já está em uso em outra conta.",

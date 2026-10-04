@@ -6,7 +6,7 @@ import { ConnectionsList } from "@/features/connections/components/connections-l
 import { getPublicProfile } from "@/features/profile/server/profiles";
 import { serverApi } from "@/server/api/api-server";
 import type { ProfileSummary } from "@/features/profile/profile-types";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
 import "@/features/profile/styles/profile.css";
 import { tri, uiText } from "@/shared/i18n/ui-text";

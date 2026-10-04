@@ -2,79 +2,82 @@
 
 import { KeyRound, LoaderCircle, LogOut, ShieldCheck } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { safeInternalNext } from "@/features/auth/auth-validation";
-import { createClient } from "@/integrations/supabase/client";
+import { authClient } from "@/integrations/better-auth/client";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Checkbox } from "@/components/ui/checkbox";
 import "@/features/auth/styles/mfa.css";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-
-type Factor = { id: string; friendly_name?: string; status: string };
 
 export function MfaChallenge({ lang }: { lang: UiLang }) {
   const t = uiText(lang);
   const searchParams = useSearchParams();
-  const [factors, setFactors] = useState<Factor[]>([]);
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState("totp");
+  const [trustDevice, setTrustDevice] = useState(false);
   const [code, setCode] = useState("");
-  const [pending, setPending] = useState(true);
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const supabase = createClient();
-    void supabase.auth.mfa
-      .listFactors()
-      .then(({ data, error: actionError }) => {
-        const verified = (data?.totp ?? []).filter(
-          (factor) => factor.status === "verified",
-        );
-        if (actionError || verified.length === 0) {
-          setError(
-            tri(
-              lang,
-              "Nenhum autenticador ativo foi encontrado.",
-              "No active authenticator was found.",
-              "No se encontró ningún autenticador activo.",
-            ),
-          );
-        } else {
-          setFactors(verified);
-          setSelected(verified[0].id);
-        }
-        setPending(false);
-      });
-  }, [lang]);
 
   async function verify(event: React.FormEvent) {
     event.preventDefault();
-    if (!selected || code.length !== 6) return;
+    if (pending || (selected === "totp" ? !/^\d{6}$/.test(code) : !code.trim()))
+      return;
     setPending(true);
     setError(null);
-    const { error: actionError } =
-      await createClient().auth.mfa.challengeAndVerify({
-        factorId: selected,
-        code,
-      });
-    if (actionError) {
+    try {
+      const { error: actionError } =
+        selected === "totp"
+          ? await authClient.twoFactor.verifyTotp({ code, trustDevice })
+          : await authClient.twoFactor.verifyBackupCode({
+              code: code.trim(),
+              trustDevice,
+            });
+      if (actionError) {
+        setError(
+          tri(
+            lang,
+            "Código inválido ou expirado. Abra o aplicativo e tente novamente.",
+            "Invalid or expired code. Open your app and try again.",
+            "Código inválido o caducado. Abre la aplicación e inténtalo de nuevo.",
+          ),
+        );
+        setCode("");
+        setPending(false);
+        return;
+      }
+      window.location.replace(safeInternalNext(searchParams.get("next"), lang));
+    } catch {
       setError(
         tri(
           lang,
-          "Código inválido ou expirado. Abra o aplicativo e tente novamente.",
-          "Invalid or expired code. Open your app and try again.",
-          "Código inválido o caducado. Abre la aplicación e inténtalo de nuevo.",
+          "Não foi possível verificar. Tente novamente.",
+          "Could not verify. Try again.",
+          "No se pudo verificar. Inténtalo de nuevo.",
         ),
       );
-      setCode("");
+    } finally {
       setPending(false);
-      return;
     }
-    window.location.replace(safeInternalNext(searchParams.get("next"), lang));
   }
 
   async function signOut() {
     setPending(true);
-    await createClient().auth.signOut();
-    window.location.replace(`/${lang}/login`);
+    try {
+      const result = await authClient.signOut();
+      if (result.error) throw new Error("Sign out failed");
+      window.location.replace(`/${lang}/login`);
+    } catch {
+      setError(
+        tri(
+          lang,
+          "Não foi possível sair. Tente novamente.",
+          "Could not sign out. Try again.",
+          "No se pudo cerrar la sesión. Inténtalo de nuevo.",
+        ),
+      );
+      setPending(false);
+    }
   }
 
   return (
@@ -98,11 +101,14 @@ export function MfaChallenge({ lang }: { lang: UiLang }) {
           "Escribe el código temporal de tu aplicación de autenticación para completar el acceso.",
         )}
       </p>
-      {factors.length > 1 && (
+      {
         <RadioGroup
           className="mfa-factor-picker"
           value={selected}
-          onValueChange={setSelected}
+          onValueChange={(value) => {
+            setSelected(value);
+            setCode("");
+          }}
           aria-label={tri(
             lang,
             "Autenticador",
@@ -110,38 +116,66 @@ export function MfaChallenge({ lang }: { lang: UiLang }) {
             "Autenticador",
           )}
         >
-          {factors.map((factor) => (
-            <RadioGroupItem key={factor.id} value={factor.id}>
-              <KeyRound size={15} />
-              {factor.friendly_name || t.authenticatorApp}
-            </RadioGroupItem>
-          ))}
+          <RadioGroupItem value="totp">
+            <KeyRound size={15} />
+            {t.authenticatorApp}
+          </RadioGroupItem>
+          <RadioGroupItem value="backup">
+            {tri(
+              lang,
+              "Código de recuperação",
+              "Recovery code",
+              "Código de recuperación",
+            )}
+          </RadioGroupItem>
         </RadioGroup>
-      )}
+      }
       <form onSubmit={verify}>
         <label>
-          {tri(
-            lang,
-            "Código de seis dígitos",
-            "Six-digit code",
-            "Código de seis dígitos",
-          )}
+          {selected === "backup"
+            ? tri(
+                lang,
+                "Código de recuperação",
+                "Recovery code",
+                "Código de recuperación",
+              )
+            : tri(
+                lang,
+                "Código de seis dígitos",
+                "Six-digit code",
+                "Código de seis dígitos",
+              )}
           <input
             value={code}
             onChange={(event) =>
-              setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+              setCode(
+                selected === "totp"
+                  ? event.target.value.replace(/\D/g, "").slice(0, 6)
+                  : event.target.value.slice(0, 64),
+              )
             }
-            inputMode="numeric"
+            inputMode={selected === "totp" ? "numeric" : "text"}
             autoComplete="one-time-code"
-            pattern="[0-9]{6}"
-            placeholder="000000"
+            pattern={selected === "totp" ? "[0-9]{6}" : undefined}
+            placeholder={selected === "totp" ? "000000" : "xxxxx-xxxxx"}
             autoFocus
           />
+        </label>
+        <label className="mfa-trust-device">
+          <Checkbox checked={trustDevice} onCheckedChange={setTrustDevice} />
+          {tri(
+            lang,
+            "Confiar neste dispositivo",
+            "Trust this device",
+            "Confiar en este dispositivo",
+          )}
         </label>
         {error && <p role="alert">{error}</p>}
         <button
           type="submit"
-          disabled={pending || code.length !== 6 || !selected}
+          disabled={
+            pending || (selected === "totp" ? code.length !== 6 : !code.trim())
+          }
         >
           {pending && <LoaderCircle className="spin" size={16} />}
           {tri(

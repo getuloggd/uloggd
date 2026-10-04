@@ -12,7 +12,7 @@ import {
   Mail,
   MessageSquareOff,
 } from "lucide-react";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
 import "@/features/moderation/styles/suspended.css";
 import { tri, uiText } from "@/shared/i18n/ui-text";

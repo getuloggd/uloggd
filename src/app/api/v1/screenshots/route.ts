@@ -1,3 +1,5 @@
+import { publishScreenshot } from "@/features/media/server/media-records";
+import type { Visibility } from "@/features/privacy/visibility";
 import { rollbackMedia } from "@/server/media/media-cleanup";
 import {
   processUserImage,
@@ -10,7 +12,6 @@ import { ownedCollection } from "@/features/lists/server/api/collection";
 import { VISIBILITIES } from "@/server/api/enums";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 import { classifyPublishedImage } from "@/server/media/server-image-screening";
-import { createAdminClient } from "@/integrations/supabase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -139,27 +140,27 @@ export const POST = apiRoute({
     }
 
     try {
-      const { data: saved, error } = await createAdminClient()
-        .from("screenshots")
-        .insert({
+      const { data: saved, error } = await publishScreenshot(
+        {
+          id: identity.profileId,
+          mfaVerified: identity.kind === "session" && identity.mfaVerified,
+        },
+        {
           id,
-          profile_id: identity.profileId,
-          igdb_id: gameId,
-          game_slug: slug,
-          image_url: uploaded.key,
-          remote_id: null,
+          profileId: identity.profileId,
+          igdbId: gameId,
+          gameSlug: slug,
+          imageUrl: uploaded.key,
+          remoteId: null,
           description: description || null,
-          contains_spoilers: spoilers,
+          containsSpoilers: spoilers,
           sensitive: authorSensitive || serverDetected,
-          sensitive_detected: serverDetected,
-          visibility,
+          sensitiveDetected: serverDetected,
+          visibility: visibility as Visibility,
           width,
           height,
-        })
-        .select(
-          "id,public_id,igdb_id,game_slug,image_url,description,contains_spoilers,sensitive,visibility,width,height,created_at",
-        )
-        .single();
+        },
+      );
       if (error || !saved)
         throw new ApiFailure("internal", "The picture could not be saved.");
       return { data: saved };

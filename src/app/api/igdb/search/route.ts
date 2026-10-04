@@ -1,7 +1,11 @@
 import type { NextRequest } from "next/server";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { getGamesByIds, searchGames } from "@/integrations/igdb/igdb";
-import { createClient } from "@/integrations/supabase/server";
+import { getAuthUser } from "@/server/auth/session";
+import {
+  searchCatalogPeople,
+  readSavedCatalogCovers,
+} from "@/features/catalog/server/catalog-personalization";
 import { getSpawndGame } from "@/integrations/spawnd/spawnd";
 
 export async function GET(request: NextRequest) {
@@ -15,14 +19,11 @@ export async function GET(request: NextRequest) {
     return Response.json({ results: [], people: [] });
 
   try {
-    const supabase = await createClient();
     // The header answers "take me to a game or a person" and nothing else.
     // Lists used to be a third section here; finding one is what the search
     // page is for, and querying for them cost a database round trip on every
     // keystroke to fill a section people were not using to navigate.
     //
-    // Keep the PostgREST filter value deliberately narrow because `.or()` uses
-    // its own filter grammar.
     const sanitized = query
       .normalize("NFKC")
       .replace(/[^\p{L}\p{N}\s._-]/gu, "")
@@ -33,45 +34,25 @@ export async function GET(request: NextRequest) {
       ids.length === 0 &&
       sanitized.length >= 2;
 
-    // The catalog search, the auth claims and the people lookup are
-    // independent, so they run concurrently instead of one after another. Only
-    // saved-cover personalization has to wait, since it needs both the result
-    // ids and the viewer. This overlaps the two Supabase round-trips with the
-    // ~1s IGDB query rather than stacking them after it.
-    const [results, { data: claims }, { data: people }] = await Promise.all([
+    // Catalog, session and public people searches are independent.
+    const [results, user, people] = await Promise.all([
       ids.length
         ? getGamesByIds(ids).then((games) =>
             games.map((game) => ({ ...game, kind: "game" as const })),
           )
         : searchGames(query),
-      supabase.auth.getClaims(),
-      wantsEntities
-        ? supabase
-            .from("profiles")
-            .select("id,username,display_name,avatar_url,verified")
-            .not("username", "is", null)
-            .or(
-              `username.ilike.%${sanitized}%,display_name.ilike.%${sanitized}%`,
-            )
-            .order("verified", { ascending: false })
-            .limit(4)
-        : Promise.resolve({ data: [] }),
+      getAuthUser(),
+      wantsEntities ? searchCatalogPeople(sanitized) : Promise.resolve([]),
     ]);
 
-    // Local JWT verification instead of a round-trip to the Auth server, that
-    // network hop ran on every keystroke and added a fixed tax to each search.
-    const user = claims?.claims.sub ? { id: claims.claims.sub } : null;
-    const { data: savedGames } =
+    const savedGames =
       user && results.length
-        ? await supabase
-            .from("user_games")
-            .select("igdb_id,custom_cover_url")
-            .eq("profile_id", user.id)
-            .in(
-              "igdb_id",
-              results.map((game) => game.id),
-            )
-        : { data: [] };
+        ? await readSavedCatalogCovers(
+            user,
+            user.id,
+            results.map((game) => game.id),
+          )
+        : [];
     const covers = new Map(
       (savedGames ?? []).map((game) => [game.igdb_id, game.custom_cover_url]),
     );

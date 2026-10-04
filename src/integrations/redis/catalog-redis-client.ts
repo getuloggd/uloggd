@@ -162,7 +162,7 @@ export function createCatalogRedisClient(
         current = await ready();
       } catch {
         failLink();
-        throw new Error("Redis catalogue unavailable; using durable cache");
+        throw new Error("Redis catalogue unavailable");
       }
       try {
         const values = await within(current.hmGet(key, fields), readDeadlineMs);
@@ -178,7 +178,7 @@ export function createCatalogRedisClient(
           if (++slowReads >= 3) failLink();
         } else failLink();
         // Never include the URL, credentials or a driver error in logs/responses.
-        throw new Error("Redis catalogue unavailable; using durable cache");
+        throw new Error("Redis catalogue unavailable");
       }
     },
     async eval(script, args) {
@@ -191,7 +191,7 @@ export function createCatalogRedisClient(
         // A population script that cannot be answered in time means the
         // server is stuck, and lookups on the same connection would be too.
         failLink();
-        throw new Error("Redis catalogue unavailable; using durable cache");
+        throw new Error("Redis catalogue unavailable");
       } finally {
         releaseWrite();
       }

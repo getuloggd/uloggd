@@ -1,262 +1,160 @@
 import type { BrowserContext } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
 import { Client } from "pg";
+import { randomUUID, randomBytes } from "node:crypto";
+import { identityTransactionSql } from "../../../src/server/db/transaction-context";
 
-/**
- * A throwaway account for the signed-in specs, and the rope to pull it back.
- *
- * Every one of these runs against the real project, because that is the only
- * database the suite has. So the rule is that a spec touches nothing it did
- * not create: the account is made at the start, everything it writes hangs off
- * its own id, and `destroy` removes the account, which cascades the rest away.
- *
- * The name carries the date and a random suffix rather than being fixed, so a
- * run that dies before cleanup cannot collide with the next one, and anything
- * left behind is obvious in a listing.
- */
+export const canSignIn = Boolean(
+  process.env.DIRECT_URL || process.env.DATABASE_URL,
+);
+export type TestAccount = { id: string; username: string; email: string };
+const sessions = new Map<string, string>();
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const serviceKey = process.env.SUPABASE_SECRET_KEY;
-const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-/** Whether signed-in specs can run at all here. */
-export const canSignIn = Boolean(url && serviceKey && publishableKey);
-
-export type TestAccount = {
-  id: string;
-  username: string;
-  email: string;
-};
-
-function admin() {
-  return createClient(url!, serviceKey!, {
-    auth: { persistSession: false, autoRefreshToken: false },
+/** Test tooling uses a direct connection; production has no account provisioning endpoint. */
+async function withDatabase<T>(run: (client: Client) => Promise<T>) {
+  const client = new Client({
+    connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL,
   });
-}
-
-/**
- * Creates an account and returns a live session for it.
- *
- * The session comes from a magic link the service role generates and then
- * redeems, because the sign-in form is unreachable without a Turnstile key
- * and the workflow has none. The token is real; only the way it was obtained
- * is unusual.
- */
-export async function createAccount(label: string): Promise<TestAccount> {
-  const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const username = `e2e${label}${suffix}`.slice(0, 24).toLowerCase();
-  const email = `${username}@uloggd-e2e.test`;
-  const client = admin();
-
-  const { data: created, error: createError } =
-    await client.auth.admin.createUser({
-      email,
-      password: `e2e-${suffix}-pw`,
-      email_confirm: true,
-    });
-  if (createError || !created.user)
-    throw new Error(
-      `could not create the test account: ${createError?.message}`,
-    );
-
-  // A profile row, a username and a birth date: the sign-up trigger makes the
-  // row, and the proxy treats an account missing either field as
-  // half-registered and redirects it to onboarding from every page. Without
-  // the date, a signed-in spec never reaches the page it asked for.
-  //
-  // The date cannot be set on its own: the trigger that makes it immutable
-  // also insists the assurance record arrives with it, in the same statement.
-  const { error: profileError } = await client
-    .from("profiles")
-    .update({
-      username,
-      display_name: `E2E ${label}`,
-      birth_date: "1995-06-15",
-      age_assurance_method: "self_declared",
-      age_assured_at: new Date().toISOString(),
-    })
-    .eq("id", created.user.id);
-  if (profileError)
-    throw new Error(`could not name the test account: ${profileError.message}`);
-
-  return { id: created.user.id, username, email };
-}
-
-/**
- * Runs one statement as the account, without asking the auth service.
- *
- * `create_api_key` reads `auth.uid()`, so the fixture used to mint a real
- * session for every account just to call it, and fifty of those in a run is
- * more than the auth service will hand out. This is the same impersonation the
- * API itself performs in lib/api/owner.ts: become `authenticated`, set the
- * claims, and the definer function sees the owner it expects.
- */
-async function asAccount<T>(
-  account: TestAccount,
-  run: (client: Client) => Promise<T>,
-) {
-  const client = new Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
+  await client.query("set time zone 'UTC'");
   try {
-    await client.query("begin");
-    await client.query("set local role authenticated");
-    await client.query("select set_config('request.jwt.claims', $1, true)", [
-      JSON.stringify({ sub: account.id, role: "authenticated" }),
-    ]);
-    const answer = await run(client);
-    await client.query("commit");
-    return answer;
-  } catch (reason) {
-    await client.query("rollback").catch(() => {});
-    throw reason;
+    return await run(client);
   } finally {
     await client.end();
   }
 }
-
-/**
- * A live session for an account, minted on demand.
- *
- * This is the rate-limited call, not creating the account, and most specs
- * never make it: they hold an API key and talk to the routes directly. Doing
- * it here rather than in `createAccount` is the difference between the suite
- * asking the auth service fifty times a run and asking it five.
- *
- * Waiting and asking again is the whole remedy for the ceiling; failing here
- * would look like a broken sign-in rather than a busy one.
- */
-const sessions = new Map<
-  string,
-  { access_token: string; refresh_token: string }
->();
-
+/** Direct fixture tooling, restricted to rows belonging to the reserved fixture account. */
+export async function fixtureQuery<T>(
+  account: TestAccount,
+  statement: string,
+  values: unknown[] = [],
+): Promise<T[]> {
+  if (!account.email.endsWith("@uloggd-e2e.test"))
+    throw new Error("Invalid fixture account");
+  if (values[0] !== account.id)
+    throw new Error("Fixture query must bind its owner first");
+  return withDatabase(
+    async (client) => (await client.query(statement, values)).rows as T[],
+  );
+}
+async function asAccount<T>(
+  account: TestAccount,
+  run: (client: Client) => Promise<T>,
+) {
+  return withDatabase(async (client) => {
+    await client.query(
+      identityTransactionSql({ profileId: account.id, mfaVerified: false }),
+    );
+    try {
+      const answer = await run(client);
+      await client.query("commit");
+      return answer;
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    }
+  });
+}
+export async function createAccount(label: string): Promise<TestAccount> {
+  const suffix =
+    Date.now().toString(36).slice(-4) + randomBytes(3).toString("hex");
+  const username = ("e2e" + label.slice(0, 8) + suffix).toLowerCase();
+  const email = username + "@uloggd-e2e.test";
+  const id = randomUUID();
+  await withDatabase(async (client) => {
+    await client.query("begin");
+    try {
+      await client.query(
+        'insert into uloggd_auth."user"(id,name,email,email_verified) values($1,$3,$2,true)',
+        [id, email, ""],
+      );
+      await client.query(
+        "update public.profiles set username=$2,display_name=$3,birth_date='1995-06-15',age_assurance_method='self_declared',age_assured_at=now() where id=$1",
+        [id, username, "E2E " + label],
+      );
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    }
+  });
+  return { id, username, email };
+}
 async function mintSession(account: TestAccount) {
   const held = sessions.get(account.id);
   if (held) return held;
-  const client = admin();
-  const { data: link, error: linkError } = await client.auth.admin.generateLink(
-    { type: "magiclink", email: account.email },
+  const token = randomBytes(32).toString("base64url");
+  await withDatabase((client) =>
+    client.query(
+      "insert into uloggd_auth.session(id,user_id,token,expires_at,updated_at,user_agent) values($1,$2,$3,now()+interval '1 hour',now(),'uloggd E2E')",
+      [randomUUID(), account.id, token],
+    ),
   );
-  const hashedToken = link?.properties?.hashed_token;
-  if (linkError || !hashedToken)
-    throw new Error(`could not mint a session: ${linkError?.message}`);
-
-  const anon = createClient(url!, publishableKey!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    if (attempt > 0)
-      await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
-    const { data, error: otpError } = await anon.auth.verifyOtp({
-      type: "email",
-      token_hash: hashedToken,
-    });
-    if (data.session) {
-      sessions.set(account.id, data.session);
-      return data.session;
-    }
-    if (!/rate limit/i.test(otpError?.message ?? ""))
-      throw new Error(`could not redeem the session: ${otpError?.message}`);
-  }
-  throw new Error("could not redeem the session: rate limited five times");
+  sessions.set(account.id, token);
+  return token;
 }
-
-/** Hands the session to the browser, through the app's own cookie handling. */
 export async function signIn(context: BrowserContext, account: TestAccount) {
-  const session = await mintSession(account);
+  const sessionToken = await mintSession(account);
   const response = await context.request.post("/api/e2e/session", {
-    data: {
-      accessToken: session.access_token,
-      refreshToken: session.refresh_token,
-    },
+    data: { sessionToken },
   });
   if (!response.ok())
-    throw new Error(
-      `the session route answered ${response.status()}: ${await response.text()}`,
-    );
+    throw new Error("The fixture session was refused: " + response.status());
 }
-
-/**
- * Removes the account and everything it wrote.
- *
- * Deleting the auth user cascades through `profiles` and every table keyed to
- * it, which is why the specs create their own rather than sharing one: cleanup
- * is a single call that cannot reach anybody else's rows.
- */
 export async function destroyAccount(account: TestAccount) {
-  await admin().auth.admin.deleteUser(account.id);
+  if (!account.email.endsWith("@uloggd-e2e.test"))
+    throw new Error("Invalid fixture account");
+  await withDatabase((client) =>
+    client.query('delete from uloggd_auth."user" where id=$1 and email=$2', [
+      account.id,
+      account.email,
+    ]),
+  );
+  sessions.delete(account.id);
 }
-
-/**
- * Gives a throwaway account a library made of catalogue fixtures.
- *
- * The ids are the ones `lib/igdb-e2e` knows, which matters twice: the shelves
- * cannot draw a game the stubbed catalogue has never heard of, and no real
- * account owns a game numbered nine hundred thousand, so a test account can
- * never turn up as a suggestion on somebody's real home page.
- *
- * `updated_at` is set explicitly rather than left to the default, because the
- * one thing the play-next shelf says on its own is how long something has sat
- * untouched, and a row inserted a second ago has sat for no time at all.
- */
 export async function giveLibrary(
   account: TestAccount,
   entries: Array<{
-    /** 1 to 61; becomes igdb id 900000 + n and slug `e2e-game-n`. */
     game: number;
     status: "PLAYING" | "BACKLOG" | "COMPLETED";
-    /** Days ago the row last moved. Default: today. */
     daysAgo?: number;
   }>,
 ) {
-  const client = admin();
-  const rows = entries.map((entry) => ({
-    profile_id: account.id,
-    igdb_id: 900_000 + entry.game,
-    game_slug: `e2e-game-${entry.game}`,
-    status: entry.status,
-    playing: entry.status === "PLAYING",
-    backlog: entry.status === "BACKLOG",
-    updated_at: new Date(
-      Date.now() - (entry.daysAgo ?? 0) * 24 * 60 * 60 * 1000,
-    ).toISOString(),
-  }));
-  const { error } = await client.from("user_games").insert(rows);
-  if (error) throw new Error(`could not build the library: ${error.message}`);
+  await asAccount(account, async (client) => {
+    for (const entry of entries)
+      await client.query(
+        "insert into public.user_games(profile_id,igdb_id,game_slug,status,playing,backlog,updated_at) values($1,$2,$3,$4,$5,$6,now()-make_interval(days=>$7))",
+        [
+          account.id,
+          900000 + entry.game,
+          "e2e-game-" + entry.game,
+          entry.status,
+          entry.status === "PLAYING",
+          entry.status === "BACKLOG",
+          entry.daysAgo ?? 0,
+        ],
+      );
+  });
 }
-
-/** Resets only a temporary account's own series exclusions. */
 export async function giveIgnoredGames(account: TestAccount, games: number[]) {
-  const client = admin();
-  const removed = await client
-    .from("ignored_games")
-    .delete()
-    .eq("profile_id", account.id);
-  if (removed.error) throw new Error(removed.error.message);
-  if (!games.length) return;
-  const { error } = await client.from("ignored_games").insert(
-    games.map((game) => ({
-      profile_id: account.id,
-      igdb_id: 900_000 + game,
-      game_slug: `e2e-game-${game}`,
-    })),
-  );
-  if (error) throw new Error(error.message);
+  await asAccount(account, async (client) => {
+    await client.query("delete from public.ignored_games where profile_id=$1", [
+      account.id,
+    ]);
+    for (const game of games)
+      await client.query(
+        "insert into public.ignored_games(profile_id,igdb_id,game_slug) values($1,$2,$3)",
+        [account.id, 900000 + game, "e2e-game-" + game],
+      );
+  });
 }
-
-/** Existing hosted-image fixtures, without uploading any file. */
 export async function giveProfileImages(account: TestAccount) {
-  const { error } = await admin()
-    .from("profiles")
-    .update({
-      avatar_url: "https://cdn.imgchest.com/files/e2e-avatar.jpg",
-      banner_url: "https://cdn.imgchest.com/files/e2e-banner.jpg",
-    })
-    .eq("id", account.id);
-  if (error) throw new Error(error.message);
+  await withDatabase((client) =>
+    client.query(
+      "update public.profiles set avatar_url='https://cdn.imgchest.com/files/e2e-avatar.jpg',banner_url='https://cdn.imgchest.com/files/e2e-banner.jpg' where id=$1",
+      [account.id],
+    ),
+  );
 }
-
-/** A fixture image row needs no upload or external image-host mutation. */
 export async function giveScreenshot(
   account: TestAccount,
   options: {
@@ -265,35 +163,23 @@ export async function giveScreenshot(
     description: string;
   },
 ) {
-  const { data, error } = await admin()
-    .from("screenshots")
-    .insert({
-      profile_id: account.id,
-      igdb_id: 900000 + options.game,
-      game_slug: `e2e-game-${options.game}`,
-      image_url: "https://cdn.imgchest.com/files/e2e-fixture.png",
-      width: 800,
-      height: 600,
-      description: options.description,
-      visibility: options.visibility ?? "PUBLIC",
-      contains_spoilers: false,
-    })
-    .select("id, public_id")
-    .single();
-  if (error) throw new Error(`could not build screenshot: ${error.message}`);
-  // The row's own id and the short one its page is at: a playlog event points
-  // at the first, a link at the second.
-  return data as { id: string; public_id: string };
+  return withDatabase(
+    async (client) =>
+      (
+        await client.query<{ id: string; public_id: string }>(
+          "insert into public.screenshots(profile_id,igdb_id,game_slug,image_url,width,height,description,visibility,contains_spoilers) values($1,$2,$3,'https://cdn.imgchest.com/files/e2e-fixture.png',800,600,$4,$5,false) returning id,public_id",
+          [
+            account.id,
+            900000 + options.game,
+            "e2e-game-" + options.game,
+            options.description,
+            options.visibility ?? "PUBLIC",
+          ],
+        )
+      ).rows[0],
+  );
 }
 
-/**
- * Issues an API key for a throwaway account and returns its token.
- *
- * Made as the account rather than by the service role, because that is the
- * only way a key is ever made: `create_api_key` reads `auth.uid()`, and a
- * service-role call has none. Nothing cleans it up on purpose: the key hangs
- * off the profile, so deleting the account takes it.
- */
 export async function issueApiKey(account: TestAccount, scopes: string[]) {
   const row = await asAccount(account, async (client) => {
     const { rows } = await client.query<{ id: string; token: string }>(
@@ -321,11 +207,9 @@ export async function revokeApiKey(account: TestAccount, keyId: string) {
  * that never has a private account to point at cannot tell the two apart.
  */
 export async function makePrivate(account: TestAccount) {
-  const { error } = await admin()
-    .from("profiles")
-    .update({ is_private: true })
-    .eq("id", account.id);
-  if (error) throw new Error(`could not make it private: ${error.message}`);
+  await asAccount(account, (client) =>
+    client.query("select public.set_profile_privacy(true)"),
+  );
 }
 
 /**
@@ -336,17 +220,18 @@ export async function makePrivate(account: TestAccount) {
  * can be reached no other way.
  */
 export async function giveShowcase(account: TestAccount, drawer: string) {
-  const { error } = await admin()
-    .from("profiles")
-    .update({ drawer })
-    .eq("id", account.id);
-  if (error) throw new Error(`could not write the showcase: ${error.message}`);
+  await asAccount(account, (client) =>
+    client.query("update public.profiles set drawer=$2 where id=$1", [
+      account.id,
+      drawer,
+    ]),
+  );
 }
 
 /**
  * Gives a throwaway account staff rights.
  *
- * `role` is revoked from `authenticated`, so nothing signed in can grant it
+ * `role` is revoked from `the database`, so nothing signed in can grant it
  * and the console's own gate reads it through a definer function. The service
  * role goes around both, which is the only way a spec can ever stand where a
  * moderator stands.
@@ -355,11 +240,12 @@ export async function makeStaff(
   account: TestAccount,
   role: "MODERATOR" | "ADMIN" = "MODERATOR",
 ) {
-  const { error } = await admin()
-    .from("profiles")
-    .update({ role })
-    .eq("id", account.id);
-  if (error) throw new Error(`could not make it staff: ${error.message}`);
+  await withDatabase((client) =>
+    client.query("update public.profiles set role=$2 where id=$1", [
+      account.id,
+      role,
+    ]),
+  );
 }
 
 /**
@@ -380,21 +266,23 @@ export async function fileReport(
     contentId?: string;
   } = {},
 ) {
-  const { data, error } = await admin()
-    .from("reports")
-    .insert({
-      reporter_id: reporter.id,
-      target_profile_id: target.id,
-      reason: fields.reason ?? "HARASSMENT",
-      details: fields.details ?? null,
-      status: fields.status ?? "OPEN",
-      content_type: fields.contentType ?? "PROFILE",
-      content_id: fields.contentId ?? null,
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(`could not file a report: ${error.message}`);
-  return data.id as string;
+  return withDatabase(
+    async (client) =>
+      (
+        await client.query<{ id: string }>(
+          "insert into public.reports(reporter_id,target_profile_id,reason,details,status,content_type,content_id) values($1,$2,$3,$4,$5,$6,$7) returning id",
+          [
+            reporter.id,
+            target.id,
+            fields.reason ?? "HARASSMENT",
+            fields.details ?? null,
+            fields.status ?? "OPEN",
+            fields.contentType ?? "PROFILE",
+            fields.contentId ?? null,
+          ],
+        )
+      ).rows[0].id,
+  );
 }
 
 /**
@@ -465,14 +353,12 @@ export async function unfinishAccount(
   account: TestAccount,
   fields: { username?: boolean; birthDate?: boolean } = { username: true },
 ) {
-  const patch: Record<string, unknown> = {};
-  if (fields.username) patch.username = null;
-  if (fields.birthDate) patch.birth_date = null;
-  const { error } = await admin()
-    .from("profiles")
-    .update(patch)
-    .eq("id", account.id);
-  if (error) throw new Error(`could not unfinish it: ${error.message}`);
+  await withDatabase((client) =>
+    client.query(
+      "update public.profiles set username=case when $2 then null else username end,birth_date=case when $3 then null else birth_date end where id=$1",
+      [account.id, fields.username ?? false, fields.birthDate ?? false],
+    ),
+  );
 }
 
 /**

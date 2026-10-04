@@ -13,7 +13,7 @@ import {
 } from "./fixtures/account";
 
 test.describe("release recovery", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
     await Promise.all(accounts.map(destroyAccount));

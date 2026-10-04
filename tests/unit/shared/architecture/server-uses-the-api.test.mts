@@ -146,7 +146,7 @@ test("website and runtime helpers reach private data only through the API", () =
 test("the public catalogue boundary cannot query user tables", () => {
   for (const name of [
     "src/features/catalog/server/catalog-runtime.ts",
-    "src/server/cache/catalog-store.ts",
+    "src/integrations/redis/redis-catalog-store.ts",
     "src/server/cache/public-catalog-cache.ts",
     "src/integrations/redis/redis-catalog-cache.ts",
     "src/integrations/redis/catalog-redis-client.ts",
@@ -159,8 +159,9 @@ test("the public catalogue boundary cannot query user tables", () => {
     assert.doesNotMatch(source, /["']@\/lib\/api\/(?!pool["'])/);
   }
   const store = fs.readFileSync(
-    path.join(root, "src/server/cache/catalog-store.ts"),
+    path.join(root, "src/integrations/redis/redis-catalog-store.ts"),
     "utf8",
   );
-  assert.match(store, /private\.igdb_catalog_cache/);
+  assert.match(store, /createRedisCatalogCache/);
+  assert.doesNotMatch(store, /from ["']pg["']|apiPool|\.query\(/);
 });

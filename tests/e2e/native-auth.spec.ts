@@ -1,0 +1,120 @@
+import { expect, test } from "@playwright/test";
+import { createOTP } from "@better-auth/utils/otp";
+import { base32 } from "@better-auth/utils/base32";
+import {
+  canSignIn,
+  createAccount,
+  destroyAccount,
+  signIn,
+} from "./fixtures/account";
+
+test.describe("native account security", () => {
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+  test("registers and removes a real WebAuthn passkey through the settings interface", async ({
+    page,
+    context,
+  }) => {
+    const account = await createAccount("passkey");
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("WebAuthn.enable");
+    const { authenticatorId } = await cdp.send(
+      "WebAuthn.addVirtualAuthenticator",
+      {
+        options: {
+          protocol: "ctap2",
+          transport: "internal",
+          hasResidentKey: true,
+          hasUserVerification: true,
+          isUserVerified: true,
+          automaticPresenceSimulation: true,
+        },
+      },
+    );
+    try {
+      await signIn(context, account);
+      await page.goto("/pt-BR/settings?tab=security");
+      const register = page.getByRole("button", {
+        name: "Cadastrar passkey",
+        exact: true,
+      });
+      await expect(register).toBeEnabled();
+      const registered = page.waitForResponse((response) =>
+        response.url().includes("/api/auth/passkey/verify-registration"),
+      );
+      await register.click();
+      expect((await registered).ok()).toBe(true);
+      await expect(page.locator(".settings-passkey-list article")).toHaveCount(
+        1,
+      );
+      const credentials = await cdp.send("WebAuthn.getCredentials", {
+        authenticatorId,
+      });
+      expect(credentials.credentials).toHaveLength(1);
+      await page.locator(".settings-passkey-list button").click();
+      await expect(page.locator(".settings-passkey-list article")).toHaveCount(
+        0,
+      );
+      await expect(register).toBeEnabled();
+    } finally {
+      await cdp.send("WebAuthn.removeVirtualAuthenticator", {
+        authenticatorId,
+      });
+      await destroyAccount(account);
+    }
+  });
+  test("enrolls TOTP, confirms saved recovery codes and regenerates them", async ({
+    page,
+    context,
+  }) => {
+    const account = await createAccount("totp");
+    try {
+      await signIn(context, account);
+      await page.goto("/pt-BR/settings?tab=security");
+      await page
+        .getByRole("button", { name: "Adicionar autenticador", exact: true })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      const secret = await dialog.locator(".mfa-secret code").textContent();
+      expect(secret).toBeTruthy();
+      const decoded = new TextDecoder().decode(base32.decode(secret!));
+      const initial = await dialog
+        .locator(".settings-mfa-recovery pre")
+        .textContent();
+      await dialog.getByRole("checkbox").check();
+      await dialog
+        .locator('input[inputmode="numeric"]')
+        .fill(await createOTP(decoded, { digits: 6, period: 30 }).totp());
+      await dialog
+        .getByRole("button", { name: "Ativar proteção", exact: true })
+        .click();
+      await expect(dialog).toBeHidden();
+      await expect(
+        page.locator(".settings-mfa-card").getByText("ATIVA", { exact: true }),
+      ).toBeVisible();
+      await page
+        .getByRole("button", { name: "Gerar novos códigos", exact: true })
+        .click();
+      await dialog
+        .locator('input[inputmode="numeric"]')
+        .fill(await createOTP(decoded, { digits: 6, period: 30 }).totp());
+      await dialog
+        .getByRole("button", { name: "Gerar novos códigos", exact: true })
+        .click();
+      await expect(dialog.locator(".settings-mfa-recovery pre")).toBeVisible();
+      expect(
+        await dialog.locator(".settings-mfa-recovery pre").textContent(),
+      ).not.toEqual(initial);
+      await dialog.getByRole("checkbox").check();
+      await dialog.getByRole("button", { name: "Fechar", exact: true }).click();
+      await expect(dialog).toBeHidden();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+    } finally {
+      await destroyAccount(account);
+    }
+  });
+});

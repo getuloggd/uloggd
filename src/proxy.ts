@@ -1,10 +1,10 @@
-import { createServerClient } from "@supabase/ssr";
+import { sessionFromHeaders } from "@/server/auth/session";
 import { NextResponse, type NextRequest } from "next/server";
 import { defaultLocale, locales } from "@/shared/i18n/dictionaries";
 import { apiReader, orderedOrigins } from "@/server/api/api-origin";
 import type { AccountState } from "@/features/auth/account-types";
 import type { OwnAgeProfile } from "@/features/age/own-age-profile";
-import { AUTH_COOKIE_OPTIONS } from "@/integrations/supabase/cookie-options";
+import { hasAuthSessionCookie } from "@/integrations/better-auth/cookies";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { E2E_ENABLED } from "@/server/testing/e2e";
 import { DOCS_SECTIONS } from "@/features/docs/api-reference";
@@ -58,6 +58,14 @@ const publicSegments = new Set([
 // no page behind it, and the proxy is the only place that can still set a real
 // 404 status: once the layout's Suspense shell starts streaming, the response
 // headers are already gone and notFound() can only mark the HTML noindex.
+/** Where each old `/u/:username/<tab>` now lives, under `/<workspace>/:username`. */
+const LEGACY_PROFILE_ROUTES: Record<string, string> = {
+  shots: "shots",
+  lists: "lists",
+  library: "library",
+  activity: "reviews",
+};
+
 const knownSegments = new Set([
   ...publicSegments,
   "drafts",
@@ -114,15 +122,28 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(request.nextUrl);
   }
   const segment = pathname.slice(lang.length + 2).split("/")[0] || "";
-  let response = NextResponse.next({ request });
+  // The profile's galleries moved to workspaces of their own. Redirected here
+  // rather than from the pages, because `permanentRedirect` in a component
+  // never reaches the wire once the layout has started streaming: the request
+  // answers 200 with the loading shell, and the move happens in the browser
+  // with both pages briefly mounted. The proxy runs first and can still set a
+  // real status. It sits ahead of the early return below so a signed-out test
+  // run takes the same path production does. The query rides along, so a
+  // filtered link keeps its filter.
+  const legacy = new RegExp(
+    `^/${lang}/u/([^/]+)/(shots|lists|library|activity)/?$`,
+  ).exec(pathname);
+  if (legacy) {
+    const url = new URL(request.url);
+    url.pathname = `/${lang}/${LEGACY_PROFILE_ROUTES[legacy[2]]}/${legacy[1]}`;
+    return NextResponse.redirect(url, 308);
+  }
+  const response = NextResponse.next({ request });
   // The suite runs signed out for almost everything, and skipping the auth
   // work here is why it is quick. A request that carries a session is not that
   // case: letting it through unchecked would mean the signed-in specs exercise
   // a proxy nobody ships.
-  if (
-    E2E_ENABLED &&
-    !request.cookies.getAll().some(({ name }) => name.startsWith("sb-"))
-  )
+  if (E2E_ENABLED && !hasAuthSessionCookie(request.headers.get("cookie")))
     return response;
   // Before the auth checks: a URL that matches no route is not a login problem,
   // and bouncing it to /login told crawlers the page exists. Rewriting instead
@@ -144,20 +165,7 @@ export async function proxy(request: NextRequest) {
   }
   if (segment === "explore")
     return NextResponse.redirect(new URL(`/${lang}`, request.url));
-  // The screenshot gallery moved to its own workspace. Redirected here rather
-  // than from the page, because `permanentRedirect` in a component never
-  // reaches the wire once the layout has started streaming: the request answers
-  // 200 with an empty shell instead of a redirect. The proxy runs first and can
-  // still set a real status.
-  const legacyShots = new RegExp(`^/${lang}/u/([^/]+)/shots/?$`).exec(pathname);
-  if (legacyShots)
-    return NextResponse.redirect(
-      new URL(`/${lang}/shots/${legacyShots[1]}`, request.url),
-      308,
-    );
-  const hasAuthCookies = request.cookies
-    .getAll()
-    .some(({ name }) => name.startsWith("sb-"));
+  const hasAuthCookies = hasAuthSessionCookie(request.headers.get("cookie"));
   if (!hasAuthCookies) {
     const privateWorkspaceIndex = isPrivateWorkspaceIndex(pathname, lang);
     const privateGameLogs = new RegExp(`^/${lang}/game/[^/]+/logs$`).test(
@@ -174,35 +182,8 @@ export async function proxy(request: NextRequest) {
     }
     return response;
   }
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    {
-      // Same reason as the server client: a refresh that lands here must not
-      // relabel the session with the runtime's own user agent.
-      global: {
-        headers: {
-          "user-agent": request.headers.get("user-agent") ?? "",
-          "x-forwarded-for": request.headers.get("x-forwarded-for") ?? "",
-        },
-      },
-      cookieOptions: AUTH_COOKIE_OPTIONS,
-      cookies: {
-        getAll: () => request.cookies.getAll(),
-        setAll: (items) => {
-          items.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
-          items.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
-          );
-        },
-      },
-    },
-  );
-  // Verifies the JWT locally (asymmetric signing keys) instead of a
-  // round-trip to the Auth server; still refreshes expiring sessions.
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const user = claimsData?.claims.sub ? { id: claimsData.claims.sub } : null;
+  const current = await sessionFromHeaders(request.headers);
+  const user = current?.user ?? null;
   if (!user) {
     const privateWorkspaceIndex = isPrivateWorkspaceIndex(pathname, lang);
     const privateGameLogs = new RegExp(`^/${lang}/game/[^/]+/logs$`).test(
@@ -241,6 +222,9 @@ export async function proxy(request: NextRequest) {
   const callback = pathname.startsWith(`/${lang}/auth/callback`);
   const reset = pathname.startsWith(`/${lang}/auth/reset-password`);
   const signout = pathname.startsWith(`/${lang}/auth/signout`);
+  // The route clears these cookies. Do not refresh onboarding cookies in the
+  // same response while the account is leaving.
+  if (signout) return response;
   const suspendedScreen = pathname === `/${lang}/suspended`;
 
   // A suspended account is locked out of the whole site, so this runs before
@@ -303,7 +287,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith(`/${lang}/settings`) ||
     pathname.startsWith(`/${lang}/moderation`);
   if (mfaProtected) {
-    const challenge = await mfaChallengeRequired(supabase);
+    const challenge = mfaChallengeRequired(current);
     if (challenge === true) {
       const url = new URL(`/${lang}/auth/mfa`, request.url);
       url.searchParams.set("next", pathname + request.nextUrl.search);

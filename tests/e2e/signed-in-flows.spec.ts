@@ -22,10 +22,7 @@ import {
  * create.
  */
 test.describe("signed in", () => {
-  test.skip(
-    !canSignIn,
-    "needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY and the publishable key",
-  );
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   // Serial because each spec creates an account, and the rate limits on
   // comments and follows are per account but the database is shared.
   test.describe.configure({ mode: "serial" });

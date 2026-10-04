@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import {
   canSignIn,
   createAccount,
   destroyAccount,
   signIn,
+  fixtureQuery,
 } from "./fixtures/account";
 import { removeFixtureMedia } from "./fixtures/media";
 import { mediaStorageKey } from "@/features/media/media-url";
@@ -21,10 +21,6 @@ test.describe("server screened Square profile images", () => {
       async ({ context, page }) => {
         const account = await createAccount("blobavatar");
         let key: string | null = null;
-        const admin = createClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!,
-          process.env.SUPABASE_SECRET_KEY!,
-        );
         try {
           await signIn(context, account);
           const pixels = Buffer.alloc(64 * 128 * 3);
@@ -52,11 +48,14 @@ test.describe("server screened Square profile images", () => {
           expect(key).toBeTruthy();
           expect(key).toContain(`avatars/${account.id}/`);
           expect(key).toMatch(animated ? /\.webp$/ : /\.avif$/);
-          const { data: history } = await admin
-            .from("profile_image_history")
-            .select("image_url,remote_id")
-            .eq("profile_id", account.id)
-            .single();
+          const [history] = await fixtureQuery<{
+            image_url: string;
+            remote_id: string | null;
+          }>(
+            account,
+            "select image_url,remote_id from public.profile_image_history where profile_id=$1",
+            [account.id],
+          );
           expect(history?.image_url).toBe(key);
           expect(history?.remote_id).toBeNull();
           const image = await context.request.get(url);

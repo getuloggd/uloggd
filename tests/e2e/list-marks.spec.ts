@@ -20,7 +20,7 @@ import {
  * finished or counts how much of the list is "done".
  */
 test.describe("painting a list", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.setTimeout(120_000);
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {

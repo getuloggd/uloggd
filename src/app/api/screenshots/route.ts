@@ -1,4 +1,12 @@
 import {
+  readScreenshotDraft,
+  countScreenshots,
+  publishScreenshot,
+  readOwnScreenshot,
+  deleteScreenshot,
+  removePublishedDraft,
+} from "@/features/media/server/media-records";
+import {
   scheduleMediaCleanup,
   rollbackMedia,
 } from "@/server/media/media-cleanup";
@@ -9,8 +17,7 @@ import {
   type ProcessedUserImage,
 } from "@/server/media/user-image";
 import { uploadImage } from "@/integrations/square/square-blob";
-import { createClient } from "@/integrations/supabase/server";
-import { createAdminClient } from "@/integrations/supabase/admin";
+import { getAuthUser } from "@/server/auth/session";
 import { VISIBILITIES } from "@/server/api/enums";
 import { isCommentScope } from "@/features/privacy/comment-scope";
 import type { Visibility } from "@/features/privacy/visibility";
@@ -29,10 +36,7 @@ export async function POST(request: Request) {
   if (!sameOrigin(request))
     return Response.json({ error: "invalid_origin" }, { status: 403 });
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
   const input = await request.formData();
@@ -44,15 +48,7 @@ export async function POST(request: Request) {
   const draftKey = contentKey(String(input.get("draft") ?? ""));
   const fromDraft =
     draftKey && !(image instanceof File)
-      ? (
-          await supabase
-            .from("drafts")
-            .select(
-              "id,kind,image_url,image_width,image_height,image_sensitive_detected",
-            )
-            .eq(draftKey[0], draftKey[1])
-            .maybeSingle()
-        ).data
+      ? await readScreenshotDraft(user, draftKey)
       : null;
   if (
     draftKey &&
@@ -86,11 +82,10 @@ export async function POST(request: Request) {
   }
 
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { count, error: countError } = await supabase
-    .from("screenshots")
-    .select("id", { count: "exact", head: true })
-    .eq("profile_id", user.id)
-    .gte("created_at", oneHourAgo);
+  const { data: count, error: countError } = await countScreenshots(
+    user,
+    oneHourAgo,
+  );
   if (countError) {
     console.error("[screenshots] rate-limit query failed", countError);
     return Response.json({ error: "service_unavailable" }, { status: 503 });
@@ -139,26 +134,25 @@ export async function POST(request: Request) {
 
   const id = crypto.randomUUID();
 
-  const { data: screenshot, error: insertError } = await createAdminClient()
-    .from("screenshots")
-    .insert({
+  const { data: screenshot, error: insertError } = await publishScreenshot(
+    user,
+    {
       id,
-      profile_id: user.id,
-      igdb_id: gameId,
-      game_slug: gameSlug,
-      image_url: uploaded.key,
-      remote_id: null,
+      profileId: user.id,
+      igdbId: gameId,
+      gameSlug: gameSlug,
+      imageUrl: uploaded.key,
+      remoteId: null,
       description: description || null,
-      contains_spoilers: spoilers,
+      containsSpoilers: spoilers,
       sensitive: authorSensitive || browserDetected || serverDetected,
-      sensitive_detected: browserDetected || serverDetected,
-      visibility,
-      comments_scope: commentsScope,
+      sensitiveDetected: browserDetected || serverDetected,
+      visibility: visibility as Visibility,
+      commentsScope: commentsScope,
       width,
       height,
-    })
-    .select("public_id")
-    .single();
+    },
+  );
 
   if (insertError || !screenshot) {
     console.error("[screenshots] database insert failed", insertError);
@@ -169,7 +163,7 @@ export async function POST(request: Request) {
   // Published, so the draft is done. The image is the screenshot's now, and
   // the deletion queue keeps anything a screenshot still points at.
   if (fromDraft) {
-    await supabase.from("drafts").delete().eq("id", fromDraft.id);
+    await removePublishedDraft(user, fromDraft.id);
     scheduleMediaCleanup();
   }
   return Response.json({ id: screenshot.public_id }, { status: 201 });
@@ -178,26 +172,15 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   if (!sameOrigin(request))
     return Response.json({ error: "invalid_origin" }, { status: 403 });
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
   const id = new URL(request.url).searchParams.get("id");
   if (!id || !/^[0-9a-f-]{36}$/i.test(id))
     return Response.json({ error: "invalid_input" }, { status: 400 });
-  const { data: shot } = await supabase
-    .from("screenshots")
-    .select("id,profile_id,image_url")
-    .eq("id", id)
-    .maybeSingle();
+  const shot = await readOwnScreenshot(user, id);
   if (!shot || shot.profile_id !== user.id)
     return Response.json({ error: "not_found" }, { status: 404 });
-  const { error: deleteError } = await supabase
-    .from("screenshots")
-    .delete()
-    .eq("id", id)
-    .eq("profile_id", user.id);
+  const { error: deleteError } = await deleteScreenshot(user, id);
   if (deleteError)
     return Response.json({ error: "delete_failed" }, { status: 500 });
   scheduleMediaCleanup();

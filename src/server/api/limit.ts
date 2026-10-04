@@ -1,5 +1,5 @@
 import "server-only";
-import { createAdminClient } from "@/integrations/supabase/admin";
+import { apiPool } from "@/server/db/pool";
 import { RATE_CEILINGS as CEILING, type RateBucket } from "./api-rate-policy";
 
 export type { RateBucket } from "./api-rate-policy";
@@ -19,17 +19,13 @@ export async function claimRate(
   keyId: string,
   bucket: RateBucket,
 ): Promise<RateVerdict> {
-  const { data, error } = await createAdminClient().rpc(
-    "claim_api_rate_limit",
-    {
-      key_ref: keyId,
-      bucket_name: bucket,
-      allowance: CEILING[bucket],
-      window_size: WINDOW,
-    },
-  );
-  const row = ((data ?? []) as ClaimRow[])[0];
-  if (error || !row) throw new Error("rate limit unavailable");
+  const row = (
+    await apiPool().query<ClaimRow>(
+      "select * from public.claim_api_rate_limit(key_ref=>$1,bucket_name=>$2,allowance=>$3,window_size=>$4::interval)",
+      [keyId, bucket, CEILING[bucket], WINDOW],
+    )
+  ).rows[0];
+  if (!row) throw new Error("rate limit unavailable");
 
   return {
     allowed: row.allowed,

@@ -11,7 +11,7 @@ import {
 } from "./fixtures/account";
 
 test.describe("public content API", () => {
-  test.skip(!canSignIn, "needs the Supabase test credentials");
+  test.skip(!canSignIn, "needs a database fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
     await Promise.all(accounts.map(destroyAccount));
@@ -144,11 +144,8 @@ test.describe("public content API", () => {
         expect(await signedImage.body()).toEqual(await image.body());
       }
     }
-    const supabaseHost = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!)
-      .hostname;
     await context.route(
-      (url) =>
-        url.hostname === supabaseHost && !url.pathname.startsWith("/auth/v1/"),
+      (url) => /supabase\.(co|in)$/.test(url.hostname),
       (route) => route.abort(),
     );
     for (const path of [
@@ -181,7 +178,7 @@ test.describe("public content API", () => {
  * about that account (what it liked, follows, owns) and is never kept.
  */
 test.describe("public reads may be reused by the browser", () => {
-  test.skip(!canSignIn, "needs the Supabase test credentials");
+  test.skip(!canSignIn, "needs a database fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
     await Promise.all(accounts.map(destroyAccount));

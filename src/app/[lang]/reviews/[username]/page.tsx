@@ -12,7 +12,7 @@ import { ProfileSummaryCount } from "@/features/profile/components/profile-summa
 import { ProfileArchive } from "@/features/profile/components/profile-archive";
 import { socialMetadata } from "@/server/seo/seo";
 import { getPublicProfile } from "@/features/profile/server/profiles";
-import { getAuthUser } from "@/integrations/supabase/auth/session";
+import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 

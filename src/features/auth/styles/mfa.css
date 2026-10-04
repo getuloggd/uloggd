@@ -498,3 +498,24 @@
     transition-duration: 0.01ms;
   }
 }
+.mfa-trust-device {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-mfa-recovery {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--shell-line-strong);
+  border-radius: 12px;
+  background: var(--console-inset);
+}
+
+.settings-mfa-recovery pre {
+  columns: 2;
+  margin: 0;
+  line-height: 1.7;
+  color: var(--screen-dim);
+}

@@ -165,7 +165,7 @@ const HAS_ACTOR = new Set<PushKind>(
 );
 
 export function isPushKind(value: string): value is PushKind {
-  return value in BODY;
+  return Object.hasOwn(BODY, value);
 }
 
 export function pushMessage(

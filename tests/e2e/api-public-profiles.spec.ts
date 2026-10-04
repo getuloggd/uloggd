@@ -12,7 +12,7 @@ import {
 } from "./fixtures/account";
 
 test.describe("public profile reads", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.setTimeout(90_000);
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {

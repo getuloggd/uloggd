@@ -1,7 +1,4 @@
-import type {
-  CatalogEntry,
-  CatalogStore,
-} from "@/server/cache/public-catalog-cache";
+import type { CatalogEntry } from "@/server/cache/public-catalog-cache";
 import { mapCatalogQueries } from "@/server/cache/catalog-concurrency";
 import { promisify } from "node:util";
 import { gzip, gunzip } from "node:zlib";
@@ -21,12 +18,15 @@ export type CatalogRedis = {
 };
 export type CatalogAcceleration = {
   read(keys: string[]): Promise<Map<string, CatalogEntry>>;
-  put(entries: Map<string, CatalogEntry>): Promise<void>;
+  put(
+    entries: Map<string, CatalogEntry>,
+    claimTokens?: ReadonlyMap<string, string>,
+  ): Promise<void>;
   remove(keys: string[]): Promise<void>;
 };
 
 // One hash holds complete answers and the byte counter. Both keys share a slot.
-// If Redis evicts only one key, discard the incomplete index and refill from SQL.
+// If Redis evicts only one key, discard the incomplete index and refill on demand.
 const prelude = `
 local data, lru = KEYS[1], KEYS[2]
 if redis.call('EXISTS', data) ~= redis.call('EXISTS', lru) then
@@ -62,16 +62,34 @@ const putScript =
   `
 local now, retention = tonumber(ARGV[1]), tonumber(ARGV[2])
 local maxBytes, maxEntries = tonumber(ARGV[3]), tonumber(ARGV[4])
--- Include allocator RSS and other server memory, not only our charged payload.
--- ARGV[5] is 0 when this worker checked recently: INFO is parsed as text
--- inside the script, and every other client waits while a script runs.
-local used, rss = 0, 0
-if tonumber(ARGV[5]) > 0 then
-  local info = redis.call('INFO', 'memory')
-  used = tonumber(string.match(info, 'used_memory:(%d+)') or '0')
-  rss = tonumber(string.match(info, 'used_memory_rss:(%d+)') or '0')
+local function owns(key, incoming)
+  if not incoming.claimToken then return true end
+  local state = redis.call('HGET', KEYS[3], key)
+  if not state then return false end
+  local ok, claim = pcall(cjson.decode, state)
+  return ok and claim.token == incoming.claimToken and tonumber(claim.untilAt or 0) > now
 end
-if tonumber(ARGV[5]) > 0 and math.max(used, rss) >= tonumber(ARGV[5]) then
+local function release(key, incoming)
+  if incoming.claimToken and owns(key, incoming) then
+    redis.call('HDEL', KEYS[3], key)
+    redis.call('ZREM', KEYS[4], key)
+  end
+end
+-- Include allocator RSS and other server memory, not only our charged payload.
+-- The shared sample refreshes at most once every 30 seconds. INFO is parsed
+-- inside the script; the conservative growth estimate covers intervening writes.
+local validGuard, guard = pcall(cjson.decode, redis.call('HGET', data, '__memory') or 'null')
+if not validGuard or type(guard) ~= 'table' then guard = nil end
+if tonumber(ARGV[5]) == 0 then guard = nil end
+if tonumber(ARGV[5]) > 0 and (not guard or tonumber(guard.limit) ~= tonumber(ARGV[5]) or now-tonumber(guard.checkedAt or 0)>=30000) then
+  local info = redis.call('INFO', 'memory')
+  local used = tonumber(string.match(info, 'used_memory:(%d+)') or '0')
+  local rss = tonumber(string.match(info, 'used_memory_rss:(%d+)') or '0')
+  guard = { used=math.max(used,rss), growth=0, limit=tonumber(ARGV[5]), checkedAt=now }
+end
+-- Workers share a conservative allocation estimate between INFO samples.
+-- Every write is charged twice, and deletions never reduce the estimate.
+if guard and tonumber(guard.used)+tonumber(guard.growth) >= tonumber(guard.limit) then
   -- Reclaim only our oldest answers. Bound each pass so pressure cannot stall Redis.
   local reclaimed = 0
   for _, key in ipairs(redis.call('ZRANGE', lru, 0, 511)) do
@@ -81,6 +99,8 @@ if tonumber(ARGV[5]) > 0 and math.max(used, rss) >= tonumber(ARGV[5]) then
     if reclaimed >= 4194304 then break end
   end
   finish()
+  redis.call('HSET',data,'__memory',cjson.encode(guard))
+  for i = 6, #ARGV, 2 do release(ARGV[i], cjson.decode(ARGV[i + 1])) end
   return bytes
 end
 local expired = redis.call('ZRANGEBYSCORE', lru, '-inf', (now - retention) * 1000, 'LIMIT', 0, 512)
@@ -91,19 +111,25 @@ for i = 6, #ARGV, 2 do
   local incoming = cjson.decode(value)
   local existing = old and cjson.decode(old) or nil
   local size = string.len(value) + string.len(key) + 1024
-  if size <= maxBytes and now - incoming.fetchedAt < retention
+  if owns(key, incoming) and size <= maxBytes and now - incoming.fetchedAt < retention
+    and (not guard or tonumber(guard.used)+tonumber(guard.growth)+size*2 < tonumber(guard.limit))
     and (not existing or incoming.fetchedAt >= existing.fetchedAt) then
     remove(key)
     redis.call('HSET', data, key, value)
     touch(key)
     bytes = bytes + size
+    if guard then guard.growth=tonumber(guard.growth)+size*2 end
+    release(key, incoming)
     while bytes > maxBytes or redis.call('ZCARD', lru) > maxEntries do
       local oldest = redis.call('ZRANGE', lru, 0, 0)[1]
       if not oldest then break end
       remove(oldest)
     end
+  else
+    release(key,incoming)
   end
 end
+if guard then redis.call('HSET',data,'__memory',cjson.encode(guard)) end
 finish()
 return bytes
 `;
@@ -115,7 +141,7 @@ finish()
 return bytes
 `;
 
-/** Redis is expendable public data. SQL remains the only refresh lease authority. */
+/** Bounded public IGDB answers; token-aware writes coordinate with Redis leases. */
 export function createRedisCatalogCache(
   redis: CatalogRedis,
   {
@@ -129,9 +155,7 @@ export function createRedisCatalogCache(
 ): CatalogAcceleration {
   const keys = [namespace + ":data", namespace + ":lru"];
   const args = () => [String(now()), String(retentionMs)];
-  // The memory check is a sample, not a guarantee, so once every half minute
-  // per worker is as good as on every write and much cheaper.
-  let checkedMemoryAt = 0;
+  // Redis shares the pressure sample and conservative write accounting across workers.
   function validate(key: string) {
     if (!key || key.length > 200 || key.startsWith("__"))
       throw new Error("Invalid catalogue cache key");
@@ -166,59 +190,80 @@ export function createRedisCatalogCache(
           values.map((value, index) => ({ value, key: batch[index] })),
           async ({ value, key }) => {
             if (typeof value !== "string") return;
-            const stored: CatalogEntry & {
-              compressed?: string;
-              rawBytes?: number;
-            } = JSON.parse(value);
-            // Too old to serve is a miss. The next write prunes it.
-            if (at - stored.fetchedAt >= retentionMs) return;
-            // The response ceiling the script used to enforce, kept here.
-            const size = stored.rawBytes ?? Buffer.byteLength(value);
-            if (returnedBytes + size > MAX_DECODED_ENTRY) return;
-            returnedBytes += size;
-            const entry: CatalogEntry = {
-              value:
-                typeof stored.compressed === "string"
-                  ? JSON.parse(
-                      (
-                        await decompress(
-                          Buffer.from(stored.compressed, "base64"),
-                          { maxOutputLength: MAX_DECODED_ENTRY },
-                        )
-                      ).toString("utf8"),
-                    )
-                  : stored.value,
-              fetchedAt: stored.fetchedAt,
-              retryAt: stored.retryAt,
-              error: stored.error,
-            };
-            if (
-              !Array.isArray(entry.value) ||
-              !Number.isFinite(entry.fetchedAt) ||
-              !Number.isFinite(entry.retryAt)
-            )
-              throw new Error("Invalid Redis catalogue entry");
-            answer.set(key, entry);
+            try {
+              const stored: CatalogEntry & {
+                compressed?: string;
+                rawBytes?: number;
+              } = JSON.parse(value);
+              // Too old to serve is a miss. The next write prunes it.
+              if (at - stored.fetchedAt >= retentionMs) return;
+              // The response ceiling the script used to enforce, kept here.
+              const size = stored.rawBytes ?? Buffer.byteLength(value);
+              if (
+                !Number.isFinite(size) ||
+                size < 0 ||
+                size > MAX_DECODED_ENTRY ||
+                !Number.isFinite(stored.fetchedAt) ||
+                !Number.isFinite(stored.retryAt)
+              )
+                throw new Error("Invalid Redis catalogue entry");
+              if (returnedBytes + size > MAX_DECODED_ENTRY) return;
+              returnedBytes += size;
+              const entry: CatalogEntry = {
+                value:
+                  typeof stored.compressed === "string"
+                    ? JSON.parse(
+                        (
+                          await decompress(
+                            Buffer.from(stored.compressed, "base64"),
+                            { maxOutputLength: MAX_DECODED_ENTRY },
+                          )
+                        ).toString("utf8"),
+                      )
+                    : stored.value,
+                fetchedAt: stored.fetchedAt,
+                retryAt: stored.retryAt,
+                error: stored.error,
+              };
+              if (
+                !Array.isArray(entry.value) ||
+                !Number.isFinite(entry.fetchedAt) ||
+                !Number.isFinite(entry.retryAt)
+              )
+                throw new Error("Invalid Redis catalogue entry");
+              answer.set(key, entry);
+            } catch {
+              // Remove only the corrupt answer so a valid fresh timestamp cannot block its repair lease.
+              await redis.eval(removeScript, {
+                keys,
+                arguments: [...args(), key],
+              });
+            }
           },
         );
       });
       return answer;
     },
-    async put(entries) {
-      // Bound command size as well as retained memory. Oversized answers stay in SQL.
+    async put(entries, claimTokens) {
+      // Bound command size as well as retained memory. Oversized answers stay in the local LRU.
       let batch: string[] = [];
       let size = 0;
+      const skipped: string[] = [];
+      const skip = (key: string) => {
+        const token = claimTokens?.get(key);
+        if (token) skipped.push(key, token);
+      };
       async function flush() {
         if (!batch.length) return;
-        const checkMemory = now() - checkedMemoryAt >= 30_000;
-        if (checkMemory) checkedMemoryAt = now();
         await redis.eval(putScript, {
-          keys,
+          keys: claimTokens
+            ? [...keys, namespace + ":leases", namespace + ":lease-expiry"]
+            : keys,
           arguments: [
             ...args(),
             String(maxBytes),
             String(maxEntries),
-            checkMemory ? String(maxServerBytes) : "0",
+            String(maxServerBytes),
             ...batch,
           ],
         });
@@ -227,13 +272,20 @@ export function createRedisCatalogCache(
       }
       for (const [key, entry] of entries) {
         validate(key);
-        if (!Array.isArray(entry.value)) continue;
+        if (!Array.isArray(entry.value)) {
+          skip(key);
+          continue;
+        }
         let encoded = JSON.stringify({
           ...entry,
+          claimToken: claimTokens?.get(key),
           retryAt: Number.isFinite(entry.retryAt) ? entry.retryAt : 0,
         });
         const rawBytes = Buffer.byteLength(encoded);
-        if (rawBytes > MAX_DECODED_ENTRY) continue;
+        if (rawBytes > MAX_DECODED_ENTRY) {
+          skip(key);
+          continue;
+        }
         if (rawBytes >= 2048) {
           const compressed = await compress(
             Buffer.from(JSON.stringify(entry.value)),
@@ -243,6 +295,7 @@ export function createRedisCatalogCache(
             fetchedAt: entry.fetchedAt,
             retryAt: Number.isFinite(entry.retryAt) ? entry.retryAt : 0,
             error: entry.error,
+            claimToken: claimTokens?.get(key),
             rawBytes,
             compressed: compressed.toString("base64"),
           });
@@ -252,8 +305,10 @@ export function createRedisCatalogCache(
         if (
           bytes > MAX_DECODED_ENTRY ||
           bytes + Buffer.byteLength(key) + 1024 > maxBytes
-        )
+        ) {
+          skip(key);
           continue;
+        }
         // Small enough that the script finishes in a few milliseconds. Every
         // lookup from every worker waits while a script runs.
         // `batch` holds a key and a value per entry, so its length is twice
@@ -263,6 +318,21 @@ export function createRedisCatalogCache(
         size += bytes;
       }
       await flush();
+      if (skipped.length)
+        await redis.eval(
+          `
+        for i=1,#ARGV,2 do
+          local ok,state=pcall(cjson.decode,redis.call('HGET',KEYS[1],ARGV[i]) or 'null')
+          if ok and type(state)=='table' and state.token==ARGV[i+1] then
+            redis.call('HDEL',KEYS[1],ARGV[i]); redis.call('ZREM',KEYS[2],ARGV[i])
+          end
+        end
+        return 1`,
+          {
+            keys: [namespace + ":leases", namespace + ":lease-expiry"],
+            arguments: skipped,
+          },
+        );
     },
     async remove(wanted) {
       wanted.forEach(validate);
@@ -271,98 +341,6 @@ export function createRedisCatalogCache(
           keys,
           arguments: [...args(), ...wanted],
         });
-    },
-  };
-}
-
-/** A Redis outage never creates a separate coordination domain or loses data. */
-export function accelerateCatalogStore(
-  durable: CatalogStore,
-  redis: CatalogAcceleration,
-  onError: (error: unknown) => void = () => {},
-  now = Date.now,
-  defer?: (task: () => Promise<void>) => void,
-): CatalogStore {
-  let pending = 0;
-  async function optional(task: () => Promise<void>) {
-    if (defer) {
-      // Acceleration is expendable. Bound retained tasks during a slow outage.
-      if (pending >= 4) return;
-      pending++;
-      try {
-        defer(async () => {
-          try {
-            await task();
-          } catch (error) {
-            onError(error);
-          } finally {
-            pending--;
-          }
-        });
-      } catch (error) {
-        pending--;
-        onError(error);
-      }
-      return;
-    }
-    try {
-      await task();
-    } catch (error) {
-      onError(error);
-    }
-  }
-  return {
-    async read(keys, freshTtlMs) {
-      let answer = new Map<string, CatalogEntry>();
-      try {
-        answer = await redis.read(keys);
-      } catch (error) {
-        onError(error);
-      }
-      // Refresh coordination must see newer durable answers even if a Redis
-      // write was skipped under memory pressure or failed in another worker.
-      const missing = keys.filter((key) => {
-        const entry = answer.get(key);
-        return (
-          !entry ||
-          (freshTtlMs !== undefined && now() - entry.fetchedAt >= freshTtlMs)
-        );
-      });
-      if (missing.length) {
-        const saved = await durable.read(missing);
-        for (const [key, entry] of saved) answer.set(key, entry);
-        // Do not retain an unbounded durable response in background callbacks.
-        const fill = new Map<string, CatalogEntry>();
-        let bytes = 0;
-        for (const [key, entry] of saved) {
-          const size = Buffer.byteLength(JSON.stringify(entry));
-          if (size > MAX_DECODED_ENTRY || bytes + size > MAX_DECODED_ENTRY)
-            continue;
-          fill.set(key, entry);
-          bytes += size;
-          if (fill.size >= 128) break;
-        }
-        if (fill.size) await optional(() => redis.put(fill));
-      }
-      return answer;
-    },
-    claim: (keys, ttl) => durable.claim(keys, ttl),
-    async write(claims, values) {
-      await durable.write(claims, values);
-      // The answers are in hand. Reading them back from PostgreSQL to copy
-      // them into Redis was a second database round trip for nothing.
-      const fetchedAt = now();
-      const fill = new Map<string, CatalogEntry>();
-      for (const { key } of claims.slice(0, 128)) {
-        const value = values.get(key);
-        if (Array.isArray(value))
-          fill.set(key, { value, fetchedAt, retryAt: 0, error: null });
-      }
-      if (fill.size) await optional(() => redis.put(fill));
-    },
-    async fail(claims, error) {
-      await durable.fail(claims, error);
-      await optional(() => redis.remove(claims.map(({ key }) => key)));
     },
   };
 }

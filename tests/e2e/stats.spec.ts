@@ -18,7 +18,7 @@ import {
  * allowed to see.
  */
 test.describe("stats", () => {
-  test.skip(!canSignIn, "needs the Supabase keys");
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.describe.configure({ mode: "serial" });
   test.setTimeout(120_000);
 

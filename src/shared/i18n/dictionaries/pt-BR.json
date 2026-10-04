@@ -130,7 +130,7 @@
     "oauthError": "Não foi possível iniciar o acesso com {provider}. Tente novamente.",
     "callbackError": "O acesso não foi concluído. Tente novamente.",
     "passkeyUnsupported": "Este navegador ou dispositivo não oferece suporte a passkeys.",
-    "passkeyDisabled": "As passkeys ainda precisam ser habilitadas neste projeto do Supabase.",
+    "passkeyDisabled": "O acesso por passkey está indisponível. Tente outro método.",
     "passkeyCancelled": "A confirmação foi cancelada ou não pôde ser concluída.",
     "secureAccess": "Acesso protegido contra phishing"
   },

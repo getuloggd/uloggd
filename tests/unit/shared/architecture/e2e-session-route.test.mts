@@ -46,7 +46,21 @@ test("the session route cannot mint a session, only carry one", async () => {
     !/signInWith|generateLink|createUser/.test(source),
     "the session route signs somebody in rather than carrying a token",
   );
-  assert.match(source, /setSession/, "the route no longer sets the session");
+  assert.match(
+    source,
+    /serializeSignedCookie/,
+    "the route no longer uses the native session cookie format",
+  );
+  assert.match(
+    source,
+    /uloggd-e2e\.test/,
+    "the route must reject real accounts",
+  );
+  assert.doesNotMatch(
+    source,
+    /insert into uloggd_auth\.session/i,
+    "the route cannot mint a session",
+  );
 });
 
 test("the signed-in specs skip rather than fail without credentials", async () => {

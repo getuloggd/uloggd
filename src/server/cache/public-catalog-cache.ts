@@ -165,7 +165,7 @@ export function createPublicCatalogCache({
         } else missing.push(key);
       }
       if (missing.length) {
-        const persisted = await store.read(missing);
+        const persisted = await store.read(missing, options.ttlMs);
         for (const [key, entry] of persisted) {
           saved.set(key, entry);
           remember(key, entry);
