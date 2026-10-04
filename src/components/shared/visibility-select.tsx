@@ -7,7 +7,7 @@ import {
   visibilityLabel,
   type Visibility,
 } from "@/features/privacy/visibility";
-import type { UiLang } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
  * The mark that says which answer is in force, wherever one is drawn without
@@ -32,12 +32,14 @@ export function VisibilitySelect({
   onChange,
   lang,
   name = "visibility",
+  label = tri(lang, "Visibilidade", "Visibility", "Visibilidad"),
 }: {
   value: Visibility;
   onChange?: (value: Visibility) => void;
   lang: UiLang;
   /** The field name, for the composers that post a plain form. */
   name?: string;
+  label?: string;
 }) {
   return (
     <Select.Root
@@ -45,7 +47,7 @@ export function VisibilitySelect({
       value={value}
       onValueChange={(next) => onChange?.(next as Visibility)}
     >
-      <Select.Trigger className="editor-select-trigger">
+      <Select.Trigger className="editor-select-trigger" aria-label={label}>
         <Select.Value />
         <Select.Icon>
           <ChevronDown size={14} />
@@ -68,7 +70,7 @@ export function VisibilitySelect({
                   value={option}
                 >
                   <Mark size={14} />
-                  <Select.ItemText>
+                  <Select.ItemText className="visibility-select-option-label">
                     {visibilityLabel(option, lang)}
                   </Select.ItemText>
                   <Select.ItemIndicator>

@@ -169,6 +169,12 @@ export function AwardSettings({
         <VisibilitySelect
           value={doc.visibility}
           lang={lang}
+          label={tri(
+            lang,
+            "Quem pode ver ao publicar",
+            "Who can see it when published",
+            "Quién puede verlo al publicar",
+          )}
           onChange={(visibility) => onChange({ ...doc, visibility })}
         />
         <p className="awards-help">
