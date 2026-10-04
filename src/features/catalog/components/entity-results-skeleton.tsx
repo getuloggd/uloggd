@@ -16,7 +16,8 @@ export function EntityResultsSkeleton({
   scope: string;
   count: number;
 }) {
-  const lists = scope === "lists" || scope === "tierlists";
+  const lists =
+    scope === "lists" || scope === "tierlists" || scope === "awards";
   return (
     <div
       className="entity-search-grid"

@@ -43,6 +43,7 @@ export function SearchScopeSwitch({
     asked === "reviews" ||
     asked === "lists" ||
     asked === "tierlists" ||
+    asked === "awards" ||
     asked === "people" ||
     asked === "companies"
       ? asked

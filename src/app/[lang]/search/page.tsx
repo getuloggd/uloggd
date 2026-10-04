@@ -30,9 +30,9 @@ export async function generateMetadata({
   );
   const description = tri(
     lang,
-    "Encontre jogos, listas, tier lists, pessoas e empresas no uloggd.",
-    "Find games, lists, tier lists, people, and companies on uloggd.",
-    "Encuentra juegos, listas, tier lists, personas y empresas en uloggd.",
+    "Encontre jogos, listas, tier lists, premiações, pessoas e empresas no uloggd.",
+    "Find games, lists, tier lists, awards, people, and companies on uloggd.",
+    "Encuentra juegos, listas, tier lists, premios, personas y empresas en uloggd.",
   );
   const title =
     scope === "lists"
@@ -44,16 +44,18 @@ export async function generateMetadata({
             "Search tier lists",
             "Buscar tier lists",
           )
-        : scope === "people"
-          ? tri(lang, "Buscar pessoas", "Search people", "Buscar personas")
-          : scope === "companies"
-            ? tri(
-                lang,
-                "Buscar empresas",
-                "Search companies",
-                "Buscar empresas",
-              )
-            : tri(lang, "Buscar jogos", "Search games", "Buscar juegos");
+        : scope === "awards"
+          ? tri(lang, "Buscar premiações", "Search awards", "Buscar premios")
+          : scope === "people"
+            ? tri(lang, "Buscar pessoas", "Search people", "Buscar personas")
+            : scope === "companies"
+              ? tri(
+                  lang,
+                  "Buscar empresas",
+                  "Search companies",
+                  "Buscar empresas",
+                )
+              : tri(lang, "Buscar jogos", "Search games", "Buscar juegos");
   return {
     title,
     description,
@@ -80,6 +82,7 @@ export default async function SearchPage({
     requestedScope === "reviews" ||
     requestedScope === "lists" ||
     requestedScope === "tierlists" ||
+    requestedScope === "awards" ||
     requestedScope === "people" ||
     requestedScope === "companies"
       ? requestedScope

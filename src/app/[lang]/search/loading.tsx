@@ -13,6 +13,7 @@ export default function SearchLoading() {
     "reviews",
     "lists",
     "tierlists",
+    "awards",
     "people",
     "companies",
   ].includes(scope);

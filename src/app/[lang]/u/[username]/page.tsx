@@ -630,7 +630,7 @@ export default async function ProfilePage({ params }: Props) {
             />
             <Link
               className="profile-edit-link"
-              href={`/${lang}/awards?username=${encodeURIComponent(profile.username)}`}
+              href={`/${lang}/awards/${encodeURIComponent(profile.username)}`}
             >
               <Trophy size={15} />
               {tri(lang, "Premiações", "Awards", "Premios")}

@@ -543,21 +543,6 @@
   margin-top: 16px;
 }
 
-/* ── The card: a list card in tierlist mode, plus who won. ─────────────── */
-.award-preview .list-preview-tier-covers > span[data-winner] {
-  box-shadow: 0 0 0 2px var(--brand-blurple);
-}
-.award-preview[data-draft] .list-preview-tiers {
-  opacity: 0.72;
-}
-.award-preview-draft {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--console-inset);
-  color: var(--screen-muted);
-  font-weight: 600;
-}
-
 /* ── An edition's page: the list page's header. ───────────────────────── */
 .awards-detail-header .list-detail-author > a > span img {
   width: 100%;

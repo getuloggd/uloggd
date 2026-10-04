@@ -5,6 +5,8 @@ import { Building2, CalendarDays, SearchX, X } from "lucide-react";
 import { SafeImage } from "@/features/media/components/safe-image";
 import { ConnectionCard } from "@/features/connections/components/connection-card";
 import { ListPreviewCard } from "@/features/lists/components/list-preview-card";
+import { AwardPreviewCard } from "@/features/awards/components/award-preview-card";
+import { awardsLabel, type AwardPreview } from "@/features/awards/awards";
 import { ActivityStream } from "@/features/activity/components/activity-stream";
 import type { CompanySearchResult } from "@/integrations/igdb/igdb";
 import type { ProfileLevel } from "@/features/profile/profile-level";
@@ -58,6 +60,7 @@ export function EntitySearchWorkspace({
   total,
   totalPages,
   lists = [],
+  awards = [],
   people = [],
   companies = [],
   entries = [],
@@ -85,6 +88,7 @@ export function EntitySearchWorkspace({
   total: number;
   totalPages: number;
   lists?: ListPreview[];
+  awards?: AwardPreview[];
   people?: ConnectionPerson[];
   companies?: CompanySearchResult[];
   /** Reviews, drawn as themselves rather than as cards in a grid. */
@@ -121,142 +125,138 @@ export function EntitySearchWorkspace({
   const t = uiText(lang);
   const tierlists = scope === "tierlists";
   const reviews = scope === "reviews";
-  const title = reviews
+  const editions = scope === "awards";
+  const title = editions
     ? tri(
         lang,
-        "Leia o que a comunidade escreveu",
-        "Read what the community wrote",
-        "Lee lo que escribió la comunidad",
+        "Encontre premiações da comunidade",
+        "Find community awards",
+        "Encuentra premios de la comunidad",
       )
-    : scope === "people"
+    : reviews
       ? tri(
           lang,
-          "Encontre pessoas para acompanhar",
-          "Find people to follow",
-          "Encuentra personas para seguir",
+          "Leia o que a comunidade escreveu",
+          "Read what the community wrote",
+          "Lee lo que escribió la comunidad",
         )
-      : scope === "companies"
+      : scope === "people"
         ? tri(
             lang,
-            "Encontre empresas de jogos",
-            "Find game companies",
-            "Encuentra empresas de videojuegos",
+            "Encontre pessoas para acompanhar",
+            "Find people to follow",
+            "Encuentra personas para seguir",
           )
-        : tierlists
+        : scope === "companies"
           ? tri(
               lang,
-              "Encontre tier lists da comunidade",
-              "Find community tier lists",
-              "Encuentra tier lists de la comunidad",
+              "Encontre empresas de jogos",
+              "Find game companies",
+              "Encuentra empresas de videojuegos",
             )
-          : tri(
-              lang,
-              "Encontre listas da comunidade",
-              "Find community lists",
-              "Encuentra listas de la comunidad",
-            );
-  const description = reviews
+          : tierlists
+            ? tri(
+                lang,
+                "Encontre tier lists da comunidade",
+                "Find community tier lists",
+                "Encuentra tier lists de la comunidad",
+              )
+            : tri(
+                lang,
+                "Encontre listas da comunidade",
+                "Find community lists",
+                "Encuentra listas de la comunidad",
+              );
+  const description = editions
     ? tri(
         lang,
-        "Todas as reviews públicas do site. Busque por jogo, plataforma ou pelo texto.",
-        "Every public review on the site. Search by game, platform, or the text itself.",
-        "Todas las reseñas públicas del sitio. Busca por juego, plataforma o por el texto.",
+        "Premiações publicadas pela comunidade, com categorias, indicados e vencedores.",
+        "Awards published by the community, with categories, nominees and winners.",
+        "Premios publicados por la comunidad, con categorías, nominados y ganadores.",
       )
-    : scope === "people"
+    : reviews
       ? tri(
           lang,
-          "Busque por nome público ou @usuário e refine por contas verificadas.",
-          "Search by display name or @username and refine by verified accounts.",
-          "Busca por nombre público o @usuario y filtra por cuentas verificadas.",
+          "Todas as reviews públicas do site. Busque por jogo, plataforma ou pelo texto.",
+          "Every public review on the site. Search by game, platform, or the text itself.",
+          "Todas las reseñas públicas del sitio. Busca por juego, plataforma o por el texto.",
         )
-      : scope === "companies"
+      : scope === "people"
         ? tri(
             lang,
-            "Busque estúdios e publicadoras, filtre pelo papel e explore seus catálogos.",
-            "Search studios and publishers, filter by role, and explore their catalogs.",
-            "Busca estudios y editoras, filtra por función y explora sus catálogos.",
+            "Busque por nome público ou @usuário e refine por contas verificadas.",
+            "Search by display name or @username and refine by verified accounts.",
+            "Busca por nombre público o @usuario y filtra por cuentas verificadas.",
           )
-        : tierlists
+        : scope === "companies"
           ? tri(
               lang,
-              "Rankings visuais da comunidade, ordenados por atualização ou nome.",
-              "Visual community rankings, ordered by update date or name.",
-              "Rankings visuales de la comunidad, ordenados por actualización o nombre.",
+              "Busque estúdios e publicadoras, filtre pelo papel e explore seus catálogos.",
+              "Search studios and publishers, filter by role, and explore their catalogs.",
+              "Busca estudios y editoras, filtra por función y explora sus catálogos.",
             )
-          : tri(
-              lang,
-              "Coleções públicas de jogos criadas pela comunidade.",
-              "Public game collections created by the community.",
-              "Colecciones públicas de juegos creadas por la comunidad.",
-            );
+          : tierlists
+            ? tri(
+                lang,
+                "Rankings visuais da comunidade, ordenados por atualização ou nome.",
+                "Visual community rankings, ordered by update date or name.",
+                "Rankings visuales de la comunidad, ordenados por actualización o nombre.",
+              )
+            : tri(
+                lang,
+                "Coleções públicas de jogos criadas pela comunidade.",
+                "Public game collections created by the community.",
+                "Colecciones públicas de juegos creadas por la comunidad.",
+              );
   // Recent and oldest only. Both walk the same `created_at` cursor the load
   // button uses; a "best rated" sort would order by something the cursor
   // cannot follow, and would silently stop paging after the first thirty.
-  const sortOptions: FilterOption[] = reviews
+  const sortOptions: FilterOption[] = editions
     ? [
         {
           value: "recent",
-          label: t.newest,
+          label: tri(lang, "Atualizadas", "Recently updated", "Actualizadas"),
         },
         {
-          value: "rating",
-          label: tri(
-            lang,
-            "Melhor avaliadas",
-            "Highest rated",
-            "Mejor valoradas",
-          ),
+          value: "likes",
+          label: tri(lang, "Mais curtidas", "Most liked", "Más gustadas"),
         },
-        {
-          value: "oldest",
-          label: t.oldest,
-        },
+        { value: "name", label: t.name },
+        { value: "oldest", label: t.oldest },
       ]
-    : scope === "companies"
+    : reviews
       ? [
           {
-            value: "relevance",
-            label: tri(lang, "Relevância", "Relevance", "Relevancia"),
+            value: "recent",
+            label: t.newest,
           },
           {
-            value: "catalog",
+            value: "rating",
             label: tri(
               lang,
-              "Maior catálogo",
-              "Largest catalog",
-              "Mayor catálogo",
+              "Melhor avaliadas",
+              "Highest rated",
+              "Mejor valoradas",
             ),
           },
-          { value: "name", label: t.name },
           {
             value: "oldest",
             label: t.oldest,
           },
-          {
-            value: "newest",
-            label: tri(lang, "Mais novas", "Newest", "Más nuevas"),
-          },
         ]
-      : scope === "people"
+      : scope === "companies"
         ? [
             {
               value: "relevance",
               label: tri(lang, "Relevância", "Relevance", "Relevancia"),
             },
-            { value: "name", label: t.name },
             {
-              value: "newest",
-              label: t.newest,
-            },
-          ]
-        : [
-            {
-              value: "recent",
+              value: "catalog",
               label: tri(
                 lang,
-                "Atualizadas",
-                "Recently updated",
-                "Actualizadas",
+                "Maior catálogo",
+                "Largest catalog",
+                "Mayor catálogo",
               ),
             },
             { value: "name", label: t.name },
@@ -264,9 +264,46 @@ export function EntitySearchWorkspace({
               value: "oldest",
               label: t.oldest,
             },
-          ];
+            {
+              value: "newest",
+              label: tri(lang, "Mais novas", "Newest", "Más nuevas"),
+            },
+          ]
+        : scope === "people"
+          ? [
+              {
+                value: "relevance",
+                label: tri(lang, "Relevância", "Relevance", "Relevancia"),
+              },
+              { value: "name", label: t.name },
+              {
+                value: "newest",
+                label: t.newest,
+              },
+            ]
+          : [
+              {
+                value: "recent",
+                label: tri(
+                  lang,
+                  "Atualizadas",
+                  "Recently updated",
+                  "Actualizadas",
+                ),
+              },
+              { value: "name", label: t.name },
+              {
+                value: "oldest",
+                label: t.oldest,
+              },
+            ];
   const hasResults =
-    lists.length + people.length + companies.length + entries.length > 0;
+    lists.length +
+      awards.length +
+      people.length +
+      companies.length +
+      entries.length >
+    0;
   const currentFilters = {
     sort,
     ...(scope === "people" ? { verified: verified ? "1" : "" } : {}),
@@ -274,15 +311,17 @@ export function EntitySearchWorkspace({
   };
   const activeFilterCount =
     Number(verified) + Number(role !== "any") + Number(status !== "any");
-  const scopeLabel = reviews
-    ? t.reviews
-    : scope === "people"
-      ? t.people
-      : scope === "companies"
-        ? tri(lang, "Empresas", "Companies", "Empresas")
-        : tierlists
-          ? "Tierlists"
-          : t.lists;
+  const scopeLabel = editions
+    ? awardsLabel(lang)
+    : reviews
+      ? t.reviews
+      : scope === "people"
+        ? t.people
+        : scope === "companies"
+          ? tri(lang, "Empresas", "Companies", "Empresas")
+          : tierlists
+            ? "Tierlists"
+            : t.lists;
   const activeSort =
     sortOptions.find((option) => option.value === sort)?.label ??
     sortOptions[0].label;
@@ -406,6 +445,7 @@ export function EntitySearchWorkspace({
           (!hasConfirmedData ||
             (!entries.length &&
               !lists.length &&
+              !awards.length &&
               !people.length &&
               !companies.length)) ? null : loading ? (
             reviews ? (
@@ -474,6 +514,14 @@ export function EntitySearchWorkspace({
                   likedByViewer={list.likedByViewer}
                   comments={list.comments}
                   lang={lang}
+                />
+              ))}
+              {awards.map((award) => (
+                <AwardPreviewCard
+                  key={award.public_id}
+                  award={award}
+                  lang={lang}
+                  showAuthor
                 />
               ))}
               {people.map((person) => {

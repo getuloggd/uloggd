@@ -35,6 +35,8 @@ export async function generateMetadata({ params }: Props) {
       ...socialMetadata({
         lang,
         path: `/awards/${profile.username}`,
+        image: null,
+        largeImage: true,
         title,
         description: tri(
           lang,
@@ -67,7 +69,8 @@ export async function generateMetadata({ params }: Props) {
       path: `/awards/${data.data.public_id}`,
       title,
       description,
-      image: `/${lang}/opengraph-image`,
+      // The edition's own card, from opengraph-image.tsx beside this page.
+      image: null,
       largeImage: true,
     }),
   };

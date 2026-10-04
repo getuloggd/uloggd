@@ -1184,7 +1184,8 @@
    it is wide, so it reads at a narrower column than a row with a logo and two
    lines of text. Same grid, same rhythm, a different measure. */
 .entity-search-grid[data-scope="lists"],
-.entity-search-grid[data-scope="tierlists"] {
+.entity-search-grid[data-scope="tierlists"],
+.entity-search-grid[data-scope="awards"] {
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 26px 22px;
 }

@@ -8,6 +8,7 @@ import type { SocialEntry } from "@/features/activity/types";
 import type { ConnectionPerson } from "@/features/connections/types";
 import type { CompanySearchResult } from "@/integrations/igdb/igdb";
 import type { ListPreview } from "@/features/lists/lists-types";
+import type { AwardPreview } from "@/features/awards/awards";
 import type { ProfileLevel } from "@/features/profile/profile-level";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
@@ -19,7 +20,9 @@ const CARDS_PER_PAGE = 24;
 
 type Answer = {
   data: unknown[];
-  total: number;
+  total?: number;
+  /** The awards endpoint names its count this, as the shelf page reads it. */
+  matching?: number;
   total_pages?: number;
   levels?: (ProfileLevel & { profile_id: string })[];
   shared?: { profile_id: string; shared_games: number }[];
@@ -93,6 +96,14 @@ export function EntitySearchClient({
         ? requestedSort
         : "relevance";
     address = `/search/people?${new URLSearchParams({ q: query, sort, page: String(current), verified: verified ? "1" : "0" })}`;
+  } else if (scope === "awards") {
+    // The same endpoint and sorts as the community shelf at /awards, so an
+    // edition found here is the one that page shows. Drafts never appear:
+    // the community view is published editions only.
+    sort = ["likes", "name", "oldest"].includes(requestedSort ?? "")
+      ? (requestedSort as string)
+      : "recent";
+    address = `/awards?${new URLSearchParams({ view: "community", q: query, sort, page: String(current), limit: String(CARDS_PER_PAGE) })}`;
   } else {
     sort =
       requestedSort === "name" || requestedSort === "oldest"
@@ -105,7 +116,7 @@ export function EntitySearchClient({
   // dims the results rather than swapping them for a skeleton.
   const answer = useApi<Answer>(address, { keepPrevious: true });
   const found = answer.payload;
-  const total = found?.total ?? 0;
+  const total = found?.total ?? found?.matching ?? 0;
   const perPage = scope === "reviews" ? REVIEWS_PER_PAGE : CARDS_PER_PAGE;
   const totalPages = found?.total_pages ?? Math.ceil(total / perPage);
   const data = found?.data ?? [];
@@ -149,6 +160,7 @@ export function EntitySearchClient({
           ? (data as ListPreview[])
           : undefined
       }
+      awards={scope === "awards" ? (data as AwardPreview[]) : undefined}
       levels={
         scope === "people"
           ? new Map(

@@ -5,13 +5,21 @@ import {
   Gamepad2,
   Layers3,
   ListOrdered,
+  Trophy,
   Users,
   PenLine,
 } from "lucide-react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { awardsLabel } from "@/features/awards/awards";
 
 export type SearchScope =
-  "games" | "reviews" | "lists" | "tierlists" | "people" | "companies";
+  | "games"
+  | "reviews"
+  | "lists"
+  | "tierlists"
+  | "awards"
+  | "people"
+  | "companies";
 
 export function SearchScopeTabs({
   lang,
@@ -51,6 +59,7 @@ export function SearchScopeTabs({
       label: t.lists,
     },
     { id: "tierlists" as const, icon: ListOrdered, label: "Tierlists" },
+    { id: "awards" as const, icon: Trophy, label: awardsLabel(lang) },
     {
       id: "people" as const,
       icon: Users,

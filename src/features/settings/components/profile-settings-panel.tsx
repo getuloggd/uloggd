@@ -34,6 +34,11 @@ import {
   ScreeningDialog,
   useImageScreening,
 } from "@/features/media/components/image-screening";
+import {
+  ImageUploadProgress,
+  postWithProgress,
+  type ImageUploadState,
+} from "./image-upload-progress";
 
 const ImageCropDialog = dynamic(
   () =>
@@ -122,6 +127,7 @@ export function ProfileSettingsPanel({
     text: string;
   } | null>(null);
   const screening = useImageScreening();
+  const [upload, setUpload] = useState<ImageUploadState | null>(null);
   const avatarInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
 
@@ -169,24 +175,38 @@ export function ProfileSettingsPanel({
     if (pending) return;
     setPending(kind);
     setImageError(null);
+    const preview = URL.createObjectURL(file);
+    setUpload({ kind, preview, phase: "sending", progress: 0 });
     const body = new FormData();
     body.append("kind", kind);
     body.append("image", file, file.name);
+    const fail = (text: string) => {
+      setImageError({ kind, text });
+      setUpload(null);
+      URL.revokeObjectURL(preview);
+    };
     try {
-      const response = await fetch("/api/profile/image", {
-        method: "POST",
+      const { ok, json } = await postWithProgress(
+        "/api/profile/image",
         body,
-      });
-      const result = (await response.json()) as {
+        (progress) =>
+          setUpload((current) =>
+            current?.preview === preview ? { ...current, progress } : current,
+          ),
+        () =>
+          setUpload((current) =>
+            current?.preview === preview
+              ? { ...current, phase: "processing", progress: 100 }
+              : current,
+          ),
+      );
+      const result = json as {
         url?: string;
         error?: string;
         retryAfter?: number;
       };
-      if (!response.ok || !result.url) {
-        setImageError({
-          kind,
-          text: profileImageError(lang, result.error, result.retryAfter),
-        });
+      if (!ok || !result.url) {
+        fail(profileImageError(lang, result.error, result.retryAfter));
         setPending(null);
         return;
       }
@@ -194,17 +214,22 @@ export function ProfileSettingsPanel({
         ...current,
         [kind === "avatar" ? "avatar_url" : "banner_url"]: result.url,
       }));
+      setUpload({ kind, preview, phase: "done", progress: 100 });
+      // Long enough to be read, then the real picture takes its place.
+      window.setTimeout(() => {
+        setUpload((current) => (current?.preview === preview ? null : current));
+        URL.revokeObjectURL(preview);
+      }, 1800);
       router.refresh();
     } catch {
-      setImageError({
-        kind,
-        text: tri(
+      fail(
+        tri(
           lang,
           "Não foi possível enviar a imagem. A anterior continua no lugar.",
           "Could not upload the image. The previous one is still in place.",
           "No se pudo subir la imagen. La anterior sigue en su lugar.",
         ),
-      });
+      );
     }
     setPending(null);
   }
@@ -740,6 +765,9 @@ export function ProfileSettingsPanel({
               ) : (
                 <span>{avatarInitial(profile)}</span>
               )}
+              {upload?.kind === "avatar" && (
+                <ImageUploadProgress state={upload} lang={lang} compact />
+              )}
             </div>
             <div>
               <strong>{profile.display_name || `@${profile.username}`}</strong>
@@ -752,6 +780,7 @@ export function ProfileSettingsPanel({
                 <button
                   type="button"
                   onClick={() => avatarInput.current?.click()}
+                  disabled={Boolean(pending)}
                 >
                   <Upload size={14} />
                   {profile.avatar_url
@@ -829,6 +858,9 @@ export function ProfileSettingsPanel({
             ) : (
               <ImageIcon size={28} />
             )}
+            {upload?.kind === "banner" && (
+              <ImageUploadProgress state={upload} lang={lang} />
+            )}
           </div>
           <ProfileImageHistory
             kind="BANNER"
@@ -837,7 +869,11 @@ export function ProfileSettingsPanel({
             lang={lang}
           />
           <div className="profile-banner-actions">
-            <button type="button" onClick={() => bannerInput.current?.click()}>
+            <button
+              type="button"
+              onClick={() => bannerInput.current?.click()}
+              disabled={Boolean(pending)}
+            >
               <Upload size={15} />
               {profile.banner_url
                 ? tri(lang, "Trocar banner", "Change banner", "Cambiar banner")

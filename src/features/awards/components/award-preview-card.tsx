@@ -15,6 +15,7 @@ import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { visibilityLabel } from "@/features/privacy/visibility";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import type { AwardPreview } from "@/features/awards/awards";
+import "@/features/awards/styles/award-preview.css";
 
 /**
  * The colour down the left of each category row.
