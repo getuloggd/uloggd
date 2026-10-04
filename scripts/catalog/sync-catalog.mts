@@ -172,9 +172,11 @@ async function runReconcile() {
 async function runCommunity() {
   stage = "community";
   const main = new Client({
+    // The live main database. SOURCE_DATABASE_URL is the offline migration
+    // source and must never be read as the community.
     ...postgresConnection(
       process.env,
-      process.env.SOURCE_DATABASE_URL ? "SOURCE_DATABASE_URL" : "DIRECT_URL",
+      process.env.DIRECT_URL ? "DIRECT_URL" : "DATABASE_URL",
     ),
     connectionTimeoutMillis: 10000,
   });
