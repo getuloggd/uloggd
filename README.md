@@ -71,7 +71,7 @@ The interface is available in **Portuguese, English, and Spanish**, supports lig
 | Database        | PostgreSQL 17 through `pg` and Drizzle ORM, row-level security, checksummed SQL migrations        |
 | Authentication  | Better Auth: email and password, Google, Discord and Twitch OAuth, passkeys, TOTP, recovery codes |
 | Email           | Resend for verification, password reset, and email change messages                                |
-| Game catalog    | IGDB, batched queries, a request budget shared across workers                                     |
+| Game catalog    | IGDB as the source of identity and metadata, mirrored in its own PostgreSQL; never queried by a page |
 | Catalog caching | Redis storage and refresh leases, bounded local LRU                                               |
 | User media      | Square Cloud Blob through its S3-compatible API, Sharp processing, image screening                |
 | Notifications   | Web push delivered from a PostgreSQL outbox by a worker in the launcher                           |
@@ -147,6 +147,7 @@ Open [localhost:3000](http://localhost:3000).
 | Authentication           | `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, optional `AGE_ASSERTION_SECRET` |
 | Authentication email     | `RESEND_API_KEY`, `AUTH_FROM_EMAIL` (a verified sender domain)                                                                                                     |
 | IGDB and Twitch sign-in  | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, optional `IGDB_REQUESTS_PER_SECOND`                                                                                    |
+| Catalog database         | `CATALOG_DATABASE_URL`, `CATALOG_DATABASE_CA_CERT`, `CATALOG_DATABASE_CLIENT_CERT`, `CATALOG_DATABASE_CLIENT_KEY`, `IGDB_WEBHOOK_SECRET`                           |
 | Redis catalog storage    | `REDIS_URL`, `REDIS_CA_CERT` or `REDIS_CA_CERT_PATH`                                                                                                               |
 | User media               | `SQUARE_BLOB_ENDPOINT`, `SQUARE_BLOB_REGION`, `SQUARE_BLOB_BUCKET`, `SQUARE_BLOB_ACCESS_KEY_ID`, `SQUARE_BLOB_SECRET_ACCESS_KEY`, `NEXT_PUBLIC_MEDIA_BASE_URL`     |
 | Turnstile                | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                                                           |
@@ -191,7 +192,8 @@ supabase/migrations/ Historical SQL migrations (not executed by runtime)
 - **Pages use the application API.** `/api/v1` provides the shared contract for the website and integrations.
 - **Authorization includes database enforcement.** Row-level security, grants, and scoped database functions protect data alongside API identity and scope checks.
 - **Providers are isolated.** External protocols and SDKs live in `src/integrations`; domain behavior belongs to `src/features`.
-- **Catalog caches contain public IGDB data.** Redis owns cached answers and refresh leases; a bounded local LRU serves repeated reads. User progress and private content are kept out of this cache.
+- **IGDB says what a game is; uloggd says what people think of it.** The whole IGDB catalog is mirrored in a separate PostgreSQL database, kept current by webhooks and reconciliation outside any request. Ratings, popularity, trending and discovery come only from uloggd's own community. See [Catalog and community](docs/architecture/catalog-and-community.md).
+- **Catalog caches contain public catalog data.** Redis holds cached answers, invalidated by key; a bounded local LRU serves repeated reads. User progress and private content are kept out of this cache.
 - **Runtime resources are bounded.** Cluster-wide catalog throttling, cache limits, and worker memory controls support the persistent deployment.
 
 Read [Project structure](docs/architecture/project-structure.md) for dependency rules and code placement, and [AGENTS.md](AGENTS.md) for repository conventions. `npm run check:architecture` checks layer boundaries and runtime cycles.
@@ -266,6 +268,7 @@ Database migrations are managed separately from code deployment. Apply compatibl
 | Live API reference                   | [uloggd.com/en/developers](https://uloggd.com/en/developers)              |
 | Media storage & processing           | [Square Cloud Blob operations](docs/operations/square-blob-media.md)      |
 | Catalog caching & rate limits        | [IGDB performance guide](docs/operations/igdb-series-performance.md)      |
+| Catalog bootstrap, webhooks & sync   | [Catalog operations](docs/operations/catalog-operations.md)               |
 | Product plans                        | [Roadmap](docs/product/roadmap.md) and [backlog](docs/product/backlog.md) |
 
 The public API reference is generated from [`src/features/docs/api-reference.ts`](src/features/docs/api-reference.ts) and [`content/docs`](content/docs).

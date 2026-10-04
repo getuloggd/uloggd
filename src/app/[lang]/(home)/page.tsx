@@ -19,6 +19,7 @@ import { HomeSpotlight } from "@/features/home/components/home-spotlight";
 import { chooseSpotlight } from "@/features/home/home-spotlight";
 import { ViewerEmptyLibrary } from "@/features/home/components/viewer-library-summary";
 import { getCommunityGameRatings } from "@/features/games/server/community-ratings";
+import { getCommunityGameStats } from "@/features/games/server/community-stats";
 import {
   getDiscoveryGames,
   getPopularGames,
@@ -239,12 +240,33 @@ async function loadCatalogue(
       ),
     ]),
   ];
-  const [snapshot, communityRatings] = await Promise.all([
+  const [snapshot, ratings, stats] = await Promise.all([
     viewerId
       ? getLibraryCards(visibleGameIds).then((result) => result.data)
       : Promise.resolve([]),
     getCommunityGameRatings(visibleGameIds),
+    getCommunityGameStats(visibleGameIds),
   ]);
+  // uloggd's own numbers per game, the rating with the wishlist count beside
+  // it. Nothing on the home page quotes IGDB any more.
+  const communityRatings = new Map(
+    visibleGameIds.flatMap((id) => {
+      const rating = ratings.get(id);
+      const wishlist = stats.get(id)?.wishlistCount ?? 0;
+      if (!rating && !wishlist) return [];
+      return [
+        [
+          id,
+          {
+            rating: rating?.rating ?? 0,
+            count: rating?.count ?? 0,
+            weighted: rating?.weighted ?? 0,
+            wishlist,
+          },
+        ] as const,
+      ];
+    }),
+  );
   const savedById = new Map(snapshot.map((item) => [item.igdb_id, item]));
 
   const releaseFormatter = calendarFormatter(lang);
@@ -254,10 +276,14 @@ async function loadCatalogue(
       title: d.home.mostAnticipated,
       description: d.home.mostAnticipatedDescription,
       games: laneGames.anticipated,
-      meta: (game: Game) =>
-        game.hype
-          ? `${game.hype.toLocaleString(lang)} ${tri(lang, "interessados", "following", "interesados")}`
-          : d.home.releaseDatePending,
+      meta: (game: Game) => {
+        const wishlist = communityRatings.get(game.id)?.wishlist ?? 0;
+        return wishlist
+          ? `${wishlist.toLocaleString(lang)} ${tri(lang, "na lista de desejos", "wishlisting", "en lista de deseos")}`
+          : game.releaseTimestamp
+            ? releaseFormatter.format(new Date(game.releaseTimestamp * 1000))
+            : d.home.releaseDatePending;
+      },
     },
     {
       key: "upcoming",
@@ -275,10 +301,10 @@ async function loadCatalogue(
       description: d.home.hiddenGemsDescription,
       games: laneGames.hiddenGems,
       meta: (game: Game) =>
-        communityRatings.has(game.id)
+        communityRatings.get(game.id)?.count
           ? `${communityRatings.get(game.id)!.rating}/100 · ${communityRatings.get(game.id)!.count.toLocaleString(lang)} ${tri(lang, "avaliações no uloggd", "ratings on uloggd", "valoraciones en uloggd")}`
-          : typeof game.rating === "number"
-            ? `IGDB ${Math.round(game.rating)}/100`
+          : game.releaseYear
+            ? String(game.releaseYear)
             : d.home.releaseDatePending,
     },
   ].filter((lane) => lane.games.length > 0);

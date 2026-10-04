@@ -1,12 +1,3 @@
-import {
-  localDiscovery,
-  localEntities,
-} from "@/features/catalog/server/local-catalog-readers";
-import { IGDB_CATALOG_FIELDS } from "./catalog-fields";
-import {
-  persistentCatalogue,
-  localSearch,
-} from "@/features/catalog/server/persistent-catalog";
 import "server-only";
 import { cache } from "react";
 import {
@@ -15,35 +6,61 @@ import {
   seriesRowsFromIgdb,
   type Series,
 } from "@/features/series/series-policy";
-import {
-  readSeriesPages,
-  seriesIdBatches,
-} from "@/features/series/series-catalog";
-import { createHash } from "node:crypto";
 import { publicCatalogue } from "@/features/catalog/server/catalog-runtime";
-import { mapCatalogQueries } from "@/server/cache/catalog-concurrency";
 import { resolveAgeRating } from "@/features/age/age-ratings";
 import {
   CATALOG_PAGE_SIZE,
   CATALOG_MAX_PAGE,
-  CATALOG_FILTER_LIMIT,
   type CatalogSort,
 } from "@/features/catalog/catalog-policy";
 import { E2E_ENABLED } from "@/server/testing/e2e";
-import { igdbFetch, assertMultiquery, fetchMultiquery } from "./transport";
-export { fetchMultiquery } from "./transport";
+import {
+  persistentCatalogue,
+  localSearch,
+} from "@/features/catalog/server/persistent-catalog";
+import { localEntities } from "@/features/catalog/server/local-catalog-readers";
+import {
+  companiesByIds,
+  companiesNamed,
+  companyBySlug,
+  companyCatalogue,
+  companySections,
+  companyShelf,
+  discoveryShelf,
+  durationOf,
+  editionsOf,
+  editionsOfMany,
+  eventsOf,
+  forYou,
+  namesOf,
+  searchCompanyRows,
+  seriesMembers,
+  topPublishers,
+} from "@/features/catalog/server/catalog-readers";
 
-const CACHE_MINUTES = 60;
-const CACHE_HOURS = 60 * CACHE_MINUTES;
+/**
+ * The catalogue as the site reads it.
+ *
+ * Every function here answers from the local catalog database
+ * (`catalog.*`, see docs/architecture/catalog-and-community.md), or from the
+ * fixtures under the end-to-end harness. None of them reaches IGDB: IGDB
+ * feeds the catalog database through the bootstrap, reconciliation and
+ * webhooks, out of any request. The names and shapes are the ones pages have
+ * always used, so callers did not change when the source did.
+ *
+ * Without a catalog database configured (a bare development checkout), the
+ * readers answer empty rather than fall back to IGDB.
+ */
+const catalogConfigured = () => Boolean(process.env.CATALOG_DATABASE_URL);
 
+/** A document as the field policy stores it (relations are id arrays). */
 type IgdbImage = { image_id: string };
 type IgdbGameResponse = {
   id: number;
   name: string;
   slug: string;
   summary?: string;
-  total_rating?: number;
-  total_rating_count?: number;
+  storyline?: string;
   first_release_date?: number;
   cover?: IgdbImage;
   artworks?: IgdbImage[];
@@ -52,13 +69,9 @@ type IgdbGameResponse = {
   platforms?: { id: number; name: string }[];
   alternative_names?: { name: string }[];
   game_type?: number | { id: number; type: string };
-  hypes?: number;
   game_localizations?: { cover?: IgdbImage }[];
-  version_parent?: {
-    id: number;
-    cover?: IgdbImage;
-    game_localizations?: { cover?: IgdbImage }[];
-  };
+  version_parent?: number;
+  parent_game?: number;
   involved_companies?: {
     developer?: boolean;
     publisher?: boolean;
@@ -80,32 +93,13 @@ type IgdbGameResponse = {
   }[];
   collections?: { id: number; name: string; slug?: string }[];
   franchises?: { id: number; name: string; slug?: string }[];
-  similar_games?: IgdbGameResponse[];
-  dlcs?: IgdbGameResponse[];
-  expansions?: IgdbGameResponse[];
-  standalone_expansions?: IgdbGameResponse[];
-  ports?: IgdbGameResponse[];
-  remakes?: IgdbGameResponse[];
-  remasters?: IgdbGameResponse[];
-  parent_game?: { id: number };
-};
-
-type IgdbEventResponse = {
-  id: number;
-  name: string;
-  slug: string;
-  description?: string;
-  start_time?: number;
-  end_time?: number;
-  live_stream_url?: string;
-  event_logo?: IgdbImage;
-};
-
-type IgdbTimeToBeatResponse = {
-  hastily?: number;
-  normally?: number;
-  completely?: number;
-  count?: number;
+  similar_games?: number[];
+  dlcs?: number[];
+  expansions?: number[];
+  standalone_expansions?: number[];
+  ports?: number[];
+  remakes?: number[];
+  remasters?: number[];
 };
 
 export type GameSearchResult = {
@@ -127,11 +121,8 @@ export type Game = {
   name: string;
   slug: string;
   summary: string;
-  rating: number | null;
-  ratingCount: number;
   releaseYear: number | null;
   releaseTimestamp: number | null;
-  hype: number;
   coverUrl: string;
   heroUrl: string | null;
   genres: string[];
@@ -247,6 +238,23 @@ function imageUrl(
   return `https://images.igdb.com/igdb/image/upload/t_${size}/${imageId}.jpg`;
 }
 
+/** IGDB answers Steam under `external_game_source = 1`. */
+function steamAppIdOf(game: {
+  external_games?: { uid?: string; external_game_source?: number }[];
+}) {
+  return (
+    (game.external_games ?? [])
+      .map((entry) =>
+        entry.external_game_source === 1 && entry.uid
+          ? Number(entry.uid)
+          : null,
+      )
+      .find(
+        (id): id is number => id !== null && Number.isSafeInteger(id) && id > 0,
+      ) ?? null
+  );
+}
+
 function normalize(game: IgdbGameResponse): Game {
   const hero = game.artworks?.[0] ?? game.screenshots?.[0];
   return {
@@ -254,16 +262,10 @@ function normalize(game: IgdbGameResponse): Game {
     name: game.name,
     slug: game.slug,
     summary: game.summary ?? "",
-    rating:
-      typeof game.total_rating === "number"
-        ? Math.round(game.total_rating)
-        : null,
-    ratingCount: game.total_rating_count ?? 0,
     releaseYear: game.first_release_date
       ? new Date(game.first_release_date * 1000).getUTCFullYear()
       : null,
     releaseTimestamp: game.first_release_date ?? null,
-    hype: game.hypes ?? 0,
     coverUrl: game.cover
       ? imageUrl(game.cover.image_id, "cover_big")
       : "https://images.igdb.com/igdb/image/upload/t_cover_big/nocover.png",
@@ -295,15 +297,7 @@ function normalize(game: IgdbGameResponse): Game {
           developer: Boolean(item.developer),
           publisher: Boolean(item.publisher),
         })) ?? [],
-    steamAppId:
-      (game.external_games ?? [])
-        .map((entry) =>
-          entry.external_game_source === 1 && entry.uid
-            ? Number(entry.uid)
-            : null,
-        )
-        .find((id): id is number => Number.isSafeInteger(id) && id! > 0) ??
-      null,
+    steamAppId: steamAppIdOf(game),
     primaryCompany:
       (game.involved_companies ?? [])
         // A developer first, then anybody: the same order the name follows.
@@ -321,195 +315,29 @@ function normalize(game: IgdbGameResponse): Game {
   };
 }
 
-async function queryIgdbRaw<T>(
-  endpoint: string,
-  body: string,
-  revalidate = CACHE_HOURS,
-  strict = false,
-): Promise<T[]> {
-  const key =
-    "query:v1:" +
-    createHash("sha256")
-      .update(endpoint + "\n" + body)
-      .digest("hex");
-  const answer = await publicCatalogue.read<T>(
-    [key],
-    async () => {
-      const load = async () => {
-        const rows = await igdbFetch<T>(endpoint, body);
-        if (endpoint === "multiquery") assertMultiquery(body, rows);
-        return rows;
-      };
-      const rows =
-        process.env.CATALOG_DATABASE_URL && !E2E_ENABLED
-          ? await (
-              await import("@/features/catalog/server/durable-query-cache")
-            ).durableIgdbQuery(key, revalidate * 1000, load)
-          : await load();
-      return new Map([[key, rows]]);
-    },
-    {
-      ttlMs: revalidate * 1000,
-      staleMs: 24 * CACHE_HOURS * 1000,
-      allowStale: !strict,
-    },
-  );
-  return answer.get(key)!;
-}
-
 /**
- * Several queries in one request, which is what IGDB's `multiquery` is for.
- *
- * The budget is four requests a second for the whole deployment, so a read
- * that pages through its answer pays for every page and waits between them:
- * Nintendo's releases-per-year chart is six pages of five hundred, and it
- * took nine seconds of a page that otherwise had everything it needed. Ten
- * sub-queries fit in one request, and one request is what the budget sees.
- */
-async function queryIgdbMultiParts<T>(
-  parts: { endpoint: string; body: string }[],
-  revalidate = CACHE_HOURS,
-  strict = false,
-): Promise<{ result: T[]; count: number | null }[]> {
-  const groups = Array.from(
-    { length: Math.ceil(parts.length / 10) },
-    (_, index) => parts.slice(index * 10, index * 10 + 10),
-  );
-  const answers = await mapCatalogQueries(groups, async (group) => {
-    const answers: { result: T[]; count: number | null }[] = [];
-    const body = group
-      .map(
-        (part, index) =>
-          `query ${part.endpoint} "q${index}" {
-${part.body.trim()}
-};`,
-      )
-      .join("\n");
-    const rows = await queryIgdbRaw<{
-      name: string;
-      result?: T[];
-      count?: number;
-    }>("multiquery", body, revalidate, strict);
-    const byName = new Map(rows.map((row) => [row.name, row]));
-    for (let index = 0; index < group.length; index += 1) {
-      const row = byName.get(`q${index}`);
-      if (
-        strict &&
-        !Array.isArray(row?.result) &&
-        typeof row?.count !== "number"
-      )
-        throw new Error("IGDB omitted a series query result");
-      // A `/count` endpoint answers with a number rather than rows.
-      answers.push({
-        result: row?.result ?? [],
-        count: typeof row?.count === "number" ? row.count : null,
-      });
-    }
-    return answers;
-  });
-  return answers.flat();
-}
-
-async function queryIgdbMulti<T>(
-  parts: { endpoint: string; body: string }[],
-  revalidate = CACHE_HOURS,
-  strict = false,
-): Promise<T[][]> {
-  return (await queryIgdbMultiParts<T>(parts, revalidate, strict)).map(
-    (answer) => answer.result,
-  );
-}
-
-/**
- * The fallback for a read that decorates a page rather than being it.
- *
- * Covers, shelves and names come from IGDB; the reviews, people and lists
- * around them come from our own database. When IGDB was unreachable (Twitch
- * refusing the credentials, or IGDB itself down), one of those decorations
- * threw, the error climbed to the route's boundary, and the home page, every
- * profile and every list turned into "something went wrong" although almost
- * everything on them was there to show. These readers answer with less now,
- * and say so in the log.
+ * The fallback for a read that decorates a page rather than being it. The
+ * catalog database can be briefly unreachable like any service; a home page
+ * or a list then shows less instead of an error, and the log says so once a
+ * minute rather than once per render.
  */
 const saidUnavailable = new Map<string, number>();
 
 function unavailable<T>(what: string, fallback: T) {
   return (error: unknown): T => {
-    // Once a minute per read. These arrive in bursts by their nature: one
-    // rate limit refuses every page being rendered at that moment, and forty
-    // identical lines hide whatever else went wrong.
     const now = Date.now();
     if (now - (saidUnavailable.get(what) ?? 0) > 60_000) {
       saidUnavailable.set(what, now);
       console.error(
-        `[igdb] ${what} unavailable: ${error instanceof Error ? error.message : String(error)}`,
+        `[catalog] ${what} unavailable: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
     return fallback;
   };
 }
 
-async function queryGamesRaw(body: string, revalidate?: number) {
-  return queryIgdbRaw<IgdbGameResponse>("games", body, revalidate);
-}
-
-/** Several game queries in one request, each answered in order. */
-async function queryGamesMulti(bodies: string[], revalidate?: number) {
-  const answers = await queryIgdbMulti<IgdbGameResponse>(
-    bodies.map((body) => ({ endpoint: "games", body })),
-    revalidate,
-  );
-  return answers.map((rows) => rows.map(normalize));
-}
-
-async function queryGames(body: string, revalidate?: number) {
-  return (await queryGamesRaw(body, revalidate)).map(normalize);
-}
-
-function escapeIgdb(value: string) {
-  return value.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
-}
-
-function searchRelevance(game: IgdbGameResponse, query: string) {
-  const input = query.toLocaleLowerCase();
-  const words = input.split(/\s+/).filter(Boolean);
-  const names = [
-    game.name,
-    ...(game.alternative_names?.map(({ name }) => name) ?? []),
-  ].map((name) => name.toLocaleLowerCase());
-
-  const nameScore = Math.max(
-    ...names.map((name) => {
-      if (name === input) return 100;
-      if (name.startsWith(input)) return 82;
-      if (name.includes(input)) return 62;
-      return (
-        (words.filter((word) => name.includes(word)).length / words.length) * 42
-      );
-    }),
-  );
-  return nameScore + Math.min((game.total_rating_count ?? 0) / 100, 20);
-}
-
 function gameTypeId(gameType?: IgdbGameResponse["game_type"]) {
   return typeof gameType === "number" ? gameType : gameType?.id;
-}
-
-/** IGDB answers Steam under `external_game_source = 1`. */
-function steamAppIdOf(game: {
-  external_games?: { uid?: string; external_game_source?: number }[];
-}) {
-  return (
-    (game.external_games ?? [])
-      .map((entry) =>
-        entry.external_game_source === 1 && entry.uid
-          ? Number(entry.uid)
-          : null,
-      )
-      .find(
-        (id): id is number => id !== null && Number.isSafeInteger(id) && id > 0,
-      ) ?? null
-  );
 }
 
 function searchKind(
@@ -522,80 +350,73 @@ function searchKind(
   return "game";
 }
 
+const asResponse = (rows: unknown[]) => rows as IgdbGameResponse[];
+
 export async function searchGames(
   rawQuery: string,
 ): Promise<GameSearchResult[]> {
   const query = rawQuery.trim().replace(/\s+/g, " ").slice(0, 80);
-  if (process.env.CATALOG_DATABASE_URL && !E2E_ENABLED) {
-    const rows = await localSearch.search(query);
-    return rows.map((raw) => {
-      const game = normalize(raw as IgdbGameResponse);
-      return {
+  if (query.length < 2) return [];
+  if (E2E_ENABLED) {
+    const { e2eGamesByIds } = await import("@/integrations/igdb/igdb-e2e");
+    const needle = query.toLocaleLowerCase();
+    return e2eGamesByIds(
+      Array.from({ length: 60 }, (_, index) => 900_001 + index),
+    )
+      .filter((game) => game.name.toLocaleLowerCase().includes(needle))
+      .slice(0, 12)
+      .map((game) => ({
         id: game.id,
         name: game.name,
         slug: game.slug,
         coverUrl: game.coverUrl,
         releaseYear: game.releaseYear,
         releaseTimestamp: game.releaseTimestamp,
-        platforms: game.platforms,
-        kind: searchKind((raw as IgdbGameResponse).game_type),
+        platforms: game.platforms.slice(0, 3),
+        kind: "game" as const,
         steamAppId: game.steamAppId,
-      };
-    });
+      }));
   }
-  const words = query
-    .split(" ")
-    .map(escapeIgdb)
-    .filter((word) => word.length >= 2)
-    .slice(0, 6);
-  if (!words.length) return [];
-
-  // The original wildcard search, restored verbatim: every word must match the
-  // name, or every word must match an alternative name. Ordered by popularity so
-  // the well-known titles surface, then re-ranked in JS. It is the ~1s query the
-  // search box always used, the earlier 10s was the auth round-trip in the
-  // route (now getClaims) and cold caches, not this query.
-  const nameFilter = words.map((word) => `name ~ *"${word}"*`).join(" & ");
-  const alternativeFilter = words
-    .map((word) => `alternative_names.name ~ *"${word}"*`)
-    .join(" & ");
-  const games = await queryGamesRaw(
-    `
-    fields name,slug,first_release_date,cover.image_id,platforms.name,
-      alternative_names.name,total_rating_count,game_type,
-      external_games.uid,external_games.external_game_source;
-    where (${nameFilter} | ${alternativeFilter}) & cover != null;
-    sort total_rating_count desc;
-    limit 20;
-  `,
-    15 * CACHE_MINUTES,
-  );
-
-  return games
-    .sort((a, b) => searchRelevance(b, query) - searchRelevance(a, query))
-    .slice(0, 12)
-    .map((game) => ({
+  if (!catalogConfigured()) return [];
+  const rows = asResponse(await localSearch.search(query));
+  return rows.map((raw) => {
+    const game = normalize(raw);
+    return {
       id: game.id,
       name: game.name,
       slug: game.slug,
-      coverUrl: game.cover
-        ? imageUrl(game.cover.image_id, "cover_big")
-        : "https://images.igdb.com/igdb/image/upload/t_cover_big/nocover.png",
-      releaseTimestamp: game.first_release_date ?? null,
-      releaseYear:
-        game.first_release_date != null
-          ? new Date(game.first_release_date * 1000).getUTCFullYear()
-          : null,
-      platforms: game.platforms?.map(({ name }) => name).slice(0, 3) ?? [],
-      kind: searchKind(game.game_type),
-      // A third of spawnd's catalogue has no IGDB id, so the badge on a
-      // search result is wrong without this: it said "no demo" about
-      // twenty-five games that have one.
-      steamAppId: steamAppIdOf(game),
-    }));
+      coverUrl: game.coverUrl,
+      releaseYear: game.releaseYear,
+      releaseTimestamp: game.releaseTimestamp,
+      platforms: game.platforms.slice(0, 3),
+      kind: searchKind(raw.game_type),
+      steamAppId: game.steamAppId,
+    };
+  });
 }
 
-const catalogOptions = cache(async (): Promise<CatalogSearchOptions> => {
+const NO_OPTIONS: CatalogSearchOptions = {
+  genres: [],
+  platforms: [],
+  themes: [],
+  modes: [],
+  engines: [],
+  types: [],
+  perspectives: [],
+  publishers: [],
+};
+
+/**
+ * The search page's filters. A failing catalog database leaves them empty
+ * rather than taking the page down with it.
+ */
+const catalogOptions = cache((): Promise<CatalogSearchOptions> =>
+  readCatalogOptions().catch(
+    unavailable("catalogue filter options", NO_OPTIONS),
+  ),
+);
+
+async function readCatalogOptions(): Promise<CatalogSearchOptions> {
   type Named = { id: number; name: string };
   type Platform = Named & {
     abbreviation?: string;
@@ -603,9 +424,7 @@ const catalogOptions = cache(async (): Promise<CatalogSearchOptions> => {
     platform_family?: { name?: string };
     platform_type?: { name?: string };
   };
-  // Every list the filters offer, in one request. Eight of them went as eight,
-  // which on an empty cache (every deploy) made the catalogue's first visitor
-  // wait out two seconds of the budget before a single option was drawn.
+  if (!catalogConfigured()) return NO_OPTIONS;
   const [
     genres,
     platforms,
@@ -614,71 +433,22 @@ const catalogOptions = cache(async (): Promise<CatalogSearchOptions> => {
     engines,
     rawTypes,
     perspectives,
-    companies,
-  ] = (
-    process.env.CATALOG_DATABASE_URL
-      ? await Promise.all(
-          [
-            "genres",
-            "platforms",
-            "themes",
-            "game_modes",
-            "game_engines",
-            "game_types",
-            "player_perspectives",
-            "companies",
-          ].map((kind) => localEntities(kind)),
-        )
-      : await queryIgdbMulti<unknown>(
-          [
-            ["genres", "fields id,name; sort name asc; limit 500;"],
-            [
-              "platforms",
-              "fields id,name,abbreviation,generation,platform_family.name,platform_type.name; sort name asc; limit 500;",
-            ],
-            ["themes", "fields id,name; sort name asc; limit 500;"],
-            ["game_modes", "fields id,name; sort name asc; limit 500;"],
-            ["game_engines", "fields id,name; sort name asc; limit 500;"],
-            ["game_types", "fields id,type; sort type asc; limit 500;"],
-            [
-              "player_perspectives",
-              "fields id,name; sort name asc; limit 500;",
-            ],
-            [
-              "companies",
-              "fields id,name; where published != null; sort name asc; limit 500;",
-            ],
-          ].map(([endpoint, body]) => ({ endpoint, body })),
-          24 * CACHE_HOURS,
-          // Without them the filters offer nothing to pick, which beats the search
-          // page not opening at all.
-        ).catch(
-          unavailable("catalogue filter options", [
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-          ]),
-        )
-  ) as [
-    Named[],
-    Platform[],
-    Named[],
-    Named[],
-    Named[],
-    { id: number; type: string }[],
-    Named[],
-    Named[],
-  ];
+    publishers,
+  ] = await Promise.all([
+    localEntities("genres"),
+    localEntities("platforms"),
+    localEntities("themes"),
+    localEntities("game_modes"),
+    localEntities("game_engines"),
+    localEntities("game_types"),
+    localEntities("player_perspectives"),
+    topPublishers(500),
+  ]);
   const named = (items: Named[]): CatalogOption[] =>
     items.map(({ id, name }) => ({ id, name }));
   return {
-    genres: named(genres),
-    platforms: platforms.map((platform) => ({
+    genres: named(genres as Named[]),
+    platforms: (platforms as Platform[]).map((platform) => ({
       id: platform.id,
       name: platform.name,
       abbreviation: platform.abbreviation ?? null,
@@ -686,14 +456,16 @@ const catalogOptions = cache(async (): Promise<CatalogSearchOptions> => {
       group:
         platform.platform_family?.name ?? platform.platform_type?.name ?? null,
     })),
-    themes: named(themes),
-    modes: named(modes),
-    engines: named(engines),
-    types: rawTypes.map(({ id, type }) => ({ id, name: type })),
-    perspectives: named(perspectives),
-    publishers: named(companies),
+    themes: named(themes as Named[]),
+    modes: named(modes as Named[]),
+    engines: named(engines as Named[]),
+    types: (rawTypes as { id: number; type?: string; name?: string }[]).map(
+      ({ id, type, name }) => ({ id, name: type ?? name ?? String(id) }),
+    ),
+    perspectives: named(perspectives as Named[]),
+    publishers,
   };
-});
+}
 
 export function getCatalogSearchOptions() {
   if (E2E_ENABLED)
@@ -714,11 +486,10 @@ export async function getCatalogPublisherOptions(ids: number[]) {
       safeIds.includes(option.id),
     );
   }
-  return queryIgdbRaw<CatalogOption>(
-    "companies",
-    `fields id,name; where id = (${safeIds.join(",")}); limit 24;`,
-    24 * CACHE_HOURS,
-  ).catch(unavailable("selected publishers", [] as CatalogOption[]));
+  if (!catalogConfigured()) return [];
+  return companiesByIds(safeIds).catch(
+    unavailable("selected publishers", [] as CatalogOption[]),
+  );
 }
 
 export async function searchCatalogPublishers(query: string) {
@@ -730,21 +501,8 @@ export async function searchCatalogPublishers(query: string) {
       option.name.toLocaleLowerCase().includes(normalized.toLocaleLowerCase()),
     );
   }
-  const results = await queryIgdbRaw<CatalogOption>(
-    "companies",
-    `fields id,name; where name ~ *"${escapeIgdb(normalized)}"*; limit 100;`,
-    6 * CACHE_HOURS,
-  );
-  const needle = normalized.toLocaleLowerCase();
-  return results
-    .toSorted((a, b) => {
-      const aName = a.name.toLocaleLowerCase();
-      const bName = b.name.toLocaleLowerCase();
-      const aRank = aName === needle ? 0 : aName.startsWith(needle) ? 1 : 2;
-      const bRank = bName === needle ? 0 : bName.startsWith(needle) ? 1 : 2;
-      return aRank - bRank || a.name.localeCompare(b.name);
-    })
-    .slice(0, 30);
+  if (!catalogConfigured()) return [];
+  return companiesNamed(normalized, 30);
 }
 
 function safeEngineNames(names: string[]) {
@@ -763,12 +521,9 @@ export async function getCatalogEngineOptions(names: string[]) {
       wanted.has(option.name.toLocaleLowerCase()),
     );
   }
-  return queryIgdbRaw<CatalogOption>(
-    "game_engines",
-    `fields id,name; where (${safeNames
-      .map((name) => `name = "${escapeIgdb(name)}"`)
-      .join(" | ")}); limit 24;`,
-    24 * CACHE_HOURS,
+  if (!catalogConfigured()) return [];
+  return (await localEntities("game_engines", { names: safeNames })).map(
+    ({ id, name }) => ({ id, name }),
   );
 }
 
@@ -785,21 +540,10 @@ export async function searchCatalogEngines(query: string) {
       option.name.toLocaleLowerCase().includes(normalized.toLocaleLowerCase()),
     );
   }
-  const results = await queryIgdbRaw<CatalogOption>(
-    "game_engines",
-    `fields id,name; where name ~ *"${escapeIgdb(normalized)}"*; limit 100;`,
-    6 * CACHE_HOURS,
-  );
-  const needle = normalized.toLocaleLowerCase();
-  return results
-    .toSorted((a, b) => {
-      const aName = a.name.toLocaleLowerCase();
-      const bName = b.name.toLocaleLowerCase();
-      const aRank = aName === needle ? 0 : aName.startsWith(needle) ? 1 : 2;
-      const bRank = bName === needle ? 0 : bName.startsWith(needle) ? 1 : 2;
-      return aRank - bRank || a.name.localeCompare(b.name);
-    })
-    .slice(0, 30);
+  if (!catalogConfigured()) return [];
+  return (await localEntities("game_engines", { query: normalized }))
+    .slice(0, 30)
+    .map(({ id, name }) => ({ id, name }));
 }
 
 export type CompanySearchResult = {
@@ -825,70 +569,31 @@ export async function searchCompanies(options: {
   total: number;
   totalPages: number;
 }> {
-  if (E2E_ENABLED) return { companies: [], total: 0, totalPages: 0 };
-  const query = options.query.trim().replace(/\s+/g, " ").slice(0, 60);
-  const roleClause =
-    options.role === "publisher"
-      ? "published != null"
-      : options.role === "developer"
-        ? "developed != null"
-        : "(published != null | developed != null)";
-  const rows = await queryIgdbRaw<IgdbCompanyResponse>(
-    "companies",
-    `
-      fields id,name,slug,logo.image_id,status.name,start_date,published,developed;
-      where ${roleClause}${query ? ` & name ~ *"${escapeIgdb(query)}"*` : ""};
-      limit 100;
-    `,
-    6 * CACHE_HOURS,
-  );
-  const needle = query.toLocaleLowerCase();
-  const normalized = rows
-    .filter(
-      (company) =>
-        options.status !== "active" ||
-        company.status?.name.toLocaleLowerCase() === "active",
-    )
-    .map((company): CompanySearchResult => ({
+  if (E2E_ENABLED || !catalogConfigured())
+    return { companies: [], total: 0, totalPages: 0 };
+  const pageSize = options.pageSize ?? 24;
+  const { rows, total } = await searchCompanyRows({
+    ...options,
+    query: options.query.trim().replace(/\s+/g, " ").slice(0, 60),
+    pageSize,
+  });
+  return {
+    companies: rows.map((company) => ({
       id: company.id,
       name: company.name,
       slug: company.slug,
-      logoUrl: company.logo
-        ? imageUrl(company.logo.image_id, "logo_med")
+      logoUrl: company.logo_image_id
+        ? imageUrl(company.logo_image_id, "logo_med")
         : null,
-      status: company.status?.name ?? null,
+      status: company.status,
       foundedYear: company.start_date
         ? new Date(company.start_date * 1000).getUTCFullYear()
         : null,
-      publishedCount: company.published?.length ?? 0,
-      developedCount: company.developed?.length ?? 0,
-    }));
-  normalized.sort((a, b) => {
-    if (options.sort === "name") return a.name.localeCompare(b.name);
-    if (options.sort === "oldest")
-      return (a.foundedYear ?? 9999) - (b.foundedYear ?? 9999);
-    if (options.sort === "newest")
-      return (b.foundedYear ?? 0) - (a.foundedYear ?? 0);
-    if (options.sort === "catalog")
-      return (
-        b.publishedCount +
-        b.developedCount -
-        (a.publishedCount + a.developedCount)
-      );
-    const rank = (name: string) => {
-      const value = name.toLocaleLowerCase();
-      return value === needle ? 0 : value.startsWith(needle) ? 1 : 2;
-    };
-    return rank(a.name) - rank(b.name) || a.name.localeCompare(b.name);
-  });
-  const pageSize = options.pageSize ?? 24;
-  const total = normalized.length;
-  const totalPages = total ? Math.ceil(total / pageSize) : 0;
-  const page = Math.min(Math.max(1, options.page), Math.max(1, totalPages));
-  return {
-    companies: normalized.slice((page - 1) * pageSize, page * pageSize),
+      publishedCount: company.published_count,
+      developedCount: company.developed_count,
+    })),
     total,
-    totalPages,
+    totalPages: total ? Math.ceil(total / pageSize) : 0,
   };
 }
 
@@ -897,258 +602,60 @@ export async function searchCatalogGames(filters: CatalogSearchFilters) {
     const { searchE2eCatalog } = await import("@/integrations/igdb/igdb-e2e");
     return searchE2eCatalog(filters);
   }
-  if (process.env.CATALOG_DATABASE_URL) {
-    const result = await localSearch.browse(filters);
-    const games = result.rows.map((document) => {
-      const raw = document as IgdbGameResponse;
-      return {
-        ...normalize(raw),
-        genres: raw.genres?.map((row) => row.name) ?? [],
-        platforms: raw.platforms?.map((row) => row.name) ?? [],
-        themes: raw.themes?.map((row) => row.name) ?? [],
-        modes: raw.game_modes?.map((row) => row.name) ?? [],
-        engines: raw.game_engines?.map((row) => row.name) ?? [],
-        typeName: typeof raw.game_type === "object" ? raw.game_type.type : null,
-      };
-    });
+  if (!catalogConfigured())
     return {
-      games,
-      hasMore: filters.page * CATALOG_PAGE_SIZE < result.total,
+      games: [],
+      hasMore: false,
       page: filters.page,
-      total: result.total,
-      totalPages: Math.min(
-        CATALOG_MAX_PAGE,
-        Math.max(1, Math.ceil(result.total / CATALOG_PAGE_SIZE)),
-      ),
+      total: 0,
+      totalPages: 1,
     };
-  }
-  const limit = CATALOG_PAGE_SIZE;
-  const offset = (Math.max(1, filters.page) - 1) * limit;
-  const clauses = ["cover != null"];
-  const ids = (values: number[]) =>
-    [...new Set(values)]
-      .filter((value) => Number.isSafeInteger(value) && value > 0)
-      .slice(0, CATALOG_FILTER_LIMIT);
-  const addIds = (field: string, values: number[]) => {
-    const safe = ids(values);
-    if (safe.length) clauses.push(`${field} = (${safe.join(",")})`);
-  };
-  addIds("genres", filters.genres);
-  addIds("platforms", filters.platforms);
-  addIds("themes", filters.themes);
-  addIds("game_modes", filters.modes);
-  const engineOptions = await getCatalogEngineOptions(filters.engines);
-  if (filters.engines.length && !engineOptions.length) clauses.push("id = -1");
-  addIds(
-    "game_engines",
-    engineOptions.map((engine) => engine.id),
-  );
-  addIds("player_perspectives", filters.perspectives);
-  addIds("involved_companies.company", filters.publishers);
-  // Only meaningful next to a company: on its own the role clause would match
-  // every game that has any publisher at all.
-  if (filters.publishers.length && filters.publisherRole !== "any")
-    clauses.push(`involved_companies.${filters.publisherRole} = true`);
-  const types = ids(filters.types);
-  clauses.push(
-    types.length ? `game_type = (${types.join(",")})` : "game_type = (0,8,9)",
-  );
-  const now = Math.floor(Date.now() / (24 * 60 * 60 * 1000)) * 24 * 60 * 60;
-  if (filters.releaseStatus === "released")
-    clauses.push(`first_release_date <= ${now}`);
-  if (filters.releaseStatus === "upcoming")
-    clauses.push(`first_release_date > ${now}`);
-  if (filters.ratedOnly) clauses.push("total_rating_count > 0");
-  if (filters.anticipatedOnly) clauses.push("hypes > 0");
-  if (filters.yearFrom) {
-    clauses.push(
-      `first_release_date >= ${Math.floor(Date.UTC(filters.yearFrom, 0, 1) / 1000)}`,
-    );
-  }
-  if (filters.yearTo) {
-    clauses.push(
-      `first_release_date < ${Math.floor(Date.UTC(filters.yearTo + 1, 0, 1) / 1000)}`,
-    );
-  }
-  if (filters.ratingMin !== null)
-    clauses.push(
-      `total_rating >= ${Math.max(0, Math.min(100, filters.ratingMin))}`,
-    );
-  if (filters.ratingCountMin !== null)
-    clauses.push(
-      `total_rating_count >= ${Math.max(0, filters.ratingCountMin)}`,
-    );
-  // Accuracy guards, mirroring how IGDB curates its own listings: a
-  // highest-rated sort without a vote floor surfaces one-vote 100s, and an
-  // anticipated sort without hype surfaces arbitrary unreleased rows.
-  if (filters.sort === "rating" && filters.ratingCountMin === null)
-    clauses.push("total_rating_count >= 10");
-  if (filters.sort === "hype" && !filters.anticipatedOnly)
-    clauses.push("hypes > 0");
-  if (filters.sort === "popular") clauses.push("total_rating_count > 0");
-  const words = filters.query
-    .trim()
-    .replace(/\s+/g, " ")
-    .slice(0, 80)
-    .split(" ")
-    .map(escapeIgdb)
-    .filter((word) => word.length >= 2)
-    .slice(0, 6);
-  if (words.length) {
-    const names = words.map((word) => `name ~ *"${word}"*`).join(" & ");
-    const alternatives = words
-      .map((word) => `alternative_names.name ~ *"${word}"*`)
-      .join(" & ");
-    clauses.push(`(${names} | ${alternatives})`);
-  }
-  const sorts: Record<CatalogSearchFilters["sort"], string> = {
-    popular: "total_rating_count desc",
-    rating: "total_rating desc",
-    newest: "first_release_date desc",
-    oldest: "first_release_date asc",
-    hype: "hypes desc",
-    name: "name asc",
-  };
-  const where = clauses.join(" & ");
-  // The page and its total in one request. Every search, sort and page turn
-  // in the catalogue asked twice, which made the most used thing on the site
-  // the biggest spender of the four requests a second the deployment has.
-  const [page, counted] = await queryIgdbMultiParts<IgdbGameResponse>(
-    [
-      {
-        endpoint: "games",
-        body: `
-      fields name,slug,summary,hypes,total_rating,total_rating_count,first_release_date,
-        cover.image_id,artworks.image_id,screenshots.image_id,genres.name,platforms.name,
-        involved_companies.developer,involved_companies.publisher,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source,
-        themes.name,game_modes.name,game_engines.name,game_type.type;
-      where ${where};
-      sort ${sorts[filters.sort]};
-      limit ${limit + 1};
-      offset ${offset};
-    `,
-      },
-      { endpoint: "games/count", body: `where ${where};` },
-    ],
-    15 * CACHE_MINUTES,
-  );
-  const rows = page.result;
-  const total = Math.max(0, counted.count ?? 0);
-  const totalPages = Math.min(
-    CATALOG_MAX_PAGE,
-    Math.max(1, Math.ceil(total / limit)),
-  );
-  const hasMore = rows.length > limit;
-  const games: CatalogGame[] = rows.slice(0, limit).map((game) => ({
-    ...normalize(game),
-    genres: game.genres?.map(({ name }) => name) ?? [],
-    platforms: game.platforms?.map(({ name }) => name) ?? [],
-    themes: game.themes?.map(({ name }) => name) ?? [],
-    modes: game.game_modes?.map(({ name }) => name) ?? [],
-    engines: game.game_engines?.map(({ name }) => name) ?? [],
-    typeName: typeof game.game_type === "object" ? game.game_type.type : null,
+  const result = await localSearch.browse(filters);
+  const games: CatalogGame[] = asResponse(result.rows).map((raw) => ({
+    ...normalize(raw),
+    genres: raw.genres?.map((row) => row.name) ?? [],
+    platforms: raw.platforms?.map((row) => row.name) ?? [],
+    themes: raw.themes?.map((row) => row.name) ?? [],
+    modes: raw.game_modes?.map((row) => row.name) ?? [],
+    engines: raw.game_engines?.map((row) => row.name) ?? [],
+    typeName: typeof raw.game_type === "object" ? raw.game_type.type : null,
   }));
-  return { games, hasMore, page: filters.page, total, totalPages };
+  return {
+    games,
+    hasMore: filters.page * CATALOG_PAGE_SIZE < result.total,
+    page: filters.page,
+    total: result.total,
+    totalPages: Math.min(
+      CATALOG_MAX_PAGE,
+      Math.max(1, Math.ceil(result.total / CATALOG_PAGE_SIZE)),
+    ),
+  };
 }
 
 export async function getPopularGames(): Promise<Game[]> {
-  if (process.env.CATALOG_DATABASE_URL && !E2E_ENABLED)
-    return (await localDiscovery("popular")).map((row) =>
-      normalize(row as IgdbGameResponse),
-    );
   if (E2E_ENABLED) {
     const { e2ePopularGames } = await import("@/integrations/igdb/igdb-e2e");
     return e2ePopularGames();
   }
-  return queryGames(
-    `
-    fields name,slug,summary,total_rating,total_rating_count,first_release_date,cover.image_id,artworks.image_id,screenshots.image_id,genres.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source;
-    where cover != null & total_rating_count > 500 & game_type = (0,8,9);
-    sort total_rating_count desc;
-    limit 16;
-  `,
-    6 * CACHE_HOURS,
-  ).catch(unavailable("popular games", [] as Game[]));
+  if (!catalogConfigured()) return [];
+  return discoveryShelf("popular")
+    .then((rows) => asResponse(rows).map(normalize))
+    .catch(unavailable("popular games", [] as Game[]));
 }
 
-const GAME_BY_ID_FIELDS = `fields name,slug,summary,total_rating,total_rating_count,first_release_date,cover.image_id,artworks.image_id,screenshots.image_id,genres.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source;`;
-const GAME_BY_SLUG_FIELDS = `fields name,slug,summary,total_rating,total_rating_count,first_release_date,
-      cover.image_id,artworks.image_id,screenshots.image_id,genres.name,platforms.name,
-      involved_companies.developer,involved_companies.publisher,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source;`;
-
-/**
- * One game, cached as itself.
- *
- * These readers used to cache the whole query, which is the exact set of ids
- * a page asked for. Every list, shelf and profile asks for a different set,
- * so the key almost never came round again: Redis held the answers and
- * nothing read them, each worker kept a private 30-minute memo, and nearly
- * every page went to IGDB. That is what spent the four requests a second and
- * answered "rate limited" to everything else.
- *
- * Keyed per game, a game read once is read from Redis by every page and
- * every worker after that, and only the games nobody has asked for yet go
- * upstream: a hundred to a query, ten queries to a request. A game IGDB does
- * not have is remembered as an empty answer, so it is not asked for again on
- * every render. Game details barely change, so a stale answer is served for
- * a week while it refreshes in the background.
- */
-const GAME_CACHE = {
-  ttlMs: 12 * CACHE_HOURS * 1000,
-  staleMs: 7 * 24 * CACHE_HOURS * 1000,
-};
-
-async function readGamesKeyed<K extends string | number>(
+/** Cards by id or slug, from the catalogue (shared cache, then PostgreSQL). */
+async function lookupGames<K extends string | number>(
   wanted: K[],
-  prefix: string,
   keyOf: (game: IgdbGameResponse) => K,
-  query: (batch: K[]) => string,
 ): Promise<Map<K, Game>> {
-  if (process.env.CATALOG_DATABASE_URL) {
-    const rows = await persistentCatalogue.lookup(
+  if (!wanted.length || !catalogConfigured()) return new Map();
+  const rows = asResponse(
+    await persistentCatalogue.lookup(
       wanted,
       typeof wanted[0] === "number" ? "id" : "slug",
-    );
-    return new Map(
-      rows.map((row) => [
-        keyOf(row as IgdbGameResponse),
-        normalize(row as IgdbGameResponse),
-      ]),
-    );
-  }
-  const numeric = typeof wanted[0] === "number";
-  const cached = await publicCatalogue.read<Game>(
-    wanted.map((one) => prefix + one),
-    async (keys) => {
-      const missing = keys.map(
-        (key) =>
-          (numeric
-            ? Number(key.slice(prefix.length))
-            : key.slice(prefix.length)) as K,
-      );
-      const batches = Array.from(
-        { length: Math.ceil(missing.length / 100) },
-        (_, index) => missing.slice(index * 100, index * 100 + 100),
-      );
-      const rows = await fetchMultiquery<IgdbGameResponse>(
-        batches.map((batch) => ({ endpoint: "games", body: query(batch) })),
-      );
-      const byKey = new Map(rows.flat().map((row) => [keyOf(row), row]));
-      return new Map(
-        keys.map((key, index) => {
-          const row = byKey.get(missing[index]);
-          return [key, row ? [normalize(row)] : []];
-        }),
-      );
-    },
-    GAME_CACHE,
+    ),
   );
-  const found = new Map<K, Game>();
-  for (const one of wanted) {
-    const game = cached.get(prefix + one)?.[0];
-    if (game) found.set(one, game);
-  }
-  return found;
+  return new Map(rows.map((row) => [keyOf(row), normalize(row)]));
 }
 
 export async function getGamesByIds(ids: number[]): Promise<Game[]> {
@@ -1161,17 +668,7 @@ export async function getGamesByIds(ids: number[]): Promise<Game[]> {
     .sort((a, b) => a - b);
   if (!safeIds.length) return [];
   try {
-    const found = await readGamesKeyed(
-      safeIds,
-      "game:v1:",
-      (row) => row.id,
-      (batch) => `
-          ${GAME_BY_ID_FIELDS}
-          where id = (${batch.join(",")});
-          limit ${batch.length};
-        `,
-    );
-    return [...found.values()];
+    return [...(await lookupGames(safeIds, (row) => row.id)).values()];
   } catch (error) {
     return unavailable("games by id", [] as Game[])(error);
   }
@@ -1183,25 +680,12 @@ export async function getGamesBySlugs(slugs: string[]): Promise<Game[]> {
     .filter((slug) => /^[a-z0-9-]{1,80}$/.test(slug))
     .sort();
   if (!safeSlugs.length) return [];
-  // The one catalogue reader that still went upstream under the harness. Every
-  // other one answers from the fixtures, so a slug the fixtures know came back
-  // as nothing here and looked like a missing game rather than a missing stub.
   if (E2E_ENABLED) {
     const { e2eGamesBySlugs } = await import("@/integrations/igdb/igdb-e2e");
     return e2eGamesBySlugs(safeSlugs);
   }
   try {
-    const found = await readGamesKeyed(
-      safeSlugs,
-      "game-slug:v1:",
-      (row) => row.slug,
-      (batch) => `
-    ${GAME_BY_SLUG_FIELDS}
-    where slug = (${batch.map((slug) => `"${slug}"`).join(",")});
-    limit ${batch.length};
-  `,
-    );
-    return [...found.values()];
+    return [...(await lookupGames(safeSlugs, (row) => row.slug)).values()];
   } catch (error) {
     return unavailable("games by slug", [] as Game[])(error);
   }
@@ -1279,7 +763,12 @@ export type GameDetail = Game & {
    * one is not a series.
    */
   series: Series | null;
+  /**
+   * Completion times from IGDB, shown under that name. Never mixed with
+   * anything uloggd derives from its own sessions.
+   */
   timeToBeat: {
+    source: "igdb";
     hastily: number | null;
     normally: number | null;
     completely: number | null;
@@ -1290,27 +779,47 @@ export type GameDetail = Game & {
 export const getGameBySlug = cache(async function getGameBySlug(
   slug: string,
 ): Promise<GameDetail | null> {
-  if (!/^[a-z0-9-]{1,255}$/.test(slug)) return null;
+  if (!/^[a-z0-9-~]{1,255}$/.test(slug)) return null;
   if (E2E_ENABLED) {
     const { e2eGameBySlug } = await import("@/integrations/igdb/igdb-e2e");
     return e2eGameBySlug(slug);
   }
-  const games = process.env.CATALOG_DATABASE_URL
-    ? ((await persistentCatalogue.lookup(
-        [slug],
-        "slug",
-        true,
-      )) as IgdbGameResponse[])
-    : await queryGamesRaw(
-        `
-    ${IGDB_CATALOG_FIELDS}
-    where slug = "${slug}";
-    limit 1;
-  `,
-        12 * CACHE_HOURS,
-      );
-  const raw = games[0];
+  if (!catalogConfigured()) return null;
+  const raw = asResponse(
+    await persistentCatalogue.lookup([slug], "slug", true),
+  )[0];
   if (!raw) return null;
+
+  const rootId = raw.version_parent ?? raw.id;
+  const relatedIds = [
+    ...(raw.dlcs ?? []),
+    ...(raw.expansions ?? []),
+    ...(raw.standalone_expansions ?? []),
+    ...(raw.ports ?? []),
+    ...(raw.remakes ?? []),
+    ...(raw.remasters ?? []),
+    ...(raw.similar_games ?? []),
+    ...(raw.version_parent ? [raw.version_parent] : []),
+  ];
+  // Everything the page adds to the document, from the same database, at
+  // once: other editions, the related games' cards, events and completion
+  // times. A failure in one leaves its section out, never the page.
+  const [siblings, related, events, time] = await Promise.all([
+    editionsOf(rootId)
+      .then(asResponse)
+      .catch(() => [] as IgdbGameResponse[]),
+    persistentCatalogue
+      .lookup([...new Set(relatedIds)], "id")
+      .then(asResponse)
+      .catch(() => [] as IgdbGameResponse[]),
+    eventsOf([raw.id], 12).catch(() => []),
+    durationOf(raw.id).catch(() => null),
+  ]);
+  const byId = new Map(related.map((row) => [row.id, row]));
+  const pickRelated = (ids: number[] | undefined) =>
+    (ids ?? [])
+      .map((id) => byId.get(id))
+      .filter((row): row is IgdbGameResponse => Boolean(row));
 
   const coverOptions = new Map<
     string,
@@ -1329,61 +838,15 @@ export const getGameBySlug = cache(async function getGameBySlug(
   };
   addCover(raw.cover, "default");
   raw.game_localizations?.forEach((item) => addCover(item.cover, "localized"));
-  addCover(raw.version_parent?.cover, "edition");
-  raw.version_parent?.game_localizations?.forEach((item) =>
+  const parent = raw.version_parent ? byId.get(raw.version_parent) : undefined;
+  addCover(parent?.cover, "edition");
+  parent?.game_localizations?.forEach((item) =>
     addCover(item.cover, "edition"),
   );
-
-  const rootId = raw.version_parent?.id ?? raw.id;
-  // The three things left to know about this game travel together: other
-  // editions of it, the events it appeared at, and how long it takes to
-  // finish. Three requests cost three of the four the deployment has each
-  // second, and the page waited out the gaps between them. They share the
-  // shortest of the three lifetimes, which is the events one.
-  const [siblings, events, timeToBeatRows] = (await queryIgdbMulti<
-    IgdbGameResponse | IgdbEventResponse | IgdbTimeToBeatResponse
-  >(
-    [
-      {
-        endpoint: "games",
-        body: `
-        fields name,slug,first_release_date,total_rating,total_rating_count,cover.image_id,genres.name,
-          involved_companies.developer,involved_companies.publisher,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source,
-          game_localizations.cover.image_id;
-        where version_parent = ${rootId};
-        limit 500;
-      `,
-      },
-      {
-        endpoint: "events",
-        body: `
-        fields name,slug,description,start_time,end_time,live_stream_url,event_logo.image_id;
-        where games = [${raw.id}];
-        sort start_time desc;
-        limit 12;
-      `,
-      },
-      {
-        endpoint: "game_time_to_beats",
-        body: `
-        fields hastily,normally,completely,count;
-        where game_id = ${raw.id};
-        limit 1;
-      `,
-      },
-    ],
-    6 * CACHE_HOURS,
-  ).catch(() => [[], [], []])) as [
-    IgdbGameResponse[],
-    IgdbEventResponse[],
-    IgdbTimeToBeatResponse[],
-  ];
   siblings.forEach((game) => {
     addCover(game.cover, "edition");
     game.game_localizations?.forEach((item) => addCover(item.cover, "edition"));
   });
-
-  const time = timeToBeatRows[0];
 
   const gallery = [
     ...(raw.screenshots ?? []).map((image) => ({
@@ -1397,24 +860,28 @@ export const getGameBySlug = cache(async function getGameBySlug(
       kind: "artwork" as const,
     })),
   ];
-  const usable = (games: IgdbGameResponse[] | undefined) =>
-    (games ?? [])
+  const usable = (games: IgdbGameResponse[]) =>
+    games
       .filter((game) => game.id !== raw.id && game.cover?.image_id)
       .map(normalize);
-  const expansions = usable([
-    ...(raw.dlcs ?? []),
-    ...(raw.expansions ?? []),
-    ...(raw.standalone_expansions ?? []),
-  ]).slice(0, 12);
-  const editions = usable([...siblings, ...(raw.ports ?? [])]).slice(0, 12);
-  const remakes = usable([
-    ...(raw.remakes ?? []),
-    ...(raw.remasters ?? []),
-  ]).slice(0, 12);
-  const similar = usable(raw.similar_games).slice(0, 12);
+  const expansions = usable(
+    pickRelated([
+      ...(raw.dlcs ?? []),
+      ...(raw.expansions ?? []),
+      ...(raw.standalone_expansions ?? []),
+    ]),
+  ).slice(0, 12);
+  const editions = usable([...siblings, ...pickRelated(raw.ports)]).slice(
+    0,
+    12,
+  );
+  const remakes = usable(
+    pickRelated([...(raw.remakes ?? []), ...(raw.remasters ?? [])]),
+  ).slice(0, 12);
+  const similar = usable(pickRelated(raw.similar_games)).slice(0, 12);
   const series = pickSeries(raw.collections, raw.franchises);
 
-  const related: GameDetail["related"] = [
+  const relatedGroups: GameDetail["related"] = [
     { kind: "expansions", games: expansions },
     { kind: "editions", games: editions },
     { kind: "remakes", games: remakes },
@@ -1500,9 +967,10 @@ export const getGameBySlug = cache(async function getGameBySlug(
     languages: [...languages.values()].sort((a, b) =>
       a.name.localeCompare(b.name),
     ),
-    related: related.filter((group) => group.games.length > 0),
+    related: relatedGroups.filter((group) => group.games.length > 0),
     timeToBeat: time
       ? {
+          source: "igdb",
           hastily: time.hastily ?? null,
           normally: time.normally ?? null,
           completely: time.completely ?? null,
@@ -1517,115 +985,38 @@ export async function getDiscoveryGames(): Promise<DiscoveryGames> {
     const { e2eDiscoveryGames } = await import("@/integrations/igdb/igdb-e2e");
     return e2eDiscoveryGames();
   }
-  // A day boundary keeps the IGDB request body stable so the data cache can hit.
-  if (process.env.CATALOG_DATABASE_URL && !E2E_ENABLED) {
-    const [hot, upcoming, gems] = await Promise.all([
-      localDiscovery("hot"),
-      localDiscovery("upcoming"),
-      localDiscovery("gems"),
-    ]);
-    return {
-      anticipated: hot.map((row) => normalize(row as IgdbGameResponse)),
-      upcoming: upcoming.map((row) => normalize(row as IgdbGameResponse)),
-      hiddenGems: gems.map((row) => normalize(row as IgdbGameResponse)),
-    };
-  }
-  const now = Math.floor(Date.now() / (24 * 60 * 60 * 1000)) * 24 * 60 * 60;
-  const inFourMonths = now + 60 * 60 * 24 * 120;
-  const twoYearsAgo = now - 60 * 60 * 24 * 365 * 2;
-  const fields =
-    "name,slug,summary,hypes,total_rating,total_rating_count,first_release_date,cover.image_id,artworks.image_id,screenshots.image_id,genres.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source";
-
-  // One request for the three shelves. Three cost three slots of the budget
-  // and the waits between them, on the page every visitor sees first.
-  const [anticipated, upcoming, hiddenGems] = await queryGamesMulti(
-    [
-      `
-      fields ${fields};
-      where cover != null & first_release_date > ${now} & hypes > 5 & game_type = (0,8,9);
-      sort hypes desc;
-      limit 12;
-    `,
-      `
-      fields ${fields};
-      where cover != null & first_release_date > ${now} & first_release_date < ${inFourMonths} & game_type = (0,8,9);
-      sort first_release_date asc;
-      limit 12;
-    `,
-      `
-      fields ${fields};
-      where cover != null & first_release_date < ${twoYearsAgo} & total_rating >= 80 & total_rating_count >= 50 & total_rating_count < 350 & game_type = 0 & franchises = null & collections = null;
-      sort total_rating desc;
-      limit 12;
-    `,
-    ],
-    6 * CACHE_HOURS,
-  ).catch(unavailable("discovery shelves", [[], [], []] as Game[][]));
-
+  if (!catalogConfigured())
+    return { anticipated: [], upcoming: [], hiddenGems: [] };
+  const shelf = (kind: Parameters<typeof discoveryShelf>[0]) =>
+    discoveryShelf(kind)
+      .then((rows) => asResponse(rows).map(normalize))
+      .catch(unavailable(`discovery ${kind}`, [] as Game[]));
+  const [anticipated, upcoming, hiddenGems] = await Promise.all([
+    shelf("anticipated"),
+    shelf("upcoming"),
+    shelf("gems"),
+  ]);
   return { anticipated, upcoming, hiddenGems };
 }
 
 /**
- * Genre-driven recommendations from what a viewer has been looking at. Reads the
- * genre ids of their recent games, takes the most frequent ones, and returns the
- * best-rated games in those genres, minus anything already seen or owned.
+ * Recommendations from what a viewer has been looking at: the most common
+ * genres of their recent games, then what uloggd people engage with in those
+ * genres, minus anything already seen or owned.
  */
 export async function getForYouGames(
   recentGameIds: number[],
   excludeIds: number[] = [],
 ): Promise<Game[]> {
-  if (E2E_ENABLED) return [];
+  if (E2E_ENABLED || !catalogConfigured()) return [];
   const seed = [...new Set(recentGameIds)]
     .filter((id) => Number.isInteger(id) && id > 0)
     .slice(0, 30);
   if (seed.length < 2) return [];
-
-  // `fields genres` (no .name) returns the genre ids, so they can be counted
-  // straight away.
-  const seeds = await queryGamesRaw(
-    `fields genres; where id = (${seed.join(",")}) & genres != null; limit ${seed.length};`,
-    30 * CACHE_MINUTES,
-  );
-  const counts = new Map<number, number>();
-  for (const row of seeds) {
-    for (const genreId of (row.genres as unknown as number[] | undefined) ?? [])
-      counts.set(genreId, (counts.get(genreId) ?? 0) + 1);
-  }
-  const topGenres = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([id]) => id);
-  if (!topGenres.length) return [];
-
-  const genreClause = topGenres.map((id) => `genres = (${id})`).join(" | ");
-  const games = await queryGames(
-    `
-    fields name,slug,summary,total_rating,total_rating_count,first_release_date,cover.image_id,artworks.image_id,screenshots.image_id,genres.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source;
-    where cover != null & (${genreClause}) & total_rating_count >= 30 & game_type = 0;
-    sort total_rating_count desc;
-    limit 40;
-  `,
-    30 * CACHE_MINUTES,
-  );
-  const exclude = new Set([...excludeIds, ...seed]);
-  return games.filter((game) => !exclude.has(game.id)).slice(0, 18);
+  return forYou(seed, excludeIds)
+    .then((rows) => asResponse(rows).map(normalize))
+    .catch(unavailable("recommendations", [] as Game[]));
 }
-
-type IgdbCompanyResponse = {
-  id: number;
-  name: string;
-  slug: string;
-  description?: string;
-  country?: number;
-  start_date?: number;
-  logo?: IgdbImage;
-  websites?: { url: string }[];
-  parent?: { id: number; name: string; slug: string };
-  published?: number[];
-  developed?: number[];
-  status?: { id: number; name: string };
-  url?: string;
-};
 
 export type CompanyProfile = {
   id: number;
@@ -1735,12 +1126,9 @@ export type SeriesGame = Game & {
 export async function getSeriesGames(
   series: { id: number; kind: "collection" | "franchise" },
   /**
-   * Whether the editions are worth a second request.
-   *
-   * They exist to answer "did this person play a version of this game", so
-   * for a reader with no library there is nothing for them to satisfy. Most
-   * of the traffic on a game page is crawlers, and this halves what they cost
-   * the catalogue's rate limit.
+   * Whether the editions are worth reading. They exist to answer "did this
+   * person play a version of this game", so a reader with no library does not
+   * need them.
    */
   withVersions = true,
 ): Promise<SeriesGame[]> {
@@ -1749,23 +1137,12 @@ export async function getSeriesGames(
 }
 
 /**
- * Which series each of a pile of games belongs to.
- *
- * For anything asking about a whole library rather than about one game. A
- * question per game is a request per game, so this is the same shape as
- * `getGamesByIds`: a hundred ids to a query, ten queries to a request, and a
- * memo so the second page of somebody's shelf costs nothing.
- *
- * The choice of which series a game is in is `pickSeries`, the same judgement
- * the game page makes, so a game cannot be in one series here and another
- * there.
+ * Which series each of a pile of games belongs to, by `pickSeries`, the same
+ * judgement the game page makes, read off the stored documents.
  */
 export async function getGamesSeries(
   ids: number[],
-  {
-    strict = false,
-    allowStale = true,
-  }: { strict?: boolean; allowStale?: boolean } = {},
+  { strict = false }: { strict?: boolean; allowStale?: boolean } = {},
 ): Promise<Map<number, Series>> {
   if (E2E_ENABLED) {
     const { e2eSeriesOf } = await import("@/integrations/igdb/igdb-e2e");
@@ -1775,48 +1152,12 @@ export async function getGamesSeries(
     .filter((id) => Number.isSafeInteger(id) && id > 0)
     .sort((a, b) => a - b);
   const found = new Map<number, Series>();
-  if (!safeIds.length) return found;
-  const prefix = "series-of:v1:";
+  if (!safeIds.length || !catalogConfigured()) return found;
   try {
-    const values = await publicCatalogue.read<Series>(
-      safeIds.map((id) => prefix + id),
-      async (keys) => {
-        const missing = keys.map((key) => Number(key.slice(prefix.length)));
-        const batches = seriesIdBatches(missing);
-        const answers = await queryIgdbMulti<IgdbGameResponse>(
-          batches.map((batch) => ({
-            endpoint: "games",
-            body: `fields collections.id,collections.name,collections.slug,
-          franchises.id,franchises.name,franchises.slug;
-          where id = (${batch.join(",")}); limit ${batch.length};`,
-          })),
-          12 * CACHE_HOURS,
-          true,
-        );
-        const byId = new Map(
-          answers
-            .flat()
-            .map((row) => [
-              row.id,
-              pickSeries(row.collections, row.franchises),
-            ]),
-        );
-        return new Map(
-          keys.map((key) => {
-            const series = byId.get(Number(key.slice(prefix.length)));
-            return [key, series ? [series] : []];
-          }),
-        );
-      },
-      {
-        ttlMs: 12 * CACHE_HOURS * 1000,
-        staleMs: 24 * CACHE_HOURS * 1000,
-        allowStale,
-      },
-    );
-    for (const id of safeIds) {
-      const series = values.get(prefix + id)?.[0];
-      if (series) found.set(id, series);
+    const rows = asResponse(await persistentCatalogue.lookup(safeIds, "id"));
+    for (const row of rows) {
+      const series = pickSeries(row.collections, row.franchises);
+      if (series) found.set(row.id, series);
     }
   } catch (error) {
     if (strict) throw error;
@@ -1831,7 +1172,6 @@ export async function getSeriesGamesMany(
   {
     strict = false,
     withVersions = true,
-    allowStale = true,
   }: { strict?: boolean; withVersions?: boolean; allowStale?: boolean } = {},
 ): Promise<Map<string, SeriesGame[]>> {
   const wanted = [
@@ -1848,29 +1188,28 @@ export async function getSeriesGamesMany(
       answer.set(seriesKey(one), e2eSeriesGames(one.id));
     return answer;
   }
-  if (!wanted.length) return answer;
+  if (!wanted.length || !catalogConfigured()) return answer;
   const suffix = withVersions ? ":versions" : ":main";
   try {
-    const prefix = "series-games:v1:";
+    const prefix = "series-games:v2:";
     const cached = await publicCatalogue.read<SeriesGame>(
       wanted.map((one) => prefix + seriesKey(one) + suffix),
       async (keys) => {
         const selected = wanted.filter((one) =>
           keys.includes(prefix + seriesKey(one) + suffix),
         );
-        const fetched = await fetchSeriesCatalogue(selected, withVersions);
+        const fetched = await readSeriesCatalogue(selected, withVersions);
         return new Map(
-          [...fetched].map(([key, value]) => [prefix + key, value]),
+          [...fetched].map(([key, value]) => [prefix + key + suffix, value]),
         );
       },
-      {
-        ttlMs: 12 * CACHE_HOURS * 1000,
-        staleMs: 24 * CACHE_HOURS * 1000,
-        allowStale,
-      },
+      { ttlMs: 60 * 60_000, staleMs: 6 * 60 * 60_000 },
     );
     for (const one of wanted)
-      answer.set(seriesKey(one), cached.get(prefix + seriesKey(one) + suffix)!);
+      answer.set(
+        seriesKey(one),
+        cached.get(prefix + seriesKey(one) + suffix) ?? [],
+      );
     return answer;
   } catch (error) {
     if (strict) throw error;
@@ -1879,63 +1218,56 @@ export async function getSeriesGamesMany(
   }
 }
 
-async function fetchSeriesCatalogue(
+/**
+ * The games of each series and, when asked, their editions, from the local
+ * catalogue. Main games only (`game_type = 0`), oldest first, every page; the
+ * variants a game counts as (remakes, remasters, ports, editions) come with
+ * their names so the progress view can say which version somebody played.
+ */
+async function readSeriesCatalogue(
   wanted: { id: number; kind: "collection" | "franchise" }[],
   withVersions: boolean,
 ): Promise<Map<string, SeriesGame[]>> {
-  const answer = new Map<string, SeriesGame[]>();
-  const query = (parts: { endpoint: string; body: string }[]) =>
-    queryIgdbMulti<IgdbGameResponse>(parts, 12 * CACHE_HOURS, true);
-  const memberships = await readSeriesPages<IgdbGameResponse>(
-    wanted.map(
-      (one) => `
-      fields name,slug,first_release_date,cover.image_id,
-        remakes.id,remakes.name,remasters.id,remasters.name,ports.id,ports.name,
-        version_parent.id,parent_game.id;
-      where ${one.kind === "collection" ? "collections" : "franchises"} = (${one.id}) & game_type = 0;
-    `,
-    ),
-    query,
-  );
-  // Every parent id participates. Chunking bounds request bodies; pagination
-  // also covers more than 500 editions of any batch of parents.
-  const parents = seriesIdBatches(memberships.flat().map((row) => row.id));
+  const members = asResponse(await seriesMembers(wanted));
   const editions = withVersions
-    ? (
-        await readSeriesPages<IgdbGameResponse>(
-          parents.map(
-            (ids) => `
-      fields name,version_parent;
-      where version_parent = (${ids.join(",")});
-    `,
-          ),
-          query,
-        )
-      ).flat()
+    ? asResponse(await editionsOfMany(members.map((row) => row.id)))
     : [];
-  wanted.forEach((one, index) => {
-    const rows = memberships[index].sort(
-      (a, b) =>
-        (a.first_release_date ?? Infinity) -
-          (b.first_release_date ?? Infinity) || a.id - b.id,
-    );
-    const names = new Map(
-      [
-        ...rows,
-        ...editions,
-        ...rows.flatMap((row) => [
-          ...(row.remakes ?? []),
-          ...(row.remasters ?? []),
-          ...(row.ports ?? []),
-        ]),
-      ]
-        .filter((row) => row.name)
-        .map((row) => [row.id, row.name]),
-    );
+  const variantIds = members.flatMap((row) => [
+    ...(row.remakes ?? []),
+    ...(row.remasters ?? []),
+    ...(row.ports ?? []),
+  ]);
+  const names = await namesOf([...new Set(variantIds)]);
+  for (const row of [...members, ...editions]) names.set(row.id, row.name);
+  const answer = new Map<string, SeriesGame[]>();
+  for (const one of wanted) {
+    const rows = members
+      .filter((row) =>
+        one.kind === "collection"
+          ? (row.collections ?? []).some((item) => item.id === one.id)
+          : (row.franchises ?? []).some((item) => item.id === one.id),
+      )
+      .sort(
+        (a, b) =>
+          (a.first_release_date ?? Infinity) -
+            (b.first_release_date ?? Infinity) || a.id - b.id,
+      );
+    const shaped = rows.map((row) => ({
+      ...row,
+      remakes: row.remakes?.map((id) => ({ id })),
+      remasters: row.remasters?.map((id) => ({ id })),
+      ports: row.ports?.map((id) => ({ id })),
+      version_parent: row.version_parent ? { id: row.version_parent } : null,
+      parent_game: row.parent_game ? { id: row.parent_game } : null,
+    }));
+    const editionRows = editions.map((row) => ({
+      id: row.id,
+      version_parent: row.version_parent ? { id: row.version_parent } : null,
+    }));
     answer.set(
       seriesKey(one),
-      seriesRowsFromIgdb(rows, editions).map((row) => ({
-        ...normalize(row),
+      seriesRowsFromIgdb(shaped, editionRows).map((row) => ({
+        ...normalize(row as unknown as IgdbGameResponse),
         remakes: row.remakes,
         remasters: row.remasters,
         ports: row.ports,
@@ -1952,98 +1284,53 @@ async function fetchSeriesCatalogue(
         ),
       })),
     );
-  });
-  return new Map(
-    [...answer].map(([key, value]) => [
-      key + (withVersions ? ":versions" : ":main"),
-      value,
-    ]),
-  );
+  }
+  return answer;
 }
 
-const COMPANY_GAME_FIELDS =
-  "fields name,slug,summary,total_rating,total_rating_count,first_release_date,cover.image_id,artworks.image_id,screenshots.image_id,genres.name,involved_companies.publisher,involved_companies.developer,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source;";
-
-// A company's `published`/`developed` arrays hold every game id, which is the
-// cheapest exact total available, counting through the games endpoint would
-// need a second round trip per role.
 export const getCompanyBySlug = cache(async function getCompanyBySlug(
   slug: string,
 ): Promise<CompanyProfile | null> {
-  if (!/^[a-z0-9-]{1,255}$/.test(slug)) return null;
+  if (!/^[a-z0-9-~]{1,255}$/.test(slug)) return null;
   if (E2E_ENABLED) {
     const { e2eCompanyBySlug } = await import("@/integrations/igdb/igdb-e2e");
     return e2eCompanyBySlug(slug);
   }
-  const companies = await queryIgdbRaw<IgdbCompanyResponse>(
-    "companies",
-    `
-    fields id,name,slug,description,country,start_date,logo.image_id,websites.url,
-      parent.id,parent.name,parent.slug,published,developed,status.name,url;
-    where slug = "${escapeIgdb(slug)}";
-    limit 1;
-  `,
-    12 * CACHE_HOURS,
-  );
-  const company = companies[0];
+  if (!catalogConfigured()) return null;
+  const company = await companyBySlug(slug);
   if (!company) return null;
-
-  const roleQuery = (role: "publisher" | "developer") => `
-    ${COMPANY_GAME_FIELDS}
-    where involved_companies.company = ${company.id}
-      & involved_companies.${role} = true
-      & cover != null
-      & game_type = (0,8,9);
-    sort total_rating_count desc;
-    limit 10;
-  `;
-  // Both shelves in one request: two cost two slots of the budget and the
-  // wait between them, before the page has a title.
-  const wanted = [
-    company.published?.length ? roleQuery("publisher") : null,
-    company.developed?.length ? roleQuery("developer") : null,
-  ];
-  const shelves = await queryGamesMulti(
-    wanted.filter((query): query is string => query !== null),
-    12 * CACHE_HOURS,
-  );
-  const published = wanted[0] ? (shelves.shift() ?? []) : [];
-  const developed = wanted[1] ? (shelves.shift() ?? []) : [];
-
+  const [published, developed] = await Promise.all([
+    companyShelf(company.published, 10),
+    companyShelf(company.developed, 10),
+  ]);
   return {
-    id: company.id,
+    id: Number(company.id),
     name: company.name,
     slug: company.slug,
     description: company.description?.trim() ?? "",
     countryCode: company.country ?? null,
-    foundedTimestamp: company.start_date ?? null,
-    // t_original keeps the upload as it was, transparency included; the logo_med
-    // preset downscales to a width that looked washed out at hero size.
-    logoUrl: company.logo ? imageUrl(company.logo.image_id, "original") : null,
-    websites: [
-      ...new Set(
-        (company.websites ?? [])
-          .map((site) => site.url)
-          .filter((url) => /^https?:\/\//.test(url)),
-      ),
-    ].slice(0, 6),
-    parent: company.parent
-      ? { name: company.parent.name, slug: company.parent.slug }
+    foundedTimestamp:
+      company.start_date === null ? null : Number(company.start_date),
+    // t_original keeps the upload as it was, transparency included.
+    logoUrl: company.logo_image_id
+      ? imageUrl(company.logo_image_id, "original")
       : null,
-    status: company.status?.name ?? null,
-    igdbUrl: company.url ?? null,
-    publishedCount: company.published?.length ?? 0,
-    developedCount: company.developed?.length ?? 0,
-    published,
-    developed,
+    websites: [
+      ...new Set(company.websites.filter((url) => /^https?:\/\//.test(url))),
+    ].slice(0, 6),
+    parent: company.parent,
+    status: company.status,
+    igdbUrl: company.igdb_url,
+    publishedCount: company.published.length,
+    developedCount: company.developed.length,
+    published: asResponse(published).map(normalize),
+    developed: asResponse(developed).map(normalize),
   };
 });
 
 /**
- * Sweeps every dated release for one company, one field per row. A big
- * company needs several pages. IGDB caps a request at 500, so this is kept
- * out of getCompanyBySlug and streamed into the page behind Suspense instead of
- * holding the shell hostage.
+ * Releases per year, genres and platforms over every dated release the
+ * company has in the catalogue, counted in one query.
  */
 export const getCompanyCatalogue = cache(async function getCompanyCatalogue(
   companyId: number,
@@ -2054,154 +1341,40 @@ export const getCompanyCatalogue = cache(async function getCompanyCatalogue(
     platforms: [],
     counted: 0,
   };
-  if (E2E_ENABLED) return empty;
+  if (E2E_ENABLED || !catalogConfigured()) return empty;
   if (!Number.isSafeInteger(companyId) || companyId <= 0) return empty;
-  const perYear = new Map<number, number>();
-  // Keyed by IGDB's id rather than by the name, so the count and the filter
-  // that reproduces it are the same thing.
-  const perGenre = new Map<number, CompanySlice>();
-  const perPlatform = new Map<number, CompanySlice>();
-  const PAGE = 500;
-  const PAGES = 6;
-  // The genres and platforms ride along with the dates: the sweep already
-  // pages through every release, and asking for three fields instead of one
-  // costs bytes rather than requests, which are the thing in short supply.
-  const dates = (page: number) => `
-      fields first_release_date,genres.id,genres.name,platforms.id,platforms.name;
-      where involved_companies.company = ${companyId} & first_release_date != null;
-      sort first_release_date asc;
-      limit ${PAGE};
-      offset ${page * PAGE};
-    `;
-  type Dated = {
-    first_release_date: number;
-    genres?: { id: number; name: string }[];
-    platforms?: { id: number; name: string }[];
-  };
-  // The first page on its own: most companies have one, and asking for six
-  // would fetch three thousand rows to count a dozen.
-  const first = await queryIgdbRaw<Dated>(
-    "games",
-    dates(0),
-    24 * CACHE_HOURS,
-  ).catch(() => [] as Dated[]);
-  const rest =
-    first.length < PAGE
-      ? []
-      : (
-          await queryIgdbMulti<Dated>(
-            Array.from({ length: PAGES - 1 }, (_, index) => ({
-              endpoint: "games",
-              body: dates(index + 1),
-            })),
-            24 * CACHE_HOURS,
-          ).catch(() => [] as Dated[][])
-        ).flat();
-  const rows = [...first, ...rest];
-  const count = (
-    into: Map<number, CompanySlice>,
-    items: { id: number; name: string }[] | undefined,
-  ) => {
-    for (const item of items ?? []) {
-      if (!item?.id || !item.name) continue;
-      const held = into.get(item.id);
-      if (held) held.count += 1;
-      else into.set(item.id, { id: item.id, name: item.name, count: 1 });
-    }
-  };
-  for (const row of rows) {
-    const year = new Date(row.first_release_date * 1000).getUTCFullYear();
-    perYear.set(year, (perYear.get(year) ?? 0) + 1);
-    // Counted once per release, not once per edition: a game on five
-    // platforms is five platform rows and one genre row for each genre it
-    // carries, which is what "how many releases were shooters" means.
-    count(perGenre, row.genres);
-    count(perPlatform, row.platforms);
-  }
-  const ranked = (slices: Map<number, CompanySlice>) =>
-    [...slices.values()].sort(
-      (a, b) => b.count - a.count || a.name.localeCompare(b.name),
-    );
-  return {
-    timeline: [...perYear.entries()]
-      .map(([year, count]) => ({ year, count }))
-      .sort((a, b) => a.year - b.year),
-    genres: ranked(perGenre),
-    platforms: ranked(perPlatform),
-    counted: rows.length,
-  };
+  return companyCatalogue(companyId).catch(
+    unavailable("company catalogue", empty),
+  );
 });
 
-/**
- * Everything the sections under a company's header need, in one request.
- *
- * Three sections, each streamed on its own, asked for their own thing: with
- * four requests a second for the whole deployment they queued behind each
- * other and behind the chart. They are read together now and arrive together.
- */
-const companySections = cache(async function companySections(
-  companyId: number,
-) {
-  const today = Math.floor(Date.now() / 86_400_000) * 86_400;
-  const [upcoming, trailers, popular] = await queryIgdbMulti<IgdbGameResponse>(
-    [
-      {
-        endpoint: "games",
-        body: `
-    ${COMPANY_GAME_FIELDS}
-    where involved_companies.company = ${companyId}
-      & first_release_date > ${today}
-      & cover != null
-      & game_type = (0,8,9);
-    sort first_release_date asc;
-    limit 8;
-  `,
-      },
-      {
-        endpoint: "games",
-        body: `
-    fields name,slug,first_release_date,videos.video_id,videos.name;
-    where involved_companies.company = ${companyId}
-      & first_release_date <= ${today}
-      & videos != null
-      & cover != null
-      & game_type = (0,8,9);
-    sort first_release_date desc;
-    limit 4;
-  `,
-      },
-      {
-        endpoint: "games",
-        body: `
-    fields id;
-    where involved_companies.company = ${companyId} & cover != null;
-    sort total_rating_count desc;
-    limit 50;
-  `,
-      },
-    ],
-    6 * CACHE_HOURS,
-  ).catch(() => [[], [], []] as IgdbGameResponse[][]);
-  return { upcoming, trailers, popular };
-});
+const sectionsOf = cache(async (companyId: number) =>
+  companySections(companyId).catch(
+    unavailable("company sections", {
+      upcoming: [],
+      trailers: [],
+      engaged: [] as number[],
+    }),
+  ),
+);
 
 /** Announced but unreleased, nearest first, the company's own release radar. */
 export const getCompanyUpcoming = cache(async function getCompanyUpcoming(
   companyId: number,
 ): Promise<Game[]> {
-  if (E2E_ENABLED) return [];
+  if (E2E_ENABLED || !catalogConfigured()) return [];
   if (!Number.isSafeInteger(companyId) || companyId <= 0) return [];
-  const { upcoming } = await companySections(companyId);
-  return upcoming.map(normalize);
+  const { upcoming } = await sectionsOf(companyId);
+  return asResponse(upcoming).map(normalize);
 });
 
 export const getCompanyTrailers = cache(async function getCompanyTrailers(
   companyId: number,
 ): Promise<CompanyTrailer[]> {
-  if (E2E_ENABLED) return [];
+  if (E2E_ENABLED || !catalogConfigured()) return [];
   if (!Number.isSafeInteger(companyId) || companyId <= 0) return [];
-  const { trailers } = await companySections(companyId);
-  return trailers.flatMap((game) => {
+  const { trailers } = await sectionsOf(companyId);
+  return asResponse(trailers).flatMap((game) => {
     const video = game.videos?.[0];
     if (!video?.video_id) return [];
     return [
@@ -2219,20 +1392,11 @@ export const getCompanyTrailers = cache(async function getCompanyTrailers(
 export const getCompanyEvents = cache(async function getCompanyEvents(
   companyId: number,
 ): Promise<CompanyEvent[]> {
-  if (E2E_ENABLED) return [];
+  if (E2E_ENABLED || !catalogConfigured()) return [];
   if (!Number.isSafeInteger(companyId) || companyId <= 0) return [];
-  const { popular } = await companySections(companyId);
-  if (!popular.length) return [];
-  const events = await queryIgdbRaw<IgdbEventResponse>(
-    "events",
-    `
-    fields name,slug,start_time,end_time,live_stream_url,event_logo.image_id;
-    where games = (${popular.map((game) => game.id).join(",")});
-    sort start_time desc;
-    limit 6;
-  `,
-    12 * CACHE_HOURS,
-  ).catch(() => []);
+  const { engaged } = await sectionsOf(companyId);
+  if (!engaged.length) return [];
+  const events = await eventsOf(engaged, 6).catch(() => []);
   return events.map((event) => ({
     id: event.id,
     name: event.name,

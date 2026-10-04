@@ -18,9 +18,14 @@ const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
 
 test("the readers that decorate a page degrade instead of throwing", async () => {
   const igdb = await read("src/integrations/igdb/igdb.ts");
+  // The discovery shelves are labelled per shelf (`discovery ${kind}`).
+  assert.match(
+    igdb,
+    /unavailable\(`discovery \$\{kind\}`/,
+    "discovery shelves",
+  );
   for (const what of [
     "popular games",
-    "discovery shelves",
     "games by id",
     "games by slug",
     "catalogue filter options",
@@ -30,19 +35,41 @@ test("the readers that decorate a page degrade instead of throwing", async () =>
 });
 
 test("a failed lookup is never remembered as a missing game", async () => {
-  const igdb = await read("src/integrations/igdb/igdb.ts");
-  // A game IGDB does not have is cached as an empty answer. That answer may
-  // only come from a response: the upstream call has to come first and must
-  // not be caught inside the loader, so a failure throws past the cache,
-  // which then stores nothing and asks again once IGDB is back.
-  const loader = igdb.slice(
-    igdb.indexOf("async function readGamesKeyed"),
-    igdb.indexOf("export async function getGamesByIds"),
+  // A game the catalog does not have is cached as an empty answer. That answer
+  // may only come from a read that succeeded: a failing database throws past
+  // the cache, which then stores nothing and asks again on the next request.
+  const { CatalogService } =
+    await import("@/features/catalog/server/catalog-service");
+  const { createPublicCatalogCache } =
+    await import("@/server/cache/public-catalog-cache");
+  const written: string[] = [];
+  const cache = createPublicCatalogCache({
+    store: {
+      read: async () => new Map(),
+      write: async (_claims, values) => {
+        written.push(...values.keys());
+      },
+      claim: async (keys) => keys.map((key) => ({ key, token: key })),
+      fail: async () => {},
+    },
+    defer: () => {},
+  });
+  let healthy = false;
+  const service = new CatalogService(
+    {
+      byIds: async () => {
+        if (!healthy) throw new Error("catalog database unreachable");
+        return [{ id: 5, name: "Back", slug: "back" }];
+      },
+      bySlugs: async () => [],
+      upsert: async () => ({ written: 0, skipped: 0 }),
+    },
+    cache,
   );
-  const fetched = loader.indexOf("await fetchMultiquery");
-  const empty = loader.indexOf("row ? [normalize(row)] : []");
-  assert.ok(fetched > 0 && empty > fetched);
-  assert.doesNotMatch(loader, /catch/);
+  await assert.rejects(service.lookup([5], "id"));
+  assert.deepEqual(written, [], "nothing remembered from a failure");
+  healthy = true;
+  assert.equal((await service.lookup([5], "id"))[0]?.name, "Back");
 });
 
 test("a list or library whose games did not load says so", async () => {

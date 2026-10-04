@@ -50,6 +50,7 @@ import { jsonLd, socialMetadata, SITE_URL } from "@/server/seo/seo";
 import { getAuthUser } from "@/server/auth/session";
 import { getActivity } from "@/features/activity/server/activity";
 import { getSpawndGame } from "@/integrations/spawnd/spawnd";
+import { getCommunityGameStats } from "@/features/games/server/community-stats";
 import { SpawndLogo } from "@/features/games/components/spawnd-logo";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { ShareButton } from "@/components/shared/share-button";
@@ -138,6 +139,7 @@ export default async function GamePage({ params, searchParams }: Props) {
     reviewResult,
     communityRatings,
     copyResult,
+    communityStats,
   ] = await Promise.all([
     user ? getOwnAgeProfile() : Promise.resolve(null),
     user
@@ -164,7 +166,9 @@ export default async function GamePage({ params, searchParams }: Props) {
           serverApi.get<{ data: Copy[] }>(`/library/copies?game=${game.id}`),
         )
       : Promise.resolve({ data: null, error: null }),
+    getCommunityGameStats([game.id]),
   ]);
+  const activity = communityStats.get(game.id) ?? null;
   const communityRating = communityRatings.get(game.id) ?? null;
   const copies = copyResult.data?.data ?? [];
   const structuredData = {
@@ -205,8 +209,8 @@ export default async function GamePage({ params, searchParams }: Props) {
           })),
         }
       : {}),
-    // Schema.org describes the score owned by uloggd. IGDB remains an
-    // explicitly external reference in the visible interface.
+    // Schema.org describes the score owned by uloggd, the only score the
+    // page shows.
     ...(communityRating
       ? {
           aggregateRating: {
@@ -337,7 +341,7 @@ export default async function GamePage({ params, searchParams }: Props) {
     const minutes = Math.round((seconds % 3600) / 60);
     return `${hours}h${minutes ? ` ${minutes}m` : ""}`;
   };
-  const spawnd = getSpawndGame({
+  const spawnd = await getSpawndGame({
     igdbId: game.id,
     steamAppId: game.steamAppId,
     lang,
@@ -505,13 +509,17 @@ export default async function GamePage({ params, searchParams }: Props) {
                       "Aún sin notas de la comunidad",
                     )}
               </p>
-              {game.rating !== null && game.ratingCount > 0 && (
+              {/* What people here do with the game, beside what they think of
+                  it. Both are uloggd's own; no outside score is shown. */}
+              {activity && activity.libraryCount > 0 && (
                 <div className="game-external-score">
-                  <span>IGDB</span>
-                  <strong>{game.rating}/100</strong>
+                  <span>uloggd</span>
+                  <strong>{activity.libraryCount.toLocaleString(lang)}</strong>
                   <small>
-                    {game.ratingCount.toLocaleString(lang)}{" "}
-                    {tri(lang, "avaliações", "ratings", "valoraciones")}
+                    {tri(lang, "jogadores", "players", "jugadores")}
+                    {activity.completedCount > 0
+                      ? ` · ${activity.completedCount.toLocaleString(lang)} ${tri(lang, "terminaram", "finished", "terminaron")}`
+                      : ""}
                   </small>
                 </div>
               )}
@@ -945,6 +953,7 @@ export default async function GamePage({ params, searchParams }: Props) {
             lang={lang}
             gameName={game.name}
             available={spawnd.available}
+            status={spawnd.status}
             gameUrl={spawnd.gameUrl}
             embedUrl={spawnd.embedUrl}
             catalogUrl={spawnd.catalogUrl}

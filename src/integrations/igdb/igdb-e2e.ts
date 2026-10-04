@@ -69,6 +69,9 @@ export const e2eCatalogOptions: CatalogSearchOptions = {
   publishers: [{ id: 1, name: "E2E Publisher" }],
 };
 
+/** A stable stand-in for a community score, derived from the fixture id. */
+const fixtureScore = (id: number) => 95 - ((id - 900_000) % 30);
+
 const allGames: CatalogGame[] = Array.from({ length: 61 }, (_, index) => {
   const number = index + 1;
   const adventure = number % 2 === 1;
@@ -77,11 +80,8 @@ const allGames: CatalogGame[] = Array.from({ length: 61 }, (_, index) => {
     name: `E2E Game ${String(number).padStart(2, "0")}`,
     slug: `e2e-game-${number}`,
     summary: "Deterministic catalog fixture used by browser tests.",
-    rating: 95 - (number % 30),
-    ratingCount: 2_000 - number,
     releaseYear: 2026 - (number % 12),
     releaseTimestamp: null,
-    hype: 1_000 - number,
     coverUrl: "/logo.jpg",
     heroUrl: null,
     genres: [adventure ? "Adventure" : "RPG"],
@@ -281,8 +281,10 @@ export async function searchE2eCatalog(filters: CatalogSearchFilters) {
       (filters.releaseStatus === "released"
         ? (game.releaseYear ?? 0) <= currentYear
         : (game.releaseYear ?? 0) > currentYear);
-    const matchesRated = !filters.ratedOnly || game.ratingCount > 0;
-    const matchesAnticipated = !filters.anticipatedOnly || game.hype > 0;
+    // Every fixture game counts as rated and anticipated by the community,
+    // as it did when these read IGDB numbers; the filters narrow nothing.
+    const matchesRated = true;
+    const matchesAnticipated = true;
     return (
       matchesQuery &&
       matchesGenres &&
@@ -297,7 +299,9 @@ export async function searchE2eCatalog(filters: CatalogSearchFilters) {
   if (filters.sort === "name")
     games = games.toSorted((a, b) => a.name.localeCompare(b.name));
   if (filters.sort === "rating")
-    games = games.toSorted((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+    games = games.toSorted(
+      (a, b) => fixtureScore(b.id) - fixtureScore(a.id) || a.id - b.id,
+    );
   const total = games.length;
   const totalPages = Math.min(
     CATALOG_MAX_PAGE,

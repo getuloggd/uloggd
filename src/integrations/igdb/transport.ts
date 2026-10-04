@@ -80,6 +80,12 @@ const BREAKER_STRIKES = 3;
 const BREAKER_MAX_MS = 30_000;
 let strikes = 0;
 let breakerUntil = 0;
+
+/**
+ * What this process has asked IGDB, for the bootstrap report and ops. Counts
+ * only, never a body, a token or an answer.
+ */
+export const igdbRequestStats = { requests: 0, refused: 0, retries: 0 };
 let nextJobRequest = 0;
 
 function breakerOpen() {
@@ -135,6 +141,8 @@ export async function igdbFetch<T>(
         await import("./shared-request-gate");
       releaseShared = await acquireSharedIgdbRequest();
       if (breakerOpen()) throw new Error("IGDB is rate limited right now");
+      igdbRequestStats.requests++;
+      if (attempt > 0) igdbRequestStats.retries++;
       const response = await fetch(`https://api.igdb.com/v4/${endpoint}`, {
         method: "POST",
         headers: {
@@ -147,6 +155,7 @@ export async function igdbFetch<T>(
         signal: AbortSignal.timeout(IGDB_TIMEOUT_MS),
       });
       if (response.status === 429) {
+        igdbRequestStats.refused++;
         noteRefusal();
         const retryAfter = Number(response.headers.get("Retry-After"));
         delay = Math.min(
@@ -226,4 +235,21 @@ ${part.body.trim()}
     return group.map((_, index) => byName.get(`q${index}`)?.result ?? []);
   });
   return answers.flat();
+}
+
+/**
+ * How many rows of an endpoint IGDB holds, optionally under a filter. Used to
+ * prove a bootstrap complete against the source rather than trusting an empty
+ * last page.
+ */
+export async function igdbCount(endpoint: string, where = ""): Promise<number> {
+  if (!/^[a-z_]+$/.test(endpoint)) throw new Error("Invalid IGDB endpoint");
+  const body = `query ${endpoint}/count "q0" {${where ? ` where ${where};` : ""} };`;
+  const rows = await igdbFetch<{ name: string; count?: number }>(
+    "multiquery",
+    body,
+  );
+  const count = rows.find((row) => row.name === "q0")?.count;
+  if (typeof count !== "number") throw new Error("IGDB omitted a count");
+  return count;
 }

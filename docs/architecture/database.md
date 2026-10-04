@@ -11,7 +11,7 @@ uloggd uses PostgreSQL directly through `pg` and Drizzle, with Better Auth in th
 
 ## Data ownership
 
-IGDB remains the game catalog source. uloggd stores only `igdb_id`, `game_slug`, and user-generated data such as library status, reviews, lists, follows, profile comments, blocks, and reports.
+IGDB remains the game catalog source, mirrored in the separate catalog database (see [Catalog and community](catalog-and-community.md)). The main database stores only `igdb_id`, `game_slug`, and user-generated data such as library status, reviews, lists, follows, profile comments, blocks, and reports, plus `game_community_stats`, uloggd's own per-game numbers rebuilt from that data.
 
 Profile comments are self-referential through `parent_id`. Replies are bounded
 to six levels in the write RPC, edits update `updated_at`, and deletion is a

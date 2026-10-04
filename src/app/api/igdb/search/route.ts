@@ -6,7 +6,7 @@ import {
   searchCatalogPeople,
   readSavedCatalogCovers,
 } from "@/features/catalog/server/catalog-personalization";
-import { getSpawndGame } from "@/integrations/spawnd/spawnd";
+import { spawndAvailability } from "@/integrations/spawnd/spawnd";
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get("q")?.trim() ?? "";
@@ -56,17 +56,14 @@ export async function GET(request: NextRequest) {
     const covers = new Map(
       (savedGames ?? []).map((game) => [game.igdb_id, game.custom_cover_url]),
     );
+    // One registry read for the whole list. steamAppId is the second key: a
+    // third of spawnd's catalogue has no IGDB id.
+    const playable = await spawndAvailability(results);
     const personalizedResults = results.map((game) => ({
       ...game,
       coverUrl: resolveGameCover(game.coverUrl, covers.get(game.id)),
       fallbackCoverUrl: game.coverUrl,
-      spawndAvailable: getSpawndGame({
-        igdbId: game.id,
-        // The second key. A third of spawnd's catalogue has no IGDB id, so
-        // without this a search said "no demo" about games that have one.
-        steamAppId: game.steamAppId,
-        lang: "en",
-      }).available,
+      spawndAvailable: playable.has(game.id),
     }));
     return Response.json(
       {

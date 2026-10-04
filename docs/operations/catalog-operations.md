@@ -1,0 +1,97 @@
+# Catalog operations
+
+How the catalog is filled, kept current, measured and recovered. The design is
+in [Catalog and community](../architecture/catalog-and-community.md).
+
+## Commands
+
+| Command                              | What it does                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------- |
+| `npm run catalog:migrate`            | applies `db/catalog` migrations (forward only)                                        |
+| `npm run catalog:bootstrap`          | imports every entity, company, game, event and time to beat; resumable                |
+| `npm run catalog:sync`               | one pass of the worker: whatever is due (inbox, reconcile, community, embeds)         |
+| `npm run catalog:reconcile`          | incremental games and companies by `updated_at`, then drains the webhook inbox        |
+| `npm run catalog:backfill`           | rewrites stored rows from an older field policy, locally, without IGDB                |
+| `npm run catalog:relevance:rebuild`  | recomputes every relevance tier in batches, then `ANALYZE`                            |
+| `npm run catalog:status`             | sizes, room under the ceiling, tiers, jobs, inbox, community, embeds                  |
+| `npm run catalog:benchmark`          | search relevance corpus (fails on a miss) and p50/p95/p99 of search and page reads    |
+| `npm run community:stats:rebuild`    | rebuilds uloggd's popularity, trending and ratings and projects them to the catalog   |
+| `npm run community:trending:rebuild` | the same job (trending is part of it)                                                 |
+| `npm run embeds:sync [-- --file=]`   | loads the spawnd catalogue into the embed registry                                    |
+| `npm run embeds:verify`              | checks every embed URL and updates its status                                         |
+| `npm run igdb:webhooks:status`       | what IGDB has registered against what uloggd wants; whether the route answers         |
+| `npm run igdb:webhooks:sync`         | dry run of the registration; `-- --apply` registers the missing ones                  |
+| `npm run igdb:webhooks:test -- --endpoint=games --id=1942` | asks IGDB to send a test event                                  |
+
+Staff can read the same status as `catalog:status` at `GET /api/ops/catalog`
+(anyone else gets a 404).
+
+In production the worker (`src/server/runtime/catalog-worker.js`) runs
+`catalog-sync.mjs --worker` every five minutes under a Redis lease, so two
+instances never run the same job.
+
+## Bootstrap
+
+```bash
+npm run catalog:bootstrap                 # everything, resuming where it stopped
+npm run catalog:bootstrap -- --only=games # one phase
+```
+
+- Paced at one IGDB request per 1.1 s through the shared gate, so the site's
+  own budget is untouched. 429s, retries and request counts are in the report.
+- Each phase writes a checkpoint after every committed batch. Stopping it
+  (Ctrl+C, a crash, a deploy) loses nothing; run the same command again.
+- The **storage guard** stops a phase before the database would pass 8 GiB at
+  the observed growth rate, with status `storage_guard`. Do not raise or remove
+  it; free space or upgrade the database, then run again.
+- Snapshots and the final report go to
+  `.migration-artifacts/catalog/bootstrap-<run>.jsonl` and `.report.json`:
+  speed, fetch and write p50/p95, sizes, tiers, local against IGDB counts.
+
+## Webhooks
+
+1. Generate a secret of at least 24 characters and set `IGDB_WEBHOOK_SECRET` in
+   the Square environment (and `.env.local` for the CLI). Never print or log it.
+2. Deploy, then `npm run igdb:webhooks:status`: the route must answer 401 to an
+   unsigned call (503 means the secret is missing in production).
+3. `npm run igdb:webhooks:sync` shows what would be registered;
+   `-- --apply` registers it. Webhooks it does not recognise are listed, never
+   deleted.
+4. `npm run igdb:webhooks:test -- --endpoint=games --id=<id>` and watch
+   `catalog:status` (`webhook_inbox.processed_24h`).
+
+IGDB disables a webhook that keeps failing; `status` shows it, and reconciliation
+covers the gap until it is re-registered.
+
+## Production order
+
+1. `catalog:migrate` (catalog 0003) and `db:apply` (main 0110). Both are
+   additive; the running site keeps working on the old code.
+2. Deploy the compatible build; smoke test a game page, a company page, search
+   and the home page.
+3. `embeds:sync`, `community:stats:rebuild`.
+4. `catalog:bootstrap` (resumable; watch `catalog:status`).
+5. `catalog:relevance:rebuild` (runs `ANALYZE`), then `catalog:benchmark`.
+6. Register webhooks once `IGDB_WEBHOOK_SECRET` is in production.
+7. Verify: `catalog:status` shows complete counts, an empty inbox backlog and
+   recent job times.
+
+## Rules
+
+- Never `DROP` or `TRUNCATE` `catalog.games`, recreate the schema, or run
+  `VACUUM FULL` in production. `ANALYZE` after large writes.
+- New indexes come with an `EXPLAIN ANALYZE` that shows the query using them.
+- Never `FLUSHDB`; invalidate keys.
+- Never log `TWITCH_CLIENT_SECRET`, the IGDB token, `IGDB_WEBHOOK_SECRET`,
+  database passwords, TLS keys or Redis credentials.
+
+## Recovery
+
+| Symptom                                   | Do                                                                                      |
+| ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| a bootstrap phase is `failed`             | read the `detail` in `catalog:status`, fix the cause, run the same command again        |
+| a phase is `storage_guard`                | stop; check sizes in `catalog:status`; make room or upgrade before resuming             |
+| inbox `given_up` above 0                  | read `last_error`; once fixed, `update catalog.webhook_inbox set attempts=0, available_at=now() where processed_at is null` |
+| a game page says the game does not exist  | a `repair` event was queued; `catalog:reconcile` drains it                              |
+| tiers look wrong after a rule change      | `catalog:relevance:rebuild`                                                             |
+| community numbers stale                   | `community:stats:rebuild`; check the worker's `community` checkpoint                    |

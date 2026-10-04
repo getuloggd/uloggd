@@ -655,9 +655,9 @@ export function CatalogSearchWorkspace({
       value: "rating",
       label: tri(
         lang,
-        "Melhor nota no IGDB",
-        "Highest IGDB score",
-        "Mejor nota en IGDB",
+        "Melhor nota no uloggd",
+        "Highest uloggd score",
+        "Mejor nota en uloggd",
       ),
     },
     {
@@ -688,9 +688,9 @@ export function CatalogSearchWorkspace({
       ? {
           label: tri(
             lang,
-            "Nota mínima no IGDB",
-            "Minimum IGDB score",
-            "Nota mínima en IGDB",
+            "Nota mínima no uloggd",
+            "Minimum uloggd score",
+            "Nota mínima en uloggd",
           ),
           value: `${filters.ratingMin}/100`,
         }
@@ -699,9 +699,9 @@ export function CatalogSearchWorkspace({
       ? {
           label: tri(
             lang,
-            "Avaliações no IGDB",
-            "IGDB ratings",
-            "Valoraciones en IGDB",
+            "Avaliações no uloggd",
+            "uloggd ratings",
+            "Valoraciones en uloggd",
           ),
           value: `${filters.ratingCountMin.toLocaleString(lang)}+`,
         }
@@ -780,13 +780,13 @@ export function CatalogSearchWorkspace({
   if (filters.ratingMin !== null)
     scalarChips.push({
       key: "rating",
-      label: `IGDB ${filters.ratingMin}+`,
+      label: `uloggd ${filters.ratingMin}+`,
       changes: { rating: null },
     });
   if (filters.ratingCountMin !== null)
     scalarChips.push({
       key: "votes",
-      label: `${filters.ratingCountMin.toLocaleString(lang)}+ ${tri(lang, "avaliações no IGDB", "IGDB ratings", "valoraciones en IGDB")}`,
+      label: `${filters.ratingCountMin.toLocaleString(lang)}+ ${tri(lang, "avaliações no uloggd", "uloggd ratings", "valoraciones en uloggd")}`,
       changes: { votes: null },
     });
 
@@ -1439,7 +1439,6 @@ export function CatalogSearchWorkspace({
                         communityRatings[game.id]
                           ? `${t.community} ${communityRatings[game.id].rating}/100`
                           : null,
-                        game.rating ? `IGDB ${game.rating}/100` : null,
                       ]
                         .filter(Boolean)
                         .join(" · ")}

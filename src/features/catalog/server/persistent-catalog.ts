@@ -3,43 +3,26 @@ import { catalogPool } from "@/server/db/catalog-pool";
 import { PostgresCatalogRepository } from "@/integrations/catalog-postgres/catalog-repository";
 import { PostgresSearchProvider } from "@/integrations/catalog-postgres/search-provider";
 import type { CatalogDocument } from "@/integrations/igdb/catalog-document";
-import { IGDB_CATALOG_FIELDS } from "@/integrations/igdb/catalog-fields";
 import { publicCatalogue } from "./catalog-runtime";
-import { CatalogService, type IgdbProvider } from "./catalog-service";
+import { CatalogService } from "./catalog-service";
 import { createHash } from "node:crypto";
-import { documentQueries } from "@/integrations/igdb/document-queries";
 
-export const igdbCatalogProvider: IgdbProvider = {
-  async byIds(ids) {
-    return fetchDocuments(ids);
-  },
-  async bySlugs(slugs) {
-    return fetchDocuments(slugs);
-  },
-};
-async function fetchDocuments(values: (number | string)[]) {
-  const { fetchMultiquery } = await import("@/integrations/igdb/transport");
-  const numeric = typeof values[0] === "number";
-  const safe = numeric
-    ? values.filter(
-        (value) =>
-          typeof value === "number" && Number.isSafeInteger(value) && value > 0,
-      )
-    : values.filter(
-        (value) =>
-          typeof value === "string" && /^[a-z0-9-]{1,255}$/.test(value),
-      );
-  // Complete documents carry more fields than cards. Keep each request bounded,
-  // including long slugs, rather than packing ten large queries into one body.
-  const rows: CatalogDocument[] = [];
-  for (const body of documentQueries(safe, numeric, IGDB_CATALOG_FIELDS))
-    rows.push(
-      ...(
-        await fetchMultiquery<CatalogDocument>([{ endpoint: "games", body }])
-      ).flat(),
-    );
-  return rows;
+/**
+ * A game a page asked for that the catalogue does not hold yet, queued for
+ * the worker. Deduplicated per id and hour, so a crawler hammering one dead
+ * id writes one row an hour, not one per request.
+ */
+async function queueRepair(ids: number[]) {
+  const hour = Math.floor(Date.now() / 3_600_000);
+  await catalogPool().query(
+    `insert into catalog.webhook_inbox(endpoint,operation,entity_id,fingerprint)
+     select 'games','repair',id,'repair:games:'||id||':'||$2::bigint
+     from unnest($1::bigint[]) id where id > 0
+     on conflict(fingerprint) do nothing`,
+    [ids.slice(0, 100), hour],
+  );
 }
+
 let service: CatalogService | undefined;
 let search: PostgresSearchProvider | undefined;
 const repository = () => new PostgresCatalogRepository(catalogPool());
@@ -48,7 +31,7 @@ export const persistentCatalogue = {
     return (service ??= new CatalogService(
       repository(),
       publicCatalogue,
-      igdbCatalogProvider,
+      queueRepair,
       (event) => {
         if (process.env.CATALOG_TIMINGS === "1")
           console.info("catalog.lookup", {
@@ -59,24 +42,19 @@ export const persistentCatalogue = {
     )).lookup(...args);
   },
 };
+
+const provider = () => (search ??= new PostgresSearchProvider(catalogPool()));
+
 export const localSearch = {
   async search(...args: Parameters<PostgresSearchProvider["search"]>) {
     const key =
-      "local-search:v1:" +
+      "local-search:v2:" +
       createHash("sha256").update(JSON.stringify(args)).digest("hex");
     return (
       (
         await publicCatalogue.read<CatalogDocument>(
           [key],
-          async () =>
-            new Map([
-              [
-                key,
-                await (search ??= new PostgresSearchProvider(
-                  catalogPool(),
-                )).search(...args),
-              ],
-            ]),
+          async () => new Map([[key, await provider().search(...args)]]),
           { ttlMs: 60000, staleMs: 60000 },
         )
       ).get(key) ?? []
@@ -84,24 +62,14 @@ export const localSearch = {
   },
   async browse(...args: Parameters<PostgresSearchProvider["browse"]>) {
     const key =
-      "local-browse:v1:" +
+      "local-browse:v2:" +
       createHash("sha256").update(JSON.stringify(args)).digest("hex");
     const value = await publicCatalogue.read<{
       rows: CatalogDocument[];
       total: number;
     }>(
       [key],
-      async () =>
-        new Map([
-          [
-            key,
-            [
-              await (search ??= new PostgresSearchProvider(
-                catalogPool(),
-              )).browse(...args),
-            ],
-          ],
-        ]),
+      async () => new Map([[key, [await provider().browse(...args)]]]),
       { ttlMs: 60000, staleMs: 60000 },
     );
     return value.get(key)?.[0] ?? { rows: [], total: 0 };

@@ -56,7 +56,7 @@ export const GET = apiRoute({
       const games = await getGamesByIds(data.map((row) => Number(row.igdb_id)));
       return {
         data,
-        games: games.map(publicGame),
+        games: games.map((game) => publicGame(game)),
         page: { number: page, size: limit, has_more: more },
       };
     });

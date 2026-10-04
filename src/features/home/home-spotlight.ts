@@ -34,7 +34,14 @@ export type Spotlight = {
 export function chooseSpotlight(
   lang: UiLang,
   candidates: { upcoming: Game[]; anticipated: Game[]; popular: Game[] },
-  communityRatings: Map<number, { rating: number; count: number }>,
+  /**
+   * uloggd's own numbers per game: the rating, how many rated, and how many
+   * people have it on their wishlist. Never IGDB's.
+   */
+  communityRatings: Map<
+    number,
+    { rating: number; count: number; wishlist?: number }
+  >,
   random = Math.random,
 ): Spotlight | null {
   const withArt = (games: Game[]) => games.find((game) => game.heroUrl);
@@ -58,14 +65,12 @@ export function chooseSpotlight(
 
   const community = communityRatings.get(game.id);
   const fact = unreleased
-    ? game.hype > 0
-      ? `${game.hype.toLocaleString(lang)} ${tri(lang, "pessoas esperando", "people waiting", "personas esperando")}`
+    ? community?.wishlist
+      ? `${community.wishlist.toLocaleString(lang)} ${tri(lang, "pessoas na lista de desejos no uloggd", "people wishlisting it on uloggd", "personas en su lista de deseos en uloggd")}`
       : null
     : community && community.count > 0
       ? `${community.rating}/100 ${tri(lang, "no uloggd", "on uloggd", "en uloggd")} · ${community.count.toLocaleString(lang)} ${tri(lang, "avaliações", "ratings", "valoraciones")}`
-      : typeof game.rating === "number"
-        ? `IGDB ${Math.round(game.rating)}/100`
-        : null;
+      : null;
 
   return { game, kicker, fact };
 }

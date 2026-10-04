@@ -19,11 +19,8 @@ const game = (id: number, over: Partial<Game> = {}): Game =>
     name: `Game ${id}`,
     slug: `game-${id}`,
     summary: "",
-    rating: null,
-    ratingCount: 0,
     releaseYear: null,
     releaseTimestamp: null,
-    hype: 0,
     coverUrl: "",
     heroUrl: null,
     genres: [],
@@ -44,16 +41,15 @@ test("the spotlight uses the most anticipated shelf, and says when", () => {
     "pt-BR",
     {
       upcoming: [game(1, { heroUrl: "art" })],
-      anticipated: [
-        game(2, { heroUrl: "art", releaseTimestamp: soon, hype: 1234 }),
-      ],
+      anticipated: [game(2, { heroUrl: "art", releaseTimestamp: soon })],
       popular: [game(3, { heroUrl: "art" })],
     },
-    noRatings,
+    new Map([[2, { rating: 0, count: 0, wishlist: 1234 }]]),
   );
   assert.equal(spotlight?.game.id, 2);
   assert.match(spotlight!.kicker, /^Chega em /);
-  assert.equal(spotlight!.fact, "1.234 pessoas esperando");
+  // uloggd's own wishlist count, never IGDB's hype.
+  assert.equal(spotlight!.fact, "1.234 pessoas na lista de desejos no uloggd");
 });
 
 test("different openings can choose different illustrated awaited games", () => {

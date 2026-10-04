@@ -1,4 +1,5 @@
 import spawndCatalogJson from "@/integrations/spawnd/data/spawnd-games.json";
+import { E2E_ENABLED } from "@/server/testing/e2e";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 const SPAWND_ORIGIN = "https://www.spawnd.gg";
@@ -75,11 +76,7 @@ function getLocale(lang: SupportedLanguage) {
   return tri(lang, "pt", "en", "es");
 }
 
-export function getSpawndGame({
-  igdbId,
-  steamAppId,
-  lang,
-}: GetSpawndGameParams) {
+function fromFile({ igdbId, steamAppId, lang }: GetSpawndGameParams) {
   const locale = getLocale(lang);
 
   const game =
@@ -120,4 +117,159 @@ export function getSpawndGame({
         }
       : null,
   };
+}
+
+/** Where an embed stands, as the registry records it. */
+export type EmbedStatus =
+  "active" | "coming_soon" | "temporarily_unavailable" | "removed" | "unknown";
+
+type RegistryRow = {
+  external_id: string;
+  game_id: number | null;
+  steam_app_id: number | null;
+  embed_url: string;
+  page_url: string | null;
+  status: EmbedStatus;
+  playable: boolean;
+  metadata: Partial<SpawndCatalogGame>;
+};
+
+async function registry(): Promise<RegistryRow[]> {
+  const [{ publicCatalogue }, { catalogPool }] = await Promise.all([
+    import("@/features/catalog/server/catalog-runtime"),
+    import("@/server/db/catalog-pool"),
+  ]);
+  const key = "embeds:registry:v1";
+  const answer = await publicCatalogue.read<RegistryRow[]>(
+    [key],
+    async () => {
+      const { rows } = await catalogPool().query<RegistryRow>(
+        `select external_id, game_id, steam_app_id, embed_url, page_url, status, playable, metadata
+         from catalog.game_embeds where provider = 'spawnd' and status <> 'removed'`,
+      );
+      return new Map([
+        [
+          key,
+          [
+            rows.map((row) => ({
+              ...row,
+              game_id: row.game_id === null ? null : Number(row.game_id),
+              steam_app_id:
+                row.steam_app_id === null ? null : Number(row.steam_app_id),
+            })),
+          ],
+        ],
+      ]);
+    },
+    { ttlMs: 5 * 60_000, staleMs: 60 * 60_000 },
+  );
+  return answer.get(key)?.[0] ?? [];
+}
+
+/**
+ * The demo for a game, from the embed registry (`catalog.game_embeds`),
+ * which a background job keeps in step with spawnd. Nothing here asks
+ * spawnd: a page renders from what the registry already knows. Without a
+ * catalog database (a bare checkout, the end-to-end harness) the shipped
+ * catalogue file answers instead.
+ */
+export async function getSpawndGame(params: GetSpawndGameParams) {
+  const fallback = fromFile(params);
+  if (E2E_ENABLED || !process.env.CATALOG_DATABASE_URL)
+    return {
+      ...fallback,
+      status: (fallback.available ? "active" : "unknown") as EmbedStatus,
+    };
+  let rows: RegistryRow[];
+  try {
+    rows = await registry();
+  } catch {
+    // The registry being unreachable is not a reason to break a game page.
+    return {
+      ...fallback,
+      status: (fallback.available ? "active" : "unknown") as EmbedStatus,
+    };
+  }
+  const row =
+    rows.find((one) => one.game_id === params.igdbId) ??
+    (params.steamAppId
+      ? rows.find((one) => one.steam_app_id === params.steamAppId)
+      : undefined);
+  const locale = getLocale(params.lang);
+  if (!row)
+    return {
+      available: false,
+      status: "unknown" as EmbedStatus,
+      gameUrl: null,
+      embedUrl: null,
+      catalogUrl: `${SPAWND_ORIGIN}/${locale}`,
+      game: null,
+    };
+  const meta = row.metadata;
+  const available = row.status === "active" && row.playable;
+  return {
+    available,
+    status: row.status,
+    gameUrl: meta.slug
+      ? `${SPAWND_ORIGIN}/${locale}/games/${encodeURIComponent(meta.slug)}`
+      : row.page_url,
+    embedUrl: available
+      ? `${SPAWND_ORIGIN}/${locale}/games/embed/${encodeURIComponent(row.external_id)}?description=true`
+      : null,
+    catalogUrl: `${SPAWND_ORIGIN}/${locale}`,
+    game: {
+      id: Number(row.external_id),
+      igdbId: row.game_id,
+      steamAppId: row.steam_app_id,
+      name: meta.name ?? "",
+      slug: meta.slug ?? "",
+      description: meta.embed_description ?? meta.description ?? null,
+      status: row.status,
+      released: meta.released ?? null,
+      releaseDate: meta.release_date ?? null,
+      gameType: meta.game_type ?? "demo",
+      platforms: meta.platforms ?? [],
+      stores: meta.stores ?? {},
+      wishlistUrl: meta.wishlist_url ?? null,
+    },
+  };
+}
+
+/**
+ * Which games have a playable demo, for the badges on search results and
+ * cards: one registry read for a whole list rather than one per game.
+ */
+export async function spawndAvailability(
+  games: { id: number; steamAppId: number | null }[],
+): Promise<Set<number>> {
+  const available = new Set<number>();
+  if (E2E_ENABLED || !process.env.CATALOG_DATABASE_URL) {
+    for (const game of games)
+      if (
+        fromFile({ igdbId: game.id, steamAppId: game.steamAppId, lang: "en" })
+          .available
+      )
+        available.add(game.id);
+    return available;
+  }
+  const rows = await registry().catch(() => [] as RegistryRow[]);
+  const byGame = new Set(
+    rows
+      .filter((row) => row.status === "active" && row.playable && row.game_id)
+      .map((row) => row.game_id!),
+  );
+  const bySteam = new Set(
+    rows
+      .filter(
+        (row) => row.status === "active" && row.playable && row.steam_app_id,
+      )
+      .map((row) => row.steam_app_id!),
+  );
+  for (const game of games)
+    if (
+      byGame.has(game.id) ||
+      (game.steamAppId && bySteam.has(game.steamAppId))
+    )
+      available.add(game.id);
+  return available;
 }

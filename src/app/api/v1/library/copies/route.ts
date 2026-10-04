@@ -145,7 +145,7 @@ export const GET = apiRoute({
         );
         if (!withGames) return { data: rows };
         const games = await getGamesByIds(rows.map((row) => row.igdb_id));
-        return { data: rows, games: games.map(publicGame) };
+        return { data: rows, games: games.map((game) => publicGame(game)) };
       });
 
     const limit = Math.min(
@@ -245,7 +245,7 @@ export const GET = apiRoute({
         // Deduplicated: a page of twenty-four copies of fourteen games is
         // fourteen catalogue rows, not twenty-four.
         const games = await getGamesByIds(data.map((row) => row.igdb_id));
-        answer.games = games.map(publicGame);
+        answer.games = games.map((game) => publicGame(game));
       }
 
       // The numbers, in one read rather than six: they are all aggregates

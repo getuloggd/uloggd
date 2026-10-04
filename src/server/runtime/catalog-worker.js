@@ -1,4 +1,8 @@
-/* One lightweight, resumable job in the launcher; Redis leases coordinate deploys. */
+/*
+ * The catalog jobs, run by the launcher every five minutes: drain the IGDB
+ * webhook inbox, then whatever is due (reconciliation, community stats, embed
+ * checks). One lightweight, resumable child; Redis leases coordinate deploys.
+ */
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { spawn } = require("node:child_process");
 const path = require("node:path");
@@ -21,7 +25,7 @@ function startCatalogWorker({ env = process.env } = {}) {
       [
         "--max-old-space-size=128",
         path.join(standalone, "src/server/runtime/catalog-sync.mjs"),
-        "--incremental",
+        "--worker",
       ],
       {
         cwd: standalone,
@@ -36,7 +40,7 @@ function startCatalogWorker({ env = process.env } = {}) {
       clearTimeout(timeout);
       child = undefined;
       if (!stopped) {
-        timer = setTimeout(run, 15 * 60_000);
+        timer = setTimeout(run, 5 * 60_000);
         timer.unref();
       }
     };

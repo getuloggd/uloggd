@@ -12,7 +12,7 @@ import {
   Sparkles,
   Zap,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SpawndLogo } from "@/features/games/components/spawnd-logo";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -40,6 +40,17 @@ type SpawndGamePanelProps = {
   catalogUrl: string;
   /** Null when spawnd has never heard of this game. */
   game: SpawndGame | null;
+  /**
+   * Where the demo stands in the embed registry. "temporarily_unavailable"
+   * is a demo that stopped answering for a while; it is not "coming soon",
+   * which only the provider can say.
+   */
+  status?:
+    | "active"
+    | "coming_soon"
+    | "temporarily_unavailable"
+    | "removed"
+    | "unknown";
 };
 
 type PlayerState = "idle" | "loading" | "loaded" | "error";
@@ -77,9 +88,34 @@ export function SpawndGamePanel({
   embedUrl,
   catalogUrl,
   game,
+  status = available ? "active" : "unknown",
 }: SpawndGamePanelProps) {
   const href = available && gameUrl ? gameUrl : catalogUrl;
   const [playerState, setPlayerState] = useState<PlayerState>("idle");
+  const shell = useRef<HTMLDivElement>(null);
+  // The player's origin is only worth a connection once the player is about
+  // to be seen. No provider script is loaded anywhere; the iframe itself only
+  // exists after somebody asks for it.
+  useEffect(() => {
+    const node = shell.current;
+    if (!node || !available || typeof IntersectionObserver === "undefined")
+      return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        if (document.querySelector('link[data-preconnect="spawnd"]')) return;
+        const link = document.createElement("link");
+        link.rel = "preconnect";
+        link.href = "https://www.spawnd.gg";
+        link.dataset.preconnect = "spawnd";
+        document.head.append(link);
+      },
+      { rootMargin: "400px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [available]);
 
   const canEmbed = available && Boolean(embedUrl);
   const playerVisible = playerState === "loading" || playerState === "loaded";
@@ -150,24 +186,49 @@ export function SpawndGamePanel({
       `Play the ${gameName} demo`,
       `Juega la demo de ${gameName}`,
     ),
-    unavailableTitle: tri(
-      lang,
-      "Demo ainda não disponível",
-      "Demo not available yet",
-      "Demo aún no disponible",
-    ),
+    unavailableTitle:
+      status === "temporarily_unavailable"
+        ? tri(
+            lang,
+            "Demo temporariamente indisponível",
+            "Demo temporarily unavailable",
+            "Demo temporalmente no disponible",
+          )
+        : status === "coming_soon"
+          ? tri(lang, "Demo em breve", "Demo coming soon", "Demo próximamente")
+          : tri(
+              lang,
+              "Demo ainda não disponível",
+              "Demo not available yet",
+              "Demo aún no disponible",
+            ),
     availableDescription: tri(
       lang,
       "Este jogo tem uma demo jogável no spawnd. Ela roda direto no navegador, sem instalar nada.",
       "This game has a playable demo on spawnd. It runs in your browser with nothing to install.",
       "Este juego tiene una demo jugable en spawnd. Se ejecuta en el navegador, sin instalar nada.",
     ),
-    unavailableDescription: tri(
-      lang,
-      "O spawnd ainda não oferece uma demo para este jogo. Enquanto isso, você pode explorar os outros títulos do catálogo.",
-      "spawnd does not currently offer a demo for this game. In the meantime, you can explore the other playable titles in its catalog.",
-      "spawnd todavía no ofrece una demo para este juego. Mientras tanto, puedes explorar los otros títulos del catálogo.",
-    ),
+    unavailableDescription:
+      status === "temporarily_unavailable"
+        ? tri(
+            lang,
+            "A demo deste jogo não está respondendo no momento. Ela volta assim que o spawnd voltar a servi-la.",
+            "This game's demo is not responding right now. It comes back as soon as spawnd serves it again.",
+            "La demo de este juego no responde en este momento. Vuelve en cuanto spawnd la sirva de nuevo.",
+          )
+        : status === "coming_soon"
+          ? tri(
+              lang,
+              "O spawnd anunciou uma demo para este jogo. Ela aparece aqui quando for publicada.",
+              "spawnd has announced a demo for this game. It appears here once it is published.",
+              "spawnd anunció una demo para este juego. Aparece aquí cuando se publique.",
+            )
+          : tri(
+              lang,
+              "O spawnd ainda não oferece uma demo para este jogo. Enquanto isso, você pode explorar os outros títulos do catálogo.",
+              "spawnd does not currently offer a demo for this game. In the meantime, you can explore the other playable titles in its catalog.",
+              "spawnd todavía no ofrece una demo para este juego. Mientras tanto, puedes explorar los otros títulos del catálogo.",
+            ),
     playOnSpawnd: tri(
       lang,
       "Jogar no spawnd",
@@ -246,7 +307,7 @@ export function SpawndGamePanel({
       aria-labelledby="spawnd-panel-title"
     >
       {canEmbed && (
-        <div className="spawnd-player-shell">
+        <div className="spawnd-player-shell" ref={shell}>
           {playerVisible && embedUrl ? (
             <>
               {playerState === "loading" && (
@@ -277,6 +338,7 @@ export function SpawndGamePanel({
                   "web-share",
                 ].join("; ")}
                 referrerPolicy="strict-origin-when-cross-origin"
+                loading="lazy"
                 allowFullScreen
                 onLoad={() => setPlayerState("loaded")}
                 onError={() => setPlayerState("error")}

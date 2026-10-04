@@ -240,6 +240,17 @@ export const RESOURCES: Resource[] = [
       },
       {
         method: "GET",
+        path: "/api/v1/games/stats",
+        scope: "catalog.read",
+        bucket: "read",
+        summary: [
+          "O que a comunidade do uloggd faz com cada jogo: pessoas distintas com o jogo na biblioteca, jogando, que terminaram, na lista de desejos, favoritos, análises, jornadas e sessões, mais popularidade e tendência do uloggd. Recalculado a cada poucos minutos a partir da atividade do site; nenhum número do IGDB entra. ids: 1 a 200 ids separados por vírgula. Público.",
+          "What uloggd's community does with each game: distinct people with it in their library, playing, finished, wishlisted, favorited, reviewing, on journeys and logging sessions, plus uloggd popularity and trending. Recomputed every few minutes from this site's activity; no IGDB number takes part. ids: 1 to 200 comma-separated ids. Public.",
+          "Lo que la comunidad de uloggd hace con cada juego: personas distintas con el juego en su biblioteca, jugándolo, que lo terminaron, en su lista de deseos, favoritos, reseñas, jornadas y sesiones, más popularidad y tendencia de uloggd. Se recalcula cada pocos minutos a partir de la actividad del sitio; ningún número de IGDB entra. ids: 1 a 200 ids separados por comas. Público.",
+        ],
+      },
+      {
+        method: "GET",
         path: "/api/v1/games",
         scope: "catalog.read",
         bucket: "catalog",

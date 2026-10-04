@@ -18,11 +18,20 @@ const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
 
 test("the catalogue sweep keeps the ids the search filters by", async () => {
   const igdb = await read("src/integrations/igdb/igdb.ts");
-  // Asked for explicitly: the sweep reads a name alone perfectly well, and an
-  // id that arrives only by IGDB's habit is one that can stop arriving.
+  // Counted in SQL over the stored documents, keeping each genre's and
+  // platform's id beside its name, so every slice is a search link.
+  const readers = await read("src/features/catalog/server/catalog-readers.ts");
+  const start = readers.indexOf("export function companyCatalogue");
+  assert.ok(start >= 0, "companyCatalogue is in the readers");
+  const sweep = readers.slice(start);
+  assert.match(sweep, /genres: \{ id: number; name: string; count: number \}/);
   assert.match(
-    igdb,
-    /fields first_release_date,genres\.id,genres\.name,platforms\.id,platforms\.name;/,
+    sweep,
+    /platforms: \{ id: number; name: string; count: number \}/,
+  );
+  assert.equal(
+    (sweep.match(/\(x->>'id'\)::integer as id/g) ?? []).length,
+    2,
   );
   assert.match(
     igdb,

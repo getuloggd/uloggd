@@ -1,6 +1,6 @@
 import { searchCatalogGames } from "@/integrations/igdb/igdb";
 import { readCatalogFilters } from "@/features/catalog/catalog-filters";
-import { getSpawndGame } from "@/integrations/spawnd/spawnd";
+import { spawndAvailability } from "@/integrations/spawnd/spawnd";
 import { publicGame, type Page } from "@/server/api/shapes";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 import {
@@ -31,7 +31,7 @@ export const GET = apiRoute({
   public: true,
   scope: "catalog.read",
   bucket: "catalog",
-  handle: async ({ request }) => {
+  handle: async ({ request, db }) => {
     const params = new URL(request.url).searchParams;
 
     const page = Number(params.get("page") ?? "1");
@@ -58,16 +58,38 @@ export const GET = apiRoute({
       has_more: result.hasMore,
     };
 
+    const ids = result.games.map((game) => game.id);
+    // uloggd's own rating beside each game, in one query, and whether it can
+    // be played on spawnd, from the embed registry in one read.
+    const playableLoad = spawndAvailability(result.games);
+    const ratings = await (ids.length
+      ? db((client) =>
+          client.query<{
+            igdb_id: number;
+            rating: number;
+            rating_count: string;
+          }>(
+            "select igdb_id, rating, rating_count from public.get_community_game_ratings(game_ids => $1::integer[])",
+            [ids],
+          ),
+        ).then(
+          (answer) =>
+            new Map(
+              answer.rows.map((row) => [
+                Number(row.igdb_id),
+                {
+                  rating: Number(row.rating),
+                  count: Number(row.rating_count),
+                },
+              ]),
+            ),
+        )
+      : Promise.resolve(new Map<number, { rating: number; count: number }>()));
+    const playable = await playableLoad;
     return {
       data: result.games.map((game) => ({
-        ...publicGame(game),
-        // Whether the game can be played on Spawnd. Answered here because the
-        // list behind it is a large file the browser has no reason to carry.
-        spawnd_available: getSpawndGame({
-          igdbId: game.id,
-          steamAppId: game.steamAppId,
-          lang: "en",
-        }).available,
+        ...publicGame(game, ratings.get(game.id)),
+        spawnd_available: playable.has(game.id),
       })),
       page: meta,
     };

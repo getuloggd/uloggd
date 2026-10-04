@@ -27,20 +27,13 @@ test("the catalogue is indexed by both ids", async () => {
 });
 
 test("the Steam id is asked for and read the way IGDB answers it", async () => {
+  // Every game document comes from the field policy now, so one query decides
+  // whether a card and a page know the Steam id: they cannot disagree.
+  const policy = await read("src/integrations/igdb/catalog-field-policy.ts");
+  assert.match(policy, /"external_games\.uid"/);
+  assert.match(policy, /"external_games\.external_game_source"/);
   const igdb = await read("src/integrations/igdb/igdb.ts");
-  assert.match(
-    igdb,
-    /external_games\.uid,external_games\.external_game_source/,
-  );
   assert.match(igdb, /entry\.external_game_source === 1/);
-  // Every query that names the credited company names this too, so a card
-  // and a page never disagree about whether a demo exists.
-  const withCompany = igdb.match(/involved_companies\.company\.slug/g) ?? [];
-  const withSteam = igdb.match(/external_games\.external_game_source/g) ?? [];
-  assert.ok(
-    withSteam.length >= withCompany.length - 1,
-    `${withCompany.length} queries ask for the company, ${withSteam.length} for the Steam id`,
-  );
 });
 
 test("both keys reach every caller that decides availability", async () => {
@@ -53,18 +46,23 @@ test("both keys reach every caller that decides availability", async () => {
     "src/app/api/igdb/search/route.ts",
   ]) {
     const source = await read(file);
+    // One game at a time passes the Steam id by name; a list passes whole
+    // games (each carrying `steamAppId`) to `spawndAvailability`.
     assert.match(
       source,
-      /steamAppId: game\.steamAppId/,
+      /steamAppId: game\.steamAppId|spawndAvailability\((results|result\.games)\)/,
       `${file} asks spawnd without the Steam id`,
     );
   }
   // And nowhere else asks, which is what makes the list above complete.
   const { execSync } = await import("node:child_process");
-  const callers = execSync('git grep -l --untracked "getSpawndGame(" -- src', {
-    cwd: ROOT,
-    encoding: "utf8",
-  })
+  const callers = execSync(
+    'git grep -l --untracked -e "getSpawndGame(" -e "spawndAvailability(" -- src',
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+    },
+  )
     .trim()
     .split(/\r?\n/)
     .filter(
