@@ -9,7 +9,8 @@ export async function copyRuntimeDependencies(specifiers, standalone) {
   async function copy(specifier, parent) {
     if (isBuiltin(specifier)) return;
     // Some libraries list declaration-only packages as production dependencies.
-    if (specifier.startsWith("@types/") || specifier === "@webgpu/types") return;
+    if (specifier.startsWith("@types/") || specifier === "@webgpu/types")
+      return;
     const load = createRequire(parent);
     const resolved = load.resolve(specifier);
     const name = specifier.startsWith("@")
