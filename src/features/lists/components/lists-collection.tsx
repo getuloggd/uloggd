@@ -32,6 +32,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { SearchSubmit } from "@/features/search/components/search-submit";
 import { ListPreviewCard } from "./list-preview-card";
 import { ListFoldersBar } from "./list-folders-bar";
+import { ListCardsSkeleton } from "./list-cards-skeleton";
 import { LoadError } from "@/components/ui/load-error";
 
 type Mode = "ALL" | "RANKED" | "COLLECTION" | "TIERLIST";
@@ -694,6 +695,8 @@ export function ListsCollection({
           ))}
         </div>
       )}
+
+      {!rows.length && loading && <ListCardsSkeleton count={4} />}
 
       {!rows.length && !loading && !error && (
         <p className="lists-search-empty">

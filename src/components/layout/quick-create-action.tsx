@@ -2,7 +2,14 @@
 
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import Link from "next/link";
-import { BookOpen, Layers3, LockKeyhole, Plus, ScanLine } from "lucide-react";
+import {
+  BookOpen,
+  FilePen,
+  Layers3,
+  LockKeyhole,
+  Plus,
+  ScanLine,
+} from "lucide-react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { Tooltip } from "@/components/ui/tooltip";
 
@@ -117,6 +124,27 @@ export function QuickCreateAction({
                       "Monte uma coleção, ranking ou tierlist",
                       "Build a collection, ranking, or tier list",
                       "Crea una colección, ranking o tierlist",
+                    )}
+                  </small>
+                </span>
+              </Link>
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item asChild>
+              <Link href={`/${lang}/drafts`}>
+                <span className="quick-create-menu-icon" aria-hidden>
+                  <FilePen size={18} />
+                </span>
+                <span>
+                  <strong>
+                    {tri(lang, "Rascunhos", "Drafts", "Borradores")}
+                  </strong>
+                  <small>
+                    {tri(
+                      lang,
+                      "Continue o que você deixou para depois",
+                      "Pick up what you left for later",
+                      "Retoma lo que dejaste para después",
                     )}
                   </small>
                 </span>

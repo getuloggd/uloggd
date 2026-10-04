@@ -10,7 +10,7 @@ test("list metadata, session width and level dialog retain their layout", async 
   page,
   context,
 }, info) => {
-  test.skip(!canSignIn, "needs Supabase credentials");
+  test.skip(!canSignIn, "needs a database fixture connection");
   test.setTimeout(120_000);
   const owner = await createAccount("layout");
   try {

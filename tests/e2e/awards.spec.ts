@@ -11,7 +11,7 @@ import {
 import type { AwardAnswer } from "@/features/awards/awards";
 
 test.describe("custom game awards", () => {
-  test.skip(!canSignIn, "needs Supabase credentials");
+  test.skip(!canSignIn, "needs a database fixture connection");
   test.setTimeout(120_000);
   let owner: TestAccount;
   test.beforeEach(async ({ context }) => {
@@ -34,7 +34,9 @@ test.describe("custom game awards", () => {
         timeout: 20_000,
       },
     );
-    await expect(page.locator(".workspace-hero h1")).toHaveText("Premiações");
+    await expect(page.locator(".workspace-hero h1")).toHaveText("Premiações", {
+      timeout: 20_000,
+    });
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;

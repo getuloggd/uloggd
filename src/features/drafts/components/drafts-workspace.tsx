@@ -17,6 +17,7 @@ import { api, settle } from "@/shared/api/api-client";
 import { getMediaUrl } from "@/features/media/media-url";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { SafeImage } from "@/features/media/components/safe-image";
+import { DraftsListSkeleton } from "./drafts-skeleton";
 import { LoadError } from "@/components/ui/load-error";
 import {
   DRAFT_KINDS,
@@ -172,6 +173,8 @@ export function DraftsWorkspace({
       </nav>
 
       {error && <LoadError lang={lang} onRetry={() => void load(kind)} />}
+
+      {!page.data.length && loading && <DraftsListSkeleton count={3} />}
 
       {page.data.length ? (
         <ul className="drafts-list" aria-busy={loading || undefined}>

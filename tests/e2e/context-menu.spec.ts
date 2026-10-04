@@ -48,7 +48,7 @@ test("regression: profile background excludes content moderation and opens offsc
   page,
   context,
 }) => {
-  test.skip(!canSignIn, "needs Supabase keys");
+  test.skip(!canSignIn, "needs a database fixture connection");
   test.setTimeout(120_000);
   const staff = await createAccount("contextstaff");
   const owner = await createAccount("contextprofile");
@@ -129,7 +129,7 @@ test("regression: profile background excludes content moderation and opens offsc
 test("a person's menu heading shows the name without level and card metadata", async ({
   page,
 }) => {
-  test.skip(!canSignIn, "needs Supabase keys");
+  test.skip(!canSignIn, "needs a database fixture connection");
   const account = await createAccount("contextname");
   try {
     await page.goto(`/pt-BR/search?scope=people&q=${account.username}`);
@@ -165,7 +165,7 @@ test("context menu remains above the open account dropdown", async ({
   context,
   isMobile,
 }) => {
-  test.skip(!canSignIn, "needs Supabase keys");
+  test.skip(!canSignIn, "needs a database fixture connection");
   const account = await createAccount("contextlayer");
   try {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -364,7 +364,7 @@ test("game context actions reuse the library write and expose its full actions",
   page,
   context,
 }) => {
-  test.skip(!canSignIn, "needs Supabase keys");
+  test.skip(!canSignIn, "needs a database fixture connection");
   const account = await createAccount("contextmenu");
   try {
     await signIn(context, account);
@@ -464,7 +464,7 @@ test("comment context menu copies the comment and keeps author actions private",
   context,
   browser,
 }) => {
-  test.skip(!canSignIn, "needs Supabase keys");
+  test.skip(!canSignIn, "needs a database fixture connection");
   const account = await createAccount("contextcomment");
   const visitor = await browser.newContext();
   try {

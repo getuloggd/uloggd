@@ -1,7 +1,5 @@
 import { WorkspaceHeroSkeleton } from "@/components/shared/workspace-hero-skeleton";
-
-const cards = Array.from({ length: 8 });
-const covers = Array.from({ length: 5 });
+import { ListCardsSkeleton } from "@/features/lists/components/list-cards-skeleton";
 
 export default function Loading() {
   return (
@@ -28,22 +26,7 @@ export default function Loading() {
               <span className="skeleton-block" />
             </div>
           </header>
-          <div className="lists-row">
-            {cards.map((_, index) => (
-              <article className="lists-loading-card" key={index}>
-                <div className="lists-loading-stack">
-                  {covers.map((__, coverIndex) => (
-                    <span className="skeleton-block" key={coverIndex} />
-                  ))}
-                </div>
-                <div className="lists-loading-copy">
-                  <span className="skeleton-block" />
-                  <span className="skeleton-block" />
-                  <span className="skeleton-block" />
-                </div>
-              </article>
-            ))}
-          </div>
+          <ListCardsSkeleton />
         </section>
       </div>
     </main>

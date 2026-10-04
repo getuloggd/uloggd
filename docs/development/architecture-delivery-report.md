@@ -8,8 +8,8 @@ The starting revision was `d3f66bc2`, which already contained the local draft im
 
 Delivery commits:
 
-- `d26370c9` — structural reorganization, committed before running Prettier.
-- `2321b434` — exclusively mechanical Prettier formatting, with no file moves.
+- `d26370c9`: structural reorganization, committed before running Prettier.
+- `2321b434`: exclusively mechanical Prettier formatting, with no file moves.
 - A separate documentation commit records final validation results.
 
 ## 1. Final tree
@@ -59,7 +59,7 @@ Supabase clients and auth, IGDB queries/client/IPC gate, Square S3 commands, Red
 
 ## 9. Components
 
-`ui` contains generic primitives. Sidebar, header, footer and navigation live in `layout`. Cross-domain presentation, Markdown, skeleton foundations and widgets live in `shared`. Domain controls—including visibility selection and provider data displays—do not masquerade as generic primitives.
+`ui` contains generic primitives. Sidebar, header, footer and navigation live in `layout`. Cross-domain presentation, Markdown, skeleton foundations and widgets live in `shared`. Domain controls, including visibility selection and provider data displays, do not masquerade as generic primitives.
 
 ## 10. Shared
 

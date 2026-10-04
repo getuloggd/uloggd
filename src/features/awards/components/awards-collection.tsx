@@ -23,6 +23,7 @@ import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import type { AwardPreview } from "@/features/awards/awards";
 import { AwardPreviewCard } from "./award-preview-card";
+import { ListCardsSkeleton } from "@/features/lists/components/list-cards-skeleton";
 
 type Status = "ALL" | "PUBLISHED" | "DRAFT";
 type Sort = "recent" | "oldest" | "name" | "likes";
@@ -338,6 +339,8 @@ export function AwardsCollection({
           ))}
         </div>
       )}
+
+      {!rows.length && loading && <ListCardsSkeleton count={4} />}
 
       {!rows.length && !loading && !error && (
         <p className="lists-search-empty">
