@@ -60,7 +60,13 @@ const database = new Pool({
   ...postgresConnection(process.env, "CATALOG_DATABASE_URL"),
   max: 2,
   connectionTimeoutMillis: 10000,
+  idleTimeoutMillis: 30000,
+  keepAlive: true,
 });
+// A remote server may drop an idle connection. The pool replaces it; without
+// a listener Node would end the process and print the client, TLS key
+// included. Only a short line, never the error object.
+database.on("error", () => console.warn("[catalog] idle connection lost"));
 const repository = new PostgresCatalogRepository(database);
 const redisOptions = catalogRedisOptions();
 const redis = createClient({
@@ -180,6 +186,7 @@ async function runCommunity() {
     ),
     connectionTimeoutMillis: 10000,
   });
+  main.on("error", () => console.warn("[community] connection lost"));
   await main.connect();
   try {
     report.community = await rebuildCommunitySignals(main, database);
