@@ -29,7 +29,7 @@ export interface CheckpointStore {
   ): Promise<void>;
   mark(
     name: string,
-    status: "running" | "completed" | "storage_guard" | "failed",
+    status: "running" | "completed" | "storage_guard" | "failed" | "paused",
     detail?: Record<string, unknown>,
   ): Promise<void>;
 }
@@ -65,6 +65,11 @@ export type KeysetSyncOptions<T extends { id: number }> = {
    * headroom) applies. Default 5000.
    */
   projectAfterRows?: number;
+  /**
+   * Stop after this many rows in this run, leaving the cursor where it is
+   * so the next run resumes (for measuring one batch size at a time).
+   */
+  stopAfterRows?: number;
   batchSize?: number;
   minBatchSize?: number;
   /** Rows at which a snapshot is reported; the final one always is. */
@@ -81,7 +86,7 @@ export type KeysetSyncOptions<T extends { id: number }> = {
 };
 
 export type KeysetSyncResult = {
-  status: "completed" | "storage_guard";
+  status: "completed" | "storage_guard" | "paused";
   recordsProcessed: number;
   batches: number;
   cursorId: number;
@@ -224,6 +229,17 @@ export async function runKeysetSync<T extends { id: number }>(
     // A short page is the end of the endpoint only if it was not truncated
     // by the batch size; the next request confirms with an empty answer.
     if (batch < ceiling) batch = Math.min(ceiling, batch * 2);
+    if (
+      options.stopAfterRows &&
+      processed - startProcessed >= options.stopAfterRows
+    ) {
+      await options.checkpoints.mark(options.name, "paused", {
+        cursorId: cursor,
+        recordsProcessed: processed,
+      });
+      result.status = "paused";
+      return result;
+    }
   }
   await options.checkpoints.mark(options.name, "completed", {
     cursorId: cursor,

@@ -1,5 +1,5 @@
 /**
- * npm run catalog:bootstrap [-- --only=games,companies] [--batch=500]
+ * npm run catalog:bootstrap [-- --only=games,companies] [--batch=500] [--rows=N]
  *
  * Copies every row of the IGDB endpoints uloggd uses into the catalog
  * database, under the field policy (src/integrations/igdb/catalog-field-policy).
@@ -42,6 +42,7 @@ const argument = (name: string) =>
   process.argv.find((value) => value.startsWith(`--${name}=`))?.split("=")[1];
 const only = argument("only")?.split(",") ?? null;
 const batchSize = Math.max(25, Math.min(500, Number(argument("batch")) || 500));
+const stopAfterRows = Number(argument("rows")) || undefined;
 const want = (phase: string) => !only || only.includes(phase);
 
 const database = new Pool({
@@ -225,6 +226,7 @@ try {
       remaining: async () =>
         Math.max(0, remote - (await localCount(phase.endpoint))),
       batchSize,
+      stopAfterRows,
       startAfter: phase.startAfter,
       snapshotEvery: [
         25_000, 50_000, 100_000, 150_000, 200_000, 250_000, 300_000, 350_000,
@@ -260,7 +262,7 @@ try {
     };
     (report.phases as unknown[]).push(summary);
     await record({ event: "phase", ...summary });
-    if (result.status === "storage_guard") break;
+    if (result.status !== "completed") break;
   }
   await database.query(
     "analyze catalog.games; analyze catalog.companies; analyze catalog.entities; analyze catalog.objects; analyze catalog.external_game_durations",

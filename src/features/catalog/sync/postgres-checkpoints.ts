@@ -34,7 +34,7 @@ export class PostgresCheckpoints implements CheckpointStore {
 
   async mark(
     name: string,
-    status: "running" | "completed" | "storage_guard" | "failed",
+    status: "running" | "completed" | "storage_guard" | "failed" | "paused",
     detail: Record<string, unknown> = {},
   ) {
     await this.db.query(
