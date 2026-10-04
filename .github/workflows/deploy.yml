@@ -139,54 +139,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Install the Square Cloud CLI
-        if: vars.ULOGGD_DEPLOY_HOLD != 'true'
-        uses: squarecloudofc/github-action@v2
-        with:
-          token: ${{ secrets.SQUARE_TOKEN }}
-          install-only: true
-
       - name: Commit to Square Cloud
         if: vars.ULOGGD_DEPLOY_HOLD != 'true'
         working-directory: square-deploy
         env:
           SQUARE_APPLICATION_ID: ${{ secrets.SQUARE_APPLICATION_ID }}
+          SQUARE_TOKEN: ${{ secrets.SQUARE_TOKEN }}
         run: |
           # Directory commits can omit node_modules. Send the verified artifact verbatim.
           archive="${RUNNER_TEMP}/uloggd-standalone.zip"
           zip -qr "${archive}" .
           unzip -Z1 "${archive}" | grep -Fx '.next/standalone/node_modules/@aws-sdk/client-s3/dist-cjs/index.js' >/dev/null
-          deploy_count() {
-            local raw count
-            raw="$(squarecloud app deploy list "${SQUARE_APPLICATION_ID}" --json 2>/dev/null)" || raw=''
-            count="$(printf '%s' "${raw}" | jq -r '[.[][].id] | unique | length' 2>/dev/null || true)"
-            case "${count}" in
-              ''|*[!0-9]*) echo unknown ;;
-              *) echo "${count}" ;;
-            esac
-          }
-          before="$(deploy_count)"
-          echo "distinct deploys before: ${before}"
-          delay=20
-          attempt=1
-          while [ "${attempt}" -le 3 ]; do
-            if squarecloud commit "${SQUARE_APPLICATION_ID}" --file "${archive}" --restart; then
-              echo "commit accepted on attempt ${attempt}"
-              exit 0
-            fi
-            echo "::warning::commit attempt ${attempt} failed"
-            if [ "${attempt}" -eq 3 ]; then
-              break
-            fi
-            sleep "${delay}"
-            after="$(deploy_count)"
-            echo "distinct deploys after: ${after}"
-            if [ "${before}" != unknown ] && [ "${after}" != unknown ] && [ "${after}" != "${before}" ]; then
-              echo '::notice::the upload landed despite the client error; not retrying'
-              exit 0
-            fi
-            attempt=$((attempt + 1))
-            delay=$((delay * 2))
-          done
-          echo '::error::commit failed after 3 attempts'
-          exit 1
+          node "${GITHUB_WORKSPACE}/scripts/deploy/commit-square.mjs" "${archive}"

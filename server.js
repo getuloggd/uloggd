@@ -8,6 +8,24 @@ const {
   createIgdbGate,
   attachIgdbGate,
 } = require("./src/integrations/igdb/igdb-gate");
+const { postgresTls } = require("./src/server/db/postgres-tls");
+
+// The host can expose shell-quoted PEM values to the launcher. Validate and
+// normalize once before forwarding them to Next, push and catalog processes.
+for (const prefix of ["DATABASE", "CATALOG_DATABASE"]) {
+  const ca = process.env[`${prefix}_CA_CERT`];
+  const cert = process.env[`${prefix}_CLIENT_CERT`];
+  const key = process.env[`${prefix}_CLIENT_KEY`];
+  if (!ca && !cert && !key) continue;
+  const material = postgresTls({ ca, cert, key });
+  for (const [suffix, value] of [
+    ["CA_CERT", material.ca],
+    ["CLIENT_CERT", material.cert],
+    ["CLIENT_KEY", material.key],
+  ]) {
+    if (value) process.env[`${prefix}_${suffix}`] = value;
+  }
+}
 
 const entrypoint = path.join(__dirname, ".next", "standalone", "server.js");
 const guard = path.join(__dirname, "src/server/runtime/worker-guard.js");

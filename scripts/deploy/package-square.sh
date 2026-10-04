@@ -123,4 +123,8 @@ argon_tmp="$(mktemp -d)"
 mkdir -p "${argon_dir}"
 tar -xzf "$(ls "${argon_tmp}"/*.tgz | head -1)" -C "${argon_dir}" --strip-components=1
 rm -rf "${argon_tmp}"
+# Source maps are optional debugging metadata and exceed the upload size budget
+# when complete modules are included for independent runtime jobs.
+find "${out}" -type f -name '*.map' -delete
+
 echo "package-square: deploy tree ready at ${out}"

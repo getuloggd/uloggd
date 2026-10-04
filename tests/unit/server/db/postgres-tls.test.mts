@@ -1,9 +1,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rootCertificates } from "node:tls";
 import {
   postgresConnection,
   postgresTls,
 } from "../../../../src/server/db/postgres-tls.js";
+
+test("shell quoted and escaped PEM retains the same trusted CA", () => {
+  const ca = rootCertificates[0];
+  for (const representation of [
+    ca,
+    JSON.stringify(ca),
+    "'" + ca.replaceAll("\n", "\\n") + "'",
+  ]) {
+    const configured = postgresTls({ ca: representation });
+    assert.equal(configured.ca, ca.trim());
+    assert.equal(configured.rejectUnauthorized, true);
+  }
+  assert.throws(
+    () => postgresTls({ ca: '"private-sentinel\\q"' }),
+    (error: Error) =>
+      error.message === "PostgreSQL TLS material is invalid" &&
+      !error.message.includes("sentinel"),
+  );
+});
 
 test("remote PostgreSQL always verifies TLS and URL options cannot override it", () => {
   const connection = postgresConnection({

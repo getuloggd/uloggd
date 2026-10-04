@@ -4,7 +4,20 @@ const { createSecureContext } = require("node:tls");
 const { X509Certificate } = require("node:crypto");
 
 function postgresTls({ ca, cert, key } = {}) {
-  const pem = (value) => value?.replace(/\\n/g, "\n").trim() || undefined;
+  const pem = (value) => {
+    if (!value?.trim()) return undefined;
+    let normalized = value.trim();
+    if (normalized.startsWith('"') && normalized.endsWith('"')) {
+      try {
+        normalized = JSON.parse(normalized);
+      } catch {
+        throw new Error("PostgreSQL TLS material is invalid");
+      }
+    } else if (normalized.startsWith("'") && normalized.endsWith("'")) {
+      normalized = normalized.slice(1, -1);
+    }
+    return normalized.replace(/\\n/g, "\n").trim() || undefined;
+  };
   const values = { ca: pem(ca), cert: pem(cert), key: pem(key) };
   if (Boolean(values.cert) !== Boolean(values.key))
     throw new Error(
