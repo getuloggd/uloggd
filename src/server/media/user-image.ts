@@ -1,8 +1,16 @@
 import { acquireImageSlot, loadSharp } from "./image-processing";
 import { encodeWebpWithExactFrames } from "./webp-animation";
-import { profileCropPixels, type ProfileCrop } from "@/features/media/profile-crop";
-export type ImageProcessingPhase = "validating" | "cropping" | "optimizing" | "screening" | "publishing";
-export type ImageProcessingOptions = { crop?: ProfileCrop; onPhase?: (phase: ImageProcessingPhase) => void; forceScreening?:boolean };
+import {
+  profileCropPixels,
+  type ProfileCrop,
+} from "@/features/media/profile-crop";
+export type ImageProcessingPhase =
+  "validating" | "cropping" | "optimizing" | "screening" | "publishing";
+export type ImageProcessingOptions = {
+  crop?: ProfileCrop;
+  onPhase?: (phase: ImageProcessingPhase) => void;
+  forceScreening?: boolean;
+};
 
 export type UserImageKind = "avatar" | "banner" | "screenshot" | "journal";
 export const MAX_IMAGE_INPUT_BYTES = 15 * 1024 * 1024;
@@ -51,9 +59,22 @@ export const AVIF_QUALITIES = [58, 54, 50, 46] as const;
 export const WEBP_QUALITIES = [82, 78, 75] as const;
 export const AVIF_EFFORT = 3;
 export const WEBP_EFFORT = 4;
-export type UserImageErrorCode = "invalid_image" | "invalid_crop" | "too_large" | "invalid_format" | "too_many_frames" | "too_many_pixels" | "animation_too_long" | "unsupported_animation";
+export type UserImageErrorCode =
+  | "invalid_image"
+  | "invalid_crop"
+  | "too_large"
+  | "invalid_format"
+  | "too_many_frames"
+  | "too_many_pixels"
+  | "animation_too_long"
+  | "unsupported_animation";
 export class InvalidUserImageError extends Error {
-  constructor(message: string, readonly code: UserImageErrorCode = "invalid_image") { super(message); }
+  constructor(
+    message: string,
+    readonly code: UserImageErrorCode = "invalid_image",
+  ) {
+    super(message);
+  }
 }
 
 function isAnimatedPng(input: Buffer) {
@@ -78,7 +99,13 @@ export type ProcessedUserImage = {
   optimizedBytes: number;
   compressionRatio: number;
   processingMs: number;
-  timings: {metadataMs:number;decodeMs:number|null;cropMs:number;decodeResizeMs:number;encodeMs:number};
+  timings: {
+    metadataMs: number;
+    decodeMs: number | null;
+    cropMs: number;
+    decodeResizeMs: number;
+    encodeMs: number;
+  };
 };
 
 /** Only the semaphore owner calls this; inference and encoding can share one slot. */
@@ -101,57 +128,123 @@ export async function processUserImageInSlot(
       animated: true,
     });
     const metadata = await source.metadata();
-    const metadataMs=performance.now()-started;
-    let decodeMs:number|null=null;let cropMs=0;
+    const metadataMs = performance.now() - started;
+    let decodeMs: number | null = null;
+    let cropMs = 0;
     const frames = metadata.pages ?? 1;
     const width = metadata.width ?? 0;
     const height = metadata.pageHeight ?? metadata.height ?? 0;
     const avif = metadata.format === "heif" && metadata.compression === "av1";
     const realMime = avif ? "image/avif" : `image/${metadata.format}`;
-    if (!width || !height || !IMAGE_MIME_TYPES.has(realMime) || (mime && mime !== realMime)) throw new InvalidUserImageError("unsupported image format", "invalid_format");
-    if (frames > 300) throw new InvalidUserImageError("too many animation frames", "too_many_frames");
-    if (width * height * frames > 40_000_000) throw new InvalidUserImageError("image pixel limit exceeded", "too_many_pixels");
+    if (
+      !width ||
+      !height ||
+      !IMAGE_MIME_TYPES.has(realMime) ||
+      (mime && mime !== realMime)
+    )
+      throw new InvalidUserImageError(
+        "unsupported image format",
+        "invalid_format",
+      );
+    if (frames > 300)
+      throw new InvalidUserImageError(
+        "too many animation frames",
+        "too_many_frames",
+      );
+    if (width * height * frames > 40_000_000)
+      throw new InvalidUserImageError(
+        "image pixel limit exceeded",
+        "too_many_pixels",
+      );
     // libvips cannot decode AVIF sequences or APNG reliably in this build. Never flatten them silently.
     if (
       frames === 1 &&
       ((avif && input.subarray(0, 64).includes(Buffer.from("avis"))) ||
         (metadata.format === "png" && isAnimatedPng(input)))
     )
-      throw new InvalidUserImageError("unsupported animation sequence", "unsupported_animation");
+      throw new InvalidUserImageError(
+        "unsupported animation sequence",
+        "unsupported_animation",
+      );
     const animated = frames > 1;
     const preset = IMAGE_PRESETS[kind];
     const delay = metadata.delay;
-    if (animated && (!preset.animatedHard || !delay || delay.length !== frames || delay.some(ms => !Number.isInteger(ms) || ms <= 0))) throw new InvalidUserImageError("animation unsupported", "unsupported_animation");
-    if (animated && delay!.reduce((a,b)=>a+b,0) > preset.duration) throw new InvalidUserImageError("animation exceeds duration limit", "animation_too_long");
+    if (
+      animated &&
+      (!preset.animatedHard ||
+        !delay ||
+        delay.length !== frames ||
+        delay.some((ms) => !Number.isInteger(ms) || ms <= 0))
+    )
+      throw new InvalidUserImageError(
+        "animation unsupported",
+        "unsupported_animation",
+      );
+    if (animated && delay!.reduce((a, b) => a + b, 0) > preset.duration)
+      throw new InvalidUserImageError(
+        "animation exceeds duration limit",
+        "animation_too_long",
+      );
     // Raw resized pixels avoid decoding the original on each quality step. Sharp handles per-frame resizing.
     const oriented = animated ? source : source.rotate();
     let pixels = oriented;
     if (options.crop) {
-      if (kind !== "avatar" && kind !== "banner") throw new InvalidUserImageError("invalid_crop", "invalid_crop");
+      if (kind !== "avatar" && kind !== "banner")
+        throw new InvalidUserImageError("invalid_crop", "invalid_crop");
       options.onPhase?.("cropping");
       // Decode/coalesce all frames once, then extract the same rectangle from every frame.
       // Extracting a rectangle from a stacked animation directly would lose its later frames.
-      const decodeStarted=performance.now();
-      const decoded = await oriented.toColourspace("srgb").ensureAlpha().raw().toBuffer({resolveWithObject:true});
-      decodeMs=performance.now()-decodeStarted;
-      const cropStarted=performance.now();
+      const decodeStarted = performance.now();
+      const decoded = await oriented
+        .toColourspace("srgb")
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      decodeMs = performance.now() - decodeStarted;
+      const cropStarted = performance.now();
       const frameHeight = decoded.info.pageHeight ?? decoded.info.height;
-      const box = profileCropPixels(options.crop, decoded.info.width, frameHeight, kind);
+      const box = profileCropPixels(
+        options.crop,
+        decoded.info.width,
+        frameHeight,
+        kind,
+      );
       const rowBytes = box.width * 4;
       const frameBytes = rowBytes * box.height;
       const cropped = Buffer.allocUnsafe(frameBytes * frames);
       for (let frame = 0; frame < frames; frame++) {
         for (let row = 0; row < box.height; row++) {
-          const start = ((frame * frameHeight + box.top + row) * decoded.info.width + box.left) * 4;
-          decoded.data.copy(cropped, frame * frameBytes + row * rowBytes, start, start + rowBytes);
+          const start =
+            ((frame * frameHeight + box.top + row) * decoded.info.width +
+              box.left) *
+            4;
+          decoded.data.copy(
+            cropped,
+            frame * frameBytes + row * rowBytes,
+            start,
+            start + rowBytes,
+          );
         }
       }
-      pixels = sharp(cropped,{animated,raw:{width:box.width,height:box.height*frames,channels:4,...(animated?{pageHeight:box.height}:{})}});
-      cropMs=performance.now()-cropStarted;
-      console.info("media.crop.complete",{kind,frames,decodeMs:Math.round(decodeMs),cropMs:Math.round(cropMs)});
+      pixels = sharp(cropped, {
+        animated,
+        raw: {
+          width: box.width,
+          height: box.height * frames,
+          channels: 4,
+          ...(animated ? { pageHeight: box.height } : {}),
+        },
+      });
+      cropMs = performance.now() - cropStarted;
+      console.info("media.crop.complete", {
+        kind,
+        frames,
+        decodeMs: Math.round(decodeMs),
+        cropMs: Math.round(cropMs),
+      });
     }
     options.onPhase?.("optimizing");
-    const resizeStarted=performance.now();
+    const resizeStarted = performance.now();
     const resized = await pixels
       .resize({
         width: preset.width,
@@ -164,12 +257,12 @@ export async function processUserImageInSlot(
       .toBuffer({ resolveWithObject: true });
     // Without a crop libvips fuses decode and resize. Report that combined cost
     // instead of adding an extra decode merely to produce separate measurements.
-    const decodeResizeMs=performance.now()-resizeStarted;
+    const decodeResizeMs = performance.now() - resizeStarted;
     const pageHeight = resized.info.pageHeight ?? resized.info.height;
     const qualities = animated ? WEBP_QUALITIES : AVIF_QUALITIES;
     const hard = animated ? preset.animatedHard : preset.hard;
     let output: Buffer | undefined;
-    const encodeStarted=performance.now();
+    const encodeStarted = performance.now();
     for (const quality of qualities) {
       const encoder = sharp(resized.data, {
         animated,
@@ -198,11 +291,22 @@ export async function processUserImageInSlot(
       ).toBuffer();
       if (animated) {
         const encoded = await sharp(output).metadata();
-        if (encoded.pages !== frames || JSON.stringify(encoded.delay) !== JSON.stringify(delay) || (encoded.loop ?? 0) !== (metadata.loop ?? 0)) {
-          output = await encodeWebpWithExactFrames(sharp, resized.data, {
-            width: resized.info.width, height: pageHeight, channels: resized.info.channels as 3 | 4,
-            delay: delay!, loop: metadata.loop ?? 0, quality, effort: WEBP_EFFORT, maxBytes: hard,
-          }) ?? undefined;
+        if (
+          encoded.pages !== frames ||
+          JSON.stringify(encoded.delay) !== JSON.stringify(delay) ||
+          (encoded.loop ?? 0) !== (metadata.loop ?? 0)
+        ) {
+          output =
+            (await encodeWebpWithExactFrames(sharp, resized.data, {
+              width: resized.info.width,
+              height: pageHeight,
+              channels: resized.info.channels as 3 | 4,
+              delay: delay!,
+              loop: metadata.loop ?? 0,
+              quality,
+              effort: WEBP_EFFORT,
+              maxBytes: hard,
+            })) ?? undefined;
           if (!output) continue;
         }
       }
@@ -210,8 +314,15 @@ export async function processUserImageInSlot(
     }
     if (!output || output.length > hard)
       throw new InvalidUserImageError("optimized image exceeds hard limit");
-    const encodeMs=performance.now()-encodeStarted;
-    console.info("media.encode.complete",{kind,animated,frames,encodeMs:Math.round(encodeMs),inputBytes:input.length,outputBytes:output.length});
+    const encodeMs = performance.now() - encodeStarted;
+    console.info("media.encode.complete", {
+      kind,
+      animated,
+      frames,
+      encodeMs: Math.round(encodeMs),
+      inputBytes: input.length,
+      outputBytes: output.length,
+    });
     const final = await sharp(output).metadata();
     if (
       (final.pages ?? 1) !== frames ||
@@ -232,7 +343,13 @@ export async function processUserImageInSlot(
       optimizedBytes: output.length,
       compressionRatio: output.length / input.length,
       processingMs: Math.round(performance.now() - started),
-      timings:{metadataMs:Math.round(metadataMs),decodeMs:decodeMs===null?null:Math.round(decodeMs),cropMs:Math.round(cropMs),decodeResizeMs:Math.round(decodeResizeMs),encodeMs:Math.round(encodeMs)},
+      timings: {
+        metadataMs: Math.round(metadataMs),
+        decodeMs: decodeMs === null ? null : Math.round(decodeMs),
+        cropMs: Math.round(cropMs),
+        decodeResizeMs: Math.round(decodeResizeMs),
+        encodeMs: Math.round(encodeMs),
+      },
     };
     console.info("media.process.complete", {
       type: kind,
@@ -242,7 +359,8 @@ export async function processUserImageInSlot(
     return result;
   } catch (error) {
     if (error instanceof InvalidUserImageError) throw error;
-    if (error instanceof Error && error.message === "invalid_crop") throw new InvalidUserImageError("invalid_crop", "invalid_crop");
+    if (error instanceof Error && error.message === "invalid_crop")
+      throw new InvalidUserImageError("invalid_crop", "invalid_crop");
     throw new InvalidUserImageError("image could not be decoded");
   }
 }

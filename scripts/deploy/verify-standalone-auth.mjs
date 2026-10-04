@@ -15,8 +15,18 @@ try {
   if (!(await bcrypt.compare("StandaloneAccess123!", value)))
     throw Error("Native bcrypt probe failed");
   const argon2 = load("@node-rs/argon2");
-  const modern = await argon2.hash("StandaloneAccess123!", { algorithm: 2, memoryCost: 65536, timeCost: 3, parallelism: 1, outputLen: 32 });
-  if (!modern.startsWith("$argon2id$") || !(await argon2.verify(modern,"StandaloneAccess123!"))) throw Error("Native Argon2id probe failed");
+  const modern = await argon2.hash("StandaloneAccess123!", {
+    algorithm: 2,
+    memoryCost: 65536,
+    timeCost: 3,
+    parallelism: 1,
+    outputLen: 32,
+  });
+  if (
+    !modern.startsWith("$argon2id$") ||
+    !(await argon2.verify(modern, "StandaloneAccess123!"))
+  )
+    throw Error("Native Argon2id probe failed");
   const { Pool } = load("pg");
   const pool = new Pool({ max: 1 });
   await pool.end();

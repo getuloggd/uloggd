@@ -1,8 +1,8 @@
 import "server-only";
-import {createIgdbClient} from "./igdb-client";
-import {mapCatalogQueries} from "@/server/cache/catalog-concurrency";
-import {inCatalogBackground} from "@/server/cache/catalog-background";
-type TwitchToken={access_token:string;expires_in:number};
+import { createIgdbClient } from "./igdb-client";
+import { mapCatalogQueries } from "@/server/cache/catalog-concurrency";
+import { inCatalogBackground } from "@/server/cache/catalog-background";
+type TwitchToken = { access_token: string; expires_in: number };
 let tokenCache: { value: string; expiresAt: number } | null = null;
 let tokenFlight: Promise<string> | null = null;
 
@@ -52,7 +52,6 @@ async function fetchAccessToken() {
   return data.access_token;
 }
 
-
 /** One live lease per fetch, coordinated by the cluster primary. */
 declare global {
   var uloggdIgdbClient: ReturnType<typeof createIgdbClient> | undefined;
@@ -81,7 +80,7 @@ const BREAKER_STRIKES = 3;
 const BREAKER_MAX_MS = 30_000;
 let strikes = 0;
 let breakerUntil = 0;
-let nextJobRequest=0;
+let nextJobRequest = 0;
 
 function breakerOpen() {
   return Date.now() < breakerUntil;
@@ -107,26 +106,34 @@ function holdIgdb(ms: number) {
   igdbClient.hold(ms);
 }
 
-export async function igdbFetch<T>(endpoint: string, body: string): Promise<T[]> {
+export async function igdbFetch<T>(
+  endpoint: string,
+  body: string,
+): Promise<T[]> {
   const clientId = process.env.TWITCH_CLIENT_ID;
   if (!clientId) throw new Error("Missing Twitch client ID");
   const token = await getAccessToken();
   for (let attempt = 0; ; attempt += 1) {
-    if(globalThis.uloggdCatalogueCli){
+    if (globalThis.uloggdCatalogueCli) {
       // Reserve background capacity before taking the shared four/sec lease.
       // Sync work must leave capacity for visitors' cold catalog misses.
-      const start=Math.max(Date.now(),nextJobRequest);nextJobRequest=start+1100;
-      if(start>Date.now())await new Promise(resolve=>setTimeout(resolve,start-Date.now()));
+      const start = Math.max(Date.now(), nextJobRequest);
+      nextJobRequest = start + 1100;
+      if (start > Date.now())
+        await new Promise((resolve) => setTimeout(resolve, start - Date.now()));
     }
     if (breakerOpen()) throw new Error("IGDB is rate limited right now");
     const release = await igdbClient.acquire(
-      inCatalogBackground() || globalThis.uloggdCatalogueCli ? "background" : "foreground",
+      inCatalogBackground() || globalThis.uloggdCatalogueCli
+        ? "background"
+        : "foreground",
     );
     let delay = 0;
-    let releaseShared:(()=>void)|undefined;
+    let releaseShared: (() => void) | undefined;
     try {
-      const {acquireSharedIgdbRequest}=await import("./shared-request-gate");
-      releaseShared=await acquireSharedIgdbRequest();
+      const { acquireSharedIgdbRequest } =
+        await import("./shared-request-gate");
+      releaseShared = await acquireSharedIgdbRequest();
       if (breakerOpen()) throw new Error("IGDB is rate limited right now");
       const response = await fetch(`https://api.igdb.com/v4/${endpoint}`, {
         method: "POST",

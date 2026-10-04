@@ -1,12 +1,21 @@
 import { acquireImageSlot, loadSharp } from "./image-processing";
-import { processUserImageInSlot, InvalidUserImageError, type ImageProcessingOptions } from "./user-image";
+import {
+  processUserImageInSlot,
+  InvalidUserImageError,
+  type ImageProcessingOptions,
+} from "./user-image";
 import { verdictFor } from "@/features/media/image-sensitivity";
-import { screeningViews, SCREENING_INPUT, type ScreeningFrame } from "./server-image-views";
+import {
+  screeningViews,
+  SCREENING_INPUT,
+  type ScreeningFrame,
+} from "./server-image-views";
 import { createHash } from "node:crypto";
 import { join, sep } from "node:path";
 
 const MAX_PIXELS = 40_000_000;
-export const PROFILE_SCREENING_VERSION = "mobilenet-v2-nsfwjs-4.3-views7-policy-v1";
+export const PROFILE_SCREENING_VERSION =
+  "mobilenet-v2-nsfwjs-4.3-views7-policy-v1";
 
 type Model = Awaited<ReturnType<(typeof import("nsfwjs"))["load"]>>;
 let modelPromise: Promise<Model> | null = null;
@@ -15,20 +24,36 @@ const verifiedImages = new Map<string, { verdict: Verdict; expires: number }>();
 const analyses = new Map<string, Promise<Verdict>>();
 
 /** Only verdicts computed here are reusable. Client predictions are never trusted. */
-async function verifiedVerdict(processed: Buffer, onFrame?:()=>void, force=false): Promise<Verdict> {
+async function verifiedVerdict(
+  processed: Buffer,
+  onFrame?: () => void,
+  force = false,
+): Promise<Verdict> {
   // Benchmarks can explicitly perform real inference on repeat samples.
   // No request input is ever mapped to this server option.
-  if(force)return classifyAnimation(processed,onFrame);
-  const key = PROFILE_SCREENING_VERSION+":"+createHash("sha256").update(processed).digest("hex");
+  if (force) return classifyAnimation(processed, onFrame);
+  const key =
+    PROFILE_SCREENING_VERSION +
+    ":" +
+    createHash("sha256").update(processed).digest("hex");
   const cached = verifiedImages.get(key);
   if (cached && cached.expires > Date.now()) {
     verifiedImages.delete(key);
     verifiedImages.set(key, cached);
-    return {...cached.verdict,metrics:{...cached.verdict.metrics,decodeMs:0,screenMs:0,screeningInputs:0,cacheHit:true}};
+    return {
+      ...cached.verdict,
+      metrics: {
+        ...cached.verdict.metrics,
+        decodeMs: 0,
+        screenMs: 0,
+        screeningInputs: 0,
+        cacheHit: true,
+      },
+    };
   }
   const pending = analyses.get(key);
   if (pending) return pending;
-  const analysis = classifyAnimation(processed,onFrame)
+  const analysis = classifyAnimation(processed, onFrame)
     .then((verdict) => {
       verifiedImages.set(key, {
         verdict,
@@ -72,7 +97,11 @@ async function loadModel() {
   return modelPromise;
 }
 
-async function classifyNormalizedImage(processed: Buffer | ScreeningFrame, seenInputs?: Set<string>,countInput:()=>void=()=>{}) {
+async function classifyNormalizedImage(
+  processed: Buffer | ScreeningFrame,
+  seenInputs?: Set<string>,
+  countInput: () => void = () => {},
+) {
   const tf = await import("@tensorflow/tfjs");
   const model = await loadModel();
   for await (const raw of screeningViews(processed, seenInputs)) {
@@ -110,15 +139,16 @@ async function classifyNormalizedImage(processed: Buffer | ScreeningFrame, seenI
 }
 
 /** Inspect every published frame, including frames too brief to notice manually. */
-async function classifyAnimation(processed: Buffer,onFrame?:()=>void) {
-  const started=performance.now();
-  let screeningInputs=0;
+async function classifyAnimation(processed: Buffer, onFrame?: () => void) {
+  const started = performance.now();
+  let screeningInputs = 0;
   const sharp = await loadSharp();
-  const metadata = await sharp(processed,{animated:true}).metadata();
+  const metadata = await sharp(processed, { animated: true }).metadata();
   const pages = metadata.pages ?? 1;
   const swap = pages === 1 && (metadata.orientation ?? 0) >= 5;
-  const width=(swap?metadata.height:metadata.width)??0;
-  const height=(swap?metadata.width:metadata.pageHeight??metadata.height)??0;
+  const width = (swap ? metadata.height : metadata.width) ?? 0;
+  const height =
+    (swap ? metadata.width : (metadata.pageHeight ?? metadata.height)) ?? 0;
   if (
     !metadata.width ||
     !metadata.height ||
@@ -129,28 +159,63 @@ async function classifyAnimation(processed: Buffer,onFrame?:()=>void) {
   // Small animations decode once; large ones decode contiguous bounded blocks.
   // Every frame is still examined, with no sampling and no PNG intermediates.
   const stride = width * height * 4;
-  const batchPages=Math.max(1,Math.min(pages,Math.floor(32*1024**2/stride)));
-  let decodeMs=0;
+  const batchPages = Math.max(
+    1,
+    Math.min(pages, Math.floor((32 * 1024 ** 2) / stride)),
+  );
+  let decodeMs = 0;
   const seen = new Set<string>();
   const seenInputs = new Set<string>();
-  for(let first=0;first<pages;first+=batchPages){
-    const count=Math.min(batchPages,pages-first);
-    const decodeStarted=performance.now();
-    const decoded=await sharp(processed,{page:first,pages:count,limitInputPixels:MAX_PIXELS})
-      .rotate().toColourspace("srgb").ensureAlpha().raw().toBuffer({resolveWithObject:true});
-    decodeMs+=Math.round(performance.now()-decodeStarted);
-    if(decoded.info.width!==width||decoded.info.height!==height*count)throw new InvalidUserImageError("invalid animation dimensions");
-  for (let page = 0; page < count; page += 1) {
-    onFrame?.();
-    const frame = decoded.data.subarray(page * stride, (page + 1) * stride);
-    const digest = createHash("sha256").update(frame).digest("hex");
-    if (seen.has(digest)) continue;
-    seen.add(digest);
-    const verdict = await classifyNormalizedImage({data:frame,width,height,channels:4}, seenInputs,()=>{screeningInputs++;});
-    if (verdict.sensitive) return {verdict,metrics:{decodeMs,screenMs:Math.round(performance.now()-started),screeningInputs,cacheHit:false}};
+  for (let first = 0; first < pages; first += batchPages) {
+    const count = Math.min(batchPages, pages - first);
+    const decodeStarted = performance.now();
+    const decoded = await sharp(processed, {
+      page: first,
+      pages: count,
+      limitInputPixels: MAX_PIXELS,
+    })
+      .rotate()
+      .toColourspace("srgb")
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    decodeMs += Math.round(performance.now() - decodeStarted);
+    if (decoded.info.width !== width || decoded.info.height !== height * count)
+      throw new InvalidUserImageError("invalid animation dimensions");
+    for (let page = 0; page < count; page += 1) {
+      onFrame?.();
+      const frame = decoded.data.subarray(page * stride, (page + 1) * stride);
+      const digest = createHash("sha256").update(frame).digest("hex");
+      if (seen.has(digest)) continue;
+      seen.add(digest);
+      const verdict = await classifyNormalizedImage(
+        { data: frame, width, height, channels: 4 },
+        seenInputs,
+        () => {
+          screeningInputs++;
+        },
+      );
+      if (verdict.sensitive)
+        return {
+          verdict,
+          metrics: {
+            decodeMs,
+            screenMs: Math.round(performance.now() - started),
+            screeningInputs,
+            cacheHit: false,
+          },
+        };
+    }
   }
-  }
-  return {verdict:{ sensitive: false, reason: null, checked: true },metrics:{decodeMs,screenMs:Math.round(performance.now()-started),screeningInputs,cacheHit:false}};
+  return {
+    verdict: { sensitive: false, reason: null, checked: true },
+    metrics: {
+      decodeMs,
+      screenMs: Math.round(performance.now() - started),
+      screeningInputs,
+      cacheHit: false,
+    },
+  };
 }
 
 /** Classify the exact bytes that an upload route is about to publish. */
@@ -172,19 +237,29 @@ export async function screenProfileImage(
   mime?: string,
   options: ImageProcessingOptions = {},
 ) {
-  const queueStarted=performance.now();
+  const queueStarted = performance.now();
   const release = await acquireImageSlot({ timeoutMs: 2000, maxQueued: 2 });
-  const queueMs=Math.round(performance.now()-queueStarted);
+  const queueMs = Math.round(performance.now() - queueStarted);
   try {
     const image = await processUserImageInSlot(input, kind, mime, options);
     options.onPhase?.("screening");
-    const screening=await verifiedVerdict(image.buffer,()=>options.onPhase?.("screening"),options.forceScreening);
-    console.info("media.screen.complete",{kind,animated:image.animated,frames:image.frames,queueMs,...screening.metrics});
+    const screening = await verifiedVerdict(
+      image.buffer,
+      () => options.onPhase?.("screening"),
+      options.forceScreening,
+    );
+    console.info("media.screen.complete", {
+      kind,
+      animated: image.animated,
+      frames: image.frames,
+      queueMs,
+      ...screening.metrics,
+    });
     return {
       processed: image.buffer,
       image,
       verdict: screening.verdict,
-      screening:{...screening.metrics,queueMs},
+      screening: { ...screening.metrics, queueMs },
     };
   } finally {
     release();

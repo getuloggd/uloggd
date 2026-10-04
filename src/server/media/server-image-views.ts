@@ -2,14 +2,25 @@ import { loadSharp } from "./image-processing";
 import { createHash } from "node:crypto";
 
 export const SCREENING_INPUT = 224;
-export type ScreeningFrame = { data: Buffer; width: number; height: number; channels: 3 | 4 };
+export type ScreeningFrame = {
+  data: Buffer;
+  width: number;
+  height: number;
+  channels: 3 | 4;
+};
 
 /** Bounded, sequential views of the published bytes, never replacement uploads. */
 async function* candidateViews(processed: Buffer | ScreeningFrame) {
   const sharp = await loadSharp();
   const input = Buffer.isBuffer(processed)
     ? sharp(processed, { limitInputPixels: 40_000_000 }).rotate()
-    : sharp(processed.data, { raw: { width: processed.width, height: processed.height, channels: processed.channels } });
+    : sharp(processed.data, {
+        raw: {
+          width: processed.width,
+          height: processed.height,
+          channels: processed.channels,
+        },
+      });
   const source = await input
     .flatten({ background: "#ffffff" })
     .toColourspace("srgb")
@@ -23,7 +34,8 @@ async function* candidateViews(processed: Buffer | ScreeningFrame) {
     .raw()
     .toBuffer({ resolveWithObject: true });
   const { width, height, channels } = source.info;
-  const fromSource = () => sharp(source.data, { raw: { width, height, channels } });
+  const fromSource = () =>
+    sharp(source.data, { raw: { width, height, channels } });
   const raw = (image: ReturnType<typeof sharp>) =>
     image
       .resize(SCREENING_INPUT, SCREENING_INPUT, { fit: "fill" })
@@ -44,7 +56,15 @@ async function* candidateViews(processed: Buffer | ScreeningFrame) {
       trimmed.info.height > 1 &&
       (trimmed.info.width < width || trimmed.info.height < height)
     )
-      yield await raw(sharp(trimmed.data, { raw: { width: trimmed.info.width, height: trimmed.info.height, channels: trimmed.info.channels } }));
+      yield await raw(
+        sharp(trimmed.data, {
+          raw: {
+            width: trimmed.info.width,
+            height: trimmed.info.height,
+            channels: trimmed.info.channels,
+          },
+        }),
+      );
   }
   // Colour casts and mild loss of contrast should not be the only view.
   yield await raw(fromSource().normalise().sharpen({ sigma: 1 }));
@@ -54,7 +74,15 @@ async function* candidateViews(processed: Buffer | ScreeningFrame) {
     .sharpen({ sigma: 1 })
     .raw()
     .toBuffer({ resolveWithObject: true });
-  yield await raw(sharp(monochrome.data, { raw: { width: monochrome.info.width, height: monochrome.info.height, channels: monochrome.info.channels } }));
+  yield await raw(
+    sharp(monochrome.data, {
+      raw: {
+        width: monochrome.info.width,
+        height: monochrome.info.height,
+        channels: monochrome.info.channels,
+      },
+    }),
+  );
   const side = Math.min(width, height);
   if (width !== height)
     yield await raw(
@@ -84,7 +112,10 @@ async function* candidateViews(processed: Buffer | ScreeningFrame) {
 }
 
 /** At most seven views; identical model inputs only require one inference. */
-export async function* screeningViews(processed: Buffer | ScreeningFrame, seen = new Set<string>()) {
+export async function* screeningViews(
+  processed: Buffer | ScreeningFrame,
+  seen = new Set<string>(),
+) {
   for await (const raw of candidateViews(processed)) {
     const digest = createHash("sha256").update(raw).digest("hex");
     if (seen.has(digest)) continue;

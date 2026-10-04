@@ -3798,5 +3798,9 @@ a.year-top-game:hover .year-top-copy strong {
   border: 1px solid var(--console-border);
   border-radius: 10px;
 }
-.profile-crop-progress .image-upload-progress > img { display: none; }
-.profile-crop-progress .image-upload-progress { background: var(--console-inset); }
+.profile-crop-progress .image-upload-progress > img {
+  display: none;
+}
+.profile-crop-progress .image-upload-progress {
+  background: var(--console-inset);
+}

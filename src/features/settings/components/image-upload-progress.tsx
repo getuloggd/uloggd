@@ -1,6 +1,7 @@
 import { Check, LoaderCircle } from "lucide-react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-export type UploadPhase = "validating" | "cropping" | "optimizing" | "screening" | "publishing";
+export type UploadPhase =
+  "validating" | "cropping" | "optimizing" | "screening" | "publishing";
 
 export type ImageUploadState = {
   kind: "avatar" | "banner";
@@ -39,9 +40,30 @@ export function ImageUploadProgress({
       : state.phase !== "done"
         ? tri(
             lang,
-            ({validating:"Validando o arquivo",cropping:"Aplicando o recorte",optimizing:"Otimizando a imagem",screening:"Verificando o conteúdo",publishing:"Salvando a imagem",processing:"Processando a imagem"})[state.phase],
-            ({validating:"Validating file",cropping:"Applying crop",optimizing:"Optimizing image",screening:"Checking content",publishing:"Saving image",processing:"Processing image"})[state.phase],
-            ({validating:"Validando archivo",cropping:"Aplicando recorte",optimizing:"Optimizando imagen",screening:"Verificando contenido",publishing:"Guardando imagen",processing:"Procesando imagen"})[state.phase],
+            {
+              validating: "Validando o arquivo",
+              cropping: "Aplicando o recorte",
+              optimizing: "Otimizando a imagem",
+              screening: "Verificando o conteúdo",
+              publishing: "Salvando a imagem",
+              processing: "Processando a imagem",
+            }[state.phase],
+            {
+              validating: "Validating file",
+              cropping: "Applying crop",
+              optimizing: "Optimizing image",
+              screening: "Checking content",
+              publishing: "Saving image",
+              processing: "Processing image",
+            }[state.phase],
+            {
+              validating: "Validando archivo",
+              cropping: "Aplicando recorte",
+              optimizing: "Optimizando imagen",
+              screening: "Verificando contenido",
+              publishing: "Guardando imagen",
+              processing: "Procesando imagen",
+            }[state.phase],
           )
         : tri(lang, "Imagem atualizada", "Image updated", "Imagen actualizada");
   return (
@@ -105,21 +127,44 @@ export function postWithProgress(
     const request = new XMLHttpRequest();
     request.open("POST", url);
     request.responseType = "text";
-    if(onPhase) request.setRequestHeader("Accept","application/x-ndjson");
-    let offset=0;
-    let final: {status:number;result:Record<string,unknown>} | undefined;
-    const read=()=>{
-      if(!onPhase || !request.getResponseHeader("Content-Type")?.includes("ndjson"))return;
-      const text=request.responseText;
-      if(text.length>65536){request.abort();return;}
-      let end:number;
-      while((end=text.indexOf("\n",offset))>=0){
-        const event=JSON.parse(text.slice(offset,end));offset=end+1;
-        if(["validating","cropping","optimizing","screening","publishing"].includes(event.phase)) onPhase(event.phase);
-        if(event.result)final=event;
+    if (onPhase) request.setRequestHeader("Accept", "application/x-ndjson");
+    let offset = 0;
+    let final: { status: number; result: Record<string, unknown> } | undefined;
+    const read = () => {
+      if (
+        !onPhase ||
+        !request.getResponseHeader("Content-Type")?.includes("ndjson")
+      )
+        return;
+      const text = request.responseText;
+      if (text.length > 65536) {
+        request.abort();
+        return;
+      }
+      let end: number;
+      while ((end = text.indexOf("\n", offset)) >= 0) {
+        const event = JSON.parse(text.slice(offset, end));
+        offset = end + 1;
+        if (
+          [
+            "validating",
+            "cropping",
+            "optimizing",
+            "screening",
+            "publishing",
+          ].includes(event.phase)
+        )
+          onPhase(event.phase);
+        if (event.result) final = event;
       }
     };
-    request.onprogress=()=>{try{read();}catch{request.abort();}};
+    request.onprogress = () => {
+      try {
+        read();
+      } catch {
+        request.abort();
+      }
+    };
     let uploaded = false;
     const sent = () => {
       if (uploaded) return;
@@ -137,22 +182,41 @@ export function postWithProgress(
       if (event.loaded >= event.total) sent();
     };
     request.upload.onload = sent;
-    const abort=()=>request.abort();
-    const cleanup=()=>signal?.removeEventListener("abort",abort);
+    const abort = () => request.abort();
+    const cleanup = () => signal?.removeEventListener("abort", abort);
     request.onload = () => {
       cleanup();
-      try{read();const status=final?.status??request.status;
-        resolve({ok:status>=200&&status<300,json:final?.result??JSON.parse(request.responseText||"{}")});
-      }catch{reject(new Error("invalid_response"));}
+      try {
+        read();
+        const status = final?.status ?? request.status;
+        resolve({
+          ok: status >= 200 && status < 300,
+          json: final?.result ?? JSON.parse(request.responseText || "{}"),
+        });
+      } catch {
+        reject(new Error("invalid_response"));
+      }
     };
-    request.onerror = () => {cleanup();reject(new Error("network"));};
-    request.onabort=()=>{cleanup();reject(new Error("cancelled"));};
-    request.ontimeout=()=>{cleanup();reject(new Error("timeout"));};
+    request.onerror = () => {
+      cleanup();
+      reject(new Error("network"));
+    };
+    request.onabort = () => {
+      cleanup();
+      reject(new Error("cancelled"));
+    };
+    request.ontimeout = () => {
+      cleanup();
+      reject(new Error("timeout"));
+    };
     // Every frame is checked. Large valid animations can outlast three minutes;
     // phase events keep the user informed while this bounded request completes.
-    request.timeout=600000;
-    if(signal?.aborted){reject(new Error("cancelled"));return;}
-    signal?.addEventListener("abort",abort,{once:true});
+    request.timeout = 600000;
+    if (signal?.aborted) {
+      reject(new Error("cancelled"));
+      return;
+    }
+    signal?.addEventListener("abort", abort, { once: true });
     request.send(body);
   });
 }

@@ -268,7 +268,8 @@ export function claimProfileImageChange(
   owner: AuthUser,
   kind: "avatar" | "banner",
 ) {
-  if(kind!=="avatar"&&kind!=="banner")throw new Error("Invalid image kind");
+  if (kind !== "avatar" && kind !== "banner")
+    throw new Error("Invalid image kind");
   return settleDatabase(
     backendOwnedDatabase(owner, async (db) =>
       Number(
@@ -286,18 +287,36 @@ export function replaceProfileMedia(
   kind: "avatar" | "banner",
   key: string | null,
   reuse = false,
-  verification?: {digest:string;policyVersion:string},
+  verification?: { digest: string; policyVersion: string },
 ) {
   return settleDatabase(
-    backendOwnedDatabase(owner, async (db) => Number((await db.execute<{wait:number}>(
-        sql`select public.commit_profile_media(owner=>${owner.id}::uuid,kind=>${kind},key=>${key},reuse=>${reuse},digest=>${verification?.digest??null},policy_version=>${verification?.policyVersion??null}) as wait`,
-      )).rows[0].wait),
+    backendOwnedDatabase(owner, async (db) =>
+      Number(
+        (
+          await db.execute<{ wait: number }>(
+            sql`select public.commit_profile_media(owner=>${owner.id}::uuid,kind=>${kind},key=>${key},reuse=>${reuse},digest=>${verification?.digest ?? null},policy_version=>${verification?.policyVersion ?? null}) as wait`,
+          )
+        ).rows[0].wait,
+      ),
     ),
   );
 }
 
-export function verifiedProfileMedia(owner:AuthUser,kind:"avatar"|"banner",key:string,version:string) {
-  return backendOwnedDatabase(owner,async db=>(await db.execute(sql`select digest from private.verified_profile_media where storage_key=${key} and profile_id=${owner.id}::uuid and kind=${kind} and policy_version=${version}`)).rows[0]??null);
+export function verifiedProfileMedia(
+  owner: AuthUser,
+  kind: "avatar" | "banner",
+  key: string,
+  version: string,
+) {
+  return backendOwnedDatabase(
+    owner,
+    async (db) =>
+      (
+        await db.execute(
+          sql`select digest from private.verified_profile_media where storage_key=${key} and profile_id=${owner.id}::uuid and kind=${kind} and policy_version=${version}`,
+        )
+      ).rows[0] ?? null,
+  );
 }
 export function readProfileImageHistory(
   owner: AuthUser,

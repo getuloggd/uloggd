@@ -23,7 +23,7 @@ async function main() {
       "Usage: tsx scripts/restore-follow-notifications.ts USERNAME [--apply] [--mutual PEER ...]",
     );
   const client = new Client({
-    ...postgresConnection(process.env,"DIRECT_URL"),
+    ...postgresConnection(process.env, "DIRECT_URL"),
     connectionTimeoutMillis: 10_000,
   });
   await client.connect();

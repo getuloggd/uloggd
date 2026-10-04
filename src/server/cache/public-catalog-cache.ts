@@ -34,7 +34,11 @@ export function createPublicCatalogCache({
   maxEntries?: number;
   waitMs?: number;
   onRefreshError?: (error: unknown) => void;
-  onRead?: (event:{source:"memory"|"redis";keys:number;latencyMs:number})=>void;
+  onRead?: (event: {
+    source: "memory" | "redis";
+    keys: number;
+    latencyMs: number;
+  }) => void;
 }) {
   const memory = new Map<string, CatalogEntry & { bytes: number }>();
   const flights = new Map<string, Promise<unknown[]>>();
@@ -149,7 +153,7 @@ export function createPublicCatalogCache({
       load: (keys: string[]) => Promise<Map<string, T[]>>,
       options: Options,
     ): Promise<Map<string, T[]>> {
-      const started=performance.now();
+      const started = performance.now();
       const wanted = [...new Set(keys)];
       const saved = new Map<string, CatalogEntry>();
       const missing: string[] = [];
@@ -167,11 +171,21 @@ export function createPublicCatalogCache({
           saved.set(key, entry);
         } else missing.push(key);
       }
-      if(wanted.length>missing.length)onRead({source:"memory",keys:wanted.length-missing.length,latencyMs:performance.now()-started});
+      if (wanted.length > missing.length)
+        onRead({
+          source: "memory",
+          keys: wanted.length - missing.length,
+          latencyMs: performance.now() - started,
+        });
       if (missing.length) {
-        const redisStarted=performance.now();
+        const redisStarted = performance.now();
         const persisted = await store.read(missing, options.ttlMs);
-        onRead({source:"redis",keys:[...persisted.values()].filter(entry=>entry.value!==null).length,latencyMs:performance.now()-redisStarted});
+        onRead({
+          source: "redis",
+          keys: [...persisted.values()].filter((entry) => entry.value !== null)
+            .length,
+          latencyMs: performance.now() - redisStarted,
+        });
         for (const [key, entry] of persisted) {
           saved.set(key, entry);
           remember(key, entry);

@@ -4,19 +4,65 @@ export function profileImageError(
   code?: string,
   retryAfter = 60,
 ) {
-  const specific:Record<string,[string,string,string]>={
-    invalid_format:["Formato não suportado. Use JPEG, PNG, AVIF, GIF ou WebP.","Unsupported format. Use JPEG, PNG, AVIF, GIF or WebP.","Formato no compatible. Usa JPEG, PNG, AVIF, GIF o WebP."],
-    too_large:["O arquivo ultrapassa 15 MB. Escolha uma imagem menor.","The file exceeds 15 MB. Choose a smaller image.","El archivo supera 15 MB. Elige una imagen más pequeña."],
-    too_many_frames:["A animação ultrapassa 300 quadros. Escolha uma versão mais curta.","The animation exceeds 300 frames. Choose a shorter version.","La animación supera 300 cuadros. Elige una versión más corta."],
-    too_many_pixels:["A resolução total da imagem é muito alta. Reduza suas dimensões antes de enviar.","The image's total resolution is too high. Reduce its dimensions before uploading.","La resolución total es demasiado alta. Reduce las dimensiones antes de subirla."],
-    animation_too_long:["A animação é longa demais. Use até 15 segundos para foto ou 20 segundos para banner.","The animation is too long. Use up to 15 seconds for avatars or 20 seconds for banners.","La animación es demasiado larga. Usa hasta 15 segundos para foto o 20 segundos para banner."],
-    unsupported_animation:["Esta animação não é compatível. Use GIF ou WebP animado.","This animation is unsupported. Use animated GIF or WebP.","Esta animación no es compatible. Usa GIF o WebP animado."],
-    profile_update_failed:["O arquivo foi processado, mas não foi possível atualizar o perfil. Sua imagem atual foi mantida.","The file was processed, but the profile could not be updated. Your current image was kept.","El archivo se procesó, pero no se pudo actualizar el perfil. Se conservó tu imagen actual."],
+  const specific: Record<string, [string, string, string]> = {
+    invalid_format: [
+      "Formato não suportado. Use JPEG, PNG, AVIF, GIF ou WebP.",
+      "Unsupported format. Use JPEG, PNG, AVIF, GIF or WebP.",
+      "Formato no compatible. Usa JPEG, PNG, AVIF, GIF o WebP.",
+    ],
+    too_large: [
+      "O arquivo ultrapassa 15 MB. Escolha uma imagem menor.",
+      "The file exceeds 15 MB. Choose a smaller image.",
+      "El archivo supera 15 MB. Elige una imagen más pequeña.",
+    ],
+    too_many_frames: [
+      "A animação ultrapassa 300 quadros. Escolha uma versão mais curta.",
+      "The animation exceeds 300 frames. Choose a shorter version.",
+      "La animación supera 300 cuadros. Elige una versión más corta.",
+    ],
+    too_many_pixels: [
+      "A resolução total da imagem é muito alta. Reduza suas dimensões antes de enviar.",
+      "The image's total resolution is too high. Reduce its dimensions before uploading.",
+      "La resolución total es demasiado alta. Reduce las dimensiones antes de subirla.",
+    ],
+    animation_too_long: [
+      "A animação é longa demais. Use até 15 segundos para foto ou 20 segundos para banner.",
+      "The animation is too long. Use up to 15 seconds for avatars or 20 seconds for banners.",
+      "La animación es demasiado larga. Usa hasta 15 segundos para foto o 20 segundos para banner.",
+    ],
+    unsupported_animation: [
+      "Esta animação não é compatível. Use GIF ou WebP animado.",
+      "This animation is unsupported. Use animated GIF or WebP.",
+      "Esta animación no es compatible. Usa GIF o WebP animado.",
+    ],
+    profile_update_failed: [
+      "O arquivo foi processado, mas não foi possível atualizar o perfil. Sua imagem atual foi mantida.",
+      "The file was processed, but the profile could not be updated. Your current image was kept.",
+      "El archivo se procesó, pero no se pudo actualizar el perfil. Se conservó tu imagen actual.",
+    ],
   };
-  if(code&&specific[code])return tri(lang,...specific[code]);
-  if(code==="invalid_crop")return tri(lang,"O recorte não é válido. Ajuste a área selecionada e tente novamente.","The crop is invalid. Adjust the selection and try again.","El recorte no es válido. Ajusta la selección e inténtalo de nuevo.");
-  if(code==="network"||code==="timeout")return tri(lang,"A conexão foi interrompida e não foi possível confirmar o envio. Confira sua imagem atual antes de tentar novamente.","The connection was interrupted and the upload could not be confirmed. Check your current image before trying again.","Se interrumpió la conexión y no se pudo confirmar el envío. Comprueba tu imagen actual antes de intentarlo de nuevo.");
-  if(code==="upload_failed")return tri(lang,"Não foi possível salvar o arquivo agora. Tente novamente em instantes.","The file could not be saved right now. Try again shortly.","No se pudo guardar el archivo ahora. Inténtalo en unos instantes.");
+  if (code && specific[code]) return tri(lang, ...specific[code]);
+  if (code === "invalid_crop")
+    return tri(
+      lang,
+      "O recorte não é válido. Ajuste a área selecionada e tente novamente.",
+      "The crop is invalid. Adjust the selection and try again.",
+      "El recorte no es válido. Ajusta la selección e inténtalo de nuevo.",
+    );
+  if (code === "network" || code === "timeout")
+    return tri(
+      lang,
+      "A conexão foi interrompida e não foi possível confirmar o envio. Confira sua imagem atual antes de tentar novamente.",
+      "The connection was interrupted and the upload could not be confirmed. Check your current image before trying again.",
+      "Se interrumpió la conexión y no se pudo confirmar el envío. Comprueba tu imagen actual antes de intentarlo de nuevo.",
+    );
+  if (code === "upload_failed")
+    return tri(
+      lang,
+      "Não foi possível salvar o arquivo agora. Tente novamente em instantes.",
+      "The file could not be saved right now. Try again shortly.",
+      "No se pudo guardar el archivo ahora. Inténtalo en unos instantes.",
+    );
   if (code === "rate_limited") {
     const minutes = Math.max(1, Math.ceil(retryAfter / 60));
     return tri(

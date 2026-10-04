@@ -149,7 +149,15 @@ test(
           });
           assert.equal(response.status, 200);
           userId = (await response.json()).user.id;
-          assert.match((await pool.query("select password from uloggd_auth.account where user_id=$1 and provider_id='credential'", [userId])).rows[0].password, /^\$argon2id\$v=19\$m=65536,t=3,p=1\$/);
+          assert.match(
+            (
+              await pool.query(
+                "select password from uloggd_auth.account where user_id=$1 and provider_id='credential'",
+                [userId],
+              )
+            ).rows[0].password,
+            /^\$argon2id\$v=19\$m=65536,t=3,p=1\$/,
+          );
           assert.equal(await session(), null);
           assert.equal(emails.length, 1);
           assert.equal(emails[0].kind, "verify-email");
@@ -317,7 +325,15 @@ test(
           const token = resetUrl.pathname.split("/").at(-1)!;
           const body = { token, newPassword: "ResetAccess123!" };
           assert.equal((await request("/reset-password", body)).status, 200);
-          assert.match((await pool.query("select password from uloggd_auth.account where user_id=$1 and provider_id='credential'", [userId])).rows[0].password, /^\$argon2id\$v=19\$m=65536,t=3,p=1\$/);
+          assert.match(
+            (
+              await pool.query(
+                "select password from uloggd_auth.account where user_id=$1 and provider_id='credential'",
+                [userId],
+              )
+            ).rows[0].password,
+            /^\$argon2id\$v=19\$m=65536,t=3,p=1\$/,
+          );
           assert.equal(await session(), null);
           assert.equal((await request("/reset-password", body)).status, 400);
         },

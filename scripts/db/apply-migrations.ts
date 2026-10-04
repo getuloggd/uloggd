@@ -6,9 +6,10 @@ import { applyMigrations, readMigrations } from "./migration-runner";
 config({ path: ".env.local", quiet: true });
 
 async function main() {
-  if (!process.env.DIRECT_URL && !process.env.DATABASE_URL) throw new Error("DIRECT_URL is not configured");
+  if (!process.env.DIRECT_URL && !process.env.DATABASE_URL)
+    throw new Error("DIRECT_URL is not configured");
   const db = new Client({
-    ...postgresConnection(process.env,"DIRECT_URL"),
+    ...postgresConnection(process.env, "DIRECT_URL"),
     connectionTimeoutMillis: 10_000,
   });
   await db.connect();

@@ -1,6 +1,12 @@
-import {localDiscovery,localEntities} from "@/features/catalog/server/local-catalog-readers";
+import {
+  localDiscovery,
+  localEntities,
+} from "@/features/catalog/server/local-catalog-readers";
 import { IGDB_CATALOG_FIELDS } from "./catalog-fields";
-import { persistentCatalogue, localSearch } from "@/features/catalog/server/persistent-catalog";
+import {
+  persistentCatalogue,
+  localSearch,
+} from "@/features/catalog/server/persistent-catalog";
 import "server-only";
 import { cache } from "react";
 import {
@@ -24,8 +30,8 @@ import {
   type CatalogSort,
 } from "@/features/catalog/catalog-policy";
 import { E2E_ENABLED } from "@/server/testing/e2e";
-import {igdbFetch,assertMultiquery,fetchMultiquery} from "./transport";
-export {fetchMultiquery} from "./transport";
+import { igdbFetch, assertMultiquery, fetchMultiquery } from "./transport";
+export { fetchMultiquery } from "./transport";
 
 const CACHE_MINUTES = 60;
 const CACHE_HOURS = 60 * CACHE_MINUTES;
@@ -329,14 +335,17 @@ async function queryIgdbRaw<T>(
   const answer = await publicCatalogue.read<T>(
     [key],
     async () => {
-      const load=async()=>{
-        const rows=await igdbFetch<T>(endpoint,body);
-        if(endpoint==="multiquery")assertMultiquery(body,rows);
+      const load = async () => {
+        const rows = await igdbFetch<T>(endpoint, body);
+        if (endpoint === "multiquery") assertMultiquery(body, rows);
         return rows;
       };
-      const rows=process.env.CATALOG_DATABASE_URL&&!E2E_ENABLED
-        ? await (await import("@/features/catalog/server/durable-query-cache")).durableIgdbQuery(key,revalidate*1000,load)
-        : await load();
+      const rows =
+        process.env.CATALOG_DATABASE_URL && !E2E_ENABLED
+          ? await (
+              await import("@/features/catalog/server/durable-query-cache")
+            ).durableIgdbQuery(key, revalidate * 1000, load)
+          : await load();
       return new Map([[key, rows]]);
     },
     {
@@ -519,7 +528,20 @@ export async function searchGames(
   const query = rawQuery.trim().replace(/\s+/g, " ").slice(0, 80);
   if (process.env.CATALOG_DATABASE_URL && !E2E_ENABLED) {
     const rows = await localSearch.search(query);
-    return rows.map(raw=>{const game=normalize(raw as IgdbGameResponse);return {id:game.id,name:game.name,slug:game.slug,coverUrl:game.coverUrl,releaseYear:game.releaseYear,releaseTimestamp:game.releaseTimestamp,platforms:game.platforms,kind:searchKind((raw as IgdbGameResponse).game_type),steamAppId:game.steamAppId};});
+    return rows.map((raw) => {
+      const game = normalize(raw as IgdbGameResponse);
+      return {
+        id: game.id,
+        name: game.name,
+        slug: game.slug,
+        coverUrl: game.coverUrl,
+        releaseYear: game.releaseYear,
+        releaseTimestamp: game.releaseTimestamp,
+        platforms: game.platforms,
+        kind: searchKind((raw as IgdbGameResponse).game_type),
+        steamAppId: game.steamAppId,
+      };
+    });
   }
   const words = query
     .split(" ")
@@ -593,29 +615,56 @@ const catalogOptions = cache(async (): Promise<CatalogSearchOptions> => {
     rawTypes,
     perspectives,
     companies,
-  ] = (process.env.CATALOG_DATABASE_URL ? await Promise.all(["genres","platforms","themes","game_modes","game_engines","game_types","player_perspectives","companies"].map(kind=>localEntities(kind))) : await queryIgdbMulti<unknown>(
-    [
-      ["genres", "fields id,name; sort name asc; limit 500;"],
-      [
-        "platforms",
-        "fields id,name,abbreviation,generation,platform_family.name,platform_type.name; sort name asc; limit 500;",
-      ],
-      ["themes", "fields id,name; sort name asc; limit 500;"],
-      ["game_modes", "fields id,name; sort name asc; limit 500;"],
-      ["game_engines", "fields id,name; sort name asc; limit 500;"],
-      ["game_types", "fields id,type; sort type asc; limit 500;"],
-      ["player_perspectives", "fields id,name; sort name asc; limit 500;"],
-      [
-        "companies",
-        "fields id,name; where published != null; sort name asc; limit 500;",
-      ],
-    ].map(([endpoint, body]) => ({ endpoint, body })),
-    24 * CACHE_HOURS,
-    // Without them the filters offer nothing to pick, which beats the search
-    // page not opening at all.
-  ).catch(
-    unavailable("catalogue filter options", [[], [], [], [], [], [], [], []]),
-  )) as [
+  ] = (
+    process.env.CATALOG_DATABASE_URL
+      ? await Promise.all(
+          [
+            "genres",
+            "platforms",
+            "themes",
+            "game_modes",
+            "game_engines",
+            "game_types",
+            "player_perspectives",
+            "companies",
+          ].map((kind) => localEntities(kind)),
+        )
+      : await queryIgdbMulti<unknown>(
+          [
+            ["genres", "fields id,name; sort name asc; limit 500;"],
+            [
+              "platforms",
+              "fields id,name,abbreviation,generation,platform_family.name,platform_type.name; sort name asc; limit 500;",
+            ],
+            ["themes", "fields id,name; sort name asc; limit 500;"],
+            ["game_modes", "fields id,name; sort name asc; limit 500;"],
+            ["game_engines", "fields id,name; sort name asc; limit 500;"],
+            ["game_types", "fields id,type; sort type asc; limit 500;"],
+            [
+              "player_perspectives",
+              "fields id,name; sort name asc; limit 500;",
+            ],
+            [
+              "companies",
+              "fields id,name; where published != null; sort name asc; limit 500;",
+            ],
+          ].map(([endpoint, body]) => ({ endpoint, body })),
+          24 * CACHE_HOURS,
+          // Without them the filters offer nothing to pick, which beats the search
+          // page not opening at all.
+        ).catch(
+          unavailable("catalogue filter options", [
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+          ]),
+        )
+  ) as [
     Named[],
     Platform[],
     Named[],
@@ -849,9 +898,29 @@ export async function searchCatalogGames(filters: CatalogSearchFilters) {
     return searchE2eCatalog(filters);
   }
   if (process.env.CATALOG_DATABASE_URL) {
-    const result=await localSearch.browse(filters);
-    const games=result.rows.map(document=>{const raw=document as IgdbGameResponse;return {...normalize(raw),genres:raw.genres?.map(row=>row.name)??[],platforms:raw.platforms?.map(row=>row.name)??[],themes:raw.themes?.map(row=>row.name)??[],modes:raw.game_modes?.map(row=>row.name)??[],engines:raw.game_engines?.map(row=>row.name)??[],typeName:typeof raw.game_type==="object"?raw.game_type.type:null};});
-    return {games,hasMore:filters.page*CATALOG_PAGE_SIZE<result.total,page:filters.page,total:result.total,totalPages:Math.min(CATALOG_MAX_PAGE,Math.max(1,Math.ceil(result.total/CATALOG_PAGE_SIZE)))};
+    const result = await localSearch.browse(filters);
+    const games = result.rows.map((document) => {
+      const raw = document as IgdbGameResponse;
+      return {
+        ...normalize(raw),
+        genres: raw.genres?.map((row) => row.name) ?? [],
+        platforms: raw.platforms?.map((row) => row.name) ?? [],
+        themes: raw.themes?.map((row) => row.name) ?? [],
+        modes: raw.game_modes?.map((row) => row.name) ?? [],
+        engines: raw.game_engines?.map((row) => row.name) ?? [],
+        typeName: typeof raw.game_type === "object" ? raw.game_type.type : null,
+      };
+    });
+    return {
+      games,
+      hasMore: filters.page * CATALOG_PAGE_SIZE < result.total,
+      page: filters.page,
+      total: result.total,
+      totalPages: Math.min(
+        CATALOG_MAX_PAGE,
+        Math.max(1, Math.ceil(result.total / CATALOG_PAGE_SIZE)),
+      ),
+    };
   }
   const limit = CATALOG_PAGE_SIZE;
   const offset = (Math.max(1, filters.page) - 1) * limit;
@@ -983,9 +1052,12 @@ export async function searchCatalogGames(filters: CatalogSearchFilters) {
 }
 
 export async function getPopularGames(): Promise<Game[]> {
-  if(process.env.CATALOG_DATABASE_URL && !E2E_ENABLED)return (await localDiscovery("popular")).map(row=>normalize(row as IgdbGameResponse));
+  if (process.env.CATALOG_DATABASE_URL && !E2E_ENABLED)
+    return (await localDiscovery("popular")).map((row) =>
+      normalize(row as IgdbGameResponse),
+    );
   if (E2E_ENABLED) {
-  const { e2ePopularGames } = await import("@/integrations/igdb/igdb-e2e");
+    const { e2ePopularGames } = await import("@/integrations/igdb/igdb-e2e");
     return e2ePopularGames();
   }
   return queryGames(
@@ -1033,8 +1105,16 @@ async function readGamesKeyed<K extends string | number>(
   query: (batch: K[]) => string,
 ): Promise<Map<K, Game>> {
   if (process.env.CATALOG_DATABASE_URL) {
-    const rows = await persistentCatalogue.lookup(wanted, typeof wanted[0]==="number"?"id":"slug");
-    return new Map(rows.map(row=>[keyOf(row as IgdbGameResponse),normalize(row as IgdbGameResponse)]));
+    const rows = await persistentCatalogue.lookup(
+      wanted,
+      typeof wanted[0] === "number" ? "id" : "slug",
+    );
+    return new Map(
+      rows.map((row) => [
+        keyOf(row as IgdbGameResponse),
+        normalize(row as IgdbGameResponse),
+      ]),
+    );
   }
   const numeric = typeof wanted[0] === "number";
   const cached = await publicCatalogue.read<Game>(
@@ -1215,14 +1295,20 @@ export const getGameBySlug = cache(async function getGameBySlug(
     const { e2eGameBySlug } = await import("@/integrations/igdb/igdb-e2e");
     return e2eGameBySlug(slug);
   }
-  const games = process.env.CATALOG_DATABASE_URL ? await persistentCatalogue.lookup([slug],"slug",true) as IgdbGameResponse[] : await queryGamesRaw(
-    `
+  const games = process.env.CATALOG_DATABASE_URL
+    ? ((await persistentCatalogue.lookup(
+        [slug],
+        "slug",
+        true,
+      )) as IgdbGameResponse[])
+    : await queryGamesRaw(
+        `
     ${IGDB_CATALOG_FIELDS}
     where slug = "${slug}";
     limit 1;
   `,
-    12 * CACHE_HOURS,
-  );
+        12 * CACHE_HOURS,
+      );
   const raw = games[0];
   if (!raw) return null;
 
@@ -1432,9 +1518,17 @@ export async function getDiscoveryGames(): Promise<DiscoveryGames> {
     return e2eDiscoveryGames();
   }
   // A day boundary keeps the IGDB request body stable so the data cache can hit.
-  if(process.env.CATALOG_DATABASE_URL && !E2E_ENABLED){
-    const [hot,upcoming,gems]=await Promise.all([localDiscovery("hot"),localDiscovery("upcoming"),localDiscovery("gems")]);
-    return {anticipated:hot.map(row=>normalize(row as IgdbGameResponse)),upcoming:upcoming.map(row=>normalize(row as IgdbGameResponse)),hiddenGems:gems.map(row=>normalize(row as IgdbGameResponse))};
+  if (process.env.CATALOG_DATABASE_URL && !E2E_ENABLED) {
+    const [hot, upcoming, gems] = await Promise.all([
+      localDiscovery("hot"),
+      localDiscovery("upcoming"),
+      localDiscovery("gems"),
+    ]);
+    return {
+      anticipated: hot.map((row) => normalize(row as IgdbGameResponse)),
+      upcoming: upcoming.map((row) => normalize(row as IgdbGameResponse)),
+      hiddenGems: gems.map((row) => normalize(row as IgdbGameResponse)),
+    };
   }
   const now = Math.floor(Date.now() / (24 * 60 * 60 * 1000)) * 24 * 60 * 60;
   const inFourMonths = now + 60 * 60 * 24 * 120;

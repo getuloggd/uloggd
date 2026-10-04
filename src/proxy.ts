@@ -8,7 +8,7 @@ import { hasAuthSessionCookie } from "@/integrations/better-auth/cookies";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { E2E_ENABLED } from "@/server/testing/e2e";
 import { DOCS_SECTIONS } from "@/features/docs/api-reference";
-import {maintenanceBlocked} from "@/server/runtime/maintenance";
+import { maintenanceBlocked } from "@/server/runtime/maintenance";
 
 const ONBOARDED_COOKIE = "uloggd-onboarded";
 const ACTIVE_COOKIE = "uloggd-active";
@@ -107,13 +107,26 @@ async function checked<T>(read: Promise<T>): Promise<T | null> {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if(maintenanceBlocked(request.headers)){
-    const message="Estamos atualizando o Uloggd. Voltamos em instantes.";
+  if (maintenanceBlocked(request.headers)) {
+    const message = "Estamos atualizando o Uloggd. Voltamos em instantes.";
     return pathname.startsWith("/api/")
-      ?NextResponse.json({error:{code:"maintenance",message}},{status:503,headers:{"Cache-Control":"no-store","Retry-After":"120"}})
-      :new NextResponse(message,{status:503,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store","Retry-After":"120"}});
+      ? NextResponse.json(
+          { error: { code: "maintenance", message } },
+          {
+            status: 503,
+            headers: { "Cache-Control": "no-store", "Retry-After": "120" },
+          },
+        )
+      : new NextResponse(message, {
+          status: 503,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+            "Retry-After": "120",
+          },
+        });
   }
-  if(pathname.startsWith("/api/"))return NextResponse.next();
+  if (pathname.startsWith("/api/")) return NextResponse.next();
   const lang = locales.find(
     (locale) => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`),
   );
@@ -318,5 +331,5 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 export const config = {
-  matcher: ["/((?!api|_next|favicon.ico|.*\\..*).*)","/api/:path*"],
+  matcher: ["/((?!api|_next|favicon.ico|.*\\..*).*)", "/api/:path*"],
 };

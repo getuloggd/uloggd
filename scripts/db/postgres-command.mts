@@ -4,7 +4,12 @@ import path from "node:path";
 import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 
 /** Credentials travel in the environment; TLS files and diagnostics stay private. */
-export async function postgresCommand(name: string, args: string[], connectionName: string, directory: string) {
+export async function postgresCommand(
+  name: string,
+  args: string[],
+  connectionName: string,
+  directory: string,
+) {
   await mkdir(directory, { recursive: true });
   const temporary = await mkdtemp(path.join(directory, "tls-"));
   const connection = postgresConnection(process.env, connectionName);
@@ -25,7 +30,11 @@ export async function postgresCommand(name: string, args: string[], connectionNa
   };
   try {
     if (connection.ssl) {
-      for (const [field, variable] of [["ca", "PGSSLROOTCERT"], ["cert", "PGSSLCERT"], ["key", "PGSSLKEY"]] as const) {
+      for (const [field, variable] of [
+        ["ca", "PGSSLROOTCERT"],
+        ["cert", "PGSSLCERT"],
+        ["key", "PGSSLKEY"],
+      ] as const) {
         const value = connection.ssl[field];
         if (!value) continue;
         const file = path.join(temporary, field + ".pem");
@@ -34,24 +43,44 @@ export async function postgresCommand(name: string, args: string[], connectionNa
       }
     }
     return await new Promise<string>((resolve, reject) => {
-      const executable = path.join(process.env.POSTGRES_TOOLS_DIR ?? ".migration-artifacts/tools/pgsql/bin", name + (process.platform === "win32" ? ".exe" : ""));
+      const executable = path.join(
+        process.env.POSTGRES_TOOLS_DIR ??
+          ".migration-artifacts/tools/pgsql/bin",
+        name + (process.platform === "win32" ? ".exe" : ""),
+      );
       const child = spawn(executable, args, { windowsHide: true, env });
       let output = "";
       let diagnostics = "";
-      child.stdout.on("data", (value) => { output += value; });
-      child.stderr.on("data", (value) => { diagnostics += value; });
-      child.once("error", () => reject(new Error("PostgreSQL executable unavailable")));
+      child.stdout.on("data", (value) => {
+        output += value;
+      });
+      child.stderr.on("data", (value) => {
+        diagnostics += value;
+      });
+      child.once("error", () =>
+        reject(new Error("PostgreSQL executable unavailable")),
+      );
       child.once("close", (code) => {
-        void writeFile(path.join(directory, name + ".private.log"), diagnostics, { mode: 0o600 }).then(() => {
+        void writeFile(
+          path.join(directory, name + ".private.log"),
+          diagnostics,
+          { mode: 0o600 },
+        ).then(() => {
           if (code === 0) resolve(output);
-          else reject(new Error(`${name} failed (${code}); inspect private diagnostics`));
+          else
+            reject(
+              new Error(
+                `${name} failed (${code}); inspect private diagnostics`,
+              ),
+            );
         }, reject);
       });
     });
   } finally {
     // mkdtemp is inside the explicit private directory; only our fresh files.
     const resolved = path.resolve(temporary);
-    if (!resolved.startsWith(path.resolve(directory) + path.sep)) throw new Error("Invalid TLS temporary directory");
+    if (!resolved.startsWith(path.resolve(directory) + path.sep))
+      throw new Error("Invalid TLS temporary directory");
     await rm(resolved, { recursive: true, force: true });
   }
 }

@@ -5,11 +5,19 @@ function chunk(name: string, payload: Buffer) {
   const header = Buffer.alloc(8);
   header.write(name, 0, "ascii");
   header.writeUInt32LE(payload.length, 4);
-  return Buffer.concat([header, payload, ...(payload.length % 2 ? [Buffer.alloc(1)] : [])]);
+  return Buffer.concat([
+    header,
+    payload,
+    ...(payload.length % 2 ? [Buffer.alloc(1)] : []),
+  ]);
 }
 
 function frameChunks(encoded: Buffer) {
-  if (encoded.toString("ascii", 0, 4) !== "RIFF" || encoded.toString("ascii", 8, 12) !== "WEBP" || encoded.readUInt32LE(4) + 8 !== encoded.length)
+  if (
+    encoded.toString("ascii", 0, 4) !== "RIFF" ||
+    encoded.toString("ascii", 8, 12) !== "WEBP" ||
+    encoded.readUInt32LE(4) + 8 !== encoded.length
+  )
     throw new Error("Invalid encoded WebP frame");
   const parts: Buffer[] = [];
   let alpha = false;
@@ -46,10 +54,34 @@ function frameChunks(encoded: Buffer) {
 export async function encodeWebpWithExactFrames(
   codec: typeof sharp,
   pixels: Buffer,
-  options: { width: number; height: number; channels: 3 | 4; delay: number[]; loop: number; quality: number; effort: number; maxBytes: number },
+  options: {
+    width: number;
+    height: number;
+    channels: 3 | 4;
+    delay: number[];
+    loop: number;
+    quality: number;
+    effort: number;
+    maxBytes: number;
+  },
 ): Promise<Buffer | null> {
-  const { width, height, channels, delay, loop, quality, effort, maxBytes } = options;
-  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 0x1000000 || height > 0x1000000 || delay.length < 2 || delay.length > 300 || !Number.isInteger(loop) || loop < 0 || loop > 65535 || delay.some(ms => !Number.isInteger(ms) || ms < 1 || ms > 0xffffff) || pixels.length !== width * height * channels * delay.length)
+  const { width, height, channels, delay, loop, quality, effort, maxBytes } =
+    options;
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width < 1 ||
+    height < 1 ||
+    width > 0x1000000 ||
+    height > 0x1000000 ||
+    delay.length < 2 ||
+    delay.length > 300 ||
+    !Number.isInteger(loop) ||
+    loop < 0 ||
+    loop > 65535 ||
+    delay.some((ms) => !Number.isInteger(ms) || ms < 1 || ms > 0xffffff) ||
+    pixels.length !== width * height * channels * delay.length
+  )
     throw new Error("Invalid animation geometry");
   const encodedFrames = new Map<string, ReturnType<typeof frameChunks>>();
   const frames: Buffer[] = [];
@@ -61,7 +93,11 @@ export async function encodeWebpWithExactFrames(
     const key = createHash("sha256").update(raw).digest("hex");
     let encoded = encodedFrames.get(key);
     if (!encoded) {
-      encoded = frameChunks(await codec(raw, { raw: { width, height, channels } }).webp({ quality, effort, alphaQuality: 100, smartSubsample: true }).toBuffer());
+      encoded = frameChunks(
+        await codec(raw, { raw: { width, height, channels } })
+          .webp({ quality, effort, alphaQuality: 100, smartSubsample: true })
+          .toBuffer(),
+      );
       encodedFrames.set(key, encoded);
     }
     alpha ||= encoded.alpha;
@@ -85,5 +121,8 @@ export async function encodeWebpWithExactFrames(
   riff.write("RIFF", 0, "ascii");
   riff.writeUInt32LE(length - 8, 4);
   riff.write("WEBP", 8, "ascii");
-  return Buffer.concat([riff, chunk("VP8X", extended), chunk("ANIM", animation), ...frames], length);
+  return Buffer.concat(
+    [riff, chunk("VP8X", extended), chunk("ANIM", animation), ...frames],
+    length,
+  );
 }

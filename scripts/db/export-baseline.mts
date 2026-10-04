@@ -32,7 +32,7 @@ try {
   // index into the fixture before generating the complete portable baseline.
   if (process.env.DIRECT_URL && process.env.DIRECT_URL !== localUrl) {
     const source = new Client({
-      ...postgresConnection(process.env,"DIRECT_URL"),
+      ...postgresConnection(process.env, "DIRECT_URL"),
       connectionTimeoutMillis: 10_000,
     });
     await source.connect();

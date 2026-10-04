@@ -21,12 +21,29 @@ const maxRestartsPerWindow = 12;
 const drainMs = 30_000;
 
 if (cluster.isPrimary) {
-  if(process.env.ULOGGD_RUNTIME_VERIFY==="1"){
-    const {spawnSync}=require("node:child_process");
-    const probe=spawnSync(process.execPath,["--max-old-space-size=256",path.join(__dirname,".next/standalone/src/server/runtime/verify-runtime.mjs")],{
-      cwd:path.join(__dirname,".next/standalone"),env:process.env,stdio:"inherit",timeout:300_000,windowsHide:true,
-    });
-    if(probe.status!==0){console.error("[runtime] verification failed; workers remain stopped");process.exit(1);}
+  if (process.env.ULOGGD_RUNTIME_VERIFY === "1") {
+    const { spawnSync } = require("node:child_process");
+    const probe = spawnSync(
+      process.execPath,
+      [
+        "--max-old-space-size=256",
+        path.join(
+          __dirname,
+          ".next/standalone/src/server/runtime/verify-runtime.mjs",
+        ),
+      ],
+      {
+        cwd: path.join(__dirname, ".next/standalone"),
+        env: process.env,
+        stdio: "inherit",
+        timeout: 300_000,
+        windowsHide: true,
+      },
+    );
+    if (probe.status !== 0) {
+      console.error("[runtime] verification failed; workers remain stopped");
+      process.exit(1);
+    }
   }
   process.env.PORT = String(port);
   process.env.HOSTNAME = hostname;
@@ -149,9 +166,15 @@ if (cluster.isPrimary) {
   attachIgdbGate(cluster, igdb);
 
   const { startPushWorker } = require("./src/server/runtime/push-worker");
-  const pushWorker = process.env.ULOGGD_MAINTENANCE==="1"?{stop:()=>{}}:startPushWorker({ port });
+  const pushWorker =
+    process.env.ULOGGD_MAINTENANCE === "1"
+      ? { stop: () => {} }
+      : startPushWorker({ port });
   const { startCatalogWorker } = require("./src/server/runtime/catalog-worker");
-  const catalogWorker = process.env.ULOGGD_MAINTENANCE==="1"?{stop:()=>{}}:startCatalogWorker();
+  const catalogWorker =
+    process.env.ULOGGD_MAINTENANCE === "1"
+      ? { stop: () => {} }
+      : startCatalogWorker();
 
   const shutdown = (signal) => {
     if (shuttingDown) return;

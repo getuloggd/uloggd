@@ -18,7 +18,7 @@ async function main() {
     { readDeadlineMs: 5000, writeDeadlineMs: 10000, cooldownMs: 1000 },
   );
   const pool = new Pool({
-    ...postgresConnection(process.env,"DIRECT_URL"),
+    ...postgresConnection(process.env, "DIRECT_URL"),
     max: 1,
     connectionTimeoutMillis: 10000,
     statement_timeout: 20000,

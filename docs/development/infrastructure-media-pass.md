@@ -99,7 +99,7 @@ also durable catalog data; no Next disk fetch cache is used for IGDB.
     Rules endpoint was modified. Readback confirmed disabled. Three production
     documents then had no report-only header or browser policy violations.
 15. **Effective policy:** this release adds document/RSC CSP with `base-uri
-    'self'; object-src 'none'; frame-ancestors 'self'` and explicit connect
+'self'; object-src 'none'; frame-ancestors 'self'` and explicit connect
     origins: same origin, blob, Turnstile, jsDelivr, configured media origin,
     IGDB images and Cloudflare Insights. No wildcard or unrestricted default
     script policy is introduced. Existing worker/image policies remain.

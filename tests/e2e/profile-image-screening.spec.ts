@@ -1,7 +1,7 @@
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
-import {createHash} from "node:crypto";
+import { createHash } from "node:crypto";
 import {
   canSignIn,
   createAccount,
@@ -14,128 +14,324 @@ import { mediaStorageKey } from "@/features/media/media-url";
 test.describe("server screened Square profile images", () => {
   test.skip(!canSignIn || !process.env.SQUARE_BLOB_ACCESS_KEY_ID);
   test.setTimeout(120000);
-  test("normal authenticated requests remain responsive during real animation screening",async({context})=>{
-    const account=await createAccount("mediaconcurrent");let key:string|null=null;
-    try{
-      await signIn(context,account);
-      const width=160,height=160,frames=50,pixels=Buffer.alloc(width*height*frames*3,255);
-      for(let frame=0;frame<frames;frame++)for(let y=20;y<60;y++)for(let x=20+frame;x<60+frame;x++){
-        const at=((frame*height+y)*width+x)*3;pixels[at]=30;pixels[at+1]=test.info().project.name.startsWith("mobile")?140:100;pixels[at+2]=175;
-      }
-      const bytes=await sharp(pixels,{animated:true,raw:{width,height:height*frames,channels:3,pageHeight:height}}).gif({delay:Array(frames).fill(80),loop:2}).toBuffer();
-      let settled=false;
-      const upload=context.request.post("/api/profile/image",{multipart:{kind:"avatar",image:{name:"concurrency.gif",mimeType:"image/gif",buffer:bytes}}}).finally(()=>{settled=true;});
-      const times:number[]=[];
-      while(!settled){
-        const started=performance.now();const response=await context.request.get("/api/auth/get-session");
-        expect(response.status()).toBe(200);times.push(performance.now()-started);
-        // Stay below the real session endpoint's shared 100/minute IP limit.
-        await new Promise(resolve=>setTimeout(resolve,800));
-      }
-      const response=await upload;expect(response.status(),await response.text()).toBe(200);
-      key=mediaStorageKey((await response.json()).url);
-      expect(times.length).toBeGreaterThan(2);
-      times.sort((a,b)=>a-b);const p95Ms=Math.round(times[Math.min(times.length-1,Math.floor(times.length*.95))]);
-      expect(p95Ms).toBeLessThan(2500);
-      await mkdir(".migration-artifacts/infrastructure-media",{recursive:true});
-      await writeFile(`.migration-artifacts/infrastructure-media/media-normal-requests-${test.info().project.name}.json`,JSON.stringify({samples:times.length,p95Ms},null,2));
-    }finally{await destroyAccount(account);await removeFixtureMedia(key,account.id);}
-  });
-  test("cancelled and replaced crop previews release object URLs without uploading",async({page,context})=>{
-    const account=await createAccount("cropcancel");
-    try{
-      await signIn(context,account);
-      await page.addInitScript(()=>{
-        const state={created:[] as string[],revoked:[] as string[]};
-        (window as unknown as {previewUrls:typeof state}).previewUrls=state;
-        const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);
-        URL.createObjectURL=function(object){const value=create(object);state.created.push(value);return value;};
-        URL.revokeObjectURL=function(value){state.revoked.push(value);revoke(value);};
-      });
-      await page.goto("/pt-BR/settings?tab=profile");
-      let uploads=0;
-      page.on("request",request=>{if(request.method()==="POST"&&request.url().endsWith("/api/profile/image"))uploads++;});
-      const bytes=await readFile("public/logo.jpg");
-      for(let index=0;index<2;index++){
-        await page.locator('input[type="file"]').first().setInputFiles({name:`cancel-${index}.jpg`,mimeType:"image/jpeg",buffer:bytes});
-        const dialog=page.getByRole("dialog",{name:"Ajustar avatar"});
-        await expect(dialog).toBeVisible();
-        await dialog.getByRole("button",{name:"Cancelar",exact:true}).click();
-        await expect(dialog).toBeHidden();
-        await expect.poll(()=>page.evaluate(()=>{const state=(window as unknown as {previewUrls:{created:string[];revoked:string[]}}).previewUrls;return state.created.every(value=>state.revoked.includes(value));})).toBe(true);
-      }
-      expect(uploads).toBe(0);
-    }finally{await destroyAccount(account);}
-  });
-  for (const kind of ["avatar", "banner"] as const) test(`animated ${kind} opens immediately and publishes the visible crop`, async ({page,context}) => {
-    const account = await createAccount("cropimage");
-    let key:string|null=null;
+  test("normal authenticated requests remain responsive during real animation screening", async ({
+    context,
+  }) => {
+    const account = await createAccount("mediaconcurrent");
+    let key: string | null = null;
     try {
-      await signIn(context,account);
-      await page.addInitScript(()=>{
-        const uploads:Promise<{geometry:string;digest:string}>[]=[];
-        (window as unknown as {imageUploads:typeof uploads}).imageUploads=uploads;
-        const original=XMLHttpRequest.prototype.send;
-        XMLHttpRequest.prototype.send=function(body){
-          if(body instanceof FormData && body.get("crop") && body.get("image") instanceof File){
-            const file=body.get("image") as File;const geometry=String(body.get("crop"));
-            uploads.push(file.arrayBuffer().then(bytes=>crypto.subtle.digest("SHA-256",bytes)).then(hash=>({geometry,digest:Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,"0")).join("")})));
+      await signIn(context, account);
+      const width = 160,
+        height = 160,
+        frames = 50,
+        pixels = Buffer.alloc(width * height * frames * 3, 255);
+      for (let frame = 0; frame < frames; frame++)
+        for (let y = 20; y < 60; y++)
+          for (let x = 20 + frame; x < 60 + frame; x++) {
+            const at = ((frame * height + y) * width + x) * 3;
+            pixels[at] = 30;
+            pixels[at + 1] = test.info().project.name.startsWith("mobile")
+              ? 140
+              : 100;
+            pixels[at + 2] = 175;
           }
-          return original.call(this,body);
+      const bytes = await sharp(pixels, {
+        animated: true,
+        raw: {
+          width,
+          height: height * frames,
+          channels: 3,
+          pageHeight: height,
+        },
+      })
+        .gif({ delay: Array(frames).fill(80), loop: 2 })
+        .toBuffer();
+      let settled = false;
+      const upload = context.request
+        .post("/api/profile/image", {
+          multipart: {
+            kind: "avatar",
+            image: {
+              name: "concurrency.gif",
+              mimeType: "image/gif",
+              buffer: bytes,
+            },
+          },
+        })
+        .finally(() => {
+          settled = true;
+        });
+      const times: number[] = [];
+      while (!settled) {
+        const started = performance.now();
+        const response = await context.request.get("/api/auth/get-session");
+        expect(response.status()).toBe(200);
+        times.push(performance.now() - started);
+        // Stay below the real session endpoint's shared 100/minute IP limit.
+        await new Promise((resolve) => setTimeout(resolve, 800));
+      }
+      const response = await upload;
+      expect(response.status(), await response.text()).toBe(200);
+      key = mediaStorageKey((await response.json()).url);
+      expect(times.length).toBeGreaterThan(2);
+      times.sort((a, b) => a - b);
+      const p95Ms = Math.round(
+        times[Math.min(times.length - 1, Math.floor(times.length * 0.95))],
+      );
+      expect(p95Ms).toBeLessThan(2500);
+      await mkdir(".migration-artifacts/infrastructure-media", {
+        recursive: true,
+      });
+      await writeFile(
+        `.migration-artifacts/infrastructure-media/media-normal-requests-${test.info().project.name}.json`,
+        JSON.stringify({ samples: times.length, p95Ms }, null, 2),
+      );
+    } finally {
+      await destroyAccount(account);
+      await removeFixtureMedia(key, account.id);
+    }
+  });
+  test("cancelled and replaced crop previews release object URLs without uploading", async ({
+    page,
+    context,
+  }) => {
+    const account = await createAccount("cropcancel");
+    try {
+      await signIn(context, account);
+      await page.addInitScript(() => {
+        const state = { created: [] as string[], revoked: [] as string[] };
+        (window as unknown as { previewUrls: typeof state }).previewUrls =
+          state;
+        const create = URL.createObjectURL.bind(URL),
+          revoke = URL.revokeObjectURL.bind(URL);
+        URL.createObjectURL = function (object) {
+          const value = create(object);
+          state.created.push(value);
+          return value;
+        };
+        URL.revokeObjectURL = function (value) {
+          state.revoked.push(value);
+          revoke(value);
         };
       });
       await page.goto("/pt-BR/settings?tab=profile");
-      const pixels=Buffer.alloc(320*240*4*2,255);
-      for(let offset=320*240*4;offset<pixels.length;offset+=4){ pixels[offset]=30;pixels[offset+1]=120;pixels[offset+2]=200; }
-      const original=await sharp(pixels,{animated:true,raw:{width:320,height:480,channels:4,pageHeight:240}}).gif({delay:[80,170],loop:3}).toBuffer();
-      let requests=0;
-      page.on("request",request=>{if(request.method()==="POST"&&request.url().endsWith("/api/profile/image"))requests++;});
-      const input=page.locator('input[type="file"]').nth(kind==="avatar"?0:1);
-      await input.setInputFiles({name:"original.gif",mimeType:"image/gif",buffer:original});
-      const dialog=page.getByRole("dialog",{name:kind==="avatar"?"Ajustar avatar":"Ajustar banner"});
-      await expect(dialog).toBeVisible();
-      await expect(dialog.locator(".profile-crop-stage img")).toHaveAttribute("src",/^blob:/);
-      expect(requests).toBe(0);
-      const selection=dialog.locator(".ReactCrop__crop-selection");
-      await expect(selection).toBeVisible();
-      const rect=await selection.boundingBox();
-      expect(rect).toBeTruthy();
-      await page.mouse.move(rect!.x+rect!.width/2,rect!.y+rect!.height/2);
-      await page.mouse.down();await page.mouse.move(rect!.x+rect!.width/2+8,rect!.y+rect!.height/2+5);await page.mouse.up();
-      const uploaded=page.waitForResponse(response=>response.request().method()==="POST"&&response.url().endsWith("/api/profile/image"));
-      await dialog.getByRole("button",{name:"Salvar imagem",exact:true}).click();
-      await expect(dialog.getByRole("button",{name:"Salvar imagem",exact:true})).toBeDisabled();
-      const response=await uploaded;
-      expect(response.status()).toBe(200);
-      const stream=await response.text();
-      const events=stream.trim().split("\n").map(line=>JSON.parse(line));
-      expect(events.filter(event=>event.phase).map(event=>event.phase)).toEqual(expect.arrayContaining(["validating","cropping","optimizing","screening","publishing"]));
-      const result=events.at(-1).result;
-      expect(result.url).toBeTruthy();key=mediaStorageKey(result.url);
-      const [upload]=await page.evaluate(()=>Promise.all((window as unknown as {imageUploads:Promise<{geometry:string;digest:string}>[]}).imageUploads));
-      expect(upload.digest).toBe(createHash("sha256").update(original).digest("hex"));
-      const geometry=JSON.parse(upload.geometry);
-      expect(geometry.width).toBeGreaterThan(0);expect(geometry.height).toBeLessThanOrEqual(1);
-      await expect(dialog).toBeHidden();
-      expect(requests).toBe(1);
-      const image=await context.request.get(result.url);
-      expect(image.ok()).toBe(true);
-      const metadata=await sharp(await image.body(),{animated:true}).metadata();
-      expect(metadata.pages).toBe(2);expect(metadata.delay).toEqual([80,170]);expect(metadata.loop).toBe(3);
-      expect(metadata.width).toBeCloseTo(Math.round(geometry.width*320),0);
-      expect(metadata.pageHeight).toBeCloseTo(Math.round(geometry.height*240),0);
-      expect(metadata.width! / metadata.pageHeight!).toBeCloseTo(kind==="avatar"?1:8/3,1);
-      await page.goto(`/pt-BR/u/${account.username}`);
-      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
-      if(kind==="banner") {
-        // Next temporarily retains the hidden streamed payload beside its shell.
-        // Wait for hydration to replace that shell before inspecting the real hero.
-        await expect(page.locator(".profile-banner")).toHaveCount(1);
-        const hero=page.locator(".profile-banner");
-        await expect(hero).toBeVisible();
+      let uploads = 0;
+      page.on("request", (request) => {
+        if (
+          request.method() === "POST" &&
+          request.url().endsWith("/api/profile/image")
+        )
+          uploads++;
+      });
+      const bytes = await readFile("public/logo.jpg");
+      for (let index = 0; index < 2; index++) {
+        await page
+          .locator('input[type="file"]')
+          .first()
+          .setInputFiles({
+            name: `cancel-${index}.jpg`,
+            mimeType: "image/jpeg",
+            buffer: bytes,
+          });
+        const dialog = page.getByRole("dialog", { name: "Ajustar avatar" });
+        await expect(dialog).toBeVisible();
+        await dialog
+          .getByRole("button", { name: "Cancelar", exact: true })
+          .click();
+        await expect(dialog).toBeHidden();
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const state = (
+                window as unknown as {
+                  previewUrls: { created: string[]; revoked: string[] };
+                }
+              ).previewUrls;
+              return state.created.every((value) =>
+                state.revoked.includes(value),
+              );
+            }),
+          )
+          .toBe(true);
       }
-    } finally {await destroyAccount(account);await removeFixtureMedia(key,account.id);}
+      expect(uploads).toBe(0);
+    } finally {
+      await destroyAccount(account);
+    }
   });
+  for (const kind of ["avatar", "banner"] as const)
+    test(`animated ${kind} opens immediately and publishes the visible crop`, async ({
+      page,
+      context,
+    }) => {
+      const account = await createAccount("cropimage");
+      let key: string | null = null;
+      try {
+        await signIn(context, account);
+        await page.addInitScript(() => {
+          const uploads: Promise<{ geometry: string; digest: string }>[] = [];
+          (window as unknown as { imageUploads: typeof uploads }).imageUploads =
+            uploads;
+          const original = XMLHttpRequest.prototype.send;
+          XMLHttpRequest.prototype.send = function (body) {
+            if (
+              body instanceof FormData &&
+              body.get("crop") &&
+              body.get("image") instanceof File
+            ) {
+              const file = body.get("image") as File;
+              const geometry = String(body.get("crop"));
+              uploads.push(
+                file
+                  .arrayBuffer()
+                  .then((bytes) => crypto.subtle.digest("SHA-256", bytes))
+                  .then((hash) => ({
+                    geometry,
+                    digest: Array.from(new Uint8Array(hash), (byte) =>
+                      byte.toString(16).padStart(2, "0"),
+                    ).join(""),
+                  })),
+              );
+            }
+            return original.call(this, body);
+          };
+        });
+        await page.goto("/pt-BR/settings?tab=profile");
+        const pixels = Buffer.alloc(320 * 240 * 4 * 2, 255);
+        for (let offset = 320 * 240 * 4; offset < pixels.length; offset += 4) {
+          pixels[offset] = 30;
+          pixels[offset + 1] = 120;
+          pixels[offset + 2] = 200;
+        }
+        const original = await sharp(pixels, {
+          animated: true,
+          raw: { width: 320, height: 480, channels: 4, pageHeight: 240 },
+        })
+          .gif({ delay: [80, 170], loop: 3 })
+          .toBuffer();
+        let requests = 0;
+        page.on("request", (request) => {
+          if (
+            request.method() === "POST" &&
+            request.url().endsWith("/api/profile/image")
+          )
+            requests++;
+        });
+        const input = page
+          .locator('input[type="file"]')
+          .nth(kind === "avatar" ? 0 : 1);
+        await input.setInputFiles({
+          name: "original.gif",
+          mimeType: "image/gif",
+          buffer: original,
+        });
+        const dialog = page.getByRole("dialog", {
+          name: kind === "avatar" ? "Ajustar avatar" : "Ajustar banner",
+        });
+        await expect(dialog).toBeVisible();
+        await expect(dialog.locator(".profile-crop-stage img")).toHaveAttribute(
+          "src",
+          /^blob:/,
+        );
+        expect(requests).toBe(0);
+        const selection = dialog.locator(".ReactCrop__crop-selection");
+        await expect(selection).toBeVisible();
+        const rect = await selection.boundingBox();
+        expect(rect).toBeTruthy();
+        await page.mouse.move(
+          rect!.x + rect!.width / 2,
+          rect!.y + rect!.height / 2,
+        );
+        await page.mouse.down();
+        await page.mouse.move(
+          rect!.x + rect!.width / 2 + 8,
+          rect!.y + rect!.height / 2 + 5,
+        );
+        await page.mouse.up();
+        const uploaded = page.waitForResponse(
+          (response) =>
+            response.request().method() === "POST" &&
+            response.url().endsWith("/api/profile/image"),
+        );
+        await dialog
+          .getByRole("button", { name: "Salvar imagem", exact: true })
+          .click();
+        await expect(
+          dialog.getByRole("button", { name: "Salvar imagem", exact: true }),
+        ).toBeDisabled();
+        const response = await uploaded;
+        expect(response.status()).toBe(200);
+        const stream = await response.text();
+        const events = stream
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line));
+        expect(
+          events.filter((event) => event.phase).map((event) => event.phase),
+        ).toEqual(
+          expect.arrayContaining([
+            "validating",
+            "cropping",
+            "optimizing",
+            "screening",
+            "publishing",
+          ]),
+        );
+        const result = events.at(-1).result;
+        expect(result.url).toBeTruthy();
+        key = mediaStorageKey(result.url);
+        const [upload] = await page.evaluate(() =>
+          Promise.all(
+            (
+              window as unknown as {
+                imageUploads: Promise<{ geometry: string; digest: string }>[];
+              }
+            ).imageUploads,
+          ),
+        );
+        expect(upload.digest).toBe(
+          createHash("sha256").update(original).digest("hex"),
+        );
+        const geometry = JSON.parse(upload.geometry);
+        expect(geometry.width).toBeGreaterThan(0);
+        expect(geometry.height).toBeLessThanOrEqual(1);
+        await expect(dialog).toBeHidden();
+        expect(requests).toBe(1);
+        const image = await context.request.get(result.url);
+        expect(image.ok()).toBe(true);
+        const metadata = await sharp(await image.body(), {
+          animated: true,
+        }).metadata();
+        expect(metadata.pages).toBe(2);
+        expect(metadata.delay).toEqual([80, 170]);
+        expect(metadata.loop).toBe(3);
+        expect(metadata.width).toBeCloseTo(Math.round(geometry.width * 320), 0);
+        expect(metadata.pageHeight).toBeCloseTo(
+          Math.round(geometry.height * 240),
+          0,
+        );
+        expect(metadata.width! / metadata.pageHeight!).toBeCloseTo(
+          kind === "avatar" ? 1 : 8 / 3,
+          1,
+        );
+        await page.goto(`/pt-BR/u/${account.username}`);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        ).toBe(true);
+        if (kind === "banner") {
+          // Next temporarily retains the hidden streamed payload beside its shell.
+          // Wait for hydration to replace that shell before inspecting the real hero.
+          await expect(page.locator(".profile-banner")).toHaveCount(1);
+          const hero = page.locator(".profile-banner");
+          await expect(hero).toBeVisible();
+        }
+      } finally {
+        await destroyAccount(account);
+        await removeFixtureMedia(key, account.id);
+      }
+    });
   for (const animated of [false, true])
     test(
       animated

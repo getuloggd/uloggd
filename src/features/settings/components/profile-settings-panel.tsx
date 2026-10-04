@@ -116,7 +116,12 @@ export function ProfileSettingsPanel({
     kind: "avatar" | "banner";
     text: string;
   } | null>(null);
-  useEffect(() => () => { if(crop) URL.revokeObjectURL(crop.source); },[crop]);
+  useEffect(
+    () => () => {
+      if (crop) URL.revokeObjectURL(crop.source);
+    },
+    [crop],
+  );
   const avatarInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
 
@@ -142,7 +147,7 @@ export function ProfileSettingsPanel({
     }
     setImageError(null);
 
-    setCrop({source:URL.createObjectURL(file),file,kind});
+    setCrop({ source: URL.createObjectURL(file), file, kind });
   }
 
   async function saveDetails(event: React.FormEvent<HTMLFormElement>) {

@@ -176,25 +176,71 @@ export function createUloggdAuth(
   const verifiedHashes = new AsyncLocalStorage<Set<string>>();
   const passwordPromotion: BetterAuthPlugin = {
     id: "uloggd-password-promotion",
-    hooks: { after: [{
-      matcher: (context) => context.path === "/sign-in/email",
-      handler: createAuthMiddleware(async (context) => {
-        if (isAPIError(context.context.returned) || typeof context.body?.email !== "string" || typeof context.body?.password !== "string") return;
-        if (![...(verifiedHashes.getStore() ?? [])].some(needsPasswordRehash)) return;
-        try {
-        const credential = (await database.select({ id: schema.account.id, password: schema.account.password })
-          .from(schema.account).innerJoin(schema.user, eq(schema.user.id, schema.account.userId))
-          .where(and(eq(schema.user.email, context.body.email.toLowerCase()), eq(schema.user.emailVerified, true), eq(schema.account.providerId,"credential"), eq(schema.account.accountId, sql`${schema.account.userId}::text`))).limit(1))[0];
-        if (!credential?.password || !verifiedHashes.getStore()?.has(credential.password) || !needsPasswordRehash(credential.password)) return;
-          const promoted = await hashPassword(context.body.password);
-          await database.update(schema.account).set({ password: promoted, updatedAt: new Date() })
-            .where(and(eq(schema.account.id, credential.id), eq(schema.account.providerId,"credential"), eq(schema.account.password,credential.password)));
-        } catch {
-          // Valid credentials still authenticate if an opportunistic upgrade fails.
-          console.warn("[auth] password promotion deferred");
-        }
-      }),
-    }] },
+    hooks: {
+      after: [
+        {
+          matcher: (context) => context.path === "/sign-in/email",
+          handler: createAuthMiddleware(async (context) => {
+            if (
+              isAPIError(context.context.returned) ||
+              typeof context.body?.email !== "string" ||
+              typeof context.body?.password !== "string"
+            )
+              return;
+            if (
+              ![...(verifiedHashes.getStore() ?? [])].some(needsPasswordRehash)
+            )
+              return;
+            try {
+              const credential = (
+                await database
+                  .select({
+                    id: schema.account.id,
+                    password: schema.account.password,
+                  })
+                  .from(schema.account)
+                  .innerJoin(
+                    schema.user,
+                    eq(schema.user.id, schema.account.userId),
+                  )
+                  .where(
+                    and(
+                      eq(schema.user.email, context.body.email.toLowerCase()),
+                      eq(schema.user.emailVerified, true),
+                      eq(schema.account.providerId, "credential"),
+                      eq(
+                        schema.account.accountId,
+                        sql`${schema.account.userId}::text`,
+                      ),
+                    ),
+                  )
+                  .limit(1)
+              )[0];
+              if (
+                !credential?.password ||
+                !verifiedHashes.getStore()?.has(credential.password) ||
+                !needsPasswordRehash(credential.password)
+              )
+                return;
+              const promoted = await hashPassword(context.body.password);
+              await database
+                .update(schema.account)
+                .set({ password: promoted, updatedAt: new Date() })
+                .where(
+                  and(
+                    eq(schema.account.id, credential.id),
+                    eq(schema.account.providerId, "credential"),
+                    eq(schema.account.password, credential.password),
+                  ),
+                );
+            } catch {
+              // Valid credentials still authenticate if an opportunistic upgrade fails.
+              console.warn("[auth] password promotion deferred");
+            }
+          }),
+        },
+      ],
+    },
   };
   const auth = betterAuth({
     appName: "uloggd",
@@ -220,11 +266,14 @@ export function createUloggdAuth(
       requireEmailVerification: true,
       minPasswordLength: 8,
       maxPasswordLength: 72,
-      password: { hash: hashPassword, verify: async (values) => {
-        const valid = await verifyPassword(values);
-        if (valid) verifiedHashes.getStore()?.add(values.hash);
-        return valid;
-      } },
+      password: {
+        hash: hashPassword,
+        verify: async (values) => {
+          const valid = await verifyPassword(values);
+          if (valid) verifiedHashes.getStore()?.add(values.hash);
+          return valid;
+        },
+      },
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }, request) =>
         mailer.send({
@@ -433,16 +482,29 @@ export function createUloggdAuth(
     ],
   });
   const handler = auth.handler;
-  const scopedHandler: typeof auth.handler = (request) => verifiedHashes.run(new Set(), async () => {
-    try { return await handler(request); }
-    finally { verifiedHashes.getStore()?.clear(); }
-  });
+  const scopedHandler: typeof auth.handler = (request) =>
+    verifiedHashes.run(new Set(), async () => {
+      try {
+        return await handler(request);
+      } finally {
+        verifiedHashes.getStore()?.clear();
+      }
+    });
   const signIn = auth.api.signInEmail;
-  return { ...auth, handler: scopedHandler, fetch: scopedHandler, api: {
-    ...auth.api,
-    signInEmail: ((...args: Parameters<typeof signIn>) => verifiedHashes.run(new Set(), async () => {
-      try { return await signIn(...args); }
-      finally { verifiedHashes.getStore()?.clear(); }
-    })) as typeof signIn,
-  } };
+  return {
+    ...auth,
+    handler: scopedHandler,
+    fetch: scopedHandler,
+    api: {
+      ...auth.api,
+      signInEmail: ((...args: Parameters<typeof signIn>) =>
+        verifiedHashes.run(new Set(), async () => {
+          try {
+            return await signIn(...args);
+          } finally {
+            verifiedHashes.getStore()?.clear();
+          }
+        })) as typeof signIn,
+    },
+  };
 }

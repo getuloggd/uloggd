@@ -49,7 +49,11 @@ async function counts(client: Client) {
 
 async function main() {
   const restore = process.argv.includes("restore");
-  const connectionName = restore ? "TARGET_DATABASE_URL" : process.env.SOURCE_DATABASE_URL ? "SOURCE_DATABASE_URL" : "DIRECT_URL";
+  const connectionName = restore
+    ? "TARGET_DATABASE_URL"
+    : process.env.SOURCE_DATABASE_URL
+      ? "SOURCE_DATABASE_URL"
+      : "DIRECT_URL";
   const url = postgresConnection(process.env, connectionName).connectionString;
   if (!url)
     throw new Error(
@@ -92,8 +96,16 @@ async function main() {
           "Restore target must be empty; existing tables are never overwritten",
         );
       await client.query(prepare);
-      const listing = await postgresCommand("pg_restore", ["--list", archive], connectionName, directory);
-      const selected = listing.split(/\r?\n/).filter((line) => !/;\s+\d+\s+\d+\s+SCHEMA - public\s/.test(line)).join("\n");
+      const listing = await postgresCommand(
+        "pg_restore",
+        ["--list", archive],
+        connectionName,
+        directory,
+      );
+      const selected = listing
+        .split(/\r?\n/)
+        .filter((line) => !/;\s+\d+\s+\d+\s+SCHEMA - public\s/.test(line))
+        .join("\n");
       const listFile = path.join(directory, "restore.list");
       await writeFile(listFile, selected);
       await postgresCommand(
@@ -101,14 +113,16 @@ async function main() {
         [
           "--exit-on-error",
           "--single-transaction",
-          "--use-list", listFile,
+          "--use-list",
+          listFile,
           "--no-owner",
           "--no-acl",
           "--dbname",
           new URL(url).pathname.slice(1),
           archive,
         ],
-        connectionName, directory,
+        connectionName,
+        directory,
       );
       await client.query("begin");
       try {
@@ -122,11 +136,32 @@ async function main() {
       if (JSON.stringify(restored) !== JSON.stringify(manifest.counts))
         throw new Error("Restored row counts differ; keep the target offline");
       const integrity = await databaseIntegrity(client);
-      await writeFile(path.join(directory,"target-integrity.private.json"),JSON.stringify(integrity,null,2),{mode:0o600});
-      if (!manifest.integrity || integrity.fingerprint !== manifest.integrity.fingerprint || integrity.invalidIndexes || integrity.unvalidatedConstraints)
-        throw new Error("Restored schema integrity differs; keep target offline");
-      const comparison = Object.entries(manifest.counts).map(([table, source]) => ({table,source,target:restored[table],result:source===restored[table]?"OK":"MISMATCH"}));
-      await writeFile(path.join(directory,"validation.json"),JSON.stringify({comparison,integrity},null,2));
+      await writeFile(
+        path.join(directory, "target-integrity.private.json"),
+        JSON.stringify(integrity, null, 2),
+        { mode: 0o600 },
+      );
+      if (
+        !manifest.integrity ||
+        integrity.fingerprint !== manifest.integrity.fingerprint ||
+        integrity.invalidIndexes ||
+        integrity.unvalidatedConstraints
+      )
+        throw new Error(
+          "Restored schema integrity differs; keep target offline",
+        );
+      const comparison = Object.entries(manifest.counts).map(
+        ([table, source]) => ({
+          table,
+          source,
+          target: restored[table],
+          result: source === restored[table] ? "OK" : "MISMATCH",
+        }),
+      );
+      await writeFile(
+        path.join(directory, "validation.json"),
+        JSON.stringify({ comparison, integrity }, null, 2),
+      );
       const dependency = (
         await client.query(
           "select to_regnamespace('auth') is not null as legacy_auth, to_regnamespace('net') is not null as network_extension, to_regclass('private.igdb_catalog_cache') is not null as sql_cache",
@@ -218,7 +253,8 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA uloggd_auth GRANT SELECT,INSERT,UPDATE,DELETE
         "--file",
         archive,
       ],
-      connectionName, directory,
+      connectionName,
+      directory,
     );
     await client.query("commit");
     const sha256 = createHash("sha256")

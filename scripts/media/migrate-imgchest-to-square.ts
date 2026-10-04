@@ -26,9 +26,10 @@ async function main() {
     (kind && !["avatar", "banner", "screenshot", "journal"].includes(kind))
   )
     throw new Error("invalid migration options");
-  if (!process.env.DIRECT_URL && !process.env.DATABASE_URL) throw new Error("DIRECT_URL is required");
+  if (!process.env.DIRECT_URL && !process.env.DATABASE_URL)
+    throw new Error("DIRECT_URL is required");
   const db = new Client({
-    ...postgresConnection(process.env,"DIRECT_URL"),
+    ...postgresConnection(process.env, "DIRECT_URL"),
     connectionTimeoutMillis: 10_000,
   });
   await db.connect();

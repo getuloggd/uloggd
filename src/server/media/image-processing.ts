@@ -12,7 +12,9 @@ const sharpConcurrency = positiveSetting(process.env.SHARP_CONCURRENCY, 2);
 type Waiter = { resolve: () => void; settled: boolean };
 
 let active = 0;
-declare global { var uloggdImageProcessingActive: number | undefined; }
+declare global {
+  var uloggdImageProcessingActive: number | undefined;
+}
 const waiting: Waiter[] = [];
 
 export class ImageProcessingBusyError extends Error {

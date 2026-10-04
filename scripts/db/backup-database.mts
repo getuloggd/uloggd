@@ -10,16 +10,19 @@ import { Client } from "pg";
 nextEnv.loadEnvConfig(process.cwd(), true);
 
 const outputRoot = path.resolve(".migration-artifacts/backups");
-const connectionName = process.env.SOURCE_DATABASE_URL ? "SOURCE_DATABASE_URL" : "DIRECT_URL";
+const connectionName = process.env.SOURCE_DATABASE_URL
+  ? "SOURCE_DATABASE_URL"
+  : "DIRECT_URL";
 const connection = postgresConnection(process.env, connectionName);
-const command=(name:string,args:string[])=>postgresCommand(name,args,connectionName,outputRoot);
+const command = (name: string, args: string[]) =>
+  postgresCommand(name, args, connectionName, outputRoot);
 
 async function main() {
   await mkdir(outputRoot, { recursive: true });
   const capturedAt = new Date().toISOString();
   const basename = `database-${capturedAt.replace(/[:.]/g, "-")}`;
   const archive = path.join(outputRoot, `${basename}.dump`);
-  const client = new Client({...connection,connectionTimeoutMillis:10000});
+  const client = new Client({ ...connection, connectionTimeoutMillis: 10000 });
   let version: string;
   try {
     await client.connect();

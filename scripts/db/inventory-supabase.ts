@@ -6,7 +6,7 @@ import { Client } from "pg";
 
 loadEnvConfig(process.cwd(), true);
 
-const client = new Client({ ...postgresConnection(process.env,"DIRECT_URL") });
+const client = new Client({ ...postgresConnection(process.env, "DIRECT_URL") });
 const output = path.resolve(".migration-artifacts/inventory.json");
 
 async function rows(sql: string) {

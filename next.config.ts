@@ -65,10 +65,12 @@ const nextConfig: NextConfig = {
         // Document and RSC requests use the same explicit browser connections.
         // No default/script directive is added: Next inline hydration remains intact.
         source: "/:lang(pt-BR|en|es)/:path*",
-        headers: [{
-          key: "Content-Security-Policy",
-          value: `base-uri 'self'; object-src 'none'; frame-ancestors 'self'; connect-src 'self' blob: https://challenges.cloudflare.com https://cdn.jsdelivr.net ${new URL(process.env.NEXT_PUBLIC_MEDIA_BASE_URL || "https://media.uloggd.com").origin} https://images.igdb.com https://cloudflareinsights.com`,
-        }],
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: `base-uri 'self'; object-src 'none'; frame-ancestors 'self'; connect-src 'self' blob: https://challenges.cloudflare.com https://cdn.jsdelivr.net ${new URL(process.env.NEXT_PUBLIC_MEDIA_BASE_URL || "https://media.uloggd.com").origin} https://images.igdb.com https://cloudflareinsights.com`,
+          },
+        ],
       },
       {
         // Served from `public/`, so the content type has to be stated: a

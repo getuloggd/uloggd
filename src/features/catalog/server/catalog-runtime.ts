@@ -42,7 +42,13 @@ export const publicCatalogue = (globalThis.uloggdPublicCatalogue ??=
     maxBytes: 64 * 1024 * 1024,
     maxEntries: 30_000,
     defer: deferCatalogue,
-    onRead: event=>{if(process.env.CATALOG_TIMINGS==="1")console.info("catalog.lookup",{...event,latencyMs:Math.round(event.latencyMs)});},
+    onRead: (event) => {
+      if (process.env.CATALOG_TIMINGS === "1")
+        console.info("catalog.lookup", {
+          ...event,
+          latencyMs: Math.round(event.latencyMs),
+        });
+    },
     onRefreshError: () => {
       if (Date.now() - warnedAt < 60_000) return;
       warnedAt = Date.now();
