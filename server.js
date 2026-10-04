@@ -161,7 +161,7 @@ if (cluster.isPrimary) {
   process.on("SIGINT", () => shutdown("SIGINT"));
 
   console.log(
-    `[cluster] starting ${workerCount} workers on ${hostname}:${port}; budget ${plan.budgetMb}MB, heap ${plan.heapMb}MB and recycle at ${plan.rssLimitMb}MB per worker`,
+    `[cluster] starting ${workerCount} workers on ${hostname}:${port} (${require("node:os").availableParallelism()} cores seen${process.env.WEB_CONCURRENCY ? ", pinned by WEB_CONCURRENCY" : ""}); budget ${plan.budgetMb}MB, heap ${plan.heapMb}MB and recycle at ${plan.rssLimitMb}MB per worker`,
   );
   for (let index = 0; index < workerCount; index += 1) spawn();
 }
