@@ -1,7 +1,11 @@
 import type { Pool } from "pg";
 import type { CatalogDocument } from "../igdb/catalog-document";
 import type { CatalogSearchFilters } from "../igdb/igdb";
-import type { CatalogSort } from "@/features/catalog/catalog-policy";
+import {
+  CATALOG_MAX_PAGE,
+  CATALOG_PAGE_SIZE,
+  type CatalogSort,
+} from "@/features/catalog/catalog-policy";
 
 export interface SearchProvider {
   search(query: string, limit?: number): Promise<CatalogDocument[]>;
@@ -133,11 +137,6 @@ export class PostgresSearchProvider implements SearchProvider {
           when g.search_vector @@ websearch_to_tsquery('simple',q.term) then 4
           else 5 end`
       : "0";
-    if (hasQuery) {
-      clauses.push(
-        "(g.search_vector @@ websearch_to_tsquery('simple',q.term) or g.search_text % q.term or q.term <% g.search_text or g.search_text like '%'||q.pattern||'%' or g.aliases_folded @> array[q.term])",
-      );
-    }
     const score = hasQuery
       ? "greatest(similarity(g.search_text,q.term),word_similarity(q.term,g.search_text))"
       : "0";
@@ -158,25 +157,89 @@ export class PostgresSearchProvider implements SearchProvider {
       : sorts[f?.sort ?? "popular"];
     const limit = parameter(options.limit);
     const offset = parameter(options.offset);
-    const visible = hasQuery
-      ? "(g.catalog_relevance_tier>=1 or m.text_rank<=1)"
-      : "true";
-    const sql = `with q as (select catalog.fold($1::text) as term,catalog.fold($2::text) as pattern),
-    matched as materialized (
-      select g.id,${rank} as text_rank,${score} as text_score from catalog.games g
-      cross join q left join catalog.community_signals s on s.game_id=g.id
-      where ${clauses.join(" and ")}
-    ),
-    ranked as (
-      select m.id,row_number() over(order by ${order},g.id) as position
-      from matched m join catalog.games g on g.id=m.id
-      left join catalog.community_signals s on s.game_id=m.id
-      where ${visible}
-    )
-    select (select coalesce(jsonb_agg(g.payload order by r.position),'[]'::jsonb)
-        from (select * from ranked order by position limit ${limit} offset ${offset}) r
-        join catalog.games g on g.id=r.id) as rows,
-      ${options.count ? "(select count(*) from ranked)" : "0"} as total`;
+    // Pages past the last reachable one are never asked for, so nothing is
+    // counted past them either.
+    const countCap = CATALOG_MAX_PAGE * CATALOG_PAGE_SIZE;
+    const base = `from catalog.games g cross join q
+      left join catalog.community_signals s on s.game_id=g.id
+      where ${clauses.join(" and ")}`;
+    const head = `with q as (select catalog.fold($1::text) as term,catalog.fold($2::text) as pattern,
+      websearch_to_tsquery('simple',catalog.fold($1::text)) as words)`;
+    // Noise is shown only on an exact name or alias match.
+    const visible = "(g.catalog_relevance_tier>=1 or m.text_rank<=1)";
+    let sql: string;
+    if (!hasQuery) {
+      // Browsing: the order is the sort's, read straight off the filtered
+      // rows; the count stops at the last reachable page.
+      sql = `${head},
+      page as (
+        select g.id,row_number() over () as position from (
+          select g.id ${base} order by ${order},g.id limit ${limit} offset ${offset}
+        ) g
+      )
+      select (select coalesce(jsonb_agg(g.payload order by p.position),'[]'::jsonb)
+          from page p join catalog.games g on g.id=p.id) as rows,
+        ${options.count ? `(select count(*) from (select 1 ${base} limit ${countCap}) c)` : "0"} as total`;
+    } else {
+      // Searching: every kind of match is gathered on its own index, each
+      // bounded to the best few hundred by tier and uloggd popularity, and
+      // only those candidates are ranked. A common word ("the", "game")
+      // matches tens of thousands of rows; ranking them all is what made it
+      // slow. Typos and partial words are looked for only when the direct
+      // matches do not already fill the page.
+      const bound = parameter(options.offset + options.limit + 200);
+      const best = `g.catalog_relevance_tier desc,coalesce(s.popularity_score,0) desc`;
+      sql = `${head},
+      direct as (
+        (select g.id ${base} and catalog.fold(g.name)=q.term)
+        union
+        (select g.id ${base} and g.aliases_folded @> array[q.term])
+        union
+        (select id from (select g.id ${base}
+          and catalog.fold(g.name) ~>=~ (select term from q)
+          and catalog.fold(g.name) ~<~ ((select term from q)||chr(1114111))
+          and catalog.fold(g.name) like q.pattern||'%'
+          order by ${best},length(g.name) limit ${bound}) prefix)
+        union
+        (select id from (select g.id ${base} and g.search_vector @@ q.words
+          order by ${best} limit ${bound}) words)
+        union
+        (select id from (select g.id ${base} and s.popularity_score>0
+          and (g.search_vector @@ q.words or g.search_text like '%'||q.pattern||'%')
+          order by s.popularity_score desc limit ${bound}) played)
+      ),
+      fuzzy as (
+        select g.id ${base}
+          and (select count(*) from direct) < ${parameter(options.offset + options.limit)}
+          and (g.search_text % q.term or q.term <% g.search_text or g.search_text like '%'||q.pattern||'%')
+        order by ${best},greatest(similarity(g.search_text,q.term),word_similarity(q.term,g.search_text)) desc
+        limit ${bound}
+      ),
+      matched as materialized (
+        select g.id,${rank} as text_rank,${score} as text_score
+        from (select id from direct union select id from fuzzy) c
+        join catalog.games g on g.id=c.id cross join q
+      ),
+      ranked as (
+        select m.id,row_number() over(order by ${order},g.id) as position
+        from matched m join catalog.games g on g.id=m.id
+        left join catalog.community_signals s on s.game_id=m.id
+        where ${visible}
+      )
+      select (select coalesce(jsonb_agg(g.payload order by r.position),'[]'::jsonb)
+          from (select * from ranked order by position limit ${limit} offset ${offset}) r
+          join catalog.games g on g.id=r.id) as rows,
+        ${
+          options.count
+            ? `greatest((select count(*) from ranked),(select count(*) from (select 1 ${base}
+                and (catalog.fold(g.name) like q.pattern||'%' or g.search_vector @@ q.words
+                  or g.aliases_folded @> array[q.term])
+                and (g.catalog_relevance_tier>=1 or catalog.fold(g.name)=q.term
+                  or g.aliases_folded @> array[q.term])
+                limit ${countCap}) c))`
+            : "0"
+        } as total`;
+    }
     const {
       rows: [result],
     } = await this.pool.query<{ rows: CatalogDocument[]; total: string }>(

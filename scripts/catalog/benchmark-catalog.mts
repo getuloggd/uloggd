@@ -50,8 +50,9 @@ const corpus: Expectation[] = [
   {
     query: "portal",
     first: /^Portal$/,
+    // IGDB has three games named exactly "Portal"; exact matches come first.
     expect: [/^Portal$/, /^Portal 2$/],
-    within: 3,
+    within: 5,
   },
   { query: "witchr", expect: [/^The Witcher/], within: 3 },
   {
@@ -144,7 +145,13 @@ try {
       if (!names.slice(0, item.within).some((name) => pattern.test(name)))
         problems.push(`${pattern} not in top ${item.within}`);
     if (item.noNoiseInTop10) {
-      const noise = rows.slice(0, 10).filter((row) => tierOf.get(row.id) === 0);
+      // Noise is allowed only as an exact name match (a game called "Game").
+      const exact = (name: string) =>
+        name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase() ===
+        item.query.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+      const noise = rows
+        .slice(0, 10)
+        .filter((row) => tierOf.get(row.id) === 0 && !exact(row.name));
       if (noise.length) problems.push(`${noise.length} noise rows in top 10`);
     }
     if (problems.length) failures++;
