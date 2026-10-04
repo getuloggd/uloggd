@@ -58,6 +58,13 @@ export type KeysetSyncOptions<T extends { id: number }> = {
    * ceiling at the observed growth rate, not after.
    */
   remaining?: () => Promise<number | null>;
+  /**
+   * Rows written before the growth rate is trusted for the projection. A
+   * database grows in whole pages and other writers share it, so the first
+   * batches say little; until then only the hard ceiling (with one batch of
+   * headroom) applies. Default 5000.
+   */
+  projectAfterRows?: number;
   batchSize?: number;
   minBatchSize?: number;
   /** Rows at which a snapshot is reported; the final one always is. */
@@ -111,7 +118,11 @@ export async function runKeysetSync<T extends { id: number }>(
   const startProcessed = processed;
   const thresholds = [...(options.snapshotEvery ?? [])].sort((a, b) => a - b);
   const started = now();
-  const startBytes = await options.databaseBytes();
+  // Growth is measured from the end of the first committed batch: that one
+  // pays for new pages and indexes in whole blocks and says nothing about
+  // the rate.
+  let baselineBytes: number | null = null;
+  let baselineRows = 0;
   const result: KeysetSyncResult = {
     status: "completed",
     recordsProcessed: processed,
@@ -138,7 +149,11 @@ export async function runKeysetSync<T extends { id: number }>(
     // Projected growth: what each committed row has cost so far, times what
     // is left, plus one batch of headroom. Before any row, only the hard
     // ceiling applies.
-    const perRow = written > 0 ? Math.max(0, bytes - startBytes) / written : 0;
+    const measured = baselineBytes === null ? 0 : written - baselineRows;
+    const sampled = measured >= (options.projectAfterRows ?? 5000);
+    const perRow = sampled
+      ? Math.max(0, bytes - (baselineBytes ?? bytes)) / measured
+      : 0;
     const left = (await options.remaining?.()) ?? null;
     const projected =
       bytes + perRow * (left === null ? batch : Math.max(left, batch));
@@ -195,6 +210,10 @@ export async function runKeysetSync<T extends { id: number }>(
     cursor = unique.at(-1)!.id;
     processed += unique.length;
     written += unique.length;
+    if (baselineBytes === null) {
+      baselineBytes = await options.databaseBytes();
+      baselineRows = written;
+    }
     await options.checkpoints.advance(options.name, cursor, processed);
     result.batches++;
     result.batchSizes.push(batch);

@@ -165,6 +165,7 @@ test("the storage guard stops before the ceiling, with the checkpoint intact", a
         maxBytes: ceiling,
         databaseBytes: async () => bytes,
         remaining: async () => 1_000_000,
+        projectAfterRows: 10,
         batchSize: 10,
         fetch: source(1_000_000).fetch,
         write: async () => {
@@ -178,4 +179,27 @@ test("the storage guard stops before the ceiling, with the checkpoint intact", a
   assert.match(outcome, /storage_guard|StorageGuard/);
   assert(bytes <= ceiling, "never crosses the ceiling");
   assert.equal(states.get("t")!.status, "storage_guard");
+});
+
+test("a noisy first batch does not stop the run before the rate is known", async () => {
+  const { store, states } = memoryCheckpoints();
+  let bytes = 500 * 1024 ** 2;
+  let batch = 0;
+  const result = await runKeysetSync({
+    ...base,
+    name: "t",
+    checkpoints: store,
+    databaseBytes: async () => bytes,
+    // A million rows left: projected from the first batch alone, a 16 MiB
+    // jump would look like terabytes.
+    remaining: async () => 1_000_000,
+    projectAfterRows: 50,
+    batchSize: 10,
+    fetch: source(100).fetch,
+    write: async () => {
+      bytes += ++batch === 1 ? 16 * 1024 ** 2 : 8 * 1024;
+    },
+  });
+  assert.equal(result.status, "completed");
+  assert.equal(states.get("t")!.status, "completed");
 });
