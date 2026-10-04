@@ -528,7 +528,7 @@ and route recovery. */
   }
 
   .game-route-skeleton-stage .game-route-skeleton-cover {
-    width: 124px;
+    width: 100%;
   }
 
   .game-route-skeleton-stage .game-route-skeleton-rail {

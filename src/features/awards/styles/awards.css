@@ -20,10 +20,11 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.awards-select-option > :first-child {
+.awards-select-option-label {
   grid-column: 1;
+  min-width: 0;
 }
-.awards-select-option > :last-child {
+.awards-select-option-indicator {
   grid-column: 2;
   display: grid;
   place-items: center;

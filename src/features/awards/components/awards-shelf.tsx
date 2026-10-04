@@ -28,7 +28,7 @@ type Shelf = {
  *
  * The page every other shelf here is: the owner's banner behind the header,
  * their avatar, the title, what the page is for, the button that makes a new
- * one, and the numbers on the right; then the shelf with its search and
+ * one, and the numbers on the right; then the shelf with its
  * selects. It was a page of its own, with its own hero, its own tabs and its
  * own cards, which is why it read as a different site.
  */
@@ -101,21 +101,11 @@ export async function AwardsShelf({
               },
         ]}
       >
-        <div className="awards-shelf-actions">
-          {owner && <AwardCreate lang={lang} year={new Date().getFullYear()} />}
-          <Link
-            className="awards-community-link"
-            href={`/${lang}/awards?view=community`}
-          >
-            <Users size={15} />
-            {tri(
-              lang,
-              "Premiações da comunidade",
-              "Community awards",
-              "Premios de la comunidad",
-            )}
-          </Link>
-        </div>
+        {owner && (
+          <div className="awards-shelf-actions">
+            <AwardCreate lang={lang} year={new Date().getFullYear()} />
+          </div>
+        )}
       </WorkspaceHero>
       <div className="workspace-page-body">
         {shelf.data ? (

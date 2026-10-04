@@ -22,8 +22,8 @@ type Props = { params: Promise<{ lang: string; id: string }> };
 /**
  * The card for an awards link.
  *
- * An edition shows who won: the first category's winner as the cover, its
- * art behind the card, and how many categories were decided. A username is
+ * An edition shows who won: the first category's winner as the cover
+ * and how many categories were decided. A username is
  * a shelf and gets the author's card, the way a list shelf does. A draft or
  * a private edition draws the plain card, by the same rule the page uses.
  */
@@ -116,7 +116,6 @@ export default async function Image({ params }: Props) {
     subtitle: tri(lang, `por ${author}`, `by ${author}`, `por ${author}`),
     body: clamp(award.rules, 140),
     image: cover,
-    backdrop: cover,
     fallbackText: award.name,
     imageShape: "rounded",
     stats: [

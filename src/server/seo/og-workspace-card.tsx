@@ -64,7 +64,7 @@ export async function workspaceCard(
         )
       )?.data;
       if (!profile) return null;
-      const [count, avatar, backdrop] = await Promise.all([
+      const [count, avatar] = await Promise.all([
         profile.is_private
           ? Promise.resolve(null)
           : api
@@ -73,9 +73,8 @@ export async function workspaceCard(
               )
               .then((result) => result.data[workspace.summary]),
         renderableImage(profile.avatar_url),
-        renderableImage(profile.banner_url, { width: 1200, height: 630 }),
       ]);
-      return { profile, count, avatar, backdrop };
+      return { profile, count, avatar };
     },
   );
   const profile = data?.profile;
@@ -91,7 +90,7 @@ export async function workspaceCard(
       ),
     });
 
-  const { count, avatar, backdrop } = data;
+  const { count, avatar } = data;
 
   return ogResponse({
     eyebrow,
@@ -99,7 +98,6 @@ export async function workspaceCard(
     subtitle: `@${profile.username}`,
     body: clamp(profile.bio, 130),
     image: avatar,
-    backdrop,
     fallbackText: profile.display_name || profile.username,
     // Organizations are squared everywhere else in the interface, and a card
     // that rounds them would read as a different account.

@@ -54,8 +54,6 @@ export type OgCardProps = {
   body?: string | null;
   /** Cover or avatar, preferably normalized by `renderableImage`. */
   image?: string | null;
-  /** Quiet atmospheric artwork behind the card copy. */
-  backdrop?: string | null;
   /**
    * Drawn in place of a missing image. A single letter reads as a deliberate
    * monogram, where an empty bordered box reads as a broken card, and most
@@ -100,7 +98,6 @@ export function ogCard({
   subtitle,
   body,
   image,
-  backdrop,
   fallbackText,
   imageShape = "rounded",
   stats = [],
@@ -125,34 +122,6 @@ export function ogCard({
         fontFamily: "sans-serif",
       }}
     >
-      {backdrop ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={backdrop}
-          alt=""
-          width={1200}
-          height={630}
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            opacity: 0.2,
-          }}
-        />
-      ) : null}
-      {backdrop ? (
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            display: "flex",
-            background:
-              "linear-gradient(90deg, rgba(11,10,13,.96) 0%, rgba(15,14,17,.9) 58%, rgba(15,14,17,.72) 100%)",
-          }}
-        />
-      ) : null}
       <div
         style={{
           position: "absolute",

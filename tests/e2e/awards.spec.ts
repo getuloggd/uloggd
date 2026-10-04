@@ -34,7 +34,7 @@ test.describe("custom game awards", () => {
         timeout: 20_000,
       },
     );
-    await expect(page.locator(".workspace-hero h1")).toHaveText("Premiações", {
+    await expect(page.getByRole("heading", { name: "Premiações", exact: true })).toBeVisible({
       timeout: 20_000,
     });
     let release!: () => void;
@@ -95,6 +95,26 @@ test.describe("custom game awards", () => {
     await expect(
       create.getByLabel("Nome da premiação", { exact: true }),
     ).toHaveAttribute("placeholder", "Ex.: Meus jogos do ano");
+    // Unselected indicators unmount. The label must keep the wide column even
+    // when it is the only child, rather than becoming the last-child marker.
+    for (const label of [
+      "Objetivo",
+      "Jogos elegíveis",
+      "Quem pode ver ao publicar",
+      "Modelo inicial",
+    ]) {
+      await create.getByRole("combobox", { name: label, exact: true }).click();
+      const options = page.locator(".awards-select-option:visible");
+      await expect(options.first()).toBeVisible();
+      for (const option of await options.all()) {
+        const row = await option.boundingBox();
+        const text = await option.locator(".awards-select-option-label").boundingBox();
+        expect(text!.width).toBeGreaterThan(row!.width * 0.7);
+        expect(text!.x - row!.x).toBeLessThan(16);
+        expect(text!.height).toBeLessThan(80);
+      }
+      await page.keyboard.press("Escape");
+    }
     await create
       .getByRole("combobox", { name: "Objetivo", exact: true })
       .click();

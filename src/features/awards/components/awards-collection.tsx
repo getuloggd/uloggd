@@ -12,12 +12,10 @@ import {
   Layers3,
   LoaderCircle,
   Plus,
-  Search,
   Trophy,
   X,
 } from "lucide-react";
 import * as Select from "@/components/ui/select";
-import { SearchSubmit } from "@/features/search/components/search-submit";
 import { LoadError } from "@/components/ui/load-error";
 import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -27,15 +25,15 @@ import { ListCardsSkeleton } from "@/features/lists/components/list-cards-skelet
 
 type Status = "ALL" | "PUBLISHED" | "DRAFT";
 type Sort = "recent" | "oldest" | "name" | "likes";
-type Filters = { status: Status; sort: Sort; q: string };
+type Filters = { status: Status; sort: Sort };
 type Page = { data: AwardPreview[]; has_more: boolean; matching: number };
 
-const DEFAULTS: Filters = { status: "ALL", sort: "recent", q: "" };
+const DEFAULTS: Filters = { status: "ALL", sort: "recent" };
 
 /**
  * A shelf of award editions, with the same toolbar a shelf of lists has.
  *
- * The heading and the count, a search, the selects, and a grid of cards the
+ * The heading and the count, the selects, and a grid of cards the
  * same size as list cards. `username` is whose shelf; without it this is the
  * community's published editions. The status select is the owner's alone:
  * nobody else can see a draft, so offering them the choice would be offering
@@ -58,7 +56,6 @@ export function AwardsCollection({
 }) {
   const t = uiText(lang);
   const [filters, setFilters] = useState<Filters>(DEFAULTS);
-  const [query, setQuery] = useState("");
   const [rows, setRows] = useState(initial.data);
   const [matching, setMatching] = useState(initial.matching);
   const [hasMore, setHasMore] = useState(initial.has_more);
@@ -77,22 +74,11 @@ export function AwardsCollection({
       page: String(at),
       sort: next.sort,
       ...(next.status !== "ALL" ? { status: next.status } : {}),
-      ...(next.q ? { q: next.q } : {}),
     });
     if (username) params.set("username", username);
     else params.set("view", "community");
     return `/awards?${params}`;
   }
-
-  // Typing searches after a pause; the button skips the pause.
-  useEffect(() => {
-    const timer = setTimeout(
-      () =>
-        setFilters((prev) => (prev.q === query ? prev : { ...prev, q: query })),
-      350,
-    );
-    return () => clearTimeout(timer);
-  }, [query]);
 
   useEffect(() => {
     const key = JSON.stringify(filters);
@@ -142,8 +128,7 @@ export function AwardsCollection({
 
   const filtersActive =
     filters.status !== DEFAULTS.status ||
-    filters.sort !== DEFAULTS.sort ||
-    Boolean(filters.q);
+    filters.sort !== DEFAULTS.sort;
 
   const statusOptions = [
     { value: "ALL" as const, label: t.all, icon: Layers3 },
@@ -251,52 +236,6 @@ export function AwardsCollection({
           </p>
         </div>
         <div className="lists-toolbar-controls">
-          <form
-            className="lists-search"
-            role="search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setFilters((prev) => ({ ...prev, q: query.trim() }));
-            }}
-          >
-            <label className="search-field-hit">
-              {loading ? (
-                <LoaderCircle className="spin" size={15} aria-hidden />
-              ) : (
-                <Search size={15} aria-hidden />
-              )}
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                maxLength={60}
-                aria-label={tri(
-                  lang,
-                  "Buscar premiação",
-                  "Search awards",
-                  "Buscar premiación",
-                )}
-                placeholder={tri(
-                  lang,
-                  "Buscar premiação",
-                  "Search awards",
-                  "Buscar premiación",
-                )}
-              />
-            </label>
-            <button
-              type="button"
-              className="lists-search-clear"
-              data-hidden={!query ? true : undefined}
-              aria-label={t.clearSearch}
-              onClick={() => {
-                setQuery("");
-                setFilters((prev) => ({ ...prev, q: "" }));
-              }}
-            >
-              <X size={14} />
-            </button>
-            <SearchSubmit lang={lang} pending={loading} />
-          </form>
           {owner &&
             picker(
               tri(lang, "Status", "Status", "Estado"),
@@ -312,7 +251,6 @@ export function AwardsCollection({
               type="button"
               className="lists-clear-filters"
               onClick={() => {
-                setQuery("");
                 setFilters(DEFAULTS);
               }}
             >

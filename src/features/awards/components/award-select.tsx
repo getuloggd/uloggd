@@ -38,8 +38,10 @@ export function AwardSelect({
                 value={o.value}
                 key={o.value}
               >
-                <Select.ItemText>{o.label}</Select.ItemText>
-                <Select.ItemIndicator>
+                <Select.ItemText className="awards-select-option-label">
+                  {o.label}
+                </Select.ItemText>
+                <Select.ItemIndicator className="awards-select-option-indicator">
                   <Check size={13} />
                 </Select.ItemIndicator>
               </Select.Item>

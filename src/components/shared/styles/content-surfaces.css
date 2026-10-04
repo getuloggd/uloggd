@@ -581,7 +581,7 @@ html[data-sidebar-collapsed] .account-slot-skeleton > div {
 .game-route-skeleton-body {
   display: grid;
   gap: 16px;
-  padding-top: 16px;
+  padding: 16px 16px 0;
 }
 .game-route-skeleton-tabs {
   height: 42px;
@@ -597,7 +597,12 @@ html[data-sidebar-collapsed] .account-slot-skeleton > div {
   height: 620px;
   border-radius: 12px;
 }
-@media (max-width: 900px) {
+@media (max-width: 960px) {
+  .game-route-skeleton-panels {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+}
+@media (max-width: 760px) {
   .game-route-skeleton-panels {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -664,8 +669,8 @@ html[data-sidebar-collapsed] .account-slot-skeleton > div {
     height: 210px;
   }
 
-  .game-route-skeleton-cover {
-    width: 132px;
+  .game-route-skeleton-body {
+    padding-inline: 10px;
   }
 
   .game-route-skeleton-copy > span:nth-child(2) {
