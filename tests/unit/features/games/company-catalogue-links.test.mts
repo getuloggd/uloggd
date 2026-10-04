@@ -29,10 +29,7 @@ test("the catalogue sweep keeps the ids the search filters by", async () => {
     sweep,
     /platforms: \{ id: number; name: string; count: number \}/,
   );
-  assert.equal(
-    (sweep.match(/\(x->>'id'\)::integer as id/g) ?? []).length,
-    2,
-  );
+  assert.equal((sweep.match(/\(x->>'id'\)::integer as id/g) ?? []).length, 2);
   assert.match(
     igdb,
     /export type CompanySlice = \{ id: number; name: string; count: number \};/,

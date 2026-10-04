@@ -64,20 +64,20 @@ The interface is available in **Portuguese, English, and Spanish**, supports lig
 
 ## Technology
 
-| Layer           | Implementation                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------- |
-| Application     | Next.js 16 App Router, React 19, TypeScript                                                       |
-| Interface       | Tailwind CSS 4, Base UI, Lucide, Motion                                                           |
-| Database        | PostgreSQL 17 through `pg` and Drizzle ORM, row-level security, checksummed SQL migrations        |
-| Authentication  | Better Auth: email and password, Google, Discord and Twitch OAuth, passkeys, TOTP, recovery codes |
-| Email           | Resend for verification, password reset, and email change messages                                |
+| Layer           | Implementation                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------- |
+| Application     | Next.js 16 App Router, React 19, TypeScript                                                          |
+| Interface       | Tailwind CSS 4, Base UI, Lucide, Motion                                                              |
+| Database        | PostgreSQL 17 through `pg` and Drizzle ORM, row-level security, checksummed SQL migrations           |
+| Authentication  | Better Auth: email and password, Google, Discord and Twitch OAuth, passkeys, TOTP, recovery codes    |
+| Email           | Resend for verification, password reset, and email change messages                                   |
 | Game catalog    | IGDB as the source of identity and metadata, mirrored in its own PostgreSQL; never queried by a page |
-| Catalog caching | Redis storage and refresh leases, bounded local LRU                                               |
-| User media      | Square Cloud Blob through its S3-compatible API, Sharp processing, image screening                |
-| Notifications   | Web push delivered from a PostgreSQL outbox by a worker in the launcher                           |
-| Documentation   | Fumadocs and MDX                                                                                  |
-| Quality         | ESLint, Prettier, TypeScript, unit tests, database tests, Playwright                              |
-| Production      | Persistent Node.js workers on Square Cloud, behind Cloudflare                                     |
+| Catalog caching | Redis storage and refresh leases, bounded local LRU                                                  |
+| User media      | Square Cloud Blob through its S3-compatible API, Sharp processing, image screening                   |
+| Notifications   | Web push delivered from a PostgreSQL outbox by a worker in the launcher                              |
+| Documentation   | Fumadocs and MDX                                                                                     |
+| Quality         | ESLint, Prettier, TypeScript, unit tests, database tests, Playwright                                 |
+| Production      | Persistent Node.js workers on Square Cloud, behind Cloudflare                                        |
 
 ## Getting started
 

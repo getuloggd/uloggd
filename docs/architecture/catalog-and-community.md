@@ -4,12 +4,12 @@ IGDB tells uloggd **what a game is**. uloggd decides **what people think of it
 and what is worth showing**. This document is the boundary between the two and
 how each side is stored, ranked and kept current.
 
-| Owned by IGDB (identity, catalog, metadata)                                | Owned by uloggd (every community signal)                       |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| ids, names, slugs, aliases, summaries                                      | the public rating (0 to 100) and how many rated                |
-| type, status, release dates, platforms, genres, themes, modes, engines     | popularity and trending                                        |
-| companies, franchises, collections, relations between games                | wishlists, completions, players, reviews, lists, awards        |
-| covers, artworks, screenshots, videos, websites, age ratings, time to beat | discovery shelves, recommendations, the order of search ties   |
+| Owned by IGDB (identity, catalog, metadata)                                | Owned by uloggd (every community signal)                     |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| ids, names, slugs, aliases, summaries                                      | the public rating (0 to 100) and how many rated              |
+| type, status, release dates, platforms, genres, themes, modes, engines     | popularity and trending                                      |
+| companies, franchises, collections, relations between games                | wishlists, completions, players, reviews, lists, awards      |
+| covers, artworks, screenshots, videos, websites, age ratings, time to beat | discovery shelves, recommendations, the order of search ties |
 
 No IGDB rating, rating count, follow count or hype number is shown to anyone,
 sorted by, or stored as a score. Two IGDB numbers are kept, under names that say
@@ -24,17 +24,17 @@ The catalog lives in its own PostgreSQL database (`CATALOG_DATABASE_URL`,
 schema `catalog`, mTLS, role `uloggd_catalog`), separate from the main
 database that holds people and their data.
 
-| Table                             | What it holds                                                                                                    |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `catalog.games`                   | every IGDB game: hot columns for filters and ranking, plus the policy document (`payload`) a page renders        |
-| `catalog.companies`               | every IGDB company, with `developed` and `published` id arrays                                                   |
-| `catalog.entities`                | genres, themes, modes, perspectives, engines, platforms, game types, franchises, collections                    |
-| `catalog.objects`                 | other IGDB objects a page actually uses (events)                                                                 |
-| `catalog.external_game_durations` | time to beat, by source (`igdb`)                                                                                 |
-| `catalog.community_signals`       | a read copy of uloggd's own numbers, projected from the main database for ranking                               |
-| `catalog.webhook_inbox`           | IGDB webhook events, durable, processed out of any request                                                       |
-| `catalog.game_embeds`             | the playable demo registry (spawnd)                                                                              |
-| `catalog.sync_checkpoints`        | where each job stands: cursor, high water mark, status, counts                                                   |
+| Table                             | What it holds                                                                                             |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `catalog.games`                   | every IGDB game: hot columns for filters and ranking, plus the policy document (`payload`) a page renders |
+| `catalog.companies`               | every IGDB company, with `developed` and `published` id arrays                                            |
+| `catalog.entities`                | genres, themes, modes, perspectives, engines, platforms, game types, franchises, collections              |
+| `catalog.objects`                 | other IGDB objects a page actually uses (events)                                                          |
+| `catalog.external_game_durations` | time to beat, by source (`igdb`)                                                                          |
+| `catalog.community_signals`       | a read copy of uloggd's own numbers, projected from the main database for ranking                         |
+| `catalog.webhook_inbox`           | IGDB webhook events, durable, processed out of any request                                                |
+| `catalog.game_embeds`             | the playable demo registry (spawnd)                                                                       |
+| `catalog.sync_checkpoints`        | where each job stands: cursor, high water mark, status, counts                                            |
 
 Relations between games are id arrays on the game (`dlcs`, `remakes`, `ports`,
 `bundles`, `similar_games`, `parent_game_id`, `version_parent_id`,
@@ -80,12 +80,12 @@ idempotent:
 `catalog.relevance_tier(...)` (SQL, deterministic, one definition) gives every
 game a tier, stored in `catalog_relevance_tier`:
 
-| Tier | Name        | Meaning                                                                  |
-| ---- | ----------- | ------------------------------------------------------------------------ |
-| 0    | noise       | placeholder name, or nothing that makes it a real entry                  |
+| Tier | Name        | Meaning                                                                     |
+| ---- | ----------- | --------------------------------------------------------------------------- |
+| 0    | noise       | placeholder name, or nothing that makes it a real entry                     |
 | 1    | obscure     | a real but thin entry; also any bundle, mod, episode or pack nobody noticed |
-| 2    | normal      | a well-described game                                                    |
-| 3    | established | well described and noticed                                               |
+| 2    | normal      | a well-described game                                                       |
+| 3    | established | well described and noticed                                                  |
 
 Points: cover 2; release date, platform, company, website or store link,
 summary 1 each; any IGDB attention 1; noticeable attention (5 or more ratings or
@@ -103,11 +103,11 @@ shelves and partial queries but **always findable by its exact name or alias**.
 `src/integrations/catalog-postgres/search-provider.ts`, one SQL statement:
 
 1. exact canonical name, 2. exact alias, 3. name prefix, 4. alias prefix,
-5. full-text match, 6. trigram (typos);
-then, inside the same text rank: relevance tier, uloggd popularity, text
-similarity, shorter name. Accents and case are folded (`pokemon` finds
-`Pokémon`). A filter sort (rating, newest, name) applies inside the text rank,
-never above it: popularity never outranks an exact match.
+2. full-text match, 6. trigram (typos);
+   then, inside the same text rank: relevance tier, uloggd popularity, text
+   similarity, shorter name. Accents and case are folded (`pokemon` finds
+   `Pokémon`). A filter sort (rating, newest, name) applies inside the text rank,
+   never above it: popularity never outranks an exact match.
 
 ## Community signals
 
@@ -120,7 +120,7 @@ public and published, reviews public, awards published and public.
   (ten phantom ratings at the mean of game means) that ranking uses, so one
   enthusiast does not outrank a crowd.
 - **popularity** = `round(1000 * ln(1 + library + 2*favorites + 3*reviewers +
-  journeys + session people + 0.5*lists))`.
+journeys + session people + 0.5*lists))`.
 - **trending** = `round(1000 * ln(1 + 3*u1 + u7) * least(3, (u7 + 1) / (prior/3 + 1)))`,
   where `u1` and `u7` are distinct people active with the game in the last day
   and week, and `prior` those active 8 to 28 days ago. A steady giant trends
@@ -138,7 +138,7 @@ Three paths, all outside any request:
 
 - **Bootstrap** (`catalog:bootstrap`): every entity kind, every company, every
   game, events and time to beat, by keyset pagination (`where id > cursor sort
-  id asc`). The checkpoint advances only after the batch is committed, so a
+id asc`). The checkpoint advances only after the batch is committed, so a
   crash resumes exactly there. Batches halve on a fetch error and grow back.
   Before every batch the **storage guard** projects the final size from the
   growth so far and stops below 8 GiB (the database is 10 GiB); that guard is

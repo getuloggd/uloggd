@@ -5,23 +5,23 @@ in [Catalog and community](../architecture/catalog-and-community.md).
 
 ## Commands
 
-| Command                              | What it does                                                                          |
-| ------------------------------------ | ------------------------------------------------------------------------------------- |
-| `npm run catalog:migrate`            | applies `db/catalog` migrations (forward only)                                        |
-| `npm run catalog:bootstrap`          | imports every entity, company, game, event and time to beat; resumable                |
-| `npm run catalog:sync`               | one pass of the worker: whatever is due (inbox, reconcile, community, embeds)         |
-| `npm run catalog:reconcile`          | incremental games and companies by `updated_at`, then drains the webhook inbox        |
-| `npm run catalog:backfill`           | rewrites stored rows from an older field policy, locally, without IGDB                |
-| `npm run catalog:relevance:rebuild`  | recomputes every relevance tier in batches, then `ANALYZE`                            |
-| `npm run catalog:status`             | sizes, room under the ceiling, tiers, jobs, inbox, community, embeds                  |
-| `npm run catalog:benchmark`          | search relevance corpus (fails on a miss) and p50/p95/p99 of search and page reads    |
-| `npm run community:stats:rebuild`    | rebuilds uloggd's popularity, trending and ratings and projects them to the catalog   |
-| `npm run community:trending:rebuild` | the same job (trending is part of it)                                                 |
-| `npm run embeds:sync [-- --file=]`   | loads the spawnd catalogue into the embed registry                                    |
-| `npm run embeds:verify`              | checks every embed URL and updates its status                                         |
-| `npm run igdb:webhooks:status`       | what IGDB has registered against what uloggd wants; whether the route answers         |
-| `npm run igdb:webhooks:sync`         | dry run of the registration; `-- --apply` registers the missing ones                  |
-| `npm run igdb:webhooks:test -- --endpoint=games --id=1942` | asks IGDB to send a test event                                  |
+| Command                                                    | What it does                                                                        |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `npm run catalog:migrate`                                  | applies `db/catalog` migrations (forward only)                                      |
+| `npm run catalog:bootstrap`                                | imports every entity, company, game, event and time to beat; resumable              |
+| `npm run catalog:sync`                                     | one pass of the worker: whatever is due (inbox, reconcile, community, embeds)       |
+| `npm run catalog:reconcile`                                | incremental games and companies by `updated_at`, then drains the webhook inbox      |
+| `npm run catalog:backfill`                                 | rewrites stored rows from an older field policy, locally, without IGDB              |
+| `npm run catalog:relevance:rebuild`                        | recomputes every relevance tier in batches, then `ANALYZE`                          |
+| `npm run catalog:status`                                   | sizes, room under the ceiling, tiers, jobs, inbox, community, embeds                |
+| `npm run catalog:benchmark`                                | search relevance corpus (fails on a miss) and p50/p95/p99 of search and page reads  |
+| `npm run community:stats:rebuild`                          | rebuilds uloggd's popularity, trending and ratings and projects them to the catalog |
+| `npm run community:trending:rebuild`                       | the same job (trending is part of it)                                               |
+| `npm run embeds:sync [-- --file=]`                         | loads the spawnd catalogue into the embed registry                                  |
+| `npm run embeds:verify`                                    | checks every embed URL and updates its status                                       |
+| `npm run igdb:webhooks:status`                             | what IGDB has registered against what uloggd wants; whether the route answers       |
+| `npm run igdb:webhooks:sync`                               | dry run of the registration; `-- --apply` registers the missing ones                |
+| `npm run igdb:webhooks:test -- --endpoint=games --id=1942` | asks IGDB to send a test event                                                      |
 
 Staff can read the same status as `catalog:status` at `GET /api/ops/catalog`
 (anyone else gets a 404).
@@ -87,11 +87,11 @@ covers the gap until it is re-registered.
 
 ## Recovery
 
-| Symptom                                   | Do                                                                                      |
-| ----------------------------------------- | --------------------------------------------------------------------------------------- |
-| a bootstrap phase is `failed`             | read the `detail` in `catalog:status`, fix the cause, run the same command again        |
-| a phase is `storage_guard`                | stop; check sizes in `catalog:status`; make room or upgrade before resuming             |
-| inbox `given_up` above 0                  | read `last_error`; once fixed, `update catalog.webhook_inbox set attempts=0, available_at=now() where processed_at is null` |
-| a game page says the game does not exist  | a `repair` event was queued; `catalog:reconcile` drains it                              |
-| tiers look wrong after a rule change      | `catalog:relevance:rebuild`                                                             |
-| community numbers stale                   | `community:stats:rebuild`; check the worker's `community` checkpoint                    |
+| Symptom                                  | Do                                                                                                                          |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| a bootstrap phase is `failed`            | read the `detail` in `catalog:status`, fix the cause, run the same command again                                            |
+| a phase is `storage_guard`               | stop; check sizes in `catalog:status`; make room or upgrade before resuming                                                 |
+| inbox `given_up` above 0                 | read `last_error`; once fixed, `update catalog.webhook_inbox set attempts=0, available_at=now() where processed_at is null` |
+| a game page says the game does not exist | a `repair` event was queued; `catalog:reconcile` drains it                                                                  |
+| tiers look wrong after a rule change     | `catalog:relevance:rebuild`                                                                                                 |
+| community numbers stale                  | `community:stats:rebuild`; check the worker's `community` checkpoint                                                        |
