@@ -1,3 +1,4 @@
+import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 import { config } from "dotenv";
 import { Pool } from "pg";
 import { createHash } from "node:crypto";
@@ -17,7 +18,7 @@ async function main() {
     { readDeadlineMs: 5000, writeDeadlineMs: 10000, cooldownMs: 1000 },
   );
   const pool = new Pool({
-    connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL,
+    ...postgresConnection(process.env,"DIRECT_URL"),
     max: 1,
     connectionTimeoutMillis: 10000,
     statement_timeout: 20000,

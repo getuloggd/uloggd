@@ -1,3 +1,4 @@
+import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 import assert from "node:assert/strict";
 import { config } from "dotenv";
 import { Pool } from "pg";
@@ -8,7 +9,7 @@ async function main() {
   const origin = process.argv[2] ?? "http://localhost:3100";
   const { createAccount, destroyAccount, issueApiKey, makePrivate } =
     await import("../../tests/e2e/fixtures/account");
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({ ...postgresConnection() });
   const account = await createAccount("seriesbench");
   try {
     await makePrivate(account);

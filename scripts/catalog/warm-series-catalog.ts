@@ -1,10 +1,11 @@
+import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 import { config } from "dotenv";
 import { Pool } from "pg";
 config({ path: ".env.local", quiet: true });
 
 /** Reusable public catalogue warmup. Never persists holdings or owner identities. */
 async function main() {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({ ...postgresConnection() });
   let calls = 0;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (...args) => {

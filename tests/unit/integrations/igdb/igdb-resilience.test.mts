@@ -21,7 +21,7 @@ const ROOT = process.cwd();
 
 test("a rate limit is backed off and held for everybody", async () => {
   const source = await readFile(
-    path.join(ROOT, "src/integrations/igdb/igdb.ts"),
+    path.join(ROOT, "src/integrations/igdb/transport.ts"),
     "utf8",
   );
   assert.match(source, /response\.status === 429/);

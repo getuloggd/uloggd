@@ -1,3 +1,6 @@
+import {localDiscovery,localEntities} from "@/features/catalog/server/local-catalog-readers";
+import { IGDB_CATALOG_FIELDS } from "./catalog-fields";
+import { persistentCatalogue, localSearch } from "@/features/catalog/server/persistent-catalog";
 import "server-only";
 import { cache } from "react";
 import {
@@ -13,7 +16,6 @@ import {
 import { createHash } from "node:crypto";
 import { publicCatalogue } from "@/features/catalog/server/catalog-runtime";
 import { mapCatalogQueries } from "@/server/cache/catalog-concurrency";
-import { inCatalogBackground } from "@/server/cache/catalog-background";
 import { resolveAgeRating } from "@/features/age/age-ratings";
 import {
   CATALOG_PAGE_SIZE,
@@ -22,12 +24,12 @@ import {
   type CatalogSort,
 } from "@/features/catalog/catalog-policy";
 import { E2E_ENABLED } from "@/server/testing/e2e";
-import { createIgdbClient } from "./igdb-client";
+import {igdbFetch,assertMultiquery,fetchMultiquery} from "./transport";
+export {fetchMultiquery} from "./transport";
 
 const CACHE_MINUTES = 60;
 const CACHE_HOURS = 60 * CACHE_MINUTES;
 
-type TwitchToken = { access_token: string; expires_in: number };
 type IgdbImage = { image_id: string };
 type IgdbGameResponse = {
   id: number;
@@ -232,55 +234,6 @@ export type CatalogSearchOptions = {
   publishers: CatalogOption[];
 };
 
-let tokenCache: { value: string; expiresAt: number } | null = null;
-let tokenFlight: Promise<string> | null = null;
-
-/**
- * How long to wait for Twitch or IGDB before giving up.
- *
- * `fetch` has no limit of its own that matters here (Node waits minutes for
- * headers), so an IGDB that accepted the connection and never answered held
- * the page, and the memory for it, that long. Ten seconds is far past a slow
- * answer; past it, the readers that decorate a page fall back to less and the
- * ones that are the page say it could not be loaded.
- */
-const IGDB_TIMEOUT_MS = 10_000;
-
-async function getAccessToken() {
-  if (tokenCache && Date.now() < tokenCache.expiresAt) return tokenCache.value;
-  tokenFlight ??= fetchAccessToken().finally(() => {
-    tokenFlight = null;
-  });
-  return tokenFlight;
-}
-
-async function fetchAccessToken() {
-  const clientId = process.env.TWITCH_CLIENT_ID;
-  const clientSecret = process.env.TWITCH_CLIENT_SECRET;
-  if (!clientId || !clientSecret)
-    throw new Error("Missing Twitch/IGDB credentials");
-
-  const response = await fetch("https://id.twitch.tv/oauth2/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      grant_type: "client_credentials",
-    }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(IGDB_TIMEOUT_MS),
-  });
-  if (!response.ok)
-    throw new Error(`Twitch authentication failed (${response.status})`);
-  const data = (await response.json()) as TwitchToken;
-  tokenCache = {
-    value: data.access_token,
-    expiresAt: Date.now() + (data.expires_in - 60) * 1000,
-  };
-  return data.access_token;
-}
-
 function imageUrl(
   imageId: string,
   size: "cover_big" | "1080p" | "logo_med" | "thumb" | "original",
@@ -362,163 +315,6 @@ function normalize(game: IgdbGameResponse): Game {
   };
 }
 
-/** One live lease per fetch, coordinated by the cluster primary. */
-declare global {
-  var uloggdIgdbClient: ReturnType<typeof createIgdbClient> | undefined;
-}
-const igdbClient = (globalThis.uloggdIgdbClient ??= createIgdbClient({
-  limit: Number(process.env.IGDB_REQUESTS_PER_SECOND) || 4,
-}));
-
-/**
- * What a burst of 429s does to the next reader.
- *
- * The schedule keeps this deployment inside four requests a second, and it is
- * still possible to be refused: the credentials are shared, a deploy restarts
- * the workers with an empty memo, and a crawler can ask for forty pages at
- * once. What made that a wall in the log was every one of those readers
- * waiting its turn, sending anyway, being refused, retrying five times and
- * holding everybody else back while it did.
- *
- * So a few refusals in a row open a breaker. While it is open nothing is
- * sent: a reader with a previous answer serves it at once, and a reader
- * without one fails at once instead of occupying a slot that would be refused
- * too. That is what lets the budget actually recover, rather than being spent
- * on requests that cannot succeed.
- */
-const BREAKER_STRIKES = 3;
-const BREAKER_MAX_MS = 30_000;
-let strikes = 0;
-let breakerUntil = 0;
-
-function breakerOpen() {
-  return Date.now() < breakerUntil;
-}
-
-function noteRefusal() {
-  strikes += 1;
-  if (strikes < BREAKER_STRIKES) return;
-  breakerUntil = Math.max(
-    breakerUntil,
-    Date.now() +
-      Math.min(BREAKER_MAX_MS, 4_000 * (strikes - BREAKER_STRIKES + 1)),
-  );
-}
-
-function noteAnswer() {
-  strikes = 0;
-  breakerUntil = 0;
-}
-
-/** Tells every worker to send nothing for `ms`, after IGDB answered 429. */
-function holdIgdb(ms: number) {
-  igdbClient.hold(ms);
-}
-
-async function igdbFetch<T>(endpoint: string, body: string): Promise<T[]> {
-  const clientId = process.env.TWITCH_CLIENT_ID;
-  if (!clientId) throw new Error("Missing Twitch client ID");
-  const token = await getAccessToken();
-  for (let attempt = 0; ; attempt += 1) {
-    if (breakerOpen()) throw new Error("IGDB is rate limited right now");
-    const release = await igdbClient.acquire(
-      inCatalogBackground() ? "background" : "foreground",
-    );
-    let delay = 0;
-    try {
-      if (breakerOpen()) throw new Error("IGDB is rate limited right now");
-      const response = await fetch(`https://api.igdb.com/v4/${endpoint}`, {
-        method: "POST",
-        headers: {
-          "Client-ID": clientId,
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "text/plain",
-        },
-        body,
-        cache: "no-store",
-        signal: AbortSignal.timeout(IGDB_TIMEOUT_MS),
-      });
-      if (response.status === 429) {
-        noteRefusal();
-        const retryAfter = Number(response.headers.get("Retry-After"));
-        delay = Math.min(
-          BREAKER_MAX_MS,
-          (Number.isFinite(retryAfter) && retryAfter > 0
-            ? retryAfter * 1000
-            : 1100) +
-            Math.random() * 200,
-        );
-        holdIgdb(delay);
-      }
-      if (response.status === 429 && attempt < 1) {
-        await response.body?.cancel();
-      } else {
-        if (!response.ok)
-          throw new Error(`IGDB request failed (${response.status})`);
-        const rows = await response.json();
-        if (!Array.isArray(rows)) throw new Error("Invalid IGDB response");
-        noteAnswer();
-        return rows as T[];
-      }
-    } finally {
-      release();
-    }
-    // Retries wait without occupying one of the eight open request leases.
-    await new Promise((resolve) => setTimeout(resolve, delay));
-  }
-}
-
-/** Throws unless every named sub-query of a multiquery came back. */
-function assertMultiquery(body: string, rows: unknown[]) {
-  const expected = [...body.matchAll(/query\s+\S+\s+"(q\d+)"/g)].map(
-    (match) => match[1],
-  );
-  const results = new Map(
-    (rows as { name?: string; result?: unknown[]; count?: number }[]).map(
-      (row) => [row.name, row],
-    ),
-  );
-  if (
-    expected.some((name) => {
-      const row = results.get(name);
-      return !Array.isArray(row?.result) && typeof row?.count !== "number";
-    })
-  )
-    throw new Error("IGDB omitted a query result");
-}
-
-/**
- * Sub-queries packed ten to a request, straight to IGDB. For readers that
- * cache each answer under its own key: caching the packed request as well
- * would only store the same rows a second time, under a key nobody repeats.
- */
-async function fetchMultiquery<T>(
-  parts: { endpoint: string; body: string }[],
-): Promise<T[][]> {
-  const groups = Array.from(
-    { length: Math.ceil(parts.length / 10) },
-    (_, index) => parts.slice(index * 10, index * 10 + 10),
-  );
-  const answers = await mapCatalogQueries(groups, async (group) => {
-    const body = group
-      .map(
-        (part, index) =>
-          `query ${part.endpoint} "q${index}" {
-${part.body.trim()}
-};`,
-      )
-      .join("\n");
-    const rows = await igdbFetch<{ name: string; result?: T[] }>(
-      "multiquery",
-      body,
-    );
-    assertMultiquery(body, rows);
-    const byName = new Map(rows.map((row) => [row.name, row]));
-    return group.map((_, index) => byName.get(`q${index}`)?.result ?? []);
-  });
-  return answers.flat();
-}
-
 async function queryIgdbRaw<T>(
   endpoint: string,
   body: string,
@@ -533,8 +329,14 @@ async function queryIgdbRaw<T>(
   const answer = await publicCatalogue.read<T>(
     [key],
     async () => {
-      const rows = await igdbFetch<T>(endpoint, body);
-      if (endpoint === "multiquery") assertMultiquery(body, rows);
+      const load=async()=>{
+        const rows=await igdbFetch<T>(endpoint,body);
+        if(endpoint==="multiquery")assertMultiquery(body,rows);
+        return rows;
+      };
+      const rows=process.env.CATALOG_DATABASE_URL&&!E2E_ENABLED
+        ? await (await import("@/features/catalog/server/durable-query-cache")).durableIgdbQuery(key,revalidate*1000,load)
+        : await load();
       return new Map([[key, rows]]);
     },
     {
@@ -715,6 +517,10 @@ export async function searchGames(
   rawQuery: string,
 ): Promise<GameSearchResult[]> {
   const query = rawQuery.trim().replace(/\s+/g, " ").slice(0, 80);
+  if (process.env.CATALOG_DATABASE_URL && !E2E_ENABLED) {
+    const rows = await localSearch.search(query);
+    return rows.map(raw=>{const game=normalize(raw as IgdbGameResponse);return {id:game.id,name:game.name,slug:game.slug,coverUrl:game.coverUrl,releaseYear:game.releaseYear,releaseTimestamp:game.releaseTimestamp,platforms:game.platforms,kind:searchKind((raw as IgdbGameResponse).game_type),steamAppId:game.steamAppId};});
+  }
   const words = query
     .split(" ")
     .map(escapeIgdb)
@@ -787,7 +593,7 @@ const catalogOptions = cache(async (): Promise<CatalogSearchOptions> => {
     rawTypes,
     perspectives,
     companies,
-  ] = (await queryIgdbMulti<unknown>(
+  ] = (process.env.CATALOG_DATABASE_URL ? await Promise.all(["genres","platforms","themes","game_modes","game_engines","game_types","player_perspectives","companies"].map(kind=>localEntities(kind))) : await queryIgdbMulti<unknown>(
     [
       ["genres", "fields id,name; sort name asc; limit 500;"],
       [
@@ -1042,6 +848,11 @@ export async function searchCatalogGames(filters: CatalogSearchFilters) {
     const { searchE2eCatalog } = await import("@/integrations/igdb/igdb-e2e");
     return searchE2eCatalog(filters);
   }
+  if (process.env.CATALOG_DATABASE_URL) {
+    const result=await localSearch.browse(filters);
+    const games=result.rows.map(document=>{const raw=document as IgdbGameResponse;return {...normalize(raw),genres:raw.genres?.map(row=>row.name)??[],platforms:raw.platforms?.map(row=>row.name)??[],themes:raw.themes?.map(row=>row.name)??[],modes:raw.game_modes?.map(row=>row.name)??[],engines:raw.game_engines?.map(row=>row.name)??[],typeName:typeof raw.game_type==="object"?raw.game_type.type:null};});
+    return {games,hasMore:filters.page*CATALOG_PAGE_SIZE<result.total,page:filters.page,total:result.total,totalPages:Math.min(CATALOG_MAX_PAGE,Math.max(1,Math.ceil(result.total/CATALOG_PAGE_SIZE)))};
+  }
   const limit = CATALOG_PAGE_SIZE;
   const offset = (Math.max(1, filters.page) - 1) * limit;
   const clauses = ["cover != null"];
@@ -1172,8 +983,9 @@ export async function searchCatalogGames(filters: CatalogSearchFilters) {
 }
 
 export async function getPopularGames(): Promise<Game[]> {
+  if(process.env.CATALOG_DATABASE_URL && !E2E_ENABLED)return (await localDiscovery("popular")).map(row=>normalize(row as IgdbGameResponse));
   if (E2E_ENABLED) {
-    const { e2ePopularGames } = await import("@/integrations/igdb/igdb-e2e");
+  const { e2ePopularGames } = await import("@/integrations/igdb/igdb-e2e");
     return e2ePopularGames();
   }
   return queryGames(
@@ -1220,6 +1032,10 @@ async function readGamesKeyed<K extends string | number>(
   keyOf: (game: IgdbGameResponse) => K,
   query: (batch: K[]) => string,
 ): Promise<Map<K, Game>> {
+  if (process.env.CATALOG_DATABASE_URL) {
+    const rows = await persistentCatalogue.lookup(wanted, typeof wanted[0]==="number"?"id":"slug");
+    return new Map(rows.map(row=>[keyOf(row as IgdbGameResponse),normalize(row as IgdbGameResponse)]));
+  }
   const numeric = typeof wanted[0] === "number";
   const cached = await publicCatalogue.read<Game>(
     wanted.map((one) => prefix + one),
@@ -1399,24 +1215,9 @@ export const getGameBySlug = cache(async function getGameBySlug(
     const { e2eGameBySlug } = await import("@/integrations/igdb/igdb-e2e");
     return e2eGameBySlug(slug);
   }
-  const games = await queryGamesRaw(
+  const games = process.env.CATALOG_DATABASE_URL ? await persistentCatalogue.lookup([slug],"slug",true) as IgdbGameResponse[] : await queryGamesRaw(
     `
-    fields name,slug,summary,hypes,total_rating,total_rating_count,first_release_date,
-      cover.image_id,artworks.image_id,screenshots.image_id,genres.id,genres.name,
-      platforms.id,platforms.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.id,involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source,
-      videos.video_id,videos.name,themes.id,themes.name,game_modes.id,game_modes.name,game_engines.id,game_engines.name,websites.url,
-      age_ratings.organization.name,age_ratings.rating_category.rating,
-      language_supports.language.name,language_supports.language.native_name,language_supports.language.locale,language_supports.language_support_type.name,
-      similar_games.name,similar_games.slug,similar_games.first_release_date,similar_games.total_rating,similar_games.total_rating_count,similar_games.cover.image_id,similar_games.genres.name,similar_games.involved_companies.developer,similar_games.involved_companies.publisher,similar_games.involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source,
-      dlcs.name,dlcs.slug,dlcs.first_release_date,dlcs.total_rating,dlcs.total_rating_count,dlcs.cover.image_id,dlcs.genres.name,dlcs.involved_companies.developer,dlcs.involved_companies.publisher,dlcs.involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source,
-      expansions.name,expansions.slug,expansions.first_release_date,expansions.total_rating,expansions.total_rating_count,expansions.cover.image_id,expansions.genres.name,expansions.involved_companies.developer,expansions.involved_companies.publisher,expansions.involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source,
-      standalone_expansions.name,standalone_expansions.slug,standalone_expansions.first_release_date,standalone_expansions.total_rating,standalone_expansions.total_rating_count,standalone_expansions.cover.image_id,standalone_expansions.genres.name,standalone_expansions.involved_companies.developer,standalone_expansions.involved_companies.publisher,standalone_expansions.involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source,
-      ports.name,ports.slug,ports.first_release_date,ports.total_rating,ports.total_rating_count,ports.cover.image_id,ports.genres.name,ports.involved_companies.developer,ports.involved_companies.publisher,ports.involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source,
-      remakes.name,remakes.slug,remakes.first_release_date,remakes.total_rating,remakes.total_rating_count,remakes.cover.image_id,remakes.genres.name,remakes.involved_companies.developer,remakes.involved_companies.publisher,remakes.involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source,
-      remasters.name,remasters.slug,remasters.first_release_date,remasters.total_rating,remasters.total_rating_count,remasters.cover.image_id,remasters.genres.name,remasters.involved_companies.developer,remasters.involved_companies.publisher,remasters.involved_companies.company.name,involved_companies.company.slug,external_games.uid,external_games.external_game_source,
-      collections.id,collections.name,collections.slug,franchises.id,franchises.name,franchises.slug,
-      game_localizations.cover.image_id,version_parent.id,version_parent.cover.image_id,
-      version_parent.game_localizations.cover.image_id;
+    ${IGDB_CATALOG_FIELDS}
     where slug = "${slug}";
     limit 1;
   `,
@@ -1631,6 +1432,10 @@ export async function getDiscoveryGames(): Promise<DiscoveryGames> {
     return e2eDiscoveryGames();
   }
   // A day boundary keeps the IGDB request body stable so the data cache can hit.
+  if(process.env.CATALOG_DATABASE_URL && !E2E_ENABLED){
+    const [hot,upcoming,gems]=await Promise.all([localDiscovery("hot"),localDiscovery("upcoming"),localDiscovery("gems")]);
+    return {anticipated:hot.map(row=>normalize(row as IgdbGameResponse)),upcoming:upcoming.map(row=>normalize(row as IgdbGameResponse)),hiddenGems:gems.map(row=>normalize(row as IgdbGameResponse))};
+  }
   const now = Math.floor(Date.now() / (24 * 60 * 60 * 1000)) * 24 * 60 * 60;
   const inFourMonths = now + 60 * 60 * 24 * 120;
   const twoYearsAgo = now - 60 * 60 * 24 * 365 * 2;
