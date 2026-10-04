@@ -1,7 +1,8 @@
 # Infrastructure and media delivery report
 
-Started 4 October 2026 from `eabddde4`. Implementation and local gates are
-complete; production cutover and Linux startup measurements remain pending.
+Started 4 October 2026 from `eabddde4`. Implementation, local gates, Linux
+startup verification and the physical Square cutover are complete. Public
+writes were reopened after the owned production fixtures passed.
 Private evidence is under the ignored `.migration-artifacts/infrastructure-media/`.
 No credentials, image bytes, account identities or private dumps belong in Git.
 
@@ -19,8 +20,11 @@ No credentials, image bytes, account identities or private dumps belong in Git.
    agree for all 53 tables and their actual primary-key sets. Candidate contains
    35 native users and 35 profiles. Schema fingerprints cover constraints,
    indexes, sequences, policies, triggers, functions and migration ledger.
-   There are zero invalid indexes or unvalidated constraints. These are rehearsal
-   counts; final frozen-source counts must be recorded at release.
+   The final frozen snapshot contained 36 native users and 36 profiles. All
+   53 table counts, actual primary-key sets and schema fingerprints matched
+   the final clean Square restore. Migration 0109 then added two private media
+   tables, bringing the target to 55. There are zero invalid indexes or
+   unvalidated constraints. The source remains untouched for recovery.
 4. **Topology:** main PostgreSQL holds identity and product data. Independent
    catalog PostgreSQL holds public IGDB documents, entities, search and sync
    checkpoints. Redis is a shared hot cache; bounded L1 is per worker. There
@@ -42,12 +46,17 @@ retained. Final cutover uses another empty database in the same Square instance.
    verified credential login promotes legacy/weaker hashes. A compare-and-swap
    on account ID/provider/original hash prevents racing password changes.
    OAuth, unknown hashes and failed logins do not promote. Signup/reset assert
-   actual PHC policy in DB tests. Final production hash counts remain pending.
+   actual PHC policy in DB tests. At cutover, credential accounts contained
+   11 bcrypt hashes, zero Argon2 hashes, zero null hashes and zero unknown
+   formats. The isolated Linux probe verified promotion and removed its account.
 
 Windows hash p50/p95 was 70/91 ms and verify 77/101 ms in 12 samples. These
 are development-machine measurements, not Square capacity. The production
-startup probe repeats hashing, verification and native credential/session/logout
+startup probe repeated hashing, verification and native credential/session/logout
 checks, including an isolated bcrypt promotion fixture removed afterward.
+On the actual four-core Linux host, 12 samples gave hash p50/p95 377/1819 ms
+and verify 255/1820 ms, with 302,862,336-byte process peak RSS. Cold/runtime
+variation is included; the measurements are not a steady-state throughput SLA.
 
 ## Persistent catalog and cache
 
@@ -96,15 +105,25 @@ also durable catalog data; no Next disk fetch cache is used for IGDB.
     sampled report policy contains `connect-src 'none'`. With explicit user
     authorization, only `PUT /zones/{zone}/page_shield` was changed to
     `enabled=false`; reporting/path options were preserved. No Content Security
-    Rules endpoint was modified. Readback confirmed disabled. Three production
-    documents then had no report-only header or browser policy violations.
+    Rules endpoint was modified. Subsequent readback confirmed disabled with
+    the same reporting/path options. Fourteen authenticated production documents
+    across desktop/mobile retained effective CSP and had no report-only header
+    or browser policy violations. Eight public documents across both devices
+    then passed without an operations header after reopening writes. The
+    monitoring switch does not disable content rules.
 15. **Effective policy:** this release adds document/RSC CSP with `base-uri
 'self'; object-src 'none'; frame-ancestors 'self'` and explicit connect
     origins: same origin, blob, Turnstile, jsDelivr, configured media origin,
-    IGDB images and Cloudflare Insights. No wildcard or unrestricted default
+    historical Square Blob origin, IGDB images and Cloudflare Insights. No wildcard or unrestricted default
     script policy is introduced. Existing worker/image policies remain.
-    The previous published artifact had no document CSP: effective production
-    document CSP and post-deploy console/request regression checks are pending.
+    The previous published artifact had no document CSP. The new production
+    documents have the effective header. Browser comparisons found zero new
+    console errors, zero CSP violations and zero failed connections. The two
+    previous first-party HTTP 500s per device disappeared. Two invisible `NaN`
+    console messages per device were traced to the Turnstile origin; these and
+    its PAT HTTP 401 were already present in the baseline. They are recorded
+    rather than claimed absent. Final public checks had zero first-party HTTP
+    errors, zero new console errors and zero failed connections.
 
 Primary references:
 [monitoring settings](https://developers.cloudflare.com/client-side-security/reference/settings/),
@@ -135,11 +154,15 @@ Primary references:
     near-limit 300-frame fixture fell from 832 to 623 MiB after block screening.
     Two concurrent near-limit jobs previously reached about 1284 MiB, so the
     selected default is one job per worker and Sharp concurrency two.
-22. **Deployment recommendation:** retain the existing 3072 MiB host budget,
-    three workers with 512 MiB heaps and 768 MiB RSS recycle threshold, defer
-    recycling during image jobs, and measure actual Linux workload before
-    increasing concurrency. Heap size is not total RSS; native buffers/model
-    add memory. Linux timings and RSS still need the production startup proof.
+22. **Deployment recommendation:** the actual host reports a 4096 MiB budget,
+    three workers with 682 MiB heaps and a 1024 MiB RSS recycle threshold.
+    Keep one image job per worker, Sharp concurrency two, and deferred recycling
+    during image jobs. Heap size is not total RSS; native buffers/model add
+    memory. The supplied GIF was analyzed three times on Linux without verdict
+    cache hits: p50/p95 27,552/28,126 ms, event-loop p95 105 ms, process peak
+    RSS 571,092,992 bytes. Every run preserved 50 frames/delays/loop, made 150
+    screening calls and produced 1,417,812 bytes. This is a startup workload,
+    not a multi-user load test or proof of near-limit Linux concurrency.
 23. **Fixed failures:** identical consecutive GIF frames no longer fail when
     native WebP combines them; logical frame delays/loop/alpha are preserved.
     Crop/progress uses one contract for desktop/mobile. Attempts and successful
@@ -159,12 +182,27 @@ Primary references:
     samples, below the real shared request limit. Five maintenance HTTP cases
     passed, including unauthenticated ops-key denial. Source-to-local and
     source-to-Square candidate restore comparisons passed all 53 tables.
-25. **Remaining gates:** Linux standalone package verification, frozen-source
-    final backup/restore, actual Square startup measurements, effective live
-    document CSP, owned production fixture smoke tests and final release. Human
+25. **Production gates:** Linux CI passed native bindings and isolated
+    standalone resolution. Frozen-source restore and the actual Square startup
+    probe passed before release. Main/catalog TLS verification, legacy password
+    promotion, session/logout, original-GIF screening and cleanup all passed.
+    Nineteen owned HTTP cases passed: library, private review/list/journey/session/
+    draft, follow/unfollow, private-read denial, screened Blob upload and logout.
+    Desktop/mobile documents passed CSP and baseline regression comparisons;
+    fixtures and their uploaded object were removed. Linux catalog lookup
+    p50/p95 was 3/4 ms, search 32/251 ms and Redis read 1/43 ms, 12 samples,
+    zero IGDB requests (the direct Redis probe keys were cold). Human
     OAuth authorization cannot be fabricated by automation. Classifier errors
     and probabilistic false results remain possible; adult regression corpus
     was not supplied. No claim of 100% semantic NSFW accuracy is made.
+
+After the public launcher repair, the eight-document public suite passed in
+desktop/mobile without the operations key. A further authenticated repetition
+passed the 17 HTTP/data/media cases before the hosting provider's Square Shield
+blocked this machine's repeated browser traffic. That additional browser run
+did not complete; the earlier completed 19-case suite and the final successful
+public suite are the evidence used above. No edge protection was disabled to
+bypass the provider limit.
 26. **Rollback:** retain private checksum manifests, full original backup,
     previous verified deploy artifact, original host environment and untouched
     source. Before public writes on target, restore old artifact/environment
@@ -173,6 +211,26 @@ Primary references:
     compatible with newly created Argon2 credentials. Prefer a compatible
     forward fix. Never blindly revert to stale source or restore over live data.
 
-Automatic deployment is held with `ULOGGD_DEPLOY_HOLD=true` while CI builds and
-checks the release artifact. Final restore and runtime probes happen before
-public writes are reopened. Mechanical formatting is a separate commit.
+The release artifact exceeded Square's 100 MiB upload cap after complete runtime
+dependencies were included. Removing only optional source maps reduced the
+actual private probe package to 94,433,159 bytes. Executables, models, native
+bindings and dependencies were retained. The CLI also returned zero on HTTP 413
+and upload timeout; delivery now uses the official multipart API with explicit
+success acknowledgement and a five-minute upload deadline. Four local protocol
+cases checked success, HTTP 413, API failure and restart failure.
+
+Square sources its generated environment as shell code. PEM fields must retain
+shell quotes around spaces and literal newline escapes; sending unquoted PEM
+causes startup errors. Their representation was corrected with exact API
+readback. Public restart also exposed differences between the standalone
+launcher and Next when quotes were inherited. The common TLS reader now accepts
+shell-quoted PEM, and the launcher validates/normalizes it before forwarding
+certificates to Next, push and catalog processes. Four targeted TLS tests passed,
+including quoted/escaped CA equivalence and fail-closed malformed material.
+Verified TLS remained required and both production connections passed. Final
+public checks passed after the launcher repair; process RAM was 483.69 MiB at
+the observed snapshot, not a peak/load-test measurement.
+
+Automatic deployment is held during final report/CI verification and restored
+afterward. The production runtime verification and maintenance flags are off;
+catalog sync is enabled. Mechanical formatting remains a separate commit.

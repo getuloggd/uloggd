@@ -91,6 +91,14 @@ mTLS. Direct tooling inherits these certificates. `SOURCE_DATABASE_*` and `CATAL
 are independent. URL SSL options never override verification. Never disable
 certificate validation to resolve a connection error.
 
+Square sources its generated environment through a shell. When setting PEM
+fields through its API, preserve surrounding shell quotes and literal `\n`
+escapes so spaces in `BEGIN CERTIFICATE` and `BEGIN PRIVATE KEY` are retained.
+Read back the representation before restarting, and require the runtime TLS
+probe to pass. The launcher validates and normalizes these representations
+before forwarding them to Next, notifications and catalog workers. This does
+not change certificate verification or trust settings.
+
 Password login requires verified email. Password reset tokens are one use and
 revoke existing sessions. Email changes confirm both the previous and new
 addresses. OAuth linking requires verified ownership and matching email; an
