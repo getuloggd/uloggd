@@ -196,13 +196,6 @@ Primary references:
     and probabilistic false results remain possible; adult regression corpus
     was not supplied. No claim of 100% semantic NSFW accuracy is made.
 
-After the public launcher repair, the eight-document public suite passed in
-desktop/mobile without the operations key. A further authenticated repetition
-passed the 17 HTTP/data/media cases before the hosting provider's Square Shield
-blocked this machine's repeated browser traffic. That additional browser run
-did not complete; the earlier completed 19-case suite and the final successful
-public suite are the evidence used above. No edge protection was disabled to
-bypass the provider limit.
 26. **Rollback:** retain private checksum manifests, full original backup,
     previous verified deploy artifact, original host environment and untouched
     source. Before public writes on target, restore old artifact/environment
@@ -210,6 +203,14 @@ bypass the provider limit.
     preserve its latest data before reversal; old bcrypt-only code is not
     compatible with newly created Argon2 credentials. Prefer a compatible
     forward fix. Never blindly revert to stale source or restore over live data.
+
+After the public launcher repair, the eight-document public suite passed in
+desktop/mobile without the operations key. A further authenticated repetition
+passed the 17 HTTP/data/media cases before the hosting provider's Square Shield
+blocked this machine's repeated browser traffic. That additional browser run
+did not complete; the earlier completed 19-case suite and the final successful
+public suite are the evidence used above. No edge protection was disabled to
+bypass the provider limit.
 
 The release artifact exceeded Square's 100 MiB upload cap after complete runtime
 dependencies were included. Removing only optional source maps reduced the
