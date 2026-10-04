@@ -111,7 +111,9 @@ test.describe("custom game awards", () => {
       for (const option of await options.all()) {
         const row = await option.boundingBox();
         const text = await option
-          .locator(".awards-select-option-label, .visibility-select-option-label")
+          .locator(
+            ".awards-select-option-label, .visibility-select-option-label",
+          )
           .boundingBox();
         expect(text!.width).toBeGreaterThan(row!.width * 0.7);
         expect(text!.x - row!.x).toBeLessThan(44);
