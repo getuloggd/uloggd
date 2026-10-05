@@ -258,3 +258,43 @@ test("a collaborator's pick stays on a shared tierlist", { skip }, async () => {
     );
   });
 });
+
+test(
+  "being added notifies the person once, and removal takes it back",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { owner, friend, list } = await setup(tx);
+      await tx.become("authenticated", owner);
+      await tx.query(
+        "select public.add_list_collaborator($1, 'sharedfriend')",
+        [list],
+      );
+      // Adding someone already there changes nothing, so no second notice.
+      await tx.query(
+        "select public.add_list_collaborator($1, 'sharedfriend')",
+        [list],
+      );
+      await tx.become("authenticated", friend);
+      const notices = await tx.query<{
+        actor_id: string;
+        target_id: string;
+        target_title: string;
+      }>(
+        "select actor_id, target_id, target_title from public.notifications where kind = 'list_collaborator'",
+      );
+      assert.deepEqual(notices, [
+        { actor_id: owner, target_id: list, target_title: "Congresso Games" },
+      ]);
+      // Leaving (or being removed) withdraws the invitation.
+      await tx.query("select public.remove_list_collaborator($1, $2)", [
+        list,
+        friend,
+      ]);
+      const after = await tx.query(
+        "select 1 from public.notifications where kind = 'list_collaborator'",
+      );
+      assert.equal(after.length, 0);
+    });
+  },
+);

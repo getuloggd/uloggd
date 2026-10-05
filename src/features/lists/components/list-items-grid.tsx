@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { Tooltip } from "@/components/ui/tooltip";
+import { getMediaUrl } from "@/features/media/media-url";
 
 import { useListEditing } from "./list-mode";
 import { GripVertical } from "lucide-react";
@@ -17,14 +19,18 @@ import { ListItemTools } from "./list-item-tools";
 import { RemoveListItem } from "./list-owner-controls";
 import { ListItemMark } from "./list-item-mark";
 import type { ItemMark } from "@/features/lists/list-marks";
-import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 export type ListGridItem = {
   id: string;
   igdbId: number;
   note: string | null;
   /** Whose pick it was, on a shared list; null elsewhere. */
-  addedBy?: string | null;
+  addedBy?: {
+    username: string;
+    display_name: string | null;
+    avatar_url?: string | null;
+  } | null;
   /**
    * How this item looks in this list, and nothing about what it means: the
    * author says that in the list's own description.
@@ -314,16 +320,50 @@ export function ListItemsGrid({
                   {/* The treatment on the cover is the signal. A badge over
                       the artwork on top of it would be the site shouting
                       about a choice whose meaning it does not know. */}
+                  {item.addedBy && (
+                    // Whose pick it was, on a shared list only: their face
+                    // in the corner, opening their profile.
+                    <Tooltip
+                      label={tri(
+                        lang,
+                        `Adicionado por @${item.addedBy.username}`,
+                        `Added by @${item.addedBy.username}`,
+                        `Añadido por @${item.addedBy.username}`,
+                      )}
+                    >
+                      <Link
+                        className="list-item-credit"
+                        href={`/${lang}/u/${item.addedBy.username}`}
+                        aria-label={tri(
+                          lang,
+                          `Adicionado por @${item.addedBy.username}. Abrir perfil`,
+                          `Added by @${item.addedBy.username}. Open profile`,
+                          `Añadido por @${item.addedBy.username}. Abrir perfil`,
+                        )}
+                      >
+                        {item.addedBy.avatar_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={getMediaUrl(item.addedBy.avatar_url)}
+                            alt=""
+                            loading="lazy"
+                          />
+                        ) : (
+                          (item.addedBy.display_name || item.addedBy.username)
+                            .slice(0, 1)
+                            .toUpperCase()
+                        )}
+                      </Link>
+                    </Tooltip>
+                  )}
                 </div>
-                {item.addedBy && (
-                  <Link
-                    className="list-item-credit"
-                    href={`/${lang}/u/${item.addedBy}`}
-                  >
-                    {uiText(lang).by} @{item.addedBy}
-                  </Link>
+                {item.note && (
+                  // Clamped to four lines in the card; the whole note is in
+                  // the tooltip.
+                  <Tooltip label={item.note}>
+                    <p>{item.note}</p>
+                  </Tooltip>
                 )}
-                {item.note && <p>{item.note}</p>}
                 {editable && (
                   <div className="list-item-owner-tools">
                     {/* Beside the arrows and the note, because it is the same

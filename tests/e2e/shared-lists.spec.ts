@@ -62,6 +62,14 @@ test.describe("shared lists", () => {
     const friendContext = await browser.newContext();
     await signIn(friendContext, friend);
     const friendPage = await friendContext.newPage();
+    // Told about it, with a link straight into editing.
+    const inbox = await friendPage.request.get("/api/v1/notifications");
+    const invite = (await inbox.json()).data.find(
+      (item: { kind: string }) => item.kind === "list_collaborator",
+    );
+    expect(invite?.target_title).toBe("Congresso Games");
+    expect(invite?.actor?.username).toBe(owner.username);
+    expect(invite?.path).toBe(`lists/${list.public_id}?edit=1`);
     await friendPage.goto(`/pt-BR/lists/${list.public_id}?edit=1`);
     await expect(
       friendPage.getByRole("button", { name: /Sair da lista/ }),
@@ -82,8 +90,14 @@ test.describe("shared lists", () => {
     await expect(friendPage.locator(".list-collab-line:visible")).toContainText(
       `@${friend.username}`,
     );
-    await expect(friendPage.locator(".list-item-credit:visible")).toContainText(
-      `@${friend.username}`,
+    // Whose pick each game was: their face in the cover's corner, opening
+    // their profile.
+    const credit = friendPage.locator(".list-item-credit:visible");
+    await expect(credit).toHaveCount(1);
+    await expect(credit).toHaveAttribute("href", `/pt-BR/u/${friend.username}`);
+    await expect(credit).toHaveAttribute(
+      "aria-label",
+      `Adicionado por @${friend.username}. Abrir perfil`,
     );
     await friendPage.screenshot({
       path: "test-results/shared-list-page.png",

@@ -3,7 +3,8 @@ import { apiPool } from "@/server/db/pool";
 import { ownedDatabase } from "@/server/db/owned-database";
 import { deliverPush, type PushDevice } from "@/integrations/web-push/delivery";
 import { isPushKind, pushMessage } from "../push-copy";
-import { resolvePushTarget } from "../push-target";
+import { pushTargetGameId, resolvePushTarget } from "../push-target";
+import { getGamesByIds } from "@/integrations/igdb/igdb";
 import { getMediaUrl } from "@/features/media/media-url";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
@@ -44,26 +45,28 @@ export async function dispatchClaimedPush(
     data.recipient.locale === "en" || data.recipient.locale === "es"
       ? data.recipient.locale
       : "pt-BR";
+  const kind = notification.kind as Parameters<
+    typeof resolvePushTarget
+  >[1]["kind"];
+  const [url, gameId] = await ownedDatabase(
+    { id: notification.recipient_id, mfaVerified: false },
+    async (database) =>
+      [
+        await resolvePushTarget(database, { ...notification, kind }, lang),
+        await pushTargetGameId(database, { ...notification, kind }),
+      ] as const,
+  );
+  // A like on a review, screenshot or session is titled with the game's name;
+  // the stored title is the review's own title or the game's slug.
+  const gameName = gameId
+    ? ((await getGamesByIds([gameId]).catch(() => []))[0]?.name ?? null)
+    : null;
   const copy = pushMessage(
     notification.kind,
     data.actor?.display_name ||
       (data.actor?.username ? `@${data.actor.username}` : null),
-    notification.target_title,
+    gameName ?? notification.target_title,
     lang,
-  );
-  const url = await ownedDatabase(
-    { id: notification.recipient_id, mfaVerified: false },
-    (database) =>
-      resolvePushTarget(
-        database,
-        {
-          ...notification,
-          kind: notification.kind as Parameters<
-            typeof resolvePushTarget
-          >[1]["kind"],
-        },
-        lang,
-      ),
   );
   const result = await deliverPush(
     data.subscriptions,

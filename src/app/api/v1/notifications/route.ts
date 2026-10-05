@@ -1,6 +1,7 @@
 import { countedLimit } from "@/server/api/paging";
 import { apiRoute } from "@/server/api/route";
 import { series } from "@/features/series/server/api/series";
+import { getGamesByIds } from "@/integrations/igdb/igdb";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ type Row = {
   post_comment_public_id: string | null;
   post_comment_is_reply: boolean | null;
   post_parent_kind: string | null;
+  target_igdb_id: number | null;
   post_parent_public_id: string | null;
 };
 
@@ -85,6 +87,9 @@ function pathOf(row: Row) {
       return row.review_public_id ? `review/${row.review_public_id}` : null;
     case "list_like":
       return row.list_public_id ? `lists/${row.list_public_id}` : null;
+    // Straight into editing: being added is an invitation to add a game.
+    case "list_collaborator":
+      return row.list_public_id ? `lists/${row.list_public_id}?edit=1` : null;
     case "award_like":
       return row.award_public_id ? `awards/${row.award_public_id}` : null;
     case "screenshot_like":
@@ -120,6 +125,8 @@ const QUERY = `
          post_comment.public_id as post_comment_public_id,
          (post_comment.parent_id is not null) as post_comment_is_reply,
          post_comment.content_type as post_parent_kind,
+         coalesce(liked_review.igdb_id, liked_shot.igdb_id, liked_entry.igdb_id)
+           as target_igdb_id,
          coalesce(parent_review.public_id, parent_list.public_id,
                   parent_entry.public_id, parent_shot.public_id,
                   parent_award.public_id)
@@ -132,7 +139,7 @@ const QUERY = `
      and notification.kind = 'review_like'
     left join public.game_lists liked_list
       on liked_list.id = notification.target_id
-     and notification.kind = 'list_like'
+     and notification.kind in ('list_like', 'list_collaborator')
     left join public.game_awards liked_award
       on liked_award.id = notification.target_id
      and notification.kind = 'award_like'
@@ -187,13 +194,32 @@ export const GET = apiRoute({
           ),
       );
 
+      // A like on a review, screenshot or session is about a game, and the
+      // sentence names the game ("curtiu sua avaliação de Streets of Rage 4").
+      // The stored title is the review's own title or the game's slug, so
+      // the name comes from the catalogue; the stored text stays as the
+      // fallback for a game it no longer has.
+      const gameIds = [
+        ...new Set(
+          rows
+            .map((row) => Number(row.target_igdb_id))
+            .filter((id) => Number.isInteger(id) && id > 0),
+        ),
+      ];
+      const names = new Map(
+        (gameIds.length
+          ? await getGamesByIds(gameIds).catch(() => [])
+          : []
+        ).map((game) => [game.id, game.name]),
+      );
       return {
         data: rows.map((row) => ({
           id: row.id,
           kind: row.kind,
           created_at: row.created_at,
           read_at: row.read_at,
-          target_title: row.target_title,
+          target_title:
+            names.get(Number(row.target_igdb_id)) ?? row.target_title,
           actor: row.actor_username
             ? {
                 username: row.actor_username,

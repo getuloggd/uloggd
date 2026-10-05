@@ -53,14 +53,16 @@ export const GET = apiRoute({
         `select i.id, i.igdb_id, i.game_slug, i.position, i.note, i.mark_mode,
                 i.mark_color, i.created_at,
                 case when $2 and p.id is not null
-                  then json_build_object('username', p.username, 'display_name', p.display_name)
+                  then json_build_object('username', p.username, 'display_name', p.display_name, 'avatar_url', p.avatar_url)
                 end as added_by
            from public.game_list_items i
-           left join public.profiles p on p.id = i.added_by
+           -- Before a list is shared only its owner can add to it, so an item
+           -- with no recorded author is the owner's pick.
+           left join public.profiles p on p.id = coalesce(i.added_by, $3::uuid)
           where i.list_id = $1
           order by i.position asc, i.id asc
           `,
-        [list.id, shared],
+        [list.id, shared, list.profile_id],
       );
 
       const owned = list.profile_id === identity?.profileId;

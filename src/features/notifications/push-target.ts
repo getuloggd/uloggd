@@ -66,6 +66,31 @@ async function publicId(
   return data?.publicId ?? null;
 }
 
+/**
+ * The game a like is about, for the kinds whose sentence names one: a
+ * review, a screenshot or a session. Read as the recipient, like the link.
+ */
+export async function pushTargetGameId(
+  database: DomainDatabase,
+  notification: Pick<Notification, "kind" | "target_id">,
+): Promise<number | null> {
+  const model =
+    notification.kind === "review_like"
+      ? reviews
+      : notification.kind === "screenshot_like"
+        ? screenshots
+        : notification.kind === "journal_like"
+          ? diaryEntries
+          : null;
+  if (!model || !notification.target_id) return null;
+  const [data] = await database
+    .select({ igdbId: model.igdbId })
+    .from(model)
+    .where(eq(model.id, notification.target_id))
+    .limit(1);
+  return data?.igdbId ?? null;
+}
+
 export async function resolvePushTarget(
   database: DomainDatabase,
   notification: Notification,
@@ -110,6 +135,11 @@ export async function resolvePushTarget(
       if (!target) return feed;
       const id = await publicId(database, "game_lists", target);
       return id ? `/${lang}/lists/${id}` : feed;
+    }
+    case "list_collaborator": {
+      if (!target) return feed;
+      const id = await publicId(database, "game_lists", target);
+      return id ? `/${lang}/lists/${id}?edit=1` : feed;
     }
     case "award_like": {
       if (!target) return feed;

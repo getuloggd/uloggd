@@ -298,7 +298,7 @@ async function CollectionBody({
               id: item.id,
               igdbId: item.igdb_id,
               note: item.note,
-              addedBy: item.added_by?.username ?? null,
+              addedBy: item.added_by ?? null,
               mark_mode: item.mark_mode ?? null,
               mark_color: item.mark_color ?? null,
             }))}

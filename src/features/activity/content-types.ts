@@ -77,7 +77,11 @@ export type ListItem = {
   position: number;
   note: string | null;
   /** Who put it on a shared list; null on lists nobody shares. */
-  added_by?: { username: string; display_name: string | null } | null;
+  added_by?: {
+    username: string;
+    display_name: string | null;
+    avatar_url?: string | null;
+  } | null;
   /**
    * How the item looks in its list, and nothing about what it means: the
    * author says that in the list's description. Replaced `marked`, which

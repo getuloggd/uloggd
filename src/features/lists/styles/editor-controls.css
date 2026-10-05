@@ -468,10 +468,31 @@
   background: linear-gradient(150deg, #e9aa6d, #c47a3a 60%, #9b5a25);
   color: #371d07;
 }
+/* The owner's note on a game. It had no line breaking, so one long word ran
+   across the neighbouring cards. Now it stays inside its card, breaks
+   anywhere, and shows four lines; the full text is in its tooltip. */
+.ranked-list-item {
+  min-width: 0;
+}
 .ranked-list-item > p {
-  margin-top: 7px;
-  color: var(--screen-muted);
+  display: -webkit-box;
+  margin: 8px 0 0;
+  /* The vertical inset is a transparent border, not padding: the clamp clips
+     at the padding edge, so with padding the fifth line peeked out under the
+     fourth. The background still fills the border. */
+  padding: 0 9px;
+  overflow: hidden;
+  border-block: 7px solid transparent;
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-dim);
   font-size: 0.6875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 .list-owner-actions button[data-armed] {
   border-color: rgb(231 154 154 / 42%);
@@ -1416,6 +1437,14 @@ html
 .list-collab-line a {
   color: var(--screen-white);
   font-weight: 600;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  transition: color var(--motion-instant) var(--ease-out);
+}
+.list-collab-line a:is(:hover, :focus-visible) {
+  color: var(--brand-blurple-bright);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
 }
 .list-collab-faces {
   display: inline-flex;
@@ -1605,17 +1634,46 @@ html
   text-align: center;
 }
 
-/* Whose pick a game was, on a shared list. */
+/* Whose pick a game was, on a shared list: their face in the cover's top
+   left corner, ringed so it reads on any artwork, opening their profile. */
 .list-item-credit {
-  display: block;
-  margin-top: 4px;
+  position: absolute;
+  z-index: 2;
+  top: 7px;
+  left: 7px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
   overflow: hidden;
-  color: var(--screen-muted);
+  border: 2px solid var(--console-panel);
+  border-radius: 50%;
+  background: var(--console-raised);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 28%);
+  color: var(--screen-dim);
   font-size: 0.625rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 700;
+  transition:
+    transform var(--motion-instant) var(--ease-out),
+    border-color var(--motion-instant) var(--ease-out);
+}
+.list-item-credit img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .list-item-credit:hover {
-  color: var(--brand-blurple-bright);
+  border-color: var(--brand-blurple-bright);
+  transform: scale(1.06);
+}
+.list-item-credit:focus-visible {
+  outline: 2px solid var(--brand-blurple-bright);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .list-item-credit,
+  .list-item-credit:hover {
+    transform: none;
+    transition: none;
+  }
 }

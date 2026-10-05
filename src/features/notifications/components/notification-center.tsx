@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   TriangleAlert,
   UserPlus,
+  Users,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -519,13 +520,15 @@ export function NotificationCenter({
                       ? Gem
                       : item.kind === "follow"
                         ? UserPlus
-                        : item.kind === "profile_comment" ||
-                            item.kind === "screenshot_comment" ||
-                            item.kind === "post_comment"
-                          ? MessageCircle
-                          : item.kind.endsWith("_like")
-                            ? Heart
-                            : Bell;
+                        : item.kind === "list_collaborator"
+                          ? Users
+                          : item.kind === "profile_comment" ||
+                              item.kind === "screenshot_comment" ||
+                              item.kind === "post_comment"
+                            ? MessageCircle
+                            : item.kind.endsWith("_like")
+                              ? Heart
+                              : Bell;
                   const content = (
                     <>
                       <span className="notification-avatar">
@@ -593,14 +596,22 @@ export function NotificationCenter({
                                                     : item.kind === "list_like"
                                                       ? labels.listLike
                                                       : item.kind ===
-                                                          "award_like"
-                                                        ? labels.awardLike
-                                                        : tri(
+                                                          "list_collaborator"
+                                                        ? tri(
                                                             lang,
-                                                            "enviou uma atualização",
-                                                            "sent an update",
-                                                            "envió una actualización",
-                                                          )}
+                                                            "adicionou você como colaborador da lista",
+                                                            "added you as a collaborator on the list",
+                                                            "te añadió como colaborador de la lista",
+                                                          )
+                                                        : item.kind ===
+                                                            "award_like"
+                                                          ? labels.awardLike
+                                                          : tri(
+                                                              lang,
+                                                              "enviou uma atualização",
+                                                              "sent an update",
+                                                              "envió una actualización",
+                                                            )}
                               {item.target_title && (
                                 <>
                                   {" "}

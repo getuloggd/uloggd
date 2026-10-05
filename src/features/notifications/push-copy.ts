@@ -15,6 +15,7 @@ export type PushKind =
   | "review_like"
   | "list_like"
   | "award_like"
+  | "list_collaborator"
   | "journal_like"
   | "screenshot_like"
   | "profile_comment"
@@ -50,6 +51,11 @@ const BODY: Record<PushKind, Copy> = {
     pt: "curtiu sua lista",
     en: "liked your list",
     es: "le gustó tu lista",
+  },
+  list_collaborator: {
+    pt: "adicionou você como colaborador da lista",
+    en: "added you as a collaborator on the list",
+    es: "te añadió como colaborador de la lista",
   },
   award_like: {
     pt: "curtiu sua premiação",
