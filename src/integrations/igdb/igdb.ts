@@ -110,6 +110,13 @@ export type GameSearchResult = {
   releaseYear: number | null;
   releaseTimestamp: number | null;
   platforms: string[];
+  /**
+   * The first platform as people say it (IGDB's abbreviation, or the name
+   * without its parenthetical) and how many more there are, so a result line
+   * reads "1993 · SNES +2" instead of four full names.
+   */
+  platformLabel?: string | null;
+  platformMore?: number;
   kind: "game" | "dlc" | "expansion" | "edition";
   /** The second key spawnd is matched on; see `Game.steamAppId`. */
   steamAppId: number | null;

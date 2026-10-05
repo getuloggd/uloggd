@@ -62,6 +62,10 @@
   width: min(480px, calc(100vw - 100px));
   max-height: min(520px, calc(100vh - 88px));
   overflow-y: auto;
+  /* Scrolling the list never carries on into the page behind it. */
+  overscroll-behavior: contain;
+  scrollbar-color: var(--shell-line-strong) transparent;
+  scrollbar-width: thin;
   border: 1px solid var(--control-border);
   border-radius: 10px;
   background: var(--overlay-panel);
@@ -85,6 +89,20 @@
 }
 .search-results-label span:last-child {
   font-variant-numeric: tabular-nums;
+}
+.search-results-label {
+  align-items: center;
+}
+/* How many games matched, as a quiet pill. */
+.search-results-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--console-inset);
+  color: var(--screen-dim);
+  font-size: 0.625rem;
+  letter-spacing: 0;
+  text-align: center;
 }
 .search-results-label button {
   display: inline-flex;
@@ -112,11 +130,12 @@
   gap: 11px;
   min-height: 66px;
   padding: 8px 12px;
-  border-bottom: 1px solid rgb(255 255 255 / 4%);
+  border-bottom: 1px solid var(--shell-line);
   color: var(--screen-dim);
   transition:
     background-color var(--motion-instant) var(--ease-out),
-    color var(--motion-instant) var(--ease-out);
+    color var(--motion-instant) var(--ease-out),
+    opacity var(--motion-quick) var(--ease-out);
 }
 .search-result:last-child {
   border-bottom: 0;
@@ -125,6 +144,31 @@
 .search-result[aria-selected="true"] {
   background: var(--console-hover);
   color: var(--screen-white);
+}
+/* The row the arrow keys reached: a line at its edge says which, beside the
+   shared hover tint, so the keyboard's place reads at a glance. */
+.search-result[aria-selected="true"] {
+  box-shadow: inset 2px 0 0 var(--brand-blurple-bright);
+}
+/* The previous answer, dimmed while the next one loads. */
+.search-results[data-loading] .search-result {
+  opacity: 0.55;
+}
+/* The words typed, a little heavier; no background, no colour of its own. */
+.search-result-hit {
+  color: var(--screen-white);
+  font-weight: 760;
+}
+.search-result-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-result {
+    transition: none;
+  }
 }
 .search-result-cover {
   position: relative;

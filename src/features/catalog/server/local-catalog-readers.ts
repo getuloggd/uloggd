@@ -22,3 +22,31 @@ export async function localEntities(
   );
   return rows.map((row) => row.payload);
 }
+
+/**
+ * IGDB's own short name for each platform ("SNES", "PS4", "Switch"), by full
+ * name. Platforms change a few times a year, so the whole table (a few
+ * hundred rows) is read once and kept for an hour; a failed read leaves the
+ * full names in place rather than failing a search.
+ */
+let platformShortNames: { at: number; map: Map<string, string> } | null = null;
+export async function platformAbbreviations(): Promise<Map<string, string>> {
+  if (platformShortNames && Date.now() - platformShortNames.at < 3_600_000)
+    return platformShortNames.map;
+  try {
+    const { rows } = await catalogPool().query<{
+      name: string;
+      abbreviation: string | null;
+    }>(
+      "select payload->>'name' as name, payload->>'abbreviation' as abbreviation from catalog.entities where kind='platforms'",
+    );
+    const map = new Map<string, string>();
+    for (const row of rows)
+      if (row.name && row.abbreviation?.trim())
+        map.set(row.name, row.abbreviation.trim());
+    platformShortNames = { at: Date.now(), map };
+    return map;
+  } catch {
+    return platformShortNames?.map ?? new Map();
+  }
+}

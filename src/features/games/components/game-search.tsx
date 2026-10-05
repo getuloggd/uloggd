@@ -52,7 +52,18 @@ type SearchPayload = {
 };
 
 const emptyPayload: SearchPayload = { results: [], people: [] };
+/**
+ * Answers already fetched this session, newest last. Bounded: a long session
+ * of typing would otherwise keep every prefix of every query it ever saw.
+ */
 const searchCache = new Map<string, SearchPayload>();
+const SEARCH_CACHE_LIMIT = 60;
+function remember(key: string, payload: SearchPayload) {
+  searchCache.delete(key);
+  searchCache.set(key, payload);
+  while (searchCache.size > SEARCH_CACHE_LIMIT)
+    searchCache.delete(searchCache.keys().next().value!);
+}
 
 function useGameSearch(cacheScope: string) {
   const [query, setQuery] = useState("");
@@ -100,7 +111,7 @@ function useGameSearch(cacheScope: string) {
           results: Array.isArray(data.results) ? data.results : [],
           people: Array.isArray(data.people) ? data.people : [],
         };
-        searchCache.set(cacheKey, next);
+        remember(cacheKey, next);
         if (currentQueryRef.current !== normalized) return;
         setPayload(next);
         setStatus("ready");
@@ -127,7 +138,10 @@ function useGameSearch(cacheScope: string) {
       const cached = searchCache.get(`${cacheScope}:${normalized}`);
       currentQueryRef.current = normalized;
       setQuery(value);
-      setPayload(cached ?? emptyPayload);
+      // The previous answer stays on screen while the next one loads, dimmed,
+      // instead of the panel flashing to a spinner on every keystroke.
+      if (normalized.length < 2) setPayload(emptyPayload);
+      else if (cached) setPayload(cached);
       setStatus(normalized.length < 2 ? "idle" : cached ? "ready" : "loading");
     },
     [cacheScope],
@@ -180,6 +194,66 @@ export function navigableOptions(
   ];
 }
 
+/**
+ * The line under a result: the year and the first platform as people say it,
+ * with how many more ("1993 · SNES +2"), never the whole list of platforms.
+ */
+export function searchResultMeta(game: GameSearchResult) {
+  const platform = game.platformLabel
+    ? `${game.platformLabel}${game.platformMore ? ` +${game.platformMore}` : ""}`
+    : null;
+  return [game.releaseYear, platform].filter(Boolean).join(" · ");
+}
+
+const fold = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * The typed words where a word of the name starts, in a slightly heavier
+ * weight. Accents and case are ignored; a word that does not appear as typed
+ * is simply not marked, so the name always reads whole.
+ */
+export function highlightMatch(name: string, query: string) {
+  const words = fold(query)
+    .split(/[^\p{L}\p{N}]+/u)
+    // A lone letter marks nothing; a lone digit is the sequel ("3").
+    .filter((word) => word.length >= 2 || /\p{N}/u.test(word));
+  if (!words.length) return name;
+  const folded = fold(name);
+  // NFD can change length; only mark when the folded name lines up.
+  if (folded.length !== name.length) return name;
+  const marked = new Array<boolean>(name.length).fill(false);
+  for (const word of words) {
+    let from = 0;
+    while (from < folded.length) {
+      const at = folded.indexOf(word, from);
+      if (at < 0) break;
+      if (at === 0 || /[^\p{L}\p{N}]/u.test(folded[at - 1]))
+        for (let index = at; index < at + word.length; index++)
+          marked[index] = true;
+      from = at + 1;
+    }
+  }
+  if (!marked.includes(true)) return name;
+  const parts: React.ReactNode[] = [];
+  let start = 0;
+  for (let index = 1; index <= name.length; index++)
+    if (index === name.length || marked[index] !== marked[start]) {
+      const text = name.slice(start, index);
+      parts.push(
+        marked[start] ? (
+          <b key={start} className="search-result-hit">
+            {text}
+          </b>
+        ) : (
+          text
+        ),
+      );
+      start = index;
+    }
+  return parts;
+}
+
 function ResultList({
   dictionary: d,
   results,
@@ -219,9 +293,9 @@ function ResultList({
   const personLevels = useProfileLevels(
     useMemo(() => people.map((person) => person.id), [people]),
   );
-  if (status === "loading") {
+  if (status === "loading" && !results.length && !people.length) {
     return (
-      <div className="search-message">
+      <div className="search-message" role="status">
         <LoaderCircle className="spin" size={17} />
         {d.search.loading}
       </div>
@@ -229,7 +303,7 @@ function ResultList({
   }
   if (status === "error")
     return (
-      <div className="search-message search-message-error">
+      <div className="search-message search-message-error" role="alert">
         {d.search.error}
       </div>
     );
@@ -310,11 +384,11 @@ function ResultList({
                 <Image src={game.coverUrl} alt="" fill sizes="44px" />
               </span>
               <span className="search-result-copy">
-                <strong>{game.name}</strong>
+                <strong>
+                  <span className="search-result-name">{game.name}</span>
+                </strong>
                 <small>
-                  {[game.releaseYear, ...game.platforms]
-                    .filter(Boolean)
-                    .join(" · ") || d.search.kind[game.kind]}
+                  {searchResultMeta(game) || d.search.kind[game.kind]}
                 </small>
               </span>
               <span className="search-result-badges">
@@ -344,7 +418,11 @@ function ResultList({
       <div className="search-message">{d.search.start}</div>
     );
   if (status === "ready" && results.length === 0 && people.length === 0)
-    return <div className="search-message">{d.search.empty}</div>;
+    return (
+      <div className="search-message" role="status">
+        {d.search.empty}
+      </div>
+    );
 
   // One listbox for the whole panel, with a labelled group per section.
   // Separate listboxes could not carry a single active option between them,
@@ -356,11 +434,17 @@ function ResultList({
       role="listbox"
       id={listId}
       aria-label={d.search.results}
+      aria-busy={status === "loading" || undefined}
+      data-loading={status === "loading" || undefined}
     >
       {results.length > 0 && (
         <div className="search-results-label" aria-hidden="true">
           <span>{d.search.results}</span>
-          <span>{results.length}</span>
+          {status === "loading" ? (
+            <LoaderCircle className="spin" size={12} />
+          ) : (
+            <span className="search-results-count">{results.length}</span>
+          )}
         </div>
       )}
       <div role="group" aria-label={d.search.results}>
@@ -381,11 +465,13 @@ function ResultList({
               <Image src={game.coverUrl} alt="" fill sizes="44px" />
             </span>
             <span className="search-result-copy">
-              <strong>{game.name}</strong>
+              <strong>
+                <span className="search-result-name">
+                  {highlightMatch(game.name, query)}
+                </span>
+              </strong>
               <small>
-                {[game.releaseYear, ...game.platforms]
-                  .filter(Boolean)
-                  .join(" · ") || d.search.kind[game.kind]}
+                {searchResultMeta(game) || d.search.kind[game.kind]}
               </small>
             </span>
             <span className="search-result-badges">
@@ -631,6 +717,15 @@ function SearchSurface({
       document.removeEventListener("focusin", closeOutside);
     };
   }, [mobile]);
+
+  // The option the arrows reached stays in view inside the panel; "nearest"
+  // moves the list only as far as needed and never scrolls the page.
+  useEffect(() => {
+    if (activeIndex < 0) return;
+    document
+      .getElementById(`${listId}-${activeIndex}`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, listId]);
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {

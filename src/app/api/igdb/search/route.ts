@@ -7,6 +7,8 @@ import {
   readSavedCatalogCovers,
 } from "@/features/catalog/server/catalog-personalization";
 import { spawndAvailability } from "@/integrations/spawnd/spawnd";
+import { platformAbbreviations } from "@/features/catalog/server/local-catalog-readers";
+import { shortPlatform } from "@/features/games/game-company";
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get("q")?.trim() ?? "";
@@ -58,12 +60,21 @@ export async function GET(request: NextRequest) {
     );
     // One registry read for the whole list. steamAppId is the second key: a
     // third of spawnd's catalogue has no IGDB id.
-    const playable = await spawndAvailability(results);
+    const [playable, abbreviations] = await Promise.all([
+      spawndAvailability(results),
+      platformAbbreviations(),
+    ]);
     const personalizedResults = results.map((game) => ({
       ...game,
       coverUrl: resolveGameCover(game.coverUrl, covers.get(game.id)),
       fallbackCoverUrl: game.coverUrl,
       spawndAvailable: playable.has(game.id),
+      platformLabel: game.platforms[0]
+        ? (abbreviations.get(game.platforms[0]) ??
+          shortPlatform(game.platforms[0]) ??
+          null)
+        : null,
+      platformMore: Math.max(0, game.platforms.length - 1),
     }));
     return Response.json(
       {
