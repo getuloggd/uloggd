@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { ArrowLeft, Gamepad2, Layers3 } from "lucide-react";
+import { Gamepad2, Layers3 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { ListsWorkspacePage } from "./lists-owner-workspace";
 import { serverApi } from "@/server/api/api-server";
@@ -14,6 +13,7 @@ import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { ListsCollection } from "./lists-collection";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 const MODES = new Set<NonNullable<ListFilters["mode"]>>([
   "ALL",
@@ -121,13 +121,7 @@ export async function ListsByUsername({
         ]}
       />
       <div className="workspace-page-body">
-        <Link
-          prefetch={false}
-          className="page-back-link"
-          href={`/${lang}/u/${profile.username}`}
-        >
-          <ArrowLeft size={15} /> {t.backToProfile}
-        </Link>
+        <ProfileBackLink lang={lang} username={profile.username} />
         {result.total === 0 ? (
           <div className="social-empty lists-empty">
             <span aria-hidden>

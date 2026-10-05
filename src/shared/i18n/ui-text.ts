@@ -46,6 +46,7 @@ const strings = {
   comment: ["Comentar", "Comment", "Comentar"],
   comments: ["Comentários", "Comments", "Comentarios"],
   games: ["Jogos", "Games", "Juegos"],
+  gameLower: ["jogo", "game", "juego"],
   gamesLower: ["jogos", "games", "juegos"],
   privacy: ["Privacidade", "Privacy", "Privacidad"],
   loading: ["Carregando…", "Loading…", "Cargando…"],

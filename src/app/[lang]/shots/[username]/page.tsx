@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, EyeOff, Gamepad2, Images } from "lucide-react";
+import { EyeOff, Gamepad2, Images } from "lucide-react";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
 import { ShotsGallery } from "@/features/screenshots/components/shots-gallery";
 import { ProfileSummaryCount } from "@/features/profile/components/profile-summary-count";
@@ -11,6 +10,7 @@ import { getPublicProfile } from "@/features/profile/server/profiles";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
 import "@/features/profile/styles/profile.css";
+import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Props = {
   params: Promise<{ lang: string; username: string }>;
@@ -131,12 +131,7 @@ export default async function ScreenshotsGalleryPage({ params }: Props) {
         className="workspace-page-body reviews-workspace"
         data-pagination-scope
       >
-        <Link
-          className="page-back-link"
-          href={`/${lang}/u/${profile.username}`}
-        >
-          <ArrowLeft size={15} /> {t.backToProfile}
-        </Link>
+        <ProfileBackLink lang={lang} username={profile.username} />
 
         <ShotsGallery
           username={profile.username}

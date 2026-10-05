@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConnectionsList } from "@/features/connections/components/connections-list";
 import { getPublicProfile } from "@/features/profile/server/profiles";
@@ -9,8 +7,9 @@ import type { ProfileSummary } from "@/features/profile/profile-types";
 import { getAuthUser } from "@/server/auth/session";
 import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
 import "@/features/profile/styles/profile.css";
-import { tri, uiText } from "@/shared/i18n/ui-text";
+import { tri } from "@/shared/i18n/ui-text";
 import { socialMetadata } from "@/server/seo/seo";
+import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Props = {
   params: Promise<{ lang: string; username: string }>;
@@ -66,14 +65,11 @@ export default async function ProfileConnectionsPage({ params }: Props) {
       `/profiles/${encodeURIComponent(username)}/summary`,
     ),
   ]);
-  const t = uiText(lang);
   const name = profile.display_name || `@${profile.username}`;
 
   return (
     <main className="social-page profile-subpage">
-      <Link className="page-back-link" href={`/${lang}/u/${profile.username}`}>
-        <ArrowLeft size={15} /> {t.backToProfile}
-      </Link>
+      <ProfileBackLink lang={lang} username={profile.username} />
       <header className="profile-subpage-header">
         <h1>
           {tri(

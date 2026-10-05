@@ -4,7 +4,6 @@ import { playtimeHours } from "@/features/play/playtime";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowLeft,
   BookOpen,
   CalendarDays,
   Camera,
@@ -39,6 +38,7 @@ import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
 import "@/features/profile/styles/profile.css";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { socialMetadata } from "@/server/seo/seo";
+import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Props = {
   params: Promise<{ lang: string; username: string; year: string }>;
@@ -389,9 +389,7 @@ export default async function YearWrappedPage({ params }: Props) {
 
   return (
     <main className="social-page profile-subpage year-wrapped">
-      <Link className="page-back-link" href={`/${lang}/u/${profile.username}`}>
-        <ArrowLeft size={15} /> {t.backToProfile}
-      </Link>
+      <ProfileBackLink lang={lang} username={profile.username} />
       <header className="profile-subpage-header">
         <h1>{shareTitle}</h1>
       </header>

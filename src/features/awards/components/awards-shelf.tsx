@@ -10,6 +10,7 @@ import { awardsLabel, type AwardPreview } from "@/features/awards/awards";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { AwardCreate } from "./award-create";
 import { AwardsCollection } from "./awards-collection";
+import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Shelf = {
   data: AwardPreview[];
@@ -108,6 +109,7 @@ export async function AwardsShelf({
         )}
       </WorkspaceHero>
       <div className="workspace-page-body">
+        <ProfileBackLink lang={lang} username={profile.username} />
         {shelf.data ? (
           <AwardsCollection
             lang={lang}

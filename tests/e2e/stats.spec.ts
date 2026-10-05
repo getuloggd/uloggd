@@ -169,8 +169,10 @@ test.describe("stats", () => {
         timeout: 25_000,
       },
     );
-    await expect(page.locator(".page-back-link:visible")).toContainText(
-      username,
+    // The standard "Back to profile" button, leading to this person.
+    await expect(page.locator(".page-back-link:visible")).toHaveAttribute(
+      "href",
+      new RegExp(`/u/${username}$`),
     );
   });
 });

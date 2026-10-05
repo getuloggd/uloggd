@@ -3,7 +3,6 @@ import { playtimeHours } from "@/features/play/playtime";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowLeft,
   CalendarDays,
   Clock3,
   Flag,
@@ -35,6 +34,7 @@ import {
 } from "@/features/library/library-copies";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { socialMetadata } from "@/server/seo/seo";
+import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Props = { params: Promise<{ lang: string; username: string }> };
 
@@ -386,9 +386,7 @@ export default async function ProfileStatsPage({ params }: Props) {
 
   return (
     <main className="social-page profile-subpage year-wrapped">
-      <Link className="page-back-link" href={`/${lang}/u/${profile.username}`}>
-        <ArrowLeft size={14} /> @{profile.username}
-      </Link>
+      <ProfileBackLink lang={lang} username={profile.username} />
       <header className="profile-subpage-header">
         <h1>{tri(lang, "Os números", "The numbers", "Los números")}</h1>
         <p>
@@ -428,9 +426,9 @@ export default async function ProfileStatsPage({ params }: Props) {
             <p>
               {tri(
                 lang,
-                `${totals?.library.toLocaleString(lang)} jogos na biblioteca, ${totals?.rated.toLocaleString(lang)} com nota, ${totals?.reviews.toLocaleString(lang)} avaliações escritas.`,
-                `${totals?.library.toLocaleString(lang)} games in the library, ${totals?.rated.toLocaleString(lang)} rated, ${totals?.reviews.toLocaleString(lang)} reviews written.`,
-                `${totals?.library.toLocaleString(lang)} juegos en la biblioteca, ${totals?.rated.toLocaleString(lang)} con nota, ${totals?.reviews.toLocaleString(lang)} reseñas escritas.`,
+                `${totals?.library.toLocaleString(lang)} jogos na biblioteca, ${totals?.rated.toLocaleString(lang)} com nota, ${totals?.reviews.toLocaleString(lang)} ${totals?.reviews === 1 ? "avaliação escrita" : "avaliações escritas"}.`,
+                `${totals?.library.toLocaleString(lang)} games in the library, ${totals?.rated.toLocaleString(lang)} rated, ${totals?.reviews.toLocaleString(lang)} ${totals?.reviews === 1 ? "review" : "reviews"} written.`,
+                `${totals?.library.toLocaleString(lang)} juegos en la biblioteca, ${totals?.rated.toLocaleString(lang)} con nota, ${totals?.reviews.toLocaleString(lang)} ${totals?.reviews === 1 ? "reseña escrita" : "reseñas escritas"}.`,
               )}
             </p>
             <ShareButton
@@ -778,9 +776,7 @@ export default async function ProfileStatsPage({ params }: Props) {
                     <div className="year-month-col" key={bucket}>
                       <Tooltip
                         label={`${bucket}/10: ${games.toLocaleString(lang)} ${
-                          games === 1
-                            ? tri(lang, "jogo", "game", "juego")
-                            : t.gamesLower
+                          games === 1 ? t.gameLower : t.gamesLower
                         }`}
                       >
                         <div className="year-month-slot">

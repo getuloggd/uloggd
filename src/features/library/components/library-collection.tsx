@@ -523,9 +523,7 @@ export function LibraryCollection({
       <div className="library-results-meta" data-pagination-start>
         <span>
           {visibleRecords.length.toLocaleString(lang)}{" "}
-          {visibleRecords.length === 1
-            ? tri(lang, "jogo", "game", "juego")
-            : t.gamesLower}
+          {visibleRecords.length === 1 ? t.gameLower : t.gamesLower}
         </span>
         {totalPages > 1 && (
           <span>

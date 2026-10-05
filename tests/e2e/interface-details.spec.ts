@@ -43,12 +43,16 @@ test("list metadata, session width and level dialog retain their layout", async 
     expect(logged.status(), await logged.text()).toBe(201);
     const entry = (await logged.json()).data;
     await page.goto(`/pt-BR/entry/${entry.public_id || entry.id}`);
-    await expect(page.locator(".diary-entry-card")).toBeVisible();
-    const main = (await page.locator(".diary-entry-page").boundingBox())!;
+    // `:visible`, because while the page streams React holds the next copy
+    // in a hidden segment for a moment before swapping it in.
+    await expect(page.locator(".diary-entry-card:visible")).toBeVisible();
+    const main = (await page
+      .locator(".diary-entry-page:visible")
+      .boundingBox())!;
     const content = (await page.locator(".platform-content").boundingBox())!;
     expect(Math.abs(main.width - content.width)).toBeLessThan(2);
     await page.goto(`/pt-BR/u/${owner.username}`);
-    const badge = page.locator(".profile-verified-title .level-badge");
+    const badge = page.locator(".profile-verified-title .level-badge:visible");
     await badge.click();
     const dialog = page.locator(".level-dialog");
     await expect(dialog).toBeVisible();
@@ -60,7 +64,7 @@ test("list metadata, session width and level dialog retain their layout", async 
         async () =>
           (await dialog.locator(".level-dialog-ring").boundingBox())!.width,
       )
-      .toBeCloseTo(48, 1);
+      .toBeCloseTo(56, 1);
     const bounds = (await dialog.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(

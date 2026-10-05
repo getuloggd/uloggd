@@ -65,6 +65,10 @@ export function VerifiedBadge({
 }) {
   const t = uiText(lang);
   const [details, setDetails] = useState<Verification | null>(null);
+  // Whether the answer is in. Until it is, "verified by uloggd" (the credit
+  // for a grant with no recorded reviewer) would show and then be replaced
+  // by the moderator who granted it; a placeholder holds the spot instead.
+  const [loaded, setLoaded] = useState(false);
 
   // Read on open, not with the page. These props used to be passed in, which
   // only the profile page could do, so the same account's badge credited a
@@ -77,6 +81,7 @@ export function VerifiedBadge({
       ),
     );
     if (data) setDetails(data);
+    setLoaded(true);
   }
 
   const verifiedAt = details?.verified_at ?? null;
@@ -136,34 +141,48 @@ export function VerifiedBadge({
             )}
           </Dialog.Description>
 
-          <div className="verified-dialog-source">
-            <span className="verified-dialog-source-mark" aria-hidden>
-              {verifiedBy?.avatar_url ? (
-                // A remote avatar the Next optimizer is configured to skip.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={getMediaUrl(verifiedBy.avatar_url)} alt="" />
-              ) : (
-                <VerifiedMark size={20} />
-              )}
-            </span>
-            <p>
-              <strong>
-                {tri(lang, "Verificado por", "Verified by", "Verificado por")}
-              </strong>
-              {verifiedBy ? (
-                <Link
-                  className="verified-dialog-source-account"
-                  href={`/${lang}/u/${verifiedBy.username}`}
-                >
-                  {verifiedBy.display_name || `@${verifiedBy.username}`}
-                  <small>@{verifiedBy.username}</small>
-                </Link>
-              ) : (
-                <span>uloggd</span>
-              )}
-              {grantedOn && <small>{grantedOn}</small>}
-            </p>
-          </div>
+          {!loaded ? (
+            <div
+              className="verified-dialog-source verified-dialog-source-loading"
+              aria-busy="true"
+              aria-label={tri(lang, "Carregando", "Loading", "Cargando")}
+            >
+              <span className="verified-dialog-source-mark skeleton-block" />
+              <p>
+                <span className="skeleton-block" />
+                <span className="skeleton-block" />
+              </p>
+            </div>
+          ) : (
+            <div className="verified-dialog-source">
+              <span className="verified-dialog-source-mark" aria-hidden>
+                {verifiedBy?.avatar_url ? (
+                  // A remote avatar the Next optimizer is configured to skip.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={getMediaUrl(verifiedBy.avatar_url)} alt="" />
+                ) : (
+                  <VerifiedMark size={20} />
+                )}
+              </span>
+              <p>
+                <strong>
+                  {tri(lang, "Verificado por", "Verified by", "Verificado por")}
+                </strong>
+                {verifiedBy ? (
+                  <Link
+                    className="verified-dialog-source-account"
+                    href={`/${lang}/u/${verifiedBy.username}`}
+                  >
+                    {verifiedBy.display_name || `@${verifiedBy.username}`}
+                    <small>@{verifiedBy.username}</small>
+                  </Link>
+                ) : (
+                  <span>uloggd</span>
+                )}
+                {grantedOn && <small>{grantedOn}</small>}
+              </p>
+            </div>
+          )}
 
           <div className="verified-dialog-facts">
             <div>

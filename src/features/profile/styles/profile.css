@@ -801,13 +801,20 @@
   top: 64px;
   right: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+  /* No wider than the room the name leaves it. Signed in, the follow and
+     minerals buttons joined five social links and the awards link, the row
+     outgrew that room and ran over the name and its verified mark; now it
+     wraps onto a second line instead. */
+  max-width: min(46vw, 520px);
 }
 .profile-action-cluster .profile-social-links,
 .profile-action-cluster .profile-secondary-actions {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin-top: 0;
 }
 .profile-edit-link,
@@ -1090,7 +1097,14 @@
     grid-column: 1 / -1;
     justify-content: flex-start;
     flex-wrap: wrap;
+    /* In the flow on a phone: the whole width, left-aligned. The desktop
+       limit (the room beside the name) does not apply here. */
+    max-width: none;
     margin-top: 8px;
+  }
+  .profile-action-cluster .profile-social-links,
+  .profile-action-cluster .profile-secondary-actions {
+    justify-content: flex-start;
   }
   .profile-title-row {
     grid-column: 2;
@@ -3048,124 +3062,176 @@ a.year-top-game:hover .year-top-copy strong {
 .verified-dialog.level-dialog {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   text-align: left;
 }
 .level-dialog-heading {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding-right: 24px;
+  padding-right: 32px;
 }
 .level-dialog-heading > div:last-child {
+  display: grid;
+  gap: 2px;
   min-width: 0;
 }
+.level-dialog-eyebrow {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 .level-dialog-heading p {
-  margin: 6px 0 0;
+  margin: 0;
   color: var(--screen-dim);
-  font-size: 0.8125rem;
-  line-height: 1.5;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 .level-dialog-ring {
   display: flex;
   flex: none;
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
 }
-/* The badge sizes itself in `em` against the name it sits beside, which left
-   it at its 26px maximum inside a 76px box here. In the dialog it is the
-   subject, not a mark next to something, so it fills the box it was given. */
+/* The badge sizes itself in `em` against the name it sits beside; in the
+   dialog it is the subject, so it fills the box it was given. */
 .level-dialog-ring .level-ring {
   width: 100%;
   height: 100%;
 }
 .level-dialog h2 {
   margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+/* This level as a panel: XP into it, what is left, the bar and its ends. */
+.level-dialog-progress {
+  display: grid;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--console-inset);
+}
+.level-dialog-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.level-dialog-progress-head strong {
+  color: var(--screen-white);
   font-size: 1.0625rem;
   font-weight: 700;
 }
-.level-dialog > p:first-of-type {
-  margin: 0;
-  color: var(--screen-dim);
-  font-size: 0.8125rem;
-  line-height: 1.5;
+.level-dialog-progress-head strong > span {
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
+.level-dialog-progress-head > span {
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  text-align: right;
+}
+/* The track has its own colour. On the dialog's background it was invisible,
+   and the bar read as a line that stopped three quarters across. */
 .level-dialog-bar {
-  height: 7px;
-  margin-top: 4px;
+  height: 8px;
   border-radius: 999px;
-  background: var(--console-raised);
+  background: var(--skeleton-fill);
   overflow: hidden;
 }
 .level-dialog-bar > span {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--brand-blurple);
+  background: linear-gradient(
+    90deg,
+    var(--brand-blurple),
+    var(--brand-blurple-bright)
+  );
 }
 .level-dialog-scale {
   display: flex;
   justify-content: space-between;
   margin: 0;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
   font-variant-numeric: tabular-nums;
 }
+.level-dialog-section {
+  margin: 4px 0 -6px;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 .level-dialog-sources {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  margin: 8px 0 0;
+  display: grid;
+  gap: 2px;
+  margin: 0 -6px;
   padding: 0;
-  border-block: 1px solid var(--shell-line);
   list-style: none;
-  overflow: hidden;
 }
 .level-dialog-sources li {
   display: flex;
-  gap: 9px;
+  gap: 11px;
   align-items: center;
-  padding: 12px 0;
+  padding: 7px 6px;
+  border-radius: 9px;
   font-size: 0.75rem;
   text-align: left;
 }
-.level-dialog-sources li + li {
-  border-top: 1px solid var(--shell-line);
+.level-dialog-sources li:hover {
+  background: var(--console-hover);
 }
-.level-dialog-sources li[data-empty] {
-  /* Kept rather than hidden: the list doubles as the answer to "how do I earn
-     XP", which a filtered list cannot give. */
-  color: var(--screen-muted);
+/* Kept rather than hidden: the list doubles as "how do I earn XP". */
+.level-dialog-sources li[data-empty] .level-source-icon,
+.level-dialog-sources li[data-empty] .level-source-total {
+  opacity: 0.45;
 }
-.level-dialog-sources svg {
+.level-source-icon {
+  display: grid;
+  place-items: center;
   flex: none;
-  color: var(--screen-dim);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
 }
 .level-source-label {
+  display: grid;
+  gap: 1px;
   flex: 1;
   min-width: 0;
-}
-.level-source-count {
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.level-source-total {
-  min-width: 58px;
   color: var(--screen-white);
   font-weight: 600;
+}
+.level-source-note {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 500;
+}
+.level-source-total {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  color: var(--screen-white);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  text-align: right;
   white-space: nowrap;
 }
-
-/* The "capped" note under a source label, for the library once it stops
-   earning. Its own line so the row keeps one label, one count, one total. */
-.level-source-note {
-  display: block;
-  color: var(--screen-dim);
+.level-source-count {
+  color: var(--screen-muted);
   font-size: 0.625rem;
+  font-weight: 500;
 }
 
 /* The follow control on a connection card.
@@ -3651,7 +3717,7 @@ a.year-top-game:hover .year-top-copy strong {
 
 /* Why a column of fractions can total less than their sum. */
 .level-dialog-footnote {
-  margin: 10px 0 0;
+  margin: 0;
   color: var(--screen-dim);
   font-size: 0.625rem;
   line-height: 1.5;
@@ -3800,4 +3866,87 @@ a.year-top-game:hover .year-top-copy strong {
 }
 .profile-crop-progress .image-upload-progress {
   background: var(--console-inset);
+}
+
+/* Reaching a level: the level breakdown's surface, centred on the ring. */
+.verified-dialog.level-up-dialog {
+  align-items: stretch;
+  gap: 16px;
+}
+.level-up-ring {
+  display: flex;
+  align-self: center;
+  width: 92px;
+  height: 92px;
+  margin-top: 6px;
+  padding: 6px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--brand-blurple-wash) 0%,
+    transparent 70%
+  );
+}
+.level-up-ring .level-ring {
+  width: 100%;
+  height: 100%;
+}
+.level-up-copy {
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  text-align: center;
+}
+.level-up-copy h2 {
+  font-size: 1.5rem;
+}
+.level-up-copy p {
+  margin: 0;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+}
+.level-up-rewards {
+  display: grid;
+  gap: 10px;
+}
+.level-up-rewards ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.level-up-rewards li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  background: var(--console-inset);
+}
+.level-up-rewards li > span {
+  display: grid;
+  gap: 1px;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.level-up-rewards li small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 500;
+}
+.level-up-continue {
+  min-height: 42px;
+  border-radius: 10px;
+  background: var(--brand-blurple);
+  color: white;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.level-up-continue:hover {
+  background: var(--brand-blurple-bright);
 }

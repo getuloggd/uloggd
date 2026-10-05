@@ -2,14 +2,14 @@ import { getMediaUrl } from "@/features/media/media-url";
 import type { ReactNode } from "react";
 import { avatarInitial } from "@/features/profile/avatar";
 import Image from "next/image";
-import Link from "next/link";
-import { ArrowLeft, Gamepad2 } from "lucide-react";
+import { Gamepad2 } from "lucide-react";
 import { LibraryProvider, LibraryStats, LibraryBody } from "./library-loader";
 import {
   LibraryPrivacyControl,
   type LibraryVisibility,
 } from "./library-privacy-control";
-import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Profile = {
   username: string;
@@ -48,7 +48,6 @@ export function LibraryScreen({
    */
   series?: ReactNode;
 }) {
-  const t = uiText(lang);
   const name = profile.display_name || `@${profile.username}`;
   return (
     <LibraryProvider
@@ -116,13 +115,7 @@ export function LibraryScreen({
               and someone on their own library needs the way back as much as a
               visitor does, arguably more since they arrived from the sidebar
               rather than from the profile. */}
-            <Link
-              className="page-back-link"
-              href={`/${lang}/u/${profile.username}`}
-            >
-              <ArrowLeft size={15} />
-              {t.backToProfile}
-            </Link>
+            <ProfileBackLink lang={lang} username={profile.username} />
             {owner ? (
               <LibraryPrivacyControl
                 initial={profile.library_visibility}

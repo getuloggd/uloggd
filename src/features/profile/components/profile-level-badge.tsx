@@ -78,7 +78,13 @@ const ACTIVITY_PRESENTATION: Record<
  * between a rounded arc and a hard-cut one is most of what makes it read as a
  * progress bar rather than a slice.
  */
-function LevelRing({ level, progress }: { level: number; progress: number }) {
+export function LevelRing({
+  level,
+  progress,
+}: {
+  level: number;
+  progress: number;
+}) {
   const still = useStill();
   return (
     <svg className="level-ring" viewBox="0 0 36 36" aria-hidden="true">
@@ -138,6 +144,9 @@ export function LevelMark({
   );
 }
 
+const levelName = (lang: UiLang, level: number) =>
+  tri(lang, `Nível ${level}`, `Level ${level}`, `Nivel ${level}`);
+
 /**
  * The level beside a name.
  *
@@ -196,50 +205,84 @@ export function ProfileLevelBadge({
               <LevelRing level={standing.level} progress={progress} />
             </div>
             <div>
-              <Dialog.Title>
+              <span className="level-dialog-eyebrow">
                 {tri(
                   lang,
-                  `Nível ${standing.level}`,
-                  `Level ${standing.level}`,
-                  `Nivel ${standing.level}`,
+                  "Progresso no uloggd",
+                  "Progress on uloggd",
+                  "Progreso en uloggd",
                 )}
-              </Dialog.Title>
+              </span>
+              <Dialog.Title>{levelName(lang, standing.level)}</Dialog.Title>
               <Dialog.Description>
-                {remaining > 0
-                  ? tri(
-                      lang,
-                      `${number.format(standing.xp)} XP no total, faltam ${number.format(remaining)} para o nível ${standing.level + 1}.`,
-                      `${number.format(standing.xp)} XP in total, ${number.format(remaining)} to go until level ${standing.level + 1}.`,
-                      `${number.format(standing.xp)} XP en total, faltan ${number.format(remaining)} para el nivel ${standing.level + 1}.`,
-                    )
-                  : tri(
-                      lang,
-                      `${number.format(standing.xp)} XP no total.`,
-                      `${number.format(standing.xp)} XP in total.`,
-                      `${number.format(standing.xp)} XP en total.`,
-                    )}
+                {tri(
+                  lang,
+                  `${number.format(standing.xp)} XP no total`,
+                  `${number.format(standing.xp)} XP in total`,
+                  `${number.format(standing.xp)} XP en total`,
+                )}
               </Dialog.Description>
             </div>
           </header>
 
-          <div
-            className="level-dialog-bar"
-            role="progressbar"
-            aria-valuemin={standing.level_floor}
-            aria-valuemax={standing.next_level_at}
-            aria-valuenow={standing.xp}
-          >
-            <motion.span
-              initial={{ width: 0 }}
-              animate={{ width: `${progress * 100}%` }}
-              transition={{ duration: MOTION_MS.slow / 1000, ease: EASE_OUT }}
-            />
-          </div>
-          <p className="level-dialog-scale">
-            <span>{number.format(standing.level_floor)}</span>
-            <span>{number.format(standing.next_level_at)} XP</span>
-          </p>
+          {/* This level as one panel: how far into it, what is left, the bar,
+              and the two ends of the level under it. */}
+          <section className="level-dialog-progress">
+            <div className="level-dialog-progress-head">
+              <strong>
+                {number.format(standing.xp - standing.level_floor)}
+                <span>
+                  {" / "}
+                  {number.format(
+                    standing.next_level_at - standing.level_floor,
+                  )}{" "}
+                  XP
+                </span>
+              </strong>
+              <span>
+                {remaining > 0
+                  ? tri(
+                      lang,
+                      `faltam ${number.format(remaining)} para o nível ${standing.level + 1}`,
+                      `${number.format(remaining)} to level ${standing.level + 1}`,
+                      `faltan ${number.format(remaining)} para el nivel ${standing.level + 1}`,
+                    )
+                  : tri(lang, "nível máximo", "top level", "nivel máximo")}
+              </span>
+            </div>
+            <div
+              className="level-dialog-bar"
+              role="progressbar"
+              aria-valuemin={standing.level_floor}
+              aria-valuemax={standing.next_level_at}
+              aria-valuenow={standing.xp}
+            >
+              <motion.span
+                initial={{ width: 0 }}
+                animate={{ width: `${progress * 100}%` }}
+                transition={{ duration: MOTION_MS.slow / 1000, ease: EASE_OUT }}
+              />
+            </div>
+            <p className="level-dialog-scale">
+              <span>
+                {levelName(lang, standing.level)} ·{" "}
+                {number.format(standing.level_floor)} XP
+              </span>
+              <span>
+                {levelName(lang, standing.level + 1)} ·{" "}
+                {number.format(standing.next_level_at)} XP
+              </span>
+            </p>
+          </section>
 
+          <h3 className="level-dialog-section">
+            {tri(
+              lang,
+              "Como você ganha XP",
+              "How XP is earned",
+              "Cómo se gana XP",
+            )}
+          </h3>
           {/* Straight from `profile_level`, in the order it scored them. The
               rates are not repeated here, so the dialog cannot go on
               describing a scheme the database has stopped using. */}
@@ -247,50 +290,52 @@ export function ProfileLevelBadge({
             {standing.sources.map((source) => {
               const { Icon, label } = ACTIVITY_PRESENTATION[source.activity];
               const capped = source.count > source.scored;
+              const rate = number.format(points(source.tenths));
               return (
                 <li
                   key={source.activity}
                   data-empty={source.scored === 0 || undefined}
                 >
-                  <Icon size={14} aria-hidden />
+                  <span className="level-source-icon" aria-hidden>
+                    <Icon size={14} />
+                  </span>
                   <span className="level-source-label">
                     {label(lang)}
-                    {capped ? (
-                      // Names the limit rather than only announcing one. "of
-                      // 294, capped" left the reader working out what the 12
-                      // beside it was; this says which number is which.
-                      <span className="level-source-note">
-                        {tri(
-                          lang,
-                          `${number.format(source.scored)} de ${number.format(source.count)} contam, é o limite`,
-                          `${number.format(source.scored)} of ${number.format(source.count)} count, that is the cap`,
-                          `${number.format(source.scored)} de ${number.format(source.count)} cuentan, es el límite`,
-                        )}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="level-source-count">
-                    {number.format(source.scored)}
-                    {" x "}
-                    {number.format(points(source.tenths))}
+                    <span className="level-source-note">
+                      {capped
+                        ? // Names the limit rather than only announcing one.
+                          tri(
+                            lang,
+                            `${number.format(source.scored)} de ${number.format(source.count)} contam, é o limite`,
+                            `${number.format(source.scored)} of ${number.format(source.count)} count, that is the cap`,
+                            `${number.format(source.scored)} de ${number.format(source.count)} cuentan, es el límite`,
+                          )
+                        : tri(
+                            lang,
+                            `${rate} XP cada`,
+                            `${rate} XP each`,
+                            `${rate} XP cada uno`,
+                          )}
+                    </span>
                   </span>
                   <span className="level-source-total">
                     {number.format(points(source.earned_tenths))} XP
+                    <span className="level-source-count">
+                      {number.format(source.scored)} × {rate}
+                    </span>
                   </span>
                 </li>
               );
             })}
           </ul>
           {/* The rows are fractions and the total is not: XP is summed in
-              tenths and floored once at the end, so a row reading 1,2 that
-              contributes 1 to the total is arithmetic nobody should have to
-              reverse-engineer from the numbers. */}
+              tenths and floored once at the end. */}
           <p className="level-dialog-footnote">
             {tri(
               lang,
-              "As partes são somadas e arredondadas para baixo uma única vez, então o total pode ficar abaixo da soma exata.",
-              "The parts are added up and rounded down once, so the total can sit below their exact sum.",
-              "Las partes se suman y se redondean hacia abajo una sola vez, así que el total puede quedar por debajo de la suma exacta.",
+              "O total é arredondado para baixo uma única vez, então pode ficar um pouco abaixo da soma das linhas.",
+              "The total is rounded down once, so it can sit slightly below the sum of the rows.",
+              "El total se redondea hacia abajo una sola vez, así que puede quedar un poco por debajo de la suma.",
             )}
           </p>
         </Dialog.Content>

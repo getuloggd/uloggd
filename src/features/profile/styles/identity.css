@@ -561,3 +561,21 @@
     transition-duration: 0.01ms;
   }
 }
+
+/* The credit, waiting: the same box and lines it will fill, so the answer
+   replaces it without the block changing size. */
+.verified-dialog-source-loading .verified-dialog-source-mark {
+  background: var(--skeleton-fill);
+}
+.verified-dialog-source-loading p {
+  flex: 1;
+  gap: 6px;
+}
+.verified-dialog-source-loading p > span:first-child {
+  width: 64px;
+  height: 9px;
+}
+.verified-dialog-source-loading p > span:last-child {
+  width: min(160px, 70%);
+  height: 13px;
+}

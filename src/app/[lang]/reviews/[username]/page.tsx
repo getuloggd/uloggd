@@ -1,11 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import {
-  ArrowLeft,
-  BookOpen,
-  CalendarDays,
-  Map as MapIcon,
-} from "lucide-react";
+import { BookOpen, CalendarDays, Map as MapIcon } from "lucide-react";
 import { notFound } from "next/navigation";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
 import { ProfileSummaryCount } from "@/features/profile/components/profile-summary-count";
@@ -15,6 +9,7 @@ import { getPublicProfile } from "@/features/profile/server/profiles";
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
+import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Props = {
   params: Promise<{ lang: string; username: string }>;
@@ -122,12 +117,7 @@ export default async function ReviewsByUsernamePage({ params }: Props) {
         ]}
       />
       <div className="workspace-page-body reviews-workspace">
-        <Link
-          className="page-back-link"
-          href={`/${lang}/u/${profile.username}`}
-        >
-          <ArrowLeft size={15} /> {t.backToProfile}
-        </Link>
+        <ProfileBackLink lang={lang} username={profile.username} />
         <ProfileArchive
           username={profile.username}
           profileId={profile.id}
