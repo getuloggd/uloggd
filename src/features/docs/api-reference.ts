@@ -1791,6 +1791,39 @@ export const RESOURCES: Resource[] = [
       },
       {
         method: "GET",
+        path: "/api/v1/lists/{id}/collaborators",
+        scope: "lists.read",
+        bucket: "read",
+        summary: [
+          "Quem edita os jogos da lista com o dono, tão visível quanto a própria lista.",
+          "Who edits the list's games with its owner, as visible as the list itself.",
+          "Quién edita los juegos de la lista con su dueño, tan visible como la propia lista.",
+        ],
+      },
+      {
+        method: "POST",
+        path: "/api/v1/lists/{id}/collaborators",
+        scope: "lists.write",
+        bucket: "write",
+        summary: [
+          "Convida alguém para editar os jogos. Corpo: username. Só o dono; até 20 pessoas; contas bloqueadas não são encontradas. Colaboradores adicionam, removem, reordenam e marcam jogos; nome, visibilidade e exclusão continuam do dono.",
+          "Invites someone to edit the games. Body: username. Owner only; up to 20 people; blocked accounts are not found. Collaborators add, remove, reorder and mark games; name, visibility and deletion stay the owner's.",
+          "Invita a alguien a editar los juegos. Cuerpo: username. Solo el dueño; hasta 20 personas; las cuentas bloqueadas no se encuentran. Los colaboradores añaden, quitan, reordenan y marcan juegos; nombre, visibilidad y eliminación siguen siendo del dueño.",
+        ],
+      },
+      {
+        method: "DELETE",
+        path: "/api/v1/lists/{id}/collaborators",
+        scope: "lists.write",
+        bucket: "write",
+        summary: [
+          "Remove um colaborador: profile_id na query. O dono remove qualquer um; um colaborador remove a si mesmo para sair.",
+          "Removes a collaborator: profile_id in the query. The owner removes anybody; a collaborator removes themselves to leave.",
+          "Quita un colaborador: profile_id en la query. El dueño quita a cualquiera; un colaborador se quita a sí mismo para salir.",
+        ],
+      },
+      {
+        method: "GET",
         path: "/api/v1/search/lists",
         scope: "lists.read",
         bucket: "read",

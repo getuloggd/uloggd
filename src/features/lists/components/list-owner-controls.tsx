@@ -31,6 +31,7 @@ export function ListOwnerControls({
   list,
   lang,
   returnHref,
+  extra,
 }: {
   list: {
     id: string;
@@ -44,6 +45,8 @@ export function ListOwnerControls({
   };
   lang: UiLang;
   returnHref: string;
+  /** More owner controls in the same row, before settings (collaborators). */
+  extra?: React.ReactNode;
 }) {
   const isTierlist = list.kind === "TIERLIST";
   const t = uiText(lang);
@@ -146,6 +149,7 @@ export function ListOwnerControls({
   return (
     <>
       <div className="list-owner-actions">
+        {extra}
         <button type="button" onClick={() => setOpen(true)}>
           <Settings2 size={14} />{" "}
           {tri(lang, "Configurações", "Settings", "Configuración")}

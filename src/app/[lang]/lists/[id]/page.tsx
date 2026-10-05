@@ -20,6 +20,11 @@ import { WhenListEditing } from "@/features/lists/components/list-mode";
 import { TierlistModes } from "@/features/tierlists/components/tierlist-modes";
 import { ReloadError } from "@/components/ui/reload-error";
 import { ListOwnerControls } from "@/features/lists/components/list-owner-controls";
+import {
+  LeaveSharedList,
+  ListCollaboratorsControl,
+} from "@/features/lists/components/list-collaborators";
+import { ListCollaboratorsLine } from "@/features/lists/components/list-collaborators-line";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ListViewMode } from "@/features/lists/components/list-view-mode";
 import { ListReport } from "@/features/lists/components/list-report";
@@ -293,6 +298,7 @@ async function CollectionBody({
               id: item.id,
               igdbId: item.igdb_id,
               note: item.note,
+              addedBy: item.added_by?.username ?? null,
               mark_mode: item.mark_mode ?? null,
               mark_color: item.mark_color ?? null,
             }))}
@@ -338,7 +344,11 @@ export default async function ListPage({ params, searchParams }: Props) {
 
   const owner = Array.isArray(list.profiles) ? list.profiles[0] : list.profiles;
   const isOwner = user?.id === list.profile_id;
-  const isEditing = isOwner && query.edit === "1";
+  // The owner and the people they invited edit the games; the list itself
+  // (settings, publishing, deletion, who collaborates) stays the owner's.
+  const canEdit = isOwner || Boolean(list.can_edit);
+  const isEditing = canEdit && query.edit === "1";
+  const collaborators = list.collaborators ?? [];
   const listHref = `/${lang}/lists/${list.public_id}`;
   const { context } = response;
   const standing = context.standing;
@@ -359,13 +369,14 @@ export default async function ListPage({ params, searchParams }: Props) {
             standing={standing}
             ownerId={list.profile_id}
           />
+          <ListCollaboratorsLine people={collaborators} lang={lang} />
           {list.description && <p>{list.description}</p>}
           <div className="list-detail-meta">
             <span className="list-preview-mode" data-mode="tierlist">
               <LayoutGrid size={13} aria-hidden /> Tierlist
             </span>
             <small>
-              {rankedCount} {t.gamesLower}
+              {rankedCount} {rankedCount === 1 ? t.gameLower : t.gamesLower}
             </small>
             {/* Where its owner filed it, and a way back to the rest of that
               folder. Theirs alone: a folder is how somebody arranges their own
@@ -403,7 +414,7 @@ export default async function ListPage({ params, searchParams }: Props) {
               copiedLabel={t.linkCopied}
               lang={lang}
             />
-            {user && !isOwner && (
+            {user && !canEdit && (
               <ListReport
                 listId={list.id}
                 ownerUsername={owner.username}
@@ -421,15 +432,32 @@ export default async function ListPage({ params, searchParams }: Props) {
           {isOwner && list.draft && (
             <ListDraftPublish listId={list.id} lang={lang} />
           )}
-          {isOwner && (
+          {canEdit && (
             <div className="list-detail-owner-workspace">
               <ListViewMode href={listHref} lang={lang} />
               <WhenListEditing>
-                <ListOwnerControls
-                  list={list}
-                  lang={lang}
-                  returnHref={`/${lang}/lists/${owner?.username}`}
-                />
+                {isOwner ? (
+                  <ListOwnerControls
+                    list={list}
+                    lang={lang}
+                    returnHref={`/${lang}/lists/${owner?.username}`}
+                    extra={
+                      <ListCollaboratorsControl
+                        listId={list.id}
+                        ownerUsername={owner.username}
+                        initial={collaborators}
+                        lang={lang}
+                      />
+                    }
+                  />
+                ) : (
+                  <LeaveSharedList
+                    listId={list.id}
+                    viewerId={user!.id}
+                    returnHref={`/${lang}/lists/${owner?.username}`}
+                    lang={lang}
+                  />
+                )}
               </WhenListEditing>
             </div>
           )}
@@ -438,7 +466,7 @@ export default async function ListPage({ params, searchParams }: Props) {
           <TierlistBody
             listId={list.id}
             ownerId={list.profile_id}
-            isOwner={isOwner}
+            isOwner={canEdit}
             isEditing={isEditing}
             lang={lang}
           />
@@ -480,6 +508,7 @@ export default async function ListPage({ params, searchParams }: Props) {
           standing={standing}
           ownerId={list.profile_id}
         />
+        <ListCollaboratorsLine people={collaborators} lang={lang} />
         {list.description && <p>{list.description}</p>}
         <div className="list-detail-meta">
           <span
@@ -496,7 +525,7 @@ export default async function ListPage({ params, searchParams }: Props) {
               : tri(lang, "Coleção", "Collection", "Colección")}
           </span>
           <small>
-            {items.length} {t.gamesLower}
+            {items.length} {items.length === 1 ? t.gameLower : t.gamesLower}
           </small>
           {/* Where its owner filed it, and a way back to the rest of that
             folder. Theirs alone: a folder is how somebody arranges their own
@@ -545,7 +574,7 @@ export default async function ListPage({ params, searchParams }: Props) {
         {isOwner && list.draft && (
           <ListDraftPublish listId={list.id} lang={lang} />
         )}
-        {isOwner && (
+        {canEdit && (
           <div className="list-detail-owner-workspace">
             <ListViewMode href={listHref} lang={lang} />
             <WhenListEditing>
@@ -555,11 +584,28 @@ export default async function ListPage({ params, searchParams }: Props) {
                   inListIds={items.map((item) => item.igdb_id)}
                   lang={lang}
                 />
-                <ListOwnerControls
-                  list={list}
-                  lang={lang}
-                  returnHref={`/${lang}/lists/${owner?.username}`}
-                />
+                {isOwner ? (
+                  <ListOwnerControls
+                    list={list}
+                    lang={lang}
+                    returnHref={`/${lang}/lists/${owner?.username}`}
+                    extra={
+                      <ListCollaboratorsControl
+                        listId={list.id}
+                        ownerUsername={owner.username}
+                        initial={collaborators}
+                        lang={lang}
+                      />
+                    }
+                  />
+                ) : (
+                  <LeaveSharedList
+                    listId={list.id}
+                    viewerId={user!.id}
+                    returnHref={`/${lang}/lists/${owner?.username}`}
+                    lang={lang}
+                  />
+                )}
               </div>
             </WhenListEditing>
           </div>
@@ -574,7 +620,7 @@ export default async function ListPage({ params, searchParams }: Props) {
           coverOwner={coverOwner}
           covers={context.covers ?? []}
           viewerStates={response.viewer_states ?? []}
-          editable={isOwner}
+          editable={canEdit}
           viewerEnabled={Boolean(user)}
           lang={lang}
         />

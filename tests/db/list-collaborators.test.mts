@@ -1,0 +1,259 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { hasDatabase, makeProfile, withRollback } from "./harness.mts";
+
+/**
+ * Shared lists: the owner invites people who edit the list's games with them.
+ * A collaborator adds, removes, reorders and marks games and arranges a
+ * tierlist; the list itself (name, visibility, deletion, who collaborates)
+ * stays the owner's. Every write is checked in the database, so these run as
+ * the real roles.
+ */
+const skip = hasDatabase ? false : "DIRECT_URL is not set";
+type Tx = Awaited<Parameters<Parameters<typeof withRollback>[0]>[0]>;
+
+async function setup(tx: Tx, visibility = "PUBLIC") {
+  const owner = await makeProfile(tx, { username: "sharedowner" });
+  const friend = await makeProfile(tx, { username: "sharedfriend" });
+  const stranger = await makeProfile(tx, { username: "sharedstranger" });
+  const [list] = await tx.query<{ id: string }>(
+    `insert into public.game_lists (profile_id, name, visibility)
+     values ($1, 'Congresso Games', $2) returning id`,
+    [owner, visibility],
+  );
+  return { owner, friend, stranger, list: list.id };
+}
+
+test(
+  "an invited collaborator adds games, credited to them",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { owner, friend, list } = await setup(tx);
+      await tx.become("authenticated", owner);
+      await tx.query(
+        "select public.add_list_collaborator($1, 'SharedFriend')",
+        [list],
+      );
+      await tx.become("authenticated", friend);
+      const [item] = await tx.query<{ added_by: string }>(
+        "select * from public.add_game_to_list(target_list => $1, game_id => 1942, game_slug => 'the-witcher-3')",
+        [list],
+      );
+      assert.equal(item.added_by, friend, "credited to whoever added it");
+      assert.equal(
+        await tx.attempt("select public.remove_game_from_list($1, 1942)", [
+          list,
+        ]),
+        null,
+        "and can take it out again",
+      );
+    });
+  },
+);
+
+test(
+  "somebody who was not invited cannot touch the games",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { stranger, list } = await setup(tx);
+      await tx.become("authenticated", stranger);
+      assert.equal(
+        await tx.attempt(
+          "select public.add_game_to_list(target_list => $1, game_id => 1, game_slug => 'x')",
+          [list],
+        ),
+        "42501",
+      );
+      assert.equal(
+        await tx.attempt(
+          "insert into public.game_list_items (list_id, igdb_id, game_slug) values ($1, 2, 'y')",
+          [list],
+        ),
+        "42501",
+      );
+    });
+  },
+);
+
+test("the list itself stays the owner's", { skip }, async () => {
+  await withRollback(async (tx) => {
+    const { owner, friend, stranger, list } = await setup(tx);
+    await tx.become("authenticated", owner);
+    await tx.query("select public.add_list_collaborator($1, 'sharedfriend')", [
+      list,
+    ]);
+    await tx.become("authenticated", friend);
+    assert.notEqual(
+      await tx.attempt(
+        "select public.update_game_list(target_list => $1, list_name => 'Mine now')",
+        [list],
+      ),
+      null,
+      "cannot rename it",
+    );
+    await tx.attempt("select public.delete_game_list($1)", [list]);
+    assert.equal(
+      (await tx.query("select id from public.game_lists where id = $1", [list]))
+        .length,
+      1,
+      "cannot delete it",
+    );
+    assert.equal(
+      await tx.attempt(
+        "select public.add_list_collaborator($1, 'sharedstranger')",
+        [list],
+      ),
+      "42501",
+      "cannot invite others",
+    );
+    assert.equal(
+      await tx.attempt("select public.remove_list_collaborator($1, $2)", [
+        list,
+        stranger,
+      ]),
+      "42501",
+      "cannot remove others",
+    );
+  });
+});
+
+test(
+  "a collaborator sees a private list, and can leave it",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { owner, friend, stranger, list } = await setup(tx, "PRIVATE");
+      await tx.become("authenticated", stranger);
+      assert.equal(
+        (
+          await tx.query("select id from public.game_lists where id = $1", [
+            list,
+          ])
+        ).length,
+        0,
+        "private to everyone else",
+      );
+      await tx.become("authenticated", owner);
+      await tx.query(
+        "select public.add_list_collaborator($1, 'sharedfriend')",
+        [list],
+      );
+      await tx.become("authenticated", friend);
+      assert.equal(
+        (
+          await tx.query("select id from public.game_lists where id = $1", [
+            list,
+          ])
+        ).length,
+        1,
+      );
+      await tx.query("select public.remove_list_collaborator($1, $2)", [
+        list,
+        friend,
+      ]);
+      assert.equal(
+        await tx.attempt(
+          "select public.add_game_to_list(target_list => $1, game_id => 3, game_slug => 'z')",
+          [list],
+        ),
+        "42501",
+        "gone after leaving",
+      );
+    });
+  },
+);
+
+test(
+  "nobody blocked, nobody twice, never the owner, at most twenty",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { owner, friend, list } = await setup(tx);
+      await tx.query(
+        "insert into public.blocks (blocker_id, blocked_id) values ($1, $2)",
+        [friend, owner],
+      );
+      await tx.become("authenticated", owner);
+      assert.equal(
+        await tx.attempt(
+          "select public.add_list_collaborator($1, 'sharedfriend')",
+          [list],
+        ),
+        "P0002",
+        "a blocked account is not found",
+      );
+      assert.equal(
+        await tx.attempt(
+          "select public.add_list_collaborator($1, 'sharedowner')",
+          [list],
+        ),
+        "22023",
+      );
+      await tx.query("reset role");
+      const others: string[] = [];
+      for (let index = 0; index < 20; index++)
+        others.push(await makeProfile(tx, { username: `sharedmany${index}` }));
+      await tx.become("authenticated", owner);
+      for (let index = 0; index < 20; index++)
+        await tx.query("select public.add_list_collaborator($1, $2)", [
+          list,
+          `sharedmany${index}`,
+        ]);
+      await tx.query("select public.add_list_collaborator($1, 'sharedmany0')", [
+        list,
+      ]);
+      await tx.query("reset role");
+      const extra = await makeProfile(tx, { username: "sharedextra" });
+      assert(extra);
+      await tx.become("authenticated", owner);
+      assert.equal(
+        await tx.attempt(
+          "select public.add_list_collaborator($1, 'sharedextra')",
+          [list],
+        ),
+        "22023",
+        "the twenty-first is refused",
+      );
+    });
+  },
+);
+
+test("a collaborator's pick stays on a shared tierlist", { skip }, async () => {
+  await withRollback(async (tx) => {
+    const { owner, friend } = await setup(tx);
+    const [board] = await tx.query<{ id: string }>(
+      `insert into public.game_lists (profile_id, name, visibility, kind)
+       values ($1, 'Shared tiers', 'PUBLIC', 'TIERLIST') returning id`,
+      [owner],
+    );
+    await tx.query(
+      `insert into public.user_games (profile_id, igdb_id, game_slug) values ($1, 7346, 'zelda-botw')`,
+      [friend],
+    );
+    await tx.become("authenticated", owner);
+    await tx.query("select public.add_list_collaborator($1, 'sharedfriend')", [
+      board.id,
+    ]);
+    await tx.become("authenticated", friend);
+    const tier = "00000000-0000-4000-8000-000000000001";
+    await tx.query("select public.save_tierlist($1, $2::jsonb, $3::jsonb)", [
+      board.id,
+      JSON.stringify([{ id: tier, label: "S", color: "#ff0000", position: 0 }]),
+      JSON.stringify([
+        { tier_id: tier, igdb_id: 7346, game_slug: "zelda-botw", position: 0 },
+      ]),
+    ]);
+    await tx.become("anon");
+    const live = await tx.query<{ tierlist_live_ids: number }>(
+      "select * from public.tierlist_live_ids($1)",
+      [board.id],
+    );
+    assert.deepEqual(
+      live.map((row) => Number(Object.values(row)[0])),
+      [7346],
+      "a game only the collaborator owns is still on the board",
+    );
+  });
+});

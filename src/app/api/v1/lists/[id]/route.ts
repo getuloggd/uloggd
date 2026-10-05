@@ -39,17 +39,36 @@ export const GET = apiRoute({
       const list = lists[0];
       if (!list) throw new ApiFailure("not_found", "No list with that id.");
 
-      const { rows: items } = await client.query(
-        `select id, igdb_id, game_slug, position, note, mark_mode, mark_color,
-                created_at
-           from public.game_list_items
-          where list_id = $1
-          order by position asc, id asc
-          `,
+      const { rows: collaborators } = await client.query(
+        `select c.profile_id, p.username, p.display_name, p.avatar_url, p.verified
+           from public.list_collaborators c
+           join public.profiles p on p.id = c.profile_id
+          where c.list_id = $1
+          order by c.created_at asc`,
         [list.id],
+      );
+      // Credit on an item only means something on a shared list.
+      const shared = collaborators.length > 0;
+      const { rows: items } = await client.query(
+        `select i.id, i.igdb_id, i.game_slug, i.position, i.note, i.mark_mode,
+                i.mark_color, i.created_at,
+                case when $2 and p.id is not null
+                  then json_build_object('username', p.username, 'display_name', p.display_name)
+                end as added_by
+           from public.game_list_items i
+           left join public.profiles p on p.id = i.added_by
+          where i.list_id = $1
+          order by i.position asc, i.id asc
+          `,
+        [list.id, shared],
       );
 
       const owned = list.profile_id === identity?.profileId;
+      const canEdit =
+        owned ||
+        collaborators.some(
+          (person) => person.profile_id === identity?.profileId,
+        );
       const context = await readContentContext(
         client,
         identity?.profileId ?? null,
@@ -72,7 +91,7 @@ export const GET = apiRoute({
         ],
       );
       return {
-        data: { ...list, owned, items },
+        data: { ...list, owned, items, collaborators, can_edit: canEdit },
         context: { ...context, covers: extra[0].covers },
         live_ids: extra[0].live_ids,
         viewer_states: extra[0].viewer_states,

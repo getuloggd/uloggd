@@ -363,6 +363,7 @@
 }
 .list-owner-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 7px;
   margin-top: 18px;
 }
@@ -1394,4 +1395,227 @@ html
   animation-duration: var(--motion-quick);
   animation-timing-function: var(--ease-in);
   animation-fill-mode: both;
+}
+
+/* ── Shared lists ─────────────────────────────────────────────────────── */
+
+/* Under the author: the collaborators' faces in a row, then their names. */
+.list-collab-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+}
+.list-collab-line > svg {
+  flex: none;
+  color: var(--screen-muted);
+}
+.list-collab-line a {
+  color: var(--screen-white);
+  font-weight: 600;
+}
+.list-collab-faces {
+  display: inline-flex;
+}
+.list-collab-faces > * {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: -6px;
+  overflow: hidden;
+  border: 2px solid var(--console-panel);
+  border-radius: 50%;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  object-fit: cover;
+}
+.list-collab-faces > :first-child {
+  margin-left: 0;
+}
+
+/* The count on the "Collaborators" button. */
+.list-collab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.list-person-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--console-inset);
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.list-person-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The dialog: search, suggestions, then who has access. */
+.list-collab-body {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px 22px;
+}
+.list-collab-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+}
+.list-collab-search:focus-within {
+  border-color: var(--brand-blurple);
+  box-shadow: 0 0 0 3px var(--brand-blurple-wash);
+}
+.list-collab-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--screen-white);
+  font-size: 0.8125rem;
+  outline: none;
+}
+.list-collab-search input:is(:focus, :focus-visible) {
+  outline: none;
+}
+.list-collab-suggestions,
+.list-collab-people {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list-collab-suggestions {
+  padding: 4px;
+  border: 1px solid var(--surface-border);
+  border-radius: 10px;
+  background: var(--overlay-panel);
+}
+.list-collab-suggestions button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 8px;
+  color: var(--screen-dim);
+  text-align: left;
+  cursor: pointer;
+}
+.list-collab-suggestions button:hover:not(:disabled) {
+  background: var(--console-hover);
+  color: var(--brand-blurple-bright);
+}
+.list-collab-name {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+.list-collab-name strong {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-collab-name small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+.list-collab-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+.list-collab-heading span {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.list-collab-heading small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+.list-collab-people li {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  padding: 8px 6px;
+  border-radius: 9px;
+}
+.list-collab-people li:hover {
+  background: var(--console-hover);
+}
+.list-collab-remove {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--screen-muted);
+  cursor: pointer;
+}
+.list-collab-remove:hover:not(:disabled) {
+  background: rgb(231 154 154 / 12%);
+  color: var(--danger-text);
+}
+.list-collab-empty {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--surface-border);
+  border-radius: 10px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  text-align: center;
+}
+
+/* Whose pick a game was, on a shared list. */
+.list-item-credit {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-item-credit:hover {
+  color: var(--brand-blurple-bright);
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useListEditing } from "./list-mode";
 import { GripVertical } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -15,12 +17,14 @@ import { ListItemTools } from "./list-item-tools";
 import { RemoveListItem } from "./list-owner-controls";
 import { ListItemMark } from "./list-item-mark";
 import type { ItemMark } from "@/features/lists/list-marks";
-import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 export type ListGridItem = {
   id: string;
   igdbId: number;
   note: string | null;
+  /** Whose pick it was, on a shared list; null elsewhere. */
+  addedBy?: string | null;
   /**
    * How this item looks in this list, and nothing about what it means: the
    * author says that in the list's own description.
@@ -311,6 +315,14 @@ export function ListItemsGrid({
                       the artwork on top of it would be the site shouting
                       about a choice whose meaning it does not know. */}
                 </div>
+                {item.addedBy && (
+                  <Link
+                    className="list-item-credit"
+                    href={`/${lang}/u/${item.addedBy}`}
+                  >
+                    {uiText(lang).by} @{item.addedBy}
+                  </Link>
+                )}
                 {item.note && <p>{item.note}</p>}
                 {editable && (
                   <div className="list-item-owner-tools">

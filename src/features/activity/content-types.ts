@@ -76,6 +76,8 @@ export type ListItem = {
   game_slug: string;
   position: number;
   note: string | null;
+  /** Who put it on a shared list; null on lists nobody shares. */
+  added_by?: { username: string; display_name: string | null } | null;
   /**
    * How the item looks in its list, and nothing about what it means: the
    * author says that in the list's description. Replaced `marked`, which
@@ -120,6 +122,17 @@ export type ListRecord = Pick<
   folders?: { id: string; public_id: string; name: string }[];
   items: ListItem[];
   owned: boolean;
+  /** People the owner invited to edit the list's games with them. */
+  collaborators?: ListCollaborator[];
+  /** Whether the viewer may change the games: the owner or a collaborator. */
+  can_edit?: boolean;
+};
+export type ListCollaborator = {
+  profile_id: string;
+  username: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  verified: boolean;
 };
 export type ContentContext = {
   standing: ProfileLevel | null;

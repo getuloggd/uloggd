@@ -61,12 +61,26 @@ export const GET = apiRoute({
       const list = rows[0];
       if (!list || list.kind !== "TIERLIST")
         throw new ApiFailure("not_found", "No visible tierlist with that id.");
+      // The pool is the editing viewer's own library: the owner's for the
+      // owner, a collaborator's own for them.
+      const wantsPool =
+        new URL(request.url).searchParams.get("pool") === "1" &&
+        Boolean(identity?.profileId);
+      const canEdit = wantsPool
+        ? (
+            await client.query<{ can_edit: boolean }>(
+              "select private.can_edit_list($1) as can_edit",
+              [list.id],
+            )
+          ).rows[0]?.can_edit === true
+        : false;
       return {
-        data: await getTierlist(client, list.id, list.profile_id, {
-          includePool:
-            new URL(request.url).searchParams.get("pool") === "1" &&
-            identity?.profileId === list.profile_id,
-        }),
+        data: await getTierlist(
+          client,
+          list.id,
+          canEdit ? identity!.profileId : list.profile_id,
+          { includePool: canEdit },
+        ),
       };
     }),
 });
