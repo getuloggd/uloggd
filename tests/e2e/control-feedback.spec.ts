@@ -285,15 +285,16 @@ test("a game favourite keeps its colour without a generic hover outline", async 
     await expect(favourite).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("heading", { level: 1 }).click();
     await favourite.hover();
-    // Liked, the button draws a 1px inner line in its own border colour,
-    // part of the state. What must not appear is a generic ring around it.
+    // Liked, the button draws a 1px inner line in the liked colour, part of
+    // the state. What must not appear is a generic ring around it.
     const ring = await favourite.evaluate((node) => {
       const style = getComputedStyle(node);
+      // The state's line is 1px and drawn inside the border; a ring would
+      // be wider and outside it.
       return style.outlineStyle === "none" ||
-        (style.outlineColor === style.borderTopColor &&
-          style.outlineOffset === "-1px")
+        (style.outlineWidth === "1px" && style.outlineOffset === "-1px")
         ? "state"
-        : `${style.outlineStyle} ${style.outlineColor} ${style.outlineOffset}`;
+        : `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`;
     });
     expect(ring).toBe("state");
   } finally {

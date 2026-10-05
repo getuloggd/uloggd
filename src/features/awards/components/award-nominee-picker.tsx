@@ -61,11 +61,19 @@ export function AwardNomineePicker({
       slug: g.slug,
       coverUrl: g.coverUrl,
     });
-  const games = [...combined.values()].filter(
-    (g) =>
-      !chosen.has(g.id) &&
-      g.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
-  );
+  // Alphabetical, whichever source a game came from.
+  const games = [...combined.values()]
+    .filter(
+      (g) =>
+        !chosen.has(g.id) &&
+        g.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+    )
+    .sort((a, b) =>
+      a.name.localeCompare(b.name, lang, {
+        sensitivity: "base",
+        numeric: true,
+      }),
+    );
   const full = category.nominees.length >= category.max_nominees;
   const title = tri(
     lang,

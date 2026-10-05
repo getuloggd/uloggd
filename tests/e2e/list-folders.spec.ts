@@ -64,11 +64,11 @@ test.describe("list folders", () => {
     await page.goto(`/pt-BR/u/${owner.username}/lists`);
 
     await page.waitForLoadState("networkidle");
-    const chips = page.locator(".list-folders-chips");
+    const chips = page.locator(".list-folders-chips:visible");
     await expect(chips).toBeVisible({ timeout: 30_000 });
     await expect(chips).toContainText("Séries");
 
-    const cards = page.locator(".lists-row .list-preview");
+    const cards = page.locator(".lists-row .list-preview:visible");
     await expect(cards).toHaveCount(2);
 
     // The folder is a filter, and it is in the address by its short id
@@ -87,9 +87,12 @@ test.describe("list folders", () => {
     await expect(inFolder).toContainText("Séries", { timeout: 30_000 });
     await inFolder.click();
     await expect(page).toHaveURL(/folder=/);
-    await expect(page.locator(".lists-row .list-preview")).toHaveCount(1, {
-      timeout: 30_000,
-    });
+    await expect(page.locator(".lists-row .list-preview:visible")).toHaveCount(
+      1,
+      {
+        timeout: 30_000,
+      },
+    );
     await page.goBack();
     await page.waitForLoadState("networkidle");
     await page.goBack();
@@ -118,9 +121,12 @@ test.describe("list folders", () => {
     expect(gone.status()).toBe(200);
     await page.reload();
     await page.waitForLoadState("networkidle");
-    await expect(page.locator(".lists-row .list-preview")).toHaveCount(2, {
-      timeout: 30_000,
-    });
+    await expect(page.locator(".lists-row .list-preview:visible")).toHaveCount(
+      2,
+      {
+        timeout: 30_000,
+      },
+    );
   });
 
   test("one list, two shelves it belongs on", async ({ page, context }) => {
@@ -159,7 +165,9 @@ test.describe("list folders", () => {
       await page.goto(
         `/pt-BR/lists/${owner.username}?folder=${shelf.public_id}`,
       );
-      await expect(page.locator(".lists-row .list-preview")).toHaveCount(1, {
+      await expect(
+        page.locator(".lists-row .list-preview:visible"),
+      ).toHaveCount(1, {
         timeout: 30_000,
       });
     }
@@ -172,13 +180,19 @@ test.describe("list folders", () => {
     await page.goto(
       `/pt-BR/lists/${owner.username}?folder=${series.public_id}`,
     );
-    await expect(page.locator(".lists-row .list-preview")).toHaveCount(0, {
-      timeout: 30_000,
-    });
+    await expect(page.locator(".lists-row .list-preview:visible")).toHaveCount(
+      0,
+      {
+        timeout: 30_000,
+      },
+    );
     await page.goto(`/pt-BR/lists/${owner.username}?folder=${year.public_id}`);
-    await expect(page.locator(".lists-row .list-preview")).toHaveCount(1, {
-      timeout: 30_000,
-    });
+    await expect(page.locator(".lists-row .list-preview:visible")).toHaveCount(
+      1,
+      {
+        timeout: 30_000,
+      },
+    );
   });
 
   test("a shelf with nothing on it can still be labelled", async ({
@@ -197,7 +211,7 @@ test.describe("list folders", () => {
     await expect(page.locator(".lists-collection .lists-empty")).toBeVisible();
     // Nothing is filed, so there is nothing for "unfiled" to mean.
     await expect(
-      page.locator(".list-folders-chips").getByRole("button"),
+      page.locator(".list-folders-chips:visible").getByRole("button"),
     ).toHaveCount(1);
 
     await manage.click();
@@ -213,7 +227,7 @@ test.describe("list folders", () => {
 
     // The empty folder is a chip of its own, counted honestly at nought, and
     // still no "unfiled" chip: there is nothing outside it either.
-    const chips = page.locator(".list-folders-chips");
+    const chips = page.locator(".list-folders-chips:visible");
     await expect(chips.getByRole("button", { name: /^Zelda/ })).toContainText(
       "0",
       { timeout: 20_000 },
@@ -240,7 +254,9 @@ test.describe("list folders", () => {
     await page.goto(`/pt-BR/u/${owner.username}/lists`);
     const manage = page.getByRole("button", { name: "Pastas" });
     await expect(manage).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator(".lists-row .list-preview")).toHaveCount(2);
+    await expect(page.locator(".lists-row .list-preview:visible")).toHaveCount(
+      2,
+    );
 
     await manage.click();
     const dialog = page.locator(".list-folders-dialog");
@@ -251,7 +267,7 @@ test.describe("list folders", () => {
     });
     await dialog.getByRole("button", { name: "Fechar" }).click();
 
-    const chips = page.locator(".list-folders-chips");
+    const chips = page.locator(".list-folders-chips:visible");
     await expect(chips.getByRole("button", { name: /^Séries/ })).toBeVisible({
       timeout: 20_000,
     });
@@ -260,7 +276,9 @@ test.describe("list folders", () => {
     await expect(
       chips.getByRole("button", { name: "Sem pasta" }),
     ).toBeVisible();
-    await expect(page.locator(".lists-row .list-preview")).toHaveCount(2);
+    await expect(page.locator(".lists-row .list-preview:visible")).toHaveCount(
+      2,
+    );
   });
 
   test("visitors and followers browse permitted folders without private counts or editing controls", async ({
@@ -325,8 +343,8 @@ test.describe("list folders", () => {
       ["Séries", 1],
     ]);
     await page.goto(`/pt-BR/u/${owner.username}/lists`);
-    const cards = page.locator(".lists-row .list-preview");
-    const chips = page.locator(".list-folders-chips");
+    const cards = page.locator(".lists-row .list-preview:visible");
+    const chips = page.locator(".list-folders-chips:visible");
     await expect(cards).toHaveCount(2, {
       timeout: 30_000,
     });

@@ -472,6 +472,20 @@
 .awards-picker-dialog .awards-help {
   padding: 0 20px 12px;
 }
+/* "No games found" in the picker. It had no rule and rendered at 16px from
+   edge to edge of the dialog; now it sits in the body's inset like an empty
+   list. */
+.awards-empty {
+  margin: 4px 20px 20px;
+  padding: 22px 16px;
+  border: 1px dashed var(--surface-border);
+  border-radius: 10px;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
 .awards-source-skeleton .skeleton-block {
   min-height: 46px;
   width: 100%;

@@ -79,7 +79,7 @@ export async function getPlayNext(
     `select igdb_id,status,playing,backlog,wishlist,liked,quick_rating,custom_cover_url,
     to_char(updated_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as updated_at
     from public.user_games
-    where profile_id=$1 and (playing or backlog or status in ('PLAYING','BACKLOG'))
+    where profile_id=$1 and (playing or backlog or status = 'PLAYING')
     order by updated_at desc limit 24`,
     [profileId],
   );
@@ -122,13 +122,14 @@ export async function getPlayNext(
     continuing: entries
       .filter((entry) => entry.state.playing)
       .slice(0, SHELF_LIMIT),
-    // Oldest first, deliberately. A queue sorted by recency shows what was
+    // The backlog flag, the same rule the library's Backlog filter and the
+    // card use. The old BACKLOG status outlives a removal (the flag is what
+    // the button clears), so reading it kept showing games taken out of the
+    // queue. Oldest first, deliberately. A queue sorted by recency shows what was
     // added last, which somebody already knows about; the useful end is the
     // one that has been sitting there.
     queued: entries
-      .filter(
-        (entry) => !entry.state.playing && entry.state.status === "BACKLOG",
-      )
+      .filter((entry) => !entry.state.playing && entry.state.backlog)
       .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
       .slice(0, SHELF_LIMIT),
   };

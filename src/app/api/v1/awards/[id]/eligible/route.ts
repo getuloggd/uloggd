@@ -41,13 +41,16 @@ export const GET = apiRoute({
       ).rows;
     });
     const games = await getGamesByIds(rows.map((r) => r.igdb_id));
+    // Alphabetical by name. The query pages by slug, which follows the name
+    // closely; the catalogue lookup returns its own order, so it is re-sorted.
+    const byName = new Intl.Collator(undefined, {
+      sensitivity: "base",
+      numeric: true,
+    });
     return {
-      data: games.map(({ id, name, slug, coverUrl }) => ({
-        id,
-        name,
-        slug,
-        coverUrl,
-      })),
+      data: games
+        .map(({ id, name, slug, coverUrl }) => ({ id, name, slug, coverUrl }))
+        .sort((a, b) => byName.compare(a.name, b.name)),
       has_more: (rows[0]?.matching ?? 0) > page * 48,
       page,
     };

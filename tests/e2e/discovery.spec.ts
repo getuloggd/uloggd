@@ -3,6 +3,7 @@ import {
   canSignIn,
   createAccount,
   destroyAccount,
+  fixtureQuery,
   giveLibrary,
   signIn,
   type TestAccount,
@@ -208,6 +209,37 @@ test.describe("shelves that read your own library", () => {
   test.afterAll(async () => {
     await Promise.all(accounts.map((account) => destroyAccount(account)));
     accounts.length = 0;
+  });
+
+  test("a game taken out of the backlog leaves the queue shelf", async ({
+    page,
+    context,
+  }) => {
+    const account = await createAccount("queue");
+    accounts.push(account);
+    await giveLibrary(account, [
+      { game: 3, status: "BACKLOG" },
+      { game: 4, status: "BACKLOG" },
+    ]);
+    // What the backlog button does: it clears the flag, and the old status
+    // stays behind. The shelf used to read the status.
+    await fixtureQuery(
+      account,
+      "update public.user_games set backlog=false where profile_id=$1 and igdb_id=$2",
+      [account.id, 900_004],
+    );
+    await signIn(context, account);
+    await page.goto("/pt-BR");
+    const shelf = page
+      .getByRole("heading", { name: "Da sua fila" })
+      .locator("xpath=ancestor::section[1]");
+    await expect(shelf).toBeVisible({ timeout: 30_000 });
+    await expect(
+      shelf.getByRole("link", { name: "E2E Game 03", exact: true }).first(),
+    ).toBeVisible();
+    await expect(shelf.getByText("E2E Game 04", { exact: true })).toHaveCount(
+      0,
+    );
   });
 
   test("the home page opens with what was left unfinished", async ({
