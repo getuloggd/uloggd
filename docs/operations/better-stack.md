@@ -4,7 +4,7 @@ The public status page is **https://status.uloggd.com**. Five HTTP monitors feed
 
 ## Monitors
 
-All five are Better Stack **HTTP** monitors: expect status **200**, follow no redirects, check every 30 to 60 seconds from at least two regions, request timeout 10 seconds, and confirm from a second location before alerting. Each is shown on the status page with the widget **With intraday status history & chart**.
+All five are Better Stack **HTTP** monitors: expect status **200**, check every 30 to 60 seconds from at least two regions, request timeout 10 seconds, and confirm from a second location before alerting. Each is shown on the status page with the widget **With intraday status history & chart**.
 
 | Public name    | URL                                     | What it represents                                          | Section       | Explanation                                 |
 | -------------- | --------------------------------------- | ----------------------------------------------------------- | ------------- | ------------------------------------------- |
@@ -20,6 +20,8 @@ Status page layout:
 - **Data & Search:** Game Catalog
 
 Media is checked on a real object (`health.png`), not the domain root, because the root can answer while object delivery is broken. Keep that file in the bucket.
+
+Redirects: **Media must follow redirects.** `media.uloggd.com` answers every file with a `302` to Square Blob (`blob.squarecloud.dev`), and only the final `200 image/png` proves delivery works; without following, the monitor would report Media down permanently. The other four answer `200` directly and should not follow redirects, so a redirect there (to a login or maintenance page) counts as a failure.
 
 Do not add components for services that do not exist yet, or placeholders to fill the page.
 
