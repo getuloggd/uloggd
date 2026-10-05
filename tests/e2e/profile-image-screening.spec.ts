@@ -62,18 +62,21 @@ test.describe("server screened Square profile images", () => {
           settled = true;
         });
       const times: number[] = [];
-      while (!settled) {
+      // Screening samples a few frames now, so the upload takes about a
+      // second: sample often enough to see inside it, and cap the count to
+      // stay below the session endpoint's shared 100/minute IP limit.
+      while (!settled && times.length < 60) {
         const started = performance.now();
         const response = await context.request.get("/api/auth/get-session");
         expect(response.status()).toBe(200);
         times.push(performance.now() - started);
-        // Stay below the real session endpoint's shared 100/minute IP limit.
-        await new Promise((resolve) => setTimeout(resolve, 800));
+        await new Promise((resolve) => setTimeout(resolve, 250));
       }
       const response = await upload;
       expect(response.status(), await response.text()).toBe(200);
       key = mediaStorageKey((await response.json()).url);
-      expect(times.length).toBeGreaterThan(2);
+      // At least two answers while the upload was still being processed.
+      expect(times.length).toBeGreaterThanOrEqual(2);
       times.sort((a, b) => a - b);
       const p95Ms = Math.round(
         times[Math.min(times.length - 1, Math.floor(times.length * 0.95))],
@@ -305,15 +308,14 @@ test.describe("server screened Square profile images", () => {
         expect(metadata.pages).toBe(2);
         expect(metadata.delay).toEqual([80, 170]);
         expect(metadata.loop).toBe(3);
-        expect(metadata.width).toBeCloseTo(Math.round(geometry.width * 320), 0);
-        expect(metadata.pageHeight).toBeCloseTo(
-          Math.round(geometry.height * 240),
-          0,
+        // The largest rectangle of exactly the required shape inside the
+        // selection: never larger than it, at most one 8 x 3 block smaller.
+        expect(metadata.width).toBeLessThanOrEqual(
+          Math.ceil(geometry.width * 320),
         );
-        expect(metadata.width! / metadata.pageHeight!).toBeCloseTo(
-          kind === "avatar" ? 1 : 8 / 3,
-          1,
-        );
+        expect(metadata.width).toBeGreaterThan(geometry.width * 320 - 9);
+        if (kind === "avatar") expect(metadata.width).toBe(metadata.pageHeight);
+        else expect(metadata.width! * 3).toBe(metadata.pageHeight! * 8);
         await page.goto(`/pt-BR/u/${account.username}`);
         expect(
           await page.evaluate(
@@ -332,6 +334,73 @@ test.describe("server screened Square profile images", () => {
         await removeFixtureMedia(key, account.id);
       }
     });
+  test("a banner dragged into the corner on a phone is saved exactly as drawn", async ({
+    page,
+    context,
+  }) => {
+    // The reported case: a portrait photo as a banner, the selection pushed
+    // against the right and bottom edges, on a layout whose image box is
+    // fractional. The old client divided by the rounded layout size and the
+    // server answered invalid_crop for a selection the cropper had allowed.
+    const account = await createAccount("cropedge");
+    let key: string | null = null;
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signIn(context, account);
+      await page.goto("/pt-BR/settings?tab=profile");
+      const original = await sharp({
+        create: {
+          width: 1179,
+          height: 2556,
+          channels: 3,
+          background: { r: 40, g: 90, b: 160 },
+        },
+      })
+        .jpeg()
+        .toBuffer();
+      await page.locator('input[type="file"]').nth(1).setInputFiles({
+        name: "IMG_0001.jpg",
+        mimeType: "image/jpeg",
+        buffer: original,
+      });
+      const dialog = page.getByRole("dialog", { name: "Ajustar banner" });
+      await expect(dialog).toBeVisible();
+      const selection = dialog.locator(".ReactCrop__crop-selection");
+      await expect(selection).toBeVisible();
+      const rect = (await selection.boundingBox())!;
+      await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      await page.mouse.down();
+      // Far past the corner: the cropper clamps the selection to the image.
+      await page.mouse.move(rect.x + rect.width / 2 + 600, rect.y + 3000, {
+        steps: 12,
+      });
+      await page.mouse.up();
+      const uploaded = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          response.url().endsWith("/api/profile/image"),
+      );
+      await dialog
+        .getByRole("button", { name: "Salvar imagem", exact: true })
+        .click();
+      const response = await uploaded;
+      expect(response.status()).toBe(200);
+      const events = (await response.text())
+        .trim()
+        .split(/\r?\n/)
+        .map((line) => JSON.parse(line));
+      const last = events.at(-1);
+      expect(last.error).toBeUndefined();
+      key = mediaStorageKey(last.result.url);
+      const image = await context.request.get(last.result.url);
+      const metadata = await sharp(await image.body()).metadata();
+      expect(metadata.width! * 3).toBe(metadata.height! * 8);
+      expect(metadata.width).toBeLessThanOrEqual(1600);
+    } finally {
+      await destroyAccount(account);
+      await removeFixtureMedia(key, account.id);
+    }
+  });
   for (const animated of [false, true])
     test(
       animated

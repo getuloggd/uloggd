@@ -8,7 +8,7 @@ import { useCallback, useRef, useState } from "react";
 import { useEffect } from "react";
 import {
   PROFILE_IMAGE_ASPECT,
-  type ProfileCrop,
+  cropFromPercent,
 } from "@/features/media/profile-crop";
 import {
   ImageUploadProgress,
@@ -18,10 +18,9 @@ import {
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import ReactCrop, {
   centerCrop,
-  convertToPixelCrop,
   makeAspectCrop,
   type Crop,
-  type PixelCrop,
+  type PercentCrop,
 } from "react-image-crop";
 
 export function ImageCropDialog({
@@ -45,7 +44,12 @@ export function ImageCropDialog({
   const closeTimer = useRef<number | null>(null);
   const [open, setOpen] = useState(true);
   const [crop, setCrop] = useState<Crop>();
-  const [completed, setCompleted] = useState<PixelCrop>();
+  // The selection in percent of the image: the canonical crop. A pixel crop
+  // divided by the displayed size used the browser's rounded layout width,
+  // which put a selection against an edge at 100.1% and the server refused
+  // a crop the cropper had drawn as valid.
+  const [completed, setCompleted] = useState<PercentCrop>();
+  const [minimum, setMinimum] = useState({ width: 1, height: 1 });
   const [pending, setPending] = useState(false);
   const [progress, setProgress] = useState<ImageUploadState | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -75,16 +79,28 @@ export function ImageCropDialog({
 
   const load = useCallback(
     (event: React.SyntheticEvent<HTMLImageElement>) => {
-      const { width, height } = event.currentTarget;
+      const image = event.currentTarget;
+      // The image's own pixels, not its rounded layout box, so the starting
+      // selection is exactly the required shape.
+      const width = image.naturalWidth || image.width;
+      const height = image.naturalHeight || image.height;
       const centered = centerCrop(
         makeAspectCrop({ unit: "%", width: 90 }, aspect, width, height),
         width,
         height,
       );
       setCrop(centered);
-      setCompleted(convertToPixelCrop(centered, width, height));
+      setCompleted(centered);
+      // The smallest selection the server can cut in this shape is one
+      // 8 x 3 (banner) or 1 x 1 (avatar) block of the original's pixels, so
+      // the cropper cannot draw anything smaller.
+      const scale = image.width / width;
+      setMinimum({
+        width: Math.ceil((kind === "banner" ? 8 : 1) * scale),
+        height: Math.ceil((kind === "banner" ? 3 : 1) * scale),
+      });
     },
-    [aspect],
+    [aspect, kind],
   );
 
   async function save() {
@@ -94,13 +110,7 @@ export function ImageCropDialog({
     setPending(true);
     setError(null);
     try {
-      const image = imageRef.current;
-      const geometry: ProfileCrop = {
-        x: completed.x / image.width,
-        y: completed.y / image.height,
-        width: completed.width / image.width,
-        height: completed.height / image.height,
-      };
+      const geometry = cropFromPercent(completed);
       const body = new FormData();
       body.append("kind", kind);
       body.append("image", file, file.name);
@@ -193,8 +203,10 @@ export function ImageCropDialog({
             <ReactCrop
               crop={crop}
               onChange={(_, percent) => setCrop(percent)}
-              onComplete={(pixel) => setCompleted(pixel)}
+              onComplete={(_, percent) => setCompleted(percent)}
               aspect={aspect}
+              minWidth={minimum.width}
+              minHeight={minimum.height}
               circularCrop={kind === "avatar"}
               disabled={pending}
               keepSelection
