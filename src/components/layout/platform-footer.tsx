@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { FaXTwitter } from "react-icons/fa6";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
 import packageInfo from "../../../package.json";
 import { CookieSettingsButton } from "@/features/cookies/components/cookie-settings-button";
 import { tri } from "@/shared/i18n/ui-text";
 import { getSiteConfig } from "@/shared/constants/site-config";
+import { SystemStatusBadge } from "./system-status-badge";
+import { SystemStatusLink } from "./system-status-link";
 
 export function PlatformFooter({
   lang,
@@ -41,6 +44,12 @@ export function PlatformFooter({
           <FaXTwitter size={13} aria-hidden />
           @uloggd
         </a>
+        {/* The fallback is the neutral link, the same size and place, so
+            nothing moves if the status page is slow and nothing claims the
+            site is healthy before it is known. */}
+        <Suspense fallback={<SystemStatusLink state="unknown" lang={lang} />}>
+          <SystemStatusBadge lang={lang} />
+        </Suspense>
       </div>
       <nav
         aria-label={tri(
