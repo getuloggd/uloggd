@@ -74,7 +74,9 @@ button.content-like:hover:not(:disabled) {
 .review-preview-spoiler > .review-markdown-preview {
   margin-top: 8px;
 }
-.activity-read-more {
+/* Comment sits with the other actions and looks like them. */
+.activity-read-more,
+.activity-entry-footer .activity-comment-link {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
@@ -85,15 +87,36 @@ button.content-like:hover:not(:disabled) {
   font-size: 0.6875rem;
   font-weight: 600;
 }
-.activity-read-more:hover {
+.activity-read-more:hover,
+.activity-entry-footer .activity-comment-link:hover {
   border-color: var(--screen-dim);
   background: var(--console-hover);
   color: var(--screen-white);
 }
-.activity-entry[data-kind="review"] .activity-entry-footer {
+/* The divider above a post's actions runs from edge to edge of the card,
+   like the sidebar's, on every kind of post. It was a border on the footer,
+   which lives in the text column, so it started beside the cover and
+   stopped short; and only reviews had one. Drawn by the card instead: the
+   line is positioned against the article and sits where the footer starts. */
+.activity-entry {
+  position: relative;
+}
+.activity-entry .activity-entry-footer {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid var(--shell-line);
+}
+.activity-entry .activity-entry-footer::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 1px;
+  /* In a flex row an absolutely positioned child is placed by align-self:
+     centred, it ran through the middle of the buttons. At the top, then up
+     by the footer's padding, where the footer begins. */
+  align-self: flex-start;
+  margin-top: -12px;
+  background: var(--shell-line);
 }
 
 img.twemoji {

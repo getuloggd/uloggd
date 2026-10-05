@@ -104,7 +104,11 @@ export function PlatformNavigation({
       key: "awards",
       icon: "awards",
       label: awardsLabel(lang),
-      href: `/${lang}/awards`,
+      // Like reviews, lists and screenshots: your own shelf when signed in,
+      // the public directory otherwise.
+      href: account?.username
+        ? `/${lang}/awards/${account.username}`
+        : `/${lang}/awards`,
       requiresAuth: false,
     },
     {

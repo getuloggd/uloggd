@@ -447,9 +447,11 @@
     padding-bottom: 48px;
   }
 
+  /* As tall as what it holds. A fixed 284px with 96px on top left a
+     quarter of a phone's screen empty above the title. */
   .workspace-layout-page .workspace-hero,
   .workspace-layout-page .workspace-hero-content {
-    min-height: 284px;
+    min-height: 0;
   }
 
   .workspace-layout-page .workspace-hero {
@@ -458,7 +460,7 @@
   }
 
   .workspace-layout-page .workspace-hero-content {
-    padding: 96px 16px 22px;
+    padding: 40px 16px 20px;
   }
 
   .workspace-page-body {

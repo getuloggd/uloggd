@@ -57,7 +57,9 @@ test("regression: profile background excludes content moderation and opens offsc
     await signIn(context, staff);
     await page.goto(`/pt-BR/u/${owner.username}`);
     const profile = page.locator("main.profile-page");
-    await expect(profile.locator(".profile-more-trigger")).toBeVisible();
+    await expect(
+      profile.locator(".profile-more-trigger:visible"),
+    ).toBeVisible();
     const consent = page.getByRole("button", {
       name: "Continuar com necessários",
     });
@@ -87,7 +89,7 @@ test("regression: profile background excludes content moderation and opens offsc
     await expect
       .poll(() =>
         profile
-          .locator(".profile-more-trigger")
+          .locator(".profile-more-trigger:visible")
           .evaluate((node) => node.getBoundingClientRect().bottom),
       )
       .toBeLessThan(0);
@@ -142,7 +144,8 @@ test("a person's menu heading shows the name without level and card metadata", a
       "text-decoration-line",
       "none",
     );
-    await expect(card.locator(".profile-connection-copy > small")).toHaveCSS(
+    // The handle carries the underline, not the relationship chips beside it.
+    await expect(card.locator(".profile-connection-handle")).toHaveCSS(
       "text-decoration-line",
       "underline",
     );

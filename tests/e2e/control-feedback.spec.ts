@@ -135,9 +135,9 @@ test("game cover opens the shared viewer and restores keyboard focus", async ({
   await page.goto("/pt-BR/game/e2e-game-1");
   const cover = page.getByRole("button", { name: "Ver capa do jogo" });
   await cover.hover();
-  await expect
-    .poll(() => cover.evaluate((node) => getComputedStyle(node).transform))
-    .toBe("matrix(1.025, 0, 0, 1.025, 0, 0)");
+  // The cover does not grow under the pointer; the cursor says it opens.
+  await expect(cover).toHaveCSS("transform", "none");
+  await expect(cover).toHaveCSS("cursor", "pointer");
   await cover.click();
   const viewer = page.getByRole("dialog", { name: "E2E Game 01", exact: true });
   await expect(viewer).toBeVisible();
@@ -285,9 +285,17 @@ test("a game favourite keeps its colour without a generic hover outline", async 
     await expect(favourite).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("heading", { level: 1 }).click();
     await favourite.hover();
-    expect(
-      await favourite.evaluate((node) => getComputedStyle(node).outlineStyle),
-    ).toBe("none");
+    // Liked, the button draws a 1px inner line in its own border colour,
+    // part of the state. What must not appear is a generic ring around it.
+    const ring = await favourite.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return style.outlineStyle === "none" ||
+        (style.outlineColor === style.borderTopColor &&
+          style.outlineOffset === "-1px")
+        ? "state"
+        : `${style.outlineStyle} ${style.outlineColor} ${style.outlineOffset}`;
+    });
+    expect(ring).toBe("state");
   } finally {
     await destroyAccount(account);
   }

@@ -170,9 +170,13 @@ export function AwardNomineePicker({
                 >
                   <span className="awards-nominee-cover">
                     <SafeImage src={g.coverUrl} alt="" fill sizes="120px" />
+                    {/* The action, on the cover it applies to, rather than a
+                        loose plus sign under the title. */}
+                    <span className="awards-picker-add" aria-hidden>
+                      <Plus size={15} />
+                    </span>
                   </span>
                   <strong>{g.name}</strong>
-                  <Plus size={16} />
                 </button>
               ))}
             </div>

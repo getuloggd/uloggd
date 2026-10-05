@@ -83,7 +83,12 @@ export function MobileSidebar({
       username ? `/${lang}/shots/${username}` : `/${lang}/onboarding/username`,
       true,
     ],
-    [Trophy, awardsLabel(lang), `/${lang}/awards`, false],
+    [
+      Trophy,
+      awardsLabel(lang),
+      username ? `/${lang}/awards/${username}` : `/${lang}/awards`,
+      false,
+    ],
     [
       UserRound,
       labels.profile,

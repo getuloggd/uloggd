@@ -98,6 +98,13 @@ a {
   outline: 2px solid var(--brand-blurple);
   outline-offset: 3px;
 }
+/* A ring is for finding your place by keyboard. After a click or a tap the
+   browser still draws it when a script moves focus (a menu item under the
+   mouse, a dialog returning focus to its trigger); the last input decides
+   instead. Set by components/shared/input-modality.tsx. */
+:root[data-input="pointer"] :focus-visible {
+  outline: none !important;
+}
 .sr-only {
   position: absolute;
   width: 1px;

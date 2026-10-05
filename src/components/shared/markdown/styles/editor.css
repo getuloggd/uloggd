@@ -611,17 +611,27 @@ adapted to the current uloggd surface system. */
   border-radius: 0;
   object-fit: cover;
 }
+/* A favourite: the award winner's treatment at a tile's size, a ring around
+   the cover and a band across its foot. */
+.md-gc-tile[data-favorite] .md-gc-tile-cover {
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
 .md-gc-favorite {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  display: grid;
-  place-items: center;
-  width: 19px;
-  height: 19px;
-  border-radius: 50%;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 4px;
   background: var(--brand-blurple);
   color: #fff;
+  font-size: 0.625rem;
+  font-weight: 650;
 }
 .md-gc-tile strong {
   overflow: hidden;

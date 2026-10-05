@@ -261,6 +261,13 @@
 .awards-picker-dialog {
   width: min(700px, calc(100vw - 28px));
 }
+/* The same title weight as every other dialog; it rendered in regular. */
+.awards-picker-dialog header h2,
+.awards-create-dialog header h2 {
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
 .awards-create-dialog header h2 {
   display: flex;
   align-items: center;
@@ -371,8 +378,8 @@
 }
 .awards-picker-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 12px;
   padding: 0 20px 20px;
 }
 .awards-picker-grid button,
@@ -403,12 +410,67 @@
   width: 100%;
 }
 .awards-picker-grid strong {
+  display: -webkit-box;
+  overflow: hidden;
   font-size: 0.75rem;
-  line-height: 1.4;
+  font-weight: 620;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
 }
-.awards-picker-grid button > svg {
-  color: var(--brand-blurple-bright);
+.awards-picker-grid button {
+  cursor: pointer;
+}
+.awards-picker-grid button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* "Nominate", on the cover: a round plus that comes up on hover or focus. */
+.awards-picker-grid .awards-nominee-cover {
+  position: relative;
+}
+.awards-picker-add {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--brand-blurple);
+  color: white;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
+  opacity: 0;
+  transform: scale(0.85);
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out);
+}
+.awards-picker-grid
+  button:is(:hover, :focus-visible):not(:disabled)
+  .awards-picker-add {
+  opacity: 1;
+  transform: scale(1);
+}
+@media (hover: none) {
+  .awards-picker-add {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Helper text under a field or above a list: it had no style at all and
+   rendered in the browser's default type, full width, with no inset. */
+.awards-help {
+  margin: 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+.awards-picker-dialog .awards-help {
+  padding: 0 20px 12px;
 }
 .awards-source-skeleton .skeleton-block {
   min-height: 46px;

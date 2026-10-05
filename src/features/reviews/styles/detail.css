@@ -567,6 +567,14 @@ details.review-page-content > .markdown-body {
   color: var(--screen-muted);
   font-size: 0.6875rem;
 }
+/* A dialog's description under its title. It had no rule of its own and
+   rendered at the browser's 16px, louder than the title above it. */
+.social-editor-dialog > header p {
+  margin: 4px 0 0;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
 .social-editor-dialog > header h2 {
   margin-top: 3px;
   color: var(--screen-white);

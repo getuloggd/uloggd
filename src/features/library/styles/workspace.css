@@ -589,15 +589,16 @@ focuses the
   .library-page {
     padding-bottom: 48px;
   }
+  /* As tall as what it holds, like the other workspace heroes on a phone. */
   .library-hero,
   .library-hero-content {
-    min-height: 284px;
+    min-height: 0;
   }
   .library-hero-content {
     grid-template-columns: 48px minmax(0, 1fr);
     align-content: end;
     gap: 12px;
-    padding: 28px 16px 22px;
+    padding: 40px 16px 20px;
   }
   .library-owner-avatar {
     width: 48px;
