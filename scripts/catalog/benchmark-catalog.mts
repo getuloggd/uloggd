@@ -17,6 +17,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 import { PostgresSearchProvider } from "../../src/integrations/catalog-postgres/search-provider";
 import { PostgresCatalogRepository } from "../../src/integrations/catalog-postgres/catalog-repository";
+import { SEARCH_CORPUS, type SearchFixture } from "./search-corpus";
 
 nextEnv.loadEnvConfig(process.cwd(), true);
 const pool = new Pool({
@@ -37,101 +38,13 @@ const percentile = (values: number[], percent: number) =>
 
 type Row = { id: number; name: string; type: number; tier: number };
 
-/**
- * One relevance expectation. Every check is on positions, not membership:
- * `top` lists patterns that must hold for each of the first N results, in
- * order of the array; `first` is the first result; `within` requires a
- * pattern somewhere in the first N; `canonicalTop` requires the first N to
- * be main games, remakes or remasters; `clean` forbids non-exact tier 0 and
- * tier 1 (obscure partial matches) from the first ten.
- */
-type Expectation = {
-  query: string;
-  first?: RegExp;
-  top?: { n: number; pattern: RegExp };
-  within?: { n: number; pattern: RegExp }[];
-  canonicalTop?: number;
-  clean?: boolean;
-  not?: { n: number; pattern: RegExp };
-};
-
 // Complete games: main, remake, remaster and expanded. IGDB files some
 // originals as "expanded" (Final Fantasy VII, id 427, is the 1997 game with
 // 1,634 ratings; Mario Kart 8 Deluxe is another), so they count as canonical.
 // Bundles, mods, packs, DLC, ports and updates do not.
 const CANONICAL = new Set([0, 8, 9, 10]);
-
-const corpus: Expectation[] = [
-  {
-    query: "mario",
-    top: { n: 5, pattern: /Mario/ },
-    canonicalTop: 3,
-    clean: true,
-  },
-  {
-    query: "zelda",
-    top: { n: 5, pattern: /The Legend of Zelda/ },
-    canonicalTop: 3,
-    clean: true,
-  },
-  {
-    query: "zelda breath",
-    first: /^The Legend of Zelda: Breath of the Wild$/,
-    not: { n: 5, pattern: /^Breath of the NES$/ },
-  },
-  {
-    query: "witchr",
-    first: /^The Witcher/,
-    within: [{ n: 5, pattern: /^The Witcher( 3: Wild Hunt)?$/ }],
-    not: { n: 3, pattern: /^WitchRider$/ },
-  },
-  {
-    query: "pokemon",
-    top: { n: 5, pattern: /^Pok[eé]mon/ },
-    canonicalTop: 3,
-    clean: true,
-  },
-  {
-    query: "pokémon",
-    top: { n: 5, pattern: /^Pok[eé]mon/ },
-    canonicalTop: 3,
-    clean: true,
-  },
-  {
-    query: "portal",
-    first: /^Portal$/,
-    within: [{ n: 3, pattern: /^Portal 2$/ }],
-    canonicalTop: 2,
-  },
-  {
-    query: "halo",
-    top: { n: 5, pattern: /^Halo/ },
-    canonicalTop: 3,
-    clean: true,
-  },
-  {
-    query: "minecraft",
-    first: /^Minecraft/,
-    top: { n: 3, pattern: /^Minecraft/ },
-  },
-  {
-    query: "resident",
-    top: { n: 5, pattern: /^Resident Evil/ },
-    canonicalTop: 5,
-    clean: true,
-  },
-  {
-    query: "gta san",
-    first: /^Grand Theft Auto: San Andreas$/,
-  },
-  {
-    query: "final fantasi",
-    top: { n: 5, pattern: /^Final Fantasy/ },
-    canonicalTop: 3,
-  },
-  { query: "the", canonicalTop: 3, clean: true },
-  { query: "game", canonicalTop: 3, clean: true },
-];
+const label =
+  process.argv.find((v) => v.startsWith("--label="))?.split("=")[1] ?? "run";
 
 async function describe(ids: number[]) {
   const { rows } = await pool.query<{
@@ -153,10 +66,10 @@ async function describe(ids: number[]) {
 const folded = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
-function judge(item: Expectation, rows: Row[]) {
+function judge(item: SearchFixture, rows: Row[]) {
   const problems: string[] = [];
   const names = rows.map((row) => row.name);
-  if (item.first && !item.first.test(names[0] ?? ""))
+  if (item.expectedTop && !item.expectedTop.test(names[0] ?? ""))
     problems.push(`first is "${names[0] ?? "nothing"}"`);
   if (item.top)
     rows.slice(0, item.top.n).forEach((row, index) => {
@@ -165,9 +78,18 @@ function judge(item: Expectation, rows: Row[]) {
           `#${index + 1} "${row.name}" breaks ${item.top!.pattern}`,
         );
     });
-  for (const want of item.within ?? [])
+  for (const want of item.expectedTopN ?? [])
     if (!names.slice(0, want.n).some((name) => want.pattern.test(name)))
       problems.push(`${want.pattern} not in top ${want.n}`);
+  for (const rule of item.mustNotBeat ?? []) {
+    const winner = names.findIndex((name) => rule.winner.test(name));
+    if (winner < 0) problems.push(`${rule.winner} missing`);
+    else {
+      const beaten = names.findIndex((name) => rule.loser.test(name));
+      if (beaten >= 0 && beaten < winner)
+        problems.push(`"${names[beaten]}" beats ${rule.winner}`);
+    }
+  }
   if (
     item.not &&
     names.slice(0, item.not.n).some((n) => item.not!.pattern.test(n))
@@ -202,13 +124,13 @@ try {
         [tier],
       )
     ).rows[0]?.name;
-  const cases = [...corpus];
+  const cases: SearchFixture[] = [...SEARCH_CORPUS];
   for (const tier of [1, 0]) {
     const name = await unique(tier);
     if (name)
       cases.push({
         query: name,
-        within: [
+        expectedTopN: [
           {
             n: 3,
             pattern: new RegExp(
@@ -221,6 +143,7 @@ try {
 
   const quality = [];
   const latency = [];
+  const everySample: number[] = [];
   let failures = 0;
   for (const item of cases) {
     const rows = await describe(
@@ -243,6 +166,7 @@ try {
       await search.search(item.query, 12);
       times.push(performance.now() - start);
     }
+    everySample.push(...times);
     const execution: number[] = [];
     const measured = new PostgresSearchProvider(pool, async (sql, values) => {
       const plan = (
@@ -363,6 +287,8 @@ try {
     await pool.query(
       `select pg_database_size(current_database())::bigint as database_bytes,
         pg_indexes_size('catalog.games')::bigint as games_index_bytes,
+        (select coalesce(jsonb_object_agg(indexrelid::regclass::text,pg_relation_size(indexrelid)),'{}')
+           from pg_index where indrelid='catalog.games'::regclass) as games_indexes,
         (select count(*) from catalog.games)::int as games`,
     )
   ).rows[0];
@@ -371,8 +297,28 @@ try {
     executionPlatform: process.platform,
     note: "client times include network between this machine and the database; server times are EXPLAIN ANALYZE execution",
     ...sizes,
-    quality,
+    label,
+    corpusSize: quality.length,
+    qualityPassed: quality.length - failures,
     qualityFailures: failures,
+    searchSummary: {
+      samples: everySample.length,
+      clientP50Ms: percentile(everySample, 0.5),
+      clientP95Ms: percentile(everySample, 0.95),
+      clientP99Ms: percentile(everySample, 0.99),
+      slowest: latency.toSorted((a, b) => b.clientP50Ms - a.clientP50Ms)[0],
+      fastest: latency.toSorted((a, b) => a.clientP50Ms - b.clientP50Ms)[0],
+      serverP50Ms: percentile(
+        latency.map((row) => row.serverP50Ms),
+        0.5,
+      ),
+      serverP95Ms: percentile(
+        latency.map((row) => row.serverP95Ms),
+        0.95,
+      ),
+    },
+    rssMb: Math.round(process.memoryUsage().rss / 1048576),
+    quality,
     latency,
     browse: {
       p50Ms: percentile(browseTimes, 0.5),
@@ -383,7 +329,7 @@ try {
   };
   await mkdir(".migration-artifacts/catalog", { recursive: true });
   await writeFile(
-    `.migration-artifacts/catalog/benchmark-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
+    `.migration-artifacts/catalog/benchmark-${label}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
     JSON.stringify(report, null, 2),
   );
   console.log(JSON.stringify(report, null, 2));

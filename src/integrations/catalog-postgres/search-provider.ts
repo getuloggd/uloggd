@@ -7,11 +7,42 @@ import {
   type CatalogSort,
 } from "@/features/catalog/catalog-policy";
 
+/**
+ * Why one result ranked where it did, for private diagnostics only (never
+ * part of an API response). Every component of the score, so a wrong order
+ * can be read off the table instead of guessed at.
+ */
 export type SearchDiagnostic = {
   id: number;
   finalScore: number;
   textScore: number;
   match: string;
+  /** The exact class's score (130 canonical down to 106 sequence alias). */
+  exactScore: number | null;
+  /** The best partial signal before word coverage and numbers. */
+  partialScore: number;
+  /** Name prefix coverage, when the folded name starts with the query. */
+  namePrefix: number | null;
+  /** Compact prefix coverage ("megaman" for "Mega Man X5"). */
+  compactPrefix: number | null;
+  nameWords: boolean;
+  nameSimilarity: number;
+  /** Share of the typed words in the title, a misspelt long word included. */
+  tokenCoverage: number;
+  /** Share of the typed words in the title exactly as typed, joined or not. */
+  literalCoverage: number;
+  /** Trigram match of the longest typed word, for a typo among several. */
+  leadSimilarity: number;
+  aliasPrefix: number | null;
+  aliasWords: boolean;
+  aliasSimilarity: number;
+  /** match, missing or conflict against the typed sequence numbers. */
+  sequence: "match" | "missing" | "conflict" | null;
+  sequenceScore: number;
+  closeness: number;
+  catalog: number;
+  catalogContribution: number;
+  uloggd: number;
 };
 
 export interface SearchProvider {
@@ -20,6 +51,26 @@ export interface SearchProvider {
     filters: CatalogSearchFilters,
   ): Promise<{ rows: CatalogDocument[]; total: number }>;
 }
+
+/**
+ * What separates words in a title, for the search keys: the same explicit set
+ * as catalog.compact_folded (db/catalog/0005), never [^[:alnum:]], which under
+ * the C locale treats every Chinese or Japanese letter as a separator.
+ */
+const SEPARATORS = "[[:space:][:punct:]¡-¿‐-⁞、-〿・！-／：-＠［-｀｛-･]+";
+
+/** The typed words checked one by one against each title (the first six). */
+const WORD_SLOTS = [1, 2, 3, 4, 5, 6];
+/** A typed word in the title, cheapest test first (see the scored CTE). */
+const hit = (i: number) =>
+  `(case when strpos(k.spaced,' '||q.tokens[${i}])>0 then true
+    when strpos(k.sequence_spaced,q.sequence_word[${i}])>0 then true
+    when strpos(k.compact,q.tokens[${i}])>0 and k.folded ~ q.word_spread[${i}] then true
+    when strpos(k.sequence_key,q.sequence_keys[${i}])>0 and k.sequence_text ~ q.sequence_spread[${i}] then true
+    else false end)`;
+/** A long word misspelt but close to one in the title ("witchr"). */
+const near = (i: number) =>
+  `length(q.tokens[${i}])>=4 and q.tokens[${i}] ~ '^[[:alpha:]]+$' and word_similarity(q.tokens[${i}],k.folded)>=0.6`;
 
 /** Weight of the catalogue relevance score against the text score. */
 export const CATALOG_WEIGHT = 0.9;
@@ -190,9 +241,27 @@ export class PostgresSearchProvider implements SearchProvider {
     // The words, folded, every one required, the last as a prefix so a
     // half-typed word still matches ("zelda bre").
     const head = `with q as (select catalog.fold($1::text) as term,catalog.fold($2::text) as pattern,
+      catalog.compact($1::text) as compact,catalog.sequence_key($1::text) as sequence,
+      catalog.numbers($1::text) as numbers,
+      (select coalesce(array_agg(w order by i),'{}') from regexp_split_to_table(catalog.fold($1::text),'${SEPARATORS}')
+         with ordinality as t(w,i) where w<>'') as tokens,
+      -- Each typed word's forms, built once here rather than per title: as a
+      -- whole word with numerals as digits, its compact sequence key, and the
+      -- patterns for a word spread over whole words ("megaman" over "mega
+      -- man"), on the folded and numeral-as-digits forms.
+      (select coalesce(array_agg(' '||catalog.sequence_text_folded(w)||' ' order by i),'{}')
+         from regexp_split_to_table(catalog.fold($1::text),'${SEPARATORS}') with ordinality as t(w,i) where w<>'') as sequence_word,
+      (select coalesce(array_agg(replace(catalog.sequence_text_folded(w),' ','') order by i),'{}')
+         from regexp_split_to_table(catalog.fold($1::text),'${SEPARATORS}') with ordinality as t(w,i) where w<>'') as sequence_keys,
+      (select coalesce(array_agg('(^|[^[:alnum:]])'||regexp_replace(w,'(.)','\\1[^[:alnum:]]*','g')||'(?![[:alnum:]])' order by i),'{}')
+         from regexp_split_to_table(catalog.fold($1::text),'${SEPARATORS}') with ordinality as t(w,i) where w<>'') as word_spread,
+      (select coalesce(array_agg('(^|[^[:alnum:]])'||regexp_replace(catalog.sequence_key(w),'(.)','\\1[^[:alnum:]]*','g')||'(?![[:alnum:]])' order by i),'{}')
+         from regexp_split_to_table(catalog.fold($1::text),'${SEPARATORS}') with ordinality as t(w,i) where w<>'') as sequence_spread,
+      (select w from regexp_split_to_table(catalog.fold($1::text),'${SEPARATORS}') as t(w)
+         where w ~ '^[[:alpha:]]{4,}$' order by length(w) desc,w limit 1) as lead,
       (select to_tsquery('simple',string_agg(quote_literal(w)||case when i=n then ':*' else '' end,' & ' order by i))
          from (select w,i,count(*) over () as n
-           from regexp_split_to_table(catalog.fold($1::text),'[^[:alnum:]]+') with ordinality as t(w,i)
+           from regexp_split_to_table(catalog.fold($1::text),'${SEPARATORS}') with ordinality as t(w,i)
            where w<>'') split) as words)`;
     let sql: string;
     if (!hasQuery) {
@@ -218,6 +287,23 @@ export class PostgresSearchProvider implements SearchProvider {
         (select g.id ${base} and catalog.fold(g.name)=q.term limit ${bound})
         union
         (select g.id ${base} and g.aliases_folded @> array[q.term] limit ${bound})
+      ),
+      -- The same title typed joined, hyphenated or with arabic for roman
+      -- numerals ("megamanx5", "darksouls3"), on the name or an alias.
+      keyed as (
+        (select g.id ${base} and q.compact<>'' and catalog.compact(g.name)=q.compact limit ${bound})
+        union
+        (select g.id ${base} and q.sequence<>'' and catalog.sequence_key(g.name)=q.sequence limit ${bound})
+        union
+        (select g.id ${base} and catalog.alias_keys(g.aliases_folded) && array[q.compact,q.sequence] limit ${bound})
+      ),
+      -- A prefix of the compact name: "megaman" reaches the Mega Man games.
+      compact_prefix as (
+        select g.id ${base} and ${surface} and length(q.compact)>=4
+          and catalog.compact(g.name) ~>=~ (select compact from q)
+          and catalog.compact(g.name) ~<~ ((select compact from q)||chr(1114111))
+          and catalog.compact(g.name) like q.compact||'%'
+        order by g.catalog_relevance_score desc limit ${bound}
       ),
       prefix as (
         select g.id ${base} and ${surface}
@@ -254,50 +340,146 @@ export class PostgresSearchProvider implements SearchProvider {
           and q.term <% g.search_text
         order by g.catalog_relevance_score desc limit ${bound}
       ),
+      -- A typo in one word of several ("witchr 3"): the whole phrase is too
+      -- far from any title for a trigram match, its longest word is not.
+      lead as (
+        select g.id ${base} and ${surface} and cardinality(q.tokens)>=2 and q.lead is not null
+          and (select count(*) from words) < ${need}
+          and q.lead <% g.search_text
+        order by g.catalog_relevance_score desc limit ${bound}
+      ),
       scored as materialized (
         select g.id,g.catalog_relevance_tier as tier,g.cover_image_id is not null as cover,
-          catalog.fold(g.name)=q.term as exact_name,
+          k.folded=q.term as exact_name,
           g.aliases_folded @> array[q.term] as exact_alias,
-          catalog.fold(g.name) like q.pattern||'%' as name_prefix,
+          k.compact=q.compact as exact_compact,
+          q.compact=any(k.alias_compacts) as exact_compact_alias,
+          k.sequence_key=q.sequence as exact_sequence,
+          -- An alias's numeral-as-digits form costs a split per alias, so it
+          -- is only checked on what the alias key index already matched.
+          case when g.id in (select id from keyed)
+            then catalog.alias_keys(g.aliases_folded) && array[q.sequence] else false end as exact_sequence_alias,
+          -- Only when the typed text covers the title's first two whole words
+          -- ("megaman" for Mega Man X5), not when it ends inside a word
+          -- ("witchr" is not a way of typing Witch Rise).
+          case when length(q.compact)>=3 and k.compact like q.compact||'%'
+              and q.compact like regexp_replace(k.folded,
+                '^[^[:alnum:]]*([[:alnum:]]+)[^[:alnum:]]+([[:alnum:]]+).*$','\\1\\2')||'%'
+            then length(q.compact)::real/greatest(length(k.compact),1) end as compact_prefix,
+          w.literal::real/greatest(least(cardinality(q.tokens),${WORD_SLOTS.length}),1) as literal_coverage,
+          w.covered::real/greatest(least(cardinality(q.tokens),${WORD_SLOTS.length}),1) as token_coverage,
+          -- The sequel asked for against the title's own: the numbers must be
+          -- the title's, and a typed identifier (x5, ff7, re4) must be in the
+          -- title or an alias as typed. Mega Man 5 has the 5 but is not X5.
+          case when cardinality(q.numbers)=0 then null
+            when q.numbers <@ k.numbers
+              and not exists(select 1 from unnest(q.tokens) t
+                where t ~ '[0-9]' and t ~ '[[:alpha:]]'
+                  and strpos(k.sequence_key,catalog.sequence_key(t))=0
+                  and not exists(select 1 from unnest(k.alias_compacts) a
+                    where strpos(a,catalog.sequence_key(t))>0)) then 'match'
+            when cardinality(k.numbers)=0 then 'missing'
+            else 'conflict' end as sequence,
+          similarity(q.term,k.folded) as closeness,
+          case when q.lead is null then 0 else word_similarity(q.lead,k.folded) end as lead_similarity,
+          k.folded like q.pattern||'%' as name_prefix,
           (select max(length(q.term)::real/greatest(length(a),1)) from unnest(g.aliases_folded) a
             where a like q.pattern||'%') as alias_prefix,
-          to_tsvector('simple',catalog.fold(g.name)) @@ q.words as name_words,
+          to_tsvector('simple',k.folded) @@ q.words as name_words,
           g.search_vector @@ q.words as alias_words,
-          word_similarity(q.term,catalog.fold(g.name)) as name_similarity,
+          word_similarity(q.term,k.folded) as name_similarity,
           word_similarity(q.term,g.search_text) as alias_similarity,
-          length(q.term)::real/greatest(length(catalog.fold(g.name)),1) as coverage,
+          length(q.term)::real/greatest(length(k.folded),1) as coverage,
           g.catalog_relevance_score as catalog,
           10*coalesce(s.popularity_score,0)::real/(coalesce(s.popularity_score,0)+1500) as uloggd
-        from (select id from exact union select id from prefix union select id from words
-          union select id from obscure union select id from played union select id from fuzzy) c
+        from (select id from exact union select id from keyed union select id from prefix
+          union select id from compact_prefix union select id from words union select id from obscure
+          union select id from played union select id from fuzzy union select id from lead) c
         join catalog.games g on g.id=c.id cross join q
         left join catalog.community_signals s on s.game_id=g.id
+        -- Every form of the title from one fold of its name, once per
+        -- candidate. OFFSET 0 keeps the planner from pasting these
+        -- expressions back into each use (and unaccenting again).
+        cross join lateral (
+          select f.folded,catalog.compact_folded(f.folded) as compact,st.sequence_text,
+            ' '||regexp_replace(f.folded,'${SEPARATORS}',' ','g')||' ' as spaced,
+            ' '||st.sequence_text||' ' as sequence_spaced,
+            replace(st.sequence_text,' ','') as sequence_key,
+            catalog.sequence_numbers(st.sequence_text) as numbers,
+            array(select catalog.compact_folded(a) from unnest(g.aliases_folded) a) as alias_compacts
+          from (select catalog.fold(g.name) as folded offset 0) f
+          cross join lateral (select catalog.sequence_text_folded(f.folded) as sequence_text offset 0) st
+          offset 0
+        ) k
+        -- The typed words found in the title: from the start of one of its
+        -- words ("x5", "witch"), or spread over whole words ("megaman" over
+        -- "mega man") ending where a word ends, so a word cut short never
+        -- borrows the next ("witchr" is not "white witch r(emastered)").
+        -- covered also counts a long word misspelt ("witchr" in Witcher).
+        -- Cheapest test first: a substring check rules most titles out
+        -- before any regex or trigram runs. Written out per word (up to six)
+        -- rather than as a subquery over the words, which cost an executor
+        -- start per candidate.
+        cross join lateral (
+          select ${WORD_SLOTS.map((i) => `case when q.tokens[${i}] is null then 0 when ${hit(i)} then 1 else 0 end`).join("+")} as literal,
+            ${WORD_SLOTS.map((i) => `case when q.tokens[${i}] is null then 0 when ${hit(i)} then 1 when ${near(i)} then 1 else 0 end`).join("+")} as covered
+          offset 0
+        ) w
+      ),
+      -- Exact forms first, in a fixed order, each above anything partial.
+      -- Partial matches are scaled by how many typed words the title holds
+      -- and moved by the sequence numbers: the right number lifts, a title
+      -- with none drops, and a different number (X4 for X5) drops hard,
+      -- more than catalogue relevance can make up.
+      partial as (
+        select *,
+          case when exact_name then 130 when exact_compact then 124
+            when exact_alias then 118 when exact_compact_alias then 114
+            when exact_sequence then 110 when exact_sequence_alias then 106 end as exact_score,
+          greatest(
+            case when name_prefix then 62+30*coverage else 0 end,
+            case when compact_prefix is not null then 60+30*compact_prefix else 0 end,
+            case when name_words then 50+30*name_similarity else 0 end,
+            -- Every typed word in the title, in any spelling ("megaman x"
+            -- in Mega Man X5), or some of them.
+            case when literal_coverage>=1 then 55+25*closeness
+              when literal_coverage>0 then 35*literal_coverage else 0 end,
+            case when alias_prefix is not null then 45+20*alias_prefix else 0 end,
+            case when alias_words then 40*alias_similarity else 0 end,
+            case when name_similarity>=0.6 then 120*(name_similarity-0.5) else 0 end,
+            case when lead_similarity>=0.6 then 110*(lead_similarity-0.5) else 0 end,
+            case when alias_similarity>=0.6 then 100*(alias_similarity-0.5) else 0 end
+          ) as partial_score,
+          case sequence when 'missing' then -30 when 'conflict' then -45 else 0 end as sequence_score
+        from scored
       ),
       texted as (
-        select *,least(100,greatest(
-            case when exact_name then 100 else 0 end,
-            case when exact_alias then 85 else 0 end,
-            case when name_prefix then 55+30*coverage else 0 end,
-            case when name_words then 70*name_similarity else 0 end,
-            case when name_similarity>=0.6 then 120*(name_similarity-0.5) else 0 end,
-            case when alias_prefix is not null then 45+20*alias_prefix else 0 end,
-            case when alias_words then 45*alias_similarity else 0 end,
-            case when alias_similarity>=0.6 then 100*(alias_similarity-0.5) else 0 end
-          )) as text,
-          case when exact_name then 'exact canonical' when exact_alias then 'exact alias'
-            when name_prefix then 'canonical prefix' when alias_prefix is not null then 'alias prefix'
-            when name_words then 'canonical words' when alias_words then 'alias words'
-            else 'fuzzy' end as match
-        from scored
+        select *,
+          -- No textual match at all is no result: a number in common, or the
+          -- catalogue's opinion of a game, is not a reason to show it. The
+          -- number's bonus needs some text to stand on. A real but outranked
+          -- match keeps a floor, so the wrong sequel sinks without vanishing.
+          coalesce(exact_score,case when partial_score<=0 then 0 else greatest(2,least(100,
+            partial_score*(0.6+0.4*token_coverage)+12*closeness+sequence_score
+            +case when sequence='match' then 15 else 0 end)) end) as text,
+          case when exact_name then 'exact canonical' when exact_compact then 'exact compact'
+            when exact_alias then 'exact alias' when exact_compact_alias then 'exact compact alias'
+            when exact_sequence then 'exact sequence' when exact_sequence_alias then 'exact sequence alias'
+            when name_prefix then 'canonical prefix' when compact_prefix is not null then 'compact prefix'
+            when name_words then 'canonical words' when alias_prefix is not null then 'alias prefix'
+            when alias_words then 'alias words' else 'fuzzy' end as match
+        from partial
       ),
       visible as (
         select t.*,t.text+${CATALOG_WEIGHT}*t.catalog+t.uloggd as final from texted t
-        where t.exact_name or t.exact_alias or (t.tier>=2 and t.cover)
+        where (t.exact_score is not null or t.text>0) and (t.exact_name or t.exact_alias
+          or t.exact_compact or t.exact_compact_alias or (t.tier>=2 and t.cover)
           or (t.tier=1 and t.cover and (select count(*) from texted v
-            where v.tier>=2 and v.cover and not v.exact_name and not v.exact_alias) < ${need})
+            where v.tier>=2 and v.cover and not v.exact_name and not v.exact_alias
+              and not v.exact_compact and not v.exact_compact_alias) < ${need}))
       ),
       ranked as (
-        select r.id,r.final,r.text,r.match,row_number() over(order by ${order},r.id) as position
+        select r.*,row_number() over(order by ${order},r.id) as position
         from visible r join catalog.games g on g.id=r.id
         left join catalog.community_signals s on s.game_id=r.id
       )
@@ -308,14 +490,22 @@ export class PostgresSearchProvider implements SearchProvider {
           options.count
             ? `greatest((select count(*) from ranked),(select count(*) from (select 1 ${base}
                 and (catalog.fold(g.name) like q.pattern||'%' or g.search_vector @@ q.words
-                  or g.aliases_folded @> array[q.term])
-                and (${surface} or catalog.fold(g.name)=q.term or g.aliases_folded @> array[q.term])
+                  or g.aliases_folded @> array[q.term] or catalog.compact(g.name)=q.compact)
+                and (${surface} or catalog.fold(g.name)=q.term or g.aliases_folded @> array[q.term]
+                  or catalog.compact(g.name)=q.compact)
                 limit ${countCap}) c))`
             : "0"
         } as total,
         ${
           options.diagnose
-            ? `(select jsonb_agg(jsonb_build_object('id',r.id,'finalScore',r.final,'textScore',r.text,'match',r.match)
+            ? `(select jsonb_agg(jsonb_build_object('id',r.id,'finalScore',r.final,'textScore',r.text,'match',r.match,
+                  'exactScore',r.exact_score,'partialScore',r.partial_score,
+                  'namePrefix',case when r.name_prefix then r.coverage end,'compactPrefix',r.compact_prefix,
+                  'nameWords',r.name_words,'nameSimilarity',r.name_similarity,
+                  'tokenCoverage',r.token_coverage,'literalCoverage',r.literal_coverage,'leadSimilarity',r.lead_similarity,
+                  'aliasPrefix',r.alias_prefix,'aliasWords',r.alias_words,'aliasSimilarity',r.alias_similarity,
+                  'sequence',r.sequence,'sequenceScore',r.sequence_score,'closeness',r.closeness,
+                  'catalog',r.catalog,'catalogContribution',${CATALOG_WEIGHT}*r.catalog,'uloggd',r.uloggd)
                 order by r.position) from (select * from ranked order by position limit ${limit} offset ${offset}) r)`
             : "null"
         } as diagnostics`;

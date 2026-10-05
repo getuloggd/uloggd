@@ -2,9 +2,13 @@
  * npm run catalog:search:diagnose -- [--label=after] [queries...]
  *
  * Private diagnostics for search relevance, never a public surface: for each
- * query, the top ten exactly as the site ranks them, with the game type, the
- * relevance tier and score, uloggd popularity, how the text matched and the
- * final score when the provider exposes one. Written to
+ * query, the top ten exactly as the site ranks them and every part of each
+ * score: the match class, the exact and partial text scores, prefix and
+ * compact prefix coverage, word and typo similarity, how many typed words
+ * the title holds, the alias signals, the sequence numbers (match, missing,
+ * conflict), catalogue relevance and its contribution, uloggd popularity and
+ * the final score. If a result is in the wrong place the columns say why.
+ * Written to
  * .migration-artifacts/catalog/search-diagnostics-<label>.{json,md}.
  */
 import nextEnv from "@next/env";
@@ -61,73 +65,70 @@ const TYPES: Record<number, string> = {
 };
 
 try {
-  const hasScore = (
-    await pool.query(
-      "select count(*)::int as n from information_schema.columns where table_schema='catalog' and table_name='games' and column_name='catalog_relevance_score'",
-    )
-  ).rows[0].n;
   const search = new PostgresSearchProvider(pool);
   const report: Record<string, unknown[]> = {};
   let markdown = `# Search diagnostics: ${label}\n\n${new Date().toISOString()}\n`;
   for (const query of corpus) {
-    const explained =
-      "explain" in search && typeof search.explain === "function"
-        ? await (
-            search.explain as (
-              q: string,
-              n: number,
-            ) => Promise<
-              {
-                id: number;
-                finalScore: number;
-                textScore: number;
-                match: string;
-              }[]
-            >
-          )(query, 10)
-        : null;
-    const ids = explained
-      ? explained.map((row) => row.id)
-      : (await search.search(query, 10)).map((row) => row.id);
+    const explained = await search.explain(query, 10);
+    const ids = explained.map((row) => row.id);
     const { rows } = await pool.query(
-      `with q as (select catalog.fold($2::text) as term)
-       select g.id, g.name, coalesce(g.category,0) as type, g.catalog_relevance_tier as tier,
-         ${hasScore ? "round(g.catalog_relevance_score::numeric,1)" : "null"} as catalog_score,
+      `select g.id, g.name, coalesce(g.category,0) as type, g.catalog_relevance_tier as tier,
          coalesce(s.popularity_score,0) as uloggd_popularity,
-         g.cover_image_id is not null as cover,
-         case when catalog.fold(g.name)=q.term then 'exact canonical'
-              when g.aliases_folded @> array[q.term] then 'exact alias'
-              when catalog.fold(g.name) like q.term||'%' then 'canonical prefix'
-              when exists(select 1 from unnest(g.aliases_folded) a where a like q.term||'%') then 'alias prefix'
-              when to_tsvector('simple',catalog.fold(g.name)) @@ websearch_to_tsquery('simple',q.term) then 'canonical words'
-              when g.search_vector @@ websearch_to_tsquery('simple',q.term) then 'alias words'
-              else 'fuzzy' end as match
-       from catalog.games g cross join q
+         g.cover_image_id is not null as cover
+       from catalog.games g
        left join catalog.community_signals s on s.game_id=g.id
        where g.id = any($1::bigint[])`,
-      [ids, query],
+      [ids],
     );
     const byId = new Map(rows.map((row) => [Number(row.id), row]));
+    const round = (value: number | null | undefined, places = 1) =>
+      value === null || value === undefined
+        ? null
+        : Math.round(value * 10 ** places) / 10 ** places;
     const top = ids.map((id, index) => {
       const row = byId.get(id)!;
-      const extra = explained?.[index];
+      const why = explained[index];
       return {
         position: index + 1,
         name: row.name,
         type: TYPES[row.type] ?? String(row.type),
         tier: row.tier,
-        catalogScore:
-          row.catalog_score === null ? null : Number(row.catalog_score),
-        uloggdPopularity: Number(row.uloggd_popularity),
         cover: row.cover,
-        match: extra?.match ?? row.match,
-        finalScore: extra ? Math.round(extra.finalScore * 10) / 10 : null,
+        match: why.match,
+        text: round(why.textScore),
+        exact: round(why.exactScore),
+        partial: round(why.partialScore),
+        prefix: round(why.namePrefix, 2),
+        compactPrefix: round(why.compactPrefix, 2),
+        words: why.nameWords,
+        nameSimilarity: round(why.nameSimilarity, 2),
+        tokenCoverage: round(why.tokenCoverage, 2),
+        leadSimilarity: round(why.leadSimilarity, 2),
+        alias: {
+          prefix: round(why.aliasPrefix, 2),
+          words: why.aliasWords,
+          similarity: round(why.aliasSimilarity, 2),
+        },
+        sequence: why.sequence,
+        sequenceScore: why.sequenceScore,
+        closeness: round(why.closeness, 2),
+        catalogScore: round(why.catalog),
+        catalogContribution: round(why.catalogContribution),
+        uloggdPopularity: Number(row.uloggd_popularity),
+        uloggdContribution: round(why.uloggd),
+        finalScore: round(why.finalScore),
       };
     });
     report[query] = top;
-    markdown += `\n## ${query}\n\n| # | name | type | tier | catalog score | uloggd pop | match | final |\n|---|---|---|---|---|---|---|---|\n`;
+    markdown += `\n## ${query}\n\n| # | name | type | tier | match | text | exact | partial | prefix | compact | words | name sim | tokens | lead sim | alias p/w/sim | sequence | close | catalog | +catalog | uloggd | final |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
+    const cell = (value: unknown) =>
+      value === null || value === undefined || value === false
+        ? "-"
+        : value === true
+          ? "yes"
+          : String(value);
     for (const row of top)
-      markdown += `| ${row.position} | ${row.name.replace(/\|/g, "/")} | ${row.type} | ${row.tier} | ${row.catalogScore ?? "-"} | ${row.uloggdPopularity} | ${row.match} | ${row.finalScore ?? "-"} |\n`;
+      markdown += `| ${row.position} | ${row.name.replace(/\|/g, "/")} | ${row.type} | ${row.tier} | ${row.match} | ${cell(row.text)} | ${cell(row.exact)} | ${cell(row.partial)} | ${cell(row.prefix)} | ${cell(row.compactPrefix)} | ${cell(row.words)} | ${cell(row.nameSimilarity)} | ${cell(row.tokenCoverage)} | ${cell(row.leadSimilarity)} | ${cell(row.alias.prefix)}/${cell(row.alias.words)}/${cell(row.alias.similarity)} | ${row.sequence ? `${row.sequence} ${row.sequenceScore > 0 ? "+" : ""}${row.sequenceScore}` : "-"} | ${cell(row.closeness)} | ${cell(row.catalogScore)} | ${cell(row.catalogContribution)} | ${cell(row.uloggdContribution)} | ${cell(row.finalScore)} |\n`;
   }
   await mkdir(".migration-artifacts/catalog", { recursive: true });
   await writeFile(

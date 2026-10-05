@@ -124,29 +124,96 @@ continuous score:
 final = text + 0.9 x catalog_relevance_score + uloggd boost (0..10)
 ```
 
-- text: exact canonical 100, exact alias 85, canonical prefix
-  `55 + 30 x coverage`, words of the canonical name `70 x word similarity`,
-  alias prefix `45 + 20 x coverage`, alias words `45 x word similarity`, a
-  typo `120 x (similarity - 0.5)` on the name (`100 x` on an alias). An exact
-  name keeps the largest bonus but is not absolute: a well-known game passes
-  a weak exact match when the gap is large, and a close misspelling of a
-  known game passes an obscure prefix.
-- uloggd boost: `10 x popularity / (popularity + 1500)`. It helps; most games
-  have none yet, so nothing depends on it.
-- visibility widens progressively: normal and established games with a
-  cover; obscure ones only when those do not fill the page; noise only on an
-  exact name or alias. A game without a cover appears only by its exact name.
-- candidates come from indexes, each bounded by the relevance score: exact
-  name and alias, name prefix (as an index range), words (the last one as a
-  prefix), games uloggd people played, and typos only while whole words have
-  not filled the page. `games_search_surface` serves the default surface in
-  score order. Accents and case are folded.
+### Search keys
+
+Besides the folded name (lower case, no accents), migration `0005` adds keys
+for the other ways a title gets typed, as expression indexes (no stored
+columns, so no table rewrite):
+
+| key                                  | "Mega Man X5"                            | "Dark Souls III" | index                     |
+| ------------------------------------ | ---------------------------------------- | ---------------- | ------------------------- |
+| `catalog.compact(name)`              | `megamanx5`                              | `darksoulsiii`   | btree, `text_pattern_ops` |
+| `catalog.sequence_key(name)`         | `megamanx5`                              | `darksouls3`     | btree                     |
+| `catalog.numbers(name)`              | `{5}`                                    | `{3}`            | (scoring only)            |
+| `catalog.alias_keys(aliases_folded)` | compact and sequence form of every alias |                  | GIN                       |
+
+Separators are an explicit set of spaces and punctuation (ASCII, Latin-1,
+Unicode, CJK, full width), never `[^[:alnum:]]`: under the C locale that
+class is ASCII only and turned "Zelda无双" into "zelda". Roman numerals count
+as whole words II to XX plus a lone V or X; a lone I does not.
+
+### Text score
+
+Exact forms come first, each above anything partial, in this order:
+
+| class                | text |
+| -------------------- | ---- |
+| exact canonical      | 130  |
+| exact compact        | 124  |
+| exact alias          | 118  |
+| exact compact alias  | 114  |
+| exact sequence       | 110  |
+| exact sequence alias | 106  |
+
+A partial match takes the best of: name prefix `62 + 30 x coverage`, compact
+prefix `60 + 30 x coverage` (only when the typed text covers the title's
+first two whole words, so "megaman" reaches Mega Man X5 but "witchr" is not
+Witch Rise), all name words `50 + 30 x word similarity`, every typed word in
+the title `55 + 25 x closeness` (some of them `35 x share`), alias prefix and
+words, and a typo `120 x (similarity - 0.5)` on the name, `110 x` on the
+longest typed word ("witchr" in "witchr 3"), `100 x` on an alias.
+
+It is then scaled by how many typed words the title holds
+(`0.6 + 0.4 x share`; a typed word counts when it starts a title word, or
+spans whole words and ends at a word end, or is a long word misspelt), gets
+`12 x closeness` (shorter titles closer to the query), and is moved by the
+sequence numbers the query names:
+
+- the title has them, and a typed identifier (`x5`, `ff7`, `re4`) is in its
+  title or an alias: `+15`;
+- the title has no number: `-30`;
+- the title has another number (X4 for X5, Mega Man 5 for X5): `-45`.
+
+A candidate with no text match at all is not a result, whatever its
+catalogue score; a real but outranked match keeps a floor of 2, so the wrong
+sequel sinks below the right one without disappearing.
+
+### Candidates and visibility
+
+- every candidate comes from an index, bounded by the relevance score: exact
+  name and alias, the keys above, name prefix (an index range), compact
+  prefix, words (the last one as a prefix), games uloggd people played, typos
+  on the whole query and on its longest word, only while whole words have not
+  filled the page. `games_search_surface` serves the default surface in score
+  order.
+- visibility widens progressively: normal and established games with a cover
+  first; obscure ones only when those do not fill the page; noise only on an
+  exact name, alias or compact form. A game without a cover appears only by
+  its exact name.
 - an explicit sort (rating, newest, name) orders first and the score breaks
   its ties. Browsing without a query shows tier 2 and up.
 
+Each candidate's forms come from one fold of its name; the expensive alias
+sequence form is computed only for what its index already matched.
+
+### Tools and budgets
+
 `npm run catalog:search:diagnose -- [queries]` prints the private ranking
-table (type, tier, catalogue score, uloggd popularity, match, final score);
-`npm run catalog:benchmark` runs the relevance corpus and fails on a miss.
+table: match class, exact and partial scores, prefix and compact prefix,
+word, typo and alias signals, word coverage, the sequence verdict, catalogue
+relevance and its contribution, uloggd popularity and the final score.
+
+`npm run catalog:benchmark -- --label=x` runs the corpus in
+`scripts/catalog/search-corpus.ts` (expectedTop, expectedTopN, mustNotBeat
+and the older position checks) and fails on a miss, then times every query.
+Point it at a local copy (`CATALOG_DATABASE_URL`), never production.
+
+Measured on the 377,415-game rehearsal copy, same machine, 20 runs per query
+(840 searches): before this pass 35/42, client p50 36.8 ms, p95 106.5 ms,
+p99 680.7 ms; after 42/42, p50 54.3 ms, p95 140.5 ms, p99 539 ms. The three
+indexes add 43.7 MB (265 MB to 308 MB) and build in about 42 s. Budget on that
+machine: p50 at most 60 ms, p95 at most 160 ms; past that, profile the scored
+CTE before adding signals.
 
 ## Community signals
 
