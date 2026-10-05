@@ -152,9 +152,8 @@ export function DraftsWorkspace({
           aria-current={kind === null ? "page" : undefined}
           onClick={() => void load(null)}
         >
-          <FilePen size={15} />
-          {t.all}
-          <small>{total}</small>
+          <FilePen size={14} />
+          {t.all} <span className="app-tab-count">{total}</span>
         </button>
         {DRAFT_KINDS.map((one) => {
           const Icon = ICONS[one];
@@ -165,9 +164,9 @@ export function DraftsWorkspace({
               aria-current={kind === one ? "page" : undefined}
               onClick={() => void load(one)}
             >
-              <Icon size={15} />
-              {draftKindLabel(one, lang, true)}
-              <small>{page.counts[one] ?? 0}</small>
+              <Icon size={14} />
+              {draftKindLabel(one, lang, true)}{" "}
+              <span className="app-tab-count">{page.counts[one] ?? 0}</span>
             </button>
           );
         })}

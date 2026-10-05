@@ -1216,7 +1216,7 @@ a.year-genre-name:focus-visible {
   width: 100%;
   padding: 0;
   border: 0;
-  cursor: zoom-in;
+  cursor: pointer;
   overflow: hidden;
   aspect-ratio: 3 / 4;
   border-radius: 10px;
@@ -1224,16 +1224,10 @@ a.year-genre-name:focus-visible {
   outline: 1px solid rgb(255 255 255 / 10%);
   outline-offset: -1px;
 }
-.game-cover-primary:is(:hover, :focus-visible) {
-  transform: scale(1.025);
-}
-.game-cover-primary {
-  transition: transform var(--motion-quick) var(--ease-out);
-}
-@media (prefers-reduced-motion: reduce) {
-  .game-cover-primary {
-    transition: none;
-  }
+/* Opens on click; hover changes only the cursor. Keyboard focus keeps a ring. */
+.game-cover-primary:focus-visible {
+  outline: 2px solid var(--brand-blurple-bright);
+  outline-offset: 2px;
 }
 .game-cover-primary img {
   display: block;

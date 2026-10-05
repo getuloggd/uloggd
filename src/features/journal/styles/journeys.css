@@ -307,6 +307,18 @@
 .studio-choose-actions {
   flex: none;
 }
+/* The step zeroes the bleed padding for its own children, which left the
+   footer's buttons against the dialog's edge. The footer keeps the body's
+   inset instead. */
+.social-editor-dialog .social-editor-form.studio-choose-step > footer {
+  padding: 14px 24px max(14px, env(safe-area-inset-bottom));
+}
+/* The year in the line above the game's name, not against the close button. */
+.social-editor-dialog > header .social-editor-year {
+  margin-left: 0;
+  color: inherit;
+  font: inherit;
+}
 .studio-choose-actions [data-primary] {
   background: var(--brand-blurple);
   color: white;
@@ -345,13 +357,14 @@
   justify-content: flex-start;
   gap: 10px;
 }
-.review-history-strip[data-standalone] > header > span {
-  margin-top: 1px;
-}
 .review-history-strip[data-standalone] > header > div {
   flex: 0 1 auto;
 }
 .review-history-strip[data-standalone] > header strong {
+  /* The count reads with its heading, on the same line. */
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 0.8125rem;
 }
 .review-history-strip[data-standalone] > header small {

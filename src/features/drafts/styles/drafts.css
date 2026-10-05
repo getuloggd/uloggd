@@ -104,10 +104,6 @@
   margin-bottom: 20px;
   overflow-x: auto;
 }
-.drafts-tabs small {
-  margin-left: 4px;
-  color: var(--screen-muted);
-}
 .drafts-list {
   display: grid;
   gap: 10px;

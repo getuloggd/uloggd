@@ -144,9 +144,20 @@ catalog modules second. */
   cursor: pointer;
   backdrop-filter: blur(10px);
 }
+/* The hover tints the dark pill instead of replacing it. A translucent
+   orange on its own let the page show through: behind white text that was
+   unreadable on the light theme and muddy over the hero art on the dark one. */
 .game-spawnd-cta:hover {
-  border-color: rgb(244 128 44 / 52%);
-  background: rgb(244 128 44 / 12%);
+  border-color: rgb(244 128 44 / 62%);
+  background:
+    linear-gradient(rgb(244 128 44 / 16%), rgb(244 128 44 / 16%)),
+    rgb(16 14 16 / 90%);
+  color: #fff;
+}
+.game-spawnd-cta:focus-visible {
+  outline: 2px solid rgb(244 128 44 / 75%);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 .game-spawnd-cta:active {
   transform: scale(0.98);

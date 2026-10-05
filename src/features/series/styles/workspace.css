@@ -95,10 +95,7 @@
   border: 0;
   border-radius: inherit;
   background: transparent;
-  cursor: zoom-in;
-}
-.profile-banner-trigger:is(:hover, :focus-visible) {
-  background: rgb(255 255 255 / 5%);
+  cursor: pointer;
 }
 .profile-banner-trigger:focus-visible {
   outline: 2px solid var(--brand-blurple-bright);

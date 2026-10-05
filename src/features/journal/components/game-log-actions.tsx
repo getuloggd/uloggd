@@ -668,10 +668,21 @@ export function GameLogActions({
           >
             <header>
               <div>
-                <span>{mode ? labels[mode] : ""}</span>
+                {/* The year belongs to the game, so it sits in the line above
+                    its name rather than floating against the close button. */}
+                <span>
+                  {mode ? labels[mode] : ""}
+                  {game.releaseYear ? (
+                    <>
+                      {" · "}
+                      <time className="social-editor-year">
+                        {game.releaseYear}
+                      </time>
+                    </>
+                  ) : null}
+                </span>
                 <Dialog.Title>{game.name}</Dialog.Title>
               </div>
-              {game.releaseYear && <time>{game.releaseYear}</time>}
               <Dialog.Close aria-label={t.close} disabled={pending}>
                 <X size={19} />
               </Dialog.Close>
@@ -688,6 +699,7 @@ export function GameLogActions({
                           "Your reviews",
                           "Tus reseñas",
                         )}
+                        <span className="app-tab-count">{reviews.length}</span>
                       </strong>
                       <small>
                         {tri(
@@ -698,7 +710,6 @@ export function GameLogActions({
                         )}
                       </small>
                     </div>
-                    <span>{reviews.length}</span>
                   </header>
                   {/* No "new" chip: the footer's primary button is that
                       action, and two of it in one dialog reads as two
