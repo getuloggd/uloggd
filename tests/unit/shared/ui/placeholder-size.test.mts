@@ -27,9 +27,18 @@ test("a collection's placeholder has one cell per game in the list", async () =>
   // The route cannot tell a list from a tier list, so it draws no body: the
   // page's own skeleton is the only one, instead of a grid that a tier list
   // then swapped for tiers.
-  const loading = await read("src/app/[lang]/lists/[id]/loading.tsx");
-  assert.doesNotMatch(loading, /CollectionGridSkeleton|TierlistSkeleton/);
-  assert.match(loading, /list-detail-loading-body/);
+  const detail = await read(
+    "src/features/lists/components/list-detail-skeleton.tsx",
+  );
+  assert.doesNotMatch(detail, /CollectionGridSkeleton|TierlistSkeleton/);
+  assert.match(detail, /list-detail-loading-body/);
+  // Both boundaries a visit to a list passes through draw that same skeleton,
+  // so the hand-over from /lists to /lists/[id] cannot be seen.
+  for (const route of [
+    "src/app/[lang]/lists/[id]/loading.tsx",
+    "src/app/[lang]/lists/loading.tsx",
+  ])
+    assert.match(await read(route), /<ListDetailSkeleton \/>/, route);
 });
 
 test("the search placeholder holds a page of results", async () => {

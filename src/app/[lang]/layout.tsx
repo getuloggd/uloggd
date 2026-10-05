@@ -20,6 +20,7 @@ import { ServiceWorkerManager } from "@/features/install/components/service-work
 import { InstallPrompt } from "@/features/install/components/install-prompt";
 import { InterfacePreferencesManager } from "@/features/settings/components/interface-preferences-manager";
 import { TwemojiManager } from "@/components/shared/twemoji-manager";
+import { SkeletonPulseSync } from "@/components/shared/skeleton-pulse-sync";
 import { TextareaAutosizeManager } from "@/components/shared/textarea-autosize-manager";
 import { NotificationCenter } from "@/features/notifications/components/notification-center";
 import { PlaySessionBar } from "@/features/play/components/play-session-bar";
@@ -289,6 +290,7 @@ export default async function LocaleLayout({
         <ServiceWorkerManager />
         <InstallPrompt lang={lang} />
         <TextareaAutosizeManager />
+        <SkeletonPulseSync />
         <TooltipProvider>
           <StaffProvider
             signedIn={Boolean(viewer)}

@@ -1,7 +1,12 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { contentKey } from "@/shared/utils/public-id";
+import { ListDetailSkeleton } from "@/features/lists/components/list-detail-skeleton";
 import { WorkspaceHeroSkeleton } from "@/components/shared/workspace-hero-skeleton";
 import { ListCardsSkeleton } from "@/features/lists/components/list-cards-skeleton";
 
-export default function Loading() {
+export function ListsIndexSkeleton() {
   return (
     <main
       className="social-page lists-page lists-loading workspace-layout-page"
@@ -30,5 +35,22 @@ export default function Loading() {
         </section>
       </div>
     </main>
+  );
+}
+
+/**
+ * Coming from outside /lists, Next shows this boundary before the detail
+ * page's own. Heading for a single list it draws that page's skeleton, so the
+ * two boundaries look the same and the hand-over is invisible, instead of an
+ * index of cards that is then replaced by a list header.
+ */
+export default function Loading() {
+  const pathname = usePathname() ?? "";
+  // Only /<lang>/lists/<id>: awards and profile lists reuse this boundary.
+  const [, section, id] = pathname.split("/").filter(Boolean);
+  return section === "lists" && id && contentKey(id) ? (
+    <ListDetailSkeleton />
+  ) : (
+    <ListsIndexSkeleton />
   );
 }
