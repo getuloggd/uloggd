@@ -138,7 +138,26 @@ async function classifyNormalizedImage(
   return { sensitive: false, reason: null, checked: true };
 }
 
-/** Inspect every published frame, including frames too brief to notice manually. */
+/** Frames classified in an animation; a still image is one frame. */
+export const ANIMATION_SAMPLE_FRAMES = 6;
+
+/**
+ * Which frames of an animation are classified: the first, the last and
+ * evenly spaced ones between them, in order, without repeats.
+ */
+export function sampleFrames(pages: number, size = ANIMATION_SAMPLE_FRAMES) {
+  const count = Math.max(1, Math.min(pages, size));
+  if (count === 1) return [0];
+  return [
+    ...new Set(
+      Array.from({ length: count }, (_, index) =>
+        Math.round((index * (pages - 1)) / (count - 1)),
+      ),
+    ),
+  ];
+}
+
+/** Classify a sample of the frames that will be published. */
 async function classifyAnimation(processed: Buffer, onFrame?: () => void) {
   const started = performance.now();
   let screeningInputs = 0;
@@ -156,18 +175,17 @@ async function classifyAnimation(processed: Buffer, onFrame?: () => void) {
     width * height * pages > MAX_PIXELS
   )
     throw new InvalidUserImageError("image or animation too large");
-  // Small animations decode once; large ones decode contiguous bounded blocks.
-  // Every frame is still examined, with no sampling and no PNG intermediates.
+  // A sample, not every frame: a long GIF classified frame by frame took
+  // minutes. The first and last frames and evenly spaced ones between them
+  // (at most ANIMATION_SAMPLE_FRAMES) are decoded one at a time and
+  // classified; anything the sample misses is left to reports.
   const stride = width * height * 4;
-  const batchPages = Math.max(
-    1,
-    Math.min(pages, Math.floor((32 * 1024 ** 2) / stride)),
-  );
+  const sample = sampleFrames(pages);
   let decodeMs = 0;
   const seen = new Set<string>();
   const seenInputs = new Set<string>();
-  for (let first = 0; first < pages; first += batchPages) {
-    const count = Math.min(batchPages, pages - first);
+  for (const first of sample) {
+    const count = 1;
     const decodeStarted = performance.now();
     const decoded = await sharp(processed, {
       page: first,

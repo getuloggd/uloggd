@@ -45,3 +45,18 @@ test("invalid image bytes remain rejected", async () => {
     InvalidProfileImageError,
   );
 });
+
+test("an animation is screened on a spread sample, not every frame", async () => {
+  const { sampleFrames, ANIMATION_SAMPLE_FRAMES } =
+    await import("@/server/media/server-image-screening");
+  assert.deepEqual(sampleFrames(1), [0]);
+  assert.deepEqual(sampleFrames(3), [0, 1, 2]);
+  const long = sampleFrames(300);
+  assert.equal(long.length, ANIMATION_SAMPLE_FRAMES);
+  assert.equal(long[0], 0, "the first frame");
+  assert.equal(long.at(-1), 299, "the last frame");
+  assert.deepEqual(
+    long,
+    [...long].sort((a, b) => a - b),
+  );
+});
