@@ -136,6 +136,9 @@ and the frosted stats block anchored bottom-right. */
   width: 92px;
   height: 34px;
 }
+.list-detail-loading-body {
+  min-height: 60vh;
+}
 .list-detail-loading-add {
   width: min(520px, 100%);
   height: 44px;

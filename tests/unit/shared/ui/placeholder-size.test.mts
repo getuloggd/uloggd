@@ -24,8 +24,12 @@ test("a collection's placeholder has one cell per game in the list", async () =>
   );
   // The grid the real cards use, so the columns and gaps cannot drift apart.
   assert.match(skeleton, /className="library-grid list-items-loading"/);
+  // The route cannot tell a list from a tier list, so it draws no body: the
+  // page's own skeleton is the only one, instead of a grid that a tier list
+  // then swapped for tiers.
   const loading = await read("src/app/[lang]/lists/[id]/loading.tsx");
-  assert.match(loading, /<CollectionGridSkeleton \/>/);
+  assert.doesNotMatch(loading, /CollectionGridSkeleton|TierlistSkeleton/);
+  assert.match(loading, /list-detail-loading-body/);
 });
 
 test("the search placeholder holds a page of results", async () => {
