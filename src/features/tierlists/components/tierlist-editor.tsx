@@ -107,10 +107,47 @@ export function TierlistEditor({
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const version = useRef(0);
   const markDirty = useCallback(() => {
+    version.current += 1;
     setDirty(true);
     setSaved(false);
   }, []);
+
+  // Out of the tier and back with the unranked games: the only way to take a
+  // game off a tier used to be dragging it back, which nobody found.
+  const unrank = useCallback(
+    (igdbId: number) => {
+      setZones((current) => {
+        const next: Record<string, number[]> = {};
+        for (const [zone, ids] of Object.entries(current))
+          next[zone] = ids.filter((id) => id !== igdbId);
+        next[POOL] = [igdbId, ...(next[POOL] ?? [])];
+        return next;
+      });
+      markDirty();
+    },
+    [markDirty],
+  );
+
+  // A game brought in from the catalog search, not from the library: taking
+  // it out of the board removes it altogether.
+  const dropExtra = useCallback(
+    (igdbId: number) => {
+      setZones((current) => {
+        const next: Record<string, number[]> = {};
+        for (const [zone, ids] of Object.entries(current))
+          next[zone] = ids.filter((id) => id !== igdbId);
+        return next;
+      });
+      setExtraGames((current) =>
+        current.filter((game) => game.igdbId !== igdbId),
+      );
+      markDirty();
+    },
+    [markDirty],
+  );
+  const poolSearchRef = useRef<HTMLInputElement>(null);
 
   const shortQuery = poolQuery.trim().length < 2;
 
@@ -391,6 +428,7 @@ export function TierlistEditor({
   // ── Save ────────────────────────────────────────────────────────────────
   async function save() {
     if (saving) return;
+    const sending = version.current;
     setSaving(true);
     setError(null);
     const tierPayload = tiers.map((tier, index) => ({
@@ -428,11 +466,32 @@ export function TierlistEditor({
       setSaving(false);
       return;
     }
+    setSaving(false);
+    // Changed again while this was in flight: stay dirty, and the effect
+    // below sends the newer state.
+    if (version.current !== sending) return;
     setDirty(false);
     setSaved(true);
-    setSaving(false);
     router.refresh();
   }
+
+  // Saved as you go, like a list: a moment after the last change, never in
+  // the middle of a drag. There is no save button to forget.
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+  useEffect(() => {
+    if (!dirty || saving || drag || error) return;
+    const timer = window.setTimeout(() => void saveRef.current(), 700);
+    return () => window.clearTimeout(timer);
+  }, [dirty, saving, drag, error, tiers, zones]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const filteredPool = useMemo(() => {
     const query = poolQuery.trim().toLocaleLowerCase();
@@ -508,30 +567,48 @@ export function TierlistEditor({
     >
       <div className="tierlist-editor-bar">
         <p>
-          {dirty
-            ? t.unsavedChanges
-            : saved
-              ? tri(lang, "Tudo salvo", "All saved", "Todo guardado")
-              : tri(
-                  lang,
-                  "Arraste os jogos para as tiers",
-                  "Drag games into the tiers",
-                  "Arrastra los juegos a las tiers",
-                )}
-        </p>
-        <button
-          type="button"
-          className="tierlist-save"
-          onClick={() => void save()}
-          disabled={!dirty || saving}
-        >
-          {saving ? (
-            <LoaderCircle className="spin" size={14} aria-hidden />
-          ) : (
-            <Check size={14} aria-hidden />
+          {tri(
+            lang,
+            "Arraste os jogos para as tiers",
+            "Drag games into the tiers",
+            "Arrastra los juegos a las tiers",
           )}
-          <span>{saving ? t.saving : t.save}</span>
-        </button>
+        </p>
+        <span
+          className="tierlist-save-state"
+          role="status"
+          data-state={
+            error
+              ? "error"
+              : saving || dirty
+                ? "saving"
+                : saved
+                  ? "saved"
+                  : undefined
+          }
+        >
+          {error ? (
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                void save();
+              }}
+            >
+              {tri(lang, "Tentar de novo", "Try again", "Reintentar")}
+            </button>
+          ) : saving || dirty ? (
+            <>
+              <LoaderCircle className="spin" size={13} aria-hidden />
+              {t.saving}
+            </>
+          ) : saved ? (
+            <>
+              <Check size={13} aria-hidden />
+              {tri(lang, "Tudo salvo", "All saved", "Todo guardado")}
+            </>
+          ) : null}
+        </span>
       </div>
       {error && (
         <p className="tierlist-editor-error" role="alert">
@@ -601,11 +678,26 @@ export function TierlistEditor({
                             : undefined
                         }
                         data-drop-before={showBefore || undefined}
+                        data-context-kind="tierlist-item"
+                        data-context-title={game.name}
                         onPointerDown={(event) =>
                           startGameDrag(event, igdbId, zone)
                         }
                         onContextMenu={(event) => event.preventDefault()}
                       >
+                        <button
+                          type="button"
+                          className="sr-only"
+                          data-context-action="delete"
+                          tabIndex={-1}
+                          aria-label={tri(
+                            lang,
+                            "Remover da tierlist",
+                            "Remove from the tierlist",
+                            "Quitar de la tierlist",
+                          )}
+                          onClick={() => unrank(igdbId)}
+                        />
                         <SafeImage
                           src={game.coverUrl}
                           fallbackSrc={game.fallbackUrl}
@@ -666,17 +758,29 @@ export function TierlistEditor({
             <Layers3 size={14} aria-hidden />
             <h3>{t.games}</h3>
             <small>{filteredPool.length}</small>
+            <button
+              type="button"
+              className="tierlist-pool-add"
+              onClick={() => {
+                poolSearchRef.current?.focus();
+                poolSearchRef.current?.scrollIntoView({ block: "nearest" });
+              }}
+            >
+              <Plus size={13} aria-hidden />
+              {tri(lang, "Adicionar jogo", "Add a game", "Añadir juego")}
+            </button>
           </div>
           <label className="tierlist-pool-search">
             <Search size={14} aria-hidden />
             <input
+              ref={poolSearchRef}
               value={poolQuery}
               onChange={(event) => setPoolQuery(event.target.value)}
               placeholder={tri(
                 lang,
-                "Buscar jogos",
-                "Search games",
-                "Buscar juegos",
+                "Buscar ou adicionar jogo",
+                "Search or add a game",
+                "Buscar o añadir juego",
               )}
               aria-label={tri(
                 lang,
@@ -704,11 +808,28 @@ export function TierlistEditor({
                     ? "true"
                     : undefined
                 }
+                data-context-kind="tierlist-item"
+                data-context-title={game.name}
                 onPointerDown={(event) =>
                   startGameDrag(event, game.igdbId, POOL)
                 }
                 onContextMenu={(event) => event.preventDefault()}
               >
+                {extraGames.some((extra) => extra.igdbId === game.igdbId) && (
+                  <button
+                    type="button"
+                    className="sr-only"
+                    data-context-action="delete"
+                    tabIndex={-1}
+                    aria-label={tri(
+                      lang,
+                      "Remover da tierlist",
+                      "Remove from the tierlist",
+                      "Quitar de la tierlist",
+                    )}
+                    onClick={() => dropExtra(game.igdbId)}
+                  />
+                )}
                 <SafeImage
                   src={game.coverUrl}
                   fallbackSrc={game.fallbackUrl}

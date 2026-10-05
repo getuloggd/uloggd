@@ -533,3 +533,48 @@
   border-radius: 6px;
   color: var(--screen-muted);
 }
+
+/* "Add a game" beside the pool's count: the search below it already reaches
+   the library and the whole catalog, it just was not where anyone looked. */
+.tierlist-pool-add {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 26px;
+  margin-left: 6px;
+  padding: 0 9px;
+  border: 1px solid var(--surface-border);
+  border-radius: 7px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tierlist-pool-add:hover {
+  border-color: var(--brand-blurple);
+  color: var(--screen-white);
+}
+
+/* Saving as you go: where things stand, in place of a save button. */
+.tierlist-save-state {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 28px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.tierlist-save-state[data-state="saved"] {
+  color: var(--state-success, var(--screen-dim));
+}
+.tierlist-save-state[data-state="error"] button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--danger-border, var(--surface-border));
+  border-radius: 7px;
+  color: var(--danger-text, var(--screen-white));
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
