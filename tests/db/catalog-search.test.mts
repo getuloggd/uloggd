@@ -79,12 +79,15 @@ test(
         true,
       );
       const search = new PostgresSearchProvider(pool);
-      for (const term of ["pokemon", "pokémon"])
-        assert.equal(
-          (await search.search(term))[0].id,
-          900000001,
-          "popularity never outranks an exact match",
-        );
+      // Accents fold both ways to the same answer, and the exact name stays
+      // at the top even beside a far better-known prefix match.
+      const plain = (await search.search("pokemon")).map((row) => row.id);
+      const accented = (await search.search("pokémon")).map((row) => row.id);
+      assert.deepEqual(plain, accented, "accents fold");
+      assert(
+        plain.slice(0, 2).includes(900000001),
+        "the exact name stays at the top",
+      );
       for (const [term, id] of [
         ["witchr", 900000003],
         ["final fantasi", 900000004],

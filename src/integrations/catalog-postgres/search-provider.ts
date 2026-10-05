@@ -7,6 +7,13 @@ import {
   type CatalogSort,
 } from "@/features/catalog/catalog-policy";
 
+export type SearchDiagnostic = {
+  id: number;
+  finalScore: number;
+  textScore: number;
+  match: string;
+};
+
 export interface SearchProvider {
   search(query: string, limit?: number): Promise<CatalogDocument[]>;
   browse(
@@ -14,26 +21,51 @@ export interface SearchProvider {
   ): Promise<{ rows: CatalogDocument[]; total: number }>;
 }
 
+/** Weight of the catalogue relevance score against the text score. */
+export const CATALOG_WEIGHT = 0.9;
+
 /**
- * Catalogue search over PostgreSQL: full text, trigrams and folded prefixes.
+ * Catalogue search over PostgreSQL (docs/architecture/catalog-and-community.md).
  *
- * The text decides first, always (docs/architecture/catalog-and-community.md):
+ * One continuous score, not a ladder of text levels:
  *
- *   0 exact canonical name      3 alias prefix
- *   1 exact alias               4 every word, full text
- *   2 canonical prefix          5 typo or partial (trigram)
+ *   final = text (0..100) + 0.9 x catalogue relevance (0..100)
+ *           + uloggd popularity (bounded, 0..10)
  *
- * Inside one text level, the catalogue relevance tier, then uloggd's own
- * popularity, then how close the text is and how short the name. No IGDB
- * popularity or rating takes part, so a popular game never outranks an exact
- * match. Tier 0 ("noise") is shown only on an exact name or alias match: an
- * obscure title stays findable by its name without crowding common words.
+ * text: exact canonical 100, exact alias 85, canonical prefix 55 + 30 x
+ * coverage, the words of the canonical name 70 x word similarity, alias
+ * prefix 45 + 20 x coverage, alias words 45 x word similarity. A typo
+ * counts steeply, 120 x (similarity - 0.5) on the name and 100 x on an
+ * alias, so a close misspelling of a known game matters and a passing
+ * resemblance does not. An exact name keeps the largest bonus but is not
+ * absolute: a mod called "Mario" no longer outranks the series, and "witchr"
+ * finds The Witcher before an obscure WitchRider. uloggd's signal helps but
+ * is never needed, since most games have none yet.
+ *
+ * Visibility widens progressively: normal and established games with a
+ * cover first; obscure ones only when those do not fill the page; noise only
+ * on an exact name or alias. Every candidate comes from an index, bounded by
+ * catalogue relevance, so a common word never ranks the whole table.
  */
 export class PostgresSearchProvider implements SearchProvider {
   constructor(
     readonly pool: Pool,
     readonly observe?: (sql: string, values: unknown[]) => Promise<void>,
   ) {}
+
+  /**
+   * The ranking behind a search, for private diagnostics only: ids in order
+   * with their final score, text score and how the text matched.
+   */
+  async explain(query: string, limit = 10) {
+    const result = await this.run(query, {
+      limit: Math.max(1, Math.min(24, limit)),
+      offset: 0,
+      count: false,
+      diagnose: true,
+    });
+    return result.diagnostics;
+  }
 
   async search(query: string, limit = 12) {
     if (query.trim().length < 2) return [];
@@ -46,12 +78,13 @@ export class PostgresSearchProvider implements SearchProvider {
   }
 
   async browse(filters: CatalogSearchFilters) {
-    return this.run(filters.query, {
+    const { rows, total } = await this.run(filters.query, {
       limit: 24,
       offset: (Math.max(1, Math.min(100, filters.page)) - 1) * 24,
       filters,
       count: true,
     });
+    return { rows, total };
   }
 
   private async run(
@@ -61,6 +94,7 @@ export class PostgresSearchProvider implements SearchProvider {
       offset: number;
       filters?: CatalogSearchFilters;
       count: boolean;
+      diagnose?: boolean;
     },
   ) {
     const term = query.trim().replace(/\s+/g, " ").slice(0, 80);
@@ -126,23 +160,13 @@ export class PostgresSearchProvider implements SearchProvider {
         );
       else if (f.sort === "rating")
         clauses.push("coalesce(s.rating_count,0)>=3");
-      // Browsing without a query never shows noise.
-      if (!hasQuery) clauses.push("g.catalog_relevance_tier>=1");
+      // Browsing without a query shows normal and established games; obscure
+      // ones stay findable by name.
+      if (!hasQuery) clauses.push("g.catalog_relevance_tier>=2");
     }
-    const rank = hasQuery
-      ? `case when catalog.fold(g.name)=q.term then 0
-          when g.aliases_folded @> array[q.term] then 1
-          when catalog.fold(g.name) like q.pattern||'%' then 2
-          when exists(select 1 from unnest(g.aliases_folded) a where a like q.pattern||'%') then 3
-          when g.search_vector @@ websearch_to_tsquery('simple',q.term) then 4
-          else 5 end`
-      : "0";
-    const score = hasQuery
-      ? "greatest(similarity(g.search_text,q.term),word_similarity(q.term,g.search_text))"
-      : "0";
     const sorts: Record<CatalogSort, string> = {
       popular:
-        "coalesce(s.popularity_score,0) desc,g.catalog_relevance_tier desc,g.first_release_date desc nulls last",
+        "coalesce(s.popularity_score,0) desc,g.catalog_relevance_score desc,g.first_release_date desc nulls last",
       rating:
         "s.weighted_rating desc nulls last,coalesce(s.rating_count,0) desc",
       newest: "g.first_release_date desc nulls last",
@@ -150,10 +174,10 @@ export class PostgresSearchProvider implements SearchProvider {
       hype: "coalesce(s.wishlist_count,0) desc,coalesce(s.trending_score,0) desc,g.first_release_date asc",
       name: "g.name asc",
     };
-    // With a query the text decides, then tier and uloggd popularity; an
-    // explicit sort only orders inside the same text level.
+    // With a query the score decides; an explicit sort orders first and the
+    // score breaks its ties.
     const order = hasQuery
-      ? `m.text_rank,${f && f.sort !== "popular" ? `${sorts[f.sort]},` : ""}g.catalog_relevance_tier desc,coalesce(s.popularity_score,0) desc,m.text_score desc,length(g.name)`
+      ? `${f && f.sort !== "popular" ? `${sorts[f.sort]},` : ""}r.final desc`
       : sorts[f?.sort ?? "popular"];
     const limit = parameter(options.limit);
     const offset = parameter(options.offset);
@@ -163,10 +187,13 @@ export class PostgresSearchProvider implements SearchProvider {
     const base = `from catalog.games g cross join q
       left join catalog.community_signals s on s.game_id=g.id
       where ${clauses.join(" and ")}`;
+    // The words, folded, every one required, the last as a prefix so a
+    // half-typed word still matches ("zelda bre").
     const head = `with q as (select catalog.fold($1::text) as term,catalog.fold($2::text) as pattern,
-      websearch_to_tsquery('simple',catalog.fold($1::text)) as words)`;
-    // Noise is shown only on an exact name or alias match.
-    const visible = "(g.catalog_relevance_tier>=1 or m.text_rank<=1)";
+      (select to_tsquery('simple',string_agg(quote_literal(w)||case when i=n then ':*' else '' end,' & ' order by i))
+         from (select w,i,count(*) over () as n
+           from regexp_split_to_table(catalog.fold($1::text),'[^[:alnum:]]+') with ordinality as t(w,i)
+           where w<>'') split) as words)`;
     let sql: string;
     if (!hasQuery) {
       // Browsing: the order is the sort's, read straight off the filtered
@@ -179,52 +206,100 @@ export class PostgresSearchProvider implements SearchProvider {
       )
       select (select coalesce(jsonb_agg(g.payload order by p.position),'[]'::jsonb)
           from page p join catalog.games g on g.id=p.id) as rows,
-        ${options.count ? `(select count(*) from (select 1 ${base} limit ${countCap}) c)` : "0"} as total`;
+        ${options.count ? `(select count(*) from (select 1 ${base} limit ${countCap}) c)` : "0"} as total,
+        null as diagnostics`;
     } else {
-      // Searching: every kind of match is gathered on its own index, each
-      // bounded to the best few hundred by tier and uloggd popularity, and
-      // only those candidates are ranked. A common word ("the", "game")
-      // matches tens of thousands of rows; ranking them all is what made it
-      // slow. Typos and partial words are looked for only when the direct
-      // matches do not already fill the page.
-      const bound = parameter(options.offset + options.limit + 200);
-      const best = `g.catalog_relevance_tier desc,coalesce(s.popularity_score,0) desc`;
+      const bound = parameter(options.offset + options.limit + 150);
+      const need = parameter(options.offset + options.limit);
+      const surface =
+        "g.catalog_relevance_tier>=2 and g.cover_image_id is not null";
       sql = `${head},
-      direct as (
-        (select g.id ${base} and catalog.fold(g.name)=q.term)
+      exact as (
+        (select g.id ${base} and catalog.fold(g.name)=q.term limit ${bound})
         union
-        (select g.id ${base} and g.aliases_folded @> array[q.term])
-        union
-        (select id from (select g.id ${base}
+        (select g.id ${base} and g.aliases_folded @> array[q.term] limit ${bound})
+      ),
+      prefix as (
+        select g.id ${base} and ${surface}
           and catalog.fold(g.name) ~>=~ (select term from q)
           and catalog.fold(g.name) ~<~ ((select term from q)||chr(1114111))
           and catalog.fold(g.name) like q.pattern||'%'
-          order by ${best},length(g.name) limit ${bound}) prefix)
-        union
-        (select id from (select g.id ${base} and g.search_vector @@ q.words
-          order by ${best} limit ${bound}) words)
-        union
-        (select id from (select g.id ${base} and s.popularity_score>0
+        order by g.catalog_relevance_score desc limit ${bound}
+      ),
+      words as (
+        select g.id ${base} and ${surface}
+          and g.search_vector @@ q.words
+        order by g.catalog_relevance_score desc limit ${bound}
+      ),
+      -- Obscure games, only while the visible catalogue has not filled the
+      -- page; noise never comes in by a partial match.
+      obscure as (
+        select g.id ${base} and g.catalog_relevance_tier=1 and g.cover_image_id is not null
+          and (select count(*) from prefix)+(select count(*) from words) < ${need}
+          and ((catalog.fold(g.name) ~>=~ (select term from q)
+              and catalog.fold(g.name) ~<~ ((select term from q)||chr(1114111))
+              and catalog.fold(g.name) like q.pattern||'%')
+            or g.search_vector @@ q.words
+            or q.term <% g.search_text)
+        order by g.catalog_relevance_score desc limit ${bound}
+      ),
+      played as (
+        select g.id ${base} and ${surface} and s.popularity_score>0
           and (g.search_vector @@ q.words or g.search_text like '%'||q.pattern||'%')
-          order by s.popularity_score desc limit ${bound}) played)
+        order by s.popularity_score desc limit ${bound}
       ),
       fuzzy as (
-        select g.id ${base}
-          and (select count(*) from direct) < ${parameter(options.offset + options.limit)}
-          and (g.search_text % q.term or q.term <% g.search_text or g.search_text like '%'||q.pattern||'%')
-        order by ${best},greatest(similarity(g.search_text,q.term),word_similarity(q.term,g.search_text)) desc
-        limit ${bound}
+        select g.id ${base} and ${surface}
+          and (select count(*) from words) < ${need}
+          and q.term <% g.search_text
+        order by g.catalog_relevance_score desc limit ${bound}
       ),
-      matched as materialized (
-        select g.id,${rank} as text_rank,${score} as text_score
-        from (select id from direct union select id from fuzzy) c
+      scored as materialized (
+        select g.id,g.catalog_relevance_tier as tier,g.cover_image_id is not null as cover,
+          catalog.fold(g.name)=q.term as exact_name,
+          g.aliases_folded @> array[q.term] as exact_alias,
+          catalog.fold(g.name) like q.pattern||'%' as name_prefix,
+          (select max(length(q.term)::real/greatest(length(a),1)) from unnest(g.aliases_folded) a
+            where a like q.pattern||'%') as alias_prefix,
+          to_tsvector('simple',catalog.fold(g.name)) @@ q.words as name_words,
+          g.search_vector @@ q.words as alias_words,
+          word_similarity(q.term,catalog.fold(g.name)) as name_similarity,
+          word_similarity(q.term,g.search_text) as alias_similarity,
+          length(q.term)::real/greatest(length(catalog.fold(g.name)),1) as coverage,
+          g.catalog_relevance_score as catalog,
+          10*coalesce(s.popularity_score,0)::real/(coalesce(s.popularity_score,0)+1500) as uloggd
+        from (select id from exact union select id from prefix union select id from words
+          union select id from obscure union select id from played union select id from fuzzy) c
         join catalog.games g on g.id=c.id cross join q
+        left join catalog.community_signals s on s.game_id=g.id
+      ),
+      texted as (
+        select *,least(100,greatest(
+            case when exact_name then 100 else 0 end,
+            case when exact_alias then 85 else 0 end,
+            case when name_prefix then 55+30*coverage else 0 end,
+            case when name_words then 70*name_similarity else 0 end,
+            case when name_similarity>=0.6 then 120*(name_similarity-0.5) else 0 end,
+            case when alias_prefix is not null then 45+20*alias_prefix else 0 end,
+            case when alias_words then 45*alias_similarity else 0 end,
+            case when alias_similarity>=0.6 then 100*(alias_similarity-0.5) else 0 end
+          )) as text,
+          case when exact_name then 'exact canonical' when exact_alias then 'exact alias'
+            when name_prefix then 'canonical prefix' when alias_prefix is not null then 'alias prefix'
+            when name_words then 'canonical words' when alias_words then 'alias words'
+            else 'fuzzy' end as match
+        from scored
+      ),
+      visible as (
+        select t.*,t.text+${CATALOG_WEIGHT}*t.catalog+t.uloggd as final from texted t
+        where t.exact_name or t.exact_alias or (t.tier>=2 and t.cover)
+          or (t.tier=1 and t.cover and (select count(*) from texted v
+            where v.tier>=2 and v.cover and not v.exact_name and not v.exact_alias) < ${need})
       ),
       ranked as (
-        select m.id,row_number() over(order by ${order},g.id) as position
-        from matched m join catalog.games g on g.id=m.id
-        left join catalog.community_signals s on s.game_id=m.id
-        where ${visible}
+        select r.id,r.final,r.text,r.match,row_number() over(order by ${order},r.id) as position
+        from visible r join catalog.games g on g.id=r.id
+        left join catalog.community_signals s on s.game_id=r.id
       )
       select (select coalesce(jsonb_agg(g.payload order by r.position),'[]'::jsonb)
           from (select * from ranked order by position limit ${limit} offset ${offset}) r
@@ -234,19 +309,32 @@ export class PostgresSearchProvider implements SearchProvider {
             ? `greatest((select count(*) from ranked),(select count(*) from (select 1 ${base}
                 and (catalog.fold(g.name) like q.pattern||'%' or g.search_vector @@ q.words
                   or g.aliases_folded @> array[q.term])
-                and (g.catalog_relevance_tier>=1 or catalog.fold(g.name)=q.term
-                  or g.aliases_folded @> array[q.term])
+                and (${surface} or catalog.fold(g.name)=q.term or g.aliases_folded @> array[q.term])
                 limit ${countCap}) c))`
             : "0"
-        } as total`;
+        } as total,
+        ${
+          options.diagnose
+            ? `(select jsonb_agg(jsonb_build_object('id',r.id,'finalScore',r.final,'textScore',r.text,'match',r.match)
+                order by r.position) from (select * from ranked order by position limit ${limit} offset ${offset}) r)`
+            : "null"
+        } as diagnostics`;
     }
     const {
       rows: [result],
-    } = await this.pool.query<{ rows: CatalogDocument[]; total: string }>(
-      sql,
-      values,
-    );
+    } = await this.pool.query<{
+      rows: CatalogDocument[];
+      total: string;
+      diagnostics: SearchDiagnostic[] | null;
+    }>(sql, values);
     await this.observe?.(sql, values);
-    return { rows: result.rows, total: Number(result.total) };
+    return {
+      rows: result.rows,
+      total: Number(result.total),
+      diagnostics: (result.diagnostics ?? []).map((row) => ({
+        ...row,
+        id: Number(row.id),
+      })),
+    };
   }
 }

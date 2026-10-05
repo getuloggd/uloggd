@@ -37,6 +37,7 @@
     "catalog:relevance:rebuild": "node --conditions=react-server --import tsx scripts/catalog/sync-catalog.mts --relevance-rebuild",
     "catalog:status": "node --conditions=react-server --import tsx scripts/catalog/catalog-status.mts",
     "catalog:benchmark": "tsx scripts/catalog/benchmark-catalog.mts",
+    "catalog:search:diagnose": "tsx scripts/catalog/search-diagnostics.mts",
     "community:stats:rebuild": "node --conditions=react-server --import tsx scripts/catalog/sync-catalog.mts --community",
     "community:trending:rebuild": "node --conditions=react-server --import tsx scripts/catalog/sync-catalog.mts --community",
     "embeds:sync": "node --conditions=react-server --import tsx scripts/catalog/sync-catalog.mts --embeds-sync",

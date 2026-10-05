@@ -183,67 +183,120 @@ test(
 );
 
 test(
-  "search: exact name first, exact alias before a prefix, noise only on an exact match",
+  "search: a composite score, not a ladder; exact still matters, quality decides large gaps",
   { skip: !url },
   () =>
     withCatalog(async (pool, repo) => {
+      const thin = (id: number, name: string) =>
+        ({
+          id: BASE + id,
+          name,
+          slug: `fixture-evolution-${id}`,
+          cover: { image_id: "cover" },
+          first_release_date: 1_500_000_000,
+          platforms: [{ id: 6, name: "PC" }],
+          game_type: 0,
+          updated_at: 100,
+        }) as unknown as CatalogDocument;
       await repo.upsert([
-        full(20, {
-          name: "Quarkfall",
-          slug: "fixture-quarkfall",
-          total_rating_count: 2,
-        }),
-        full(21, {
-          name: "Quarkfall Legends",
-          slug: "fixture-quarkfall-legends",
-          total_rating_count: 900,
-          hypes: 50,
-        }),
+        // Comparable records: the exact name wins.
+        full(20, { name: "Quarkfall", total_rating_count: 30 }),
+        full(21, { name: "Quarkfall Legends", total_rating_count: 30 }),
+        // A weak exact record against a far more relevant one.
         full(22, {
-          name: "Starfield Of Quarks",
-          slug: "fixture-sfoq",
-          alternative_names: [{ name: "Quarkfall Zero" }],
+          name: "Ostrava",
+          summary: null,
+          websites: [],
+          game_type: 5,
         }),
         full(23, {
-          name: "Zorblax Hollow",
-          slug: "fixture-zorblax",
-          alternative_names: [{ name: "Grimwater" }],
+          name: "Ostrava Chronicles",
+          total_rating_count: 1500,
+          hypes: 80,
         }),
-        full(24, {
-          name: "Grimwater Saga",
-          slug: "fixture-grimwater-saga",
-          total_rating_count: 900,
-          hypes: 50,
+        // Canonical name against an equivalent alias.
+        full(24, { name: "Zorblax", total_rating_count: 40 }),
+        full(25, {
+          name: "Hollow Night",
+          alternative_names: [{ name: "Zorblax" }],
+          total_rating_count: 40,
         }),
+        // The main game ahead of its bundle.
+        full(26, { name: "Glimmerfen Saga", total_rating_count: 60 }),
+        full(27, {
+          name: "Glimmerfen Saga Bundle",
+          total_rating_count: 60,
+          game_type: 3,
+        }),
+        // Noise: findable typed in full, never on a partial word.
         {
-          id: BASE + 25,
+          id: BASE + 28,
           name: "Vexillum Obscura",
           slug: "fixture-vexillum",
           game_type: 0,
           updated_at: 100,
         } as unknown as CatalogDocument,
+        // Normal record without a cover: only by its exact name.
+        full(29, { name: "Lumenkeep Rising", cover: null }),
+        // Fifteen normal "Nimbrel" games and one obscure one.
+        ...Array.from({ length: 15 }, (_, index) =>
+          full(40 + index, { name: `Nimbrel ${index + 1}` }),
+        ),
+        thin(60, "Nimbrel Thin"),
+        thin(61, "Solvenmark Thin"),
       ]);
+      const tierOf = async (id: number) => (await row(pool, id)).tier;
+      assert.equal(await tierOf(29), 2, "a normal game without a cover");
+      assert.equal(await tierOf(60), 1, "an obscure game");
       const search = new PostgresSearchProvider(pool);
       const ids = async (query: string) =>
         (await search.search(query)).map((game) => game.id - BASE);
+
+      assert.equal((await ids("quarkfall"))[0], 20, "exact wins a close call");
+      const ostrava = await ids("ostrava");
       assert.equal(
-        (await ids("quarkfall"))[0],
-        20,
-        "exact beats a popular prefix",
+        ostrava[0],
+        23,
+        "a far more relevant game passes a weak exact",
+      );
+      assert(
+        ostrava.slice(0, 3).includes(22),
+        "the exact record stays near the top",
       );
       assert.equal(
-        (await ids("grimwater"))[0],
-        23,
-        "exact alias beats a popular name prefix",
+        (await ids("zorblax"))[0],
+        24,
+        "canonical before an equal alias",
+      );
+      assert.equal(
+        (await ids("glimmerfen"))[0],
+        26,
+        "main game before its bundle",
       );
       assert.deepEqual(
         await ids("vexillum obscura"),
-        [25],
-        "noise stays findable by exact name",
+        [28],
+        "noise by its full name",
       );
       assert(
-        !(await ids("vexillum")).includes(25),
-        "noise does not surface on a partial query",
+        !(await ids("vexillum")).includes(28),
+        "noise never by a partial word",
+      );
+      assert(
+        !(await ids("lumenkeep")).includes(29),
+        "no cover, no partial match",
+      );
+      assert(
+        (await ids("lumenkeep rising")).includes(29),
+        "no cover, exact name still finds it",
+      );
+      assert(
+        !(await ids("nimbrel")).includes(60),
+        "obscure stays out while normal games fill the page",
+      );
+      assert(
+        (await ids("solvenmark")).includes(61),
+        "obscure comes in when nothing normal matches",
       );
     }),
 );

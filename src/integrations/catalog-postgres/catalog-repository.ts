@@ -155,8 +155,8 @@ export class PostgresCatalogRepository implements CatalogRepository {
       insert into catalog.games(id,name,slug,aliases,aliases_folded,summary,storyline,category,status,first_release_date,
         rating,rating_count,total_rating,popularity,cover_image_id,artworks,genre_ids,platform_ids,theme_ids,mode_ids,
         perspective_ids,company_ids,engine_ids,collection_ids,franchise_ids,parent_game_id,version_parent_id,
-        igdb_rating_count_hint,igdb_hype_hint,catalog_relevance_tier,field_policy_version,igdb_updated_at,checksum,
-        payload,detail_complete,search_text,deleted_at)
+        igdb_rating_count_hint,igdb_hype_hint,catalog_relevance_tier,catalog_relevance_score,field_policy_version,
+        igdb_updated_at,checksum,payload,detail_complete,search_text,deleted_at)
       select i.id,i.name,i.slug,i.aliases,
         array(select distinct catalog.fold(a) from unnest(i.aliases) a),
         i.summary,i.storyline,i.category,i.status,i.first_release_date,
@@ -167,6 +167,10 @@ export class PostgresCatalogRepository implements CatalogRepository {
           cardinality(i.platform_ids),cardinality(i.company_ids),
           jsonb_array_length(coalesce(i.payload->'external_games','[]'))>0 or jsonb_array_length(coalesce(i.payload->'websites','[]'))>0,
           length(btrim(i.summary))>0,i.rating_hint,i.hype_hint),
+        catalog.relevance_score(i.category,i.status,i.cover_image_id is not null,i.first_release_date is not null,
+          cardinality(i.platform_ids),cardinality(i.company_ids),
+          jsonb_array_length(coalesce(i.payload->'external_games','[]'))>0 or jsonb_array_length(coalesce(i.payload->'websites','[]'))>0,
+          length(btrim(i.summary))>0,cardinality(i.franchise_ids)+cardinality(i.collection_ids)>0,i.rating_hint,i.hype_hint),
         $3,i.igdb_updated_at,i.checksum,i.payload,$2,
         catalog.fold(i.name||' '||coalesce(array_to_string(i.aliases,' '),'')),
         null
@@ -181,7 +185,8 @@ export class PostgresCatalogRepository implements CatalogRepository {
         collection_ids=excluded.collection_ids,franchise_ids=excluded.franchise_ids,
         parent_game_id=excluded.parent_game_id,version_parent_id=excluded.version_parent_id,
         igdb_rating_count_hint=excluded.igdb_rating_count_hint,igdb_hype_hint=excluded.igdb_hype_hint,
-        catalog_relevance_tier=excluded.catalog_relevance_tier,field_policy_version=excluded.field_policy_version,
+        catalog_relevance_tier=excluded.catalog_relevance_tier,catalog_relevance_score=excluded.catalog_relevance_score,
+        field_policy_version=excluded.field_policy_version,
         igdb_updated_at=excluded.igdb_updated_at,checksum=excluded.checksum,payload=excluded.payload,
         detail_complete=excluded.detail_complete or catalog.games.detail_complete,
         search_text=excluded.search_text,deleted_at=null,updated_at=now(),refreshed_at=now()

@@ -35,133 +35,200 @@ const percentile = (values: number[], percent: number) =>
       1,
     );
 
+type Row = { id: number; name: string; type: number; tier: number };
+
+/**
+ * One relevance expectation. Every check is on positions, not membership:
+ * `top` lists patterns that must hold for each of the first N results, in
+ * order of the array; `first` is the first result; `within` requires a
+ * pattern somewhere in the first N; `canonicalTop` requires the first N to
+ * be main games, remakes or remasters; `clean` forbids non-exact tier 0 and
+ * tier 1 (obscure partial matches) from the first ten.
+ */
 type Expectation = {
   query: string;
-  /** Each regex must match one of the first `within` names. */
-  expect: RegExp[];
-  within: number;
-  /** No result in the first ten may be tier 0 (noise). */
-  noNoiseInTop10?: boolean;
-  /** The first result must match this. */
   first?: RegExp;
+  top?: { n: number; pattern: RegExp };
+  within?: { n: number; pattern: RegExp }[];
+  canonicalTop?: number;
+  clean?: boolean;
+  not?: { n: number; pattern: RegExp };
 };
+
+const CANONICAL = new Set([0, 8, 9]);
 
 const corpus: Expectation[] = [
   {
-    query: "portal",
-    first: /^Portal$/,
-    // IGDB has three games named exactly "Portal"; exact matches come first.
-    expect: [/^Portal$/, /^Portal 2$/],
-    within: 5,
-  },
-  { query: "witchr", expect: [/^The Witcher/], within: 3 },
-  {
-    query: "final fantasi",
-    first: /^Final Fantasy/,
-    expect: [/^Final Fantasy/],
-    within: 1,
+    query: "mario",
+    top: { n: 5, pattern: /Mario/ },
+    canonicalTop: 3,
+    clean: true,
   },
   {
-    query: "pokemon",
-    first: /^Pok[eé]mon/,
-    expect: [/^Pok[eé]mon/],
-    within: 1,
-  },
-  {
-    query: "pokémon",
-    first: /^Pok[eé]mon/,
-    expect: [/^Pok[eé]mon/],
-    within: 1,
+    query: "zelda",
+    top: { n: 5, pattern: /The Legend of Zelda/ },
+    canonicalTop: 3,
+    clean: true,
   },
   {
     query: "zelda breath",
-    first: /Breath of the Wild/,
-    expect: [/The Legend of Zelda: Breath of the Wild/],
-    within: 3,
+    first: /^The Legend of Zelda: Breath of the Wild$/,
+    not: { n: 5, pattern: /^Breath of the NES$/ },
   },
-  { query: "gta san", expect: [/Grand Theft Auto: San Andreas/], within: 3 },
   {
-    query: "resident",
-    first: /^Resident Evil/,
-    expect: [/^Resident Evil/],
-    within: 1,
-    noNoiseInTop10: true,
+    query: "witchr",
+    first: /^The Witcher/,
+    within: [{ n: 5, pattern: /^The Witcher( 3: Wild Hunt)?$/ }],
+    not: { n: 3, pattern: /^WitchRider$/ },
+  },
+  {
+    query: "pokemon",
+    top: { n: 5, pattern: /^Pok[eé]mon/ },
+    canonicalTop: 3,
+    clean: true,
+  },
+  {
+    query: "pokémon",
+    top: { n: 5, pattern: /^Pok[eé]mon/ },
+    canonicalTop: 3,
+    clean: true,
+  },
+  {
+    query: "portal",
+    first: /^Portal$/,
+    within: [{ n: 3, pattern: /^Portal 2$/ }],
+    canonicalTop: 2,
+  },
+  {
+    query: "halo",
+    top: { n: 5, pattern: /^Halo/ },
+    canonicalTop: 3,
+    clean: true,
   },
   {
     query: "minecraft",
-    first: /^Minecraft$/,
-    expect: [/^Minecraft$/],
-    within: 1,
+    first: /^Minecraft/,
+    top: { n: 3, pattern: /^Minecraft/ },
   },
-  { query: "mario", expect: [/Mario/], within: 1, noNoiseInTop10: true },
-  { query: "halo", expect: [/^Halo/], within: 3, noNoiseInTop10: true },
-  { query: "the", expect: [/./], within: 10, noNoiseInTop10: true },
-  { query: "game", expect: [/./], within: 10, noNoiseInTop10: true },
-  { query: "test", expect: [/./], within: 10, noNoiseInTop10: true },
+  {
+    query: "resident",
+    top: { n: 5, pattern: /^Resident Evil/ },
+    canonicalTop: 5,
+    clean: true,
+  },
+  {
+    query: "gta san",
+    first: /^Grand Theft Auto: San Andreas$/,
+  },
+  {
+    query: "final fantasi",
+    top: { n: 5, pattern: /^Final Fantasy/ },
+    canonicalTop: 3,
+  },
+  { query: "the", canonicalTop: 3, clean: true },
+  { query: "game", canonicalTop: 3, clean: true },
 ];
 
-async function tiers(ids: number[]) {
-  const { rows } = await pool.query<{ id: string; tier: number }>(
-    "select id, catalog_relevance_tier as tier from catalog.games where id = any($1::bigint[])",
+async function describe(ids: number[]) {
+  const { rows } = await pool.query<{
+    id: string;
+    name: string;
+    type: number;
+    tier: number;
+  }>(
+    "select id, name, coalesce(category,0) as type, catalog_relevance_tier as tier from catalog.games where id = any($1::bigint[])",
     [ids],
   );
-  return new Map(rows.map((row) => [Number(row.id), row.tier]));
+  const byId = new Map(rows.map((row) => [Number(row.id), row]));
+  return ids.map((id) => {
+    const row = byId.get(id)!;
+    return { id, name: row.name, type: row.type, tier: row.tier } as Row;
+  });
+}
+
+const folded = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+function judge(item: Expectation, rows: Row[]) {
+  const problems: string[] = [];
+  const names = rows.map((row) => row.name);
+  if (item.first && !item.first.test(names[0] ?? ""))
+    problems.push(`first is "${names[0] ?? "nothing"}"`);
+  if (item.top)
+    rows.slice(0, item.top.n).forEach((row, index) => {
+      if (!item.top!.pattern.test(row.name))
+        problems.push(
+          `#${index + 1} "${row.name}" breaks ${item.top!.pattern}`,
+        );
+    });
+  for (const want of item.within ?? [])
+    if (!names.slice(0, want.n).some((name) => want.pattern.test(name)))
+      problems.push(`${want.pattern} not in top ${want.n}`);
+  if (
+    item.not &&
+    names.slice(0, item.not.n).some((n) => item.not!.pattern.test(n))
+  )
+    problems.push(`${item.not.pattern} in top ${item.not.n}`);
+  if (item.canonicalTop)
+    rows.slice(0, item.canonicalTop).forEach((row, index) => {
+      if (!CANONICAL.has(row.type))
+        problems.push(`#${index + 1} "${row.name}" is type ${row.type}`);
+    });
+  if (item.clean) {
+    const polluted = rows
+      .slice(0, 10)
+      .filter((row) => row.tier < 2 && folded(row.name) !== folded(item.query));
+    if (polluted.length)
+      problems.push(`${polluted.length} obscure partial rows in top 10`);
+  }
+  return problems;
 }
 
 try {
   const search = new PostgresSearchProvider(pool);
-  // An obscure title must stay findable by its exact name: pick a tier-0
-  // game with a name no other row shares.
-  const obscure = (
-    await pool.query<{ name: string; id: string }>(
-      `select name, id from catalog.games g where catalog_relevance_tier = 0 and deleted_at is null
-         and length(name) between 8 and 40 and name ~ '^[A-Za-z0-9 :]+$'
-         and (select count(*) from catalog.games o where catalog.fold(o.name) = catalog.fold(g.name)) = 1
-       order by id limit 1`,
-    )
-  ).rows[0];
+  // An obscure (tier 1) and a noise (tier 0) title must each stay findable
+  // by its whole, exact name: one no other game shares.
+  const unique = async (tier: number) =>
+    (
+      await pool.query<{ name: string }>(
+        `select name from catalog.games g where catalog_relevance_tier = $1 and deleted_at is null
+           and length(name) between 8 and 40 and name ~ '^[A-Za-z][A-Za-z0-9 :]+$'
+           and (select count(*) from catalog.games o where catalog.fold(o.name) = catalog.fold(g.name)) = 1
+         order by id limit 1`,
+        [tier],
+      )
+    ).rows[0]?.name;
   const cases = [...corpus];
-  if (obscure)
-    cases.push({
-      query: obscure.name,
-      first: new RegExp(
-        `^${obscure.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
-      ),
-      expect: [],
-      within: 1,
-    });
+  for (const tier of [1, 0]) {
+    const name = await unique(tier);
+    if (name)
+      cases.push({
+        query: name,
+        within: [
+          {
+            n: 3,
+            pattern: new RegExp(
+              `^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+            ),
+          },
+        ],
+      });
+  }
 
   const quality = [];
   const latency = [];
   let failures = 0;
   for (const item of cases) {
-    const rows = await search.search(item.query, 12);
-    const names = rows.map((row) => row.name);
-    const tierOf = await tiers(rows.map((row) => row.id));
-    const problems: string[] = [];
-    if (item.first && !item.first.test(names[0] ?? ""))
-      problems.push(`first is "${names[0] ?? "nothing"}"`);
-    for (const pattern of item.expect)
-      if (!names.slice(0, item.within).some((name) => pattern.test(name)))
-        problems.push(`${pattern} not in top ${item.within}`);
-    if (item.noNoiseInTop10) {
-      // Noise is allowed only as an exact name match (a game called "Game").
-      const exact = (name: string) =>
-        name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase() ===
-        item.query.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-      const noise = rows
-        .slice(0, 10)
-        .filter((row) => tierOf.get(row.id) === 0 && !exact(row.name));
-      if (noise.length) problems.push(`${noise.length} noise rows in top 10`);
-    }
+    const rows = await describe(
+      (await search.search(item.query, 12)).map((row) => row.id),
+    );
+    const problems = judge(item, rows);
     if (problems.length) failures++;
     quality.push({
       query: item.query,
-      expected:
-        item.first?.source ?? item.expect.map((p) => p.source).join(" & "),
       top5: rows
         .slice(0, 5)
-        .map((row) => `${row.name} [t${tierOf.get(row.id)}]`),
+        .map((row) => `${row.name} [t${row.tier} type ${row.type}]`),
       pass: problems.length === 0,
       problems,
     });

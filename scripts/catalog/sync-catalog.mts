@@ -7,7 +7,7 @@
  *   --reconcile           games and companies changed upstream since last pass
  *   --inbox               drain the IGDB webhook inbox
  *   --community           rebuild uloggd community stats and project them
- *   --relevance-rebuild   recompute every game's relevance tier from its row
+ *   --relevance-rebuild   recompute every game's relevance tier and score from its row
  *   --backfill-local      bring stored documents to the current field policy,
  *                         locally, without asking IGDB
  *   --embeds-sync         load the provider catalogue into the embed registry
@@ -204,9 +204,11 @@ async function runRelevanceRebuild() {
     const { rows } = await database.query<{ last: string | null; n: number }>(
       `with batch as (select id from catalog.games where id > $1 order by id limit 5000),
        updated as (
-         update catalog.games g set catalog_relevance_tier = catalog.game_relevance_tier(g), updated_at = now()
+         update catalog.games g set catalog_relevance_tier = catalog.game_relevance_tier(g),
+           catalog_relevance_score = catalog.game_relevance_score(g), updated_at = now()
          from batch b
-         where g.id = b.id and g.catalog_relevance_tier is distinct from catalog.game_relevance_tier(g)
+         where g.id = b.id and (g.catalog_relevance_tier is distinct from catalog.game_relevance_tier(g)
+           or g.catalog_relevance_score is distinct from catalog.game_relevance_score(g))
          returning 1
        )
        select (select max(id) from batch)::text as last, (select count(*) from updated)::int as n`,
