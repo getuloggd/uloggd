@@ -1,7 +1,11 @@
+import { loadTestEnvironment } from "../../scripts/testing/load-test-environment";
 import { randomUUID } from "node:crypto";
 import { config } from "dotenv";
 import { createClient } from "redis";
 import { createRedisCatalogStore } from "../../src/integrations/redis/redis-catalog-store";
+// Normally already done by the test:db preload; repeated so a file run on
+// its own cannot reach production either.
+loadTestEnvironment({ requireFlag: true });
 config({ path: ".env.local", quiet: true });
 export const hasRedis = Boolean(
   process.env.REDIS_TEST_URL || process.env.REDIS_URL,

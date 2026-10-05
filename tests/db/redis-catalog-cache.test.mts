@@ -1,3 +1,4 @@
+import "../../scripts/testing/require-test-database";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";

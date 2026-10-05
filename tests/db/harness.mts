@@ -1,3 +1,4 @@
+import { loadTestEnvironment } from "../../scripts/testing/load-test-environment";
 import { config } from "dotenv";
 import pg from "pg";
 
@@ -19,6 +20,9 @@ import pg from "pg";
  * against a real database, which is the point: a mock would have agreed with
  * every wrong assumption listed above.
  */
+// Normally already done by the test:db preload; repeated so a file run on
+// its own cannot reach production either.
+loadTestEnvironment({ requireFlag: true });
 config({ path: ".env.local", quiet: true });
 
 export const DATABASE_URL = process.env.DIRECT_URL ?? "";

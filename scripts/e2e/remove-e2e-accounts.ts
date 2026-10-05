@@ -1,6 +1,10 @@
+import { loadTestEnvironment } from "../testing/load-test-environment";
 import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 import { config } from "dotenv";
 import { Client } from "pg";
+// Test tooling: refused against anything that could be production, and the
+// local test environment wins over .env.local.
+loadTestEnvironment({ requireFlag: true });
 config({ path: ".env.local", quiet: true });
 
 /** Reserved fixture emails only; moderation of real accounts aborts cleanup. */

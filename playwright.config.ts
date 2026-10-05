@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { loadEnvConfig } from "@next/env";
+import { loadTestEnvironment } from "./scripts/testing/load-test-environment";
 
 /**
  * Serve the site the way it is served in production rather than from the
@@ -8,6 +9,10 @@ import { loadEnvConfig } from "@next/env";
 const built = Boolean(process.env.CI || process.env.ULOGGD_E2E_BUILT);
 // The test runner needs the same environment as its server. Otherwise signed-in
 // specs silently skip even though Next loaded the credentials from .env.local.
+// The guard loads `.env.test.local` and `.env.local` first and refuses any
+// connection that could be production, before a fixture connects or the
+// server below starts with this environment (and ULOGGD_E2E=1).
+loadTestEnvironment();
 loadEnvConfig(process.cwd(), !built);
 
 export default defineConfig({

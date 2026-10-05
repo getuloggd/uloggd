@@ -2,6 +2,11 @@ import type { BrowserContext } from "@playwright/test";
 import { Client } from "pg";
 import { randomUUID, randomBytes } from "node:crypto";
 import { identityTransactionSql } from "../../../src/server/db/transaction-context";
+import { loadTestEnvironment } from "../../../scripts/testing/load-test-environment";
+
+// Fixtures write rows. The config already checked, but a spec can be run in
+// ways that skip it, so the fixture refuses production on its own as well.
+loadTestEnvironment();
 
 export const canSignIn = Boolean(
   process.env.DIRECT_URL || process.env.DATABASE_URL,

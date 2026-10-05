@@ -1,3 +1,4 @@
+import "../../scripts/testing/require-test-database";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { hasDatabase, makeProfile, withRollback, type Tx } from "./harness.mts";
