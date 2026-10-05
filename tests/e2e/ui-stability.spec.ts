@@ -35,9 +35,13 @@ test("uses Home as the community destination without a separate Feed", async ({
       .getByRole("heading", { name: "Em breve" })
       .locator("xpath=ancestor::section[contains(@class, 'discovery-lane')]")
       .locator(".shelf-carousel-track");
-    await page.getByRole("button", { name: "Em breve: próximo" }).click();
+    // No arrows or pause: the shelf drifts on its own, forever, and the
+    // hand drags it like any other carousel on the site.
+    await expect(page.locator(".shelf-carousel-controls")).toHaveCount(0);
     await expect
-      .poll(() => upcomingTrack.evaluate((node) => node.scrollLeft))
+      .poll(() => upcomingTrack.evaluate((node) => node.scrollLeft), {
+        timeout: 10_000,
+      })
       .toBeGreaterThan(0);
   }
 

@@ -251,19 +251,24 @@ test.describe("shelves that read your own library", () => {
       page.locator(".home-popular-carousel .quick-game-card").first(),
     ).toBeVisible();
 
-    const cardWidths = await page.evaluate(() => ({
-      playNext:
-        document
-          .querySelector(".home-playing-carousel .quick-game-card")
-          ?.getBoundingClientRect().width ?? null,
-      catalogue:
-        document
-          .querySelector(".home-popular-carousel .quick-game-card")
-          ?.getBoundingClientRect().width ?? null,
-    }));
-    expect(cardWidths.playNext).not.toBeNull();
-    expect(cardWidths.catalogue).not.toBeNull();
-    expect(cardWidths.playNext!).toBeCloseTo(cardWidths.catalogue!, 1);
+    // Polled, because a card grows in from 97% as it mounts and a reading
+    // mid-entrance compares an animation, not a layout.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const width = (selector: string) =>
+            document.querySelector(selector)?.getBoundingClientRect().width ??
+            null;
+          const playNext = width(".home-playing-carousel .quick-game-card");
+          const catalogue = width(".home-popular-carousel .quick-game-card");
+          return playNext !== null &&
+            catalogue !== null &&
+            Math.abs(playNext - catalogue) < 0.05
+            ? "same"
+            : `${playNext} vs ${catalogue}`;
+        }),
+      )
+      .toBe("same");
     // Five weeks, in words, under the card. The number is computed rather than
     // stored, so a wrong unit would read as "parado há 35 semanas" and still
     // look like a working feature.
@@ -301,7 +306,7 @@ test.describe("shelves that read your own library", () => {
     // is the one this test is about.
     await page.goto("/pt-BR/reviews");
     await page.locator("main").first().waitFor({ state: "visible" });
-    const archive = page.locator(".reviews-scope-tabs");
+    const archive = page.locator(".reviews-scope-tabs:visible");
     await expect(archive).toBeVisible({ timeout: 20_000 });
     await expect(archive.getByRole("link")).toHaveCount(4);
     await expect(archive.getByRole("link", { name: "Jornadas" })).toBeVisible();

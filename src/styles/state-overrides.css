@@ -111,14 +111,7 @@
   }
 }
 
-:root[data-reduce-motion="true"] .shelf-carousel-autoplay-control {
-  display: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .shelf-carousel-autoplay-control {
-    display: none;
-  }
   .report-dialog-overlay[data-state],
   .report-dialog[data-state],
   .report-success {

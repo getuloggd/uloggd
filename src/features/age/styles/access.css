@@ -397,13 +397,6 @@ and route recovery. */
     padding-right: 0;
     overflow: hidden;
   }
-  .home-popular-carousel {
-    padding-top: 44px;
-  }
-  .home-popular-carousel .shelf-carousel-controls {
-    top: 0;
-    bottom: auto;
-  }
   .home-popular-carousel .shelf-carousel-track,
   .discovery-games .shelf-carousel-track {
     padding-right: 0;
@@ -412,20 +405,6 @@ and route recovery. */
     grid-auto-columns: clamp(112px, 28vw, 132px);
     gap: 12px;
     padding-right: 0;
-  }
-  .shelf-carousel-controls {
-    display: none;
-  }
-  .shelf-carousel[data-autoplay] .shelf-carousel-controls {
-    display: flex;
-  }
-  .shelf-carousel[data-autoplay]
-    .shelf-carousel-controls
-    button:not(.shelf-carousel-autoplay-control) {
-    display: none;
-  }
-  .discovery-games {
-    padding-top: 44px;
   }
 }
 

@@ -596,43 +596,19 @@
 .shelf-carousel-track > * {
   scroll-snap-align: start;
 }
-.shelf-carousel-controls {
-  position: absolute;
-  z-index: 1;
-  right: 0;
-  bottom: calc(100% + 16px);
-  display: flex;
-  gap: 6px;
+.shelf-carousel-track {
+  cursor: grab;
 }
-.shelf-carousel-controls button {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--control-border);
-  border-radius: 7px;
-  background: var(--console-raised);
-  color: var(--screen-dim);
-  cursor: pointer;
-  transition:
-    background-color var(--motion-quick) var(--ease-out),
-    color var(--motion-quick) var(--ease-out),
-    transform var(--motion-instant) var(--ease-out);
+/* Snapping waits for the hand to let go; during a drag it fought it. */
+.shelf-carousel[data-dragging] .shelf-carousel-track {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  user-select: none;
 }
-.shelf-carousel-controls button:hover:not(:disabled) {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.shelf-carousel-controls button:active:not(:disabled) {
-  transform: scale(0.97);
-}
-.shelf-carousel-controls button:focus-visible {
+.shelf-carousel-track:focus-visible {
   outline: 2px solid var(--brand-blurple-bright);
   outline-offset: 2px;
-}
-.shelf-carousel-controls button:disabled {
-  opacity: 0.3;
-  cursor: default;
+  border-radius: 8px;
 }
 .quick-game-card {
   min-width: 0;
@@ -952,9 +928,12 @@ a.year-genre-name:focus-visible {
   background: var(--console-hover);
   color: var(--screen-white);
 }
-.quick-menu [role="menuitem"] > svg:last-child,
+/* Only a trailing icon (the submenu arrow, a check) is pushed to the end.
+   An item whose label is plain text has its leading icon as its last
+   element too, and "Adicionar à lista" ended up right-aligned. */
+.quick-menu [role="menuitem"] > svg:last-child:not(:first-child),
 .quick-menu [role="menuitemcheckbox"] > span:last-child,
-.quick-menu [data-popup-open] > svg:last-child {
+.quick-menu [data-popup-open] > svg:last-child:not(:first-child) {
   margin-left: auto;
 }
 .quick-menu [data-liked] {
@@ -1128,15 +1107,9 @@ a.year-genre-name:focus-visible {
 .discovery-games {
   min-width: 0;
   margin-top: 0;
-  padding-top: 44px;
 }
 .discovery-games .shelf-carousel-track {
   gap: 10px;
-}
-.discovery-games .shelf-carousel-controls {
-  top: 0;
-  right: 0;
-  bottom: auto;
 }
 .discovery-games .quick-game-card {
   min-width: 0;
