@@ -55,7 +55,11 @@ type Expectation = {
   not?: { n: number; pattern: RegExp };
 };
 
-const CANONICAL = new Set([0, 8, 9]);
+// Complete games: main, remake, remaster and expanded. IGDB files some
+// originals as "expanded" (Final Fantasy VII, id 427, is the 1997 game with
+// 1,634 ratings; Mario Kart 8 Deluxe is another), so they count as canonical.
+// Bundles, mods, packs, DLC, ports and updates do not.
+const CANONICAL = new Set([0, 8, 9, 10]);
 
 const corpus: Expectation[] = [
   {

@@ -98,16 +98,55 @@ Obscure is not garbage: it is searchable and browsable. Noise is hidden from
 shelves and partial queries but **always findable by its exact name or alias**.
 `catalog:relevance:rebuild` recomputes every tier in batches after a rule change.
 
+## Relevance score
+
+The tier says what is visible; `catalog_relevance_score` (0 to 100, migration
+0004, `catalog.relevance_score(...)`) orders what is visible. It is
+deterministic, rebuilt by `catalog:relevance:rebuild`, never shown and never a
+popularity:
+
+- completeness, up to 30: cover 8, release date 4, platforms 2 plus one per
+  extra up to 3, companies 3, website or store link 3, summary 3, part of a
+  franchise or collection 4;
+- attention, up to 70: `8 ln(1 + IGDB rating count) + 4 ln(1 + hypes)`, the
+  two private hints on a log scale, so five ratings and five thousand stay
+  far apart;
+- type: bundles, mods, episodes, seasons, forks, packs and updates -18, DLC
+  and expansions -10, standalone expansions, expanded games and ports -4;
+- status: cancelled or rumoured -10, offline or delisted -2.
+
 ## Search order
 
-`src/integrations/catalog-postgres/search-provider.ts`, one SQL statement:
+`src/integrations/catalog-postgres/search-provider.ts`, one SQL statement, one
+continuous score:
 
-1. exact canonical name, 2. exact alias, 3. name prefix, 4. alias prefix,
-2. full-text match, 6. trigram (typos);
-   then, inside the same text rank: relevance tier, uloggd popularity, text
-   similarity, shorter name. Accents and case are folded (`pokemon` finds
-   `Pokémon`). A filter sort (rating, newest, name) applies inside the text rank,
-   never above it: popularity never outranks an exact match.
+```
+final = text + 0.9 x catalog_relevance_score + uloggd boost (0..10)
+```
+
+- text: exact canonical 100, exact alias 85, canonical prefix
+  `55 + 30 x coverage`, words of the canonical name `70 x word similarity`,
+  alias prefix `45 + 20 x coverage`, alias words `45 x word similarity`, a
+  typo `120 x (similarity - 0.5)` on the name (`100 x` on an alias). An exact
+  name keeps the largest bonus but is not absolute: a well-known game passes
+  a weak exact match when the gap is large, and a close misspelling of a
+  known game passes an obscure prefix.
+- uloggd boost: `10 x popularity / (popularity + 1500)`. It helps; most games
+  have none yet, so nothing depends on it.
+- visibility widens progressively: normal and established games with a
+  cover; obscure ones only when those do not fill the page; noise only on an
+  exact name or alias. A game without a cover appears only by its exact name.
+- candidates come from indexes, each bounded by the relevance score: exact
+  name and alias, name prefix (as an index range), words (the last one as a
+  prefix), games uloggd people played, and typos only while whole words have
+  not filled the page. `games_search_surface` serves the default surface in
+  score order. Accents and case are folded.
+- an explicit sort (rating, newest, name) orders first and the score breaks
+  its ties. Browsing without a query shows tier 2 and up.
+
+`npm run catalog:search:diagnose -- [queries]` prints the private ranking
+table (type, tier, catalogue score, uloggd popularity, match, final score);
+`npm run catalog:benchmark` runs the relevance corpus and fails on a miss.
 
 ## Community signals
 
