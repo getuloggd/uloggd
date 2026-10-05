@@ -56,7 +56,8 @@
 .app-tabs > :is(button, a) > svg {
   flex: none;
 }
-.app-tabs > :is(button, a) > .app-tab-count {
+.app-tabs > :is(button, a) > .app-tab-count,
+.review-history-strip > header .app-tab-count {
   display: inline-grid;
   place-items: center;
   flex: none;

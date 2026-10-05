@@ -313,12 +313,6 @@
 .social-editor-dialog .social-editor-form.studio-choose-step > footer {
   padding: 14px 24px max(14px, env(safe-area-inset-bottom));
 }
-/* The year in the line above the game's name, not against the close button. */
-.social-editor-dialog > header .social-editor-year {
-  margin-left: 0;
-  color: inherit;
-  font: inherit;
-}
 .studio-choose-actions [data-primary] {
   background: var(--brand-blurple);
   color: white;

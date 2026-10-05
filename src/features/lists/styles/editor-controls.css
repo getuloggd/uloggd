@@ -8,6 +8,12 @@
   color: var(--screen-muted);
   font: 400 0.75rem var(--interface-font-family);
 }
+/* A year in the line above the game's name, not against the close button. */
+.social-editor-dialog > header .social-editor-year {
+  margin-left: 0;
+  color: inherit;
+  font: inherit;
+}
 /* The sticky footer and the step bar bleed to the form's edges with negative
    margins. Hard-coding 20px there meant they overhung by 8px once the journey
    editor tightened its padding on mobile, visibly misaligned, and enough to
@@ -241,6 +247,10 @@
   border: 0;
   background: transparent;
   box-shadow: none !important;
+}
+/* The field draws the focus ring; the input inside it drew a second one. */
+.game-list-picker-search input:is(:focus, :focus-visible) {
+  outline: none;
 }
 .game-list-picker-search button {
   display: grid;

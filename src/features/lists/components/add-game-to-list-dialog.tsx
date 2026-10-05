@@ -187,10 +187,17 @@ export function AddGameToListDialog({
                   "Add to list",
                   "Añadir a la lista",
                 )}
+                {game.releaseYear ? (
+                  <>
+                    {" · "}
+                    <time className="social-editor-year">
+                      {game.releaseYear}
+                    </time>
+                  </>
+                ) : null}
               </span>
               <Dialog.Title>{game.name}</Dialog.Title>
             </div>
-            {game.releaseYear && <time>{game.releaseYear}</time>}
             <Dialog.Close aria-label={t.close} disabled={pending}>
               <X size={19} />
             </Dialog.Close>
