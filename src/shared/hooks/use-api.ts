@@ -3,6 +3,18 @@
 import { useEffect, useState } from "react";
 import { api, isReadAccessFailure } from "@/shared/api/api-client";
 
+// Answers a section asked to remember, by path, for as long as it asked. Each
+// entry removes itself when it expires, so render only ever asks "is it here",
+// never what time it is.
+const remembered = new Map<string, unknown>();
+
+function keep(path: string, payload: unknown, ms: number) {
+  remembered.set(path, payload);
+  window.setTimeout(() => {
+    if (remembered.get(path) === payload) remembered.delete(path);
+  }, ms);
+}
+
 export type ApiState<T> = {
   /**
    * The whole answer, envelope included.
@@ -50,6 +62,7 @@ export function useApi<T>(
   path: string | null,
   {
     keepPrevious = false,
+    remember = 0,
   }: {
     /**
      * Keep showing the last successful answer while a new path loads or fails.
@@ -60,6 +73,14 @@ export function useApi<T>(
      * skeleton belongs to the first load, when there is nothing to show yet.
      */
     keepPrevious?: boolean;
+    /**
+     * Milliseconds to keep a successful answer for the rest of the visit.
+     *
+     * For a read that a page mounted afresh asks again with the same path:
+     * switching search tabs mounts each tab's page anew, and without this the
+     * results already seen were fetched, and blinked, on every switch back.
+     */
+    remember?: number;
   } = {},
 ): ApiState<T> {
   type Answer = {
@@ -78,6 +99,8 @@ export function useApi<T>(
 
   useEffect(() => {
     if (path === null) return;
+    // Already known, and this is not a retry: nothing to ask.
+    if (remember > 0 && attempt === 0 && remembered.has(path)) return;
 
     // A flag rather than an AbortController. Two sections often want the same
     // answer, and `api.get` shares a read that is already in flight, which it
@@ -89,6 +112,7 @@ export function useApi<T>(
     api
       .get<T>(path)
       .then((payload) => {
+        if (remember > 0) keep(path, payload, remember);
         if (listening) {
           const answer = { path, attempt, payload, error: null };
           setAnswers({ answer, lastSuccess: answer });
@@ -108,12 +132,16 @@ export function useApi<T>(
     return () => {
       listening = false;
     };
-  }, [path, attempt]);
+  }, [path, attempt, remember]);
 
+  const recalled =
+    remember > 0 && path !== null && attempt === 0 && remembered.has(path)
+      ? { path, attempt, payload: remembered.get(path) as T, error: null }
+      : null;
   const current =
     answer && answer.path === path && answer.attempt === attempt
       ? answer
-      : null;
+      : recalled;
   const shown =
     current?.error === null
       ? current

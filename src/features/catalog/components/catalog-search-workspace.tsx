@@ -422,7 +422,9 @@ export function CatalogSearchWorkspace({
   const search = writeCatalogFilters(filters).toString();
   const results = useApi<ApiCatalogPage>(
     `/games${search ? `?${search}` : ""}`,
-    { keepPrevious: true },
+    // Back on this tab with the same words, the results already seen show at
+    // once instead of being fetched again.
+    { keepPrevious: true, remember: 60_000 },
   );
   const games = useMemo(
     () => (results.payload?.data ?? []).map(catalogGame),
@@ -441,6 +443,7 @@ export function CatalogSearchWorkspace({
     data: { igdb_id: number; rating: number; rating_count: number }[];
   }>(shownIds ? `/games/ratings?ids=${shownIds}` : null, {
     keepPrevious: true,
+    remember: 60_000,
   });
   const communityRatings = useMemo(
     () =>

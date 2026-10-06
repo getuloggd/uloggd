@@ -510,6 +510,21 @@ export default async function ProfilePage({ params }: Props) {
                     <RelativeTime value={profile.created_at} lang={lang} />
                   </span>
                 </p>
+                {/* Up here with the handle and the join date rather than down
+                    the page. It is the one line about this person that stops
+                    being true while somebody reads it, and the identity block
+                    is where you look to find out who you are looking at right
+                    now. Hidden when interaction is blocked, along with
+                    everything else this account would be telling the viewer. */}
+                {!interactionBlocked && (
+                  <Suspense fallback={null}>
+                    <SteamPlayingPresence
+                      steamId={profile.steam_id}
+                      visible={Boolean(profile.steam_playing_visible)}
+                      lang={lang}
+                    />
+                  </Suspense>
+                )}
               </div>
             </div>
           </div>
@@ -788,18 +803,6 @@ export default async function ProfilePage({ params }: Props) {
               lang={lang}
             />
           </Suspense>
-          {/* Beside the stream, the other thing on a profile that is only
-              true right now: a small card with the game, rather than a chip
-              squeezed into the identity row. */}
-          {!interactionBlocked && (
-            <Suspense fallback={null}>
-              <SteamPlayingPresence
-                steamId={profile.steam_id}
-                visible={Boolean(profile.steam_playing_visible)}
-                lang={lang}
-              />
-            </Suspense>
-          )}
           {profile.drawer && (
             <section className="profile-drawer">
               <div className="social-section-title">

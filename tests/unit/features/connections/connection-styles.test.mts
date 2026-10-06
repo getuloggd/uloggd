@@ -78,9 +78,8 @@ test("the two presence cards are both actually styled", async () => {
   const css = await stylesheets();
   for (const anchor of [
     "steam-playing-card",
-    "steam-playing-game",
-    "steam-playing-cover",
-    "steam-playing-open",
+    "steam-playing-mark",
+    "steam-playing-body",
     "twitch-live-card",
     "twitch-live-thumb",
     "twitch-live-badge",
