@@ -5,7 +5,7 @@ import type { CommentScope } from "@/features/privacy/comment-scope";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, EyeOff, Gamepad2, ImageOff } from "lucide-react";
+import { EyeOff, Gamepad2, ImageOff } from "lucide-react";
 import { notFound } from "next/navigation";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { LikeButton } from "@/components/shared/like-button";
@@ -147,15 +147,6 @@ export default async function ScreenshotPage({ params }: Props) {
       data-context-kind="screenshot"
       data-context-href={`/${lang}/shot/${shot.public_id}`}
     >
-      <Link className="page-back-link" href={`/${lang}/game/${shot.game_slug}`}>
-        <ArrowLeft size={14} />{" "}
-        {tri(
-          lang,
-          `Voltar para ${game?.name ?? "o jogo"}`,
-          `Back to ${game?.name ?? "the game"}`,
-          `Volver a ${game?.name ?? "el juego"}`,
-        )}
-      </Link>
       {/* Two columns where there is room: the picture takes the width, and
           the conversation reads down the side rather than as a narrow strip
           under a much wider card. */}

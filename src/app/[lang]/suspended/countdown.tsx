@@ -42,7 +42,12 @@ export function SuspensionCountdown({
           )}
         </strong>
         <Link href={`/${lang}`} prefetch={false}>
-          {tri(lang, "Voltar ao uloggd", "Back to uloggd", "Volver a uloggd")}
+          {tri(
+            lang,
+            "Continuar no uloggd",
+            "Continue to uloggd",
+            "Continuar en uloggd",
+          )}
         </Link>
       </div>
     );

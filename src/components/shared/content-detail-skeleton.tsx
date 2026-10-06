@@ -10,7 +10,6 @@ export function ContentDetailSkeleton({
         aria-busy="true"
         aria-label="Loading review"
       >
-        <span className="skeleton-block skeleton-back" />
         <article className="review-page-card skeleton-review-detail">
           <header>
             <span className="skeleton-block" />
@@ -59,7 +58,6 @@ export function ContentDetailSkeleton({
         aria-busy="true"
         aria-label="Loading journey"
       >
-        <span className="skeleton-block skeleton-back" />
         <article className="journal-page-card skeleton-journal-detail">
           <header>
             <span className="skeleton-block" />
@@ -111,7 +109,6 @@ export function ContentDetailSkeleton({
         aria-busy="true"
         aria-label="Loading journal entry"
       >
-        <span className="skeleton-block skeleton-back" />
         <article className="review-page-card skeleton-review-detail">
           <header>
             <span className="skeleton-block" />
@@ -156,7 +153,6 @@ export function ContentDetailSkeleton({
       aria-busy="true"
       aria-label="Loading"
     >
-      <span className="skeleton-block skeleton-back" />
       <div className="skeleton-review-card">
         <span className="skeleton-block" />
         <div>

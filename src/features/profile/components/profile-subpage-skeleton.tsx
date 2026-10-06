@@ -14,7 +14,6 @@ export function ProfileSubpageSkeleton({
       aria-busy="true"
       aria-label="Loading"
     >
-      <span className="skeleton-block skeleton-back" />
       <div className="skeleton-block skeleton-title" />
       {variant === "connections" ? (
         <ConnectionsBodySkeleton />

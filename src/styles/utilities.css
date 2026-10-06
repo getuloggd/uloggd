@@ -2,10 +2,6 @@
 [data-pagination-start] {
   scroll-margin-top: 96px;
 }
-a.page-back-link,
-a.page-back-link:is(:hover, :focus-visible) {
-  text-decoration: none !important;
-}
 .series-workspace {
   gap: 20px;
 }

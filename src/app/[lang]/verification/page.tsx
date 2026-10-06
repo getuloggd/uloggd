@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { notFound } from "next/navigation";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { socialMetadata } from "@/server/seo/seo";
@@ -100,11 +99,6 @@ export default async function VerificationPage({ params }: Props) {
 
   return (
     <main className="social-page verification-page">
-      <Link className="page-back-link" href={`/${lang}`}>
-        <ArrowLeft size={14} />
-        {tri(lang, "Voltar ao início", "Back home", "Volver al inicio")}
-      </Link>
-
       <article className="verification-document">
         <header className="verification-hero">
           <div className="verification-mark" aria-hidden="true">

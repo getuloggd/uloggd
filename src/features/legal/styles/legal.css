@@ -1,156 +1,13 @@
-/* Legal documents. Split out of globals.css. */
-.legal-shell {
-  min-height: 100vh;
-  background: var(--console-canvas);
-}
-.legal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: min(calc(100% - 40px), 1240px);
-  min-height: 82px;
-  margin: 0 20px;
-  border-bottom: 1px solid var(--shell-line);
-}
-/* The document at a length that reads, and beside it on a wide screen the
-   other documents and an index of this one, sticky while it scrolls. It was a
-   760px column with the rest of a 1920 screen empty, and three tabs a row so
-   the fourth sat alone underneath. */
-.legal-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 40px;
-  width: min(calc(100% - 40px), 1240px);
-  margin: 0 20px;
-  padding: 56px 0 100px;
-}
-.legal-document {
-  min-width: 0;
-  max-width: 780px;
-}
-.legal-toc {
-  display: none;
-}
-@media (min-width: 1100px) {
-  .legal-page {
-    grid-template-columns: 280px minmax(0, 780px);
-    gap: 56px;
-  }
-  .legal-aside {
-    position: sticky;
-    top: 24px;
-    align-self: start;
-    display: grid;
-    gap: 24px;
-    max-height: calc(100vh - 48px);
-    overflow-y: auto;
-  }
-  .legal-aside .legal-document-nav {
-    grid-template-columns: minmax(0, 1fr);
-    margin-bottom: 0;
-  }
-  .legal-aside .legal-document-nav a {
-    justify-content: flex-start;
-  }
-  .legal-toc {
-    display: grid;
-    gap: 10px;
-  }
-  .legal-toc > span {
-    color: var(--screen-muted);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .legal-toc ol {
-    display: grid;
-    gap: 2px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border-left: 1px solid var(--shell-line);
-  }
-  .legal-toc a {
-    display: block;
-    padding: 5px 0 5px 12px;
-    color: var(--screen-dim);
-    font-size: 0.75rem;
-    line-height: 1.4;
-  }
-  .legal-toc a:hover {
-    color: var(--screen-white);
-  }
-}
-.legal-content section {
-  scroll-margin-top: 24px;
-}
-.legal-document-nav {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 40px;
-  padding: 5px;
-  border: 1px solid var(--surface-border);
-  border-radius: 10px;
-  background: var(--console-inset);
-}
-.legal-document-nav a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 40px;
-  padding-inline: 10px;
-  border-radius: 6px;
+/* The legal documents sit in the API reference's frame (fumadocs), so the
+   title, description, body type and index are that frame's. What is left
+   here is what only a legal document has. */
+.legal-updated {
+  margin: -8px 0 0;
   color: var(--screen-muted);
-  font-size: 0.6875rem;
-  font-weight: 620;
-  transition:
-    color var(--motion-instant) var(--ease-out),
-    background-color var(--motion-instant) var(--ease-out);
+  font-size: 0.8125rem;
 }
-.legal-document-nav a:hover {
-  color: var(--screen-white);
-  background: var(--quiet-hover);
-}
-.legal-document-nav a[aria-current="page"] {
-  color: var(--screen-white);
-  background: var(--console-raised);
-  outline: 1px solid var(--shell-line-strong);
-  outline-offset: -1px;
-}
-.legal-title {
-  padding-bottom: 40px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.legal-title > span {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--brand-blurple-bright);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.legal-title h1 {
-  margin: 14px 0 12px;
-  font-size: clamp(2.25rem, 7vw, 3.375rem);
-  letter-spacing: -0.05em;
-}
-.legal-title p {
-  max-width: 620px;
-  margin: 0 0 16px;
-  color: var(--screen-dim);
-  font-size: 1rem;
-  line-height: 1.65;
-}
-.legal-title small {
-  color: var(--screen-muted);
-}
-.legal-title p.legal-untranslated {
-  margin: 18px 0 0;
+.legal-untranslated {
+  margin: 16px 0 0;
   padding: 12px 14px;
   border: 1px solid var(--surface-border);
   border-left: 3px solid var(--brand-blurple);
@@ -159,98 +16,31 @@
   color: var(--screen-dim);
   font-size: 0.875rem;
 }
+/* Sections are anchors for the index; they land below the site header. */
 .legal-content section {
-  padding-top: 38px;
+  scroll-margin-top: 80px;
 }
-.legal-content h2 {
-  margin: 0 0 14px;
-  font-size: 1.1875rem;
-  letter-spacing: -0.02em;
-}
-.legal-content p,
-.legal-content li {
-  color: var(--screen-dim);
-  font-size: 0.875rem;
-  line-height: 1.75;
-}
-.legal-content ul {
-  display: grid;
-  gap: 9px;
-  padding-left: 22px;
-}
-.legal-contact {
+.legal-content .legal-contact {
   display: flex;
-  gap: 13px;
-  margin-top: 52px;
-  padding: 20px;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 40px;
+  padding: 16px 18px;
   border: 1px solid rgb(88 101 242 / 27%);
   border-radius: 10px;
   background: var(--brand-blurple-wash);
   color: var(--tonal-brand-text);
 }
-.legal-contact strong,
-.legal-contact a {
+.legal-content .legal-contact svg {
+  flex: none;
+  margin-top: 2px;
+}
+.legal-content .legal-contact strong,
+.legal-content .legal-contact a {
   display: block;
 }
-.legal-contact a {
-  margin-top: 5px;
+.legal-content .legal-contact a {
+  margin-top: 4px;
   color: var(--tonal-brand-text);
-  font-size: 0.75rem;
-}
-@media (max-width: 620px) {
-  .legal-header {
-    width: min(calc(100% - 28px), 920px);
-    min-height: 56px;
-    margin-inline: 14px;
-  }
-  .legal-page {
-    gap: 28px;
-    width: min(calc(100% - 32px), 760px);
-    padding: 24px 0 80px;
-    margin-inline: 16px;
-  }
-  .legal-document-nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 5px;
-    margin: 0 0 28px;
-    padding: 5px;
-  }
-  .legal-document-nav a {
-    justify-content: center;
-    min-width: 0;
-    min-height: 58px;
-    padding: 7px 5px;
-    flex-direction: column;
-    gap: 5px;
-    font-size: 0.6875rem;
-    line-height: 1.25;
-    text-align: center;
-    text-wrap: balance;
-  }
-  .legal-title {
-    padding-bottom: 28px;
-  }
-  .legal-title h1 {
-    overflow-wrap: anywhere;
-    font-size: clamp(2rem, 11vw, 2.75rem);
-  }
-  .legal-title p {
-    font-size: 0.875rem;
-  }
-  .legal-content section {
-    padding-top: 30px;
-  }
-  .legal-content h2 {
-    font-size: 1.0625rem;
-  }
-  .legal-content p,
-  .legal-content li {
-    font-size: 0.8125rem;
-    line-height: 1.7;
-  }
-  .legal-contact {
-    margin-top: 36px;
-    padding: 16px;
-  }
+  font-size: 0.8125rem;
 }

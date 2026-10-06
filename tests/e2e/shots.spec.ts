@@ -189,7 +189,11 @@ test.describe("screenshot gallery", () => {
 
     // In the stream, beside the same controls a review of theirs carries.
     await page.goto(`/pt-BR/u/${owner.username}`);
-    const entry = page.locator('.activity-entry[data-kind="screenshot"]');
+    // Visible only: while the page is still streaming, Next keeps the next
+    // chunk in a hidden <div> at the end of the body before moving it in.
+    const entry = page.locator(
+      '.activity-entry[data-kind="screenshot"]:visible',
+    );
     await expect(entry).toHaveCount(1, { timeout: 30_000 });
     await expect(
       entry.locator(".activity-entry-actions:visible").first(),

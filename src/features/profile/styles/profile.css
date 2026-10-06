@@ -979,10 +979,21 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-.profile-connections-summary a:hover {
-  color: var(--screen-dim);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+/* The label carries the site's quiet underline. On the link itself it is
+   cancelled by the rule that keeps names plain (a profile link holding a
+   <strong>), so it is drawn on the word instead of the whole link. */
+.profile-connections-summary a > span {
+  text-decoration-line: underline;
+  text-decoration-color: var(--underline-quiet);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  transition:
+    color var(--motion-quick) var(--ease-out),
+    text-decoration-color var(--motion-quick) var(--ease-out);
+}
+.profile-connections-summary a:is(:hover, :focus-visible) > span {
+  color: var(--brand-blurple-bright);
+  text-decoration-color: currentColor;
 }
 .profile-stats {
   display: flex;

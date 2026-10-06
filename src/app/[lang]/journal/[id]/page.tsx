@@ -12,7 +12,6 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   Plus,
-  ArrowLeft,
   ArrowRight,
   CalendarDays,
   Check,
@@ -362,13 +361,6 @@ export default async function JournalPage({ params, searchParams }: Props) {
           ],
         })}
       />
-      <Link
-        className="page-back-link"
-        href={`/${lang}/game/${journey.game_slug}`}
-      >
-        <ArrowLeft size={14} />
-        {t.backToGame}
-      </Link>
 
       <article className="journal-page-card">
         <header className="journal-page-hero">

@@ -169,14 +169,6 @@ and lists */
 .skeleton-profile-header .skeleton-subtitle {
   margin-top: 0;
 }
-/* Matches .page-back-link so the placeholder does not change shape when the
-   real pill arrives. */
-.skeleton-back {
-  width: 132px;
-  height: 34px;
-  margin-bottom: 16px;
-  border-radius: 999px;
-}
 .account-slot-skeleton {
   cursor: default;
 }

@@ -10,7 +10,6 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowLeft,
   CalendarDays,
   Check,
   EyeOff,
@@ -216,15 +215,6 @@ export default async function ReviewPage({ params }: Props) {
           })}
         />
       )}
-      <Link
-        className="page-back-link"
-        href={`/${lang}/game/${review.game_slug}`}
-      >
-        <ArrowLeft size={14} />{" "}
-        {pt
-          ? `Voltar para ${game?.name ?? "o jogo"}`
-          : `Back to ${game?.name ?? "the game"}`}
-      </Link>
 
       <article className="review-page-card">
         <header className="review-page-header">

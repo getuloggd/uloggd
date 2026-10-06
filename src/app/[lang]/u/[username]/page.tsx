@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { avatarInitial } from "@/features/profile/avatar";
 import Link from "next/link";
 import {
-  ArrowLeft,
   Ban,
   BookOpen,
   CalendarDays,
@@ -307,10 +306,6 @@ function SuspendedProfile({
             <RelativeTime value={until} lang={lang} />
           </small>
         )}
-        <Link className="page-back-link" href={`/${lang}`}>
-          <ArrowLeft size={15} />
-          {tri(lang, "Voltar ao início", "Back home", "Volver al inicio")}
-        </Link>
       </section>
     </main>
   );

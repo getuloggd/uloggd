@@ -109,6 +109,17 @@
   width: 100%;
   padding: 8px 24px 40px;
 }
+/* fumadocs' grey is drawn for its own white page; on the site's slightly
+   tinted ground it falls just short of readable contrast (4.4:1). The site's
+   own secondary text colour, which is made for that ground, in both themes. */
+.docs-shell {
+  --color-fd-muted-foreground: var(--screen-dim);
+}
+/* With the top bar off, the sidebar keeps an empty link to "/" where the
+   docs' title would be: nothing to read, and a stop for a keyboard. */
+#nd-sidebar a[href="/"]:empty {
+  display: none;
+}
 
 /* The site owns the rail on the left. The reference's own navigation should
    read as a list on the page next to it, not as a second panel with its own

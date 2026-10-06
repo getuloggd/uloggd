@@ -8,7 +8,6 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowLeft,
   CalendarDays,
   Clock3,
   EyeOff,
@@ -147,24 +146,6 @@ export default async function DiaryEntryPage({ params }: Props) {
   };
   return (
     <main className="social-page diary-entry-page">
-      <Link
-        className="page-back-link"
-        href={
-          journey?.public_id
-            ? `/${lang}/journal/${journey.public_id}`
-            : `/${lang}/game/${entry.game_slug}`
-        }
-      >
-        <ArrowLeft size={14} />
-        {journey?.public_id
-          ? tri(
-              lang,
-              "Voltar à jornada",
-              "Back to journey",
-              "Volver al recorrido",
-            )
-          : t.backToGame}
-      </Link>
       <article className="review-page-card diary-entry-card">
         <header className="review-page-header">
           <Link

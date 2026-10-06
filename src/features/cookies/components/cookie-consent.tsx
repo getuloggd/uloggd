@@ -245,7 +245,12 @@ export function CookieConsent({ lang }: { lang: UiLang }) {
               ))}
             </div>
             <footer>
-              <Link href={`/${lang}/legal/cookies`}>
+              {/* The policy is a page of its own: the dialog closes as it
+                  opens, rather than staying over the text it points to. */}
+              <Link
+                href={`/${lang}/legal/cookies`}
+                onClick={() => setSettingsOpen(false)}
+              >
                 {tri(
                   lang,
                   "Ler política completa",
