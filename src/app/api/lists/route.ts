@@ -19,6 +19,7 @@ const querySchema = z.object({
   folder: z
     .union([z.literal("NONE"), z.string().regex(/^[0-9A-Za-z]{8,24}$/)])
     .optional(),
+  scope: z.enum(["own", "shared"]).optional(),
   limit: z.coerce
     .number()
     .int()
@@ -33,8 +34,18 @@ export async function GET(request: NextRequest) {
   );
   if (!parsed.success)
     return Response.json({ error: "invalid" }, { status: 400 });
-  const { profile, before, offset, limit, q, visibility, mode, sort, folder } =
-    parsed.data;
+  const {
+    profile,
+    before,
+    offset,
+    limit,
+    q,
+    visibility,
+    mode,
+    sort,
+    folder,
+    scope,
+  } = parsed.data;
   const viewer = await getAuthUser();
   const isOwner = viewer?.id === profile;
   const result = await asOwner(viewer?.id ?? null, (client) =>
@@ -49,6 +60,7 @@ export async function GET(request: NextRequest) {
       mode,
       sort,
       folder,
+      shared: scope === "shared",
     }),
   );
   // How many matched, beside the page of them. Without it the client keeps

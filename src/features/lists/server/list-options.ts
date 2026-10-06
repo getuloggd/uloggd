@@ -1,19 +1,82 @@
 import "server-only";
-import { eq, desc, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { ownedDatabase } from "@/server/db/owned-database";
-import { gameLists } from "@/server/db/schema/domain";
 import type { AuthUser } from "@/server/auth/session";
+import { getGamesByIds } from "@/integrations/igdb/igdb";
+import type { Visibility } from "@/features/privacy/visibility";
 
-export function readOwnerListOptions(owner: AuthUser, gameId: number) {
-  return ownedDatabase(owner, (db) =>
-    db
-      .select({
-        id: gameLists.id,
-        name: gameLists.name,
-        containsGame: sql<boolean>`exists(select 1 from public.game_list_items item where item.list_id=${gameLists.id} and item.igdb_id=${gameId})`,
-      })
-      .from(gameLists)
-      .where(eq(gameLists.profileId, owner.id))
-      .orderBy(desc(gameLists.updatedAt)),
-  );
+export type ListOption = {
+  id: string;
+  name: string;
+  containsGame: boolean;
+  /** How many games it holds. */
+  count: number;
+  kind: "COLLECTION" | "RANKED" | "TIERLIST";
+  visibility: Visibility;
+  /** Somebody else's list this account helps build, and whose it is. */
+  shared: boolean;
+  owner: string | null;
+  /** The covers of its first games, for a preview of what the list is. */
+  covers: string[];
+};
+
+/**
+ * The lists a game can go into, for the add-to-list dialogs: the account's own,
+ * then the shared lists it collaborates on, each with what makes it
+ * recognisable at a glance (its first covers, kind, size and visibility). Read
+ * under the account's own policies.
+ */
+export async function readOwnerListOptions(
+  owner: AuthUser,
+  gameId: number,
+): Promise<ListOption[]> {
+  type Row = {
+    id: string;
+    name: string;
+    kind: string | null;
+    ranked: boolean;
+    visibility: Visibility;
+    shared: boolean;
+    owner: string | null;
+    contains_game: boolean;
+    count: number;
+    preview: number[];
+  };
+  const rows = await ownedDatabase(owner, async (db) => {
+    const result = await db.execute(sql`
+      select l.id, l.name, l.kind, l.ranked, l.visibility,
+        l.profile_id <> ${owner.id} as shared,
+        (select p.username from public.profiles p where p.id = l.profile_id) as owner,
+        exists(select 1 from public.game_list_items item
+          where item.list_id = l.id and item.igdb_id = ${gameId}) as contains_game,
+        (select count(*)::int from public.game_list_items item where item.list_id = l.id) as count,
+        array(select item.igdb_id from public.game_list_items item where item.list_id = l.id
+          order by item.position asc, item.id asc limit 3) as preview
+      from public.game_lists l
+      where l.profile_id = ${owner.id}
+         or l.id in (select c.list_id from public.list_collaborators c where c.profile_id = ${owner.id})
+      order by (l.profile_id <> ${owner.id}), l.updated_at desc`);
+    return result.rows as unknown as Row[];
+  });
+  const ids = [...new Set(rows.flatMap((row) => row.preview ?? []))];
+  const games = ids.length ? await getGamesByIds(ids).catch(() => []) : [];
+  const cover = new Map(games.map((game) => [game.id, game.coverUrl]));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    containsGame: row.contains_game,
+    count: row.count,
+    kind:
+      row.kind === "TIERLIST"
+        ? "TIERLIST"
+        : row.ranked
+          ? "RANKED"
+          : "COLLECTION",
+    visibility: row.visibility,
+    shared: row.shared,
+    owner: row.shared ? row.owner : null,
+    covers: (row.preview ?? [])
+      .map((id) => cover.get(id))
+      .filter((url): url is string => Boolean(url)),
+  }));
 }

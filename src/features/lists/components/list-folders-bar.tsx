@@ -2,18 +2,19 @@
 
 import * as Dialog from "@/components/ui/dialog";
 import {
-  ChevronDown,
-  ChevronUp,
   FolderClosed,
   FolderOpen,
+  GripVertical,
   LoaderCircle,
   Pencil,
   Plus,
   Trash2,
   X,
 } from "lucide-react";
+import { Reorder, useDragControls } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { useStill } from "@/shared/hooks/use-still";
 import { api } from "@/shared/api/api-client";
 import type { ListFolder } from "@/features/lists/lists-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -56,6 +57,15 @@ export function ListFoldersBar({
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  // The order on screen while it is being arranged; written once a drag or a
+  // key press settles, then the server's answer replaces it.
+  const [order, setOrder] = useState(folders);
+  const [seen, setSeen] = useState(folders);
+  if (seen !== folders) {
+    setSeen(folders);
+    setOrder(folders);
+  }
+  const nameField = useRef<HTMLInputElement>(null);
 
   const oops = () =>
     setError(
@@ -81,25 +91,29 @@ export function ListFoldersBar({
   }
 
   /**
-   * Swaps a folder with its neighbour.
-   *
-   * Two writes rather than a drag: the order is a number on the row, and a
-   * pair of arrows says what it does without a pointer gesture nobody can
-   * discover. The whole list is renumbered from zero so a shelf that was
-   * never ordered does not start at whatever the rows happened to hold.
+   * Writes the order on screen, renumbered from zero so a shelf that was
+   * never ordered does not start at whatever the rows happened to hold. Only
+   * the rows whose number changed are written.
    */
-  const move = (index: number, by: -1 | 1) => {
-    const next = index + by;
-    if (next < 0 || next >= folders.length) return;
-    const order = [...folders];
-    [order[index], order[next]] = [order[next], order[index]];
+  const persist = (next: ListFolder[]) => {
+    if (next.every((folder, at) => folder.position === at)) return;
     void run(async () => {
-      for (let at = 0; at < order.length; at += 1)
-        if (order[at].position !== at)
-          await api.patch(`/lists/folders/${order[at].public_id}`, {
+      for (let at = 0; at < next.length; at += 1)
+        if (next[at].position !== at)
+          await api.patch(`/lists/folders/${next[at].public_id}`, {
             position: at,
           });
     });
+  };
+
+  /** The keyboard's way to arrange: arrows on a row's handle. */
+  const nudge = (index: number, by: -1 | 1) => {
+    const target = index + by;
+    if (target < 0 || target >= order.length) return;
+    const next = [...order];
+    [next[index], next[target]] = [next[target], next[index]];
+    setOrder(next);
+    persist(next);
   };
 
   const create = () => {
@@ -156,9 +170,22 @@ export function ListFoldersBar({
 
       {canManage && (
         <Dialog.Root open={open} onOpenChange={setOpen}>
-          <Dialog.Trigger className="list-folders-manage">
-            <FolderClosed size={13} aria-hidden />
-            {t.folders}
+          {/* At the end of the shelf it adds to, rather than a separate
+              "Folders" button across the row. The dialog it opens also
+              arranges, renames and removes them. */}
+          <Dialog.Trigger
+            className="list-folders-add"
+            aria-label={tri(
+              lang,
+              "Nova pasta ou organizar pastas",
+              "New folder or arrange folders",
+              "Nueva carpeta u organizar carpetas",
+            )}
+            onClick={() =>
+              window.setTimeout(() => nameField.current?.focus(), 60)
+            }
+          >
+            <Plus size={14} aria-hidden />
           </Dialog.Trigger>
           <Dialog.Portal>
             <Dialog.Overlay className="drawer-backdrop" />
@@ -180,109 +207,57 @@ export function ListFoldersBar({
                 </Dialog.Close>
               </header>
 
-              <ul className="list-folders-rows">
-                {folders.map((folder, index) => (
-                  <li key={folder.id}>
-                    {editing === folder.id ? (
-                      <form
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          const wanted = draft.trim();
-                          if (!wanted) return;
-                          void run(async () => {
-                            await api.patch(`/lists/folders/${folder.id}`, {
-                              name: wanted,
-                            });
-                            setEditing(null);
+              {order.length ? (
+                <Reorder.Group
+                  axis="y"
+                  values={order}
+                  onReorder={setOrder}
+                  className="list-folders-rows"
+                >
+                  {order.map((folder, index) => (
+                    <FolderRow
+                      key={folder.id}
+                      folder={folder}
+                      index={index}
+                      count={order.length}
+                      lang={lang}
+                      busy={busy}
+                      editing={editing === folder.id}
+                      draft={draft}
+                      onDraft={setDraft}
+                      onEdit={() => {
+                        setEditing(folder.id);
+                        setDraft(folder.name);
+                      }}
+                      onCancel={() => setEditing(null)}
+                      onRename={(wanted) =>
+                        void run(async () => {
+                          await api.patch(`/lists/folders/${folder.id}`, {
+                            name: wanted,
                           });
-                        }}
-                      >
-                        <input
-                          value={draft}
-                          onChange={(event) => setDraft(event.target.value)}
-                          maxLength={60}
-                          autoFocus
-                          aria-label={t.name}
-                        />
-                        <button type="submit" disabled={busy}>
-                          {t.save}
-                        </button>
-                        <button type="button" onClick={() => setEditing(null)}>
-                          {t.cancel}
-                        </button>
-                      </form>
-                    ) : (
-                      <>
-                        <span>
-                          {folder.name}
-                          <small>
-                            {tri(
-                              lang,
-                              `${folder.lists} ${folder.lists === 1 ? "lista" : "listas"}`,
-                              `${folder.lists} ${folder.lists === 1 ? "list" : "lists"}`,
-                              `${folder.lists} ${folder.lists === 1 ? "lista" : "listas"}`,
-                            )}
-                          </small>
-                        </span>
-                        {/* The owner's own order, which is what anybody means
-                          by their shelves. Alphabetical is not it. */}
-                        <button
-                          type="button"
-                          disabled={index === 0}
-                          aria-label={tri(lang, "Subir", "Move up", "Subir")}
-                          onClick={() => void move(index, -1)}
-                        >
-                          <ChevronUp size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={index === folders.length - 1}
-                          aria-label={tri(lang, "Descer", "Move down", "Bajar")}
-                          onClick={() => void move(index, 1)}
-                        >
-                          <ChevronDown size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={tri(
-                            lang,
-                            "Renomear",
-                            "Rename",
-                            "Renombrar",
-                          )}
-                          onClick={() => {
-                            setEditing(folder.id);
-                            setDraft(folder.name);
-                          }}
-                        >
-                          <Pencil size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={tri(lang, "Apagar", "Delete", "Borrar")}
-                          onClick={() =>
-                            void run(() =>
-                              api.delete(`/lists/folders/${folder.id}`),
-                            )
-                          }
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </>
-                    )}
-                  </li>
-                ))}
-                {!folders.length && (
-                  <li className="list-folders-none">
-                    {tri(
-                      lang,
-                      "Nenhuma pasta ainda.",
-                      "No folders yet.",
-                      "Todavía sin carpetas.",
-                    )}
-                  </li>
-                )}
-              </ul>
+                          setEditing(null);
+                        })
+                      }
+                      onDelete={() =>
+                        void run(() =>
+                          api.delete(`/lists/folders/${folder.id}`),
+                        )
+                      }
+                      onNudge={(by) => nudge(index, by)}
+                      onDropped={() => persist(order)}
+                    />
+                  ))}
+                </Reorder.Group>
+              ) : (
+                <p className="list-folders-none">
+                  {tri(
+                    lang,
+                    "Nenhuma pasta ainda. Crie a primeira abaixo.",
+                    "No folders yet. Create the first one below.",
+                    "Todavía sin carpetas. Crea la primera abajo.",
+                  )}
+                </p>
+              )}
 
               <form
                 className="list-folders-new"
@@ -292,6 +267,7 @@ export function ListFoldersBar({
                 }}
               >
                 <input
+                  ref={nameField}
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   maxLength={60}
@@ -327,5 +303,141 @@ export function ListFoldersBar({
         </Dialog.Root>
       )}
     </div>
+  );
+}
+
+/**
+ * One folder in the dialog: dragged by its handle (mouse or finger), or moved
+ * with the arrow keys while the handle has focus; renamed in place; removed.
+ */
+function FolderRow({
+  folder,
+  index,
+  count,
+  lang,
+  busy,
+  editing,
+  draft,
+  onDraft,
+  onEdit,
+  onCancel,
+  onRename,
+  onDelete,
+  onNudge,
+  onDropped,
+}: {
+  folder: ListFolder;
+  index: number;
+  count: number;
+  lang: UiLang;
+  busy: boolean;
+  editing: boolean;
+  draft: string;
+  onDraft: (value: string) => void;
+  onEdit: () => void;
+  onCancel: () => void;
+  onRename: (name: string) => void;
+  onDelete: () => void;
+  onNudge: (by: -1 | 1) => void;
+  onDropped: () => void;
+}) {
+  const t = uiText(lang);
+  const controls = useDragControls();
+  const still = useStill();
+  const onHandleKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "ArrowUp" && index > 0) {
+      event.preventDefault();
+      onNudge(-1);
+    } else if (event.key === "ArrowDown" && index < count - 1) {
+      event.preventDefault();
+      onNudge(1);
+    }
+  };
+  return (
+    <Reorder.Item
+      value={folder}
+      dragListener={false}
+      dragControls={controls}
+      onDragEnd={onDropped}
+      className="list-folders-row"
+      layout={still ? undefined : "position"}
+      // Lifted while it is being dragged, and only then.
+      whileDrag={
+        still
+          ? undefined
+          : { scale: 1.02, boxShadow: "0 10px 28px rgb(0 0 0 / 28%)" }
+      }
+    >
+      {editing ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const wanted = draft.trim();
+            if (wanted) onRename(wanted);
+          }}
+        >
+          <input
+            value={draft}
+            onChange={(event) => onDraft(event.target.value)}
+            maxLength={60}
+            autoFocus
+            aria-label={t.name}
+          />
+          <button type="submit" disabled={busy || !draft.trim()}>
+            {t.save}
+          </button>
+          <button type="button" onClick={onCancel}>
+            {t.cancel}
+          </button>
+        </form>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="list-folders-handle"
+            onPointerDown={(event) => controls.start(event)}
+            onKeyDown={onHandleKey}
+            aria-label={tri(
+              lang,
+              `Mover ${folder.name}: arraste, ou use as setas`,
+              `Move ${folder.name}: drag, or use the arrow keys`,
+              `Mover ${folder.name}: arrastra o usa las flechas`,
+            )}
+          >
+            <GripVertical size={14} aria-hidden />
+          </button>
+          <FolderClosed size={15} aria-hidden className="list-folders-icon" />
+          <span className="list-folders-name">
+            {folder.name}
+            <small>
+              {tri(
+                lang,
+                `${folder.lists} ${folder.lists === 1 ? "lista" : "listas"}`,
+                `${folder.lists} ${folder.lists === 1 ? "list" : "lists"}`,
+                `${folder.lists} ${folder.lists === 1 ? "lista" : "listas"}`,
+              )}
+            </small>
+          </span>
+          <button
+            type="button"
+            className="list-folders-action"
+            aria-label={tri(lang, "Renomear", "Rename", "Renombrar")}
+            onClick={onEdit}
+          >
+            <Pencil size={13} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="list-folders-action"
+            data-danger
+            aria-label={tri(lang, "Apagar", "Delete", "Borrar")}
+            onClick={onDelete}
+            disabled={busy}
+          >
+            <Trash2 size={13} aria-hidden />
+          </button>
+        </>
+      )}
+    </Reorder.Item>
   );
 }

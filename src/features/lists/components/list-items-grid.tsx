@@ -12,6 +12,7 @@ import { EASE_OUT, MOTION_MS, SPRING } from "@/shared/constants/motion";
 import { useRouter } from "next/navigation";
 import { api } from "@/shared/api/api-client";
 import { useEffect, useRef, useState } from "react";
+import { edgeScrollDelta } from "@/shared/utils/edge-scroll";
 import type { ComponentProps } from "react";
 import type { Game } from "@/integrations/igdb/igdb";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
@@ -122,27 +123,30 @@ export function ListItemsGrid({
     }
   }
 
-  function autoScroll() {
+  // When the pointer entered an edge band, and the last frame's time.
+  const edgeRef = useRef({ since: 0, frame: 0 });
+
+  function autoScroll(now: number) {
     if (!dragRef.current) {
       rafRef.current = 0;
+      edgeRef.current = { since: 0, frame: 0 };
       return;
     }
     const { x, y } = pointerRef.current;
-    const edge = 150;
-    const maxSpeed = 46;
-    const topLine = headerBottom() + edge;
-    let delta = 0;
-    if (y < topLine) {
-      const distance = Math.min(1, (topLine - y) / edge);
-      delta = -Math.ceil(distance * distance * maxSpeed);
-    } else if (y > window.innerHeight - edge) {
-      const distance = Math.min(1, (y - (window.innerHeight - edge)) / edge);
-      delta = Math.ceil(distance * distance * maxSpeed);
-    }
+    const elapsed = now - (edgeRef.current.frame || now);
+    edgeRef.current.frame = now;
+    const delta = edgeScrollDelta({
+      y,
+      top: headerBottom(),
+      bottom: window.innerHeight,
+      heldMs: edgeRef.current.since ? now - edgeRef.current.since : 0,
+      elapsedMs: elapsed || 16,
+    });
     if (delta) {
+      edgeRef.current.since ||= now;
       window.scrollBy(0, delta);
       applyPointerPosition(x, y);
-    }
+    } else edgeRef.current.since = 0;
     rafRef.current = requestAnimationFrame(autoScroll);
   }
 

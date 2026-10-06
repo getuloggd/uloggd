@@ -4,6 +4,7 @@ import { api, settle } from "@/shared/api/api-client";
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { edgeScrollDelta } from "@/shared/utils/edge-scroll";
 import { createPortal } from "react-dom";
 import * as Dialog from "@/components/ui/dialog";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
@@ -274,30 +275,32 @@ export function TierlistEditor({
     markDirty();
   }
 
-  function autoScroll() {
+  // When the pointer entered an edge band, and the last frame's time.
+  const edgeRef = useRef({ since: 0, frame: 0 });
+
+  function autoScroll(now: number) {
     if (!dragRef.current) {
       rafRef.current = 0;
+      edgeRef.current = { since: 0, frame: 0 };
       return;
     }
     const { x, y } = pointerRef.current;
     // The top band starts below the sticky header so the page already scrolls
-    // by the time the finger reaches it. Speed ramps quadratically to the edge.
-    const EDGE = 150;
-    const MAX = 46;
-    const height = window.innerHeight;
-    const topLine = headerBottom() + EDGE;
-    let dy = 0;
-    if (y < topLine) {
-      const t = Math.min(1, (topLine - y) / EDGE);
-      dy = -Math.ceil(t * t * MAX);
-    } else if (y > height - EDGE) {
-      const t = Math.min(1, (y - (height - EDGE)) / EDGE);
-      dy = Math.ceil(t * t * MAX);
-    }
+    // by the time the finger reaches it (see edgeScrollDelta for the ramp).
+    const elapsed = now - (edgeRef.current.frame || now);
+    edgeRef.current.frame = now;
+    const dy = edgeScrollDelta({
+      y,
+      top: headerBottom(),
+      bottom: window.innerHeight,
+      heldMs: edgeRef.current.since ? now - edgeRef.current.since : 0,
+      elapsedMs: elapsed || 16,
+    });
     if (dy !== 0) {
+      edgeRef.current.since ||= now;
       window.scrollBy(0, dy);
       applyMove(x, y);
-    }
+    } else edgeRef.current.since = 0;
     rafRef.current = requestAnimationFrame(autoScroll);
   }
 

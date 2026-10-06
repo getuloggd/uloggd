@@ -14,6 +14,8 @@ const schema = z.object({
   offset: z.coerce.number().int().min(0).max(48000).default(0),
   before: z.iso.datetime({ offset: true }).optional(),
   q: z.string().max(60).optional(),
+  /** own: the account's lists; shared: lists it collaborates on. */
+  scope: z.enum(["own", "shared"]).default("own"),
   folder: z
     .union([z.literal("NONE"), z.string().regex(/^[0-9A-Za-z]{8,24}$/)])
     .optional(),
@@ -36,6 +38,7 @@ export const GET = apiRoute({
       return readListPreviews(client, profile.id, identity?.profileId ?? null, {
         ...parsed.data,
         query: parsed.data.q,
+        shared: parsed.data.scope === "shared",
       });
     });
   },

@@ -98,12 +98,10 @@ test.describe("list folders", () => {
     await page.goBack();
     await page.waitForLoadState("networkidle");
 
-    // The count follows the filter, and nothing offers to load the rest of a
-    // list that is already whole: it used to keep the number the page was
-    // rendered with and print "2 of 2" over one card.
-    await expect(page.locator(".lists-toolbar-heading")).toContainText(
-      "1 de 2",
-    );
+    // One card for the one filed list, and nothing offers to load the rest
+    // of a list that is already whole: it used to keep the number the page
+    // was rendered with and offer more over one card.
+    await expect(cards).toHaveCount(1, { timeout: 20_000 });
     await expect(page.locator(".load-more-row")).toHaveCount(0);
 
     // And "no folder" is a real answer, not the absence of one.
@@ -206,7 +204,9 @@ test.describe("list folders", () => {
     await page.goto(`/pt-BR/u/${owner.username}/lists`);
     // No lists at all, and the folders are still here: somebody with none is
     // exactly the person who might want to set their shelves up first.
-    const manage = page.getByRole("button", { name: "Pastas" });
+    const manage = page.getByRole("button", {
+      name: "Nova pasta ou organizar pastas",
+    });
     await expect(manage).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(".lists-collection .lists-empty")).toBeVisible();
     // Nothing is filed, so there is nothing for "unfiled" to mean.
@@ -252,7 +252,9 @@ test.describe("list folders", () => {
     }
 
     await page.goto(`/pt-BR/u/${owner.username}/lists`);
-    const manage = page.getByRole("button", { name: "Pastas" });
+    const manage = page.getByRole("button", {
+      name: "Nova pasta ou organizar pastas",
+    });
     await expect(manage).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(".lists-row .list-preview:visible")).toHaveCount(
       2,
@@ -265,6 +267,26 @@ test.describe("list folders", () => {
     await expect(dialog.locator(".list-folders-rows")).toContainText("Séries", {
       timeout: 20_000,
     });
+    // A second folder, then arranged from the keyboard: the arrows on a
+    // row's handle move it, the same as dragging it.
+    await dialog.getByLabel("Nome da nova pasta").fill("Retrô");
+    await dialog.getByRole("button", { name: "Criar" }).click();
+    const rows = dialog.locator(".list-folders-row");
+    await expect(rows).toHaveCount(2, { timeout: 20_000 });
+    await expect(rows.nth(1)).toContainText("Retrô");
+    await dialog.getByRole("button", { name: /^Mover Retrô/ }).press("ArrowUp");
+    await expect(rows.nth(0)).toContainText("Retrô");
+    await expect
+      .poll(
+        async () =>
+          (
+            await context.request.get(
+              `/api/v1/profiles/${owner.username}/lists/folders`,
+            )
+          ).json() as Promise<{ data: { name: string }[] }>,
+        { timeout: 20_000 },
+      )
+      .toMatchObject({ data: [{ name: "Retrô" }, { name: "Séries" }] });
     await dialog.getByRole("button", { name: "Fechar" }).click();
 
     const chips = page.locator(".list-folders-chips:visible");
@@ -354,7 +376,9 @@ test.describe("list folders", () => {
     await expect(chips).not.toContainText("Pasta privada");
     await expect(chips).not.toContainText("Vazia");
     await expect(chips).not.toContainText("Seguidores");
-    await expect(page.getByRole("button", { name: "Pastas" })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Nova pasta ou organizar pastas" }),
+    ).toHaveCount(0);
     await chips.getByRole("button", { name: "2026 1", exact: true }).click();
     await expect(cards).toHaveCount(1);
     await expect(cards).toContainText("Pública organizada");
@@ -373,7 +397,9 @@ test.describe("list folders", () => {
     );
     await expect(cards).toHaveCount(1);
     await expect(cards).not.toContainText("Segredo");
-    await expect(page.getByRole("button", { name: "Pastas" })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Nova pasta ou organizar pastas" }),
+    ).toHaveCount(0);
     const changed = await context.request.patch(
       `/api/v1/lists/folders/${year.public_id}`,
       {

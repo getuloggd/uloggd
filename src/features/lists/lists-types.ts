@@ -94,5 +94,7 @@ export type ProfileLists = {
   matching: number;
   total: number;
   public: number;
+  /** Lists this account helps build on other people's lists. */
+  shared?: number;
   games: number;
 };

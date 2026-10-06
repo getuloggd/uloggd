@@ -17,6 +17,7 @@ import {
   Plus,
   Search,
   X,
+  Users,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -45,6 +46,8 @@ type Filters = {
   q: string;
   /** A folder id, "NONE" for the unfiled, or "" for all of them. */
   folder: string;
+  /** The account's own lists, or the shared ones it helps build. */
+  scope: "own" | "shared";
 };
 
 const DEFAULTS: Filters = {
@@ -53,6 +56,7 @@ const DEFAULTS: Filters = {
   sort: "recent",
   q: "",
   folder: "",
+  scope: "own",
 };
 
 /** ALL still reads only lists permitted by the current reader's row policies. */
@@ -67,6 +71,11 @@ function isDefault(filters: Filters) {
   );
 }
 
+/** Whether anything narrows the view beyond the tab being shown. */
+function isNarrowed(filters: Filters) {
+  return !isDefault({ ...filters, scope: "own" });
+}
+
 function paramsFor(filters: Filters) {
   const url = new URLSearchParams();
   // The same default address works for owners, visitors, and followers.
@@ -76,6 +85,7 @@ function paramsFor(filters: Filters) {
   if (filters.sort !== DEFAULTS.sort) url.set("sort", filters.sort);
   if (filters.q) url.set("q", filters.q);
   if (filters.folder) url.set("folder", filters.folder);
+  if (filters.scope === "shared") url.set("scope", "shared");
   return url;
 }
 
@@ -98,7 +108,7 @@ export function ListsCollection({
   lang,
   ownerId,
   owner,
-  heading,
+  ownLabel,
   initial,
   total,
   grandTotal,
@@ -106,12 +116,16 @@ export function ListsCollection({
   filters: initialFilters,
   folders = [],
   unfiled = 0,
+  sharedTotal = 0,
 }: {
   lang: UiLang;
   ownerId: string;
   /** Whether the reader is the person whose lists these are. */
   owner: boolean;
-  heading: string;
+  /** The first tab: "Minhas listas" to the owner, "Listas de @x" to others. */
+  ownLabel: string;
+  /** Lists this account builds with other people, for the second tab. */
+  sharedTotal?: number;
   initial: ListPreview[];
   total: number;
   grandTotal: number;
@@ -139,7 +153,8 @@ export function ListsCollection({
   const activeKey = useRef(JSON.stringify(initialFilters));
   const filtered = matching;
   const done = rows.length >= filtered;
-  const filtersActive = !isDefault(filters);
+  const filtersActive = isNarrowed(filters);
+  const shared = filters.scope === "shared";
 
   // A server render is the authoritative snapshot: the first paint, a
   // router.refresh() after the create dialog saves, or a back/forward. useState
@@ -190,6 +205,7 @@ export function ListsCollection({
         next.sort = sort as ListSort;
       next.q = (params.get("q") ?? "").slice(0, 60);
       next.folder = params.get("folder") ?? "";
+      next.scope = params.get("scope") === "shared" ? "shared" : "own";
       setQuery(next.q);
       setFilters(next);
     }
@@ -378,7 +394,7 @@ export function ListsCollection({
     [lang, t.all],
   );
 
-  if (!grandTotal)
+  if (!grandTotal && !sharedTotal)
     return (
       <section className="lists-collection">
         {/* The folders come first even here: a shelf with nothing on it is
@@ -434,24 +450,6 @@ export function ListsCollection({
   return (
     <section className="lists-collection">
       <header className="lists-toolbar">
-        <div className="lists-toolbar-heading">
-          <h2>{heading}</h2>
-          <p>
-            {filtersActive
-              ? tri(
-                  lang,
-                  `${filtered} de ${grandTotal}`,
-                  `${filtered} of ${grandTotal}`,
-                  `${filtered} de ${grandTotal}`,
-                )
-              : tri(
-                  lang,
-                  `${grandTotal} no total`,
-                  `${grandTotal} total`,
-                  `${grandTotal} en total`,
-                )}
-          </p>
-        </div>
         <div className="lists-toolbar-controls">
           <form
             className="lists-search"
@@ -546,7 +544,7 @@ export function ListsCollection({
           {/* The owner's alone: a visitor has nothing to filter, since
                 the policies answer with the public ones whatever is asked
                 for. */}
-          {owner && (
+          {owner && !shared && (
             <label className="lists-toolbar-select">
               <span>{t.visibility}</span>
               <Select.Root
@@ -648,7 +646,7 @@ export function ListsCollection({
               className="lists-clear-filters"
               onClick={() => {
                 setQuery("");
-                setFilters(DEFAULTS);
+                setFilters((prev) => ({ ...DEFAULTS, scope: prev.scope }));
               }}
             >
               <X size={13} />
@@ -658,7 +656,53 @@ export function ListsCollection({
         </div>
       </header>
 
-      {(owner || folders.length > 0) && (
+      {/* Whose lists: the account's own, or the shared ones it helps build.
+          Below the search, which searches whichever tab is open. */}
+      <div
+        className="app-tabs lists-scope-tabs"
+        role="tablist"
+        aria-label={t.lists}
+      >
+        {(
+          [
+            ["own", ownLabel, grandTotal],
+            [
+              "shared",
+              tri(
+                lang,
+                "Listas colaborativas",
+                "Shared lists",
+                "Listas colaborativas",
+              ),
+              sharedTotal,
+            ],
+          ] as const
+        ).map(([scope, label, count]) => (
+          <button
+            key={scope}
+            type="button"
+            role="tab"
+            aria-selected={filters.scope === scope}
+            onClick={() =>
+              setFilters((prev) =>
+                prev.scope === scope
+                  ? prev
+                  : { ...prev, scope, folder: "", visibility: "ALL" },
+              )
+            }
+          >
+            {scope === "own" ? (
+              <Layers3 size={14} aria-hidden />
+            ) : (
+              <Users size={14} aria-hidden />
+            )}
+            {label}
+            <span className="app-tab-count">{count}</span>
+          </button>
+        ))}
+      </div>
+
+      {!shared && (owner || folders.length > 0) && (
         <ListFoldersBar
           lang={lang}
           folders={folders}
@@ -684,6 +728,7 @@ export function ListsCollection({
                 kind: list.kind,
                 draft: list.draft,
                 count: list.count,
+                owner: list.owner ?? null,
               }}
               covers={list.covers}
               tierRows={list.tierRows}
@@ -700,12 +745,26 @@ export function ListsCollection({
 
       {!rows.length && !loading && !error && (
         <p className="lists-search-empty">
-          {tri(
-            lang,
-            "Nenhuma lista corresponde a este filtro.",
-            "No lists match this filter.",
-            "Ninguna lista coincide con este filtro.",
-          )}
+          {shared && !filtersActive
+            ? owner
+              ? tri(
+                  lang,
+                  "Você ainda não colabora em nenhuma lista. Quando alguém te convidar, ela aparece aqui.",
+                  "You do not collaborate on any list yet. When someone invites you, it shows up here.",
+                  "Todavía no colaboras en ninguna lista. Cuando alguien te invite, aparecerá aquí.",
+                )
+              : tri(
+                  lang,
+                  "Nenhuma lista colaborativa visível.",
+                  "No visible shared lists.",
+                  "Ninguna lista colaborativa visible.",
+                )
+            : tri(
+                lang,
+                "Nenhuma lista corresponde a este filtro.",
+                "No lists match this filter.",
+                "Ninguna lista coincide con este filtro.",
+              )}
         </p>
       )}
 

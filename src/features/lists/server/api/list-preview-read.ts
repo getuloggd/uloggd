@@ -16,6 +16,11 @@ export type PreviewOptions = ListFilters & {
   before?: string;
   query?: string;
   kind?: "COLLECTION" | "TIERLIST";
+  /**
+   * The lists this account helps build on other people's lists, rather than
+   * its own. The reader's policies still decide which of them it may see.
+   */
+  shared?: boolean;
 };
 export async function readListPreviews(
   client: PoolClient,
@@ -24,7 +29,11 @@ export async function readListPreviews(
   options: PreviewOptions,
 ) {
   const args: unknown[] = [ownerId];
-  const where = ["($1::uuid is null or profile_id = $1)"];
+  const where = [
+    options.shared
+      ? "id in (select shared.list_id from public.list_collaborators shared where shared.profile_id = $1)"
+      : "($1::uuid is null or profile_id = $1)",
+  ];
   const arg = (v: unknown) => {
     args.push(v);
     return `$${args.length}`;
@@ -51,7 +60,10 @@ export async function readListPreviews(
   // A list can be in several folders, so this is a question about rows in the
   // join table rather than about a column. "NONE" is the lists in no folder
   // at all, which is a different answer from not asking.
-  if (options.folder === "NONE")
+  // Folders are the owner's own shelving; shared lists belong to other people.
+  if (options.shared) {
+    // nothing to filter by folder
+  } else if (options.folder === "NONE")
     where.push(
       `not exists (select 1 from public.list_folder_items item
                     where item.list_id = game_lists.id)`,
@@ -104,6 +116,7 @@ export async function readListPreviews(
     matching: number;
     total: number;
     public: number;
+    shared: number;
     games: number;
   }>(
     `with filtered as (
@@ -112,7 +125,7 @@ export async function readListPreviews(
             // Whose list it is, for a listing that spans more than one person.
             // A listing of one account's lists says the name once, above them
             // all, and repeating it on every card there would be noise.
-            ownerId === null
+            ownerId === null || options.shared
               ? `(select jsonb_build_object('id',owner.id,'username',owner.username,
                    'display_name',owner.display_name,'avatar_url',owner.avatar_url,
                    'verified',owner.verified)
@@ -131,6 +144,11 @@ export async function readListPreviews(
         (select count(*)::int from filtered) as matching,
         (select count(*)::int from public.game_lists where profile_id=$1) as total,
         (select count(*)::int from public.game_lists where profile_id=$1 and visibility='PUBLIC') as public,
+        -- Shared lists this account builds with others, as far as the reader
+        -- may see them: the tab's count.
+        (select count(*)::int from public.list_collaborators shared
+          join public.game_lists list on list.id = shared.list_id
+          where shared.profile_id = $1) as shared,
         (select count(*)::int from public.game_list_items item join public.game_lists list on list.id=item.list_id where list.profile_id=$1 ${options.visibility === "PUBLIC" ? "and list.visibility='PUBLIC'" : ""}) as games`,
     [...args, options.limit, options.offset],
   );

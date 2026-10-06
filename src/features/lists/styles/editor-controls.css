@@ -276,6 +276,414 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
+/* A list to pick: a preview of what it is (its first covers, fanned), its
+   name with its kind, size and visibility, and a radio dot, or "already in
+   it". A row of names alone made every list look the same. */
+.game-list-picker-results {
+  max-height: min(340px, 46dvh);
+}
+.game-list-picker-group {
+  display: grid;
+  gap: 2px;
+}
+.game-list-picker-group + .game-list-picker-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--shell-line);
+}
+.game-list-picker-heading {
+  padding: 6px 10px 4px;
+  color: var(--screen-muted);
+  font: 650 0.5625rem var(--interface-font-family);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.game-list-picker-results .ui-radio-item {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 60px;
+  padding: 7px 10px 7px 8px;
+  border-radius: 8px;
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  text-align: left;
+  transition: background-color var(--motion-instant) var(--ease-out);
+}
+.game-list-picker-results .ui-radio-item:hover {
+  background: var(--console-hover);
+}
+.game-list-picker-results .ui-radio-item[data-checked] {
+  background: var(--brand-blurple-wash);
+}
+.game-list-option-preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 44px;
+  color: var(--screen-muted);
+}
+.game-list-option-preview img {
+  position: absolute;
+  top: 0;
+  width: 33px;
+  height: 44px;
+  border-radius: 4px;
+  object-fit: cover;
+  outline: 1px solid var(--console-panel);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
+}
+.game-list-option-preview img:nth-child(1) {
+  z-index: 3;
+  left: 0;
+}
+.game-list-option-preview img:nth-child(2) {
+  z-index: 2;
+  left: 10px;
+  transform: scale(0.94);
+}
+.game-list-option-preview img:nth-child(3) {
+  z-index: 1;
+  left: 19px;
+  transform: scale(0.88);
+}
+.game-list-option-preview > svg {
+  width: 36px;
+  height: 36px;
+  padding: 9px;
+  border: 1px dashed var(--shell-line-strong);
+  border-radius: 8px;
+}
+.game-list-option-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.game-list-option-copy strong,
+.game-list-option-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game-list-option-copy strong {
+  color: var(--screen-white);
+  font-size: 0.75rem;
+  font-weight: 620;
+}
+.game-list-option-copy small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+.game-list-option-radio {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--shell-line-strong);
+  border-radius: 50%;
+  color: #fff;
+}
+.game-list-option-radio[data-checked] {
+  border-color: var(--brand-blurple);
+  background: var(--brand-blurple);
+}
+.game-list-picker-results > p {
+  margin: 0;
+  padding: 22px 12px;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  text-align: center;
+}
+.game-list-picker > small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+/* Already in it: kept in place so the list is recognisable, and quiet. */
+.game-list-picker-results .ui-radio-item[data-member] {
+  opacity: 1;
+  cursor: default;
+}
+.game-list-picker-results .ui-radio-item[data-member]:hover {
+  background: transparent;
+  filter: none;
+}
+.game-list-picker-results
+  .ui-radio-item[data-member]
+  .game-list-option-preview {
+  opacity: 0.6;
+}
+.game-list-option-member {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--safe-green) 12%, transparent);
+  color: var(--safe-green);
+  font-size: 0.625rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.create-list-form {
+  --editor-pad-x: 20px;
+  --editor-pad-y: 20px;
+  display: grid;
+  gap: 16px;
+  padding: var(--editor-pad-y) var(--editor-pad-x);
+}
+/* `overflow-y: auto` alone makes the other axis compute to `auto` too, so any
+   child that overshot by a pixel gave the whole modal a horizontal scrollbar.
+   Wide content (tables, code, cover rows) carries its own inner scroller. */
+.social-editor-dialog .social-editor-form {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Content children only. The sticky footer and the step bar deliberately bleed
+   past the form's padding with negative margins, so clamping them to 100% made
+   them 20px narrower than the surface and shifted them left, a footer sitting
+   off-centre and short of the right edge. */
+.social-editor-dialog
+  .social-editor-form
+  > *:not(footer):not(.studio-step-bar) {
+  min-width: 0;
+  max-width: 100%;
+}
+.social-editor-dialog .social-editor-form > footer,
+.social-editor-dialog .social-editor-form > .studio-step-bar {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.social-editor-dialog.review-studio-dialog .social-editor-form {
+  overflow: hidden;
+}
+.game-editor-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: none;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--shell-line);
+  background: var(--console-panel);
+}
+.game-editor-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  border-bottom: 2px solid transparent;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  font-weight: 560;
+}
+.game-editor-tabs button[data-active] {
+  border-bottom-color: var(--brand-blurple-bright);
+  color: var(--screen-white);
+}
+.social-editor-form label,
+.create-list-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 550;
+}
+.social-editor-form input,
+.social-editor-form textarea,
+.social-editor-form select,
+.create-list-form input,
+.create-list-form textarea,
+.create-list-form select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  outline: none;
+  background: var(--console-inset);
+  color: var(--screen-white);
+  font: 400 0.8125rem var(--interface-font-family);
+}
+.social-editor-form textarea,
+.create-list-form textarea {
+  line-height: 1.55;
+}
+.social-editor-form input:focus,
+.social-editor-form textarea:focus,
+.social-editor-form select:focus,
+.create-list-form input:focus,
+.create-list-form textarea:focus {
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.social-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.social-form-options {
+  align-items: end;
+}
+.social-check {
+  display: flex !important;
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: start;
+  min-height: 42px;
+}
+.social-check .ui-checkbox {
+  width: 16px;
+  height: 16px;
+}
+.social-editor-form footer,
+.create-list-form footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+/* The negative bottom margin is what makes the bar reach the surface's
+   bottom edge: without it the form's own bottom padding stays underneath and
+   scrolled content shows through the strip below the footer. The matching
+   negative `bottom` offset keeps sticky pinning correct while it does. */
+.social-editor-dialog .social-editor-form > footer {
+  position: sticky;
+  z-index: 2;
+  bottom: calc(var(--editor-pad-y) * -1);
+  margin: 4px calc(var(--editor-pad-x) * -1) calc(var(--editor-pad-y) * -1);
+  padding: 14px var(--editor-pad-x) max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--shell-line);
+  background: var(--overlay-panel-sticky);
+  backdrop-filter: blur(10px);
+}
+@keyframes sheet-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.social-editor-form footer button,
+.create-list-form footer button {
+  /* inline-flex + nowrap so a spinner sits beside the label instead of pushing
+     it onto a second line inside the button. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 8px;
+  background: var(--console-raised);
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.social-editor-form footer button .spin,
+.create-list-form footer button .spin {
+  flex: none;
+}
+.social-editor-form footer button[type="submit"],
+.create-list-form footer button[type="submit"] {
+  background: var(--brand-blurple);
+  color: white;
+}
+.social-editor-form footer .social-delete-button {
+  margin-right: auto;
+  color: var(--danger-text);
+}
+.social-editor-form footer .social-delete-button:hover {
+  background: rgb(190 70 70 / 10%);
+}
+.social-form-error,
+.create-list-form [role="alert"] {
+  color: var(--danger-text);
+  font-size: 0.6875rem;
+}
+.social-form-success {
+  color: var(--safe-green);
+  font-size: 0.6875rem;
+}
+.social-empty-inline {
+  padding: 18px;
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+}
+.game-list-picker {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.game-list-picker > legend {
+  margin-bottom: 7px;
+  color: var(--screen-dim);
+  font-size: 0.6875rem;
+  font-weight: 550;
+}
+.game-list-picker-search {
+  display: grid !important;
+  grid-template-columns: 18px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 8px !important;
+  min-height: 44px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--console-inset);
+  color: var(--screen-muted) !important;
+}
+.game-list-picker-search:focus-within {
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
+.game-list-picker-search input {
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none !important;
+}
+/* The field draws the focus ring; the input inside it drew a second one. */
+.game-list-picker-search input:is(:focus, :focus-visible) {
+  outline: none;
+}
+.game-list-picker-search button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  color: var(--screen-muted);
+}
+.game-list-picker-search button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.game-list-picker-results {
+  display: grid;
+  gap: 4px;
+  max-height: min(280px, 40dvh);
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-inset);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
 .game-list-picker-results > .ui-radio-item {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) 18px;
@@ -1230,6 +1638,16 @@
   .game-gallery-grid button:first-child {
     grid-column: span 2;
     grid-row: auto;
+  }
+  /* The phone's grid holds all seven: the seventh carries the count. */
+  .game-gallery-grid button:nth-child(n + 6) {
+    display: block !important;
+  }
+  .game-gallery-more[data-layout="narrow"] {
+    display: flex !important;
+  }
+  .game-gallery-more[data-layout="wide"] {
+    display: none !important;
   }
   .game-video-grid {
     grid-template-columns: 1fr;

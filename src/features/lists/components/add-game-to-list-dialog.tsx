@@ -5,8 +5,10 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Check,
   CircleCheck,
-  ListPlus,
+  Layers3,
+  ListOrdered,
   LoaderCircle,
+  Rows3,
   Search,
   X,
 } from "lucide-react";
@@ -20,12 +22,74 @@ import {
   type ReactElement,
 } from "react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import type { Visibility } from "@/features/privacy/visibility";
 
 export type GameListOption = {
   id: string;
   name: string;
   containsGame: boolean;
+  count?: number;
+  kind?: "COLLECTION" | "RANKED" | "TIERLIST";
+  visibility?: Visibility;
+  shared?: boolean;
+  owner?: string | null;
+  covers?: string[];
 };
+
+/** What a list is, in a few words under its name. */
+function optionMeta(list: GameListOption, lang: UiLang) {
+  const kind =
+    list.kind === "TIERLIST"
+      ? "Tierlist"
+      : list.kind === "RANKED"
+        ? tri(lang, "Ranking", "Ranking", "Ranking")
+        : tri(lang, "Coleção", "Collection", "Colección");
+  const count =
+    typeof list.count === "number"
+      ? tri(
+          lang,
+          `${list.count} ${list.count === 1 ? "jogo" : "jogos"}`,
+          `${list.count} ${list.count === 1 ? "game" : "games"}`,
+          `${list.count} ${list.count === 1 ? "juego" : "juegos"}`,
+        )
+      : null;
+  const visibility =
+    list.visibility === "PRIVATE"
+      ? tri(lang, "Privada", "Private", "Privada")
+      : list.visibility === "FOLLOWERS"
+        ? uiText(lang).followers
+        : list.visibility === "PUBLIC"
+          ? tri(lang, "Pública", "Public", "Pública")
+          : null;
+  const owner =
+    list.shared && list.owner
+      ? tri(lang, `de @${list.owner}`, `by @${list.owner}`, `de @${list.owner}`)
+      : null;
+  return [kind, count, owner ?? visibility].filter(Boolean).join(" · ");
+}
+
+/** The list's first covers, fanned; its kind's mark when it is empty. */
+function OptionPreview({ list }: { list: GameListOption }) {
+  const covers = (list.covers ?? []).slice(0, 3);
+  const Icon =
+    list.kind === "TIERLIST"
+      ? Rows3
+      : list.kind === "RANKED"
+        ? ListOrdered
+        : Layers3;
+  return (
+    <span className="game-list-option-preview" aria-hidden>
+      {covers.length ? (
+        covers.map((url, index) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={`${url}-${index}`} src={url} alt="" loading="lazy" />
+        ))
+      ) : (
+        <Icon size={16} />
+      )}
+    </span>
+  );
+}
 
 /**
  * The one add-to-list flow used by game pages and card quick actions.
@@ -251,31 +315,78 @@ export function AddGameToListDialog({
                   onValueChange={setChoice}
                 >
                   {filteredLists.length ? (
-                    filteredLists.map((list) => {
-                      const selected = choice === list.id;
-                      return (
-                        <RadioGroupItem
-                          key={list.id}
-                          value={list.id}
-                          data-member={list.containsGame || undefined}
-                          disabled={list.containsGame}
+                    (
+                      [
+                        [
+                          tri(lang, "Suas listas", "Your lists", "Tus listas"),
+                          filteredLists.filter((list) => !list.shared),
+                        ],
+                        [
+                          tri(
+                            lang,
+                            "Listas colaborativas",
+                            "Shared lists",
+                            "Listas colaborativas",
+                          ),
+                          filteredLists.filter((list) => list.shared),
+                        ],
+                      ] as const
+                    ).map(([heading, group], groupIndex) =>
+                      group.length ? (
+                        <div
+                          key={heading}
+                          className="game-list-picker-group"
+                          role="presentation"
                         >
-                          {list.containsGame ? (
-                            <CircleCheck size={16} aria-hidden />
-                          ) : (
-                            <ListPlus size={15} aria-hidden />
+                          {/* Only labelled once there are two kinds of list
+                              to tell apart. */}
+                          {filteredLists.some((list) => list.shared) && (
+                            <span
+                              className="game-list-picker-heading"
+                              aria-hidden={groupIndex === 0 || undefined}
+                            >
+                              {heading}
+                            </span>
                           )}
-                          <span>{list.name}</span>
-                          {list.containsGame ? (
-                            <small>
-                              {tri(lang, "Já está", "Added", "Ya está")}
-                            </small>
-                          ) : (
-                            selected && <Check size={14} aria-hidden />
-                          )}
-                        </RadioGroupItem>
-                      );
-                    })
+                          {group.map((list) => {
+                            const selected = choice === list.id;
+                            return (
+                              <RadioGroupItem
+                                key={list.id}
+                                value={list.id}
+                                data-member={list.containsGame || undefined}
+                                disabled={list.containsGame}
+                                aria-label={`${list.name}, ${optionMeta(list, lang)}${
+                                  list.containsGame
+                                    ? `, ${tri(lang, "já está nela", "already in it", "ya está en ella")}`
+                                    : ""
+                                }`}
+                              >
+                                <OptionPreview list={list} />
+                                <span className="game-list-option-copy">
+                                  <strong>{list.name}</strong>
+                                  <small>{optionMeta(list, lang)}</small>
+                                </span>
+                                {list.containsGame ? (
+                                  <span className="game-list-option-member">
+                                    <CircleCheck size={13} aria-hidden />
+                                    {tri(lang, "Já está", "Added", "Ya está")}
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="game-list-option-radio"
+                                    data-checked={selected || undefined}
+                                    aria-hidden
+                                  >
+                                    {selected && <Check size={12} />}
+                                  </span>
+                                )}
+                              </RadioGroupItem>
+                            );
+                          })}
+                        </div>
+                      ) : null,
+                    )
                   ) : (
                     <p>
                       {tri(

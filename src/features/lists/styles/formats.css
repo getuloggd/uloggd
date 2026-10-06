@@ -250,6 +250,15 @@
   display: grid;
   gap: 14px;
 }
+/* Own lists or shared ones, under the search that serves both. */
+.lists-scope-tabs {
+  margin: 18px 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lists-scope-tabs::-webkit-scrollbar {
+  display: none;
+}
 /* Folders: a row of headings over somebody's own lists, and the one control
    that opens the place they are made. Chips rather than a menu, because the
    point of filing is seeing the shelves you made without opening anything. */
@@ -301,23 +310,30 @@
 .list-folders-chips button[data-active] strong {
   color: var(--screen-white);
 }
-.list-folders-manage {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  margin-left: auto;
-  padding: 0 11px;
+/* The round (+) at the end of the shelf: a new folder, and the way into
+   arranging them. */
+.list-folders-add {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
   border: 1px dashed var(--shell-line-strong);
-  border-radius: 999px;
+  border-radius: 50%;
   background: none;
   color: var(--screen-muted);
-  font-size: 0.6875rem;
-  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out);
 }
-.list-folders-manage:hover {
+.list-folders-add:hover {
   border-style: solid;
-  color: var(--screen-white);
+  border-color: var(--brand-blurple);
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
 }
 /* The dialog's own body, which the shared form class usually supplies: three
    bands with the same inset as the header above them, and the list between
@@ -341,21 +357,36 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 11px;
+  padding: 7px 8px 7px 4px;
   border: 1px solid var(--surface-border);
   border-radius: 10px;
   background: var(--console-inset);
   color: var(--screen-white);
   font-size: 0.8125rem;
+  touch-action: pan-y;
 }
-.list-folders-rows > li > span {
+.list-folders-rows > li > .list-folders-handle {
+  width: 26px;
+  cursor: grab;
+  touch-action: none;
+}
+.list-folders-rows > li > .list-folders-handle:active {
+  cursor: grabbing;
+}
+.list-folders-icon {
+  flex: none;
+  color: var(--screen-muted);
+}
+.list-folders-name {
   display: flex;
   align-items: baseline;
   gap: 8px;
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
-.list-folders-rows > li > span small {
+.list-folders-name small {
   color: var(--screen-muted);
   font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
@@ -373,6 +404,10 @@
 .list-folders-rows > li button:hover {
   background: var(--quiet-hover);
   color: var(--screen-white);
+}
+.list-folders-rows > li .list-folders-action[data-danger]:hover {
+  background: rgb(231 154 154 / 12%);
+  color: var(--danger-text);
 }
 .list-folders-rows form {
   display: flex;
@@ -400,13 +435,14 @@
 }
 /* Not a row: an empty shelf, said once and quietly. As a filled band it read
    as a folder called "no folders yet". */
-.list-folders-rows > li.list-folders-none {
-  justify-content: center;
+.list-folders-none {
+  margin: 16px 20px;
   padding: 20px 12px;
-  border-style: dashed;
-  background: none;
+  border: 1px dashed var(--surface-border);
+  border-radius: 10px;
   color: var(--screen-muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
+  text-align: center;
 }
 .list-folders-new {
   display: flex;

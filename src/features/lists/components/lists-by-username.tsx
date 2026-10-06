@@ -13,7 +13,6 @@ import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { ListsCollection } from "./lists-collection";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
-import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 const MODES = new Set<NonNullable<ListFilters["mode"]>>([
   "ALL",
@@ -84,6 +83,8 @@ export async function ListsByUsername({
     limit: String(LIST_PAGE_SIZE),
   });
   if (folder) filters.set("folder", folder);
+  const scope = query.scope === "shared" ? "shared" : "own";
+  if (scope === "shared") filters.set("scope", "shared");
   const [result, folders] = await Promise.all([
     serverApi.get<ProfileLists>(
       `/profiles/${encodeURIComponent(username)}/lists?${filters}`,
@@ -121,8 +122,7 @@ export async function ListsByUsername({
         ]}
       />
       <div className="workspace-page-body">
-        <ProfileBackLink lang={lang} username={profile.username} />
-        {result.total === 0 ? (
+        {result.total === 0 && !result.shared ? (
           <div className="social-empty lists-empty">
             <span aria-hidden>
               <Layers3 size={22} />
@@ -149,9 +149,13 @@ export async function ListsByUsername({
             lang={lang}
             ownerId={profile.id}
             owner={false}
-            // Not the hero's title again: it is already the largest thing
-            // on the page, a hand's width above this.
-            heading={t.lists}
+            ownLabel={tri(
+              lang,
+              `Listas de @${profile.username}`,
+              `@${profile.username}'s lists`,
+              `Listas de @${profile.username}`,
+            )}
+            sharedTotal={result.shared ?? 0}
             initial={result.data}
             total={result.matching}
             grandTotal={result.total}
@@ -164,6 +168,7 @@ export async function ListsByUsername({
               sort,
               q: searchQuery,
               folder,
+              scope,
             }}
           />
         )}

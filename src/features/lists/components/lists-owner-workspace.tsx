@@ -76,6 +76,8 @@ export async function ListsWorkspacePage({
     limit: String(LIST_PAGE_SIZE),
   });
   if (folder) filters.set("folder", folder);
+  const scope = query.scope === "shared" ? "shared" : "own";
+  if (scope === "shared") filters.set("scope", "shared");
   // The folders beside the lists, in one pass: they are the headings over the
   // same grid, and a second round trip for four short rows is a round trip.
   const [result, folders] = await Promise.all([
@@ -86,6 +88,8 @@ export async function ListsWorkspacePage({
   ]);
   const lists = result.data,
     filteredCount = result.matching;
+  // The tab counts come with any page; the hero's totals are always the
+  // account's own lists, whichever tab is open.
   const totalCount = { count: result.total },
     publicCount = { count: result.public },
     gamesCount = { count: result.games };
@@ -133,12 +137,13 @@ export async function ListsWorkspacePage({
           lang={lang}
           ownerId={user.id}
           owner
-          heading={tri(lang, "Suas listas", "Your lists", "Tus listas")}
+          ownLabel={tri(lang, "Minhas listas", "My lists", "Mis listas")}
+          sharedTotal={result.shared ?? 0}
           initial={lists}
           total={filteredCount}
           grandTotal={heroTotal}
           pageSize={LIST_PAGE_SIZE}
-          filters={{ visibility, mode, sort, q: searchQuery, folder }}
+          filters={{ visibility, mode, sort, q: searchQuery, folder, scope }}
           folders={folders.data}
           unfiled={folders.unfiled}
         />
