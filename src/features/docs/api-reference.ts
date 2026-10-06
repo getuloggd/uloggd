@@ -3068,6 +3068,17 @@ export const RESOURCES: Resource[] = [
       },
       {
         method: "GET",
+        path: "/api/v1/search/counts",
+        scope: "catalog.read",
+        bucket: "read",
+        summary: [
+          "Quantos resultados cada aba da busca tem para q (jogos, avaliações, listas, tierlists, premiações, pessoas, empresas), contados pelos mesmos critérios de cada aba e limitados a cap (1000). Sem q, o total visível. Cache de 60 segundos.",
+          "How many results each search tab holds for q (games, reviews, lists, tier lists, awards, people, companies), counted by each tab's own criteria and capped at cap (1000). Without q, the visible total. Cached for 60 seconds.",
+          "Cuántos resultados tiene cada pestaña de búsqueda para q (juegos, reseñas, listas, tierlists, premios, personas, empresas), contados con los criterios de cada pestaña y limitados a cap (1000). Sin q, el total visible. Caché de 60 segundos.",
+        ],
+      },
+      {
+        method: "GET",
         path: "/api/v1/profiles/{username}",
         scope: "profile.read",
         bucket: "read",

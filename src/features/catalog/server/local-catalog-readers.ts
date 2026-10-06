@@ -24,29 +24,68 @@ export async function localEntities(
 }
 
 /**
- * IGDB's own short name for each platform ("SNES", "PS4", "Switch"), by full
- * name. Platforms change a few times a year, so the whole table (a few
+ * IGDB's own short name for each platform ("SNES", "PS4", "Switch") and its
+ * console generation, by full name. Platforms change a few times a year, so the whole table (a few
  * hundred rows) is read once and kept for an hour; a failed read leaves the
  * full names in place rather than failing a search.
  */
-let platformShortNames: { at: number; map: Map<string, string> } | null = null;
-export async function platformAbbreviations(): Promise<Map<string, string>> {
+export type PlatformShortName = {
+  short: string | null;
+  generation: number | null;
+};
+let platformShortNames: {
+  at: number;
+  map: Map<string, PlatformShortName>;
+} | null = null;
+export async function platformAbbreviations(): Promise<
+  Map<string, PlatformShortName>
+> {
   if (platformShortNames && Date.now() - platformShortNames.at < 3_600_000)
     return platformShortNames.map;
   try {
     const { rows } = await catalogPool().query<{
       name: string;
       abbreviation: string | null;
+      generation: string | null;
     }>(
-      "select payload->>'name' as name, payload->>'abbreviation' as abbreviation from catalog.entities where kind='platforms'",
+      "select payload->>'name' as name, payload->>'abbreviation' as abbreviation, payload->>'generation' as generation from catalog.entities where kind='platforms'",
     );
-    const map = new Map<string, string>();
+    const map = new Map<string, PlatformShortName>();
     for (const row of rows)
-      if (row.name && row.abbreviation?.trim())
-        map.set(row.name, row.abbreviation.trim());
+      if (row.name)
+        map.set(row.name, {
+          short: row.abbreviation?.trim() || null,
+          generation: Number(row.generation) || null,
+        });
     platformShortNames = { at: Date.now(), map };
     return map;
   } catch {
     return platformShortNames?.map ?? new Map();
+  }
+}
+
+/**
+ * The catalogue game a Steam session is playing, by the name Steam reports.
+ * An exact folded name, read through the name index; among games sharing a
+ * name, the one IGDB links to that Steam app first, then the best known. Null
+ * when the catalogue has no such name: the card then stays on Steam's side.
+ */
+export async function catalogGameIdForSteam(
+  name: string,
+  steamAppId: string | null,
+): Promise<number | null> {
+  try {
+    const { rows } = await catalogPool().query<{ id: string }>(
+      `select id from catalog.games
+        where catalog.fold(name) = catalog.fold($1) and deleted_at is null
+        order by ($2::text is not null and coalesce(payload->'external_games','[]'::jsonb)
+                 @> jsonb_build_array(jsonb_build_object('external_game_source',1,'uid',$2::text))) desc,
+          catalog_relevance_score desc
+        limit 1`,
+      [name.slice(0, 200), steamAppId],
+    );
+    return rows[0] ? Number(rows[0].id) : null;
+  } catch {
+    return null;
   }
 }

@@ -128,6 +128,38 @@ export class PostgresSearchProvider implements SearchProvider {
     return result.rows;
   }
 
+  /**
+   * How many games a query reaches, for a count beside a tab: the same
+   * visible matches a search draws from (name prefix, words, an exact name,
+   * alias or compact form), stopping at `cap` rather than counting the
+   * catalogue. With no query, the visible catalogue.
+   */
+  async count(query: string, cap = 1000) {
+    const term = query.trim().replace(/\s+/g, " ").slice(0, 80);
+    const surface =
+      "g.catalog_relevance_tier>=2 and g.cover_image_id is not null";
+    const { rows } = await this.pool.query<{ total: string }>(
+      term.length < 2
+        ? `select count(*) as total from (select 1 from catalog.games g
+             where g.deleted_at is null and ${surface} limit $1) c`
+        : `with q as (select catalog.fold($2::text) as term,catalog.fold($3::text) as pattern,
+             catalog.compact($2::text) as compact,
+             (select to_tsquery('simple',string_agg(quote_literal(w)||case when i=n then ':*' else '' end,' & ' order by i))
+                from (select w,i,count(*) over () as n
+                  from regexp_split_to_table(catalog.fold($2::text),'[^[:alnum:]]+') with ordinality as t(w,i)
+                  where w<>'') split) as words)
+           select count(*) as total from (select 1 from catalog.games g cross join q
+             where g.deleted_at is null
+               and (catalog.fold(g.name) like q.pattern||'%' or g.search_vector @@ q.words
+                 or g.aliases_folded @> array[q.term] or catalog.compact(g.name)=q.compact)
+               and (${surface} or catalog.fold(g.name)=q.term or g.aliases_folded @> array[q.term]
+                 or catalog.compact(g.name)=q.compact)
+             limit $1) c`,
+      term.length < 2 ? [cap] : [cap, term, term.replace(/[\\%_]/g, "\\$&")],
+    );
+    return Number(rows[0]?.total ?? 0);
+  }
+
   async browse(filters: CatalogSearchFilters) {
     const { rows, total } = await this.run(filters.query, {
       limit: 24,

@@ -74,4 +74,18 @@ export const localSearch = {
     );
     return value.get(key)?.[0] ?? { rows: [], total: 0 };
   },
+  /** A capped count of the games a query reaches, cached like a search. */
+  async count(query: string, cap: number) {
+    const key =
+      "local-count:v1:" +
+      createHash("sha256")
+        .update(JSON.stringify([query, cap]))
+        .digest("hex");
+    const value = await publicCatalogue.read<number>(
+      [key],
+      async () => new Map([[key, [await provider().count(query, cap)]]]),
+      { ttlMs: 60000, staleMs: 60000 },
+    );
+    return value.get(key)?.[0] ?? 0;
+  },
 };

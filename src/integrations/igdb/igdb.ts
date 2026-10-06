@@ -359,6 +359,29 @@ function searchKind(
 
 const asResponse = (rows: unknown[]) => rows as IgdbGameResponse[];
 
+/**
+ * How many games a query reaches, capped, by the same source a search reads:
+ * the fixture catalogue in end-to-end runs, the local catalogue otherwise.
+ */
+export async function countGames(rawQuery: string, cap: number) {
+  const query = rawQuery.trim().replace(/\s+/g, " ").slice(0, 80);
+  if (E2E_ENABLED) {
+    const { e2eGamesByIds } = await import("@/integrations/igdb/igdb-e2e");
+    const needle = query.toLocaleLowerCase();
+    return Math.min(
+      cap,
+      e2eGamesByIds(
+        Array.from({ length: 60 }, (_, index) => 900_001 + index),
+      ).filter(
+        (game) =>
+          query.length < 2 || game.name.toLocaleLowerCase().includes(needle),
+      ).length,
+    );
+  }
+  if (!catalogConfigured()) return 0;
+  return localSearch.count(query.length >= 2 ? query : "", cap);
+}
+
 export async function searchGames(
   rawQuery: string,
 ): Promise<GameSearchResult[]> {

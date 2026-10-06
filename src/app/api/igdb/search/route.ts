@@ -10,6 +10,27 @@ import { spawndAvailability } from "@/integrations/spawnd/spawnd";
 import { platformAbbreviations } from "@/features/catalog/server/local-catalog-readers";
 import { shortPlatform } from "@/features/games/game-company";
 
+/**
+ * The platform a result line names: the one from the oldest console
+ * generation, usually where the game first came out (NES for Mega Man, not
+ * the 3DS re-release IGDB happens to list first), as IGDB abbreviates it, or
+ * its name without the parenthetical.
+ */
+function firstPlatform(
+  names: string[],
+  known: Map<string, { short: string | null; generation: number | null }>,
+) {
+  if (!names.length) return null;
+  const oldest = names
+    .map((name, index) => ({ name, index, info: known.get(name) }))
+    .toSorted(
+      (a, b) =>
+        (a.info?.generation ?? 99) - (b.info?.generation ?? 99) ||
+        a.index - b.index,
+    )[0];
+  return oldest.info?.short ?? shortPlatform(oldest.name) ?? null;
+}
+
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get("q")?.trim() ?? "";
   const ids = (request.nextUrl.searchParams.get("ids") ?? "")
@@ -69,11 +90,7 @@ export async function GET(request: NextRequest) {
       coverUrl: resolveGameCover(game.coverUrl, covers.get(game.id)),
       fallbackCoverUrl: game.coverUrl,
       spawndAvailable: playable.has(game.id),
-      platformLabel: game.platforms[0]
-        ? (abbreviations.get(game.platforms[0]) ??
-          shortPlatform(game.platforms[0]) ??
-          null)
-        : null,
+      platformLabel: firstPlatform(game.platforms, abbreviations),
       platformMore: Math.max(0, game.platforms.length - 1),
     }));
     return Response.json(

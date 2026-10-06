@@ -23,6 +23,7 @@ import {
   SearchScopeTabs,
   type SearchScope,
 } from "@/features/search/components/search-scope-tabs";
+import { useSearchCounts } from "@/features/search/hooks/use-search-counts";
 
 type FilterOption = { value: string; label: string };
 
@@ -123,6 +124,7 @@ export function EntitySearchWorkspace({
   hasConfirmedData?: boolean;
 }) {
   const t = uiText(lang);
+  const searchCounts = useSearchCounts(query);
   const tierlists = scope === "tierlists";
   const reviews = scope === "reviews";
   const editions = scope === "awards";
@@ -350,6 +352,7 @@ export function EntitySearchWorkspace({
         active={scope}
         query={query}
         serverScope={serverScope}
+        counts={searchCounts}
       />
 
       {(verified || role !== "any" || status !== "any") && (

@@ -29,6 +29,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useApi } from "@/shared/hooks/use-api";
 import { LoadError } from "@/components/ui/load-error";
 import { SearchScopeTabs } from "@/features/search/components/search-scope-tabs";
+import { useSearchCounts } from "@/features/search/hooks/use-search-counts";
 import {
   readCatalogFilters,
   writeCatalogFilters,
@@ -412,6 +413,7 @@ export function CatalogSearchWorkspace({
     () => readCatalogFilters(searchParams),
     [searchParams],
   );
+  const searchCounts = useSearchCounts(filters.query);
   const pageRef = useRef<HTMLElement>(null);
 
   // The previous results stay on screen, dimmed by the existing pending style,
@@ -890,6 +892,7 @@ export function CatalogSearchWorkspace({
           active="games"
           query={filters.query}
           serverScope="games"
+          counts={searchCounts}
         />
       )}
 

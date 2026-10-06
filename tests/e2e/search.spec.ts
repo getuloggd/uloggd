@@ -517,17 +517,23 @@ test("switching search tabs does not go back to the server", async ({
   await expect(tabs()).toBeVisible({ timeout: 20_000 });
 
   rsc.length = 0;
-  await tabs().getByText("Listas", { exact: true }).click();
+  await tabs()
+    .getByRole("link", { name: /^Listas(\s|$)/ })
+    .click();
   await expect(page).toHaveURL(/scope=lists/);
   // The workspace really changed, rather than the address alone.
   await expect(page.locator("main h1")).toHaveText(/listas/i);
-  await tabs().getByText("Tierlists", { exact: true }).click();
+  await tabs()
+    .getByRole("link", { name: /^Tierlists(\s|$)/ })
+    .click();
   await expect(page).toHaveURL(/scope=tierlists/);
   await page.waitForTimeout(600);
   expect(rsc, "a tab asked the server for the page again").toEqual([]);
 
   // Games is the declared exception, and it arrives with its filters.
-  await tabs().getByText("Jogos", { exact: true }).click();
+  await tabs()
+    .getByRole("link", { name: /^Jogos(\s|$)/ })
+    .click();
   await expect(page.locator(".catalog-results-panel")).toBeVisible({
     timeout: 20_000,
   });
@@ -535,7 +541,9 @@ test("switching search tabs does not go back to the server", async ({
 
   // And from games the other tabs are instant again.
   rsc.length = 0;
-  await tabs().getByText("Pessoas", { exact: true }).click();
+  await tabs()
+    .getByRole("link", { name: /^Pessoas(\s|$)/ })
+    .click();
   await expect(page).toHaveURL(/scope=people/);
   await page.waitForTimeout(600);
   expect(rsc).toEqual([]);

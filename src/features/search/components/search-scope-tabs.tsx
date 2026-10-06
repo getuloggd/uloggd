@@ -21,11 +21,21 @@ export type SearchScope =
   | "people"
   | "companies";
 
+/** A tab's count, compact past ten thousand, "1000+" at the cap. */
+function tabCount(count: number, cap: number, lang: UiLang) {
+  const format = new Intl.NumberFormat(lang, {
+    notation: count >= 10_000 ? "compact" : "standard",
+    maximumFractionDigits: 1,
+  });
+  return count >= cap ? `${format.format(cap)}+` : format.format(count);
+}
+
 export function SearchScopeTabs({
   lang,
   active,
   query,
   serverScope,
+  counts,
 }: {
   lang: UiLang;
   active: SearchScope;
@@ -37,6 +47,11 @@ export function SearchScopeTabs({
    * page already arrived with them.
    */
   serverScope?: SearchScope;
+  /** How many results each tab holds for the query, when known. */
+  counts?: {
+    counts: Partial<Record<SearchScope, number | null>>;
+    cap: number;
+  } | null;
 }) {
   const t = uiText(lang);
   const tabs = [
@@ -98,6 +113,11 @@ export function SearchScopeTabs({
           >
             <Icon size={15} />
             {tab.label}
+            {typeof counts?.counts[tab.id] === "number" && (
+              <span className="app-tab-count">
+                {tabCount(counts.counts[tab.id]!, counts.cap, lang)}
+              </span>
+            )}
           </Anchor>
         );
       })}
