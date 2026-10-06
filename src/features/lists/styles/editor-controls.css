@@ -2143,22 +2143,6 @@ html
 
 /* Whose pick a game was, on a shared list: their face in the cover's top
    left corner, ringed so it reads on any artwork, opening their profile. */
-.list-item-added-by {
-  margin: -2px 0 0;
-  overflow: hidden;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.list-item-added-by a {
-  color: var(--screen-dim);
-  font-weight: 560;
-}
-.list-item-added-by a:is(:hover, :focus-visible) {
-  color: var(--brand-blurple-bright);
-}
 .list-item-credit {
   position: absolute;
   z-index: 2;

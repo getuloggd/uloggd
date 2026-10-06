@@ -90,6 +90,16 @@ test.describe("the copies view", () => {
     await expect(page.locator(".library-copies-list li")).toHaveCount(3, {
       timeout: 30_000,
     });
+    // The panel stands apart from the tabs rather than touching them.
+    const gap = await page.evaluate(() => {
+      const tabs = document.querySelector(".library-views");
+      const panel = document.querySelector(".library-copies");
+      return tabs && panel
+        ? panel.getBoundingClientRect().top -
+            tabs.getBoundingClientRect().bottom
+        : -1;
+    });
+    expect(gap).toBeGreaterThanOrEqual(12);
     const header = page.locator(".library-copies header");
     await expect(header).toContainText("3 cópias de 1 jogos");
     await expect(header).toContainText("1 mais de uma vez");

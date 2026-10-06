@@ -22,7 +22,9 @@ test.describe("screenshot gallery", () => {
 
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
-    await Promise.all(accounts.map((account) => destroyAccount(account)));
+    // One at a time: a viewer who liked the owner's shot shares rows with
+    // the owner, and two accounts deleted at once deadlock over them.
+    for (const account of accounts) await destroyAccount(account);
     accounts.length = 0;
   });
 
@@ -189,7 +191,42 @@ test.describe("screenshot gallery", () => {
     await page.goto(`/pt-BR/u/${owner.username}`);
     const entry = page.locator('.activity-entry[data-kind="screenshot"]');
     await expect(entry).toHaveCount(1, { timeout: 30_000 });
-    await expect(entry.locator(".activity-entry-actions")).toBeVisible();
+    await expect(
+      entry.locator(".activity-entry-actions:visible").first(),
+    ).toBeVisible();
+    // On the same row as the reader's actions, after the divider, rather
+    // than wrapped onto a row of their own under them.
+    const rowOf = (selector: string) =>
+      entry
+        .locator(`${selector}:visible`)
+        .first()
+        .evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          return Math.round(box.top + box.height / 2);
+        });
+    // A phone has no room for all of them, and wraps.
+    if ((page.viewportSize()?.width ?? 0) >= 900) {
+      expect(
+        Math.abs(
+          (await rowOf(".activity-entry-tools")) -
+            (await rowOf(".content-like")),
+        ),
+      ).toBeLessThanOrEqual(4);
+      // The divider closes the footer: from the line above it down to the
+      // card's edge, not just as tall as the buttons.
+      const reach = await entry.evaluate((card) => {
+        const footer = card.querySelector(".activity-entry-footer")!;
+        const tools = card.querySelector(".activity-entry-tools")!;
+        const box = card.getBoundingClientRect();
+        const line = tools.getBoundingClientRect();
+        return {
+          top: line.top - footer.getBoundingClientRect().top,
+          bottom: box.bottom - line.bottom,
+        };
+      });
+      expect(Math.abs(reach.top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(reach.bottom)).toBeLessThanOrEqual(1);
+    }
 
     // And on the gallery, over the tile. Two presses, like every other
     // removal: the first one only arms it.

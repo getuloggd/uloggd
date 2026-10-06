@@ -5,6 +5,12 @@
   justify-self: start;
   width: fit-content;
 }
+/* The panel a tab opens stands apart from the tabs, as on every other
+   page; the workspace grid has no gap of its own. On Games the shelves'
+   own row of tabs follows instead, and keeps its place. */
+.library-views + :not(nav) {
+  margin-top: 18px;
+}
 /* A panel, not a run of controls loose on the page background. The shelf it
    draws is a section of the library the same way the grid beside it is, and
    the toolbar needs an edge to sit against or it reads as three stray

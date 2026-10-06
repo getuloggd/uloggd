@@ -621,20 +621,41 @@ adapted to the current uloggd surface system. */
 /* A favourite: the award winner's treatment at a tile's size, a ring around
    the cover and a band across its foot. */
 /* A favourite carries the band across its cover; no ring around it. */
-/* The library card inside a showcase keeps its own look: the markdown's
-   heading size, link colour and image corners are for what someone wrote,
-   not for a card. */
+/* The library card inside a showcase looks exactly as it does everywhere
+   else. The markdown around it sets its own text (smaller, centred when the
+   author centred a block, links in the accent and underlined, headings
+   larger), and all of that is for what someone wrote, not for a card, so the
+   card starts again from the page's own text. */
+.markdown-body .md-gc-quick {
+  display: grid;
+  align-content: start;
+  width: 132px;
+  min-width: 0;
+  color: var(--screen-white);
+  font-size: 1rem;
+  letter-spacing: normal;
+  line-height: 1.5;
+  text-align: start;
+  overflow-wrap: normal;
+}
+.markdown-body .md-gc-quick a {
+  color: inherit;
+  text-decoration-line: none;
+}
+.markdown-body .md-gc-quick .quick-card-details strong {
+  color: white;
+}
+.markdown-body .md-gc-quick .quick-card-meta a {
+  text-decoration-line: underline;
+  text-decoration-color: var(--underline-quiet);
+}
 .markdown-body .md-gc-quick .quick-game-card h3 {
   margin: 9px 0 3px;
-  color: var(--screen-white);
+  color: inherit;
   font-size: 0.6875rem;
   font-weight: 550;
   letter-spacing: normal;
-  line-height: 1.4;
-}
-.markdown-body .md-gc-quick .quick-game-card h3 a {
-  color: inherit;
-  text-decoration: none;
+  line-height: inherit;
 }
 .markdown-body .md-gc-quick .quick-game-card h3 a:is(:hover, :focus-visible) {
   color: var(--brand-blurple-bright);
@@ -790,6 +811,9 @@ adapted to the current uloggd surface system. */
   .md-gc-tile-cover img,
   .md-gc-skeleton-tile {
     width: 84px;
+  }
+  .markdown-body .md-gc-quick {
+    width: 108px;
   }
   .md-gc-tile-cover img,
   .md-gc-skeleton-tile {

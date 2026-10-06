@@ -262,7 +262,7 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
   .cookie-modal > footer a,
   .auth-legal a,
   .spawnd-facts dd a,
-  .markdown-body a,
+  .markdown-body a:not(.md-gc-quick a),
   .user-mention,
   .profile-connections-summary a,
   .wallet-transfer-copy a,

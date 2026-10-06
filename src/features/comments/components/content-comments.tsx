@@ -414,56 +414,58 @@ export function ContentComments({
                     {t.reply}
                   </button>
                 )}
-                {isAuthor && (
-                  <button
-                    type="button"
-                    data-context-action="edit"
-                    onClick={() => {
-                      setReplyTo(null);
-                      setError(null);
-                      setErrorTarget(null);
-                      setEditBody(comment.body);
-                      setEditing(comment.id);
-                    }}
-                  >
-                    <Pencil size={13} /> {t.edit}
-                  </button>
-                )}
-                <StaffRemove
-                  kind="CONTENT_COMMENT"
-                  id={comment.id}
-                  lang={lang}
-                  authorId={comment.author_id}
-                  // This list is fetched here, so refreshing the route leaves
-                  // a removed comment sitting where it was.
-                  onRemoved={() => void reload()}
-                  compact
-                />
-                {canDelete && (
-                  <button
-                    type="button"
-                    disabled={Boolean(pending)}
-                    data-armed={armedDelete === comment.id || undefined}
-                    data-context-action="delete"
-                    onClick={() => void remove(comment.id)}
-                  >
-                    {pending === `delete-${comment.id}` ? (
-                      <LoaderCircle className="spin" size={13} aria-hidden />
-                    ) : (
-                      <Trash2 size={13} />
-                    )}
-                    {pending === `delete-${comment.id}`
-                      ? t.deleting
-                      : armedDelete === comment.id
-                        ? tri(
-                            lang,
-                            "Excluir mesmo?",
-                            "Really delete?",
-                            "¿Eliminar de verdad?",
-                          )
-                        : t.delete}
-                  </button>
-                )}
+                <span className="activity-entry-tools">
+                  {isAuthor && (
+                    <button
+                      type="button"
+                      data-context-action="edit"
+                      onClick={() => {
+                        setReplyTo(null);
+                        setError(null);
+                        setErrorTarget(null);
+                        setEditBody(comment.body);
+                        setEditing(comment.id);
+                      }}
+                    >
+                      <Pencil size={13} /> {t.edit}
+                    </button>
+                  )}
+                  <StaffRemove
+                    kind="CONTENT_COMMENT"
+                    id={comment.id}
+                    lang={lang}
+                    authorId={comment.author_id}
+                    // This list is fetched here, so refreshing the route leaves
+                    // a removed comment sitting where it was.
+                    onRemoved={() => void reload()}
+                    compact
+                  />
+                  {canDelete && (
+                    <button
+                      type="button"
+                      disabled={Boolean(pending)}
+                      data-armed={armedDelete === comment.id || undefined}
+                      data-context-action="delete"
+                      onClick={() => void remove(comment.id)}
+                    >
+                      {pending === `delete-${comment.id}` ? (
+                        <LoaderCircle className="spin" size={13} aria-hidden />
+                      ) : (
+                        <Trash2 size={13} />
+                      )}
+                      {pending === `delete-${comment.id}`
+                        ? t.deleting
+                        : armedDelete === comment.id
+                          ? tri(
+                              lang,
+                              "Excluir mesmo?",
+                              "Really delete?",
+                              "¿Eliminar de verdad?",
+                            )
+                          : t.delete}
+                    </button>
+                  )}
+                </span>
                 <DropdownMenu.Root>
                   <DropdownMenu.Trigger asChild>
                     <button

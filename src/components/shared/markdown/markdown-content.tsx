@@ -501,10 +501,7 @@ function MdGameTile({
   // quick actions included for a signed-in viewer. A favourite keeps its
   // band across the foot of the cover.
   return (
-    <div
-      className="md-gc-tile md-gc-quick"
-      data-favorite={favorite || undefined}
-    >
+    <div className="md-gc-quick" data-favorite={favorite || undefined}>
       <QuickGameCard
         game={game}
         initial={state}

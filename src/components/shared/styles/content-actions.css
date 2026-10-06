@@ -29,6 +29,47 @@ and lists. */
 :is(.activity-entry-footer, .review-page-footer) .activity-entry-actions {
   margin: 0;
 }
+/* The divider closes the footer: from the line above it down to the card's
+   own edge, not just the height of the buttons. The footer takes over the
+   card's bottom padding so the line has a known distance to run. Only where
+   everything fits on one row; once the buttons wrap, the line could only
+   cut through the row above. */
+@media (min-width: 700px) {
+  .activity-entry:has(> .activity-entry-footer),
+  .review-page-card:has(> .review-page-footer) {
+    padding-bottom: 0;
+  }
+  .activity-entry > .activity-entry-footer {
+    padding-bottom: 14px;
+  }
+  .review-page-card > .review-page-footer {
+    padding-bottom: 18px;
+  }
+  .activity-entry > .activity-entry-footer,
+  .review-page-card > .review-page-footer {
+    align-items: stretch;
+  }
+  :is(.activity-entry, .review-page-card)
+    > :is(.activity-entry-footer, .review-page-footer)
+    > * {
+    align-self: center;
+  }
+  :is(.activity-entry, .review-page-card)
+    > :is(.activity-entry-footer, .review-page-footer)
+    > .activity-entry-tools {
+    align-self: stretch;
+  }
+  .activity-entry > .activity-entry-footer > .activity-entry-tools {
+    margin: -12px 0 -14px;
+    padding-top: 12px;
+    padding-bottom: 14px;
+  }
+  .review-page-card > .review-page-footer > .activity-entry-tools {
+    margin: -16px 0 -18px;
+    padding-top: 16px;
+    padding-bottom: 18px;
+  }
+}
 .content-like {
   display: inline-flex;
   align-items: center;
@@ -116,7 +157,8 @@ button.content-like:hover:not(:disabled) {
   position: relative;
 }
 .activity-entry .activity-entry-footer {
-  margin-top: 16px;
+  grid-column: 1 / -1;
+  margin-top: 0;
   padding-top: 12px;
 }
 .activity-entry .activity-entry-footer::before {

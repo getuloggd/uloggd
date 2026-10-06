@@ -534,49 +534,51 @@ export function ProfileComments({
                     <CornerDownRight size={13} /> {t.reply}
                   </button>
                 )}
-                {isAuthor && !deleted && (
-                  <button
-                    type="button"
-                    data-context-action="edit"
-                    onClick={() => startEdit(comment)}
-                  >
-                    <Pencil size={13} /> {t.edit}
-                  </button>
-                )}
-                {!deleted && (
-                  <StaffRemove
-                    kind="PROFILE_COMMENT"
-                    id={comment.id}
-                    lang={lang}
-                    authorId={comment.author_id}
-                    compact
-                  />
-                )}
-                {canDelete && !deleted && (
-                  <button
-                    type="button"
-                    disabled={Boolean(pending)}
-                    data-armed={armedDelete === comment.id || undefined}
-                    data-context-action="delete"
-                    onClick={() => void remove(comment)}
-                  >
-                    {pending === `delete-${comment.id}` ? (
-                      <LoaderCircle className="spin" size={13} aria-hidden />
-                    ) : (
-                      <Trash2 size={13} />
-                    )}
-                    {pending === `delete-${comment.id}`
-                      ? t.deleting
-                      : armedDelete === comment.id
-                        ? tri(
-                            lang,
-                            "Excluir mesmo?",
-                            "Really delete?",
-                            "¿Eliminar de verdad?",
-                          )
-                        : t.delete}
-                  </button>
-                )}
+                <span className="activity-entry-tools">
+                  {isAuthor && !deleted && (
+                    <button
+                      type="button"
+                      data-context-action="edit"
+                      onClick={() => startEdit(comment)}
+                    >
+                      <Pencil size={13} /> {t.edit}
+                    </button>
+                  )}
+                  {!deleted && (
+                    <StaffRemove
+                      kind="PROFILE_COMMENT"
+                      id={comment.id}
+                      lang={lang}
+                      authorId={comment.author_id}
+                      compact
+                    />
+                  )}
+                  {canDelete && !deleted && (
+                    <button
+                      type="button"
+                      disabled={Boolean(pending)}
+                      data-armed={armedDelete === comment.id || undefined}
+                      data-context-action="delete"
+                      onClick={() => void remove(comment)}
+                    >
+                      {pending === `delete-${comment.id}` ? (
+                        <LoaderCircle className="spin" size={13} aria-hidden />
+                      ) : (
+                        <Trash2 size={13} />
+                      )}
+                      {pending === `delete-${comment.id}`
+                        ? t.deleting
+                        : armedDelete === comment.id
+                          ? tri(
+                              lang,
+                              "Excluir mesmo?",
+                              "Really delete?",
+                              "¿Eliminar de verdad?",
+                            )
+                          : t.delete}
+                    </button>
+                  )}
+                </span>
                 {!deleted && (
                   <DropdownMenu.Root>
                     <DropdownMenu.Trigger asChild>

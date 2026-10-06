@@ -383,16 +383,20 @@ export function ActivityStream({
                   ))}
                 </dl>
               )}
-            <div className="activity-entry-footer">
-              <LikeButton
-                contentType={entry.kind}
-                contentId={entry.id}
-                count={entry.likes ?? 0}
-                liked={Boolean(entry.likedByViewer)}
-                canLike={Boolean(viewerId)}
-                lang={lang}
-              />
-              {/* The conversation, said out loud. This footer offered a like and
+          </div>
+          {/* Across the whole card, from the cover's edge, rather than in
+              the text column: there it had a cover's width less room, and
+              the author's controls fell to a second row. */}
+          <div className="activity-entry-footer">
+            <LikeButton
+              contentType={entry.kind}
+              contentId={entry.id}
+              count={entry.likes ?? 0}
+              liked={Boolean(entry.likedByViewer)}
+              canLike={Boolean(viewerId)}
+              lang={lang}
+            />
+            {/* The conversation, said out loud. This footer offered a like and
                 a link to read the rest, and nothing that suggested a post
                 could be replied to at all, so liking cost one click and
                 commenting cost noticing a link, leaving the page and finding
@@ -401,95 +405,92 @@ export function ActivityStream({
 
                 A count when there is one, an invitation when there is not:
                 "0 comentários" is a discouragement printed on every card. */}
-              {detailHref && (
-                <Link
-                  className="activity-comment-link"
-                  href={`${detailHref}#content-comments-title`}
-                >
-                  <MessageCircle size={14} aria-hidden />
-                  {entry.comments
-                    ? tri(
-                        lang,
-                        `${entry.comments} comentário${entry.comments === 1 ? "" : "s"}`,
-                        `${entry.comments} comment${entry.comments === 1 ? "" : "s"}`,
-                        `${entry.comments} comentario${entry.comments === 1 ? "" : "s"}`,
-                      )
-                    : t.comment}
-                </Link>
-              )}
-              {entry.kind === "review" && (
-                <Link
-                  prefetch={false}
-                  className="activity-read-more"
-                  href={`/${lang}/review/${entry.publicId ?? entry.id}`}
-                >
-                  {tri(
-                    lang,
-                    "Ver avaliação completa",
-                    "View full review",
-                    "Ver reseña completa",
-                  )}
-                </Link>
-              )}
-              {entry.kind === "screenshot" && (
-                <Link
-                  prefetch={false}
-                  className="activity-read-more"
-                  href={`/${lang}/shot/${entry.publicId ?? entry.id}`}
-                >
-                  {tri(lang, "Ver captura", "View screenshot", "Ver captura")}
-                </Link>
-              )}
-              {entry.kind === "diary" && entry.publicId && (
-                <Link
-                  prefetch={false}
-                  className="activity-read-more"
-                  href={`/${lang}/entry/${entry.publicId}`}
-                >
-                  {tri(lang, "Ver sessão", "View session", "Ver sesión")}
-                </Link>
-              )}
-              {/* Your own post, wherever it is shown. A screenshot used to be
+            {detailHref && (
+              <Link
+                className="activity-comment-link"
+                href={`${detailHref}#content-comments-title`}
+              >
+                <MessageCircle size={14} aria-hidden />
+                {entry.comments
+                  ? tri(
+                      lang,
+                      `${entry.comments} comentário${entry.comments === 1 ? "" : "s"}`,
+                      `${entry.comments} comment${entry.comments === 1 ? "" : "s"}`,
+                      `${entry.comments} comentario${entry.comments === 1 ? "" : "s"}`,
+                    )
+                  : t.comment}
+              </Link>
+            )}
+            {entry.kind === "review" && (
+              <Link
+                prefetch={false}
+                className="activity-read-more"
+                href={`/${lang}/review/${entry.publicId ?? entry.id}`}
+              >
+                {tri(
+                  lang,
+                  "Ver avaliação completa",
+                  "View full review",
+                  "Ver reseña completa",
+                )}
+              </Link>
+            )}
+            {entry.kind === "screenshot" && (
+              <Link
+                prefetch={false}
+                className="activity-read-more"
+                href={`/${lang}/shot/${entry.publicId ?? entry.id}`}
+              >
+                {tri(lang, "Ver captura", "View screenshot", "Ver captura")}
+              </Link>
+            )}
+            {entry.kind === "diary" && entry.publicId && (
+              <Link
+                prefetch={false}
+                className="activity-read-more"
+                href={`/${lang}/entry/${entry.publicId}`}
+              >
+                {tri(lang, "Ver sessão", "View session", "Ver sesión")}
+              </Link>
+            )}
+            {/* Your own post, wherever it is shown. A screenshot used to be
                   the exception here, so the only way to take one down was to
                   open its page and find the menu; everything of yours now
                   carries the same two controls in the same place. */}
-              {/* The author's and staff's controls, after a divider on the
+            {/* The author's and staff's controls, after a divider on the
                   same row as everyone's, rather than a second row of their
                   own that doubled the footer for two buttons. */}
-              <span className="activity-entry-tools">
-                {viewerId === entry.profileId && (
-                  <ActivityEntryActions
-                    entry={entry}
-                    lang={lang}
-                    onRemoved={
-                      onEntryRemoved
-                        ? () => onEntryRemoved(entry.id)
-                        : undefined
-                    }
-                  />
-                )}
-                {/* Somebody else's, read by staff. The control decides for
-                  itself whether to appear, so every feed that draws a post
-                  draws the removal with it rather than each page remembering
-                  to pass a flag down to the card. */}
-                <StaffRemove
-                  kind={
-                    entry.kind === "review"
-                      ? "REVIEW"
-                      : entry.kind === "diary"
-                        ? "DIARY"
-                        : "SCREENSHOT"
-                  }
-                  id={entry.id}
+            <span className="activity-entry-tools">
+              {viewerId === entry.profileId && (
+                <ActivityEntryActions
+                  entry={entry}
                   lang={lang}
-                  authorId={entry.profileId}
                   onRemoved={
                     onEntryRemoved ? () => onEntryRemoved(entry.id) : undefined
                   }
-                  compact
                 />
-              </span>
-            </div>
+              )}
+              {/* Somebody else's, read by staff. The control decides for
+                  itself whether to appear, so every feed that draws a post
+                  draws the removal with it rather than each page remembering
+                  to pass a flag down to the card. */}
+              <StaffRemove
+                kind={
+                  entry.kind === "review"
+                    ? "REVIEW"
+                    : entry.kind === "diary"
+                      ? "DIARY"
+                      : "SCREENSHOT"
+                }
+                id={entry.id}
+                lang={lang}
+                authorId={entry.profileId}
+                onRemoved={
+                  onEntryRemoved ? () => onEntryRemoved(entry.id) : undefined
+                }
+                compact
+              />
+            </span>
           </div>
         </article>
       </Reveal>

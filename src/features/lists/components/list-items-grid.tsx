@@ -369,20 +369,6 @@ export function ListItemsGrid({
                     </Tooltip>
                   )}
                 </div>
-                {item.addedBy && (
-                  // Said in words too, quietly, under the card: the face in
-                  // the corner is easy to miss and says nothing to a reader
-                  // who does not know it.
-                  <p className="list-item-added-by">
-                    {tri(lang, "Adicionado por", "Added by", "Añadido por")}{" "}
-                    <Link
-                      prefetch={false}
-                      href={`/${lang}/u/${item.addedBy.username}`}
-                    >
-                      @{item.addedBy.username}
-                    </Link>
-                  </p>
-                )}
                 {item.note && (
                   // Clamped to four lines in the card; the whole note is in
                   // the tooltip.

@@ -1635,57 +1635,70 @@
 .profile-comment-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  margin-top: 8px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
 }
-.profile-comment-actions button {
+/* The same buttons as a post's footer: an edge, the same height and type, and
+   the author's and staff's controls after a divider. */
+.profile-comment-actions button:not(.staff-remove-action) {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-height: 32px;
-  padding: 0 8px;
-  border-radius: 7px;
-  color: var(--screen-muted);
+  padding: 0 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--screen-dim);
   font-size: 0.6875rem;
-  font-weight: 580;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-.profile-comment-actions button:hover {
-  background: var(--quiet-hover);
+.profile-comment-actions button:not(.staff-remove-action):hover:not(:disabled) {
+  border-color: var(--screen-dim);
+  background: var(--console-hover);
   color: var(--screen-white);
 }
+.profile-comment-actions .profile-comment-like-action:hover:not(:disabled),
 .profile-comment-actions .profile-comment-like-action[data-liked] {
+  border-color: var(--state-liked-border);
+  background: var(--state-liked-soft-bg);
   color: var(--state-liked-text);
 }
 .profile-comment-like-static {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-height: 32px;
-  padding-inline: 8px;
-  color: var(--screen-muted);
+  padding: 0 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  color: var(--screen-dim);
   font-size: 0.6875rem;
-  font-weight: 580;
+  font-weight: 600;
+  opacity: 0.72;
 }
 .profile-comment-actions button[data-armed] {
-  background: rgb(210 105 105 / 12%);
+  border-color: var(--danger-text);
+  background: color-mix(in srgb, var(--danger-text) 18%, transparent);
   color: var(--danger-text);
 }
-.profile-comment-actions .profile-comment-reply-action {
-  min-height: 32px;
-  padding-inline: 8px;
-  border: 0;
-  background: transparent;
-  color: var(--screen-dim);
-  font-weight: 620;
+.profile-comment-actions .activity-entry-tools {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: 10px;
+  border-left: 1px solid var(--shell-line);
 }
-.profile-comment-actions .profile-comment-reply-action:hover {
-  background: var(--quiet-hover);
-  color: var(--screen-white);
+.profile-comment-actions .activity-entry-tools:not(:has(button, a)) {
+  display: none;
 }
 .profile-comment-actions .profile-comment-more {
+  justify-content: center;
   min-width: 32px;
   padding: 0;
-  justify-content: center;
 }
 .profile-comment-action-menu {
   z-index: var(--layer-popover);

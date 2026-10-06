@@ -51,7 +51,7 @@ test.describe("a showcase's scrolling game grid", () => {
     await page.goto("/pt-BR/game/e2e-game-1");
     await page.goto(`/pt-BR/u/${owner.username}`);
 
-    const tiles = page.locator(".md-gc-carousel .md-gc-tile");
+    const tiles = page.locator(".md-gc-carousel .md-gc-quick");
     await expect(tiles.first()).toBeVisible();
 
     // Dragged: the strip scrolls and the page stays where it is.
