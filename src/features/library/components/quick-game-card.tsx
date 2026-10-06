@@ -36,6 +36,8 @@ type State = {
   quick_rating: number | null;
   custom_cover_url: string | null;
 } | null;
+/** A viewer's own state for one game, as the card draws it. */
+export type QuickGameCardState = NonNullable<State>;
 
 export function QuickGameCard({
   game,
@@ -49,6 +51,7 @@ export function QuickGameCard({
   onStateChange,
   spawndAvailable = false,
   hrefSuffix = "",
+  coverMark,
 }: {
   game: {
     id: number;
@@ -70,6 +73,8 @@ export function QuickGameCard({
   onStateChange?: (state: NonNullable<State>) => void;
   spawndAvailable?: boolean;
   hrefSuffix?: string;
+  /** Something the context marks on the cover (a showcase's favourite band). */
+  coverMark?: React.ReactNode;
 }) {
   const t = uiText(lang);
   const [state, setState] = useState<State>(initial);
@@ -300,6 +305,7 @@ export function QuickGameCard({
         {rank && (
           <span className="quick-rank">{String(rank).padStart(2, "0")}</span>
         )}
+        {coverMark}
         {spawndAvailable && (
           <span
             className="quick-spawnd-badge"

@@ -29,6 +29,10 @@ import {
   type ReactNode,
 } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
+import {
+  QuickGameCard,
+  type QuickGameCardState as LibraryCardState,
+} from "@/features/library/components/quick-game-card";
 import remarkBreaks from "remark-breaks";
 import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
@@ -342,6 +346,7 @@ function slugLabel(slug: string) {
 }
 
 type MarkdownGame = {
+  id: number;
   name: string;
   slug: string;
   coverUrl: string;
@@ -361,7 +366,10 @@ const EMPTY_GAMES: Map<string, MarkdownGame | null> = new Map();
 const MarkdownGamesContext = createContext<{
   bySlug: Map<string, MarkdownGame | null>;
   ready: boolean;
-}>({ bySlug: new Map(), ready: true });
+  /** The viewer's own library state for these games, when signed in. */
+  states: Map<number, LibraryCardState>;
+  signedIn: boolean;
+}>({ bySlug: new Map(), ready: true, states: new Map(), signedIn: false });
 
 const GAME_SYNTAX = /!game(?::mini|:grid-auto|:grid)?\(([^)\n]+)\)/g;
 
@@ -381,8 +389,14 @@ function collectGameSlugs(content: string) {
 }
 
 function useMarkdownGame(slug: string) {
-  const { bySlug, ready } = useContext(MarkdownGamesContext);
-  return { game: bySlug.get(slug) ?? null, ready };
+  const { bySlug, ready, states, signedIn } = useContext(MarkdownGamesContext);
+  const game = bySlug.get(slug) ?? null;
+  return {
+    game,
+    ready,
+    state: game ? (states.get(game.id) ?? null) : null,
+    signedIn,
+  };
 }
 
 function GameCardSkeleton({ variant }: { variant: "card" | "mini" | "tile" }) {
@@ -470,7 +484,7 @@ function MdGameTile({
   favorite: boolean;
   lang: UiLang;
 }) {
-  const { game, ready } = useMarkdownGame(slug);
+  const { game, ready, state, signedIn } = useMarkdownGame(slug);
   if (!ready) return <GameCardSkeleton variant="tile" />;
   // An unknown slug keeps its place instead of vanishing, so a typo is
   // visible in the grid rather than silently shortening it.
@@ -483,33 +497,29 @@ function MdGameTile({
         <strong>{slugLabel(slug)}</strong>
       </span>
     );
+  // The library card, the same as every other shelf of games on the site,
+  // quick actions included for a signed-in viewer. A favourite keeps its
+  // band across the foot of the cover.
   return (
-    <span className="md-gc-tile" data-favorite={favorite || undefined}>
-      <Link
-        className="md-gc-open"
-        href={`/${lang}/game/${game.slug}`}
-        draggable={false}
-        onDragStart={(event) => event.preventDefault()}
-      >
-        <span className="md-gc-tile-cover">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={game.coverUrl} alt="" loading="lazy" draggable={false} />
-          {/* The same mark a winner gets in an award: a band across the
-              foot of the cover, so a favourite reads at a glance instead of
-              as a dot in the corner. */}
-          {favorite && (
+    <div
+      className="md-gc-tile md-gc-quick"
+      data-favorite={favorite || undefined}
+    >
+      <QuickGameCard
+        game={game}
+        initial={state}
+        lang={lang}
+        enabled={signedIn}
+        coverMark={
+          favorite ? (
             <b className="md-gc-favorite">
               <Crown size={11} aria-hidden />
               {tri(lang, "Favorito", "Favourite", "Favorito")}
             </b>
-          )}
-        </span>
-        <strong>{game.name}</strong>
-      </Link>
-      <small>
-        <GameMetaLine game={game} lang={lang} />
-      </small>
-    </span>
+          ) : null
+        }
+      />
+    </div>
   );
 }
 
@@ -533,7 +543,7 @@ function MdGameRow({
   if (!items.length) return null;
   if (!auto) {
     return (
-      <span className="md-gc-row">
+      <div className="md-gc-row">
         {items.map((item, index) => (
           <MdGameTile
             key={`${item.slug}-${index}`}
@@ -542,7 +552,7 @@ function MdGameRow({
             lang={lang}
           />
         ))}
-      </span>
+      </div>
     );
   }
   // The carousel loops a duplicated track, like the legacy grid-auto; the
@@ -743,12 +753,55 @@ export function MarkdownContent({
     key: string;
     bySlug: Map<string, MarkdownGame | null>;
   }>({ key: "", bySlug: EMPTY_GAMES });
+  const [viewer, setViewer] = useState<{
+    key: string;
+    states: Map<number, LibraryCardState>;
+    signedIn: boolean;
+  }>({ key: "", states: new Map(), signedIn: false });
+  const gameIds =
+    resolved.key === requestKey
+      ? [...resolved.bySlug.values()]
+          .filter((game): game is MarkdownGame => Boolean(game))
+          .map((game) => game.id)
+          .sort((a, b) => a - b)
+          .join(",")
+      : "";
+  useEffect(() => {
+    if (!gameIds || variant !== "showcase") return;
+    const controller = new AbortController();
+    // The viewer's own state for these games, for the cards' quick actions;
+    // signed out (401) the cards show without them.
+    fetch(`/api/v1/library/cards?ids=${gameIds}`, {
+      signal: controller.signal,
+      credentials: "same-origin",
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          setViewer({ key: gameIds, states: new Map(), signedIn: false });
+          return;
+        }
+        const body = (await response.json()) as {
+          data?: Array<LibraryCardState & { igdb_id: number }>;
+        };
+        setViewer({
+          key: gameIds,
+          states: new Map((body.data ?? []).map((row) => [row.igdb_id, row])),
+          signedIn: true,
+        });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [gameIds, variant]);
   const games = useMemo(() => {
-    if (!slugKey) return { bySlug: EMPTY_GAMES, ready: true };
+    const own =
+      viewer.key === gameIds
+        ? { states: viewer.states, signedIn: viewer.signedIn }
+        : { states: new Map<number, LibraryCardState>(), signedIn: false };
+    if (!slugKey) return { bySlug: EMPTY_GAMES, ready: true, ...own };
     if (resolved.key === requestKey)
-      return { bySlug: resolved.bySlug, ready: true };
-    return { bySlug: EMPTY_GAMES, ready: false };
-  }, [requestKey, resolved, slugKey]);
+      return { bySlug: resolved.bySlug, ready: true, ...own };
+    return { bySlug: EMPTY_GAMES, ready: false, ...own };
+  }, [gameIds, requestKey, resolved, slugKey, viewer]);
 
   useEffect(() => {
     if (!slugKey) return;

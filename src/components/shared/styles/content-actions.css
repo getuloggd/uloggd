@@ -5,15 +5,29 @@ and lists. */
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   margin-top: 12px;
 }
 .activity-entry-footer:empty {
   display: none;
 }
-.activity-entry-footer .activity-entry-actions {
-  margin-left: auto;
-  margin-top: 0;
+/* Everything on one row, from the left: the reader's actions, then a divider,
+   then the author's or staff's. Pushed to the right they used to wrap onto a
+   row of their own in a two-column card. */
+:is(.activity-entry-footer, .review-page-footer) .activity-entry-tools {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: 10px;
+  border-left: 1px solid var(--shell-line);
+}
+:is(.activity-entry-footer, .review-page-footer)
+  .activity-entry-tools:not(:has(button, a)) {
+  display: none;
+}
+:is(.activity-entry-footer, .review-page-footer) .activity-entry-actions {
+  margin: 0;
 }
 .content-like {
   display: inline-flex;

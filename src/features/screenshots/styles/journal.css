@@ -967,9 +967,6 @@ details.journal-session-note > .markdown-body {
 .diary-entry-note {
   min-width: 0;
 }
-.diary-entry-card .review-page-footer .activity-entry-actions {
-  margin-left: auto;
-}
 @media (max-width: 700px) {
   .journal-page-hero {
     grid-template-columns: 76px minmax(0, 1fr);

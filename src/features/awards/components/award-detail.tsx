@@ -540,87 +540,99 @@ export function AwardDetail({
               </div>
             )}
             <div className="awards-nominees">
-              {category.nominees.map((id) => {
-                const game = gameMap.get(id);
-                if (!game) return null;
-                const winner = category.winner === id;
-                return (
-                  <article
-                    className="awards-nominee"
-                    data-winner={winner || undefined}
-                    key={id}
-                  >
-                    <Link
-                      href={`/${lang}/game/${game.slug}`}
-                      className="awards-nominee-cover"
+              {/* Alphabetical, like the picker they were chosen from, rather
+                  than in the order somebody happened to add them. */}
+              {category.nominees
+                .map((id) => gameMap.get(id))
+                .filter((game): game is NonNullable<typeof game> =>
+                  Boolean(game),
+                )
+                .sort((a, b) =>
+                  a.name.localeCompare(b.name, lang, {
+                    sensitivity: "base",
+                    numeric: true,
+                  }),
+                )
+                .map((game) => {
+                  const id = game.id;
+                  const winner = category.winner === id;
+                  return (
+                    <article
+                      className="awards-nominee"
+                      data-winner={winner || undefined}
+                      key={id}
                     >
-                      <SafeImage
-                        src={game.coverUrl}
-                        alt={game.name}
-                        fill
-                        sizes="(max-width: 600px) 40vw, 180px"
-                      />
-                      {winner && (
-                        <span className="awards-winner">
-                          <Trophy size={15} />
-                          {winnerLabel}
-                        </span>
-                      )}
-                    </Link>
-                    <Link
-                      className="awards-game-name"
-                      href={`/${lang}/game/${game.slug}`}
-                    >
-                      {game.name}
-                    </Link>
-                    {edit && (
-                      <div className="awards-nominee-actions">
-                        <button
-                          type="button"
-                          disabled={pending}
-                          className="awards-button"
-                          data-selected={winner || undefined}
-                          aria-pressed={winner}
-                          aria-label={`${winnerLabel}: ${game.name}`}
-                          onClick={() =>
-                            updateCategory(category.id, {
-                              winner: winner ? null : id,
-                            })
-                          }
-                        >
-                          <Trophy size={14} />
-                          {winnerLabel}
-                        </button>
-                        <Tooltip
-                          label={tri(
-                            lang,
-                            "Remover indicado",
-                            "Remove nominee",
-                            "Eliminar nominado",
-                          )}
-                        >
+                      <Link
+                        href={`/${lang}/game/${game.slug}`}
+                        className="awards-nominee-cover"
+                      >
+                        <SafeImage
+                          src={game.coverUrl}
+                          alt={game.name}
+                          fill
+                          sizes="(max-width: 600px) 40vw, 180px"
+                        />
+                        {winner && (
+                          <span className="awards-winner">
+                            <Trophy size={15} />
+                            {winnerLabel}
+                          </span>
+                        )}
+                      </Link>
+                      <Link
+                        className="awards-game-name"
+                        href={`/${lang}/game/${game.slug}`}
+                      >
+                        {game.name}
+                      </Link>
+                      {edit && (
+                        <div className="awards-nominee-actions">
                           <button
                             type="button"
                             disabled={pending}
-                            className="awards-icon-button"
-                            aria-label={`${tri(lang, "Remover", "Remove", "Eliminar")} ${game.name}`}
+                            className="awards-button"
+                            data-selected={winner || undefined}
+                            aria-pressed={winner}
+                            aria-label={`${winnerLabel}: ${game.name}`}
                             onClick={() =>
                               updateCategory(category.id, {
-                                nominees: category.nominees.filter(
-                                  (n) => n !== id,
-                                ),
-                                winner: winner ? null : category.winner,
+                                winner: winner ? null : id,
                               })
                             }
                           >
-                            <X size={16} />
+                            <Trophy size={14} />
+                            {winnerLabel}
                           </button>
-                        </Tooltip>
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
+                          <Tooltip
+                            label={tri(
+                              lang,
+                              "Remover indicado",
+                              "Remove nominee",
+                              "Eliminar nominado",
+                            )}
+                          >
+                            <button
+                              type="button"
+                              disabled={pending}
+                              className="awards-icon-button"
+                              aria-label={`${tri(lang, "Remover", "Remove", "Eliminar")} ${game.name}`}
+                              onClick={() =>
+                                updateCategory(category.id, {
+                                  nominees: category.nominees.filter(
+                                    (n) => n !== id,
+                                  ),
+                                  winner: winner ? null : category.winner,
+                                })
+                              }
+                            >
+                              <X size={16} />
+                            </button>
+                          </Tooltip>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
             </div>
             {!category.nominees.length && (
               <p className="awards-empty-category">

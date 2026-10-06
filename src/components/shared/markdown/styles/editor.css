@@ -410,7 +410,7 @@ adapted to the current uloggd surface system. */
    furniture of a card. */
 .markdown-body a.game-meta-company {
   color: inherit;
-  text-decoration-color: color-mix(in oklab, currentColor 34%, transparent);
+  text-decoration-color: var(--underline-quiet);
 }
 .markdown-body a.game-meta-company:hover,
 .markdown-body a.game-meta-company:focus-visible {
@@ -620,10 +620,37 @@ adapted to the current uloggd surface system. */
 }
 /* A favourite: the award winner's treatment at a tile's size, a ring around
    the cover and a band across its foot. */
-.md-gc-tile[data-favorite] .md-gc-tile-cover {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+/* A favourite carries the band across its cover; no ring around it. */
+/* The library card inside a showcase keeps its own look: the markdown's
+   heading size, link colour and image corners are for what someone wrote,
+   not for a card. */
+.markdown-body .md-gc-quick .quick-game-card h3 {
+  margin: 9px 0 3px;
+  color: var(--screen-white);
+  font-size: 0.6875rem;
+  font-weight: 550;
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+.markdown-body .md-gc-quick .quick-game-card h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.markdown-body .md-gc-quick .quick-game-card h3 a:is(:hover, :focus-visible) {
+  color: var(--brand-blurple-bright);
+}
+.markdown-body .md-gc-quick img {
+  max-width: none;
+  height: 100%;
+  border-radius: 0;
+}
+.md-gc-quick {
+  position: relative;
+}
+/* Under the card's quick actions, which slide over the foot of the cover. */
+.md-gc-quick .md-gc-favorite {
+  z-index: 1;
+  pointer-events: none;
 }
 .md-gc-favorite {
   position: absolute;

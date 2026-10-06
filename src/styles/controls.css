@@ -149,7 +149,7 @@
   )
 ) {
   text-decoration-line: underline;
-  text-decoration-color: color-mix(in oklab, currentColor 34%, transparent);
+  text-decoration-color: var(--underline-quiet);
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
@@ -197,7 +197,6 @@
   h1 a,
   h2 a,
   h3 a,
-  .home-spotlight-name,
   .home-highlight-shot-game,
   .screenshot-gallery-game,
   .screenshot-game,
@@ -248,7 +247,7 @@ b > a[href*="/u/"]:is(:hover, :focus-visible) {
 .activity-handle,
 a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
   text-decoration: underline;
-  text-decoration-color: color-mix(in oklab, currentColor 34%, transparent);
+  text-decoration-color: var(--underline-quiet);
   text-underline-offset: 2px;
 }
 :is(

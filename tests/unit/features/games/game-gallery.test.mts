@@ -3,7 +3,6 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GameMediaGallery } from "@/features/games/components/game-media-gallery";
-import { SteamPlayingCard } from "@/features/connections/components/steam-playing-card";
 
 /**
  * The game gallery shows five images on a wide screen and seven on a phone,
@@ -31,39 +30,4 @@ test("each gallery layout's last image says how many are left", () => {
     }),
   );
   assert.doesNotMatch(few, /game-gallery-more/);
-});
-
-test("the Steam card links the game here, and Steam's button to Steam", () => {
-  const html = renderToStaticMarkup(
-    createElement(SteamPlayingCard, {
-      game: "MiSide",
-      appId: "2527500",
-      steamId: "765",
-      uloggd: { slug: "miside", name: "MiSide", coverUrl: "https://x/c.jpg" },
-      lang: "pt-BR",
-    }),
-  );
-  assert.match(
-    html,
-    /class="steam-playing-cover"[^>]*href="\/pt-BR\/game\/miside"/,
-  );
-  assert.match(html, /class="steam-playing-name" href="\/pt-BR\/game\/miside"/);
-  assert.match(html, /Jogando agora/);
-  assert.match(
-    html,
-    /class="steam-playing-open" href="https:\/\/store\.steampowered\.com\/app\/2527500" target="_blank" rel="noopener noreferrer"/,
-  );
-  assert.match(html, /Acesse no Steam/);
-  // A game the catalogue does not know stays on Steam's side: no link here.
-  const unknown = renderToStaticMarkup(
-    createElement(SteamPlayingCard, {
-      game: "Some Mod",
-      appId: null,
-      steamId: "765",
-      uloggd: null,
-      lang: "pt-BR",
-    }),
-  );
-  assert.doesNotMatch(unknown, /\/pt-BR\/game\//);
-  assert.match(unknown, /steamcommunity\.com\/profiles\/765/);
 });

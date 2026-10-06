@@ -148,24 +148,31 @@
    same, so the two readings of one number look like one idea. */
 .library-series {
   display: grid;
-  gap: 14px;
-  margin-top: 28px;
-  padding: 18px;
+  gap: 18px;
+  margin-top: 24px;
+  /* The same frame as the copies panel above it, so the two read as one
+     column of panels rather than two sizes of box. */
+  padding: 16px;
   border: 1px solid var(--surface-border);
   border-radius: 16px;
   background: var(--console-panel);
 }
 .library-series > header {
   display: grid;
-  gap: 4px;
+  gap: 6px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--shell-line);
 }
 .library-series > header h2 {
   display: flex;
   align-items: center;
   gap: 7px;
   color: var(--screen-white);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 650;
+}
+.library-series > header h2 > svg {
+  color: var(--screen-muted);
 }
 .library-series > header p {
   margin: 0;
@@ -175,7 +182,7 @@
 }
 .library-series-list {
   display: grid;
-  gap: 18px;
+  gap: 26px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -205,7 +212,7 @@
 }
 .library-series-list > li {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 .library-series-head {
   display: flex;
@@ -283,9 +290,6 @@
     border-color var(--motion-quick) var(--ease-out),
     opacity var(--motion-quick) var(--ease-out);
 }
-.library-series-covers a:hover {
-  border-color: var(--brand-blurple);
-}
 .library-series-covers img {
   object-fit: cover;
 }
@@ -332,7 +336,11 @@
 }
 @media (max-width: 640px) {
   .library-series {
-    padding: 14px;
+    gap: 16px;
+    padding: 13px;
+  }
+  .library-series-list {
+    gap: 22px;
   }
   .library-series-head {
     flex-direction: column;
@@ -443,9 +451,6 @@
   transition:
     border-color var(--motion-quick) var(--ease-out),
     opacity var(--motion-quick) var(--ease-out);
-}
-.series-progress-list a:hover .series-progress-cover {
-  border-color: var(--brand-blurple);
 }
 .series-progress-cover img {
   object-fit: cover;

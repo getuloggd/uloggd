@@ -2627,109 +2627,69 @@ a.year-top-game:hover .year-top-copy strong {
   }
 }
 
-/* What somebody is playing on Steam, as a small card beside the stream: the
-   cover and the name (which open the game here), a line saying it is now,
-   and Steam's own button. Steam's blue marks it as Steam's; the rest is the
-   site's own panel. */
+/* "Playing now", in the identity row beside the handle and the join date.
+ *
+ * A chip, sized to that row rather than to the page. A stream is an invitation
+ * to come and watch; a game session is a fact about somebody's afternoon, and
+ * a card the width of the column read as an announcement. It belongs with the
+ * handle because that row says who you are looking at, and this is the part of
+ * it that is only true for the next few hours.
+ */
 .steam-playing-card {
-  --steam-now: #2f9e62;
-  display: grid;
-  gap: 12px;
-  width: min(100%, 340px);
-  margin-bottom: 40px;
-  padding: 14px;
-  border: 1px solid var(--surface-border);
-  border-radius: 12px;
-  background: var(--console-panel);
-}
-:root:not([data-theme="light"]) .steam-playing-card {
-  --steam-now: #4cc38a;
-}
-.steam-playing-card > header {
-  display: flex;
+  display: inline-flex;
+  gap: 6px;
   align-items: center;
-  justify-content: space-between;
-  color: var(--screen-muted);
-  font: 650 0.625rem var(--interface-font-family);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.steam-playing-card > header svg {
-  color: #66c0f4;
-}
-.steam-playing-game {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-}
-.steam-playing-cover {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  aspect-ratio: 3 / 4;
-  border-radius: 8px;
-  background: var(--console-inset);
-  color: var(--screen-muted);
-  outline: 1px solid rgb(255 255 255 / 9%);
-  outline-offset: -1px;
-  transition: outline-color var(--motion-quick) var(--ease-out);
-}
-.steam-playing-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-/* The cover opens the game here: the site's accent says so on hover. */
-a.steam-playing-cover:is(:hover, :focus-visible) {
-  outline: 2px solid var(--brand-blurple-bright);
-  outline-offset: 0;
-}
-.steam-playing-copy {
-  display: grid;
-  gap: 5px;
   min-width: 0;
-}
-.steam-playing-name {
-  overflow: hidden;
-  color: var(--screen-white);
-  font-size: 0.875rem;
-  font-weight: 650;
-  text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-a.steam-playing-name:is(:hover, :focus-visible) {
-  color: var(--brand-blurple-bright);
-}
-.steam-playing-now {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--steam-now);
+  max-width: 100%;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid color-mix(in srgb, #66c0f4 26%, var(--shell-line));
+  border-radius: 999px;
+  background: color-mix(in srgb, #66c0f4 8%, transparent);
+  color: var(--screen-dim);
   font-size: 0.6875rem;
-  font-weight: 600;
-}
-.steam-playing-open {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 38px;
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  background: var(--console-raised);
-  color: var(--screen-white);
-  font-size: 0.75rem;
-  font-weight: 600;
+  line-height: 1.4;
   text-decoration: none;
   transition:
+    border-color var(--motion-quick) var(--ease-out),
     background-color var(--motion-quick) var(--ease-out),
-    border-color var(--motion-quick) var(--ease-out);
+    color var(--motion-quick) var(--ease-out);
 }
-.steam-playing-open:hover {
-  border-color: color-mix(in srgb, #66c0f4 45%, var(--surface-border));
-  background: var(--console-hover);
+.steam-playing-card:hover {
+  border-color: color-mix(in srgb, #66c0f4 55%, var(--shell-line));
+  background: color-mix(in srgb, #66c0f4 15%, transparent);
+  color: var(--screen-white);
+}
+/* Steam's navy is within a few percent of the panel colour in the dark theme,
+   so the mark carries the blue and the navy only backs it. */
+.steam-playing-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #1b2838, #2a475e);
+  color: #66c0f4;
+}
+.steam-playing-body {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+  min-width: 0;
+}
+.steam-playing-label {
+  flex: none;
+  color: var(--screen-muted);
+}
+/* The game name is the one thing here worth reading, so it takes the ellipsis
+   and the chip stays one line tall however long the title is. */
+.steam-playing-body strong {
+  overflow: hidden;
+  min-width: 0;
+  color: inherit;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .profile-drawer {
   margin-bottom: 40px;

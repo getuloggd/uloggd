@@ -38,6 +38,7 @@ import {
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import { ScreenshotLightbox } from "@/features/screenshots/components/screenshot-lightbox";
 import { Reveal } from "@/components/ui/reveal";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 export function ActivityStream({
   entries,
@@ -123,7 +124,7 @@ export function ActivityStream({
             prefetch={false}
             className="activity-cover"
             href={`/${lang}/game/${entry.gameSlug}`}
-            aria-label={entry.game?.name ?? entry.gameSlug}
+            aria-label={entry.game?.name ?? slugTitle(entry.gameSlug)}
           >
             {entry.game && (
               <Image src={entry.game.coverUrl} alt="" fill sizes="72px" />
@@ -220,7 +221,7 @@ export function ActivityStream({
                         "registró una sesión de",
                       )}{" "}
               <Link prefetch={false} href={`/${lang}/game/${entry.gameSlug}`}>
-                {entry.game?.name ?? entry.gameSlug}
+                {entry.game?.name ?? slugTitle(entry.gameSlug)}
               </Link>
             </p>
             {entry.kind === "screenshot" && entry.imageUrl && (
@@ -231,7 +232,7 @@ export function ActivityStream({
                   width={entry.imageWidth ?? 1280}
                   height={entry.imageHeight ?? 720}
                   spoilers={entry.spoilers}
-                  alt={entry.game?.name ?? entry.gameSlug}
+                  alt={entry.game?.name ?? slugTitle(entry.gameSlug)}
                   lang={lang}
                 />
               </SensitiveCover>
@@ -452,35 +453,42 @@ export function ActivityStream({
                   the exception here, so the only way to take one down was to
                   open its page and find the menu; everything of yours now
                   carries the same two controls in the same place. */}
-              {viewerId === entry.profileId && (
-                <ActivityEntryActions
-                  entry={entry}
-                  lang={lang}
-                  onRemoved={
-                    onEntryRemoved ? () => onEntryRemoved(entry.id) : undefined
-                  }
-                />
-              )}
-              {/* Somebody else's, read by staff. The control decides for
+              {/* The author's and staff's controls, after a divider on the
+                  same row as everyone's, rather than a second row of their
+                  own that doubled the footer for two buttons. */}
+              <span className="activity-entry-tools">
+                {viewerId === entry.profileId && (
+                  <ActivityEntryActions
+                    entry={entry}
+                    lang={lang}
+                    onRemoved={
+                      onEntryRemoved
+                        ? () => onEntryRemoved(entry.id)
+                        : undefined
+                    }
+                  />
+                )}
+                {/* Somebody else's, read by staff. The control decides for
                   itself whether to appear, so every feed that draws a post
                   draws the removal with it rather than each page remembering
                   to pass a flag down to the card. */}
-              <StaffRemove
-                kind={
-                  entry.kind === "review"
-                    ? "REVIEW"
-                    : entry.kind === "diary"
-                      ? "DIARY"
-                      : "SCREENSHOT"
-                }
-                id={entry.id}
-                lang={lang}
-                authorId={entry.profileId}
-                onRemoved={
-                  onEntryRemoved ? () => onEntryRemoved(entry.id) : undefined
-                }
-                compact
-              />
+                <StaffRemove
+                  kind={
+                    entry.kind === "review"
+                      ? "REVIEW"
+                      : entry.kind === "diary"
+                        ? "DIARY"
+                        : "SCREENSHOT"
+                  }
+                  id={entry.id}
+                  lang={lang}
+                  authorId={entry.profileId}
+                  onRemoved={
+                    onEntryRemoved ? () => onEntryRemoved(entry.id) : undefined
+                  }
+                  compact
+                />
+              </span>
             </div>
           </div>
         </article>

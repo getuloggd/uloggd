@@ -427,7 +427,6 @@
     background-color var(--motion-quick) var(--ease-out);
 }
 .publisher-upcoming a:hover {
-  border-color: var(--brand-blurple);
   background: var(--console-raised);
 }
 .publisher-upcoming img {
@@ -677,7 +676,7 @@
   text-decoration: none;
 }
 .publisher-card-link:hover {
-  border-color: var(--brand-blurple);
+  background: var(--console-hover);
 }
 .publisher-card-link img {
   width: 44px;

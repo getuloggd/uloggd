@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 :root {
+  /* A text link's resting underline: the text's own colour, faint. Used
+     everywhere so every underline on the site is the same; currentColor
+     resolves where it is used, so it follows each link's colour. */
+  --underline-quiet: color-mix(in oklab, currentColor 20%, transparent);
   color-scheme: dark;
   --sidebar-expanded-width: 232px;
   --sidebar-width: var(--sidebar-expanded-width);

@@ -711,7 +711,7 @@ a.year-genre-name,
 .settings-api-keys > header p a,
 .suspension-countdown a {
   text-decoration-line: underline !important;
-  text-decoration-color: color-mix(in oklab, currentColor 34%, transparent);
+  text-decoration-color: var(--underline-quiet);
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
   transition:
@@ -1594,7 +1594,7 @@ a.year-genre-name:focus-visible {
 .game-title-company-link {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: var(--shell-line-strong);
+  text-decoration-color: var(--underline-quiet);
   text-underline-offset: 3px;
   transition:
     color var(--motion-quick) var(--ease-out),
@@ -2384,7 +2384,7 @@ a.year-genre-name:focus-visible {
 .platform-footer .platform-data-link {
   color: var(--screen-dim);
   text-decoration: underline;
-  text-decoration-color: var(--shell-line-strong);
+  text-decoration-color: var(--underline-quiet);
   text-underline-offset: 3px;
 }
 .platform-footer nav > .cookie-settings-link {
@@ -2406,7 +2406,7 @@ a.year-genre-name:focus-visible {
 .platform-footer .platform-social-link {
   color: var(--screen-dim);
   text-decoration-line: underline;
-  text-decoration-color: color-mix(in oklab, currentColor 34%, transparent);
+  text-decoration-color: var(--underline-quiet);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   transition:

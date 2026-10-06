@@ -246,9 +246,6 @@ details.review-page-content > .markdown-body {
   background: var(--quiet-hover);
   color: var(--screen-white);
 }
-.review-page-footer .activity-entry-actions {
-  margin: 0 0 0 auto;
-}
 @media (max-width: 620px) {
   .review-page-card {
     padding: 18px 14px;
@@ -256,10 +253,6 @@ details.review-page-content > .markdown-body {
   .review-page-header {
     grid-template-columns: 68px minmax(0, 1fr);
     gap: 12px;
-  }
-  .review-page-footer .activity-entry-actions {
-    flex-basis: 100%;
-    margin-left: 0;
   }
 }
 .activity-verb {
