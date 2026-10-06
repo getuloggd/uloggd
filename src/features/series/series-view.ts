@@ -39,16 +39,33 @@ export function selectSeries(
     query = "",
     sort = "progress",
     page = 1,
+    orderIgnored = ignored,
   }: {
     filter?: SeriesFilter;
     query?: string;
     sort?: SeriesSort;
     page?: number;
+    /**
+     * The ignored games the order is computed from, when it should hold
+     * still while games are being set aside: filters and counts follow every
+     * press, but a series does not change place under the pointer.
+     */
+    orderIgnored?: ReadonlySet<number>;
   } = {},
 ) {
   const rows = index.map((entry) => {
     const progress = countSeriesStates(entry.slots, ignored);
-    return { entry, progress, status: seriesStatus(progress) };
+    const ordering =
+      orderIgnored === ignored
+        ? progress
+        : countSeriesStates(entry.slots, orderIgnored);
+    return {
+      entry,
+      progress,
+      status: seriesStatus(progress),
+      ordering,
+      orderStatus: seriesStatus(ordering),
+    };
   });
   const counts = {
     all: rows.length,
@@ -69,10 +86,10 @@ export function selectSeries(
         a.entry.key.localeCompare(b.entry.key);
       if (sort === "name") return byName;
       return (
-        priority[a.status] - priority[b.status] ||
-        b.progress.finished / Math.max(1, b.progress.total) -
-          a.progress.finished / Math.max(1, a.progress.total) ||
-        b.progress.played - a.progress.played ||
+        priority[a.orderStatus] - priority[b.orderStatus] ||
+        b.ordering.finished / Math.max(1, b.ordering.total) -
+          a.ordering.finished / Math.max(1, a.ordering.total) ||
+        b.ordering.played - a.ordering.played ||
         byName
       );
     });
@@ -83,9 +100,11 @@ export function selectSeries(
     total: filtered.length,
     page: currentPage,
     totalPages,
-    rows: filtered.slice(
-      (currentPage - 1) * SERIES_PAGE_SIZE,
-      currentPage * SERIES_PAGE_SIZE,
-    ),
+    rows: filtered
+      .slice(
+        (currentPage - 1) * SERIES_PAGE_SIZE,
+        currentPage * SERIES_PAGE_SIZE,
+      )
+      .map(({ entry, progress, status }) => ({ entry, progress, status })),
   };
 }

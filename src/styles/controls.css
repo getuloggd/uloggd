@@ -85,6 +85,7 @@
     [aria-disabled="true"],
     [data-feedback],
     .app-tabs > button,
+    .cookie-settings-link,
     [role="menuitem"],
     [role="menuitemradio"],
     [role="menuitemcheckbox"],

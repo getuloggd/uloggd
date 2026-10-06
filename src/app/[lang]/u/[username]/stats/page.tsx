@@ -34,7 +34,6 @@ import {
 } from "@/features/library/library-copies";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { socialMetadata } from "@/server/seo/seo";
-import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Props = { params: Promise<{ lang: string; username: string }> };
 
@@ -386,7 +385,6 @@ export default async function ProfileStatsPage({ params }: Props) {
 
   return (
     <main className="social-page profile-subpage year-wrapped">
-      <ProfileBackLink lang={lang} username={profile.username} />
       <header className="profile-subpage-header">
         <h1>{tri(lang, "Os números", "The numbers", "Los números")}</h1>
         <p>

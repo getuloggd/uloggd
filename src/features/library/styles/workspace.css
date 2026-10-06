@@ -113,6 +113,18 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
+/* Who can see the library, above its numbers, on the hero's right. */
+.library-hero-side {
+  display: grid;
+  align-self: end;
+  justify-items: end;
+  gap: 10px;
+  min-width: 0;
+}
+.library-hero-side .library-privacy-control > label {
+  background: color-mix(in srgb, var(--console-panel) 82%, transparent);
+  backdrop-filter: blur(12px);
+}
 .library-page-body {
   min-width: 0;
   padding: 24px 36px 0;
@@ -559,11 +571,14 @@ focuses the
     width: 56px;
     height: 56px;
   }
-  .library-hero-stats {
+  .library-hero-side {
     grid-column: 1 / -1;
+    justify-items: start;
+    margin-top: 4px;
+  }
+  .library-hero-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     width: min(100%, 360px);
-    margin-top: 4px;
   }
   .library-workspace {
     display: block;
@@ -611,6 +626,9 @@ focuses the
   .library-owner-copy p {
     font-size: 0.6875rem;
     -webkit-line-clamp: 2;
+  }
+  .library-hero-side {
+    justify-items: stretch;
   }
   .library-hero-stats {
     width: 100%;

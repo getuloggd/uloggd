@@ -2,6 +2,8 @@ import { getLiveStream } from "@/integrations/twitch/twitch";
 import { getSteamPlayer } from "@/integrations/steam/steam";
 import { TwitchLiveCard } from "@/features/connections/components/twitch-live-card";
 import { SteamPlayingCard } from "@/features/connections/components/steam-playing-card";
+import { catalogGameIdForSteam } from "@/features/catalog/server/local-catalog-readers";
+import { getGamesByIds } from "@/integrations/igdb/igdb";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
 /**
@@ -46,11 +48,26 @@ export async function SteamPlayingPresence({
   if (!steamId || !visible) return null;
   const player = await getSteamPlayer(steamId);
   if (!player?.playing) return null;
+  // The game's page here when the catalogue knows it; never a reason to fail.
+  const gameId = await catalogGameIdForSteam(
+    player.playing.name,
+    player.playing.appId,
+  );
+  const [match] = gameId ? await getGamesByIds([gameId]).catch(() => []) : [];
   return (
     <SteamPlayingCard
       game={player.playing.name}
       appId={player.playing.appId}
       steamId={player.steamId}
+      uloggd={
+        match
+          ? {
+              slug: match.slug,
+              name: match.name,
+              coverUrl: match.coverUrl || null,
+            }
+          : null
+      }
       lang={lang}
     />
   );

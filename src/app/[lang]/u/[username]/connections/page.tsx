@@ -9,7 +9,6 @@ import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
 import "@/features/profile/styles/profile.css";
 import { tri } from "@/shared/i18n/ui-text";
 import { socialMetadata } from "@/server/seo/seo";
-import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Props = {
   params: Promise<{ lang: string; username: string }>;
@@ -69,7 +68,6 @@ export default async function ProfileConnectionsPage({ params }: Props) {
 
   return (
     <main className="social-page profile-subpage">
-      <ProfileBackLink lang={lang} username={profile.username} />
       <header className="profile-subpage-header">
         <h1>
           {tri(

@@ -169,10 +169,8 @@ test.describe("stats", () => {
         timeout: 25_000,
       },
     );
-    // The standard "Back to profile" button, leading to this person.
-    await expect(page.locator(".page-back-link:visible")).toHaveAttribute(
-      "href",
-      new RegExp(`/u/${username}$`),
-    );
+    // No "back to profile" button any more: the sidebar and the browser
+    // already go back, and the button only took space above the numbers.
+    await expect(page.locator(".page-back-link")).toHaveCount(0);
   });
 });

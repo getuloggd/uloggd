@@ -43,11 +43,34 @@ export function LibrarySeriesWorkspace({ lang }: { lang: UiLang }) {
     requested === "progress" || requested === "completed" ? requested : "all";
   const sort = params.get("sort") === "name" ? "name" : "progress";
   const query = params.get("q") ?? "";
+  // The order holds still while games are set aside. Sorting by progress
+  // with every press moved the series that was just pressed (its
+  // denominator changed), shuffled the rest and loaded new rows into view,
+  // which read as the page reloading under the pointer. The order is taken
+  // from the ignored games as they were when this view was opened (the data
+  // arriving, or a new filter, sort, search or page); the filters, counts,
+  // bars and marks still follow every press at once, so a series that is now
+  // finished still leaves "in progress".
+  const viewKey = [filter, sort, query, params.get("page") ?? ""].join("|");
+  const [ordering, setOrdering] = useState<{
+    key: string;
+    answer: SeriesAnswer | null;
+    ignored: ReadonlySet<number>;
+  }>({ key: viewKey, answer: null, ignored: new Set() });
+  if (ordering.answer !== answer)
+    setOrdering({
+      key: viewKey,
+      answer,
+      ignored: new Set(answer?.ignored ?? []),
+    });
+  else if (ordering.key !== viewKey)
+    setOrdering({ key: viewKey, answer, ignored });
   const view = selectSeries(answer?.index ?? [], ignored, {
     filter,
     query,
     sort,
     page: Number(params.get("page")),
+    orderIgnored: ordering.ignored,
   });
   const labels = {
     all: uiText(lang).allFeminine,

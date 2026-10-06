@@ -2,14 +2,12 @@ import { getMediaUrl } from "@/features/media/media-url";
 import type { ReactNode } from "react";
 import { avatarInitial } from "@/features/profile/avatar";
 import Image from "next/image";
-import { Gamepad2 } from "lucide-react";
 import { LibraryProvider, LibraryStats, LibraryBody } from "./library-loader";
 import {
   LibraryPrivacyControl,
   type LibraryVisibility,
 } from "./library-privacy-control";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Profile = {
   username: string;
@@ -106,35 +104,20 @@ export function LibraryScreen({
                     )}
               </p>
             </div>
-            <LibraryStats lang={lang} />
+            {/* Who can see the library sits above its numbers, beside the
+                name it belongs to, rather than in a bar of its own below. */}
+            <div className="library-hero-side">
+              {owner && (
+                <LibraryPrivacyControl
+                  initial={profile.library_visibility}
+                  lang={lang}
+                />
+              )}
+              <LibraryStats lang={lang} />
+            </div>
           </div>
         </header>
         <div className="library-page-body">
-          <div className="library-context-bar">
-            {/* Shown to the owner too. Reviews and screenshots always offer it,
-              and someone on their own library needs the way back as much as a
-              visitor does, arguably more since they arrived from the sidebar
-              rather than from the profile. */}
-            <ProfileBackLink lang={lang} username={profile.username} />
-            {owner ? (
-              <LibraryPrivacyControl
-                initial={profile.library_visibility}
-                lang={lang}
-              />
-            ) : (
-              <div className="library-public-note">
-                <Gamepad2 size={16} />
-                <span>
-                  {tri(
-                    lang,
-                    "Você está vendo uma coleção pública. As notas são deste usuário e as capas seguem suas preferências.",
-                    "You are viewing a public collection. Ratings belong to this user and covers follow your preferences.",
-                    "Estás viendo una colección pública. Las notas son de este usuario y las portadas siguen tus preferencias.",
-                  )}
-                </span>
-              </div>
-            )}
-          </div>
           <LibraryBody lang={lang} owner={owner} />
           {series}
         </div>

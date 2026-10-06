@@ -536,9 +536,14 @@ adapted to the current uloggd surface system. */
     border-color var(--motion-quick) var(--ease-out),
     background-color var(--motion-quick) var(--ease-out);
 }
+/* The name takes the accent on hover, like every game name on the site; the
+   card itself does not light up a border. */
 .md-gc-mini:hover {
-  border-color: var(--brand-blurple);
   background: var(--console-hover);
+}
+.md-gc-mini:hover strong,
+.md-gc-mini .md-gc-open:focus-visible strong {
+  color: var(--brand-blurple-bright);
 }
 .md-gc-mini img {
   display: block;
@@ -569,6 +574,7 @@ adapted to the current uloggd surface system. */
   font-weight: 620;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color var(--motion-quick) var(--ease-out);
 }
 .md-gc-mini small {
   overflow: hidden;
@@ -577,36 +583,37 @@ adapted to the current uloggd surface system. */
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A showcase grid is the same card as every shelf of games on the site:
+   the library card's cover (3:4, 7px corners, the hairline inside it), its
+   name on one line and "year · studio" under it. The card does not light up
+   a border on hover; its name takes the accent. */
 .md-gc-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 14px 12px;
   margin-block: 12px;
 }
 .md-gc-tile {
   display: grid;
-  gap: 3px;
   align-content: start;
-  width: 104px;
+  width: 132px;
+  min-width: 0;
   text-decoration: none;
 }
 .md-gc-tile-cover {
   position: relative;
   display: block;
   overflow: hidden;
-  border: 1px solid var(--surface-border);
-  border-radius: 9px;
-  transition:
-    border-color var(--motion-quick) var(--ease-out),
-    transform var(--motion-enter) var(--ease-out);
-}
-.md-gc-tile:hover .md-gc-tile-cover {
-  border-color: var(--brand-blurple);
+  aspect-ratio: 3 / 4;
+  border-radius: 7px;
+  background: var(--console-inset);
+  outline: 1px solid rgb(255 255 255 / 9%);
+  outline-offset: -1px;
 }
 .md-gc-tile-cover img {
   display: block;
-  width: 104px;
-  height: 139px;
+  width: 100%;
+  height: 100%;
   margin: 0;
   border-radius: 0;
   object-fit: cover;
@@ -634,17 +641,26 @@ adapted to the current uloggd surface system. */
   font-weight: 650;
 }
 .md-gc-tile strong {
+  display: block;
   overflow: hidden;
-  margin-top: 4px;
+  margin: 9px 0 3px;
   color: var(--screen-white);
-  font-size: 0.65625rem;
-  font-weight: 600;
+  font-size: 0.6875rem;
+  font-weight: 550;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color var(--motion-quick) var(--ease-out);
+}
+.md-gc-tile:hover strong,
+.md-gc-tile .md-gc-open:focus-visible strong {
+  color: var(--brand-blurple-bright);
 }
 .md-gc-tile small {
+  overflow: hidden;
   color: var(--screen-muted);
-  font-size: 0.5625rem;
+  font-size: 0.6875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .md-gc-carousel {
   display: block;
@@ -720,8 +736,8 @@ adapted to the current uloggd surface system. */
   vertical-align: middle;
 }
 .md-gc-skeleton-tile {
-  width: 104px;
-  height: 139px;
+  width: 132px;
+  height: 176px;
 }
 .md-gc-error {
   display: inline-flex;

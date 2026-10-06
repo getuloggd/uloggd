@@ -872,16 +872,27 @@ html[data-sidebar-collapsed] .account-slot-skeleton > div {
   display: grid;
   gap: 16px;
 }
-/* Two columns wherever two readable cards fit. Pages grew wider than 1180px
-   and one card spanning 1600 left a short review as a single thin line with
-   the rest of the row empty; two of them fill it, and each line of text comes
-   back to a length that reads. Narrow columns keep one card per row. */
+/* Two columns wherever two readable cards fit. One card spanning the page
+   left a short review as a single thin line with the rest of the row empty;
+   two of them fill it, and each line of text comes back to a length that
+   reads. At 600px a column, a 1440px screen (about 880 to 1120px of content
+   beside the sidebar) never had room for two; 420px still holds the cover and
+   a comfortable line. Never three: a column is at least half the row. Narrow
+   columns keep one card per row. */
 .activity-stream[data-display="timeline"] {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 600px), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(420px, calc((100% - 16px) / 2))), 1fr)
+  );
 }
 /* Cards side by side end on the same line. */
 .activity-stream[data-display="timeline"] > * > .activity-entry {
   height: 100%;
+}
+/* An odd card out at the end takes the whole row rather than leaving half of
+   it empty. With one column it already does. */
+.activity-stream[data-display="timeline"] > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 .activity-stream + .activity-stream {
   margin-top: 16px;

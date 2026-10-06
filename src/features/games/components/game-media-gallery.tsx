@@ -15,7 +15,11 @@ export function GameMediaGallery({
 }) {
   const [active, setActive] = useState<number | null>(null);
   if (!items.length) return null;
+  // Seven fit the phone's grid and five the wider one (the first image takes
+  // four cells there), so the last one each layout shows carries its own
+  // count of what is left; CSS shows the right one.
   const visible = items.slice(0, 7);
+  const WIDE = 5;
 
   return (
     <section className="game-section game-gallery-section">
@@ -39,8 +43,13 @@ export function GameMediaGallery({
               fill
               sizes="(max-width: 620px) 50vw, 240px"
             />
+            {index === WIDE - 1 && items.length > WIDE && (
+              <span className="game-gallery-more" data-layout="wide">
+                <Images size={17} />+{items.length - WIDE}
+              </span>
+            )}
             {index === visible.length - 1 && items.length > visible.length && (
-              <span>
+              <span className="game-gallery-more" data-layout="narrow">
                 <Images size={17} />+{items.length - visible.length}
               </span>
             )}

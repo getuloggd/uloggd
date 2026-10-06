@@ -590,11 +590,26 @@ function MdGameCarousel({
     if (reducedMotion) return () => resizeObserver.disconnect();
     let frame = 0;
     let previous = performance.now();
+    // The position is kept as a float. The drift is well under a pixel a
+    // frame, and scrollLeft rounds every write down to a whole pixel, so
+    // adding to it directly never moved the strip at all.
+    let position = node.scrollLeft;
     const tick = (now: number) => {
       const elapsed = Math.min(now - previous, 40);
       previous = now;
-      if (!paused.current) node.scrollLeft += elapsed * 0.04;
-      normalizeLoop(node);
+      if (paused.current) {
+        // A hand or the pointer has it: carry on from wherever it is left.
+        normalizeLoop(node);
+        position = node.scrollLeft;
+      } else {
+        const loopWidth = node.scrollWidth / 3;
+        position += elapsed * 0.04;
+        if (loopWidth > 0) {
+          while (position >= loopWidth * 2) position -= loopWidth;
+          while (position < loopWidth * 0.25) position += loopWidth;
+        }
+        node.scrollLeft = position;
+      }
       frame = window.requestAnimationFrame(tick);
     };
     frame = window.requestAnimationFrame(tick);

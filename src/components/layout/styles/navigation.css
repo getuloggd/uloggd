@@ -364,9 +364,20 @@ html[data-sidebar-ready] .account-button > svg {
   transform-origin: var(--transform-origin);
   animation: quick-create-in var(--motion-enter) var(--ease-out);
 }
+/* The menu's heading: small and quiet like every panel's section label. It
+   had no style and rendered at the browser's own size, larger than the
+   items it introduces. */
+.quick-create-menu-label {
+  padding: 6px 8px 8px;
+  color: var(--screen-muted);
+  font: 650 0.625rem var(--interface-font-family);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* Edge to edge, across the menu's own padding. */
 .quick-create-menu > [role="separator"] {
   height: 1px;
-  margin: 6px 4px;
+  margin: 6px -8px;
   background: var(--shell-line);
 }
 .quick-create-menu > [role="menuitem"] {

@@ -231,3 +231,36 @@ test("a failed or partial catalogue round refuses instead of pretending to be em
     /unavailable/,
   );
 });
+
+test("ignoring a game keeps the order still but still moves the series between filters", () => {
+  // Saga 2 is half done; ignoring its unplayed game completes it.
+  const before = new Set<number>();
+  const after = new Set<number>([12]);
+  const order = (
+    ignored: ReadonlySet<number>,
+    orderIgnored?: ReadonlySet<number>,
+  ) =>
+    selectSeries(index, ignored, { orderIgnored }).rows.map(
+      (row) => row.entry.name,
+    );
+  // Recomputed live, the completed saga leaves its place.
+  assert.notDeepEqual(order(after), order(before));
+  // Ordered from the snapshot taken when the view opened, nothing moves.
+  assert.deepEqual(order(after, before), order(before));
+  // The filters and counts still follow the press.
+  const live = selectSeries(index, after, { orderIgnored: before });
+  assert.equal(live.counts.completed, 1);
+  assert.ok(
+    !selectSeries(index, after, {
+      filter: "progress",
+      orderIgnored: before,
+    }).rows.some((row) => row.entry.name === "Saga 2"),
+    "a finished series leaves 'in progress' at once",
+  );
+  // And the rows keep their shape.
+  assert.deepEqual(Object.keys(live.rows[0]).sort(), [
+    "entry",
+    "progress",
+    "status",
+  ]);
+});

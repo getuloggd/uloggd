@@ -243,8 +243,11 @@
     min-width: 40px;
     padding: 0 9px;
   }
-  .mobile-header .locale-switcher-trigger span,
-  .mobile-header .locale-switcher-trigger small {
+  /* The name goes on a phone; the flag stays, so the button still says
+     which language it is in. Hiding every span took the flag with it and
+     left an arrow on its own. */
+  .mobile-header .locale-switcher-trigger > span:not(.locale-flag),
+  .mobile-header .locale-switcher-trigger > small {
     display: none;
   }
   .platform-footer {

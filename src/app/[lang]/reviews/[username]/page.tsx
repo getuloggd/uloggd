@@ -9,7 +9,6 @@ import { getPublicProfile } from "@/features/profile/server/profiles";
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
-import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Props = {
   params: Promise<{ lang: string; username: string }>;
@@ -117,7 +116,6 @@ export default async function ReviewsByUsernamePage({ params }: Props) {
         ]}
       />
       <div className="workspace-page-body reviews-workspace">
-        <ProfileBackLink lang={lang} username={profile.username} />
         <ProfileArchive
           username={profile.username}
           profileId={profile.id}

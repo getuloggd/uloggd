@@ -65,7 +65,7 @@ export function QuickCreateAction({
             sideOffset={mobile ? 10 : 12}
             collisionPadding={12}
           >
-            <DropdownMenu.Label>
+            <DropdownMenu.Label className="quick-create-menu-label">
               {tri(lang, "Novo registro", "New entry", "Nuevo registro")}
             </DropdownMenu.Label>
             <DropdownMenu.Item asChild>

@@ -59,10 +59,8 @@ test.describe("global series progress", () => {
       name: "Continuar com necessários",
     });
     if (await consent.isVisible()) await consent.click();
-    await expect(page.locator(".page-back-link:visible")).toHaveCSS(
-      "text-decoration-line",
-      "none",
-    );
+    // The library opens straight on its header; no back button above it.
+    await expect(page.locator(".page-back-link")).toHaveCount(0);
     await expect(
       page.locator(".library-series-skeleton-row:visible"),
     ).toHaveCount(6);

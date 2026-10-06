@@ -10,7 +10,6 @@ import { WorkspaceHero } from "@/components/shared/workspace-hero";
 import { WalletWorkspace } from "@/features/wallet/components/wallet-workspace";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { socialMetadata } from "@/server/seo/seo";
-import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Props = { params: Promise<{ lang: string; username: string }> };
 
@@ -131,7 +130,6 @@ export default async function WalletPage({ params }: Props) {
       <div className="workspace-page-body reviews-workspace">
         {/* First child of the body, exactly like /reviews and /shots. It was
             also rendered above the hero, so the page carried two of them. */}
-        <ProfileBackLink lang={lang} username={profile.username} />
         <WalletWorkspace
           holdings={holdings}
           grants={wallet.grants ?? []}

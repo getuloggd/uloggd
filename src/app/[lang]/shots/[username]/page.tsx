@@ -10,7 +10,6 @@ import { getPublicProfile } from "@/features/profile/server/profiles";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
 import "@/features/profile/styles/profile.css";
-import { ProfileBackLink } from "@/features/profile/components/profile-back-link";
 
 type Props = {
   params: Promise<{ lang: string; username: string }>;
@@ -131,8 +130,6 @@ export default async function ScreenshotsGalleryPage({ params }: Props) {
         className="workspace-page-body reviews-workspace"
         data-pagination-scope
       >
-        <ProfileBackLink lang={lang} username={profile.username} />
-
         <ShotsGallery
           username={profile.username}
           lang={lang}
