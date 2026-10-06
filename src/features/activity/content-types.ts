@@ -77,6 +77,8 @@ export type ListItem = {
   position: number;
   note: string | null;
   /** Who put it on a shared list; null on lists nobody shares. */
+  /** Whether the reader may change this game (owner, or who added it). */
+  mine?: boolean;
   added_by?: {
     username: string;
     display_name: string | null;

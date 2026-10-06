@@ -21,6 +21,7 @@ export function ListItemTools({
   note,
   first,
   last,
+  canMove = true,
   lang,
 }: {
   listId: string;
@@ -28,6 +29,8 @@ export function ListItemTools({
   note: string | null;
   first: boolean;
   last: boolean;
+  /** Only the owner orders a shared list; a collaborator keeps the note. */
+  canMove?: boolean;
   lang: UiLang;
 }) {
   const t = uiText(lang);
@@ -69,56 +72,65 @@ export function ListItemTools({
 
   return (
     <div className="list-item-tools">
-      <Tooltip
-        label={tri(
-          lang,
-          "Mover para o topo",
-          "Move to top",
-          "Mover arriba del todo",
-        )}
-      >
-        <button
-          type="button"
-          onClick={() => move("top")}
-          disabled={Boolean(pending) || first}
-          aria-label={tri(
-            lang,
-            "Mover para o topo",
-            "Move to top",
-            "Mover arriba del todo",
-          )}
-        >
-          {pending === "top" ? (
-            <LoaderCircle className="spin" size={13} aria-hidden />
-          ) : (
-            <ArrowUpToLine size={13} />
-          )}
-        </button>
-      </Tooltip>
-      <button
-        type="button"
-        onClick={() => move("up")}
-        disabled={Boolean(pending) || first}
-        aria-label={tri(lang, "Mover para cima", "Move up", "Mover arriba")}
-      >
-        {pending === "up" ? (
-          <LoaderCircle className="spin" size={13} aria-hidden />
-        ) : (
-          <ArrowUp size={13} />
-        )}
-      </button>
-      <button
-        type="button"
-        onClick={() => move("down")}
-        disabled={Boolean(pending) || last}
-        aria-label={tri(lang, "Mover para baixo", "Move down", "Mover abajo")}
-      >
-        {pending === "down" ? (
-          <LoaderCircle className="spin" size={13} aria-hidden />
-        ) : (
-          <ArrowDown size={13} />
-        )}
-      </button>
+      {canMove && (
+        <>
+          <Tooltip
+            label={tri(
+              lang,
+              "Mover para o topo",
+              "Move to top",
+              "Mover arriba del todo",
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => move("top")}
+              disabled={Boolean(pending) || first}
+              aria-label={tri(
+                lang,
+                "Mover para o topo",
+                "Move to top",
+                "Mover arriba del todo",
+              )}
+            >
+              {pending === "top" ? (
+                <LoaderCircle className="spin" size={13} aria-hidden />
+              ) : (
+                <ArrowUpToLine size={13} />
+              )}
+            </button>
+          </Tooltip>
+          <button
+            type="button"
+            onClick={() => move("up")}
+            disabled={Boolean(pending) || first}
+            aria-label={tri(lang, "Mover para cima", "Move up", "Mover arriba")}
+          >
+            {pending === "up" ? (
+              <LoaderCircle className="spin" size={13} aria-hidden />
+            ) : (
+              <ArrowUp size={13} />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => move("down")}
+            disabled={Boolean(pending) || last}
+            aria-label={tri(
+              lang,
+              "Mover para baixo",
+              "Move down",
+              "Mover abajo",
+            )}
+          >
+            {pending === "down" ? (
+              <LoaderCircle className="spin" size={13} aria-hidden />
+            ) : (
+              <ArrowDown size={13} />
+            )}
+          </button>
+        </>
+      )}
       <button
         type="button"
         data-has-note={Boolean(note) || undefined}

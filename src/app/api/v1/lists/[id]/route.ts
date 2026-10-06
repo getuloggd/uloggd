@@ -54,7 +54,10 @@ export const GET = apiRoute({
                 i.mark_color, i.created_at,
                 case when $2 and p.id is not null
                   then json_build_object('username', p.username, 'display_name', p.display_name, 'avatar_url', p.avatar_url)
-                end as added_by
+                end as added_by,
+                -- Whether the reader may change this game: the owner any of
+                -- them, a collaborator the ones they added.
+                ($4::uuid is not null and ($4 = $3 or i.added_by = $4)) as mine
            from public.game_list_items i
            -- Before a list is shared only its owner can add to it, so an item
            -- with no recorded author is the owner's pick.
@@ -62,7 +65,7 @@ export const GET = apiRoute({
           where i.list_id = $1
           order by i.position asc, i.id asc
           `,
-        [list.id, shared, list.profile_id],
+        [list.id, shared, list.profile_id, identity?.profileId ?? null],
       );
 
       const owned = list.profile_id === identity?.profileId;

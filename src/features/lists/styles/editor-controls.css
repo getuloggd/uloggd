@@ -1862,10 +1862,99 @@ html
 .list-collab-line a:is(:hover, :focus-visible) {
   color: var(--brand-blurple-bright);
   text-decoration: underline;
-  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  text-decoration-color: var(--underline-quiet);
 }
 .list-collab-faces {
   display: inline-flex;
+}
+/* "and N more" opens everyone; it reads as the rest of the sentence. */
+.list-collab-more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--screen-white);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--underline-quiet);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.list-collab-more:is(:hover, :focus-visible) {
+  color: var(--brand-blurple-bright);
+  text-decoration-color: currentColor;
+}
+.list-members {
+  display: grid;
+  gap: 2px;
+  max-height: min(60vh, 420px);
+  margin: 14px -6px 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.list-members li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 6px;
+  border-radius: 8px;
+}
+.list-members li:hover {
+  background: var(--console-hover);
+}
+.list-members a {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 6px;
+  color: var(--screen-white);
+  text-decoration: none;
+}
+.list-members i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--console-inset);
+  color: var(--screen-dim);
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 650;
+}
+.list-members img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.list-members b {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-members small {
+  overflow: hidden;
+  color: var(--screen-muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-members em {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--console-inset);
+  color: var(--screen-dim);
+  font-size: 0.625rem;
+  font-style: normal;
+  font-weight: 650;
 }
 .list-collab-faces > * {
   display: grid;
@@ -2054,6 +2143,22 @@ html
 
 /* Whose pick a game was, on a shared list: their face in the cover's top
    left corner, ringed so it reads on any artwork, opening their profile. */
+.list-item-added-by {
+  margin: -2px 0 0;
+  overflow: hidden;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-item-added-by a {
+  color: var(--screen-dim);
+  font-weight: 560;
+}
+.list-item-added-by a:is(:hover, :focus-visible) {
+  color: var(--brand-blurple-bright);
+}
 .list-item-credit {
   position: absolute;
   z-index: 2;

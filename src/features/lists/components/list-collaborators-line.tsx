@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Users } from "lucide-react";
 import type { ListCollaborator } from "@/features/activity/content-types";
 import { getMediaUrl } from "@/features/media/media-url";
+import { ListMembersDialog } from "./list-members-dialog";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
@@ -10,9 +11,16 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
  */
 export function ListCollaboratorsLine({
   people,
+  owner = null,
   lang,
 }: {
   people: ListCollaborator[];
+  /** The list's author, first in the full list of members. */
+  owner?: {
+    username: string;
+    display_name: string | null;
+    avatar_url?: string | null;
+  } | null;
   lang: UiLang;
 }) {
   if (!people.length) return null;
@@ -53,8 +61,17 @@ export function ListCollaboratorsLine({
             </Link>
           </span>
         ))}
-        {rest > 0 &&
-          tri(lang, ` e mais ${rest}`, ` and ${rest} more`, ` y ${rest} más`)}
+        {rest > 0 && (
+          <>
+            {" "}
+            <ListMembersDialog
+              owner={owner}
+              people={people}
+              rest={rest}
+              lang={lang}
+            />
+          </>
+        )}
       </span>
     </p>
   );

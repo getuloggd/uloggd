@@ -38,6 +38,8 @@ export type ListGridItem = {
    */
   mark_mode: ItemMark["mark_mode"];
   mark_color: ItemMark["mark_color"];
+  /** Whether the reader may change this game: the owner, or who added it. */
+  mine?: boolean;
 };
 type QuickGameInitial = ComponentProps<typeof QuickGameCard>["initial"];
 
@@ -52,6 +54,7 @@ export function ListItemsGrid({
   items,
   games,
   isOwner,
+  ordersList = isOwner,
   ranked,
   lang,
   viewerEnabled,
@@ -61,6 +64,11 @@ export function ListItemsGrid({
   items: ListGridItem[];
   games: Record<number, Game>;
   isOwner: boolean;
+  /**
+   * Whether the reader orders the list. On a shared list only the owner
+   * does: with several people dragging, nobody's order would hold.
+   */
+  ordersList?: boolean;
   ranked: boolean;
   lang: UiLang;
   viewerEnabled: boolean;
@@ -188,7 +196,7 @@ export function ListItemsGrid({
   // address rather than a new page from the server (see useListEditing).
   const editing = useListEditing();
   const editable = isOwner && editing;
-  const dragEnabled = editable;
+  const dragEnabled = editable && ordersList;
   /**
    * Paints an item, or stops painting it.
    *
@@ -361,6 +369,20 @@ export function ListItemsGrid({
                     </Tooltip>
                   )}
                 </div>
+                {item.addedBy && (
+                  // Said in words too, quietly, under the card: the face in
+                  // the corner is easy to miss and says nothing to a reader
+                  // who does not know it.
+                  <p className="list-item-added-by">
+                    {tri(lang, "Adicionado por", "Added by", "Añadido por")}{" "}
+                    <Link
+                      prefetch={false}
+                      href={`/${lang}/u/${item.addedBy.username}`}
+                    >
+                      @{item.addedBy.username}
+                    </Link>
+                  </p>
+                )}
                 {item.note && (
                   // Clamped to four lines in the card; the whole note is in
                   // the tooltip.
@@ -368,7 +390,9 @@ export function ListItemsGrid({
                     <p>{item.note}</p>
                   </Tooltip>
                 )}
-                {editable && (
+                {/* Someone else's pick on a shared list has no tools for a
+                    collaborator: they look after their own. */}
+                {editable && item.mine !== false && (
                   <div className="list-item-owner-tools">
                     {/* Beside the arrows and the note, because it is the same
                         kind of thing: something the owner does to this item.
@@ -390,6 +414,7 @@ export function ListItemsGrid({
                         note={item.note}
                         first={index === 0}
                         last={index === localItems.length - 1}
+                        canMove={ordersList}
                         lang={lang}
                       />
                     </div>

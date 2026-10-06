@@ -31,7 +31,7 @@ import { ListReport } from "@/features/lists/components/list-report";
 import { ListsByUsername } from "@/features/lists/components/lists-by-username";
 import { ListDraftPublish } from "@/features/lists/components/list-draft-publish";
 import { TierlistSkeleton } from "@/features/tierlists/components/tierlist-board";
-import { getGamesByIds } from "@/integrations/igdb/igdb";
+import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
@@ -42,6 +42,7 @@ import { getAuthUser } from "@/server/auth/session";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { contentKey } from "@/shared/utils/public-id";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 type Props = PageProps<"/[lang]/lists/[id]">;
 
@@ -205,6 +206,7 @@ async function CollectionBody({
   covers,
   viewerStates,
   editable,
+  ownsList,
   viewerEnabled,
   lang,
 }: {
@@ -216,10 +218,12 @@ async function CollectionBody({
   covers: ListResponse["context"]["covers"];
   viewerStates: ListResponse["viewer_states"];
   editable: boolean;
+  /** The owner orders the list; collaborators look after their own picks. */
+  ownsList: boolean;
   viewerEnabled: boolean;
   lang: UiLang;
 }) {
-  const games = await getGamesByIds(items.map((item) => item.igdb_id));
+  const games = await getGamesForRows(items);
   const customById = new Map(
     (covers ?? [])
       .filter((cover) => cover.profile_id === coverOwner)
@@ -282,7 +286,7 @@ async function CollectionBody({
               position: index + 1,
               item: {
                 "@type": "VideoGame",
-                name: byId.get(item.igdb_id)?.name ?? item.game_slug,
+                name: byId.get(item.igdb_id)?.name ?? slugTitle(item.game_slug),
                 url: `${SITE_URL}/${lang}/game/${item.game_slug}`,
               },
             })),
@@ -299,11 +303,13 @@ async function CollectionBody({
               igdbId: item.igdb_id,
               note: item.note,
               addedBy: item.added_by ?? null,
+              mine: Boolean(item.mine),
               mark_mode: item.mark_mode ?? null,
               mark_color: item.mark_color ?? null,
             }))}
           games={Object.fromEntries(byId)}
           isOwner={editable}
+          ordersList={ownsList}
           ranked={Boolean(list.ranked)}
           lang={lang}
           viewerEnabled={viewerEnabled}
@@ -369,7 +375,11 @@ export default async function ListPage({ params, searchParams }: Props) {
             standing={standing}
             ownerId={list.profile_id}
           />
-          <ListCollaboratorsLine people={collaborators} lang={lang} />
+          <ListCollaboratorsLine
+            people={collaborators}
+            owner={owner ?? null}
+            lang={lang}
+          />
           {list.description && <p>{list.description}</p>}
           <div className="list-detail-meta">
             <span className="list-preview-mode" data-mode="tierlist">
@@ -508,7 +518,11 @@ export default async function ListPage({ params, searchParams }: Props) {
           standing={standing}
           ownerId={list.profile_id}
         />
-        <ListCollaboratorsLine people={collaborators} lang={lang} />
+        <ListCollaboratorsLine
+          people={collaborators}
+          owner={owner ?? null}
+          lang={lang}
+        />
         {list.description && <p>{list.description}</p>}
         <div className="list-detail-meta">
           <span
@@ -621,6 +635,7 @@ export default async function ListPage({ params, searchParams }: Props) {
           covers={context.covers ?? []}
           viewerStates={response.viewer_states ?? []}
           editable={canEdit}
+          ownsList={isOwner}
           viewerEnabled={Boolean(user)}
           lang={lang}
         />

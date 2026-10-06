@@ -5,9 +5,10 @@ import { hasDatabase, makeProfile, withRollback } from "./harness.mts";
 
 /**
  * Shared lists: the owner invites people who edit the list's games with them.
- * A collaborator adds, removes, reorders and marks games and arranges a
- * tierlist; the list itself (name, visibility, deletion, who collaborates)
- * stays the owner's. Every write is checked in the database, so these run as
+ * A collaborator adds games, looks after their own picks (removing, marking
+ * and annotating them) and arranges a tierlist; the order of a list, the
+ * other people's picks and the list itself (name, visibility, deletion, who
+ * collaborates) stay the owner's. Every write is checked in the database, so these run as
  * the real roles.
  */
 const skip = hasDatabase ? false : "DIRECT_URL is not set";
@@ -295,6 +296,102 @@ test(
         "select 1 from public.notifications where kind = 'list_collaborator'",
       );
       assert.equal(after.length, 0);
+    });
+  },
+);
+
+test(
+  "a collaborator looks after their own picks, and the order is the owner's",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { owner, friend, list } = await setup(tx);
+      await tx.become("authenticated", owner);
+      await tx.query(
+        "select public.add_list_collaborator($1, 'sharedfriend')",
+        [list],
+      );
+      const [ownerPick] = await tx.query<{ id: string }>(
+        "select * from public.add_game_to_list(target_list => $1, game_id => 10, game_slug => 'owner-pick')",
+        [list],
+      );
+      await tx.become("authenticated", friend);
+      const [friendPick] = await tx.query<{ id: string }>(
+        "select * from public.add_game_to_list(target_list => $1, game_id => 20, game_slug => 'friend-pick')",
+        [list],
+      );
+
+      assert.equal(
+        await tx.attempt("select public.set_list_item_note($1, $2, 'mine')", [
+          list,
+          friendPick.id,
+        ]),
+        null,
+        "notes their own pick",
+      );
+      assert.equal(
+        await tx.attempt("select public.set_list_item_mark($1, $2, 'DIM')", [
+          list,
+          friendPick.id,
+        ]),
+        null,
+        "marks their own pick",
+      );
+      for (const [sql, args, what] of [
+        ["select public.remove_game_from_list($1, 10)", [list], "remove"],
+        [
+          "select public.set_list_item_note($1, $2, 'x')",
+          [list, ownerPick.id],
+          "annotate",
+        ],
+        [
+          "select public.set_list_item_mark($1, $2, 'DIM')",
+          [list, ownerPick.id],
+          "mark",
+        ],
+        [
+          "select public.move_list_item($1, $2, 'top')",
+          [list, friendPick.id],
+          "reorder",
+        ],
+        [
+          "select public.place_list_item($1, $2, 0)",
+          [list, friendPick.id],
+          "place",
+        ],
+        [
+          "update public.game_list_items set note = 'x' where id = $1",
+          [ownerPick.id],
+          "write directly to",
+        ],
+      ] as const)
+        await tx
+          .attempt(sql, [...args])
+          .then((code) =>
+            code === null && what === "write directly to"
+              ? undefined
+              : assert.notEqual(code, null, `cannot ${what} the owner's pick`),
+          );
+      const [untouched] = await tx.query<{ note: string | null }>(
+        "select note from public.game_list_items where id = $1",
+        [ownerPick.id],
+      );
+      assert.equal(untouched.note, null, "the owner's pick is untouched");
+
+      await tx.become("authenticated", owner);
+      assert.equal(
+        await tx.attempt("select public.move_list_item($1, $2, 'top')", [
+          list,
+          friendPick.id,
+        ]),
+        null,
+        "the owner reorders",
+      );
+      assert.equal(
+        await tx.attempt("select public.remove_game_from_list($1, 20)", [list]),
+        null,
+        "and removes anybody's pick",
+      );
     });
   },
 );
