@@ -26,7 +26,7 @@ import {
   type CopyGroup,
   type CopySort,
 } from "@/features/library/copy-browsing";
-import { getGamesByIds } from "@/integrations/igdb/igdb";
+import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { publicGame } from "@/server/api/shapes";
 
 export const runtime = "nodejs";
@@ -144,7 +144,7 @@ export const GET = apiRoute({
           [game],
         );
         if (!withGames) return { data: rows };
-        const games = await getGamesByIds(rows.map((row) => row.igdb_id));
+        const games = await getGamesForRows(rows);
         return { data: rows, games: games.map((game) => publicGame(game)) };
       });
 
@@ -244,7 +244,7 @@ export const GET = apiRoute({
       if (withGames) {
         // Deduplicated: a page of twenty-four copies of fourteen games is
         // fourteen catalogue rows, not twenty-four.
-        const games = await getGamesByIds(data.map((row) => row.igdb_id));
+        const games = await getGamesForRows(data);
         answer.games = games.map((game) => publicGame(game));
       }
 

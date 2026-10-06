@@ -36,7 +36,7 @@ import { ShareButton } from "@/components/shared/share-button";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { JourneyDetails } from "@/features/journal/components/journey-details";
-import { getGamesByIds } from "@/integrations/igdb/igdb";
+import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { formatEntryTime } from "@/features/journal/journal-entry";
 import {
   jsonLd,
@@ -47,6 +47,7 @@ import {
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 type Props = {
   params: Promise<{ lang: string; id: string }>;
@@ -142,8 +143,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : journey.profiles;
   if (!profile?.username) return {};
   const publicSessionCount = record.public_sessions;
-  const game = (await getGamesByIds([journey.igdb_id]))[0];
-  const gameName = game?.name ?? journey.game_slug;
+  const game = (await getGamesForRows([journey]))[0];
+  const gameName = game?.name ?? slugTitle(journey.game_slug);
   const title = `${journey.title} · ${gameName}`;
   const description = journeyDescription(
     lang,
@@ -214,7 +215,7 @@ export default async function JournalPage({ params, searchParams }: Props) {
   const standing = record.standing;
   const page = Math.max(1, Math.trunc(Number((await searchParams).page) || 1));
   const [games, sessions] = await Promise.all([
-    getGamesByIds([journey.igdb_id]),
+    getGamesForRows([journey]),
     serverApi.get<JourneySessions>(
       `/journal/journeys/${journey.public_id}/entries?page=${page}`,
     ),
@@ -282,7 +283,7 @@ export default async function JournalPage({ params, searchParams }: Props) {
       ? `${dayMonth.format(start)} – ${date.format(end)}`
       : `${date.format(start)} – ${date.format(end)}`;
   }
-  const gameName = game?.name ?? journey.game_slug;
+  const gameName = game?.name ?? slugTitle(journey.game_slug);
   const canonicalUrl = `${SITE_URL}/${lang}/journal/${journey.public_id}`;
   const publicUpdatedAt = publicSessions.reduce(
     (latest, session) =>
@@ -389,7 +390,7 @@ export default async function JournalPage({ params, searchParams }: Props) {
               className="journal-page-game"
               href={`/${lang}/game/${journey.game_slug}`}
             >
-              {game?.name ?? journey.game_slug}
+              {game?.name ?? slugTitle(journey.game_slug)}
               <ArrowRight size={13} />
             </Link>
             <div className="review-page-byline">
@@ -457,12 +458,12 @@ export default async function JournalPage({ params, searchParams }: Props) {
             )}
             <ShareButton
               className="content-share-action journal-page-share"
-              title={`${journey.title} · ${game?.name ?? journey.game_slug}`}
+              title={`${journey.title} · ${game?.name ?? slugTitle(journey.game_slug)}`}
               text={tri(
                 lang,
-                `Jornada de ${game?.name ?? journey.game_slug} por @${profile.username}`,
-                `${game?.name ?? journey.game_slug} journey by @${profile.username}`,
-                `Recorrido de ${game?.name ?? journey.game_slug} por @${profile.username}`,
+                `Jornada de ${game?.name ?? slugTitle(journey.game_slug)} por @${profile.username}`,
+                `${game?.name ?? slugTitle(journey.game_slug)} journey by @${profile.username}`,
+                `Recorrido de ${game?.name ?? slugTitle(journey.game_slug)} por @${profile.username}`,
               )}
               label={t.share}
               copiedLabel={t.linkCopied}

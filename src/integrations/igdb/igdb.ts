@@ -721,6 +721,40 @@ export async function getGamesBySlugs(slugs: string[]): Promise<Game[]> {
   }
 }
 
+/**
+ * The games a set of rows points at, by id and, where the catalogue no longer
+ * knows the id (an old IGDB id, a merged entry), by the slug the row kept. A
+ * game found by slug is returned under the row's id, so a caller that maps its
+ * rows by `igdb_id` needs no second lookup, and a page names the game instead
+ * of showing its slug.
+ */
+export async function getGamesForRows(
+  rows: Array<{ igdb_id: number | string | null; game_slug?: string | null }>,
+): Promise<Game[]> {
+  const ids = [
+    ...new Set(rows.map((row) => Number(row.igdb_id)).filter(Boolean)),
+  ];
+  const byId = await getGamesByIds(ids);
+  const found = new Set(byId.map((game) => game.id));
+  const missing = rows.filter(
+    (row) => !found.has(Number(row.igdb_id)) && row.game_slug,
+  );
+  if (!missing.length) return byId;
+  const bySlug = new Map(
+    (await getGamesBySlugs(missing.map((row) => row.game_slug as string))).map(
+      (game) => [game.slug, game],
+    ),
+  );
+  const recovered = new Map<number, Game>();
+  for (const row of missing) {
+    const game = bySlug.get(String(row.game_slug).toLowerCase());
+    const id = Number(row.igdb_id);
+    if (game && id > 0 && !recovered.has(id))
+      recovered.set(id, { ...game, id });
+  }
+  return [...byId, ...recovered.values()];
+}
+
 export type DiscoveryGames = {
   anticipated: Game[];
   upcoming: Game[];

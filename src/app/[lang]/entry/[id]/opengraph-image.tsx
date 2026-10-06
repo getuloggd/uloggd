@@ -2,7 +2,7 @@ import type {
   ContentResponse,
   DiaryRecord,
 } from "@/features/activity/content-types";
-import { getGamesByIds } from "@/integrations/igdb/igdb";
+import { getGamesForRows } from "@/integrations/igdb/igdb";
 import {
   clamp,
   ogResponse,
@@ -15,6 +15,7 @@ import { contentKey } from "@/shared/utils/public-id";
 import { cachedCardData } from "@/server/seo/og-data";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
 import { tri } from "@/shared/i18n/ui-text";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 export const alt = "Sessão no uloggd";
 export const size = OG_SIZE;
@@ -48,7 +49,7 @@ async function card({ params }: Props) {
       )
     )?.data;
     if (!entry) return null;
-    const game = (await getGamesByIds([entry.igdb_id]))[0];
+    const game = (await getGamesForRows([entry]))[0];
     return {
       entry,
       gameName: game?.name ?? null,
@@ -77,7 +78,7 @@ async function card({ params }: Props) {
 
   return ogResponse({
     eyebrow,
-    title: gameName ?? entry.game_slug,
+    title: gameName ?? slugTitle(entry.game_slug),
     subtitle: author?.display_name
       ? `${author.display_name} · @${author.username}`
       : `@${author?.username ?? ""}`,
@@ -91,7 +92,7 @@ async function card({ params }: Props) {
       : clamp(entry.note, 130),
     image: cover,
     imageShape: "rounded",
-    fallbackText: gameName ?? entry.game_slug,
+    fallbackText: gameName ?? slugTitle(entry.game_slug),
     stats: entry.minutes
       ? [
           {

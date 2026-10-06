@@ -31,13 +31,14 @@ import { ProfileLevelBadge } from "@/features/profile/components/profile-level-b
 import { JournalGallery } from "@/features/journal/components/journal-gallery";
 import { PlayTimeline } from "@/features/play/components/play-timeline";
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
-import { getGamesByIds } from "@/integrations/igdb/igdb";
+import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { formatEntryTime } from "@/features/journal/journal-entry";
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { socialMetadata } from "@/server/seo/seo";
 import { contentKey } from "@/shared/utils/public-id";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 type Props = { params: Promise<{ lang: string; id: string }> };
 
@@ -50,8 +51,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const profile = Array.isArray(entry.profiles)
     ? entry.profiles[0]
     : entry.profiles;
-  const game = (await getGamesByIds([entry.igdb_id]))[0];
-  const gameName = game?.name ?? entry.game_slug;
+  const game = (await getGamesForRows([entry]))[0];
+  const gameName = game?.name ?? slugTitle(entry.game_slug);
   const title = tri(
     lang,
     `${gameName} no diário de @${profile?.username}`,
@@ -100,7 +101,7 @@ export default async function DiaryEntryPage({ params }: Props) {
     : entry.profiles;
   const standing = context.standing;
   if (!profile) notFound();
-  const games = await getGamesByIds([entry.igdb_id]);
+  const games = await getGamesForRows([entry]);
   const follow = context.viewer_follows;
   const images = response.images ?? [];
   const events = response.events ?? [];
@@ -185,7 +186,7 @@ export default async function DiaryEntryPage({ params }: Props) {
               className="diary-entry-game"
               href={`/${lang}/game/${entry.game_slug}`}
             >
-              <Gamepad2 size={13} /> {game?.name ?? entry.game_slug}
+              <Gamepad2 size={13} /> {game?.name ?? slugTitle(entry.game_slug)}
             </Link>
             <div className="review-page-byline">
               <Link
@@ -312,35 +313,37 @@ export default async function DiaryEntryPage({ params }: Props) {
           />
           <ShareButton
             className="content-share-action"
-            title={game?.name ?? entry.game_slug}
+            title={game?.name ?? slugTitle(entry.game_slug)}
             text={tri(
               lang,
-              `Sessão de ${game?.name ?? entry.game_slug} por @${profile.username}`,
-              `${game?.name ?? entry.game_slug} session by @${profile.username}`,
-              `Sesión de ${game?.name ?? entry.game_slug} por @${profile.username}`,
+              `Sessão de ${game?.name ?? slugTitle(entry.game_slug)} por @${profile.username}`,
+              `${game?.name ?? slugTitle(entry.game_slug)} session by @${profile.username}`,
+              `Sesión de ${game?.name ?? slugTitle(entry.game_slug)} por @${profile.username}`,
             )}
             label={t.share}
             copiedLabel={t.linkCopied}
             lang={lang}
           />
-          {isOwner && (
-            <ActivityEntryActions
-              entry={activityEntry}
+          <span className="activity-entry-tools">
+            {isOwner && (
+              <ActivityEntryActions
+                entry={activityEntry}
+                lang={lang}
+                afterDelete={
+                  journey?.public_id
+                    ? `/${lang}/journal/${journey.public_id}`
+                    : `/${lang}/game/${entry.game_slug}`
+                }
+              />
+            )}
+            <StaffRemove
+              kind="DIARY"
+              id={entry.id}
               lang={lang}
-              afterDelete={
-                journey?.public_id
-                  ? `/${lang}/journal/${journey.public_id}`
-                  : `/${lang}/game/${entry.game_slug}`
-              }
+              authorId={entry.profile_id}
+              afterRemove={`/${lang}/game/${entry.game_slug}`}
             />
-          )}
-          <StaffRemove
-            kind="DIARY"
-            id={entry.id}
-            lang={lang}
-            authorId={entry.profile_id}
-            afterRemove={`/${lang}/game/${entry.game_slug}`}
-          />
+          </span>
         </footer>
       </article>
       <ContentComments

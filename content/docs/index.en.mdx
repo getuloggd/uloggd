@@ -22,6 +22,22 @@ curl https://uloggd.com/api/v1/me \
 `/api/v1/me` needs no scope, so it answers for any live key and tells you what
 that key holds.
 
+## Reading other people
+
+Your key reads any profile by username, not only your own. Everything under
+`/api/v1/profiles/{username}/…` takes somebody else's name: profile, summary,
+library, stats, reviews, lists, screenshots, journeys and the year.
+
+```bash
+curl "https://uloggd.com/api/v1/profiles/ada/library?playing=true&games=1" \
+  -H "Authorization: Bearer ulg_live_..."
+```
+
+The answer is what that person shows **you**, the key's owner: everything for a
+public library, nothing for a private one, and a followers-only one only if you
+follow them. Nobody has to create a key to be looked up, and a bot that shows
+whoever asked their library only needs that person's username.
+
 ## What stays true
 
 Additive changes ship into v1. Anything that removes a field or changes what it

@@ -34,6 +34,7 @@ import {
 } from "@/features/library/library-copies";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { socialMetadata } from "@/server/seo/seo";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 type Props = { params: Promise<{ lang: string; username: string }> };
 
@@ -578,7 +579,9 @@ export default async function ProfileStatsPage({ params }: Props) {
                         )}
                       </span>
                       <span className="year-top-copy">
-                        <strong>{game?.name ?? row.game_slug}</strong>
+                        <strong>
+                          {game?.name ?? slugTitle(row.game_slug)}
+                        </strong>
                         <small>
                           {[
                             playtimeHours(row.minutes, lang),

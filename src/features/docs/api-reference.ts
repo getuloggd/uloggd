@@ -3105,10 +3105,60 @@ export const RESOURCES: Resource[] = [
         scope: "library.read",
         bucket: "read",
         summary: [
-          "Biblioteca visivel. page de 1 a 1000, limit de 1 a 1000, padrao 100. has_more indica a proxima pagina.",
-          "Visible library. page 1 to 1000, limit 1 to 1000, default 100. has_more signals another page.",
-          "Biblioteca visible. page de 1 a 1000, limit de 1 a 1000, predeterminado 100. has_more indica otra pagina.",
+          "A biblioteca de qualquer pessoa, pelo nome, com a sua chave: devolve o que essa pessoa mostra para você (tudo numa biblioteca pública, nada numa privada, e uma só para seguidores só se você segue). profile traz o nome atual, útil quando o pedido usou um nome antigo. has_more indica a próxima página.",
+          "Anyone's library, by username, with your own key: it returns what that person shows you (everything for a public library, nothing for a private one, and a followers-only one only if you follow them). profile carries the current username, useful when the request used an old one. has_more signals another page.",
+          "La biblioteca de cualquier persona, por nombre, con tu propia clave: devuelve lo que esa persona te muestra (todo en una biblioteca pública, nada en una privada, y una solo para seguidores solo si la sigues). profile trae el nombre actual, útil cuando el pedido usó uno antiguo. has_more indica otra página.",
         ],
+        query: [
+          { name: "page", type: "integer", note: PAGE_1000 },
+          {
+            name: "limit",
+            type: "integer",
+            note: [
+              "1 a 1000, padrão 100.",
+              "1 to 1000, default 100.",
+              "1 a 1000, predeterminado 100.",
+            ],
+          },
+          {
+            name: "status",
+            type: "string",
+            note: [
+              "Só um status: COMPLETED, PLAYING, ON_HOLD, DROPPED, BACKLOG ou WISHLIST.",
+              "One status only: COMPLETED, PLAYING, ON_HOLD, DROPPED, BACKLOG or WISHLIST.",
+              "Solo un estado: COMPLETED, PLAYING, ON_HOLD, DROPPED, BACKLOG o WISHLIST.",
+            ],
+          },
+          {
+            name: "playing, backlog, wishlist, liked",
+            type: "boolean",
+            note: [
+              "true para só os jogos com essa marca. Combinam entre si.",
+              "true for only the games with that flag. They combine.",
+              "true para solo los juegos con esa marca. Se combinan.",
+            ],
+          },
+          {
+            name: "sort",
+            type: "string",
+            note: [
+              "updated (padrão, o mais recente primeiro) ou rating (a nota mais alta primeiro).",
+              "updated (default, most recent first) or rating (highest rating first).",
+              "updated (predeterminado, lo más reciente primero) o rating (la nota más alta primero).",
+            ],
+          },
+          {
+            name: "games",
+            type: "integer",
+            note: [
+              "1 para trazer nome, capa e slug de cada jogo em games, na mesma resposta.",
+              "1 to include each game's name, cover and slug in games, in the same answer.",
+              "1 para traer nombre, portada y slug de cada juego en games, en la misma respuesta.",
+            ],
+          },
+        ],
+        example: `curl "{{siteUrl}}/api/v1/profiles/ada/library?playing=true&games=1" \\
+  -H "Authorization: Bearer ulg_live_..."`,
       },
       {
         method: "GET",

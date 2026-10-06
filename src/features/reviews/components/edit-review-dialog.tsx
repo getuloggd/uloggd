@@ -13,6 +13,7 @@ import {
   type ReviewFormInitial,
   type ReviewFields,
 } from "./review-studio-form";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 export function EditReviewDialog({
   entry,
@@ -87,7 +88,9 @@ export function EditReviewDialog({
               <span>
                 {tri(lang, "Editar avaliação", "Edit review", "Editar reseña")}
               </span>
-              <Dialog.Title>{entry.game?.name ?? entry.gameSlug}</Dialog.Title>
+              <Dialog.Title>
+                {entry.game?.name ?? slugTitle(entry.gameSlug)}
+              </Dialog.Title>
             </div>
             <Dialog.Close aria-label={t.close} disabled={pending}>
               <X size={19} />

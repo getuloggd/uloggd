@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ApiFailure, apiRoute } from "@/server/api/route";
-import { getGamesByIds } from "@/integrations/igdb/igdb";
+import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { readProfile } from "@/features/profile/server/api/profile-read";
 import { segmentBefore, HANDLE } from "@/server/api/path";
 import type { ScreenshotPreview } from "@/features/screenshots/screenshot-types";
@@ -102,9 +102,7 @@ export const GET = apiRoute({
       if (new URL(request.url).searchParams.get("games") !== "1") return answer;
       return {
         ...answer,
-        catalog: await getGamesByIds([
-          ...new Set(items.rows.map((row) => row.igdb_id)),
-        ]),
+        catalog: await getGamesForRows(items.rows),
       };
     });
   },

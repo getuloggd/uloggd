@@ -25,6 +25,7 @@ import { ShotsBodySkeleton } from "@/components/shared/workspace-body-skeletons"
 import type { ScreenshotGallery } from "@/features/screenshots/screenshot-types";
 import type { Game } from "@/integrations/igdb/igdb";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 /** Matches the page size the route answers with. */
 const PAGE_SIZE = 48;
@@ -384,7 +385,7 @@ export function ShotsGallery({
                     className="screenshot-gallery-game"
                     href={`/${lang}/game/${shot.game_slug}`}
                   >
-                    {game?.name ?? shot.game_slug}
+                    {game?.name ?? slugTitle(shot.game_slug)}
                   </Link>
                   {shot.description && <small>{shot.description}</small>}
                 </div>
@@ -394,7 +395,7 @@ export function ShotsGallery({
                 className="screenshot-gallery-slot"
                 key={shot.id}
                 data-context-kind="screenshot"
-                data-context-title={game?.name ?? shot.game_slug}
+                data-context-title={game?.name ?? slugTitle(shot.game_slug)}
                 data-spoilers={shot.contains_spoilers || undefined}
               >
                 {/* The removal control stays beside the image link. */}
@@ -423,9 +424,9 @@ export function ShotsGallery({
                     data-context-link
                     aria-label={tri(
                       lang,
-                      `Abrir captura de ${game?.name ?? shot.game_slug}`,
-                      `Open screenshot from ${game?.name ?? shot.game_slug}`,
-                      `Abrir captura de ${game?.name ?? shot.game_slug}`,
+                      `Abrir captura de ${game?.name ?? slugTitle(shot.game_slug)}`,
+                      `Open screenshot from ${game?.name ?? slugTitle(shot.game_slug)}`,
+                      `Abrir captura de ${game?.name ?? slugTitle(shot.game_slug)}`,
                     )}
                   >
                     <Image
@@ -449,7 +450,7 @@ export function ShotsGallery({
                     data-context-link
                     href={`/${lang}/game/${shot.game_slug}`}
                   >
-                    {game?.name ?? shot.game_slug}
+                    {game?.name ?? slugTitle(shot.game_slug)}
                   </Link>
                   {shot.description && <small>{shot.description}</small>}
                   <span className="screenshot-gallery-meta">

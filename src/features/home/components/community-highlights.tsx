@@ -11,6 +11,7 @@ import { LoadError } from "@/components/ui/load-error";
 import type { ListPreview } from "@/features/lists/lists-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useApi } from "@/shared/hooks/use-api";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 export function CommunityHighlights({ lang }: { lang: UiLang }) {
   const t = uiText(lang);
@@ -141,7 +142,9 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                   key={shot.id}
                   className="home-highlight-shot"
                   data-context-kind="screenshot"
-                  data-context-title={shot.game?.name ?? shot.gameSlug}
+                  data-context-title={
+                    shot.game?.name ?? slugTitle(shot.gameSlug)
+                  }
                 >
                   <Link
                     prefetch={false}
@@ -150,9 +153,9 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                     href={`/${lang}/shot/${shot.publicId ?? shot.id}`}
                     aria-label={tri(
                       lang,
-                      `Abrir captura de ${shot.game?.name ?? shot.gameSlug}`,
-                      `Open screenshot from ${shot.game?.name ?? shot.gameSlug}`,
-                      `Abrir captura de ${shot.game?.name ?? shot.gameSlug}`,
+                      `Abrir captura de ${shot.game?.name ?? slugTitle(shot.gameSlug)}`,
+                      `Open screenshot from ${shot.game?.name ?? slugTitle(shot.gameSlug)}`,
+                      `Abrir captura de ${shot.game?.name ?? slugTitle(shot.gameSlug)}`,
                     )}
                   >
                     <SafeImage
@@ -171,7 +174,7 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                     data-context-link
                     href={`/${lang}/game/${shot.gameSlug}`}
                   >
-                    {shot.game?.name ?? shot.gameSlug}
+                    {shot.game?.name ?? slugTitle(shot.gameSlug)}
                   </Link>
                   {/* The same byline the list cards use, class and all: one
                       way of naming a person, wherever they are named. */}

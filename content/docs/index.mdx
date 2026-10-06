@@ -36,6 +36,22 @@ que ela está segurando:
 }
 ```
 
+## Ler outras pessoas
+
+A sua chave lê qualquer perfil pelo nome, não só o seu. Tudo que fica em
+`/api/v1/profiles/{username}/…` aceita o nome de outra pessoa: perfil, resumo,
+biblioteca, estatísticas, avaliações, listas, capturas, jornadas e o ano.
+
+```bash
+curl "https://uloggd.com/api/v1/profiles/ada/library?playing=true&games=1" \
+  -H "Authorization: Bearer ulg_live_..."
+```
+
+A resposta é o que essa pessoa mostra para **você**, o dono da chave: tudo numa
+biblioteca pública, nada numa privada, e uma só para seguidores apenas se você
+segue. Ninguém precisa criar chave para ser consultado, e um bot que mostra a
+biblioteca de quem pediu só precisa do nome dessa pessoa.
+
 ## O formato de uma resposta
 
 Uma coleção responde `{ data, page }`. Um recurso único responde `{ data }`.

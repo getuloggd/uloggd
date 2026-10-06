@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ApiFailure, apiRoute } from "@/server/api/route";
-import { getGamesByIds } from "@/integrations/igdb/igdb";
+import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { publicGame } from "@/server/api/shapes";
 import { readProfile } from "@/features/profile/server/api/profile-read";
 import { segmentBefore, HANDLE } from "@/server/api/path";
@@ -53,7 +53,7 @@ export const GET = apiRoute({
       const data = more ? rows.slice(0, limit) : rows;
       // The covers in one read: a page of runs is a handful of games, and
       // asking per row is the N+1 every list here avoids.
-      const games = await getGamesByIds(data.map((row) => Number(row.igdb_id)));
+      const games = await getGamesForRows(data);
       return {
         data,
         games: games.map((game) => publicGame(game)),

@@ -63,29 +63,3 @@ export async function platformAbbreviations(): Promise<
     return platformShortNames?.map ?? new Map();
   }
 }
-
-/**
- * The catalogue game a Steam session is playing, by the name Steam reports.
- * An exact folded name, read through the name index; among games sharing a
- * name, the one IGDB links to that Steam app first, then the best known. Null
- * when the catalogue has no such name: the card then stays on Steam's side.
- */
-export async function catalogGameIdForSteam(
-  name: string,
-  steamAppId: string | null,
-): Promise<number | null> {
-  try {
-    const { rows } = await catalogPool().query<{ id: string }>(
-      `select id from catalog.games
-        where catalog.fold(name) = catalog.fold($1) and deleted_at is null
-        order by ($2::text is not null and coalesce(payload->'external_games','[]'::jsonb)
-                 @> jsonb_build_array(jsonb_build_object('external_game_source',1,'uid',$2::text))) desc,
-          catalog_relevance_score desc
-        limit 1`,
-      [name.slice(0, 200), steamAppId],
-    );
-    return rows[0] ? Number(rows[0].id) : null;
-  } catch {
-    return null;
-  }
-}

@@ -37,6 +37,23 @@ qué está sosteniendo:
 }
 ```
 
+## Leer a otras personas
+
+Tu clave lee cualquier perfil por nombre, no solo el tuyo. Todo lo que está en
+`/api/v1/profiles/{username}/…` acepta el nombre de otra persona: perfil,
+resumen, biblioteca, estadísticas, reseñas, listas, capturas, recorridos y el
+año.
+
+```bash
+curl "https://uloggd.com/api/v1/profiles/ada/library?playing=true&games=1" \
+  -H "Authorization: Bearer ulg_live_..."
+```
+
+La respuesta es lo que esa persona te muestra **a ti**, el dueño de la clave:
+todo en una biblioteca pública, nada en una privada, y una solo para seguidores
+solo si la sigues. Nadie necesita crear una clave para ser consultado, y un bot
+que muestra la biblioteca de quien la pidió solo necesita su nombre.
+
 ## La forma de una respuesta
 
 Una colección responde `{ data, page }`. Un recurso único responde `{ data }`.

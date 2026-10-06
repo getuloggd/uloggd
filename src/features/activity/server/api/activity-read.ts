@@ -1,6 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { getGamesByIds } from "@/integrations/igdb/igdb";
+import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
 import type { JournalImage } from "@/features/journal/journal-images";
 import type { ActivityOptions } from "@/features/activity/activity-types";
@@ -128,7 +128,9 @@ export async function readActivity(
           )}) counted), '[]'::jsonb) as comments`,
         args,
       ),
-    () => getGamesByIds([...new Set(rows.map((row) => row.igdb_id))]),
+    // By id, then by the slug a post kept, so a game the catalogue
+    // re-identified is still named rather than shown as a slug.
+    () => getGamesForRows(rows),
   );
   const { custom_cover_scope, covers, images } = extras.rows[0];
   const viewerPreference = custom_cover_scope ? { custom_cover_scope } : null;

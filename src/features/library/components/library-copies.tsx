@@ -23,6 +23,7 @@ import {
   type CopyGroup,
 } from "@/features/library/copy-browsing";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 type CatalogGame = {
   id: number;
@@ -333,7 +334,7 @@ export function LibraryCopies({
             )}
           </span>
           <span className="library-copies-text">
-            <strong>{game?.name ?? copy.game_slug}</strong>
+            <strong>{game?.name ?? slugTitle(copy.game_slug)}</strong>
             <span>{copyLabel(copy, lang)}</span>
             {detail && <small>{detail}</small>}
           </span>

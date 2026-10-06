@@ -12,6 +12,7 @@ import {
   isJourneyStatus,
   journeyStatusLabel,
 } from "@/features/games/game-status";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 type JourneyRow = {
   id: string;
@@ -112,7 +113,7 @@ export function ProfileJourneys({
                   </span>
                   <span className="profile-journey-text">
                     <strong>{run.title}</strong>
-                    <small>{game?.name ?? run.game_slug}</small>
+                    <small>{game?.name ?? slugTitle(run.game_slug)}</small>
                     <span className="profile-journey-facts">
                       {status && (
                         <b data-status={status}>

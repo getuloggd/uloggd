@@ -30,7 +30,7 @@ import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { resolveGameCover } from "@/features/games/game-cover";
-import { getGamesByIds } from "@/integrations/igdb/igdb";
+import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
 import { MentionText } from "@/features/comments/components/mention-text";
@@ -40,6 +40,7 @@ import { hasLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { jsonLd, socialMetadata, SITE_URL } from "@/server/seo/seo";
 import { contentKey } from "@/shared/utils/public-id";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 type Props = { params: Promise<{ lang: string; id: string }> };
 type RatingMode = NonNullable<SocialEntry["ratingMode"]>;
@@ -74,9 +75,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : (review.content ?? "").slice(0, 160) ||
       tri(
         lang,
-        `Avaliação de ${review.game_slug} publicada por @${owner?.username}.`,
-        `A review of ${review.game_slug} published by @${owner?.username}.`,
-        `Una reseña de ${review.game_slug} publicada por @${owner?.username}.`,
+        `Avaliação de ${slugTitle(review.game_slug)} publicada por @${owner?.username}.`,
+        `A review of ${slugTitle(review.game_slug)} published by @${owner?.username}.`,
+        `Una reseña de ${slugTitle(review.game_slug)} publicada por @${owner?.username}.`,
       );
   return {
     title,
@@ -110,7 +111,7 @@ export default async function ReviewPage({ params }: Props) {
   const t = uiText(lang);
   const isOwner = user?.id === review.profile_id;
 
-  const games = await getGamesByIds([review.igdb_id]);
+  const games = await getGamesForRows([review]);
   const customCovers = context.covers;
   const viewerPreference = { custom_cover_scope: context.custom_cover_scope };
   const follow = context.viewer_follows;
@@ -199,7 +200,7 @@ export default async function ReviewPage({ params }: Props) {
             },
             itemReviewed: {
               "@type": "VideoGame",
-              name: game?.name ?? review.game_slug,
+              name: game?.name ?? slugTitle(review.game_slug),
               url: `${SITE_URL}/${lang}/game/${review.game_slug}`,
               image: game?.coverUrl ?? undefined,
             },
@@ -237,8 +238,8 @@ export default async function ReviewPage({ params }: Props) {
             <h1>
               {review.title ||
                 (pt
-                  ? `Avaliação de ${game?.name ?? review.game_slug}`
-                  : `${game?.name ?? review.game_slug} review`)}
+                  ? `Avaliação de ${game?.name ?? slugTitle(review.game_slug)}`
+                  : `${game?.name ?? slugTitle(review.game_slug)} review`)}
             </h1>
             <div className="review-page-byline">
               <Link
@@ -423,30 +424,32 @@ export default async function ReviewPage({ params }: Props) {
             title={review.title || (game?.name ?? "uloggd")}
             text={
               pt
-                ? `Avaliação de ${game?.name ?? review.game_slug} por @${profile.username}`
-                : `${game?.name ?? review.game_slug} review by @${profile.username}`
+                ? `Avaliação de ${game?.name ?? slugTitle(review.game_slug)} por @${profile.username}`
+                : `${game?.name ?? slugTitle(review.game_slug)} review by @${profile.username}`
             }
             label={t.share}
             copiedLabel={t.linkCopied}
             lang={lang}
           />
-          {isOwner && (
-            <ActivityEntryActions
-              entry={entry}
-              lang={lang}
-              afterDelete={`/${lang}/game/${review.game_slug}`}
-            />
-          )}
-          {/* Staff, reading somebody else's: the same removal the console
+          <span className="activity-entry-tools">
+            {isOwner && (
+              <ActivityEntryActions
+                entry={entry}
+                lang={lang}
+                afterDelete={`/${lang}/game/${review.game_slug}`}
+              />
+            )}
+            {/* Staff, reading somebody else's: the same removal the console
               runs, offered where the decision is made. It draws itself only
               for whoever may use it. */}
-          <StaffRemove
-            kind="REVIEW"
-            id={review.id}
-            lang={lang}
-            authorId={review.profile_id}
-            afterRemove={`/${lang}/game/${review.game_slug}`}
-          />
+            <StaffRemove
+              kind="REVIEW"
+              id={review.id}
+              lang={lang}
+              authorId={review.profile_id}
+              afterRemove={`/${lang}/game/${review.game_slug}`}
+            />
+          </span>
         </footer>
       </article>
       <ContentComments

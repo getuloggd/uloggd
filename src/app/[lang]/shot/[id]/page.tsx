@@ -17,13 +17,14 @@ import { ScreenshotActions } from "@/features/screenshots/components/screenshot-
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { MentionText } from "@/features/comments/components/mention-text";
 import { RelativeTime } from "@/components/shared/relative-time";
-import { getGamesByIds } from "@/integrations/igdb/igdb";
+import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { GameMetaLine } from "@/features/games/components/game-meta-line";
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { socialMetadata } from "@/server/seo/seo";
+import { slugTitle } from "@/shared/utils/slug-title";
 
 type Props = { params: Promise<{ lang: string; id: string }> };
 
@@ -52,9 +53,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : data.description?.slice(0, 160) ||
       tri(
         lang,
-        `Captura de ${data.game_slug} publicada por @${profile?.username}.`,
-        `A ${data.game_slug} screenshot published by @${profile?.username}.`,
-        `Una captura de ${data.game_slug} publicada por @${profile?.username}.`,
+        `Captura de ${slugTitle(data.game_slug)} publicada por @${profile?.username}.`,
+        `A ${slugTitle(data.game_slug)} screenshot published by @${profile?.username}.`,
+        `Una captura de ${slugTitle(data.game_slug)} publicada por @${profile?.username}.`,
       );
   // The description of a spoiler shot stays behind the gate; putting it in the
   // meta tag would spill it into search results and link previews.
@@ -89,7 +90,7 @@ export default async function ScreenshotPage({ params }: Props) {
     : shot.profiles;
   const standing = context.standing;
   if (!profile?.username) notFound();
-  const games = await getGamesByIds([shot.igdb_id]);
+  const games = await getGamesForRows([shot]);
   const follow = context.viewer_follows;
   const imageUrl = getMediaUrl(shot.image_url);
   const game = games[0] ?? null;
@@ -119,9 +120,9 @@ export default async function ScreenshotPage({ params }: Props) {
         (!shot.contains_spoilers && shot.description) ||
         tri(
           lang,
-          `Captura de ${game?.name ?? shot.game_slug}`,
-          `Screenshot from ${game?.name ?? shot.game_slug}`,
-          `Captura de ${game?.name ?? shot.game_slug}`,
+          `Captura de ${game?.name ?? slugTitle(shot.game_slug)}`,
+          `Screenshot from ${game?.name ?? slugTitle(shot.game_slug)}`,
+          `Captura de ${game?.name ?? slugTitle(shot.game_slug)}`,
         )
       }
       width={shot.width}
@@ -267,9 +268,9 @@ export default async function ScreenshotPage({ params }: Props) {
               href={`/${lang}/game/${shot.game_slug}`}
               aria-label={tri(
                 lang,
-                `Abrir ${game?.name ?? shot.game_slug}`,
-                `Open ${game?.name ?? shot.game_slug}`,
-                `Abrir ${game?.name ?? shot.game_slug}`,
+                `Abrir ${game?.name ?? slugTitle(shot.game_slug)}`,
+                `Open ${game?.name ?? slugTitle(shot.game_slug)}`,
+                `Abrir ${game?.name ?? slugTitle(shot.game_slug)}`,
               )}
             >
               {game ? (
@@ -293,7 +294,7 @@ export default async function ScreenshotPage({ params }: Props) {
                   className="screenshot-game-title"
                   href={`/${lang}/game/${shot.game_slug}`}
                 >
-                  {game?.name ?? shot.game_slug}
+                  {game?.name ?? slugTitle(shot.game_slug)}
                 </Link>
               </strong>
               {game && (
@@ -318,12 +319,12 @@ export default async function ScreenshotPage({ params }: Props) {
               lang={lang}
             />
             <ShareButton
-              title={game?.name ?? shot.game_slug}
+              title={game?.name ?? slugTitle(shot.game_slug)}
               text={tri(
                 lang,
-                `Captura de ${game?.name ?? shot.game_slug} no uloggd`,
-                `${game?.name ?? shot.game_slug} screenshot on uloggd`,
-                `Captura de ${game?.name ?? shot.game_slug} en uloggd`,
+                `Captura de ${game?.name ?? slugTitle(shot.game_slug)} no uloggd`,
+                `${game?.name ?? slugTitle(shot.game_slug)} screenshot on uloggd`,
+                `Captura de ${game?.name ?? slugTitle(shot.game_slug)} en uloggd`,
               )}
               label={t.share}
               copiedLabel={t.linkCopied}
