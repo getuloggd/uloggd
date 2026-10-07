@@ -134,18 +134,14 @@ export function ScreenshotActions({
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content
-            className="profile-comment-action-menu"
-            align="end"
-            sideOffset={6}
-          >
+          <DropdownMenu.Content align="end" sideOffset={6}>
             {owner ? (
               <>
                 <DropdownMenu.Item onSelect={() => setEditing(true)}>
                   <Pencil size={14} /> {t.edit}
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
-                  data-danger
+                  tone="danger"
                   onSelect={(event) => {
                     if (!armed) event.preventDefault();
                     void remove();

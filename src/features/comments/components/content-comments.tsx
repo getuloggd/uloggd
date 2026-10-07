@@ -483,11 +483,7 @@ export function ContentComments({
                     </button>
                   </DropdownMenu.Trigger>
                   <DropdownMenu.Portal>
-                    <DropdownMenu.Content
-                      className="profile-comment-action-menu"
-                      sideOffset={6}
-                      align="end"
-                    >
+                    <DropdownMenu.Content sideOffset={6} align="end">
                       <DropdownMenu.Item
                         onSelect={() =>
                           void copyCommentLink(comment.id, comment.public_id)

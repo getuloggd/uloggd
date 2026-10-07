@@ -96,7 +96,9 @@ test("regression: profile background excludes content moderation and opens offsc
     await menu(page)
       .getByRole("menuitem", { name: "Mais ações", exact: true })
       .click();
-    const more = page.locator(".profile-more-menu");
+    const more = page
+      .getByRole("menu")
+      .filter({ has: page.getByRole("menuitem", { name: "Compartilhar" }) });
     await expect(more).toBeVisible();
     await expect(
       more.getByRole("menuitem", { name: "Compartilhar", exact: true }),
@@ -116,11 +118,19 @@ test("regression: profile background excludes content moderation and opens offsc
       .toBe(true);
     await page.keyboard.press("Escape");
     await expect(more).toBeHidden();
-    await page.evaluate(() =>
-      window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }),
-    );
+    // Scrolled inside the poll: the menu leaves with a short animation and
+    // the page is released when it ends, so one scroll the instant the menu
+    // is gone can land while it is still held.
     await expect
-      .poll(() => page.evaluate(() => window.scrollY))
+      .poll(() =>
+        page.evaluate(() => {
+          window.scrollTo({
+            top: document.body.scrollHeight,
+            behavior: "instant",
+          });
+          return window.scrollY;
+        }),
+      )
       .toBeGreaterThan(1000);
   } finally {
     await destroyAccount(owner);
@@ -186,11 +196,17 @@ test("context menu remains above the open account dropdown", async ({
       await expect(page.locator(".mobile-drawer")).toBeVisible();
     }
     await page.locator("button.account-button:visible").click();
-    const settings = page.locator(".account-menu-settings");
+    const settings = page.getByRole("menuitem", { name: "Configurações" });
     await expect(settings).toBeVisible();
     await settings.click({ button: "right", position: { x: 12, y: 8 } });
     await expect(menu(page)).toBeVisible();
-    await expect(page.locator(".account-menu")).toBeVisible();
+    // By attribute, not by role: with the context menu open the rest of
+    // the page is aria-hidden, which is what this checks stays visible.
+    await expect(
+      page.locator('[role="menu"]', {
+        has: page.locator('a[href*="/settings"]'),
+      }),
+    ).toBeVisible();
     await expect
       .poll(() =>
         menu(page).evaluate((node) => {
@@ -389,7 +405,12 @@ test("game context actions reuse the library write and expose its full actions",
       .getByRole("menuitem", { name: "Mais ações", exact: true })
       .click();
     await expect(
-      page.locator('.quick-menu[role="menu"]').first(),
+      page
+        .getByRole("menu")
+        .filter({
+          has: page.getByRole("menuitemcheckbox", { name: "Lista de desejos" }),
+        })
+        .first(),
     ).toBeVisible();
     await expect(
       page.getByRole("menuitemcheckbox", { name: "Lista de desejos" }),

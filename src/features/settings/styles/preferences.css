@@ -456,7 +456,6 @@
 }
 
 :root[data-theme="light"] .search-message-error,
-:root[data-theme="light"] .quick-menu [role="menuitem"].quick-menu-remove,
 :root[data-theme="light"] .profile-crop-error,
 :root[data-theme="light"] .auth-field-error,
 :root[data-theme="light"] .field-error,

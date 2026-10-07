@@ -124,8 +124,9 @@ test("navigation and account actions keep the requested hierarchy", async () => 
   );
   assert.doesNotMatch(navigation, /key: "settings"|key: "moderation"/);
   assert.doesNotMatch(mobile, /drawer-secondary/);
-  assert.match(account, /account-menu-settings/);
-  assert.match(account, /account-menu-moderation/);
+  // Settings and moderation live in the account menu, not the sidebar.
+  assert.match(account, /\/settings\?tab=general/);
+  assert.match(account, /\/moderation`/);
 });
 
 test("showcase overlays and card list actions share the intended surfaces", async () => {
@@ -171,9 +172,15 @@ test("showcase overlays and card list actions share the intended surfaces", asyn
       ),
     ]);
 
+  // Every menu, the editor's included, is positioned in the popover layer,
+  // above a dialog it may open from.
+  const menuPrimitive = await readFile(
+    new URL("../../../../src/components/ui/dropdown-menu.tsx", import.meta.url),
+    "utf8",
+  );
   assert.match(
-    styles,
-    /\.ui-dropdown-menu-positioner:has\(\.md-heading-menu, \.md-insert-menu\)/,
+    menuPrimitive,
+    /<BaseMenu\.Positioner\s+className="z-\(--layer-popover\)"/,
   );
   assert.match(styles, /\.md-center \.md-dark-only/);
   assert.doesNotMatch(stars, /onFocus=\{\(\) => setPreview/);

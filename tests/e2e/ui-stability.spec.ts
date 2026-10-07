@@ -93,7 +93,7 @@ test("opens shared menus without composition errors and preserves motion", async
   await expect(languageTrigger).toBeVisible();
   await languageTrigger.click();
 
-  const menu = page.locator(".locale-menu");
+  const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
   await expect(languageTrigger).toHaveAttribute("data-popup-open", "");
   await expect(menu).toHaveAttribute("data-open", "");

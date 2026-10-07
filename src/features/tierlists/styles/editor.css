@@ -173,33 +173,6 @@
   pointer-events: none;
 }
 /* Base-UI-portaled menu, so the tier row's overflow no longer clips it. */
-.tierlist-sort-menu {
-  z-index: 200;
-  display: grid;
-  gap: 2px;
-  min-width: 160px;
-  padding: 5px;
-  border: 1px solid var(--control-border);
-  border-radius: 9px;
-  background: var(--overlay-panel);
-  box-shadow: 0 12px 34px var(--overlay-shadow);
-  animation: quick-menu-in var(--motion-quick) var(--ease-out);
-}
-.tierlist-sort-menu [role="menuitem"] {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 9px;
-  border-radius: 6px;
-  outline: 0;
-  color: var(--screen-dim);
-  font-size: 0.71875rem;
-  cursor: pointer;
-}
-.tierlist-sort-menu [role="menuitem"][data-highlighted] {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
 .tierlist-add-tier {
   display: inline-flex;
   align-items: center;

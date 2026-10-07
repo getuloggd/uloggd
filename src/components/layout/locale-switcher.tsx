@@ -48,7 +48,10 @@ export function LocaleSwitcher({ locale }: { locale: UiLang }) {
           "Cambiar idioma",
         )}
       >
-        <span className="locale-flag" aria-hidden>
+        <span
+          className="locale-flag [&_.twemoji]:size-[17px] [&_.twemoji]:rounded-[3px]"
+          aria-hidden
+        >
           {withEmoji(flagEmoji(current.region))}
         </span>
         <span>{current.label}</span>
@@ -56,25 +59,30 @@ export function LocaleSwitcher({ locale }: { locale: UiLang }) {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          className="locale-menu"
+          className="p-1.5"
           align="end"
           sideOffset={8}
           collisionPadding={12}
         >
-          <DropdownMenu.Label className="locale-menu-label">
+          <DropdownMenu.Label>
             {tri(locale, "Idioma", "Language", "Idioma")}
           </DropdownMenu.Label>
           {languages.map((language) => (
             <DropdownMenu.Item
-              className="locale-menu-item"
+              className="grid min-h-10 grid-cols-[auto_1fr_auto_16px] gap-2.5 font-normal [&>svg]:text-brand-bright"
               key={language.locale}
               onSelect={() => router.push(hrefFor(language.locale))}
             >
-              <span className="locale-flag" aria-hidden>
+              <span
+                className="inline-flex flex-none items-center [&_.twemoji]:size-4 [&_.twemoji]:rounded-[3px]"
+                aria-hidden
+              >
                 {withEmoji(flagEmoji(language.region))}
               </span>
               <span>{language.label}</span>
-              <small>{language.short}</small>
+              <small className="text-11 font-semibold text-muted">
+                {language.short}
+              </small>
               {language.locale === locale && (
                 <Check
                   size={15}

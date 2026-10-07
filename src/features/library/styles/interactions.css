@@ -69,16 +69,6 @@
   color: var(--tonal-brand-text);
 }
 
-.quick-menu [role="menuitem"].quick-menu-clear {
-  color: var(--screen-muted);
-}
-
-.quick-menu [role="menuitem"].quick-menu-clear:hover,
-.quick-menu [role="menuitem"].quick-menu-clear:focus {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-
 .quick-game-card[data-removing] {
   opacity: 0;
   transform: scale(0.96) translateY(6px);
@@ -91,10 +81,6 @@
 ::view-transition-group(*) {
   animation-duration: var(--motion-normal);
   animation-timing-function: var(--ease-out);
-}
-
-.quick-menu {
-  max-width: calc(100vw - 24px);
 }
 
 @media (max-width: 620px) {

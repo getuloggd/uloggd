@@ -274,7 +274,7 @@ test.describe("signed in", () => {
       .locator(".md-editor-fullscreen")
       .getByRole("button", { name: /título/i })
       .click();
-    await expect(page.locator(".md-heading-menu")).toBeVisible();
-    expect(await topmostOf(".md-heading-menu")).toBe("on top");
+    await expect(page.getByRole("menu")).toBeVisible();
+    expect(await topmostOf('[role="menu"]')).toBe("on top");
   });
 });

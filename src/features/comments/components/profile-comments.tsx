@@ -597,11 +597,7 @@ export function ProfileComments({
                       </button>
                     </DropdownMenu.Trigger>
                     <DropdownMenu.Portal>
-                      <DropdownMenu.Content
-                        className="profile-comment-action-menu"
-                        sideOffset={6}
-                        align="end"
-                      >
+                      <DropdownMenu.Content sideOffset={6} align="end">
                         <DropdownMenu.Item
                           onSelect={() =>
                             void copyCommentLink(comment.id, comment.public_id)
@@ -630,7 +626,7 @@ export function ProfileComments({
                               )}
                             </DropdownMenu.Item>
                             <DropdownMenu.Item
-                              data-danger
+                              tone="danger"
                               onSelect={() => setBlocking(comment)}
                             >
                               <UserRoundX size={14} />

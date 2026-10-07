@@ -128,7 +128,7 @@ test.describe("stats", () => {
   test("the runs have a tab of their own", async ({ page, context }) => {
     await signIn(context, accounts[0]);
     await page.goto(`/pt-BR/reviews/${username}`);
-    const tabs = page.locator(".reviews-scope-tabs:visible");
+    const tabs = page.getByRole("navigation", { name: "Filtrar arquivo" });
     await expect(tabs).toHaveCount(1, { timeout: 30_000 });
     await expect(tabs).toBeVisible({ timeout: 30_000 });
     // Four ways to read the same archive now: everything, the writing, the

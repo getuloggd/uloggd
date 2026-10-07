@@ -53,7 +53,7 @@ test.describe("signing out", () => {
     // anchor, and both carry `account-button`.
     await expect(page.locator("button.account-button")).toBeVisible();
     await page.locator("button.account-button").click();
-    await page.locator(".account-menu-signout").first().click();
+    await page.getByRole("menuitem", { name: "Sair" }).first().click();
 
     // Arriving here at all is the regression: signed in, `/login` sends you
     // back to the home page, which is where this used to end up.

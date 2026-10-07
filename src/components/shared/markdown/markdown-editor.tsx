@@ -863,14 +863,17 @@ export function MarkdownEditor({
               </button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
-              <DropdownMenu.Content className="md-heading-menu" sideOffset={5}>
+              <DropdownMenu.Content className="min-w-41.25" sideOffset={5}>
                 {[1, 2, 3, 4, 5, 6].map((level) => (
                   <DropdownMenu.Item
                     key={level}
                     onSelect={() => insertLine(`${"#".repeat(level)} `)}
+                    className="items-baseline gap-2.25"
                   >
-                    <strong>H{level}</strong>
-                    <span>{"#".repeat(level)} Título</span>
+                    <strong className="min-w-5.5 text-12">H{level}</strong>
+                    <span className="text-10 text-muted">
+                      {"#".repeat(level)} Título
+                    </span>
                   </DropdownMenu.Item>
                 ))}
               </DropdownMenu.Content>
@@ -907,14 +910,17 @@ export function MarkdownEditor({
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Portal>
                   <DropdownMenu.Content
-                    className="md-insert-menu"
+                    className="grid max-h-[min(420px,70dvh)] min-w-52 gap-1 overflow-y-auto p-1.5"
                     align="end"
                     sideOffset={6}
                     collisionPadding={12}
                   >
                     {insertGroups.map((group) => (
-                      <div key={group.titleEn}>
-                        <span>
+                      <div
+                        key={group.titleEn}
+                        className="[&+&]:mt-1 [&+&]:border-t [&+&]:border-line [&+&]:pt-1.5"
+                      >
+                        <span className="block px-2 pt-0.5 pb-1.25 text-[0.59375rem] font-[680] tracking-[0.08em] text-muted uppercase">
                           {tri(
                             lang,
                             group.titlePt,
@@ -926,6 +932,7 @@ export function MarkdownEditor({
                           <DropdownMenu.Item
                             key={tool}
                             onSelect={() => runTool(tool)}
+                            className="gap-2.25 text-12 [&>svg]:text-muted data-highlighted:[&>svg]:text-brand-bright"
                           >
                             <Icon size={15} />
                             {labels[tool]}

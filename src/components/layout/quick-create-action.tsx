@@ -2,6 +2,7 @@
 
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import Link from "next/link";
+import { cn } from "@/shared/utils/utils";
 import {
   BookOpen,
   FilePen,
@@ -12,6 +13,13 @@ import {
 } from "lucide-react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { Tooltip } from "@/components/ui/tooltip";
+
+// A row that says what it makes: an icon in a box, a title and a line under
+// it. The first row, the one most people come for, has its icon in the accent.
+const QUICK_ROW =
+  "grid min-h-14.5 grid-cols-[40px_minmax(0,1fr)] gap-2.5 rounded-8 p-2 text-fg transition-transform duration-(--motion-instant) active:scale-[0.985] [&>span:last-child]:grid [&>span:last-child]:min-w-0 [&>span:last-child]:gap-0.75 [&_strong]:text-12 [&_strong]:font-[650] [&_small]:text-10 [&_small]:leading-[1.35] [&_small]:text-pretty [&_small]:text-muted";
+const QUICK_ICON =
+  "grid size-10 place-items-center rounded-8 border border-edge bg-inset text-muted";
 
 export function QuickCreateAction({
   lang,
@@ -59,18 +67,27 @@ export function QuickCreateAction({
         </Tooltip>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
-            className="quick-create-menu"
+            className="w-[min(320px,calc(100vw-24px))] p-2"
             side={mobile ? "top" : "right"}
             align={mobile ? "end" : "start"}
             sideOffset={mobile ? 10 : 12}
             collisionPadding={12}
           >
-            <DropdownMenu.Label className="quick-create-menu-label">
+            <DropdownMenu.Label className="px-2 pb-2">
               {tri(lang, "Novo registro", "New entry", "Nuevo registro")}
             </DropdownMenu.Label>
-            <DropdownMenu.Item asChild>
+            <DropdownMenu.Item
+              asChild
+              className={cn(QUICK_ROW, "[&_small]:text-dim")}
+            >
               <Link href={`/${lang}/search?create=review`}>
-                <span className="quick-create-menu-icon" aria-hidden>
+                <span
+                  className={cn(
+                    QUICK_ICON,
+                    "border-brand/28 bg-brand-wash text-brand-tonal",
+                  )}
+                  aria-hidden
+                >
                   <BookOpen size={18} />
                 </span>
                 <span>
@@ -86,9 +103,9 @@ export function QuickCreateAction({
                 </span>
               </Link>
             </DropdownMenu.Item>
-            <DropdownMenu.Item asChild>
+            <DropdownMenu.Item asChild className={QUICK_ROW}>
               <Link href={`/${lang}/search?create=screenshot`}>
-                <span className="quick-create-menu-icon" aria-hidden>
+                <span className={QUICK_ICON} aria-hidden>
                   <ScanLine size={18} />
                 </span>
                 <span>
@@ -111,9 +128,9 @@ export function QuickCreateAction({
                 </span>
               </Link>
             </DropdownMenu.Item>
-            <DropdownMenu.Item asChild>
+            <DropdownMenu.Item asChild className={QUICK_ROW}>
               <Link href={`${listsHref}?create=1`}>
-                <span className="quick-create-menu-icon" aria-hidden>
+                <span className={QUICK_ICON} aria-hidden>
                   <Layers3 size={18} />
                 </span>
                 <span>
@@ -129,10 +146,10 @@ export function QuickCreateAction({
                 </span>
               </Link>
             </DropdownMenu.Item>
-            <DropdownMenu.Separator />
-            <DropdownMenu.Item asChild>
+            <DropdownMenu.Separator className="-mx-2 my-1.5" />
+            <DropdownMenu.Item asChild className={QUICK_ROW}>
               <Link href={`/${lang}/drafts`}>
-                <span className="quick-create-menu-icon" aria-hidden>
+                <span className={QUICK_ICON} aria-hidden>
                   <FilePen size={18} />
                 </span>
                 <span>
@@ -150,7 +167,7 @@ export function QuickCreateAction({
                 </span>
               </Link>
             </DropdownMenu.Item>
-            <DropdownMenu.Arrow className="quick-create-arrow" />
+            <DropdownMenu.Arrow />
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

@@ -1711,43 +1711,6 @@
   min-width: 32px;
   padding: 0;
 }
-.profile-comment-action-menu {
-  z-index: var(--layer-popover);
-  min-width: 190px;
-  padding: 5px;
-  border: 1px solid var(--control-border);
-  border-radius: 9px;
-  background: var(--overlay-panel);
-  box-shadow: 0 14px 38px var(--overlay-shadow);
-  transform-origin: var(--transform-origin);
-  animation: menu-rise-in var(--motion-quick) var(--ease-out);
-}
-.profile-comment-action-menu [role="menuitem"] {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 0 9px;
-  border-radius: 6px;
-  outline: 0;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 580;
-  cursor: pointer;
-}
-.profile-comment-action-menu [role="menuitem"][data-highlighted] {
-  background: var(--quiet-hover);
-  color: var(--screen-white);
-}
-.profile-comment-action-menu [role="menuitem"][data-danger] {
-  color: var(--danger-text);
-}
-@keyframes menu-rise-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-}
 .profile-comment-pending {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
@@ -2827,51 +2790,6 @@ a.year-top-game:hover .year-top-copy strong {
   border-color: var(--brand-blurple);
   background: var(--console-hover);
   color: var(--screen-white);
-}
-.profile-more-menu {
-  z-index: var(--layer-popover);
-  min-width: 190px;
-  padding: 5px;
-  border: 1px solid var(--control-border);
-  border-radius: 10px;
-  background: var(--overlay-panel);
-  box-shadow: 0 16px 42px var(--overlay-shadow);
-  transform-origin: var(--transform-origin);
-  animation: menu-rise-in var(--motion-quick) var(--ease-out);
-}
-.profile-more-menu [role="menuitem"] {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 36px;
-  padding: 0 9px;
-  border-radius: 7px;
-  outline: 0;
-  color: var(--screen-dim);
-  font-size: 0.75rem;
-  font-weight: 550;
-  cursor: pointer;
-}
-.profile-more-menu [role="menuitem"][data-highlighted] {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.profile-more-menu [role="menuitem"][data-danger] {
-  color: var(--danger-text);
-}
-.profile-more-menu [role="menuitem"][data-danger][data-highlighted] {
-  background: color-mix(in srgb, var(--danger-text) 14%, transparent);
-  color: var(--danger-text);
-}
-.profile-more-menu [role="separator"] {
-  height: 1px;
-  margin: 4px 6px;
-  background: var(--shell-line);
-}
-@media (prefers-reduced-motion: reduce) {
-  .profile-more-menu {
-    animation: none;
-  }
 }
 
 /* Save row: revert sits beside save, and only appears once there is something

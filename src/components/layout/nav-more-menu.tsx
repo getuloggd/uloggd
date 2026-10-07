@@ -22,6 +22,12 @@ export type MoreItem = {
   icon?: string;
 };
 
+// Destinations, so the size of the sidebar's rows rather than a menu's: the
+// current one bold with its icon in the accent, a locked one dimmed with
+// the lock at the end (still pointing, so its tooltip can say why).
+const NAV_ROW =
+  "min-h-10 gap-2.5 rounded-8 px-2.5 text-[0.78125rem] font-medium data-active:font-[640] data-active:text-fg data-active:[&>svg]:text-brand-bright data-disabled:pointer-events-auto! data-disabled:text-muted data-disabled:opacity-62";
+
 export function NavMoreMenu({
   items,
   label,
@@ -59,7 +65,7 @@ export function NavMoreMenu({
 
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          className="nav-more-menu"
+          className="isolate min-w-52.5"
           side="right"
           align="end"
           sideOffset={10}
@@ -77,19 +83,22 @@ export function NavMoreMenu({
                 <DropdownMenu.Item
                   key={item.key}
                   disabled
+                  className={NAV_ROW}
                   aria-label={
                     pending ? item.label : `${item.label}: ${requiresSignIn}`
                   }
                 >
                   <Icon size={17} />
                   <span>{item.label}</span>
-                  {!pending && <LockKeyhole className="nav-lock" size={13} />}
+                  {!pending && (
+                    <LockKeyhole className="ml-auto text-muted" size={13} />
+                  )}
                 </DropdownMenu.Item>
               );
             }
 
             return (
-              <DropdownMenu.Item key={item.key} asChild>
+              <DropdownMenu.Item key={item.key} asChild className={NAV_ROW}>
                 <Link
                   href={item.href}
                   data-active={

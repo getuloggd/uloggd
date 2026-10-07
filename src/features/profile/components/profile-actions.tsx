@@ -139,7 +139,6 @@ export function ProfileActions({
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
-            className="profile-more-menu"
             align="end"
             sideOffset={7}
             collisionPadding={12}
@@ -158,7 +157,7 @@ export function ProfileActions({
               <>
                 <DropdownMenu.Separator />
                 <DropdownMenu.Item
-                  data-danger={!viewerBlocked || undefined}
+                  tone={viewerBlocked ? undefined : "danger"}
                   onSelect={() => setBlockOpen(true)}
                 >
                   {viewerBlocked ? <ShieldOff size={15} /> : <Ban size={15} />}

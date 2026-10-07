@@ -1,5 +1,7 @@
 "use client";
 
+import { StatusDot } from "./status-dot";
+
 import { api, settle } from "@/shared/api/api-client";
 
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
@@ -199,9 +201,7 @@ export function GameActionPanel({
             {pending === "status" ? (
               <LoaderCircle className="spin" size={14} aria-hidden />
             ) : (
-              <span
-                className={`quick-status-dot${menuStatus ? ` status-${menuStatus.toLowerCase()}` : ""}`}
-              />
+              <StatusDot status={menuStatus} />
             )}
             {menuStatus
               ? labels[menuStatus]
@@ -211,7 +211,7 @@ export function GameActionPanel({
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
-            className="quick-menu"
+            className="min-w-44 overflow-hidden"
             sideOffset={6}
             align="start"
             collisionPadding={12}
@@ -221,9 +221,7 @@ export function GameActionPanel({
                 key={status}
                 onSelect={() => update("status", status)}
               >
-                <span
-                  className={`quick-status-dot status-${status.toLowerCase()}`}
-                />
+                <StatusDot status={status} />
                 {labels[status]}
                 {state?.status === status && <Check size={13} />}
               </DropdownMenu.Item>
@@ -232,7 +230,7 @@ export function GameActionPanel({
               <>
                 <DropdownMenu.Separator />
                 <DropdownMenu.Item
-                  className="quick-menu-clear"
+                  tone="muted"
                   onSelect={() => update("status", "BACKLOG")}
                 >
                   <X size={13} />

@@ -175,13 +175,18 @@ button.content-like:hover:not(:disabled) {
   background: var(--shell-line);
 }
 
-img.twemoji {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  margin: 0 0.05em;
-  vertical-align: -0.12em;
-  object-fit: contain;
+/* An emoji drawn as an image, the size of the text around it. In the
+   components layer, so a caller sizes it with a utility ([&_.twemoji]:size-4);
+   contextual rules elsewhere, still unlayered, keep winning as they did. */
+@layer components {
+  img.twemoji {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin: 0 0.05em;
+    vertical-align: -0.12em;
+    object-fit: contain;
+  }
 }
 .activity-review-title a {
   color: inherit;

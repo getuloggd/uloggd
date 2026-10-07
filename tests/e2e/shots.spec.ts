@@ -47,7 +47,11 @@ test.describe("screenshot gallery", () => {
     await expect(page.locator(".screenshot-gallery-grid > *")).toHaveCount(2);
     // The counts in the tabs and the hero came from that read too, so a frame
     // that renders without them is a page that looks finished and is not.
-    await expect(page.locator(".reviews-scope-tabs a")).toHaveCount(3);
+    await expect(
+      page
+        .getByRole("navigation", { name: "Filtrar capturas" })
+        .getByRole("link"),
+    ).toHaveCount(3);
     await expect(page.locator(".workspace-hero")).toContainText("2");
   });
 
@@ -260,6 +264,10 @@ test.describe("screenshot gallery", () => {
     // Nothing is marked as a spoiler, so this filter empties the grid without
     // emptying the page: the tabs and the way back stay put.
     await expect(page.locator(".screenshot-gallery-grid > *")).toHaveCount(0);
-    await expect(page.locator(".reviews-scope-tabs a")).toHaveCount(3);
+    await expect(
+      page
+        .getByRole("navigation", { name: "Filtrar capturas" })
+        .getByRole("link"),
+    ).toHaveCount(3);
   });
 });

@@ -121,15 +121,15 @@ export function AccountMenu({
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          className="account-menu"
+          className="isolate w-58"
           align="start"
           side="top"
           sideOffset={8}
           collisionPadding={12}
         >
-          <div className="account-menu-identity">
-            <strong>
-              <span>{label}</span>
+          <div className="p-2.25 [&>*]:block [&>*]:truncate">
+            <strong className="flex! min-w-0 items-center gap-1.5 text-11">
+              <span className="min-w-0 truncate">{label}</span>
               {standing && (
                 <ProfileLevelBadge lang={lang} standing={standing} />
               )}
@@ -137,47 +137,33 @@ export function AccountMenu({
                 <VerifiedBadge lang={lang} profileId={account.id} />
               )}
             </strong>
-            <span>{handle}</span>
-            <small>{account.email}</small>
+            <span className="mt-1 text-11 text-muted">{handle}</span>
+            <small className="mt-0.75 text-10 text-muted">
+              {account.email}
+            </small>
           </div>
           <DropdownMenu.Separator />
           <DropdownMenu.Item asChild>
-            <Link
-              className="account-menu-profile"
-              href={profileHref}
-              onClick={onNavigate}
-            >
+            <Link href={profileHref} onClick={onNavigate}>
               <UserRound size={16} />
               {t.seeProfile}
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild>
-            <Link
-              className="account-menu-settings"
-              href={`/${lang}/settings?tab=general`}
-              onClick={onNavigate}
-            >
+            <Link href={`/${lang}/settings?tab=general`} onClick={onNavigate}>
               <Settings size={16} />
               {tri(lang, "Configurações", "Settings", "Configuración")}
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild>
-            <Link
-              className="account-menu-drafts"
-              href={`/${lang}/drafts`}
-              onClick={onNavigate}
-            >
+            <Link href={`/${lang}/drafts`} onClick={onNavigate}>
               <FilePen size={16} />
               {tri(lang, "Rascunhos", "Drafts", "Borradores")}
             </Link>
           </DropdownMenu.Item>
           {(account.role === "ADMIN" || account.role === "MODERATOR") && (
             <DropdownMenu.Item asChild>
-              <Link
-                className="account-menu-moderation"
-                href={`/${lang}/moderation`}
-                onClick={onNavigate}
-              >
+              <Link href={`/${lang}/moderation`} onClick={onNavigate}>
                 <ShieldCheck size={16} />
                 {tri(lang, "Moderação", "Moderation", "Moderación")}
               </Link>
@@ -185,7 +171,7 @@ export function AccountMenu({
           )}
           <DropdownMenu.Separator />
           <DropdownMenu.Item
-            className="account-menu-signout"
+            tone="danger"
             disabled={signingOut}
             onSelect={(event) => {
               event.preventDefault();

@@ -939,90 +939,11 @@ a.year-genre-name:focus-visible {
   color: var(--screen-white);
   font-size: 0.8125rem;
 }
-.quick-menu {
-  z-index: 80;
-  min-width: 176px;
-  overflow: hidden;
-  padding: 5px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  background: var(--overlay-panel);
-  box-shadow: 0 12px 32px var(--overlay-shadow);
-  transform-origin: var(--transform-origin);
-  animation: quick-menu-in var(--motion-quick) var(--ease-out);
-}
-.quick-menu [role="menuitem"],
-.quick-menu [role="menuitemcheckbox"] {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 0 8px;
-  border-radius: 5px;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 450;
-  outline: 0;
-  cursor: pointer;
-}
-.quick-menu [role="menuitem"]:hover,
-.quick-menu [role="menuitem"]:focus,
-.quick-menu [role="menuitemcheckbox"]:hover,
-.quick-menu [role="menuitemcheckbox"]:focus {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
+
 /* Only a trailing icon (the submenu arrow, a check) is pushed to the end.
    An item whose label is plain text has its leading icon as its last
    element too, and "Adicionar à lista" ended up right-aligned. */
-.quick-menu [role="menuitem"] > svg:last-child:not(:first-child),
-.quick-menu [role="menuitemcheckbox"] > span:last-child,
-.quick-menu [data-popup-open] > svg:last-child:not(:first-child) {
-  margin-left: auto;
-}
-.quick-menu [data-liked] {
-  color: var(--state-liked-text);
-}
-.quick-rating-menu {
-  padding: 7px 8px 8px;
-}
-.quick-rating-menu > span {
-  display: block;
-  margin-bottom: 5px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
-.quick-menu [role="menuitem"].quick-menu-remove {
-  color: var(--danger-text);
-}
-.quick-menu [role="menuitem"].quick-menu-remove:hover,
-.quick-menu [role="menuitem"].quick-menu-remove:focus {
-  background: rgb(210 105 105 / 9%);
-  color: var(--danger-text);
-}
-.quick-menu [role="separator"] {
-  height: 1px;
-  margin: 4px -5px;
-  background: var(--shell-line);
-}
-.quick-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--screen-muted);
-}
-.status-completed {
-  background: var(--safe-green);
-}
-.status-playing {
-  background: var(--brand-blurple-bright);
-}
-.status-on_hold {
-  background: var(--achievement-gold);
-}
-.status-dropped {
-  background: #b66f72;
-}
+
 .quick-card-error {
   position: absolute;
   z-index: 5;

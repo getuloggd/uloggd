@@ -10,23 +10,6 @@
   outline-offset: -1px;
 }
 
-.quick-menu [role="menuitemcheckbox"][data-action="liked"][data-checked] {
-  background: var(--state-liked-soft-bg);
-  color: var(--state-liked-text);
-  outline: 1px solid var(--state-liked-border);
-  outline-offset: -1px;
-}
-
-.quick-menu
-  [role="menuitemcheckbox"][data-action="liked"][data-checked]
-  > span:last-child {
-  background: var(--state-liked-soft-bg);
-  color: var(--state-liked-text);
-}
-
-.quick-menu
-  [role="menuitemcheckbox"][data-action="liked"][data-checked]
-  > svg:first-child,
 .quick-card-flags span[data-action="liked"] {
   color: var(--state-liked-text);
 }
@@ -125,16 +108,14 @@
   flex: none;
 }
 
-.account-copy strong,
-.account-menu-identity strong {
+.account-copy strong {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
 
-.account-copy strong > span,
-.account-menu-identity strong > span {
+.account-copy strong > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -326,10 +307,6 @@
   color: var(--brand-blurple-bright);
 }
 
-:root[data-theme="light"] .quick-menu [role="menuitem"]:hover,
-:root[data-theme="light"] .quick-menu [role="menuitem"]:focus,
-:root[data-theme="light"] .quick-menu [role="menuitemcheckbox"]:hover,
-:root[data-theme="light"] .quick-menu [role="menuitemcheckbox"]:focus,
 :root[data-theme="light"] .catalog-sort-option[data-highlighted],
 :root[data-theme="light"] .catalog-sort-option[data-checked],
 :root[data-theme="light"] .settings-api-select-option[data-highlighted],
@@ -343,8 +320,6 @@
   box-shadow: none;
 }
 
-:root[data-theme="light"] .account-menu,
-:root[data-theme="light"] .locale-menu,
 :root[data-theme="light"] .cover-modal,
 :root[data-theme="light"] .profile-crop-modal,
 :root[data-theme="light"] .social-editor-dialog,

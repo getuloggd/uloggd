@@ -125,8 +125,10 @@ left without `data-ui`, that file goes.
 ## Migration status
 
 Done: foundation (tokens in the theme, reset and base layered, `cn()` with the
-theme's scales), tabs (`components/ui/tabs.tsx`, every tab bar on the site).
+theme's scales), tabs (`components/ui/tabs.tsx`, every tab bar on the site),
+menus (`components/ui/dropdown-menu.tsx` styles every panel, row, separator
+and label by default; rows take a `tone` and are 44px on touch screens).
 
-Next: menus, navigation and layout, then feature by feature: global search,
+Next: navigation and layout, then feature by feature: global search,
 lists and tierlists, profile, settings, journal, library, game and catalogue,
 reviews, awards, screenshots, auth, moderation.

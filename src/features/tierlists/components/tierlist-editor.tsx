@@ -961,12 +961,7 @@ function TierSortMenu({
       {/* Portaled: the tier row clips its overflow for the rounded label, which
           used to cut this menu in half. */}
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          className="tierlist-sort-menu"
-          align="end"
-          sideOffset={6}
-          collisionPadding={12}
-        >
+        <DropdownMenu.Content align="end" sideOffset={6} collisionPadding={12}>
           {options.map(({ mode, label, icon: Icon }) => (
             <DropdownMenu.Item key={mode} onSelect={() => onSort(tierId, mode)}>
               <Icon size={13} /> {label}

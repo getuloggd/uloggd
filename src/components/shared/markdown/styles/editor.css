@@ -182,40 +182,6 @@ adapted to the current uloggd surface system. */
 .md-editor-toolbar button:active {
   transform: scale(0.96);
 }
-.md-heading-menu {
-  z-index: var(--layer-popover);
-  min-width: 165px;
-  padding: 5px;
-  border: 1px solid var(--control-border);
-  border-radius: 9px;
-  background: var(--overlay-panel);
-  box-shadow: 0 16px 42px var(--overlay-shadow);
-  transform-origin: var(--transform-origin);
-  animation: quick-menu-in var(--motion-quick) var(--ease-out);
-}
-.md-heading-menu [role="menuitem"] {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  min-height: 34px;
-  padding: 0 8px;
-  border-radius: 6px;
-  outline: 0;
-  color: var(--screen-dim);
-  cursor: pointer;
-}
-.md-heading-menu [role="menuitem"][data-highlighted] {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.md-heading-menu strong {
-  min-width: 22px;
-  font-size: 0.75rem;
-}
-.md-heading-menu span {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-}
 .md-editor-stage {
   display: flex;
   flex: 1;
@@ -337,9 +303,6 @@ adapted to the current uloggd surface system. */
   inset: 0;
   display: grid;
   padding: 16px;
-}
-.ui-dropdown-menu-positioner:has(.md-heading-menu, .md-insert-menu) {
-  z-index: var(--layer-popover);
 }
 .md-editor-fullscreen > button {
   position: absolute;

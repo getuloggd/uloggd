@@ -1,5 +1,7 @@
 "use client";
 
+import { StatusDot } from "./status-dot";
+
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import {
   Check,
@@ -44,6 +46,17 @@ const STATUSES: GameStatus[] = ["COMPLETED", "ON_HOLD", "DROPPED"];
  * The card passes `rating` and `onRemove` because it owns those; a shelf
  * cover has room for neither and simply omits them.
  */
+// A flag in the menu, checked: tinted in its own state's colour, with the
+// tick in a small chip at the end. The base is the accent, for any flag that
+// has no colour of its own.
+const CHECKED =
+  "-outline-offset-1 data-checked:bg-brand-wash data-checked:text-fg data-checked:outline data-checked:outline-brand/18 data-checked:[&>svg:first-child]:text-brand-tonal [&>span:last-child]:ml-auto [&>span:last-child]:grid [&>span:last-child]:size-4.5 [&>span:last-child]:place-items-center [&>span:last-child]:rounded-5 [&>span:last-child]:bg-brand/20 [&>span:last-child]:text-brand-tonal";
+const CHECK = {
+  playing: `${CHECKED} data-checked:bg-playing-soft data-checked:text-playing data-checked:outline-playing-border`,
+  wishlist: `${CHECKED} data-checked:bg-wishlist-soft data-checked:text-wishlist data-checked:outline-wishlist-border`,
+  liked: `${CHECKED} data-checked:bg-liked-soft data-checked:text-liked data-checked:outline-liked-border data-checked:[&>svg:first-child]:text-liked data-checked:[&>span:last-child]:bg-liked-soft data-checked:[&>span:last-child]:text-liked`,
+};
+
 export function GameQuickActions({
   lang,
   game,
@@ -100,7 +113,7 @@ export function GameQuickActions({
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
-            className="quick-menu"
+            className="min-w-44 overflow-hidden"
             side={side}
             sideOffset={6}
             align={align}
@@ -108,9 +121,7 @@ export function GameQuickActions({
           >
             <DropdownMenu.Sub>
               <DropdownMenu.SubTrigger>
-                <span
-                  className={`quick-status-dot status-${state?.status?.toLowerCase()}`}
-                />
+                <StatusDot status={state?.status} />
                 {state && state.status !== "BACKLOG"
                   ? labels[state.status]
                   : "Status"}
@@ -118,7 +129,7 @@ export function GameQuickActions({
               </DropdownMenu.SubTrigger>
               <DropdownMenu.Portal>
                 <DropdownMenu.SubContent
-                  className="quick-menu"
+                  className="min-w-44 overflow-hidden"
                   sideOffset={4}
                   collisionPadding={12}
                 >
@@ -127,9 +138,7 @@ export function GameQuickActions({
                       key={status}
                       onSelect={() => void update("status", status)}
                     >
-                      <span
-                        className={`quick-status-dot status-${status.toLowerCase()}`}
-                      />
+                      <StatusDot status={status} />
                       {labels[status]}
                       {state?.status === status && <Check size={13} />}
                     </DropdownMenu.Item>
@@ -138,7 +147,7 @@ export function GameQuickActions({
                     <>
                       <DropdownMenu.Separator />
                       <DropdownMenu.Item
-                        className="quick-menu-clear"
+                        tone="muted"
                         onSelect={() => void update("status", "BACKLOG")}
                       >
                         <X size={13} />
@@ -152,8 +161,10 @@ export function GameQuickActions({
             {rate && (
               <>
                 <DropdownMenu.Separator />
-                <div className="quick-rating-menu">
-                  <span>{tri(lang, "Sua nota", "Your rating", "Tu nota")}</span>
+                <div className="px-2 pt-1.75 pb-2">
+                  <span className="mb-1.25 block text-11 text-muted">
+                    {tri(lang, "Sua nota", "Your rating", "Tu nota")}
+                  </span>
                   <StarRating
                     value={state?.quick_rating ?? null}
                     onChange={rate}
@@ -168,6 +179,7 @@ export function GameQuickActions({
             {/* The one status that earns a place out here, and the only control
               for it: the submenu above no longer offers it. */}
             <DropdownMenu.CheckboxItem
+              className={CHECK.playing}
               data-action="playing"
               checked={state?.playing ?? false}
               onCheckedChange={(value) =>
@@ -182,6 +194,7 @@ export function GameQuickActions({
             </DropdownMenu.CheckboxItem>
             <DropdownMenu.Separator />
             <DropdownMenu.CheckboxItem
+              className={CHECK.wishlist}
               data-action="wishlist"
               checked={state?.wishlist ?? false}
               onCheckedChange={(value) =>
@@ -196,6 +209,7 @@ export function GameQuickActions({
             </DropdownMenu.CheckboxItem>
             <DropdownMenu.Separator />
             <DropdownMenu.CheckboxItem
+              className={CHECK.liked}
               data-action="liked"
               checked={state?.liked ?? false}
               data-liked={state?.liked || undefined}
@@ -221,7 +235,7 @@ export function GameQuickActions({
               <>
                 <DropdownMenu.Separator />
                 <DropdownMenu.Item
-                  className="quick-menu-remove"
+                  tone="danger"
                   disabled={Boolean(pending)}
                   onSelect={onRemove}
                 >
