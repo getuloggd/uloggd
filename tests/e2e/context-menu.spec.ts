@@ -195,7 +195,7 @@ test("context menu remains above the open account dropdown", async ({
       await page.locator(".mobile-menu-button:visible").click();
       await expect(page.locator(".mobile-drawer")).toBeVisible();
     }
-    await page.locator("button.account-button:visible").click();
+    await page.locator("button[data-account]:visible").click();
     const settings = page.getByRole("menuitem", { name: "Configurações" });
     await expect(settings).toBeVisible();
     await settings.click({ button: "right", position: { x: 12, y: 8 } });

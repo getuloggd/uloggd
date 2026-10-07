@@ -22,9 +22,19 @@ status is at the end.
 ```
 
 Write the base for a phone and widen it: no prefix is the phone, `sm:` from
-640px, `md:` from 768px (tablets get their own look, not a squeezed desktop),
+621px (the site's phone boundary has always been 620px; the theme moves `sm`
+there), `md:` from 768px (tablets get their own look, not a squeezed desktop),
 `lg:` from 1024px, `xl:` from 1280px. Reach for `max-sm:` only to adjust
 something that is otherwise the same everywhere.
+
+The sidebar has its own variants (in `tokens.css`): `rail:` for its compact,
+icons-only form, whether the reader collapsed it or the window is 1100px or
+narrower; `collapsed:` for what only the reader's choice changes;
+`sidebar-ready:` for transitions that must not run on the first paint; and
+`sidebar-resizing:` while its edge is dragged. The shared row and label classes
+are in `components/layout/sidebar-classes.ts`, a plain module so Server and
+Client Components can both import it (a function exported from a `"use client"`
+file cannot be called on the server).
 
 Inside flex rows, give the item that holds text `min-w-0` (and the text
 `truncate`), or a long name pushes the page sideways instead of being cut.
@@ -103,6 +113,13 @@ feature rule also matches loses silently. When migrating an element, remove
 every rule that matches it, including descendant rules elsewhere
 (`node scripts/maintenance/css-audit.mjs --for <folder>` lists them).
 
+There is one Tailwind build. fumadocs (the docs and legal frame) is compiled
+by it, from `fumadocs-ui/css/neutral.css` and `preset.css` in `globals.css`,
+not loaded as its own precompiled `style.css`. Two builds on one page each
+carry their own `.grid` or `.px-3`, and whichever sheet loads later wins over
+the other's variants, in both directions: layering one under the other only
+moves the breakage. Don't add a second precompiled Tailwind sheet.
+
 Migrated interactive elements carry `data-ui`. The legacy global rules in
 `src/styles/controls.css` (hover outlines, link colours, transitions) skip
 anything with `data-ui`, so a migrated control owns its states. When nothing is
@@ -127,8 +144,10 @@ left without `data-ui`, that file goes.
 Done: foundation (tokens in the theme, reset and base layered, `cn()` with the
 theme's scales), tabs (`components/ui/tabs.tsx`, every tab bar on the site),
 menus (`components/ui/dropdown-menu.tsx` styles every panel, row, separator
-and label by default; rows take a `tone` and are 44px on touch screens).
+and label by default; rows take a `tone` and are 44px on touch screens), the
+sidebar and the phone's drawer (`components/layout`).
 
-Next: navigation and layout, then feature by feature: global search,
+Next: the rest of the layout (header, footer, page frame), then feature by
+feature: global search,
 lists and tierlists, profile, settings, journal, library, game and catalogue,
 reviews, awards, screenshots, auth, moderation.

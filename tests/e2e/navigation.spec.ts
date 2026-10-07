@@ -23,12 +23,16 @@ test("desktop sidebar resizes, persists and keeps collapse working", async ({
   await expect
     .poll(async () => (await page.locator(".sidebar").boundingBox())?.width)
     .toBe(320);
-  await page.locator(".sidebar-collapse-button").click();
+  await page
+    .getByRole("button", { name: /^(Recolher|Expandir) sidebar$/ })
+    .click();
   await expect(handle).toBeHidden();
   await expect
     .poll(async () => (await page.locator(".sidebar").boundingBox())?.width)
     .toBe(64);
-  await page.locator(".sidebar-collapse-button").click();
+  await page
+    .getByRole("button", { name: /^(Recolher|Expandir) sidebar$/ })
+    .click();
   await expect(handle).toBeVisible();
   await expect
     .poll(async () => (await page.locator(".sidebar").boundingBox())?.width)
@@ -84,35 +88,32 @@ test("sidebar identity aligns with the header and its divider reaches both edges
 
   if (testInfo.project.name.startsWith("mobile")) {
     await page.locator(".mobile-menu-button").click();
-    await expect(page.locator(".drawer-navigation")).toBeVisible();
+    const drawer = page.locator(".mobile-drawer nav");
+    await expect(drawer).toBeVisible();
     await expect(
-      page
-        .locator(".drawer-navigation")
-        .getByRole("link", { name: "Premiações", exact: true }),
+      drawer.getByRole("link", { name: "Premiações", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.locator(".drawer-navigation").getByText("Carteira"),
-    ).toHaveCount(0);
+    await expect(drawer.getByText("Carteira")).toHaveCount(0);
     return;
   }
 
-  await expect(page.locator(".sidebar-brand .brand-logo")).toBeVisible();
-  await expect(page.locator(".sidebar-brand .brand span")).toHaveCount(0);
+  await expect(
+    page.locator('.sidebar a[aria-label="uloggd, página inicial"] img'),
+  ).toBeVisible();
+  await expect(
+    page.locator('.sidebar a[aria-label="uloggd, página inicial"] span'),
+  ).toHaveCount(0);
   const layout = await page.evaluate(() => {
     const sidebar = document.querySelector(".sidebar")!.getBoundingClientRect();
     const logo = document
-      .querySelector(".sidebar-brand .brand-logo")!
+      .querySelector('.sidebar a[aria-label="uloggd, página inicial"] img')!
       .getBoundingClientRect();
     const collapse = document
-      .querySelector(".sidebar-collapse-button")!
+      .querySelector('button[aria-label$=" sidebar"]')!
       .getBoundingClientRect();
-    const account = document
-      .querySelector(".sidebar > .sidebar-frame > .account-button")!
-      .getBoundingClientRect();
-    const divider = getComputedStyle(
-      document.querySelector(".sidebar > .sidebar-frame > .account-button")!,
-      "::before",
-    );
+    const slot = document.querySelector(".sidebar [data-account]")!;
+    const account = slot.getBoundingClientRect();
+    const divider = getComputedStyle(slot, "::before");
     return {
       accountTop: account.top,
       logoCenter: logo.top + logo.height / 2,
@@ -124,7 +125,9 @@ test("sidebar identity aligns with the header and its divider reaches both edges
       sidebarRight: sidebar.right,
     };
   });
-  const handle = (await page.locator(".sidebar-resize-handle").boundingBox())!;
+  const handle = (await page
+    .getByRole("separator", { name: "Largura da barra lateral" })
+    .boundingBox())!;
   expect(handle.y).toBe(0);
   expect(handle.height).toBeGreaterThanOrEqual(
     await page.evaluate(() => innerHeight - 1),

@@ -480,7 +480,6 @@
 }
 
 @media (max-width: 620px) {
-  .mobile-menu-button,
   .mobile-search-trigger {
     display: grid;
     place-items: center;

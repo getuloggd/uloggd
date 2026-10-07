@@ -14,6 +14,23 @@ import {
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { Tooltip } from "@/components/ui/tooltip";
 
+const CREATE_TRIGGER =
+  "flex cursor-pointer items-center justify-center gap-2.5 border font-[650] transition-[background-color,border-color,color,transform] duration-(--motion-quick) ease-out active:scale-97 disabled:cursor-not-allowed";
+const CREATE_ROW = [
+  "min-h-11 w-full rounded-9 border-brand/35 bg-brand-wash px-3 text-13 text-brand-tonal",
+  "enabled:hover:border-brand enabled:hover:bg-[color-mix(in_srgb,var(--brand-blurple-wash)_76%,var(--brand-blurple)_24%)] enabled:hover:text-fg",
+  "data-popup-open:border-brand data-popup-open:bg-[color-mix(in_srgb,var(--brand-blurple-wash)_76%,var(--brand-blurple)_24%)] data-popup-open:text-fg",
+  "disabled:border-line disabled:bg-inset disabled:text-muted disabled:opacity-62",
+  "[&>svg:last-child:not(:first-child)]:ml-auto",
+  "rail:w-12 rail:px-0 rail:[&>span]:hidden rail:[&>svg:last-child:not(:first-child)]:hidden",
+].join(" ");
+const CREATE_FAB = [
+  "size-14 rounded-full border-brand bg-brand p-0 text-white",
+  "enabled:hover:border-brand-bright enabled:hover:bg-brand-bright data-popup-open:border-brand-bright data-popup-open:bg-brand-bright",
+  "[&_svg]:transition-transform [&_svg]:duration-(--motion-quick) data-popup-open:[&_svg]:rotate-45",
+  "disabled:border-line-strong disabled:bg-raised disabled:text-muted",
+].join(" ");
+
 // A row that says what it makes: an icon in a box, a title and a line under
 // it. The first row, the one most people come for, has its icon in the accent.
 const QUICK_ROW =
@@ -45,7 +62,13 @@ export function QuickCreateAction({
 
   return (
     <div
-      className={`quick-create${mobile ? " quick-create-mobile" : " quick-create-sidebar"}`}
+      className={
+        mobile
+          ? // `quick-create-mobile` lets a page with its own bar at the
+            // bottom (the awards editor) set this aside.
+            "quick-create-mobile fixed right-4 bottom-[calc(18px+env(safe-area-inset-bottom))] z-29 sm:hidden"
+          : "mt-4 rail:flex rail:justify-center"
+      }
     >
       <DropdownMenu.Root>
         {/* Tooltip on the outside: both it and `asChild` clone their child, so
@@ -56,8 +79,9 @@ export function QuickCreateAction({
           <DropdownMenu.Trigger asChild disabled={!enabled}>
             <button
               type="button"
-              className="quick-create-trigger"
+              className={cn(CREATE_TRIGGER, mobile ? CREATE_FAB : CREATE_ROW)}
               aria-label={enabled ? createLabel : requiresSignIn}
+              data-ui
             >
               <Plus size={mobile ? 25 : 20} aria-hidden />
               {!mobile && <span>{createLabel}</span>}

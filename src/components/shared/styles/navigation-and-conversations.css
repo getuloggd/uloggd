@@ -1,21 +1,6 @@
 /* "More" nav entry: inherits the nav item look above; only the bits a <button>
    does not get for free are set here. */
-.nav-more-trigger {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.nav-more-trigger[data-active] {
-  color: var(--screen-white);
-  font-weight: 650;
-}
-.nav-more-trigger[data-active] svg {
-  color: var(--screen-white);
-  stroke-width: 2.5;
-}
+
 /* Whose list it is, under its name. Search used to answer with a wall of list
    names and nothing saying who made any of them. */
 .list-preview-owner {

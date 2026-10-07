@@ -5,6 +5,14 @@
    the layer). See the note at the top of base.css. */
 @import "./reset.css";
 @import "./base.css";
+/* The docs frame (fumadocs), compiled by this same Tailwind build rather than
+   shipped as its own precompiled sheet. Two builds on one page each carry
+   their own copy of the common utilities, and whichever sheet loads later
+   wins: fumadocs's `.grid` and `.px-3` undid the site's `max-[1100px]:hidden`
+   and `rail:px-0` on the docs pages. One build emits each utility once, in
+   order. After the site's base so fumadocs's base sits where it always did. */
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
 @import "./layout.css";
 @import "../components/layout/styles/navigation.css";
 @import "../features/activity/styles/feed.css";

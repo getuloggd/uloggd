@@ -108,20 +108,6 @@
   flex: none;
 }
 
-.account-copy strong {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.account-copy strong > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .settings-mfa-enroll-row input,
 .mfa-setup-dialog input,
 .mfa-remove-dialog input {
@@ -268,13 +254,6 @@
   .mobile-header {
     background: var(--console-panel);
   }
-}
-
-:root[data-theme="light"] .main-nav a[data-active],
-:root[data-theme="light"] .sidebar-bottom a[data-active],
-:root[data-theme="light"] .drawer-navigation a[data-active],
-:root[data-theme="light"] .drawer-secondary a[data-active] {
-  color: var(--screen-white);
 }
 
 /* Light mode keeps neutral actions tactile and brand actions unmistakable. */

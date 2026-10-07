@@ -1,5 +1,7 @@
 "use client";
 
+import { NAV_ROW, RAIL_LABEL } from "./sidebar-classes";
+
 import { Ellipsis, LockKeyhole } from "lucide-react";
 import { NAVIGATION_ICONS, NAVIGATION_ICON_FALLBACK } from "./navigation-icons";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
@@ -25,7 +27,7 @@ export type MoreItem = {
 // Destinations, so the size of the sidebar's rows rather than a menu's: the
 // current one bold with its icon in the accent, a locked one dimmed with
 // the lock at the end (still pointing, so its tooltip can say why).
-const NAV_ROW =
+const MENU_ROW =
   "min-h-10 gap-2.5 rounded-8 px-2.5 text-[0.78125rem] font-medium data-active:font-[640] data-active:text-fg data-active:[&>svg]:text-brand-bright data-disabled:pointer-events-auto! data-disabled:text-muted data-disabled:opacity-62";
 
 export function NavMoreMenu({
@@ -54,12 +56,13 @@ export function NavMoreMenu({
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          className="nav-more-trigger"
+          className={NAV_ROW}
           data-active={holdsCurrent || undefined}
           aria-label={label}
+          data-ui
         >
           <Ellipsis size={20} />
-          <span>{label}</span>
+          <span className={RAIL_LABEL}>{label}</span>
         </button>
       </DropdownMenu.Trigger>
 
@@ -83,7 +86,7 @@ export function NavMoreMenu({
                 <DropdownMenu.Item
                   key={item.key}
                   disabled
-                  className={NAV_ROW}
+                  className={MENU_ROW}
                   aria-label={
                     pending ? item.label : `${item.label}: ${requiresSignIn}`
                   }
@@ -98,7 +101,7 @@ export function NavMoreMenu({
             }
 
             return (
-              <DropdownMenu.Item key={item.key} asChild className={NAV_ROW}>
+              <DropdownMenu.Item key={item.key} asChild className={MENU_ROW}>
                 <Link
                   href={item.href}
                   data-active={

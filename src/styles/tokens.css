@@ -124,6 +124,26 @@
  * set a line-height, which the interface never did, so a conversion with them
  * quietly changes line spacing; text-11 or text-13 change only the size.
  */
+/*
+ * The sidebar's compact rail: icons only, labels folded away. Either the
+ * reader collapsed it (the attribute, set by the collapse button) or the
+ * window is too narrow for labels; both look the same, so one variant.
+ */
+@custom-variant rail {
+  html[data-sidebar-collapsed] & {
+    @slot;
+  }
+  @media (max-width: 1100px) {
+    @slot;
+  }
+}
+/* Set after the first paint, so the sidebar's starting state is not animated. */
+/* Collapsed by the reader (not merely narrow): what only that state changes. */
+@custom-variant collapsed (html[data-sidebar-collapsed] &);
+@custom-variant sidebar-ready (html[data-sidebar-ready] &);
+/* While the sidebar's edge is being dragged. */
+@custom-variant sidebar-resizing (html[data-sidebar-resizing] &);
+
 @theme {
   /* No stock palette: a gray-400 knows nothing about the light, onyx or
      custom themes. White and black stay for text and scrims over artwork,
@@ -131,6 +151,10 @@
   --color-*: initial;
   --color-white: #fff;
   --color-black: #000;
+
+  /* A phone is up to 620px here, as it always was in the stylesheets, so
+     sm: starts at 621px rather than Tailwind's 640. */
+  --breakpoint-sm: 38.8125rem;
 }
 @theme inline {
   --color-page: var(--console-black);
@@ -225,6 +249,22 @@
     to {
       opacity: 0;
       transform: translateY(-3px) scale(0.985);
+    }
+  }
+
+  /* The phone's navigation drawer, from the left edge. */
+  --animate-drawer-in: drawer-in var(--motion-normal) var(--ease-out);
+  --animate-drawer-out: drawer-out var(--motion-quick) var(--ease-in);
+  @keyframes drawer-in {
+    from {
+      opacity: 0.85;
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes drawer-out {
+    to {
+      opacity: 0.85;
+      transform: translateX(-100%);
     }
   }
 }

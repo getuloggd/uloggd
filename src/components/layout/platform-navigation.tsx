@@ -1,3 +1,9 @@
+import { cn } from "@/shared/utils/utils";
+import {
+  accountButtonClass,
+  RAIL_LABEL,
+  SIGNED_OUT_ICON,
+} from "./sidebar-classes";
 import Link from "next/link";
 import { ArrowUpRight, LogIn } from "lucide-react";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
@@ -20,6 +26,22 @@ import {
   AdaptiveSidebarNavigation,
   type SidebarNavigationItem,
 } from "./adaptive-sidebar-navigation";
+
+const SIDEBAR_READY =
+  "sidebar-ready:[transition:width_var(--motion-normal)_var(--ease-out),margin_var(--motion-normal)_var(--ease-out),padding_var(--motion-normal)_var(--ease-out),gap_var(--motion-enter)_var(--ease-out)]";
+const SIDEBAR_FRAME = cn(
+  "flex size-full min-h-0 min-w-0 flex-col overflow-hidden px-3 rail:px-2",
+  SIDEBAR_READY,
+);
+const SIDEBAR_BRAND = cn(
+  "flex min-h-16 flex-none items-center justify-between px-3 rail:justify-center rail:px-0",
+  SIDEBAR_READY,
+);
+const SIDEBAR_SCROLL = cn(
+  "mt-4 min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3",
+  "[scrollbar-color:var(--shell-line-strong)_transparent] [scrollbar-width:thin]",
+  SIDEBAR_READY,
+);
 
 export function PlatformNavigation({
   lang,
@@ -130,14 +152,15 @@ export function PlatformNavigation({
           this is the first thing that renders once a sign-in has actually
           landed, and the login page is long gone by then. */}
       {isAuthenticated && <RememberSignInMethod />}
-      <aside className="sidebar">
+      {/* `sidebar` is kept for the theme switch's transition (base.css). */}
+      <aside className="sidebar sticky top-0 left-0 z-10 col-start-1 row-start-1 flex h-dvh w-full flex-col overflow-visible border-r border-line-strong bg-panel rail:items-center max-sm:hidden">
         <SidebarResizeHandle lang={lang} />
-        <div className="sidebar-frame">
-          <div className="sidebar-brand">
-            <Brand lang={lang} compact />
+        <div className={SIDEBAR_FRAME}>
+          <div className={SIDEBAR_BRAND}>
+            <Brand lang={lang} compact logoClassName="collapsed:size-8" />
           </div>
 
-          <div className="sidebar-scroll">
+          <div className={SIDEBAR_SCROLL}>
             <AdaptiveSidebarNavigation
               items={nav}
               moreLabel={d.nav.more}
@@ -156,28 +179,44 @@ export function PlatformNavigation({
           </div>
 
           {pending ? (
-            <div className="account-button account-slot-skeleton" aria-hidden>
-              <span className="skeleton-block" />
+            <div
+              className={cn(accountButtonClass("sidebar"), "cursor-default")}
+              aria-hidden
+            >
+              <span className="skeleton-block size-9 rounded-full" />
 
-              <div>
-                <span className="skeleton-block" />
-                <span className="skeleton-block" />
+              <div className="grid gap-1.75 collapsed:hidden">
+                <span className="skeleton-block h-3 w-[70%]" />
+                <span className="skeleton-block h-2.5 w-[45%]" />
               </div>
             </div>
           ) : account ? (
             <AccountMenu account={account} lang={lang} />
           ) : (
-            <Link className="account-button" href={`/${lang}/login`}>
-              <span className="signed-out-icon" aria-hidden>
+            <Link
+              className={accountButtonClass("sidebar")}
+              href={`/${lang}/login`}
+              data-ui
+              data-account
+            >
+              <span className={SIGNED_OUT_ICON} aria-hidden>
                 <LogIn size={18} />
               </span>
 
-              <div>
-                <strong>{d.actions.signIn}</strong>
-                <small>{d.actions.syncJourney}</small>
+              <div className={cn("min-w-0", RAIL_LABEL)}>
+                <strong className="block text-12 text-fg">
+                  {d.actions.signIn}
+                </strong>
+                <small className="mt-0.75 block text-11 text-muted">
+                  {d.actions.syncJourney}
+                </small>
               </div>
 
-              <ArrowUpRight size={18} aria-hidden />
+              <ArrowUpRight
+                size={18}
+                aria-hidden
+                className={cn("text-muted", RAIL_LABEL)}
+              />
             </Link>
           )}
         </div>

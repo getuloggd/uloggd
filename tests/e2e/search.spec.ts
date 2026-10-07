@@ -188,8 +188,8 @@ test("keeps protected quick creation visible while signed out", async ({
   await openSearch(page);
   const trigger = page.locator(
     testInfo.project.name.startsWith("mobile")
-      ? ".quick-create-mobile .quick-create-trigger"
-      : ".quick-create-sidebar .quick-create-trigger",
+      ? ".quick-create-mobile button"
+      : ".sidebar button[aria-haspopup]:has(> span)",
   );
   await expect(trigger).toBeVisible();
   await expect(trigger).toBeDisabled();

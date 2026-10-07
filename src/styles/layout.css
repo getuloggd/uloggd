@@ -576,19 +576,3 @@ html[data-sidebar-collapsed] {
   grid-template-columns: minmax(0, 1fr);
   min-height: 100vh;
 }
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: fit-content;
-  font-size: 1.4375rem;
-  font-weight: 760;
-  letter-spacing: -0.055em;
-}
-.brand-logo {
-  border-radius: 9px;
-  object-fit: cover;
-  outline: 1px solid rgb(255 255 255 / 10%);
-  outline-offset: -1px;
-}

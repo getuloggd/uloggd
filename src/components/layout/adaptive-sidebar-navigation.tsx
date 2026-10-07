@@ -1,5 +1,8 @@
 "use client";
 
+import { cn } from "@/shared/utils/utils";
+import { NAV_ROW, NAV_ROW_LOCKED, RAIL_LABEL } from "./sidebar-classes";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -125,7 +128,7 @@ export function AdaptiveSidebarNavigation({
     // The heading is only on the `nav`, where a screen reader reads it and
     // nobody else has to. A sidebar of six labelled icons does not need a word
     // above it saying it is a sidebar.
-    <nav className="main-nav" ref={navRef} aria-label={navigationLabel}>
+    <nav className="grid gap-0.75" ref={navRef} aria-label={navigationLabel}>
       {directItems.map((item) => {
         const Icon = NAVIGATION_ICONS[item.icon] ?? NAVIGATION_ICON_FALLBACK;
         const disabled =
@@ -137,10 +140,18 @@ export function AdaptiveSidebarNavigation({
               side="right"
               label={pending ? item.label : requiresSignIn}
             >
-              <span className="nav-disabled" aria-disabled="true">
+              <span
+                className={cn(NAV_ROW, NAV_ROW_LOCKED)}
+                aria-disabled="true"
+              >
                 <Icon size={20} />
-                <span>{item.label}</span>
-                {!pending && <LockKeyhole className="nav-lock" size={12} />}
+                <span className={RAIL_LABEL}>{item.label}</span>
+                {!pending && (
+                  <LockKeyhole
+                    className="ml-auto text-muted rail:hidden"
+                    size={12}
+                  />
+                )}
               </span>
             </Tooltip>
           );
@@ -152,9 +163,11 @@ export function AdaptiveSidebarNavigation({
               href={item.href}
               aria-label={item.label}
               aria-current={active ? "page" : undefined}
+              className={NAV_ROW}
+              data-ui
             >
               <Icon size={20} />
-              <span>{item.label}</span>
+              <span className={RAIL_LABEL}>{item.label}</span>
             </Link>
           </Tooltip>
         );

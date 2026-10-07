@@ -54,7 +54,14 @@ export function SidebarResizeHandle({ lang }: { lang: UiLang }) {
 
   return (
     <div
-      className="sidebar-resize-handle"
+      className={[
+        "absolute top-0 -right-1 bottom-0 z-2 w-2 cursor-col-resize touch-none",
+        "after:absolute after:inset-y-0 after:inset-x-[3px] after:bg-brand after:opacity-0",
+        "after:transition-opacity after:duration-(--motion-quick) after:ease-out",
+        "hover:after:opacity-100 focus-visible:after:opacity-100 sidebar-resizing:after:opacity-100",
+        // No edge to drag on a rail, or where the rail is all there is.
+        "collapsed:hidden max-[960px]:hidden",
+      ].join(" ")}
       role="separator"
       tabIndex={0}
       aria-orientation="vertical"

@@ -1,4 +1,7 @@
 "use client";
+
+import { cn } from "@/shared/utils/utils";
+import { SIGNED_OUT_ICON } from "./sidebar-classes";
 import { getMediaUrl } from "@/features/media/media-url";
 
 /* eslint-disable @next/next/no-img-element */
@@ -43,6 +46,10 @@ type MobileSidebarProps = {
     requiresSignIn: string;
   };
 };
+
+// A destination in the drawer: the sidebar's row, a little roomier.
+const DRAWER_ROW =
+  "flex min-h-13 items-center gap-3.5 rounded-8 px-3 text-13 font-[430] text-dim hover:bg-hover hover:text-fg data-active:bg-hover data-active:font-semibold data-active:text-fg data-active:[&_svg]:text-fg data-active:[&_svg]:[stroke-width:2.5]";
 
 export function MobileSidebar({
   lang,
@@ -102,9 +109,17 @@ export function MobileSidebar({
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <button className="mobile-menu-button" aria-label={labels.menu}>
+        <button
+          // `mobile-menu-button` is kept for tests that open the drawer.
+          className="mobile-menu-button grid size-10 flex-none cursor-pointer place-items-center border-0 bg-transparent p-0 leading-0 text-fg sm:hidden"
+          aria-label={labels.menu}
+          data-ui
+        >
           {account ? (
-            <span className="mobile-menu-identity" aria-hidden>
+            <span
+              className="grid size-8.5 place-items-center overflow-hidden rounded-full border border-control bg-inset font-interface text-11 leading-[normal] font-semibold text-fg [&>img]:block [&>img]:size-full [&>img]:object-cover"
+              aria-hidden
+            >
               {account.avatarUrl ? (
                 <img src={getMediaUrl(account.avatarUrl)} alt="" />
               ) : (
@@ -120,32 +135,45 @@ export function MobileSidebar({
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="drawer-backdrop" />
-        <Dialog.Content className="mobile-drawer" aria-describedby={undefined}>
-          <div className="drawer-header">
+        <Dialog.Content
+          // `mobile-drawer` is kept as a hook for tests.
+          className="mobile-drawer fixed inset-y-0 left-0 z-61 flex max-h-dvh w-[min(82vw,296px)] flex-col overflow-hidden border-0 border-r border-line-strong bg-panel px-4 pt-5 pb-[calc(16px+env(safe-area-inset-bottom))] shadow-[24px_0_60px_var(--shadow-modal)] outline-0 data-open:animate-drawer-in data-closed:animate-drawer-out"
+          aria-describedby={undefined}
+        >
+          <div className="flex flex-none items-center justify-between px-1">
             <Dialog.Title className="sr-only">{labels.menu}</Dialog.Title>
             <Brand lang={lang} />
-            <Dialog.Close aria-label={labels.close}>
+            <Dialog.Close
+              aria-label={labels.close}
+              className="grid size-10 cursor-pointer place-items-center rounded-7 border-0 bg-hover text-fg"
+              data-ui
+            >
               <X size={20} />
             </Dialog.Close>
           </div>
-          <div className="drawer-scroll">
-            <nav className="drawer-navigation">
+          <div className="-mx-2 mt-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4 [scrollbar-color:var(--shell-line-strong)_transparent] [scrollbar-width:thin]">
+            <nav className="mt-1 grid gap-0.75">
               {links.map(([Icon, label, href, requiresAuth], index) =>
                 requiresAuth && !isAuthenticated ? (
                   <span
-                    className="drawer-disabled"
+                    className={cn(
+                      DRAWER_ROW,
+                      "cursor-not-allowed text-muted opacity-62",
+                    )}
                     key={label}
                     aria-disabled="true"
                     aria-label={labels.requiresSignIn}
                   >
                     <Icon size={21} />
                     <span>{label}</span>
-                    <LockKeyhole className="nav-lock" size={13} />
+                    <LockKeyhole className="ml-auto text-muted" size={13} />
                   </span>
                 ) : (
                   <Dialog.Close asChild key={label}>
                     <Link
                       href={href}
+                      className={DRAWER_ROW}
+                      data-ui
                       data-active={
                         (index === 0
                           ? pathname === href
@@ -166,16 +194,24 @@ export function MobileSidebar({
               account={account}
               lang={lang}
               onNavigate={() => setOpen(false)}
+              variant="drawer"
             />
           ) : (
             <Dialog.Close asChild>
-              <Link className="drawer-account" href={`/${lang}/login`}>
-                <span className="signed-out-icon" aria-hidden>
+              <Link
+                className="mt-auto flex flex-none items-center gap-2.5 rounded-9 border border-edge bg-raised p-3"
+                href={`/${lang}/login`}
+                data-ui
+                data-account
+              >
+                <span className={SIGNED_OUT_ICON} aria-hidden>
                   <LogIn size={18} />
                 </span>
                 <div>
-                  <strong>{labels.signIn}</strong>
-                  <span>{labels.syncJourney}</span>
+                  <strong className="block text-11">{labels.signIn}</strong>
+                  <span className="mt-0.75 block text-11 text-muted">
+                    {labels.syncJourney}
+                  </span>
                 </div>
               </Link>
             </Dialog.Close>

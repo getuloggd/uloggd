@@ -1,4 +1,7 @@
 "use client";
+
+import { cn } from "@/shared/utils/utils";
+import { accountButtonClass, RAIL_LABEL } from "./sidebar-classes";
 import { getMediaUrl } from "@/features/media/media-url";
 
 /* eslint-disable @next/next/no-img-element */
@@ -49,14 +52,19 @@ export type NavigationAccount = {
  * remains a header action, while settings and moderation live here instead of
  * competing with the person's main navigation destinations.
  */
+const ACCOUNT_INITIAL =
+  "grid size-9 flex-none place-items-center overflow-hidden rounded-full border border-control bg-inset font-interface text-12 leading-[normal] font-bold text-fg [&>img]:block [&>img]:size-full [&>img]:object-cover";
+
 export function AccountMenu({
   account,
   lang,
   onNavigate,
+  variant = "sidebar",
 }: {
   account: NavigationAccount;
   lang: UiLang;
   onNavigate?: () => void;
+  variant?: "sidebar" | "drawer";
 }) {
   const t = uiText(lang);
   const [signingOut, setSigningOut] = useState(false);
@@ -98,26 +106,35 @@ export function AccountMenu({
 
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className="account-button">
-        <span className="account-initial">
+      <DropdownMenu.Trigger
+        className={accountButtonClass(variant)}
+        data-ui
+        data-account
+      >
+        <span className={ACCOUNT_INITIAL}>
           {account.avatarUrl ? (
             <img src={getMediaUrl(account.avatarUrl)} alt="" />
           ) : (
             initial
           )}
         </span>
-        <span className="account-copy">
-          <strong>
-            <span>{label}</span>
+        <span className={cn("min-w-0", variant === "sidebar" && RAIL_LABEL)}>
+          <strong className="flex min-w-0 items-center gap-1.5 text-12 text-fg">
+            <span className="min-w-0 truncate">{label}</span>
             {/* Marks, not badges: this whole row is the trigger, and a button
                 inside a button is invalid. The interactive pair lives in the
                 menu below, where each has room to open what it describes. */}
             {standing && <LevelMark lang={lang} standing={standing} />}
             {account.verified && <VerifiedNameMark />}
           </strong>
-          <small>{handle}</small>
+          <small className="mt-0.75 block truncate text-11 text-muted">
+            {handle}
+          </small>
         </span>
-        <ChevronDown size={15} />
+        <ChevronDown
+          size={15}
+          className={cn("text-muted", variant === "sidebar" && RAIL_LABEL)}
+        />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content

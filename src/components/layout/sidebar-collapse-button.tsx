@@ -54,7 +54,16 @@ export function SidebarCollapseButton({ lang }: { lang: UiLang }) {
   return (
     <Tooltip label={label} side="right">
       <button
-        className="sidebar-collapse-button"
+        className={[
+          "fixed top-4.5 left-[calc(var(--sidebar-width)-14px)] z-31 grid size-7 place-items-center",
+          "rounded-7 border border-control bg-raised p-0 text-muted",
+          "transition-[background-color,color,transform] duration-(--motion-instant) ease-out",
+          "hover:bg-hover hover:text-fg active:scale-97",
+          "sidebar-ready:[transition:left_var(--motion-normal)_var(--ease-out),background-color_var(--motion-instant)_var(--ease-out),color_var(--motion-instant)_var(--ease-out),transform_var(--motion-instant)_var(--ease-out)]",
+          // Under 1100px the rail is not a choice, so nothing to toggle.
+          "max-[1100px]:hidden",
+        ].join(" ")}
+        data-ui
         type="button"
         onClick={toggle}
         aria-label={label}

@@ -6,7 +6,6 @@ import { DocsThemeBridge } from "@/features/docs/components/theme-bridge";
 import { source } from "@/features/docs/source";
 import { docsUiStrings } from "@/features/docs/ui-strings";
 import type { UiLang } from "@/shared/i18n/ui-text";
-import "fumadocs-ui/style.css";
 import "@/features/developers/styles/developers.css";
 
 export default async function DevelopersLayout({

@@ -174,29 +174,7 @@ and lists */
 .skeleton-profile-header .skeleton-subtitle {
   margin-top: 0;
 }
-.account-slot-skeleton {
-  cursor: default;
-}
-.account-slot-skeleton > span {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-}
-.account-slot-skeleton > div {
-  display: grid;
-  gap: 7px;
-}
-.account-slot-skeleton > div > span:first-child {
-  width: 70%;
-  height: 12px;
-}
-.account-slot-skeleton > div > span:last-child {
-  width: 45%;
-  height: 10px;
-}
-html[data-sidebar-collapsed] .account-slot-skeleton > div {
-  display: none;
-}
+
 .skeleton-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

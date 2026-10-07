@@ -6,7 +6,6 @@ import { DocsThemeBridge } from "@/features/docs/components/theme-bridge";
 import { docsUiStrings } from "@/features/docs/ui-strings";
 import { legalPageTree } from "@/features/legal/legal-documents";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-import "fumadocs-ui/style.css";
 import "@/features/developers/styles/developers.css";
 import "@/features/legal/styles/legal.css";
 

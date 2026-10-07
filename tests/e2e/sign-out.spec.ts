@@ -50,16 +50,16 @@ test.describe("signing out", () => {
     await page.goto("/pt-BR");
 
     // The menu trigger is a button; the signed-out link in its place is an
-    // anchor, and both carry `account-button`.
-    await expect(page.locator("button.account-button")).toBeVisible();
-    await page.locator("button.account-button").click();
+    // anchor, and both carry `data-account`.
+    await expect(page.locator("button[data-account]")).toBeVisible();
+    await page.locator("button[data-account]").click();
     await page.getByRole("menuitem", { name: "Sair" }).first().click();
 
     // Arriving here at all is the regression: signed in, `/login` sends you
     // back to the home page, which is where this used to end up.
     await page.waitForURL(/\/pt-BR\/login$/, { timeout: 60_000 });
-    await expect(page.locator("a.account-button")).toBeVisible();
-    await expect(page.locator("button.account-button")).toHaveCount(0);
+    await expect(page.locator("a[data-account]")).toBeVisible();
+    await expect(page.locator("button[data-account]")).toHaveCount(0);
 
     // Nothing of the account is left: not the session, not the proxy's own
     // two, and not the tab's note about who was reading.
@@ -77,7 +77,7 @@ test.describe("signing out", () => {
     // And it stays signed out on the next page, rather than the client
     // writing the session back a second later.
     await page.goto("/pt-BR");
-    await expect(page.locator("a.account-button")).toBeVisible();
+    await expect(page.locator("a[data-account]")).toBeVisible();
     expect(await context.cookies()).toEqual([]);
 
     await context.close();

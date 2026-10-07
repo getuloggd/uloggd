@@ -1,3 +1,14 @@
+/* What fumadocs's own stylesheet added for its frame, now that the frame's
+   utilities come from the site's build (globals.css): kept to these routes,
+   in the base layer where it was. */
+@layer base {
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+}
+
 /* Only what the generated reference needs. Everything around it - the shell,
    the sidebar, the table of contents, the search - belongs to fumadocs, and
    restyling those here would be two systems arguing over one page. */
