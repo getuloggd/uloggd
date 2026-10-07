@@ -70,6 +70,35 @@ and lists. */
     padding-bottom: 18px;
   }
 }
+/* On a narrow card the buttons wrap, and a vertical divider ended up on a
+   row of its own beside the author's or staff's controls. There they take a
+   row of their own on purpose: everyone's actions first, then a line across
+   the card, then the author's or staff's. The line matches the one above the
+   footer: inside the padding on the review page, edge to edge in the feed. */
+@media (max-width: 699px) {
+  :is(.activity-entry-footer, .review-page-footer) > .activity-entry-tools {
+    flex-basis: 100%;
+    margin-top: 2px;
+    padding-top: 10px;
+    padding-left: 0;
+    border-left: 0;
+  }
+  .review-page-footer > .activity-entry-tools {
+    border-top: 1px solid var(--shell-line);
+  }
+  .activity-entry > .activity-entry-footer > .activity-entry-tools::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 1px;
+    /* Placed like the footer's own line above: at the top of the row, then
+       up by its padding. */
+    align-self: flex-start;
+    margin-top: -10px;
+    background: var(--shell-line);
+  }
+}
 .content-like {
   display: inline-flex;
   align-items: center;

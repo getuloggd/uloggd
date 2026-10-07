@@ -1706,6 +1706,18 @@
 .profile-comment-actions .activity-entry-tools:not(:has(button, a)) {
   display: none;
 }
+/* A row of its own under a line on a phone, as on the cards
+   (content-actions.css), rather than a divider stranded on a wrapped row. */
+@media (max-width: 699px) {
+  .profile-comment-actions .activity-entry-tools {
+    flex-basis: 100%;
+    margin-top: 2px;
+    padding-top: 10px;
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--shell-line);
+  }
+}
 .profile-comment-actions .profile-comment-more {
   justify-content: center;
   min-width: 32px;

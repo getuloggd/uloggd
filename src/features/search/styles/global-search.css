@@ -1863,6 +1863,11 @@ a.year-genre-name:focus-visible {
   inset: 20px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
+  /* One column that may shrink. With an automatic column the strip of
+     thumbnails set the dialog's width: twelve of them made it ~860px on a
+     phone, clipped, and scrolled sideways to the current one, so the photo
+     was drawn at 860px and only a slice of it showed. */
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   border: 1px solid var(--control-border);
   border-radius: 16px;
