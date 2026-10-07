@@ -244,6 +244,120 @@ export const SEARCH_CORPUS: SearchFixture[] = [
     top: { n: 5, pattern: /^Final Fantasy/ },
     canonicalTop: 3,
   },
+  // Added with Qirvox (docs/qirvox): the rest of its hard-query list, and
+  // typos, joins and half-typed words the corpus did not have yet.
+  {
+    query: "the witcher 3",
+    expectedTop: /^The Witcher 3: Wild Hunt$/,
+    notes: "A leading article, typed.",
+  },
+  {
+    query: "witcher3",
+    expectedTop: /^The Witcher 3: Wild Hunt$/,
+    notes: "Joined, the article left out.",
+  },
+  {
+    query: "final fantasy vii",
+    expectedTop: /^Final Fantasy VII$/,
+    mustNotBeat: [
+      { winner: /^Final Fantasy VII$/, loser: /^Final Fantasy (X|VI|VIII)$/ },
+    ],
+  },
+  {
+    query: "counter strike 2",
+    expectedTop: /^Counter-Strike 2$/,
+    notes: "A hyphenated name typed with a space.",
+  },
+  {
+    query: "cs2",
+    expectedTop: /^Counter-Strike 2$/,
+    notes: "Catalogue alias.",
+  },
+  {
+    query: "megamn x5",
+    expectedTop: /^Mega Man X5$/,
+    notes: "A typo inside a joined name.",
+  },
+  {
+    query: "resdent evil 4",
+    expectedTop: /^Resident Evil 4$/,
+    notes: "A typo in a long word, with a sequence number.",
+  },
+  {
+    query: "pokemon emerld",
+    expectedTop: /^Pok[eé]mon Emerald( Version)?$/,
+    notes: "A typo in the second word.",
+  },
+  {
+    query: "zelda ocarina",
+    expectedTop: /^The Legend of Zelda: Ocarina of Time/,
+    notes: "Two words from the middle of a long title.",
+  },
+  {
+    query: "the legend of zelda",
+    top: { n: 5, pattern: /^The Legend of Zelda/ },
+    canonicalTop: 3,
+  },
   { query: "the", canonicalTop: 3, clean: true },
   { query: "game", canonicalTop: 3, clean: true },
 ];
+
+/** A result as the judge sees it: its catalogue name, type and tier. */
+export type JudgedRow = {
+  id: number;
+  name: string;
+  type: number;
+  tier: number;
+};
+
+// Complete games: main, remake, remaster and expanded. IGDB files some
+// originals as "expanded" (Final Fantasy VII, id 427, is the 1997 game with
+// 1,634 ratings; Mario Kart 8 Deluxe is another), so they count as canonical.
+// Bundles, mods, packs, DLC, ports and updates do not.
+const CANONICAL = new Set([0, 8, 9, 10]);
+const folded = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+export function judge(item: SearchFixture, rows: JudgedRow[]) {
+  const problems: string[] = [];
+  const names = rows.map((row) => row.name);
+  if (item.expectedTop && !item.expectedTop.test(names[0] ?? ""))
+    problems.push(`first is "${names[0] ?? "nothing"}"`);
+  if (item.top)
+    rows.slice(0, item.top.n).forEach((row, index) => {
+      if (!item.top!.pattern.test(row.name))
+        problems.push(
+          `#${index + 1} "${row.name}" breaks ${item.top!.pattern}`,
+        );
+    });
+  for (const want of item.expectedTopN ?? [])
+    if (!names.slice(0, want.n).some((name) => want.pattern.test(name)))
+      problems.push(`${want.pattern} not in top ${want.n}`);
+  for (const rule of item.mustNotBeat ?? []) {
+    const winner = names.findIndex((name) => rule.winner.test(name));
+    if (winner < 0) problems.push(`${rule.winner} missing`);
+    else {
+      const beaten = names.findIndex((name) => rule.loser.test(name));
+      if (beaten >= 0 && beaten < winner)
+        problems.push(`"${names[beaten]}" beats ${rule.winner}`);
+    }
+  }
+  if (
+    item.not &&
+    names.slice(0, item.not.n).some((n) => item.not!.pattern.test(n))
+  )
+    problems.push(`${item.not.pattern} in top ${item.not.n}`);
+  if (item.canonicalTop)
+    rows.slice(0, item.canonicalTop).forEach((row, index) => {
+      if (!CANONICAL.has(row.type))
+        problems.push(`#${index + 1} "${row.name}" is type ${row.type}`);
+    });
+  if (item.clean) {
+    const polluted = rows
+      .slice(0, 10)
+      .filter((row) => row.tier < 2 && folded(row.name) !== folded(item.query));
+    if (polluted.length)
+      problems.push(`${polluted.length} obscure partial rows in top 10`);
+  }
+  return problems;
+}

@@ -1,0 +1,17 @@
+[package]
+name = "qirvox-bench"
+version = "0.1.0"
+description = "Qirvox tooling: build, search, benchmarks and experiments. Not shipped."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "qirvox"
+path = "src/main.rs"
+
+[dependencies]
+qirvox-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+memory-stats = "1"

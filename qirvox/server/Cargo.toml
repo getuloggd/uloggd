@@ -1,0 +1,15 @@
+[package]
+name = "qirvox-server"
+version = "0.1.0"
+description = "Qirvox over HTTP: an adapter over qirvox-core, for measuring option B and a later standalone service."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "qirvox-server"
+path = "src/main.rs"
+
+[dependencies]
+qirvox-core = { path = "../core" }
+serde_json = "1"

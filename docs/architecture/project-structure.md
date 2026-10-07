@@ -41,12 +41,13 @@ src/
     utils/             Dates, IDs, class names and synchronized toggles
   styles/              Global entrypoint, tokens, resets and shared rules
 scripts/
-  db/ media/ catalog/ e2e/ deploy/ integrations/ maintenance/ testing/
+  db/ media/ catalog/ e2e/ deploy/ integrations/ maintenance/ qirvox/ testing/
 tests/
-  unit/features/ unit/server/ unit/integrations/ unit/shared/
+  unit/features/ unit/server/ unit/integrations/ unit/shared/ unit/scripts/
   db/ e2e/ helpers/
+qirvox/                Qirvox search engine (Rust workspace): core/, node/, server/, bench/
 docs/
-  architecture/ operations/ product/ legal/ development/
+  architecture/ operations/ product/ legal/ development/ qirvox/
 supabase/migrations/   Existing migration history, unchanged
 content/docs/          Fumadocs source, unchanged
 public/                Public asset URLs, unchanged
@@ -77,7 +78,8 @@ Domain readers use the existing API and PostgreSQL queries. Better Auth verifies
 - **Component:** `components/ui/select.tsx` for a generic primitive; `features/library/components/library-screen.tsx` for library UI; `components/shared/shelf-carousel.tsx` for reused presentation.
 - **Hook:** Domain hooks stay in that feature; generic clock/motion/API hooks belong to `shared/hooks`.
 - **Type:** Domain contracts live outside component implementation files. For example, activity entries and connection people are in their domain's `types.ts`; settings profile shapes are in settings contracts. Provider declarations live beside the provider, including Backloggd's parser declaration and IGDB's plain Node clients.
-- **Script:** Database checks in `scripts/db`, media maintenance in `scripts/media`, deployment in `scripts/deploy`. Keep the existing npm command as the stable entrypoint.
+- **Script:** Database checks in `scripts/db`, media maintenance in `scripts/media`, deployment in `scripts/deploy`, the search engine's export, indexer and benchmarks in `scripts/qirvox`. Keep the existing npm command as the stable entrypoint.
+- **Search engine:** Qirvox's Rust code lives in `qirvox/` (see `docs/qirvox/README.md`). `qirvox/core` stays free of Node, HTTP and database code; adapters (`qirvox/node`, `qirvox/server`) wrap it. Product rules for a kind of document (games today) live in its adapter on the TypeScript side, not in the engine.
 - **Style:** Tailwind utilities in the component (see `frontend-styling.md`). Tokens, reset, base and motion in `src/styles`; a stylesheet only for what CSS does better, beside its component.
 
 Do not place new product code in `shared` merely because two components use it. Prefer a domain contract or a deliberately shared widget. Do not introduce barrels by default; direct imports make dependencies visible and avoid cycles.

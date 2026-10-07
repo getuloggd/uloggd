@@ -17,7 +17,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 import { PostgresSearchProvider } from "../../src/integrations/catalog-postgres/search-provider";
 import { PostgresCatalogRepository } from "../../src/integrations/catalog-postgres/catalog-repository";
-import { SEARCH_CORPUS, type SearchFixture } from "./search-corpus";
+import {
+  judge,
+  SEARCH_CORPUS,
+  type JudgedRow as Row,
+  type SearchFixture,
+} from "./search-corpus";
 
 nextEnv.loadEnvConfig(process.cwd(), true);
 const pool = new Pool({
@@ -36,13 +41,6 @@ const percentile = (values: number[], percent: number) =>
       1,
     );
 
-type Row = { id: number; name: string; type: number; tier: number };
-
-// Complete games: main, remake, remaster and expanded. IGDB files some
-// originals as "expanded" (Final Fantasy VII, id 427, is the 1997 game with
-// 1,634 ratings; Mario Kart 8 Deluxe is another), so they count as canonical.
-// Bundles, mods, packs, DLC, ports and updates do not.
-const CANONICAL = new Set([0, 8, 9, 10]);
 const label =
   process.argv.find((v) => v.startsWith("--label="))?.split("=")[1] ?? "run";
 
@@ -61,53 +59,6 @@ async function describe(ids: number[]) {
     const row = byId.get(id)!;
     return { id, name: row.name, type: row.type, tier: row.tier } as Row;
   });
-}
-
-const folded = (text: string) =>
-  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
-
-function judge(item: SearchFixture, rows: Row[]) {
-  const problems: string[] = [];
-  const names = rows.map((row) => row.name);
-  if (item.expectedTop && !item.expectedTop.test(names[0] ?? ""))
-    problems.push(`first is "${names[0] ?? "nothing"}"`);
-  if (item.top)
-    rows.slice(0, item.top.n).forEach((row, index) => {
-      if (!item.top!.pattern.test(row.name))
-        problems.push(
-          `#${index + 1} "${row.name}" breaks ${item.top!.pattern}`,
-        );
-    });
-  for (const want of item.expectedTopN ?? [])
-    if (!names.slice(0, want.n).some((name) => want.pattern.test(name)))
-      problems.push(`${want.pattern} not in top ${want.n}`);
-  for (const rule of item.mustNotBeat ?? []) {
-    const winner = names.findIndex((name) => rule.winner.test(name));
-    if (winner < 0) problems.push(`${rule.winner} missing`);
-    else {
-      const beaten = names.findIndex((name) => rule.loser.test(name));
-      if (beaten >= 0 && beaten < winner)
-        problems.push(`"${names[beaten]}" beats ${rule.winner}`);
-    }
-  }
-  if (
-    item.not &&
-    names.slice(0, item.not.n).some((n) => item.not!.pattern.test(n))
-  )
-    problems.push(`${item.not.pattern} in top ${item.not.n}`);
-  if (item.canonicalTop)
-    rows.slice(0, item.canonicalTop).forEach((row, index) => {
-      if (!CANONICAL.has(row.type))
-        problems.push(`#${index + 1} "${row.name}" is type ${row.type}`);
-    });
-  if (item.clean) {
-    const polluted = rows
-      .slice(0, 10)
-      .filter((row) => row.tier < 2 && folded(row.name) !== folded(item.query));
-    if (polluted.length)
-      problems.push(`${polluted.length} obscure partial rows in top 10`);
-  }
-  return problems;
 }
 
 try {

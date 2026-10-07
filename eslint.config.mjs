@@ -30,6 +30,8 @@ const eslintConfig = defineConfig([
       "src/integrations/igdb/igdb-client.js",
       "tests/unit/fixtures/*.cjs",
       "scripts/catalog/catalog-runtime.cjs",
+      // A Node-API module loads only through require().
+      "qirvox/node/index.js",
     ],
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },

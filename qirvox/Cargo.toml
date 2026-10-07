@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["core", "bench", "node", "server"]
+
+[workspace.package]
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+debug = 1

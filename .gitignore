@@ -58,3 +58,8 @@ next-env.d.ts
 # Python bytecode from scripts/
 __pycache__/
 .visual/
+
+# Qirvox snapshots and indexes (rebuildable from the catalogue)
+.qirvox/
+qirvox/target/
+qirvox/node/*.node
