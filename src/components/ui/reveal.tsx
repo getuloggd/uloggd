@@ -16,8 +16,8 @@ import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
  * because a stagger that keeps growing means the last row of a long list waits
  * seconds for its turn, which stops being an entrance and becomes a wait.
  *
- * Honours `prefers-reduced-motion` by rendering the finished state with no
- * animation at all, rather than by animating faster.
+ * Honours `prefers-reduced-motion` by jumping straight to the finished state:
+ * an animation of no length, not a slower one.
  */
 export function Reveal({
   children,
@@ -36,19 +36,27 @@ export function Reveal({
   as?: "div" | "li" | "section" | "article";
 }) {
   const still = useStill();
-  const Plain = as;
   const Animated = motion[as];
-  if (still) return <Plain className={className}>{children}</Plain>;
+  // Always the same element, and still means an animation of no length rather
+  // than a different element. The server cannot know the preference, so it
+  // renders the starting frame (opacity 0); the browser reads the preference
+  // on its first render, and swapping to a plain element then left the
+  // server's inline opacity in place, since hydration does not patch
+  // attributes. Somebody who asked for less motion saw an empty feed.
   return (
     <Animated
       className={className}
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: MOTION_MS.quick / 1000,
-        ease: EASE_OUT,
-        delay: Math.min(index, 6) * 0.035,
-      }}
+      transition={
+        still
+          ? { duration: 0 }
+          : {
+              duration: MOTION_MS.quick / 1000,
+              ease: EASE_OUT,
+              delay: Math.min(index, 6) * 0.035,
+            }
+      }
     >
       {children}
     </Animated>
