@@ -57,3 +57,4 @@ next-env.d.ts
 
 # Python bytecode from scripts/
 __pycache__/
+.visual/

@@ -18,6 +18,9 @@ loadEnvConfig(process.cwd(), !built);
 export default defineConfig({
   testDir: "./tests/e2e",
   outputDir: "./test-results/playwright",
+  // Only the visual review (tests/e2e/visual-regression.spec.ts) takes
+  // screenshots to compare; they stay on the machine that took them.
+  snapshotPathTemplate: "{testDir}/../../.visual/{arg}{ext}",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
