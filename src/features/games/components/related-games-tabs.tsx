@@ -1,5 +1,6 @@
 "use client";
 
+import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import { useState } from "react";
 import type { Game, GameDetail } from "@/integrations/igdb/igdb";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
@@ -67,7 +68,7 @@ export function RelatedGamesTabs({
         </div>
       </header>
       <div
-        className="related-tabs app-tabs"
+        className={tabBarClass({ className: "-mt-1 mb-4.5 w-full" })}
         role="tablist"
         aria-label={tri(
           lang,
@@ -84,9 +85,11 @@ export function RelatedGamesTabs({
             aria-selected={active === item.kind}
             aria-controls="related-games-panel"
             onClick={() => setActive(item.kind)}
+            className={tabClass()}
+            data-ui
           >
             {labels[item.kind]}
-            <span className="app-tab-count">{item.games.length}</span>
+            <span className={tabCountClass()}>{item.games.length}</span>
           </button>
         ))}
       </div>

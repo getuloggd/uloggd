@@ -1,5 +1,6 @@
 "use client";
 
+import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import type { ReactNode } from "react";
 import * as Select from "@/components/ui/select";
 import {
@@ -330,7 +331,10 @@ export function LibraryCollection({
     <div className="library-workspace" data-pagination-scope>
       {views("games")}
       <nav
-        className="game-page-nav app-tabs library-smart-shelves"
+        className={tabBarClass({
+          className:
+            "mb-4 snap-x snap-proximity gap-1 max-sm:-mx-0.5 max-sm:px-0.5",
+        })}
         role="tablist"
         aria-label={tri(
           lang,
@@ -344,8 +348,12 @@ export function LibraryCollection({
             type="button"
             role="tab"
             key={item}
-            data-active={filter === item || undefined}
             aria-selected={filter === item}
+            className={tabClass({
+              className:
+                "min-h-9.5 snap-start px-3 aria-selected:font-[620] max-sm:px-2.5",
+            })}
+            data-ui
             // Clicking the active shelf clears it, which is the way back to
             // everything now that there is no chip for it.
             onClick={() =>
@@ -358,7 +366,7 @@ export function LibraryCollection({
             }
           >
             <span>{labels[item]}</span>
-            <strong className="app-tab-count">{counts[item]}</strong>
+            <strong className={tabCountClass()}>{counts[item]}</strong>
           </button>
         ))}
       </nav>

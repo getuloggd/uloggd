@@ -1,4 +1,6 @@
 "use client";
+
+import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import type { SocialEntry } from "@/features/activity/types";
 
 import { ShallowLink } from "@/components/shared/shallow-link";
@@ -71,7 +73,7 @@ export function ProfileArchive({
   return (
     <>
       <nav
-        className="game-page-nav app-tabs reviews-scope-tabs"
+        className={tabBarClass({ className: "mb-3.5" })}
         aria-label={tri(
           lang,
           "Filtrar arquivo",
@@ -113,10 +115,12 @@ export function ProfileArchive({
             key={item.value}
             href={item.value === "all" ? base : `${base}?type=${item.value}`}
             aria-current={type === item.value ? "page" : undefined}
+            className={tabClass()}
+            data-ui
           >
             {item.icon}
             {item.label}
-            <b className="app-tab-count">{count(item.total)}</b>
+            <b className={tabCountClass()}>{count(item.total)}</b>
           </ShallowLink>
         ))}
       </nav>

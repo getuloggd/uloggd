@@ -1,4 +1,6 @@
 "use client";
+
+import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import { getMediaUrl } from "@/features/media/media-url";
 
 import Image from "next/image";
@@ -244,7 +246,7 @@ export function ShotsGallery({
         />
       )}
       <nav
-        className="game-page-nav app-tabs reviews-scope-tabs"
+        className={tabBarClass({ className: "mb-3.5" })}
         aria-label={tri(
           lang,
           "Filtrar capturas",
@@ -257,9 +259,11 @@ export function ShotsGallery({
             key={scope.value}
             href={withParams({ spoilers: scope.value, page: undefined })}
             aria-current={spoilers === scope.value ? "page" : undefined}
+            className={tabClass()}
+            data-ui
           >
             {scope.icon}
-            {scope.label} <span className="app-tab-count">{scope.count}</span>
+            {scope.label} <span className={tabCountClass()}>{scope.count}</span>
           </ShallowLink>
         ))}
       </nav>

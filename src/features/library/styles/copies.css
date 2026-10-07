@@ -1,10 +1,6 @@
 /* Games or copies: the same shelf counted two ways.
    A quiet pair of tabs above the shelves, because this is a change of
    question rather than a filter of the answer. */
-.library-views {
-  justify-self: start;
-  width: fit-content;
-}
 /* The panel a tab opens stands apart from the tabs, as on every other
    page; the workspace grid has no gap of its own. On Games the shelves'
    own row of tabs follows instead, and keeps its place. */
@@ -203,9 +199,6 @@
     padding-top: 0;
   }
   .library-copies-facet button {
-    min-height: 34px;
-  }
-  .library-views button {
     min-height: 34px;
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { tabBarClass, tabClass } from "@/components/ui/tabs";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -118,7 +119,7 @@ export function GamePageTabs({
   return (
     <section className="game-tabs" ref={tabsRef}>
       <div
-        className="game-page-nav app-tabs"
+        className={tabBarClass({ className: "mt-3.5 max-sm:-mx-0.5" })}
         role="tablist"
         aria-label={tri(
           lang,
@@ -141,9 +142,11 @@ export function GamePageTabs({
               tabIndex={selected ? 0 : -1}
               onClick={() => setActive(tab.id)}
               onKeyDown={(event) => navigate(event, index)}
+              className={tabClass()}
+              data-ui
             >
               {tab.id === "spawnd" ? (
-                <SpawndLogo compact />
+                <SpawndLogo compact className="h-3.75 w-2.75" />
               ) : (
                 <Icon size={15} />
               )}

@@ -1139,17 +1139,6 @@
   background: var(--control-focus);
 }
 
-.search-scope-tabs {
-  margin-top: 14px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.search-scope-tabs::-webkit-scrollbar {
-  display: none;
-}
-.search-scope-tabs a {
-  flex: 0 0 auto;
-}
 .entity-search-results {
   min-width: 0;
 }
@@ -1335,10 +1324,6 @@
 }
 
 @media (max-width: 700px) {
-  .search-scope-tabs {
-    margin-inline: -2px;
-    padding-inline: 2px;
-  }
   .entity-search-grid {
     grid-template-columns: 1fr;
   }

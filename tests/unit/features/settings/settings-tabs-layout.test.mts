@@ -3,21 +3,19 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 
 test("desktop settings tabs wrap instead of hiding destinations", async () => {
-  const css = await readFile(
+  // On a phone the row scrolls; from sm up it wraps onto more rows, so no
+  // destination is ever off the edge with nothing to say it is there.
+  const source = await readFile(
     new URL(
-      "../../../../src/features/settings/styles/settings.css",
+      "../../../../src/features/settings/components/account-settings.tsx",
       import.meta.url,
     ),
     "utf8",
   );
-  const desktop = css.match(
-    /@media \(min-width: 621px\) \{([\s\S]*?)\n\}/,
-  )?.[1];
-
-  assert.ok(desktop, "desktop settings tab rules are missing");
-  assert.match(desktop, /\.account-settings-tabs\s*\{/);
-  assert.match(desktop, /flex-wrap:\s*wrap/);
-  assert.match(desktop, /overflow:\s*visible/);
+  const bar = source.match(/tabBarClass\(\{\s*className:\s*"([^"]+)"/)?.[1];
+  assert.ok(bar, "the settings tab bar is missing");
+  assert.match(bar, /sm:flex-wrap/);
+  assert.match(bar, /sm:overflow-visible/);
 });
 
 test("all account settings destinations remain in the tab model", async () => {

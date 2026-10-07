@@ -117,11 +117,16 @@ and lists */
   }
 }
 
-.skeleton-block {
-  display: block;
-  border-radius: 7px;
-  background: var(--skeleton-fill);
-  animation: skeleton-pulse 1.4s ease-in-out infinite alternate;
+/* A loading placeholder. In the components layer, under the utilities, so a
+   migrated skeleton sizes and rounds it with classes (h-3.5 rounded-full);
+   older contextual rules, still unlayered, keep winning as they did. */
+@layer components {
+  .skeleton-block {
+    display: block;
+    border-radius: 7px;
+    background: var(--skeleton-fill);
+    animation: skeleton-pulse 1.4s ease-in-out infinite alternate;
+  }
 }
 .skeleton-title {
   width: min(280px, 65%);

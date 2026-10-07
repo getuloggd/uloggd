@@ -220,44 +220,6 @@
   gap: 0 24px;
   min-width: 0;
 }
-.library-smart-shelves {
-  display: grid;
-  grid-column: 1;
-  grid-row: 1 / span 5;
-  gap: 3px;
-  padding: 5px;
-  border: 1px solid var(--surface-border);
-  border-radius: 10px;
-  background: var(--console-panel);
-}
-.library-smart-shelves button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--screen-muted);
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-.library-smart-shelves button:hover,
-.library-smart-shelves button[data-active] {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.library-smart-shelves button[data-active] {
-  font-weight: 620;
-}
-.library-smart-shelves strong {
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
-}
 .library-toolbar {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) auto auto;
@@ -583,21 +545,6 @@ focuses the
   .library-workspace {
     display: block;
   }
-  .library-smart-shelves {
-    display: flex;
-    margin-bottom: 14px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    scroll-snap-type: x proximity;
-  }
-  .library-smart-shelves::-webkit-scrollbar {
-    display: none;
-  }
-  .library-smart-shelves button {
-    flex: 0 0 auto;
-    min-width: 104px;
-    scroll-snap-align: start;
-  }
 }
 
 @media (max-width: 620px) {
@@ -642,9 +589,6 @@ focuses the
   .library-context-bar {
     gap: 10px;
     margin-bottom: 18px;
-  }
-  .library-smart-shelves {
-    margin-right: 0;
   }
   .library-toolbar {
     grid-template-columns: minmax(0, 1fr) auto;

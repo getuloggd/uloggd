@@ -23,7 +23,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `src/components/ui` contains generic primitives. Layout belongs to `components/layout`; cross-domain widgets belong to `components/shared`.
 - `src/shared` must remain independent of features, server code and providers. Do not create a new catch-all `lib` directory or default to barrels.
 - Keep runtime secrets server-only. Extract serializable contracts instead of importing component props into server modules. Preserve `use client` directive prologues and `server-only` boundaries.
-- Keep the global stylesheet import order. Later overrides are deliberate; moving rules together by selector can change the cascade.
+- Styling is Tailwind-first and mobile-first: layout, spacing, type, colour, responsive behaviour and states go in the markup as utilities reading the design tokens (`bg-panel`, `text-muted`, `text-11`). Do not add feature stylesheets, classes that only point at CSS, `@apply`, or Tailwind's stock palette. Read `docs/architecture/frontend-styling.md` before styling anything.
+- Keep the global stylesheet import order of what remains. Later overrides are deliberate; moving rules together by selector can change the cascade.
 - Place scripts by responsibility and retain existing npm entrypoints. Unit discovery is recursive; never remove or skip tests to make a move pass.
 - Preserve `supabase/migrations`, root `public` URLs, `.source` generation, and Square standalone packaging unless explicitly asked to change them.
 - Validate lint, unit, database, build and relevant desktop/mobile browser flows. Keep mechanical Prettier formatting in a separate commit after structural work.

@@ -1,5 +1,6 @@
 "use client";
 
+import { tabCountClass } from "@/components/ui/tabs";
 import * as Dialog from "@/components/ui/dialog";
 import { calendarDate, localFormatter } from "@/shared/utils/dates";
 import { formatVerdict } from "@/features/reviews/review-rating";
@@ -699,7 +700,9 @@ export function GameLogActions({
                           "Your reviews",
                           "Tus reseñas",
                         )}
-                        <span className="app-tab-count">{reviews.length}</span>
+                        <span className={tabCountClass()}>
+                          {reviews.length}
+                        </span>
                       </strong>
                       <small>
                         {tri(

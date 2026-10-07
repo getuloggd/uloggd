@@ -18,10 +18,6 @@
   max-width: var(--page-max);
   margin-inline: 0 auto;
 }
-.reviews-scope-tabs {
-  margin: 0 0 14px;
-  padding-top: 0;
-}
 .reviews-workbench {
   display: grid;
   gap: 10px;
@@ -459,9 +455,6 @@
     .workspace-hero-content
     > span:last-child {
     height: 58px;
-  }
-  .reviews-scope-tabs {
-    margin-inline: 0;
   }
   .reviews-workbench {
     padding: 9px;

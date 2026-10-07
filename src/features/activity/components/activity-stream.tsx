@@ -157,7 +157,10 @@ export function ActivityStream({
                     avatarInitial(entry.profile)
                   )}
                 </Link>
-                <span>
+                {/* min-w-0: a flex item will not shrink below its content
+                    otherwise, and a long display name pushed the page
+                    sideways on a phone instead of truncating. */}
+                <span className="min-w-0">
                   <strong>
                     <Link
                       prefetch={false}

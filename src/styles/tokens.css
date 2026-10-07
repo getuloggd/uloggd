@@ -112,6 +112,107 @@
   --danger-text: #e2aaaa;
 }
 
+/*
+ * The tokens above, as Tailwind utilities: bg-panel, text-muted, border-edge,
+ * rounded-8, text-11. `inline` makes every utility read the variable itself
+ * (bg-panel is background-color: var(--console-panel)), so the light, gray,
+ * onyx and custom themes, which only redefine the variables, keep working
+ * with nothing copied here. Use these instead of hex values or Tailwind's
+ * palette, which knows nothing about the themes.
+ *
+ * Type is in pixels and sets font-size only. Tailwind's text-xs/sm/base also
+ * set a line-height, which the interface never did, so a conversion with them
+ * quietly changes line spacing; text-11 or text-13 change only the size.
+ */
+@theme {
+  /* No stock palette: a gray-400 knows nothing about the light, onyx or
+     custom themes. White and black stay for text and scrims over artwork,
+     which keep their colour in every theme. */
+  --color-*: initial;
+  --color-white: #fff;
+  --color-black: #000;
+}
+@theme inline {
+  --color-page: var(--console-black);
+  --color-canvas: var(--console-canvas);
+  --color-panel: var(--console-panel);
+  --color-raised: var(--console-raised);
+  --color-inset: var(--console-inset);
+  --color-hover: var(--console-hover);
+  --color-overlay: var(--overlay-panel);
+  --color-quiet-hover: var(--quiet-hover);
+  --color-skeleton: var(--skeleton-fill);
+  --color-fg: var(--screen-white);
+  --color-dim: var(--screen-dim);
+  --color-muted: var(--screen-muted);
+  --color-line: var(--shell-line);
+  --color-line-strong: var(--shell-line-strong);
+  --color-edge: var(--surface-border);
+  --color-control: var(--control-border);
+  --color-control-hover: var(--control-hover-border);
+  --color-brand: var(--brand-blurple);
+  --color-brand-bright: var(--brand-blurple-bright);
+  --color-brand-wash: var(--brand-blurple-wash);
+  --color-brand-tonal: var(--tonal-brand-text);
+  --color-danger: var(--danger-text);
+  --color-gold: var(--achievement-gold);
+  --color-success: var(--safe-green);
+  --color-info: var(--safe-blue);
+  --color-warning: var(--warning-text);
+  --color-alert: var(--notification-red);
+  --color-playing: var(--state-playing-text);
+  --color-playing-bg: var(--state-playing-bg);
+  --color-playing-soft: var(--state-playing-soft-bg);
+  --color-playing-border: var(--state-playing-border);
+  --color-backlog: var(--state-backlog-text);
+  --color-backlog-bg: var(--state-backlog-bg);
+  --color-backlog-soft: var(--state-backlog-soft-bg);
+  --color-backlog-border: var(--state-backlog-border);
+  --color-wishlist: var(--state-wishlist-text);
+  --color-wishlist-bg: var(--state-wishlist-bg);
+  --color-wishlist-soft: var(--state-wishlist-soft-bg);
+  --color-wishlist-border: var(--state-wishlist-border);
+  --color-liked: var(--state-liked-text);
+  --color-liked-bg: var(--state-liked-bg);
+  --color-liked-soft: var(--state-liked-soft-bg);
+  --color-liked-border: var(--state-liked-border);
+  --color-completed: var(--state-completed-text);
+  --color-completed-bg: var(--state-completed-bg);
+  --color-completed-soft: var(--state-completed-soft-bg);
+  --color-completed-border: var(--state-completed-border);
+
+  --text-9: 0.5625rem;
+  --text-10: 0.625rem;
+  --text-11: 0.6875rem;
+  --text-12: 0.75rem;
+  --text-13: 0.8125rem;
+  --text-14: 0.875rem;
+  --text-15: 0.9375rem;
+  --text-16: 1rem;
+  --text-17: 1.0625rem;
+  --text-18: 1.125rem;
+  --text-19: 1.1875rem;
+  --text-20: 1.25rem;
+  --text-24: 1.5rem;
+  --text-28: 1.75rem;
+  --text-30: 1.875rem;
+
+  --radius-2: 2px;
+  --radius-4: 4px;
+  --radius-5: 5px;
+  --radius-6: 6px;
+  --radius-7: 7px;
+  --radius-8: 8px;
+  --radius-9: 9px;
+  --radius-10: 10px;
+  --radius-11: 11px;
+  --radius-12: 12px;
+  --radius-14: 14px;
+  --radius-16: 16px;
+
+  --font-interface: var(--interface-font-family);
+}
+
 .ui-select-positioner {
   z-index: var(--layer-popover);
 }

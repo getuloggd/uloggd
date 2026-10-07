@@ -1,5 +1,7 @@
 "use client";
 
+import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
+
 import { Switch } from "@/components/ui/switch";
 import type { Visibility } from "@/features/privacy/visibility";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
@@ -273,7 +275,10 @@ export function ReviewStudioForm({
       }}
     >
       <nav
-        className="review-section-tabs app-tabs"
+        className={tabBarClass({
+          className:
+            "z-3 flex-none bg-(--overlay-panel-sticky) px-4 backdrop-blur-md max-sm:order-0 max-sm:px-2 max-sm:pt-1 max-sm:pb-2.5",
+        })}
         role="tablist"
         aria-label={tri(
           lang,
@@ -300,13 +305,18 @@ export function ReviewStudioForm({
             id={`review-tab-${section}`}
             aria-controls={`review-panel-${section}`}
             aria-selected={reviewSection === section}
+            className={tabClass({
+              className:
+                "max-sm:min-h-11.5 max-sm:min-w-0 max-sm:flex-1 max-sm:basis-0 max-sm:px-2 max-sm:[&>span]:min-w-0 max-sm:[&>span]:truncate max-sm:[&>span]:text-11",
+            })}
+            data-ui
             data-active={reviewSection === section || undefined}
             onClick={() => setReviewSection(section)}
           >
             <Icon size={15} />
             <span>{label}</span>
             {section === "aspects" && aspects.length > 0 && (
-              <small className="app-tab-count">{aspects.length}</small>
+              <small className={tabCountClass()}>{aspects.length}</small>
             )}
           </button>
         ))}

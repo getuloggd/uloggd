@@ -49,9 +49,12 @@ export function DraftsListSkeleton({ count = 5 }: { count?: number }) {
 /** The kind tabs, waiting. One more than there are kinds, for "All". */
 export function DraftsTabsSkeleton({ count }: { count: number }) {
   return (
-    <div className="drafts-tabs drafts-tabs-loading" aria-hidden>
+    <div
+      className="mb-5 flex h-10.75 items-center gap-7 overflow-x-auto border-b border-edge"
+      aria-hidden
+    >
       {Array.from({ length: count }, (_, index) => (
-        <span className="skeleton-block" key={index} />
+        <span className="skeleton-block h-3.5 w-21 flex-none" key={index} />
       ))}
     </div>
   );

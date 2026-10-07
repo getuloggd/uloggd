@@ -1,5 +1,6 @@
 "use client";
 
+import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -139,7 +140,7 @@ export function DraftsWorkspace({
   return (
     <section className="drafts-workspace">
       <nav
-        className="game-page-nav app-tabs drafts-tabs"
+        className={tabBarClass({ className: "mt-3.5 mb-5 max-sm:-mx-0.5" })}
         aria-label={tri(
           lang,
           "Tipos de rascunho",
@@ -151,9 +152,11 @@ export function DraftsWorkspace({
           type="button"
           aria-current={kind === null ? "page" : undefined}
           onClick={() => void load(null)}
+          className={tabClass()}
+          data-ui
         >
           <FilePen size={14} />
-          {t.all} <span className="app-tab-count">{total}</span>
+          {t.all} <span className={tabCountClass()}>{total}</span>
         </button>
         {DRAFT_KINDS.map((one) => {
           const Icon = ICONS[one];
@@ -163,10 +166,12 @@ export function DraftsWorkspace({
               type="button"
               aria-current={kind === one ? "page" : undefined}
               onClick={() => void load(one)}
+              className={tabClass()}
+              data-ui
             >
               <Icon size={14} />
               {draftKindLabel(one, lang, true)}{" "}
-              <span className="app-tab-count">{page.counts[one] ?? 0}</span>
+              <span className={tabCountClass()}>{page.counts[one] ?? 0}</span>
             </button>
           );
         })}

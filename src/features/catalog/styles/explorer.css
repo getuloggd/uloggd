@@ -174,9 +174,6 @@ shareable IGDB search workspace. */
   width: 140px;
   height: 17px;
 }
-.library-loading-layout .library-views.skeleton-tab-row {
-  min-height: 42px;
-}
 .library-loading-card {
   min-width: 0;
 }
@@ -244,30 +241,6 @@ shareable IGDB search workspace. */
   gap: 0;
 }
 
-.library-smart-shelves.game-page-nav {
-  grid-column: 1;
-  grid-row: auto;
-  display: flex;
-  gap: 4px;
-  margin: 0 0 16px;
-  padding: 0;
-  overflow-x: auto;
-  border: 0;
-  border-bottom: 1px solid var(--shell-line);
-  border-radius: 0;
-  background: transparent;
-  scrollbar-width: none;
-  scroll-snap-type: x proximity;
-}
-
-.library-smart-shelves.game-page-nav button {
-  flex: 0 0 auto;
-  min-width: 0;
-  min-height: 38px;
-  padding: 0 12px;
-  scroll-snap-align: start;
-}
-
 .library-toolbar,
 .library-results-meta,
 .library-results,
@@ -280,20 +253,7 @@ shareable IGDB search workspace. */
   .library-workspace {
     display: grid;
   }
-
-  .library-smart-shelves.game-page-nav {
-    margin-bottom: 16px;
-  }
 }
 
 @media (max-width: 620px) {
-  .library-smart-shelves.game-page-nav {
-    margin-inline: -2px;
-    padding-inline: 2px;
-  }
-
-  .library-smart-shelves.game-page-nav button {
-    min-width: 0;
-    padding-inline: 10px;
-  }
 }

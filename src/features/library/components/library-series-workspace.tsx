@@ -1,4 +1,6 @@
 "use client";
+
+import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Search, ChevronDown, Check } from "lucide-react";
@@ -203,7 +205,7 @@ export function LibrarySeriesWorkspace({ lang }: { lang: UiLang }) {
         </p>
       </header>
       <nav
-        className="game-page-nav app-tabs series-filters"
+        className={tabBarClass({ className: "gap-2" })}
         aria-label={tri(
           lang,
           "Filtrar séries",
@@ -217,13 +219,15 @@ export function LibrarySeriesWorkspace({ lang }: { lang: UiLang }) {
             type="button"
             data-active={filter === item || undefined}
             aria-pressed={filter === item}
+            className={tabClass()}
+            data-ui
             onClick={() => update({ filter: item === "all" ? null : item })}
           >
             {labels[item]}{" "}
             <span
-              className={
-                answer ? "app-tab-count" : "app-tab-count skeleton-block"
-              }
+              className={tabCountClass({
+                className: answer ? undefined : "skeleton-block",
+              })}
               aria-hidden={!answer || undefined}
             >
               {answer ? view.counts[item] : " "}

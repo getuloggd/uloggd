@@ -1,5 +1,8 @@
 /* Import order preserves the original cascade. See docs/architecture/project-structure.md. */
 @import "./tokens.css";
+/* Reset and base declare themselves in Tailwind's base layer (inside the
+   files: an `@import ... layer(base)` here is inlined by the build without
+   the layer). See the note at the top of base.css. */
 @import "./reset.css";
 @import "./base.css";
 @import "./layout.css";

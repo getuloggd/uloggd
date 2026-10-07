@@ -1,4 +1,5 @@
 "use client";
+import { tabBarClass, tabClass } from "@/components/ui/tabs";
 import { usePathname, useSearchParams } from "next/navigation";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -18,15 +19,20 @@ export function LibraryViews({
   };
   return (
     <nav
-      className="library-views app-tabs"
+      // `library-views` only marks the row for the rule that spaces the panel
+      // after it (copies.css), until those panels own their margin.
+      className={tabBarClass({
+        className: "library-views w-fit justify-self-start",
+      })}
       aria-label={tri(lang, "Biblioteca", "Library", "Biblioteca")}
     >
       {(["games", "copies", "series"] as const).map((view) => (
         <button
           key={view}
           type="button"
-          data-active={view === here || undefined}
           aria-current={view === here ? "page" : undefined}
+          className={tabClass()}
+          data-ui
           onClick={() => {
             if (view === here) return;
             const next = new URLSearchParams(params.toString());

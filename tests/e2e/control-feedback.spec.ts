@@ -158,7 +158,10 @@ test("tabs use a flat surface and an active underline", async ({ page }) => {
   for (const url of ["/pt-BR/game/e2e-game-1", "/pt-BR/search?scope=reviews"]) {
     await page.goto(url);
     await page.waitForLoadState("networkidle");
-    const rail = page.locator(".app-tabs").first();
+    // The game's tablist, or the search's row of tab links.
+    const rail = page
+      .locator('[role="tablist"], nav[aria-label="Tipo de busca"]')
+      .first();
     const active = rail.locator(
       ':is(button[aria-selected="true"], a[aria-current="page"])',
     );
@@ -170,6 +173,13 @@ test("tabs use a flat surface and an active underline", async ({ page }) => {
       .first();
     await inactive.hover();
     await expect(inactive).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    // The accent on hover is for a pointer that hovers. On a touch screen a
+    // hover style sticks to whatever was last tapped, so it is not drawn
+    // there (Tailwind's hover: is scoped to `(hover: hover)`).
+    const hovers = await page.evaluate(
+      () => window.matchMedia("(hover: hover)").matches,
+    );
+    if (!hovers) continue;
     for (const [theme, colour] of [
       ["light", "rgb(72, 85, 214)"],
       ["dark", "rgb(121, 131, 245)"],

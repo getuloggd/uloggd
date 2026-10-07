@@ -30,18 +30,6 @@
    the left, because letting them grow left the second row stretched across
    the gaps of the first and read as two unrelated groups. Mobile keeps the
    compact horizontal rail below. */
-@media (min-width: 621px) {
-  .account-settings-tabs {
-    align-items: stretch;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding-bottom: 8px;
-    overflow: visible;
-  }
-  .account-settings-tabs button {
-    flex: 0 0 auto;
-  }
-}
 @media (max-width: 620px) {
   .settings-page {
     padding: 28px 14px 48px;
@@ -1171,23 +1159,6 @@
 .settings-skeleton {
   display: grid;
   gap: 12px;
-}
-.settings-skeleton > nav {
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-  padding: 4px 0 10px;
-  overflow: hidden;
-  border-bottom: 1px solid var(--shell-line);
-}
-.settings-skeleton > nav span {
-  flex: 0 0 88px;
-  height: 38px;
-  border-radius: 7px;
-}
-.settings-skeleton > nav span:nth-child(2),
-.settings-skeleton > nav span:nth-child(6) {
-  flex-basis: 76px;
 }
 .settings-skeleton > section {
   display: grid;

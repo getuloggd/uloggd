@@ -72,9 +72,6 @@
   min-width: 0;
 }
 /* The switcher between them. */
-.moderation-views {
-  margin-bottom: 18px;
-}
 
 .moderation-section {
   min-width: 0;
@@ -108,10 +105,6 @@
 
 /* They wrap rather than scroll. Scrolling hid "Descartadas" and "Todas" off
    the right edge of a phone with nothing on screen to say they were there. */
-.moderation-status-tabs {
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
 
 /* ── Report cards ──────────────────────────────────────────────────────── */
 

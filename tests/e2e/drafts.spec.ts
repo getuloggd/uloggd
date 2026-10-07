@@ -48,12 +48,16 @@ test.describe("drafts", () => {
     const filtered = page.waitForResponse((response) =>
       response.url().includes("/api/v1/drafts?"),
     );
-    await page.locator(".drafts-tabs button", { hasText: "Capturas" }).click();
+    await page
+      .getByRole("navigation", { name: "Tipos de rascunho" })
+      .getByRole("button", { name: /Capturas/ })
+      .click();
     await filtered;
     await expect(row).toHaveCount(0);
     await expect(page.locator(".drafts-empty")).toBeVisible();
     await page
-      .locator(".drafts-tabs button", { hasText: "Avaliações" })
+      .getByRole("navigation", { name: "Tipos de rascunho" })
+      .getByRole("button", { name: /Avaliações/ })
       .click();
     await expect(row).toBeVisible();
 
@@ -95,7 +99,10 @@ test.describe("drafts", () => {
 
     await page.goto("/pt-BR/drafts");
     await page.waitForLoadState("networkidle");
-    await page.locator(".drafts-tabs button", { hasText: "Listas" }).click();
+    await page
+      .getByRole("navigation", { name: "Tipos de rascunho" })
+      .getByRole("button", { name: /Listas/ })
+      .click();
     await expect(
       page.locator(".drafts-list > li", { hasText: "Half a list" }),
     ).toBeVisible();

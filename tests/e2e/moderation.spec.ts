@@ -53,7 +53,9 @@ test.describe("moderation", () => {
 
   /** One of the console's three sections, by the name on its button. */
   function section(page: Page, name: RegExp) {
-    return page.locator(".moderation-views").getByRole("button", { name });
+    return page
+      .getByRole("navigation", { name: "Seções" })
+      .getByRole("button", { name });
   }
 
   test("the queue is closed to everybody who is not staff", async ({
@@ -67,7 +69,9 @@ test.describe("moderation", () => {
     // The gate is `notFound()`, so a non-moderator is told the address does
     // not exist rather than that they are not allowed: the queue does not
     // confirm its own existence to someone who cannot open it.
-    await expect(page.locator(".not-found-card")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Página não encontrada" }),
+    ).toBeVisible();
     await expect(page.locator(".moderation-page")).toHaveCount(0);
 
     const rsc = await context.request.get("/pt-BR/moderation?_rsc=denied", {

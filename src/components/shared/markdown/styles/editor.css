@@ -102,39 +102,6 @@ adapted to the current uloggd surface system. */
   display: flex;
   align-self: stretch;
 }
-.md-editor-tabs button {
-  position: relative;
-  /* Without display:flex the gap does nothing and the icon wraps onto its own
-     line above the label. */
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 34px;
-  padding: 0 9px;
-  color: var(--screen-muted);
-  font-size: 0.71875rem;
-  font-weight: 560;
-}
-.md-editor-tabs button > svg {
-  flex: none;
-}
-.md-editor-tabs button:hover {
-  color: var(--screen-dim);
-}
-.md-editor-tabs button[aria-selected="true"] {
-  color: var(--screen-white);
-  font-weight: 640;
-}
-.md-editor-tabs button[aria-selected="true"]::after {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  background: var(--brand-blurple-bright);
-  content: "";
-}
 .md-editor-tabs > span {
   margin-left: auto;
   color: var(--screen-muted);
@@ -833,9 +800,6 @@ adapted to the current uloggd surface system. */
 @media (max-width: 620px) {
   .md-editor-tabs > span {
     display: none;
-  }
-  .md-editor-tabs button {
-    padding-inline: 8px;
   }
   .md-editor-fullscreen {
     padding: 0;

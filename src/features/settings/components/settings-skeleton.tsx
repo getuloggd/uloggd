@@ -1,3 +1,4 @@
+import { tabBarClass } from "@/components/ui/tabs";
 export function SettingsSkeleton() {
   return (
     <div
@@ -7,9 +8,18 @@ export function SettingsSkeleton() {
       // this one was being thrown away unread, in the wrong language.
       aria-hidden
     >
-      <nav className="game-page-nav app-tabs account-settings-tabs" aria-hidden>
+      <nav
+        aria-hidden
+        className={tabBarClass({
+          className:
+            "mb-5.5 min-w-0 gap-2 overflow-hidden pt-1 pb-2.5 sm:flex-wrap sm:items-stretch",
+        })}
+      >
         {Array.from({ length: 10 }, (_, index) => (
-          <span className="skeleton-block" key={index} />
+          <span
+            className="skeleton-block h-9.5 flex-[0_0_88px] rounded-7 nth-2:basis-19 nth-6:basis-19"
+            key={index}
+          />
         ))}
       </nav>
       <section>

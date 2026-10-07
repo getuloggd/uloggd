@@ -86,15 +86,6 @@
 }
 
 @media (max-width: 620px) {
-  .library-smart-shelves.game-page-nav {
-    margin-inline: -2px;
-    padding-inline: 2px;
-  }
-
-  .library-smart-shelves.game-page-nav button {
-    padding-inline: 10px;
-  }
-
   .library-toolbar {
     grid-template-columns: minmax(0, 1fr) auto;
     padding: 6px;

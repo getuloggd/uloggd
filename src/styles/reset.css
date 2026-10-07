@@ -1,19 +1,27 @@
-* {
-  box-sizing: border-box;
-}
-html {
-  width: 100%;
-  min-height: 100%;
-  margin: 0;
-  padding: 0;
-  background: var(--console-black);
-  -webkit-font-smoothing: antialiased;
-  scrollbar-gutter: stable;
-  /* Anchor jumps and programmatic scrolls glide; route changes opt out with
+/*
+ * In Tailwind's base layer, under the utilities. A utility on an element has
+ * to beat `button { font: inherit }` or `a { color: inherit }`, and unlayered
+ * rules beat every layer whatever their specificity, so these cannot stay
+ * unlayered. Feature stylesheets are still unlayered until they are migrated,
+ * so they keep winning over this file exactly as they did.
+ */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  html {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+    background: var(--console-black);
+    -webkit-font-smoothing: antialiased;
+    scrollbar-gutter: stable;
+    /* Anchor jumps and programmatic scrolls glide; route changes opt out with
      behavior: "instant" so a new page never scrolls up while you watch. */
-  scroll-behavior: smooth;
-}
-/**
+    scroll-behavior: smooth;
+  }
+  /**
  * Less motion, asked for either way.
  *
  * There are two ways to ask: the operating system's setting, and this site's
@@ -31,29 +39,29 @@ html {
  * `animationend`, and a duration this short finishes within a frame while
  * still behaving like an animation for anything counting on one.
  */
-:root[data-reduce-motion="true"] *,
-:root[data-reduce-motion="true"] *::before,
-:root[data-reduce-motion="true"] *::after,
-:root[data-reduce-motion="true"] {
-  scroll-behavior: auto !important;
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after,
-  html {
+  :root[data-reduce-motion="true"] *,
+  :root[data-reduce-motion="true"] *::before,
+  :root[data-reduce-motion="true"] *::after,
+  :root[data-reduce-motion="true"] {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
 
-/**
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after,
+    html {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /**
  * The motion vocabulary, in one place.
  *
  * These four are the durations the stylesheets already land on; naming them
@@ -62,22 +70,23 @@ html {
  * something animated with Motion and something animated with a CSS transition
  * move at the same speed.
  */
-:root {
-  /* Hover and press feedback, which must not lag behind the pointer. */
-  --motion-instant: 120ms;
-  /* Something changing in place: a colour, a border, a state. */
-  --motion-quick: 150ms;
-  /* Something arriving or leaving: a veil, a sheet, a card appearing. A step
+  :root {
+    /* Hover and press feedback, which must not lag behind the pointer. */
+    --motion-instant: 120ms;
+    /* Something changing in place: a colour, a border, a state. */
+    --motion-quick: 150ms;
+    /* Something arriving or leaving: a veil, a sheet, a card appearing. A step
      ahead of the panel it carries, which is a difference somebody chose and
      the first pass at these tokens flattened. */
-  --motion-enter: 180ms;
-  /* A panel, sheet or dialog. */
-  --motion-normal: 220ms;
-  /* A value counting up: a progress ring, a bar filling. */
-  --motion-slow: 420ms;
+    --motion-enter: 180ms;
+    /* A panel, sheet or dialog. */
+    --motion-normal: 220ms;
+    /* A value counting up: a progress ring, a bar filling. */
+    --motion-slow: 420ms;
 
-  /* The curve almost everything uses. */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  /* For things leaving, where a slow tail reads as lag rather than polish. */
-  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+    /* The curve almost everything uses. */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    /* For things leaving, where a slow tail reads as lag rather than polish. */
+    --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  }
 }

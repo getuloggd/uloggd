@@ -38,7 +38,7 @@ test.describe("reading the community", () => {
     // back to.
     await expect(
       page
-        .locator(".search-scope-tabs")
+        .getByRole("navigation", { name: "Tipo de busca" })
         .getByRole("link", { name: "Avaliações" }),
     ).toHaveAttribute("aria-current", "page");
 
@@ -338,7 +338,7 @@ test.describe("shelves that read your own library", () => {
     // is the one this test is about.
     await page.goto("/pt-BR/reviews");
     await page.locator("main").first().waitFor({ state: "visible" });
-    const archive = page.locator(".reviews-scope-tabs:visible");
+    const archive = page.getByRole("navigation", { name: "Filtrar arquivo" });
     await expect(archive).toBeVisible({ timeout: 20_000 });
     await expect(archive.getByRole("link")).toHaveCount(4);
     await expect(archive.getByRole("link", { name: "Jornadas" })).toBeVisible();

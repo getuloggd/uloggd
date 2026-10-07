@@ -1,5 +1,7 @@
 "use client";
 
+import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
+
 import * as Select from "@/components/ui/select";
 import {
   ArrowDownAZ,
@@ -659,7 +661,7 @@ export function ListsCollection({
       {/* Whose lists: the account's own, or the shared ones it helps build.
           Below the search, which searches whichever tab is open. */}
       <div
-        className="app-tabs lists-scope-tabs"
+        className={tabBarClass({ className: "mt-4.5 mb-4" })}
         role="tablist"
         aria-label={t.lists}
       >
@@ -683,6 +685,8 @@ export function ListsCollection({
             type="button"
             role="tab"
             aria-selected={filters.scope === scope}
+            className={tabClass()}
+            data-ui
             onClick={() =>
               setFilters((prev) =>
                 prev.scope === scope
@@ -697,7 +701,7 @@ export function ListsCollection({
               <Users size={14} aria-hidden />
             )}
             {label}
-            <span className="app-tab-count">{count}</span>
+            <span className={tabCountClass()}>{count}</span>
           </button>
         ))}
       </div>

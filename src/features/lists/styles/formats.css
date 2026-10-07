@@ -251,14 +251,6 @@
   gap: 14px;
 }
 /* Own lists or shared ones, under the search that serves both. */
-.lists-scope-tabs {
-  margin: 18px 0 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.lists-scope-tabs::-webkit-scrollbar {
-  display: none;
-}
 /* Folders: a row of headings over somebody's own lists, and the one control
    that opens the place they are made. Chips rather than a menu, because the
    point of filing is seeing the shelves you made without opening anything. */

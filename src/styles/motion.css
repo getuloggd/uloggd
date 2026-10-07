@@ -192,15 +192,6 @@ a,
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .game-page-nav {
-    margin-inline: -2px;
-    padding-inline: 0;
-  }
-
-  .game-page-nav a {
-    min-height: 42px;
-  }
-
   .game-body-layout {
     padding-top: 12px;
   }

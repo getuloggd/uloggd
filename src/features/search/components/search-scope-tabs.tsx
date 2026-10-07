@@ -1,3 +1,4 @@
+import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import Link from "next/link";
 import { ShallowLink } from "@/components/shared/shallow-link";
 import {
@@ -88,7 +89,11 @@ export function SearchScopeTabs({
   ];
   return (
     <nav
-      className="game-page-nav app-tabs search-scope-tabs"
+      // Scrolls inside itself on a phone; nudged 2px out so the first tab's
+      // underline lines up with the page edge.
+      className={tabBarClass({
+        className: "mt-3.5 max-md:-mx-0.5 max-md:px-0.5",
+      })}
       aria-label={tri(lang, "Tipo de busca", "Search type", "Tipo de búsqueda")}
     >
       {tabs.map((tab) => {
@@ -110,11 +115,13 @@ export function SearchScopeTabs({
             // quietly asking the server to render the catalogue.
             prefetch={false}
             aria-current={active === tab.id ? "page" : undefined}
+            className={tabClass()}
+            data-ui
           >
             <Icon size={15} />
             {tab.label}
             {typeof counts?.counts[tab.id] === "number" && (
-              <span className="app-tab-count">
+              <span className={tabCountClass()}>
                 {tabCount(counts.counts[tab.id]!, counts.cap, lang)}
               </span>
             )}

@@ -120,7 +120,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .game-page-nav button,
   .view-switch button,
   .library-pagination button {
     animation: none;

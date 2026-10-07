@@ -1,3 +1,4 @@
+import { TabBarSkeleton } from "@/components/ui/tabs";
 import { LibrarySeriesRowSkeleton } from "./library-series-row-skeleton";
 import { Layers } from "lucide-react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
@@ -26,18 +27,11 @@ export function LibraryCollectionSkeleton({
       aria-hidden
       data-shelf-skeleton="library"
     >
-      <div className="library-views app-tabs skeleton-tab-row">
-        {Array.from({ length: 3 }, (_, index) => (
-          <span className="skeleton-block" key={index} />
-        ))}
-      </div>
-      {!copies && (
-        <div className="library-smart-shelves game-page-nav app-tabs skeleton-tab-row">
-          {Array.from({ length: 8 }, (_, index) => (
-            <span className="skeleton-block" key={index} />
-          ))}
-        </div>
-      )}
+      <TabBarSkeleton
+        count={3}
+        className="library-views min-h-10.5 w-fit justify-self-start"
+      />
+      {!copies && <TabBarSkeleton count={8} className="mb-4 gap-1" />}
       <div className="library-toolbar library-loading-controls">
         <span className="skeleton-block" />
         <span className="skeleton-block" />
@@ -95,21 +89,16 @@ export function LibrarySkeleton({
         </div>
         {series ? (
           <div className="library-workspace">
-            <div className="library-views app-tabs skeleton-tab-row">
-              {Array.from({ length: 3 }, (_, index) => (
-                <span className="skeleton-block" key={index} />
-              ))}
-            </div>
+            <TabBarSkeleton
+              count={3}
+              className="library-views min-h-10.5 w-fit justify-self-start"
+            />
             <section className="series-workspace">
               <header className="skeleton-series-header">
                 <span className="skeleton-block" />
                 <span className="skeleton-block" />
               </header>
-              <div className="series-filters app-tabs skeleton-tab-row">
-                {Array.from({ length: 3 }, (_, index) => (
-                  <span className="skeleton-block" key={index} />
-                ))}
-              </div>
+              <TabBarSkeleton count={3} className="gap-2" />
               <div className="series-workspace-controls library-loading-controls">
                 <span className="skeleton-block" />
                 <span className="skeleton-block" />

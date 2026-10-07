@@ -1,5 +1,7 @@
 "use client";
 
+import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
+
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Check, Clock3, Flag, ShieldCheck, X } from "lucide-react";
@@ -398,7 +400,7 @@ export function ModerationConsole({
           other jobs, and they are the full width of the page when it is their
           turn. */}
       <nav
-        className="moderation-views app-tabs"
+        className={tabBarClass({ className: "mb-4.5" })}
         aria-label={tri(lang, "Seções", "Sections", "Secciones")}
       >
         {(
@@ -420,11 +422,13 @@ export function ModerationConsole({
             type="button"
             key={id}
             aria-current={view === id || undefined}
+            className={tabClass()}
+            data-ui
             onClick={() => setView(id)}
           >
             {label}
             {count !== null && (
-              <b className="app-tab-count">{count.toLocaleString(lang)}</b>
+              <b className={tabCountClass()}>{count.toLocaleString(lang)}</b>
             )}
           </button>
         ))}
@@ -453,7 +457,7 @@ export function ModerationConsole({
 
           <div className="moderation-tabs-rail">
             <div
-              className="moderation-status-tabs app-tabs"
+              className={tabBarClass({ wrap: true, className: "mb-4" })}
               role="tablist"
               aria-label={tri(
                 lang,
@@ -468,6 +472,8 @@ export function ModerationConsole({
                   role="tab"
                   key={id}
                   aria-selected={status === id}
+                  className={tabClass()}
+                  data-ui
                   tabIndex={status === id ? 0 : -1}
                   onClick={() => navigate({ status: id, page: 1 }, queueRef)}
                   onKeyDown={(event) => {
@@ -493,7 +499,7 @@ export function ModerationConsole({
                   <Icon size={14} aria-hidden />
                   {label}
                   {(counts[id] ?? 0) > 0 && (
-                    <b className="app-tab-count">{counts[id]}</b>
+                    <b className={tabCountClass()}>{counts[id]}</b>
                   )}
                 </button>
               ))}

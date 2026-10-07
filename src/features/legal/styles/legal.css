@@ -41,6 +41,7 @@
 }
 .legal-content .legal-contact a {
   margin-top: 4px;
+  text-decoration: none;
   color: var(--tonal-brand-text);
   font-size: 0.8125rem;
 }

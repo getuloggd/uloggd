@@ -12,20 +12,6 @@
   font-size: 0.8125rem;
   max-width: 65ch;
 }
-.series-workspace .series-filters {
-  margin: 0;
-  gap: 8px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.series-filters > button[aria-pressed="true"] {
-  border-bottom-color: var(--brand-blurple-bright);
-  color: var(--screen-white);
-  background: transparent;
-}
-.series-filters > button[aria-pressed="true"] > .app-tab-count {
-  background: var(--brand-blurple);
-  color: #fff;
-}
 .series-workspace .library-series-list {
   gap: 0;
 }

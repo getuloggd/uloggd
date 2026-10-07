@@ -1,5 +1,7 @@
 "use client";
 
+import { tabBarClass, tabClass } from "@/components/ui/tabs";
+
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import {
   autocompletion,
@@ -783,7 +785,8 @@ export function MarkdownEditor({
       {name && <input type="hidden" name={name} value={value} />}
       <div className="md-editor-tabs">
         <div
-          className="app-tabs"
+          // Two tabs: never wide enough to need the bar's own scroller.
+          className={tabBarClass({ className: "overflow-visible" })}
           role="tablist"
           aria-label={tri(
             lang,
@@ -814,6 +817,10 @@ export function MarkdownEditor({
               type="button"
               role="tab"
               aria-selected={activeTab === id}
+              className={tabClass({
+                className: "min-w-8.5 aria-selected:font-[640]",
+              })}
+              data-ui
               onClick={() => setTab(id as Tab)}
             >
               <Icon size={15} />
@@ -828,6 +835,7 @@ export function MarkdownEditor({
           type="button"
           aria-label={fullscreen ? "Sair da tela cheia" : "Tela cheia"}
           onClick={() => setFullscreen((current) => !current)}
+          className="relative inline-flex min-w-8.5 items-center justify-center gap-1.5 px-2.25 text-[0.71875rem] font-[560] text-muted hover:text-dim max-sm:px-2"
         >
           {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
         </button>

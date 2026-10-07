@@ -1,5 +1,6 @@
 "use client";
 
+import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import { useMemo, useState } from "react";
 import { Search, UserRound } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -73,7 +74,7 @@ export function ConnectionsList({
   return (
     <>
       <nav
-        className="game-page-nav app-tabs game-page-nav-counted"
+        className={tabBarClass({ className: "mt-3.5 max-sm:-mx-0.5" })}
         aria-label={tri(
           lang,
           "Filtrar conexões",
@@ -84,14 +85,18 @@ export function ConnectionsList({
         <ShallowLink
           href={hrefFor("followers")}
           aria-current={tab === "followers" ? "page" : undefined}
+          className={tabClass()}
+          data-ui
         >
-          {t.followers} <span className="app-tab-count">{followers}</span>
+          {t.followers} <span className={tabCountClass()}>{followers}</span>
         </ShallowLink>
         <ShallowLink
           href={hrefFor("following")}
           aria-current={tab === "following" ? "page" : undefined}
+          className={tabClass()}
+          data-ui
         >
-          {t.following} <span className="app-tab-count">{following}</span>
+          {t.following} <span className={tabCountClass()}>{following}</span>
         </ShallowLink>
       </nav>
       <form

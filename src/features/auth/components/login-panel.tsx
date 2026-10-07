@@ -1,5 +1,7 @@
 "use client";
 
+import { tabBarClass, tabClass } from "@/components/ui/tabs";
+
 import { Checkbox } from "@/components/ui/checkbox";
 
 import Link from "next/link";
@@ -560,15 +562,13 @@ export function LoginPanel({
 
   return (
     <section className="login-panel" aria-labelledby="login-title">
-      <div
-        className="auth-tabs app-tabs"
-        role="tablist"
-        aria-label={d.auth.title}
-      >
+      <div className={tabBarClass()} role="tablist" aria-label={d.auth.title}>
         <button
           type="button"
           role="tab"
           aria-selected={mode === "signin"}
+          className={tabClass({ fill: true })}
+          data-ui
           tabIndex={mode === "signin" ? 0 : -1}
           onClick={() => changeMode("signin")}
         >
@@ -578,6 +578,8 @@ export function LoginPanel({
           type="button"
           role="tab"
           aria-selected={mode === "signup"}
+          className={tabClass({ fill: true })}
+          data-ui
           tabIndex={mode === "signup" ? 0 : -1}
           onClick={() => changeMode("signup")}
         >
@@ -587,6 +589,8 @@ export function LoginPanel({
           type="button"
           role="tab"
           aria-selected={mode === "forgot"}
+          className={tabClass({ fill: true })}
+          data-ui
           tabIndex={mode === "forgot" ? 0 : -1}
           onClick={() => changeMode("forgot")}
         >

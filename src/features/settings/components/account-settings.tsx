@@ -1,4 +1,6 @@
 "use client";
+
+import { tabBarClass, tabClass } from "@/components/ui/tabs";
 import type { SettingsProfile as Profile } from "@/features/settings/account-profile";
 
 import {
@@ -211,7 +213,10 @@ export function AccountSettings({
   return (
     <main className="account-settings-page">
       <nav
-        className="game-page-nav app-tabs account-settings-tabs"
+        className={tabBarClass({
+          className:
+            "mb-5.5 sm:flex-wrap sm:items-stretch sm:gap-1.5 sm:overflow-visible sm:pb-2",
+        })}
         role="tablist"
         aria-label={tri(
           lang,
@@ -229,6 +234,8 @@ export function AccountSettings({
             id={`settings-tab-${id}`}
             aria-controls="settings-active-panel"
             aria-selected={tab === id}
+            className={tabClass()}
+            data-ui
             tabIndex={tab === id ? 0 : -1}
             onClick={() => selectTab(id)}
           >

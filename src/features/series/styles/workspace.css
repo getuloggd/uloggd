@@ -25,10 +25,6 @@
   border-color: var(--brand-blurple);
   color: var(--brand-blurple-bright);
 }
-.series-workspace .series-filters {
-  overflow-x: auto;
-  max-width: 100%;
-}
 .series-workspace .library-series-list > li {
   min-width: 0;
 }

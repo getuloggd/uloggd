@@ -78,7 +78,7 @@ Domain readers use the existing API and PostgreSQL queries. Better Auth verifies
 - **Hook:** Domain hooks stay in that feature; generic clock/motion/API hooks belong to `shared/hooks`.
 - **Type:** Domain contracts live outside component implementation files. For example, activity entries and connection people are in their domain's `types.ts`; settings profile shapes are in settings contracts. Provider declarations live beside the provider, including Backloggd's parser declaration and IGDB's plain Node clients.
 - **Script:** Database checks in `scripts/db`, media maintenance in `scripts/media`, deployment in `scripts/deploy`. Keep the existing npm command as the stable entrypoint.
-- **Style:** Feature-specific CSS in its `styles` directory. Shared tokens, resets, controls, tabs and motion in `src/styles`; cross-domain component styling beside shared components.
+- **Style:** Tailwind utilities in the component (see `frontend-styling.md`). Tokens, reset, base and motion in `src/styles`; a stylesheet only for what CSS does better, beside its component.
 
 Do not place new product code in `shared` merely because two components use it. Prefer a domain contract or a deliberately shared widget. Do not introduce barrels by default; direct imports make dependencies visible and avoid cycles.
 

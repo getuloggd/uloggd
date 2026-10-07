@@ -1,4 +1,10 @@
-/* Shared control feedback. Hover changes the contour without moving layout. */
+/* Shared control feedback. Hover changes the contour without moving layout.
+
+   Legacy, for controls that do not own their look yet. A component migrated
+   to Tailwind carries `data-ui` and is left alone by every rule here, which is
+   why each selector ends in :where(:not([data-ui])): that keeps these rules at
+   the zero specificity they were written with. When nothing is left without
+   data-ui, this file goes. See docs/architecture/frontend-styling.md. */
 :where(
   button:not([data-motion="none"]),
   a[class*="button"],
@@ -11,7 +17,7 @@
   .spawnd-panel-primary a,
   .spawnd-player-error-actions a,
   .journey-manage a
-) {
+):where(:not([data-ui])) {
   transition:
     transform var(--motion-instant) var(--ease-out),
     filter var(--motion-quick) var(--ease-out),
@@ -23,33 +29,33 @@
 }
 /* A shared outline signals hover without moving the control. */
 :where(
-  button:not(:disabled, [data-motion="none"], [data-feedback]),
-  a[class*="button"],
-  a[class*="action"],
-  a[class*="control"],
-  a[class*="edit-link"],
-  .page-links a,
-  .home-community-actions a,
-  .not-found-actions a,
-  .spawnd-panel-primary a,
-  .spawnd-player-error-actions a,
-  .journey-manage a
-):hover {
+    button:not(:disabled, [data-motion="none"], [data-feedback]),
+    a[class*="button"],
+    a[class*="action"],
+    a[class*="control"],
+    a[class*="edit-link"],
+    .page-links a,
+    .home-community-actions a,
+    .not-found-actions a,
+    .spawnd-panel-primary a,
+    .spawnd-player-error-actions a,
+    .journey-manage a
+  ):where(:not([data-ui])):hover {
   border-color: var(--control-hover-border);
 }
 :where(
-  button:not(:disabled, [data-motion="none"], [data-feedback]),
-  a[class*="button"],
-  a[class*="action"],
-  a[class*="control"],
-  a[class*="edit-link"],
-  .page-links a,
-  .home-community-actions a,
-  .not-found-actions a,
-  .spawnd-panel-primary a,
-  .spawnd-player-error-actions a,
-  .journey-manage a
-):active {
+    button:not(:disabled, [data-motion="none"], [data-feedback]),
+    a[class*="button"],
+    a[class*="action"],
+    a[class*="control"],
+    a[class*="edit-link"],
+    .page-links a,
+    .home-community-actions a,
+    .not-found-actions a,
+    .spawnd-panel-primary a,
+    .spawnd-player-error-actions a,
+    .journey-manage a
+  ):where(:not([data-ui])):active {
   filter: brightness(var(--hover-press, 0.94));
   /* A press that travels the same distance whatever the button's size.
      `scale(0.97)` pulled each edge in by 1.5% of the box, so the same
@@ -76,90 +82,50 @@
   .spawnd-player-error-actions a,
   .journey-manage a,
   .profile-social-links a
-) {
+):where(:not([data-ui])) {
   box-shadow: none !important;
 }
 :is(
-  button:not(
-    :disabled,
-    [aria-disabled="true"],
-    [data-feedback],
-    .app-tabs > button,
-    .cookie-settings-link,
-    [role="menuitem"],
-    [role="menuitemradio"],
-    [role="menuitemcheckbox"],
-    [role="option"],
-    [role="tab"],
-    [role="radio"]
-  ),
-  a[class*="button"],
-  a[class*="action"],
-  a[class*="control"],
-  a[class*="edit-link"],
-  .page-links a,
-  .home-community-actions a,
-  .not-found-actions a,
-  .spawnd-panel-primary a,
-  .spawnd-player-error-actions a,
-  .journey-manage a,
-  .profile-social-links a
-):hover {
-  outline: 1px solid var(--control-hover-border);
-  outline-offset: -1px;
-  filter: none !important;
-}
-/* Text links use the same accent even when a route adds its own stylesheet. */
-/* Anchors are text links by default. Shaped controls and image/card overlays
-   retain their own treatment; their textual labels opt in above. */
-:where(a[href]):not(
-  :where(
-    nav a,
-    [role="tab"],
-    [role="menuitem"],
-    .platform-navigation a,
-    .app-tabs a,
-    .page-links a,
-    .profile-social-links a,
+    button:not(
+      :disabled,
+      [aria-disabled="true"],
+      [data-feedback],
+      .cookie-settings-link,
+      [role="menuitem"],
+      [role="menuitemradio"],
+      [role="menuitemcheckbox"],
+      [role="option"],
+      [role="tab"],
+      [role="radio"]
+    ),
     a[class*="button"],
     a[class*="action"],
     a[class*="control"],
-    a[class*="avatar"],
-    a[class*="cover"],
     a[class*="edit-link"],
-    .list-preview-link,
-    .list-preview-owner,
-    .quick-game-link,
-    .home-highlight-shot-image,
-    .profile-social-jump,
+    .page-links a,
     .home-community-actions a,
     .not-found-actions a,
     .spawnd-panel-primary a,
     .spawnd-player-error-actions a,
     .journey-manage a,
-    .verification-apply,
-    .verification-process > a,
-    .content-like,
-    .screenshot-gallery-meta a,
-    .activity-comment-link,
-    .activity-read-more,
-    [data-feedback],
-    [data-liked],
-    [data-mine]
-  )
-) {
-  text-decoration-line: underline;
-  text-decoration-color: var(--underline-quiet);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
+    .profile-social-links a
+  ):where(:not([data-ui])):hover {
+  outline: 1px solid var(--control-hover-border);
+  outline-offset: -1px;
+  filter: none !important;
 }
+/* Text links use the same accent even when a route adds its own stylesheet. */
+/* (A rule here once underlined every link not in a list of exceptions. Its
+   specificity was zero, so base.css's `a { text-decoration: none }` beat it on
+   every anchor and it never drew anything; it was removed when base moved
+   into a layer and it started to. Links that are underlined say so
+   themselves, in the list in global-search.css or in their component.) */
 :where(a[href]):not(
     :where(
       nav a,
       [role="tab"],
       [role="menuitem"],
       .platform-navigation a,
-      .app-tabs a,
       .page-links a,
       .profile-social-links a,
       a[class*="button"],
@@ -214,7 +180,7 @@
   .publisher-upcoming a,
   .year-top-game,
   .year-finished a
-) {
+):where(:not([data-ui])) {
   text-decoration-line: none !important;
 }
 /* Controls and display names keep plain labels; muted handles remain text links. */
@@ -235,7 +201,7 @@
   strong > a[href*="/u/"],
   b > a[href*="/u/"],
   a[href*="/u/"]:has(strong, b)
-) {
+):where(:not([data-ui])) {
   text-decoration: none !important;
 }
 .profile-connection-card > a:is(:hover, :focus-visible),
@@ -251,47 +217,47 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
   text-underline-offset: 2px;
 }
 :is(
-  .text-link,
-  .game-meta-company,
-  .game-title-company-link,
-  .game-details dd a,
-  .home-spotlight-name,
-  a.year-genre-name,
-  .platform-footer .platform-data-link,
-  .cookie-banner-copy a,
-  .cookie-modal > footer a,
-  .auth-legal a,
-  .spawnd-facts dd a,
-  .markdown-body a:not(.md-gc-quick a),
-  .user-mention,
-  .profile-connections-summary a,
-  .wallet-transfer-copy a,
-  .publisher-meta a,
-  .publisher-facts dd a,
-  .settings-api-keys > header p a,
-  .suspension-countdown a,
-  .quick-game-card h3 a,
-  .comment-identity a,
-  .home-highlight-shot-game,
-  .game-detail-filter-link
-):is(:hover, :focus-visible) {
+    .text-link,
+    .game-meta-company,
+    .game-title-company-link,
+    .game-details dd a,
+    .home-spotlight-name,
+    a.year-genre-name,
+    .platform-footer .platform-data-link,
+    .cookie-banner-copy a,
+    .cookie-modal > footer a,
+    .auth-legal a,
+    .spawnd-facts dd a,
+    .markdown-body a:not(.md-gc-quick a),
+    .user-mention,
+    .profile-connections-summary a,
+    .wallet-transfer-copy a,
+    .publisher-meta a,
+    .publisher-facts dd a,
+    .settings-api-keys > header p a,
+    .suspension-countdown a,
+    .quick-game-card h3 a,
+    .comment-identity a,
+    .home-highlight-shot-game,
+    .game-detail-filter-link
+  ):where(:not([data-ui])):is(:hover, :focus-visible) {
   color: var(--brand-blurple-bright) !important;
   text-decoration-color: currentColor;
 }
 :is(
-  button,
-  a[class*="button"],
-  a[class*="action"],
-  a[class*="control"],
-  a[class*="edit-link"],
-  .page-links a,
-  .home-community-actions a,
-  .not-found-actions a,
-  .spawnd-panel-primary a,
-  .spawnd-player-error-actions a,
-  .journey-manage a,
-  .profile-social-links a
-):focus-visible {
+    button,
+    a[class*="button"],
+    a[class*="action"],
+    a[class*="control"],
+    a[class*="edit-link"],
+    .page-links a,
+    .home-community-actions a,
+    .not-found-actions a,
+    .spawnd-panel-primary a,
+    .spawnd-player-error-actions a,
+    .journey-manage a,
+    .profile-social-links a
+  ):where(:not([data-ui])):focus-visible {
   outline: 2px solid var(--control-hover-border) !important;
   outline-offset: 2px !important;
 }
@@ -321,18 +287,18 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
   animation: global-state-confirm var(--motion-normal) var(--ease-out);
 }
 :where(
-  button:not([data-motion="none"]),
-  a[class*="button"],
-  a[class*="action"],
-  a[class*="control"],
-  a[class*="edit-link"],
-  .page-links a,
-  .home-community-actions a,
-  .not-found-actions a,
-  .spawnd-panel-primary a,
-  .spawnd-player-error-actions a,
-  .journey-manage a
-):focus-visible {
+    button:not([data-motion="none"]),
+    a[class*="button"],
+    a[class*="action"],
+    a[class*="control"],
+    a[class*="edit-link"],
+    .page-links a,
+    .home-community-actions a,
+    .not-found-actions a,
+    .spawnd-panel-primary a,
+    .spawnd-player-error-actions a,
+    .journey-manage a
+  ):where(:not([data-ui])):focus-visible {
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
 }

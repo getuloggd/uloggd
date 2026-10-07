@@ -1,127 +1,136 @@
-/* Device-local reading and accessibility preferences are bootstrapped before
+/*
+ * In Tailwind's base layer, under the utilities. A utility on an element has
+ * to beat `button { font: inherit }` or `a { color: inherit }`, and unlayered
+ * rules beat every layer whatever their specificity, so these cannot stay
+ * unlayered. Feature stylesheets are still unlayered until they are migrated,
+ * so they keep winning over this file exactly as they did.
+ */
+@layer base {
+  /* Device-local reading and accessibility preferences are bootstrapped before
    hydration, so typography never flashes between routes. */
-:root {
-  --interface-root-font-size: 100%;
-  --interface-font-family:
-    var(--font-inter), -apple-system, BlinkMacSystemFont, "SF Pro Text",
-    "Helvetica Neue", sans-serif;
-  font-size: var(--interface-root-font-size);
-}
-:root[data-interface-font="system"] {
-  --interface-font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
-    sans-serif;
-}
-:root[data-interface-font="source-sans"] {
-  --interface-font-family:
-    var(--font-source-sans), -apple-system, BlinkMacSystemFont, sans-serif;
-}
-:root[data-interface-font="readable"] {
-  --interface-font-family: var(--font-readable), Verdana, Tahoma, sans-serif;
-}
-:root[data-interface-font="serif"] {
-  --interface-font-family:
-    var(--font-source-serif), Georgia, "Times New Roman", serif;
-}
-:root[data-reading-size="large"] {
-  --interface-root-font-size: 112%;
-}
-:root[data-reading-size="extra-large"] {
-  --interface-root-font-size: 124%;
-}
-body {
-  width: 100%;
-  min-height: 100%;
-  margin: 0;
-  padding: 0;
-  overflow-x: clip;
-  background: var(--console-black);
-  color: var(--screen-white);
-  font-family: var(--interface-font-family);
-  font-feature-settings:
-    "kern" 1,
-    "liga" 1,
-    "calt" 1;
-  font-synthesis: none;
-}
-html[data-theme-changing="true"] body,
-html[data-theme-changing="true"] .platform-shell,
-html[data-theme-changing="true"] .sidebar,
-html[data-theme-changing="true"] .content-header,
-html[data-theme-changing="true"] .mobile-header,
-html[data-theme-changing="true"] .platform-footer,
-html[data-theme-changing="true"] .account-settings-panel {
-  transition:
-    background-color var(--motion-normal) var(--ease-out),
-    border-color var(--motion-enter) var(--ease-out),
-    color var(--motion-enter) var(--ease-out);
-}
-a {
-  color: inherit;
-  text-decoration: none;
-}
-button,
-input,
-textarea {
-  font: inherit;
-}
-textarea {
-  field-sizing: content;
-  max-height: min(40dvh, 320px);
-  overflow-y: auto;
-  resize: none;
-}
-button {
-  color: inherit;
-}
-/* Every control says so with the pointer, from the base rather than from 165
+  :root {
+    --interface-root-font-size: 100%;
+    --interface-font-family:
+      var(--font-inter), -apple-system, BlinkMacSystemFont, "SF Pro Text",
+      "Helvetica Neue", sans-serif;
+    font-size: var(--interface-root-font-size);
+  }
+  :root[data-interface-font="system"] {
+    --interface-font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+      sans-serif;
+  }
+  :root[data-interface-font="source-sans"] {
+    --interface-font-family:
+      var(--font-source-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  :root[data-interface-font="readable"] {
+    --interface-font-family: var(--font-readable), Verdana, Tahoma, sans-serif;
+  }
+  :root[data-interface-font="serif"] {
+    --interface-font-family:
+      var(--font-source-serif), Georgia, "Times New Roman", serif;
+  }
+  :root[data-reading-size="large"] {
+    --interface-root-font-size: 112%;
+  }
+  :root[data-reading-size="extra-large"] {
+    --interface-root-font-size: 124%;
+  }
+  body {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow-x: clip;
+    background: var(--console-black);
+    color: var(--screen-white);
+    font-family: var(--interface-font-family);
+    font-feature-settings:
+      "kern" 1,
+      "liga" 1,
+      "calt" 1;
+    font-synthesis: none;
+  }
+  html[data-theme-changing="true"] body,
+  html[data-theme-changing="true"] .platform-shell,
+  html[data-theme-changing="true"] .sidebar,
+  html[data-theme-changing="true"] .content-header,
+  html[data-theme-changing="true"] .mobile-header,
+  html[data-theme-changing="true"] .platform-footer,
+  html[data-theme-changing="true"] .account-settings-panel {
+    transition:
+      background-color var(--motion-normal) var(--ease-out),
+      border-color var(--motion-enter) var(--ease-out),
+      color var(--motion-enter) var(--ease-out);
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  button,
+  input,
+  textarea {
+    font: inherit;
+  }
+  textarea {
+    field-sizing: content;
+    max-height: min(40dvh, 320px);
+    overflow-y: auto;
+    resize: none;
+  }
+  button {
+    color: inherit;
+  }
+  /* Every control says so with the pointer, from the base rather than from 165
    individual rules. A scan found that many that paint a control and never
    declare a cursor, which is what "some buttons do not look clickable" was:
    whether a control got the pointer depended on whether whoever wrote its rule
    remembered. `summary` and `[role="button"]` are here for the same reason,
    and a disabled control says the opposite rather than nothing. */
-button:not(:disabled),
-summary,
-[role="button"]:not([aria-disabled="true"]),
-label:has(> input[type="file"]) {
-  cursor: pointer;
-}
-button:disabled,
-[role="button"][aria-disabled="true"] {
-  cursor: not-allowed;
-}
-button,
-a {
-  -webkit-tap-highlight-color: transparent;
-}
-:focus-visible {
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 3px;
-}
-/* A ring is for finding your place by keyboard. After a click or a tap the
+  button:not(:disabled),
+  summary,
+  [role="button"]:not([aria-disabled="true"]),
+  label:has(> input[type="file"]) {
+    cursor: pointer;
+  }
+  button:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand-blurple);
+    outline-offset: 3px;
+  }
+  /* A ring is for finding your place by keyboard. After a click or a tap the
    browser still draws it when a script moves focus (a menu item under the
    mouse, a dialog returning focus to its trigger); the last input decides
    instead. Set by components/shared/input-modality.tsx. */
-:root[data-input="pointer"] :focus-visible {
-  outline: none !important;
-}
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
+  :root[data-input="pointer"] :focus-visible {
+    outline: none !important;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
 
-.platform-shell {
-  display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  min-height: 100dvh;
-  background: var(--console-canvas);
+  .platform-shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    min-height: 100dvh;
+    background: var(--console-canvas);
+  }
 }

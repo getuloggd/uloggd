@@ -128,6 +128,12 @@
   border-inline-end: 0;
   background: transparent;
 }
+/* The site's text colour for the page list, not fumadocs' grey: what these
+   links have always looked like here (a site-wide `a { color: inherit }` used
+   to outrank fumadocs' colour before base styles moved into a layer). */
+#nd-sidebar :is(a[href], button) {
+  color: inherit;
+}
 
 @media (max-width: 900px) {
   .docs-shell {

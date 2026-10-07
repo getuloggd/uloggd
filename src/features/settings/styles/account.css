@@ -25,9 +25,6 @@
   font-size: 0.6875rem;
   line-height: 1.6;
 }
-.game-page-nav.account-settings-tabs {
-  margin: 0 0 22px;
-}
 .account-settings-panel {
   min-width: 0;
 }
@@ -632,9 +629,6 @@ and content bars. */
 @media (max-width: 620px) {
   .account-settings-page {
     padding: 24px 14px 48px;
-  }
-  .account-settings-tabs {
-    margin-inline: -2px;
   }
   .appearance-settings > header {
     padding: 18px 16px 16px;
