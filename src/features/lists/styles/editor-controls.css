@@ -1975,8 +1975,6 @@ html
   margin-left: 0;
 }
 
-/* The count on the "Collaborators" button. */
-
 .list-person-avatar {
   display: grid;
   place-items: center;

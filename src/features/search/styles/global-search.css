@@ -93,7 +93,6 @@
 .search-results-label {
   align-items: center;
 }
-/* How many games matched, as a quiet pill. */
 .search-results-label button {
   display: inline-flex;
   align-items: center;

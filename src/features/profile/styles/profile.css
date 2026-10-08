@@ -1279,23 +1279,6 @@
   height: 24px;
   overflow: visible;
 }
-.profile-stats > a strong {
-  position: absolute;
-  top: 0;
-  right: 2px;
-  display: grid;
-  place-items: center;
-  min-width: 22px;
-  height: 22px;
-  padding-inline: 5px;
-  border: 2px solid var(--console-canvas);
-  border-radius: 999px;
-  background: var(--console-hover);
-  color: var(--screen-white);
-  font-size: 0.5625rem;
-  font-weight: 620;
-  font-variant-numeric: tabular-nums;
-}
 /* As wide as the sections above it: its own side inset made the
    conversation read as a narrower box under the lists and activity. */
 .profile-comments {

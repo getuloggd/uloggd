@@ -36,18 +36,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.journey-history-strip > header > span {
-  display: grid;
-  place-items: center;
-  flex: none;
-  min-width: 24px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--console-raised);
-  color: var(--screen-dim);
-  font-size: 0.625rem;
-  font-variant-numeric: tabular-nums;
-}
 .journey-history-strip > ul {
   display: grid;
   margin: 0;
@@ -836,8 +824,6 @@
 .journey-day-marks svg[data-mark="finish"] {
   color: var(--state-completed-text);
 }
-/* A day holding more than one entry says so, so the summed time on the cell is
-   never mistaken for a single long session. */
 .journey-calendar-jumps {
   display: flex;
   align-items: center;

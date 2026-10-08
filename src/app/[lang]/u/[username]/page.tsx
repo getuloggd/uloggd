@@ -1,3 +1,4 @@
+import { tabCountClass } from "@/components/ui/tabs";
 import { getMediaUrl } from "@/features/media/media-url";
 import type { Metadata } from "next";
 import { avatarInitial } from "@/features/profile/avatar";
@@ -55,6 +56,13 @@ import { hasLocale } from "@/shared/i18n/dictionaries";
 import "@/features/profile/styles/profile.css";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { withEmoji } from "@/shared/text/emoji";
+
+// The count on each profile shortcut: the site's one count badge, lilac and
+// bold, ringed in the page colour so it sits clear of the circle.
+const profileStatCount = tabCountClass({
+  className:
+    "absolute top-0 right-0.5 h-5.5 min-w-5.5 rounded-full border-2 border-canvas px-1.25 py-0",
+});
 
 type Props = PageProps<"/[lang]/u/[username]">;
 
@@ -684,7 +692,9 @@ export default async function ProfilePage({ params }: Props) {
             </span>{" "}
             {t.games}
           </span>
-          <strong>{libraryCount.count ?? 0}</strong>
+          <strong className={profileStatCount}>
+            {libraryCount.count ?? 0}
+          </strong>
         </Link>
         <Link href={`/${lang}/reviews/${profile.username}?type=review`}>
           <span className="profile-stat-label">
@@ -693,7 +703,7 @@ export default async function ProfilePage({ params }: Props) {
             </span>{" "}
             {t.reviews}
           </span>
-          <strong>{reviewCount.count ?? 0}</strong>
+          <strong className={profileStatCount}>{reviewCount.count ?? 0}</strong>
         </Link>
         <Link href={`/${lang}/reviews/${profile.username}?type=diary`}>
           <span className="profile-stat-label">
@@ -702,7 +712,7 @@ export default async function ProfilePage({ params }: Props) {
             </span>{" "}
             {t.sessions}
           </span>
-          <strong>{diaryCount.count ?? 0}</strong>
+          <strong className={profileStatCount}>{diaryCount.count ?? 0}</strong>
         </Link>
         <Link href={`/${lang}/lists/${profile.username}`}>
           <span className="profile-stat-label">
@@ -711,7 +721,7 @@ export default async function ProfilePage({ params }: Props) {
             </span>{" "}
             {t.lists}
           </span>
-          <strong>{listsCount.count ?? 0}</strong>
+          <strong className={profileStatCount}>{listsCount.count ?? 0}</strong>
         </Link>
         <Link href={`/${lang}/shots/${profile.username}`}>
           <span className="profile-stat-label">
@@ -720,7 +730,9 @@ export default async function ProfilePage({ params }: Props) {
             </span>{" "}
             {t.screenshots}
           </span>
-          <strong>{screenshotCount.count ?? 0}</strong>
+          <strong className={profileStatCount}>
+            {screenshotCount.count ?? 0}
+          </strong>
         </Link>
         {/* Beside the other workspaces rather than hidden in the level dialog:
             a wallet is a place, and this row is where places live. */}
@@ -731,7 +743,7 @@ export default async function ProfilePage({ params }: Props) {
             </span>{" "}
             {t.wallet}
           </span>
-          <strong>{mineralCount}</strong>
+          <strong className={profileStatCount}>{mineralCount}</strong>
         </Link>
         <Link
           href={`/${lang}/u/${profile.username}/year/${new Date().getUTCFullYear()}`}
@@ -742,7 +754,9 @@ export default async function ProfilePage({ params }: Props) {
             </span>{" "}
             {tri(lang, "Retrospectiva", "Wrapped", "Retrospectiva")}
           </span>
-          <strong>{new Date().getUTCFullYear()}</strong>
+          <strong className={profileStatCount}>
+            {new Date().getUTCFullYear()}
+          </strong>
         </Link>
         {/* The retrospective is one year; this is all of them. */}
         <Link href={`/${lang}/u/${profile.username}/stats`}>
@@ -752,7 +766,7 @@ export default async function ProfilePage({ params }: Props) {
             </span>{" "}
             {tri(lang, "Números", "Numbers", "Números")}
           </span>
-          <strong>{diaryCount.count ?? 0}</strong>
+          <strong className={profileStatCount}>{diaryCount.count ?? 0}</strong>
         </Link>
       </nav>
       {interactionBlocked ? (

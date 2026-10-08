@@ -875,7 +875,9 @@ export function GameLogActions({
                           )}
                         </small>
                       </div>
-                      <span>{journeyList.length}</span>
+                      <span className={tabCountClass()}>
+                        {journeyList.length}
+                      </span>
                     </header>
                     <ul>
                       <li data-lead>

@@ -132,17 +132,6 @@ never the tracking violet. */
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.review-history-strip > header > span {
-  display: grid;
-  place-items: center;
-  min-width: 24px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--console-raised);
-  color: var(--screen-dim);
-  font-size: 0.625rem;
-  font-variant-numeric: tabular-nums;
-}
 .review-history-strip > ul {
   display: flex;
   margin: 0;
