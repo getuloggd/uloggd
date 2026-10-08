@@ -8,9 +8,23 @@
   "files": [
     "index.js",
     "index.d.ts",
-    "*.node"
+    "qirvox.*.node"
   ],
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^3.10.8"
+  },
+  "napi": {
+    "binaryName": "qirvox",
+    "targets": [
+      "x86_64-pc-windows-msvc",
+      "x86_64-unknown-linux-gnu"
+    ]
+  },
+  "scripts": {
+    "build": "napi build --platform --release --js index.js --dts index.d.ts",
+    "test": "node --test test/native.test.mjs"
   }
 }

@@ -63,3 +63,4 @@ __pycache__/
 .qirvox/
 qirvox/target/
 qirvox/node/*.node
+qirvox/node/node_modules/

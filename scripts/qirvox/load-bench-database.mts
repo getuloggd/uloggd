@@ -6,11 +6,12 @@
  * Qirvox are measured on the same machine and the same rows. Refuses any host
  * that is not this machine, and replaces what the target holds.
  *
- * Payloads are reduced to id, name and slug: search only returns them.
+ * From a --full export, the filter columns and real payloads too (what a
+ * filtered page and hydration read); otherwise payloads are reduced to id,
+ * name and slug.
  */
 import { Client } from "pg";
-import { createReadStream } from "node:fs";
-import { createInterface } from "node:readline";
+import { readNdjson } from "./ndjson.mts";
 
 const url = process.argv[2] ?? process.env.QIRVOX_BENCH_DATABASE_URL;
 if (!url) throw new Error("pass the local benchmark database URL");
@@ -21,10 +22,7 @@ if (!["127.0.0.1", "localhost", "::1"].includes(host))
 const client = new Client({ connectionString: url });
 await client.connect();
 
-async function* lines(path: string) {
-  for await (const line of createInterface({ input: createReadStream(path) }))
-    if (line) yield JSON.parse(line);
-}
+const lines = readNdjson;
 
 async function batches<T>(
   source: AsyncIterable<T>,
@@ -45,19 +43,29 @@ async function batches<T>(
 await client.query("begin");
 await client.query("truncate catalog.community_signals, catalog.games");
 let games = 0;
-await batches(lines(".qirvox/games.ndjson"), 2000, async (rows) => {
+await batches(lines(".qirvox/games.ndjson"), 500, async (rows) => {
   await client.query(
     `insert into catalog.games (id,name,slug,aliases,aliases_folded,category,status,
        first_release_date,cover_image_id,catalog_relevance_tier,catalog_relevance_score,
-       deleted_at,parent_game_id,version_parent_id,search_text,payload)
+       deleted_at,parent_game_id,version_parent_id,search_text,payload,
+       genre_ids,platform_ids,theme_ids,mode_ids,perspective_ids,company_ids,
+       engine_ids,collection_ids,franchise_ids,detail_complete)
      select r.id::bigint,r.name,r.slug,r.aliases,r.aliases_folded,r.category,r.status,
        r.first_release_date::bigint,r.cover_image_id,r.tier,r.relevance,
        case when r.deleted then now() end,r.parent_game_id::bigint,r.version_parent_id::bigint,
-       r.search_text,jsonb_build_object('id',r.id::bigint,'name',r.name,'slug',r.slug)
+       r.search_text,
+       coalesce(r.payload,jsonb_build_object('id',r.id::bigint,'name',r.name,'slug',r.slug)),
+       coalesce(r.genre_ids,'{}'),coalesce(r.platform_ids,'{}'),coalesce(r.theme_ids,'{}'),
+       coalesce(r.mode_ids,'{}'),coalesce(r.perspective_ids,'{}'),coalesce(r.company_ids,'{}'),
+       coalesce(r.engine_ids,'{}'),coalesce(r.collection_ids,'{}'),coalesce(r.franchise_ids,'{}'),
+       coalesce(r.detail_complete,false)
      from jsonb_to_recordset($1::jsonb) as r(id text,name text,slug text,aliases text[],
        aliases_folded text[],category integer,status integer,first_release_date text,
        cover_image_id text,tier smallint,relevance real,deleted boolean,
-       parent_game_id text,version_parent_id text,search_text text)`,
+       parent_game_id text,version_parent_id text,search_text text,payload jsonb,
+       genre_ids integer[],platform_ids integer[],theme_ids integer[],mode_ids integer[],
+       perspective_ids integer[],company_ids integer[],engine_ids integer[],
+       collection_ids integer[],franchise_ids integer[],detail_complete boolean)`,
     [JSON.stringify(rows)],
   );
   games += rows.length;

@@ -86,6 +86,10 @@ pub struct SearchResult {
     /// Matches that could be shown, at least `hits.len()`; approximate when
     /// scoring stopped early (documents skipped are counted as matches).
     pub total: usize,
+    /// Time spent finding candidates, in microseconds.
+    pub retrieval_us: f32,
+    /// Time spent scoring and ordering them, in microseconds.
+    pub ranking_us: f32,
 }
 
 /// Per-thread scratch, sized to the index once and reused: a stamp marks the
@@ -165,6 +169,7 @@ fn split_points(word: &[char]) -> impl Iterator<Item = usize> + '_ {
 }
 
 pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResult {
+    let started = std::time::Instant::now();
     let analysis = analyze(query);
     if analysis.compact.is_empty() || index.is_empty() {
         return SearchResult::default();
@@ -208,6 +213,13 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
         let mut scratch = cell.borrow_mut();
         scratch.begin(index.docs.len());
         let mut both = Vec::new();
+        // How many documents each typed word reaches through its certain
+        // forms (itself, its numeral twin, a split or a join), and through
+        // any form (a prefix, a typo too): the least reaching word is the
+        // most selective, judged by certain forms first, since a typo's
+        // reach says more about the guess than about the word.
+        let mut certain = vec![0usize; words.len()];
+        let mut reach = vec![0usize; words.len()];
 
         for (i, word) in words.iter().enumerate() {
             let bit = 1u16 << i;
@@ -217,6 +229,12 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                 terms.extend(index.term(&value.to_string()));
                 terms.extend(roman_of(value).and_then(|r| index.term(r)));
             }
+            terms.sort_unstable();
+            terms.dedup();
+            certain[i] = terms
+                .iter()
+                .map(|t| index.postings[*t as usize].len())
+                .sum();
             if word.last && word.chars.len() >= 2 {
                 terms.extend(index.terms_with_prefix(&word.text, PREFIX_TERMS));
             }
@@ -232,6 +250,7 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
             terms.sort_unstable();
             terms.dedup();
             for term in terms {
+                reach[i] += index.postings[term as usize].len();
                 mark_postings(&mut scratch, &index.postings[term as usize], bit);
             }
             // Split: "megaman" over "mega" + "man", "x5" over "x" + "5".
@@ -245,6 +264,8 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                             &index.postings[b as usize],
                             &mut both,
                         );
+                        reach[i] += both.len();
+                        certain[i] += both.len();
                         for doc in &both {
                             scratch.mark(*doc, bit, false);
                         }
@@ -254,6 +275,8 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
             // Join: "mega man" over "megaman", "x 5" over "x5".
             if let Some(joined) = &word.joined {
                 if let Some(term) = index.term(joined) {
+                    reach[i] += index.postings[term as usize].len();
+                    certain[i] += index.postings[term as usize].len();
                     mark_postings(
                         &mut scratch,
                         &index.postings[term as usize],
@@ -286,13 +309,25 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
         }
 
         let candidates = scratch.touched.len();
+        let retrieved = started.elapsed();
         let allowed = |doc: DocId| {
             let record = &index.docs[doc as usize];
             record.alive && (kinds.is_empty() || kinds.contains(&record.kind))
         };
 
-        // Every word first; one missing only when that does not fill the page.
+        // Every word first; one missing only when that does not fill the page,
+        // and then only documents with the most selective word: for "gta v",
+        // the games with "gta", not every game with a "v" or a "5" in it.
         let need = options.offset + options.limit;
+        let least = |counts: &[usize]| {
+            counts
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| **r > 0)
+                .min_by_key(|(_, r)| **r)
+                .map(|(i, _)| 1u16 << i)
+        };
+        let selective: u16 = least(&certain).or_else(|| least(&reach)).unwrap_or(full);
         let mut pool: Vec<DocId> = Vec::new();
         let mut short: Vec<DocId> = Vec::new();
         for &doc in &scratch.touched {
@@ -302,7 +337,7 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
             let mask = scratch.mask[doc as usize];
             if mask == full || scratch.key[doc as usize] {
                 pool.push(doc);
-            } else if n >= 2 && mask.count_ones() as usize + 1 >= n {
+            } else if n >= 2 && mask.count_ones() as usize + 1 >= n && mask & selective != 0 {
                 short.push(doc);
             }
         }
@@ -402,11 +437,14 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                 }
             })
             .collect();
+        let finished = started.elapsed();
         SearchResult {
             hits,
             candidates,
             scored: scored_count,
             total,
+            retrieval_us: retrieved.as_secs_f32() * 1e6,
+            ranking_us: (finished - retrieved).as_secs_f32() * 1e6,
         }
     })
 }

@@ -88,6 +88,21 @@ impl Engine {
         Ok(())
     }
 
+    /// Swaps in another index (a rebuild, a newer snapshot); searches running
+    /// meanwhile finish on the old one, which is freed after them.
+    pub fn replace_index(&self, index: Index) {
+        let _writer = self.writer.lock().unwrap_or_else(|e| e.into_inner());
+        *self.index.write().unwrap_or_else(|e| e.into_inner()) = index;
+    }
+
+    /// Loads a snapshot beside the live index and swaps it in. On any error
+    /// the live index stays as it was.
+    pub fn reload(&self, path: &Path) -> Result<(), StorageError> {
+        let fresh = Index::load(path)?;
+        self.replace_index(fresh);
+        Ok(())
+    }
+
     /// Rebuilds without the dead documents. Call with the writer lock held.
     fn compact_if_needed(&self) -> Result<(), IndexError> {
         let fresh = {

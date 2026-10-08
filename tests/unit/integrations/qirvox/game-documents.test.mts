@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { gameDocument } from "../../../../scripts/qirvox/game-documents.mts";
+import { gameDocument } from "@/integrations/qirvox/game-documents";
 
 const row = {
   id: "1745",

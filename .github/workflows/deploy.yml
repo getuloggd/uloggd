@@ -64,6 +64,25 @@ jobs:
 
       - run: npm ci
 
+      # The search engine's Node-API module for the server (Linux x64, glibc),
+      # built and exercised before the application's checks so the unit
+      # suite runs against the real binary too. Without it search falls back
+      # to PostgreSQL, so a missing module would not take the site down, but
+      # the deploy is refused rather than shipped slower without notice.
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: qirvox
+
+      - name: Build and test the Qirvox module
+        working-directory: qirvox/node
+        run: |
+          npm ci
+          npm run build
+          npm test
+          test -f qirvox.linux-x64-gnu.node
+
       - name: Check application before deployment
         run: |
           npx next typegen
@@ -109,6 +128,8 @@ jobs:
           .next/standalone/.next/static
           .next/standalone/public
           .next/standalone/node_modules/@img/sharp-linux-x64/lib
+          .next/standalone/qirvox/node/index.js
+          .next/standalone/qirvox/node/qirvox.linux-x64-gnu.node
           '
           for entry in $required; do
             if [ ! -e "square-deploy/${entry}" ]; then
@@ -123,6 +144,10 @@ jobs:
           fi
           if ! head -c 4 "$img"/sharp-linux-x64/lib/*.node | od -An -tx1 | grep -q '7f 45 4c 46'; then
             echo '::error::the packaged sharp binary is not an ELF object'
+            exit 1
+          fi
+          if ! head -c 4 square-deploy/.next/standalone/qirvox/node/qirvox.linux-x64-gnu.node | od -An -tx1 | grep -q '7f 45 4c 46'; then
+            echo '::error::the packaged Qirvox module is not an ELF object'
             exit 1
           fi
           du -sh square-deploy

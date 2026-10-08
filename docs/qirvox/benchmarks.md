@@ -235,3 +235,29 @@ Index open in Node: 1421 ms. Both adapters returned the same ids for every query
   in-process (integration.md).
 - Candidates are the documents retrieval brought in before ranking; the
   pruning in `search.rs` scores only those that could still make the page.
+
+## The rarest word first (2026-10-07)
+
+Hypothesis: "gta v" and "gta 5" were the slowest queries because, when the
+documents with every word did not fill the page, every document with any
+one of the words was scored, thousands with a "v" or a "5". Requiring the
+relaxed documents to have the most selective word (the one whose certain
+forms, the word itself, its numeral twin, a split or a join, reach the
+fewest documents) should cut that without changing the answers.
+
+Method: `scripts/qirvox/compare-binaries.mjs`, the build before and after
+alternating over 4 rounds on the same index (so the machine's load drifts
+over both alike), 200 runs per query per round, medians of rounds.
+
+|                                |                          before |                          after |
+| ------------------------------ | ------------------------------: | -----------------------------: |
+| p50 / p95 / p99                |          0.860 / 4.06 / 7.40 ms |         0.320 / 3.58 / 6.13 ms |
+| throughput (1 thread)          |                         572 q/s |                        846 q/s |
+| "gta v" (scored, ranking time) | 6.23 ms (2,964 scored, 6.14 ms) | 0.095 ms (52 scored, 0.076 ms) |
+| "gta 5"                        |                         3.44 ms |                       0.090 ms |
+| "gta san"                      |                         2.96 ms |                        0.17 ms |
+
+The corpus stayed at 52/52 and the core's tests passed; a first version
+that judged selectivity by any form, typos included, lost "megamn x5" in
+the tests (the typo "megami" reached as few games as "x5"), and was
+corrected to judge by certain forms first. Kept.

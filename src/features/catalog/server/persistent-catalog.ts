@@ -3,9 +3,22 @@ import { catalogPool } from "@/server/db/catalog-pool";
 import { PostgresCatalogRepository } from "@/integrations/catalog-postgres/catalog-repository";
 import { PostgresSearchProvider } from "@/integrations/catalog-postgres/search-provider";
 import type { CatalogDocument } from "@/integrations/igdb/catalog-document";
+import { CatalogIndex } from "@/integrations/qirvox/catalog-index";
+import { PostgresCatalogSource } from "@/integrations/qirvox/catalog-source";
+import { loadQirvox } from "@/integrations/qirvox/native";
+import { QirvoxSearchProvider } from "@/integrations/qirvox/search-provider";
 import { publicCatalogue } from "./catalog-runtime";
 import { CatalogService } from "./catalog-service";
+import {
+  FallbackSearch,
+  MeasuredSearch,
+  SearchMetrics,
+  searchEngineName,
+  type CatalogSearch,
+} from "./search-engine";
 import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 /**
  * A game a page asked for that the catalogue does not hold yet, queued for
@@ -24,7 +37,6 @@ async function queueRepair(ids: number[]) {
 }
 
 let service: CatalogService | undefined;
-let search: PostgresSearchProvider | undefined;
 const repository = () => new PostgresCatalogRepository(catalogPool());
 export const persistentCatalogue = {
   lookup(...args: Parameters<CatalogService["lookup"]>) {
@@ -43,10 +55,75 @@ export const persistentCatalogue = {
   },
 };
 
-const provider = () => (search ??= new PostgresSearchProvider(catalogPool()));
+/**
+ * Catalogue search for this process, chosen once by SEARCH_ENGINE
+ * (search-engine.ts): Qirvox with PostgreSQL as its fallback, or PostgreSQL
+ * alone. The Qirvox index is this process's own, loaded in the background
+ * (catalog-index.ts); until it is ready, PostgreSQL answers.
+ */
+/**
+ * One per process, not per module instance: Next bundles the boot hook
+ * (instrumentation.ts) and the routes separately, and each bundle would
+ * otherwise build an index of its own, twice the memory, one never used.
+ */
+type SearchState = {
+  search?: CatalogSearch;
+  index?: CatalogIndex;
+  metrics: SearchMetrics;
+};
+const state: SearchState = ((globalThis as Record<symbol, unknown>)[
+  Symbol.for("uloggd.catalogSearch")
+] ??= { metrics: new SearchMetrics() }) as SearchState;
+
+function catalogIndex() {
+  return (state.index ??= new CatalogIndex({
+    native: loadQirvox,
+    source: new PostgresCatalogSource(catalogPool()),
+    directory: process.env.QIRVOX_DIR || join(tmpdir(), "uloggd-qirvox"),
+  }));
+}
+
+const provider = (): CatalogSearch => {
+  if (state.search) return state.search;
+  const postgres = new PostgresSearchProvider(catalogPool());
+  state.search =
+    searchEngineName() === "postgres"
+      ? new MeasuredSearch(postgres, state.metrics)
+      : new FallbackSearch(
+          new QirvoxSearchProvider(catalogIndex(), postgres),
+          postgres,
+          state.metrics,
+          { shadowSample: Number(process.env.SEARCH_SHADOW_SAMPLE) || 0 },
+        );
+  const summary = setInterval(
+    () =>
+      state.metrics.flush({
+        engine: searchEngineName(),
+        index: state.index?.status().state ?? null,
+      }),
+    300_000,
+  );
+  summary.unref?.();
+  return state.search;
+};
+
+/** Starts loading the search index at boot rather than on the first search. */
+export function warmCatalogSearch() {
+  if (searchEngineName() === "qirvox") catalogIndex().start();
+  provider();
+}
+
+/** This process's search engine, for /api/health/search: no queries, no people. */
+export function catalogSearchStatus() {
+  return {
+    engine: searchEngineName(),
+    index: state.index ? state.index.status() : null,
+    ...state.metrics.snapshot(),
+  };
+}
 
 export const localSearch = {
-  async search(...args: Parameters<PostgresSearchProvider["search"]>) {
+  async search(...args: Parameters<CatalogSearch["search"]>) {
     const key =
       "local-search:v2:" +
       createHash("sha256").update(JSON.stringify(args)).digest("hex");
@@ -60,7 +137,7 @@ export const localSearch = {
       ).get(key) ?? []
     );
   },
-  async browse(...args: Parameters<PostgresSearchProvider["browse"]>) {
+  async browse(...args: Parameters<CatalogSearch["browse"]>) {
     const key =
       "local-browse:v2:" +
       createHash("sha256").update(JSON.stringify(args)).digest("hex");

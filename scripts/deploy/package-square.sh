@@ -123,6 +123,18 @@ argon_tmp="$(mktemp -d)"
 mkdir -p "${argon_dir}"
 tar -xzf "$(ls "${argon_tmp}"/*.tgz | head -1)" -C "${argon_dir}" --strip-components=1
 rm -rf "${argon_tmp}"
+# The search engine's Node-API module, built for Linux by the deploy workflow
+# (napi build in qirvox/node). The app loads it from qirvox/node relative to
+# the standalone server's directory; without it search falls back to
+# PostgreSQL, but a deploy that meant to ship it should not quietly not.
+qirvox_dir="${out}/.next/standalone/qirvox/node"
+if [ ! -f "${root}/qirvox/node/qirvox.linux-x64-gnu.node" ]; then
+  echo "package-square: qirvox/node/qirvox.linux-x64-gnu.node is missing; build it with npm run build in qirvox/node on Linux" >&2
+  exit 1
+fi
+mkdir -p "${qirvox_dir}"
+cp "${root}/qirvox/node/index.js" "${root}/qirvox/node/package.json" "${root}/qirvox/node/qirvox.linux-x64-gnu.node" "${qirvox_dir}/"
+
 # Source maps are optional debugging metadata and exceed the upload size budget
 # when complete modules are included for independent runtime jobs.
 find "${out}" -type f -name '*.map' -delete

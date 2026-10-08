@@ -1,0 +1,83 @@
+name: Qirvox
+
+# The search engine on the platforms it ships to (Linux x64, the server) and
+# is developed on (Windows x64): Rust checks and tests, then the Node-API
+# module built the napi-rs way and exercised from Node against the real
+# binary.
+
+on:
+  push:
+    paths:
+      - "qirvox/**"
+      - ".github/workflows/qirvox.yml"
+  pull_request:
+    paths:
+      - "qirvox/**"
+      - ".github/workflows/qirvox.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qirvox-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64 (glibc)
+            os: ubuntu-latest
+            binary: qirvox.linux-x64-gnu.node
+          - name: Windows x64
+            os: windows-latest
+            binary: qirvox.win32-x64-msvc.node
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: qirvox
+
+      - name: Rust format, lints and tests
+        working-directory: qirvox
+        run: |
+          cargo fmt --all --check
+          cargo clippy --release --workspace --all-targets -- -D warnings
+          cargo test --release --workspace
+
+      - name: Build the Node-API module (napi-rs)
+        working-directory: qirvox/node
+        run: |
+          npm ci
+          npm run build
+          test -f "${{ matrix.binary }}"
+          node -e 'const q = require("./index.js"); console.log("loaded", Object.keys(q).join(", "))'
+
+      - name: Exercise the module from Node
+        working-directory: qirvox/node
+        run: npm test
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qirvox-${{ matrix.os }}
+          path: qirvox/node/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 14

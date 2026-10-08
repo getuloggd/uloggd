@@ -17,3 +17,7 @@ src/integrations/spawnd/data/
 public/models/
 public/nsfw/
 package-lock.json
+
+# Written by napi-rs on every build of the Qirvox module.
+qirvox/node/index.js
+qirvox/node/index.d.ts

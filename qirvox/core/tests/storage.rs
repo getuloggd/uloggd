@@ -197,3 +197,58 @@ fn a_snapshot_keeps_kinds_priors_visibility_and_aliases() {
         ["gta v", "gta 5", "grand theft auto 5"]
     );
 }
+
+#[test]
+fn a_streamed_build_answers_like_a_whole_one() {
+    let mut builder = Index::builder();
+    for document in documents() {
+        builder.add(&document).unwrap();
+    }
+    assert_eq!(builder.len(), documents().len());
+    let streamed = Engine::new(builder.finish());
+    assert_eq!(answers(&streamed), answers(&catalogue()));
+}
+
+#[test]
+fn reload_swaps_in_a_snapshot_and_keeps_the_index_on_failure() {
+    let engine = catalogue();
+    let path = temp("reload");
+    Engine::build(vec![game(
+        "only",
+        "Only Game",
+        &[],
+        0.5,
+        Visibility::Normal,
+    )])
+    .unwrap()
+    .save(&path)
+    .unwrap();
+    engine.reload(&path).unwrap();
+    assert_eq!(engine.stats().documents, 1);
+    std::fs::write(&path, b"broken").unwrap();
+    assert!(engine.reload(&path).is_err());
+    assert_eq!(
+        engine.stats().documents,
+        1,
+        "a failed reload leaves the index"
+    );
+    assert!(engine.reload(&temp("missing")).is_err());
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn a_streamed_build_in_any_order_with_replacements_answers_like_a_whole_one() {
+    // Ids ascending (the indexer's order), every document twice: the second
+    // copy replaces the first, and finish drops the replaced ones.
+    let mut sorted = documents();
+    sorted.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut builder = Index::builder();
+    for document in sorted.iter().chain(sorted.iter()) {
+        builder.add(document).unwrap();
+    }
+    let index = builder.finish();
+    assert_eq!(index.dead_ratio(), 0.0);
+    let streamed = Engine::new(index);
+    assert_eq!(answers(&streamed), answers(&catalogue()));
+    assert_eq!(top(&streamed, "megaman x5"), "Mega Man X5");
+}

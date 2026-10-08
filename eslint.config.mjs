@@ -19,6 +19,9 @@ const eslintConfig = defineConfig([
     "test-results/**",
     ".migration-artifacts/**",
     "playwright-report/**",
+    // Written by napi-rs on every build of the Qirvox module.
+    "qirvox/node/index.d.ts",
+    "qirvox/node/node_modules/**",
   ]),
   {
     // The launcher and its modules run under plain Node before

@@ -10,9 +10,8 @@
  * .migration-artifacts/qirvox/.
  */
 import { execFileSync } from "node:child_process";
-import { createReadStream } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { createInterface } from "node:readline";
+import { readNdjson } from "./ndjson.mts";
 import {
   judge,
   SEARCH_CORPUS,
@@ -30,11 +29,12 @@ const fold = (text: string) =>
   text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
 const games = new Map<number, Game>();
-for await (const line of createInterface({
-  input: createReadStream(".qirvox/games.ndjson"),
-})) {
-  if (!line) continue;
-  const row = JSON.parse(line);
+for await (const row of readNdjson<{
+  id: string;
+  name: string;
+  category: number | null;
+  tier: number;
+}>(".qirvox/games.ndjson")) {
   const id = Number(row.id);
   games.set(id, {
     id,

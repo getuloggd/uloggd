@@ -8,6 +8,10 @@
  * refuses any write), pages by id, and writes NDJSON to .qirvox/ (ignored by
  * git). Only the search columns: no payloads, nothing about people.
  *
+ * With --full, also the filter columns and each game's payload (the public
+ * IGDB document the app renders), so a local copy can run filtered pages and
+ * hydration as production does: about a gigabyte.
+ *
  * Never prints the connection string or any credential.
  */
 import nextEnv from "@next/env";
@@ -19,7 +23,8 @@ import { postgresConnection } from "../../src/server/db/postgres-tls.js";
 
 nextEnv.loadEnvConfig(process.cwd(), true);
 const OUT = ".qirvox";
-const PAGE = 20_000;
+const full = process.argv.includes("--full");
+const PAGE = full ? 5_000 : 20_000;
 
 const client = new Client({
   ...postgresConnection(process.env, "CATALOG_DATABASE_URL"),
@@ -45,7 +50,12 @@ try {
       `select id::text,name,slug,aliases,aliases_folded,category,status,
          first_release_date::text,cover_image_id,catalog_relevance_tier as tier,
          catalog_relevance_score as relevance,deleted_at is not null as deleted,
-         parent_game_id::text,version_parent_id::text,search_text
+         parent_game_id::text,version_parent_id::text,search_text${
+           full
+             ? `,genre_ids,platform_ids,theme_ids,mode_ids,perspective_ids,company_ids,
+         engine_ids,collection_ids,franchise_ids,detail_complete,payload`
+             : ""
+         }
        from catalog.games g where g.id>$1 order by g.id limit $2`,
       [after, PAGE],
     );

@@ -55,6 +55,8 @@
     "qirvox:benchmark": "tsx scripts/qirvox/benchmark.mts",
     "qirvox:benchmark:integration": "tsx scripts/qirvox/integration-benchmark.mts",
     "qirvox:report": "tsx scripts/qirvox/report.mts",
+    "qirvox:benchmark:path": "tsx scripts/qirvox/full-path-benchmark.mts",
+    "qirvox:validate": "tsx scripts/qirvox/validate-endpoints.mts",
     "qirvox:test": "cargo test --release --manifest-path qirvox/Cargo.toml",
     "db:backup": "tsx scripts/db/backup-database.mts"
   },

@@ -18,6 +18,6 @@ pub mod text;
 
 pub use document::{Document, Field, Rank, Visibility};
 pub use engine::{Engine, Stats};
-pub use index::{Index, IndexError};
+pub use index::{Builder, Index, IndexError};
 pub use search::{search, Explain, Hit, SearchOptions, SearchResult};
 pub use storage::StorageError;

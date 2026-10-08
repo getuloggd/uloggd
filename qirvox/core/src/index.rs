@@ -138,6 +138,50 @@ impl Index {
         Ok(index)
     }
 
+    /// Starts a build that takes documents one at a time (see `Builder`).
+    pub fn builder() -> Builder {
+        Builder {
+            index: Index::new(),
+        }
+    }
+
+    /// Renumbers the live documents by descending prior (ties keep their
+    /// order) and drops the dead: what `build` gets by sorting its input,
+    /// for an index filled in another order.
+    fn renumber_by_prior(&mut self) {
+        let mut order: Vec<DocId> = self.live_docs().collect();
+        order.sort_by(|a, b| {
+            self.docs[*b as usize]
+                .prior
+                .total_cmp(&self.docs[*a as usize].prior)
+        });
+        let mut renumber = vec![DocId::MAX; self.docs.len()];
+        for (new, old) in order.iter().enumerate() {
+            renumber[*old as usize] = new as DocId;
+        }
+        let mut docs = Vec::with_capacity(order.len());
+        for old in &order {
+            docs.push(self.docs[*old as usize].clone());
+        }
+        // Titles stay where they are in the arena; only their owner changes.
+        // A dead document's titles keep DocId::MAX and leave the keys.
+        for title in &mut self.titles {
+            title.doc = renumber[title.doc as usize];
+        }
+        for list in &mut self.postings {
+            list.retain_mut(|doc| {
+                *doc = renumber[*doc as usize];
+                *doc != DocId::MAX
+            });
+            list.sort_unstable();
+        }
+        self.docs = docs;
+        self.ids = IdMap::default();
+        for doc in 0..self.docs.len() as DocId {
+            self.ids.insert(&self.docs, doc);
+        }
+    }
+
     /// Gives back the room arrays kept for growth (up to half of each).
     fn shrink(&mut self) {
         self.docs.shrink_to_fit();
@@ -364,9 +408,12 @@ impl Index {
     }
 
     pub(crate) fn sort_keys(&mut self) {
-        let mut by_compact: Vec<TitleId> = (0..self.titles.len() as TitleId).collect();
+        let owned = |t: &TitleId| self.titles[*t as usize].doc != DocId::MAX;
+        let mut by_compact: Vec<TitleId> =
+            (0..self.titles.len() as TitleId).filter(owned).collect();
         by_compact.sort_unstable_by(|a, b| self.compact_order(*a, *b));
         let mut by_sequence: Vec<TitleId> = (0..self.titles.len() as TitleId)
+            .filter(owned)
             .filter(|t| has_numeral(self.title_text(*t)))
             .collect();
         by_sequence.sort_unstable_by(|a, b| self.sequence_order(*a, *b));
@@ -447,6 +494,39 @@ impl Index {
             ("keys", keys),
             ("typo index", self.fuzzy.heap_bytes()),
         ]
+    }
+}
+
+/// A build fed one document at a time, for sources too large to hold as
+/// documents and an index at once (the indexer streams the catalogue).
+///
+/// Documents may arrive in any order (the indexer reads by id, the cheapest
+/// scan): `finish` renumbers them by descending prior, as `Index::build`
+/// does, so a search can stop scoring early either way. A later document
+/// with an id already added replaces it; `finish` drops the replaced.
+pub struct Builder {
+    index: Index,
+}
+
+impl Builder {
+    pub fn add(&mut self, document: &Document) -> Result<(), IndexError> {
+        self.index.add(document, false)
+    }
+
+    /// Documents added so far, replacements counted once.
+    pub fn len(&self) -> usize {
+        self.index.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.index.is_empty()
+    }
+
+    pub fn finish(mut self) -> Index {
+        self.index.renumber_by_prior();
+        self.index.sort_keys();
+        self.index.shrink();
+        self.index
     }
 }
 

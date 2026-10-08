@@ -23,8 +23,10 @@ themselves from PostgreSQL, as it does today. The index is a projection: it
 can be deleted at any time and rebuilt from the catalogue, and no search
 touches the database.
 
-**Status**: a working, tested engine beside the product. Production search
-is unchanged and still PostgreSQL's (`src/integrations/catalog-postgres`).
+**Status**: Qirvox answers uloggd's game search (global search,
+catalogue pages, counts), through napi-rs, with PostgreSQL search as the
+automatic fallback; `SEARCH_ENGINE=postgres` turns it off without a deploy.
+See [production.md](production.md).
 
 ## Documents
 
@@ -35,6 +37,7 @@ is unchanged and still PostgreSQL's (`src/integrations/catalog-postgres`).
 | [fuzzy-experiment.md](fuzzy-experiment.md) | The "word as a number" hypothesis tested against SymSpell, a BK-tree, trigrams and MinHash                                                               |
 | [integration.md](integration.md)           | Node-API in process, a separate service, or both: measured, and the choice for phase one                                                                 |
 | [benchmarks.md](benchmarks.md)             | Every number, how it was taken, and how to take it again                                                                                                 |
+| [production.md](production.md)             | How the app uses it: the path of a search, fallback, the index of a worker, deploy, rollback, observability, the whole request measured                  |
 
 ## Layout
 

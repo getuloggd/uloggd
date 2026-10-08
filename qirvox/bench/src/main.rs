@@ -187,14 +187,22 @@ fn latency(path: &str, queries: &str, runs: Option<String>, threads: Option<Stri
     let mut all = Vec::new();
     for query in &queries {
         let mut times = Vec::with_capacity(runs);
+        let mut retrieval = Vec::with_capacity(runs);
+        let mut ranking = Vec::with_capacity(runs);
         let mut candidates = 0;
+        let mut scored = 0;
         for _ in 0..runs {
             let started = Instant::now();
             let result = engine.search(query, &options);
             times.push(started.elapsed());
+            retrieval.push(result.retrieval_us);
+            ranking.push(result.ranking_us);
             candidates = result.candidates;
+            scored = result.scored;
         }
         times.sort();
+        retrieval.sort_by(f32::total_cmp);
+        ranking.sort_by(f32::total_cmp);
         all.extend_from_slice(&times);
         per_query.push(serde_json::json!({
             "query": query,
@@ -202,6 +210,9 @@ fn latency(path: &str, queries: &str, runs: Option<String>, threads: Option<Stri
             "p95_ms": percentile(&times, 0.95),
             "p99_ms": percentile(&times, 0.99),
             "candidates": candidates,
+            "scored": scored,
+            "retrieval_p50_ms": retrieval[retrieval.len() / 2] / 1e3,
+            "ranking_p50_ms": ranking[ranking.len() / 2] / 1e3,
         }));
     }
     all.sort();

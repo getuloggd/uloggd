@@ -69,7 +69,7 @@ for option B must use a pooled `http.Agent` with `setNoDelay`, not `fetch`.
   runner already has) before `package:square`. Option B additionally needs
   `server.js` to start, supervise and health-check the binary.
 
-## Choice for phase one: A, Node-API, synchronous search
+## Choice for phase one: A, Node-API, synchronous search (in production: see production.md)
 
 For games alone, A is the least to operate: no new process, port or
 supervision, a deployment path the app already uses for argon2, and the

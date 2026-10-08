@@ -10,20 +10,18 @@
  */
 import nextEnv from "@next/env";
 import { Client } from "pg";
-import { createReadStream, createWriteStream } from "node:fs";
+import { createWriteStream } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { once } from "node:events";
-import { createInterface } from "node:readline";
+import { readNdjson } from "./ndjson.mts";
 import { postgresConnection } from "../../src/server/db/postgres-tls.js";
-import { gameDocument, type CatalogGameRow } from "./game-documents.mts";
+import {
+  gameDocument,
+  type CatalogGameRow,
+} from "../../src/integrations/qirvox/game-documents";
 
 const OUT = ".qirvox/documents.ndjson";
 const fromSnapshot = process.argv.includes("--from-snapshot");
-
-async function* lines(path: string) {
-  for await (const line of createInterface({ input: createReadStream(path) }))
-    if (line) yield JSON.parse(line);
-}
 
 async function* fromDatabase(): AsyncGenerator<
   [CatalogGameRow[], Map<string, number>]
@@ -70,10 +68,13 @@ async function* fromFiles(): AsyncGenerator<
   [CatalogGameRow[], Map<string, number>]
 > {
   const signals = new Map<string, number>();
-  for await (const row of lines(".qirvox/community-signals.ndjson"))
+  for await (const row of readNdjson<{
+    game_id: string;
+    popularity_score: number;
+  }>(".qirvox/community-signals.ndjson"))
     signals.set(row.game_id, row.popularity_score);
   let batch: CatalogGameRow[] = [];
-  for await (const row of lines(".qirvox/games.ndjson")) {
+  for await (const row of readNdjson<CatalogGameRow>(".qirvox/games.ndjson")) {
     batch.push(row);
     if (batch.length === 20000) {
       yield [batch, signals];
