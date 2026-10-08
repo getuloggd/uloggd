@@ -23,6 +23,10 @@ use crate::text::{self, analyze, roman_of};
 
 /// Typed words considered; the rest of a long query is ignored.
 pub const MAX_WORDS: usize = 10;
+/// Characters of a query read at all: past any title anyone types, and a
+/// bound on the work a query costs whoever sends it (the whole query is
+/// folded and keyed, not just its first words).
+pub const MAX_QUERY_CHARS: usize = 256;
 /// Terms a prefix may expand to (the most frequent first).
 const PREFIX_TERMS: usize = 64;
 /// Titles a compact prefix may bring in.
@@ -40,6 +44,13 @@ pub struct SearchOptions {
     pub typo_first_letter: bool,
     /// Attach the reasons for each score.
     pub explain: bool,
+    /// Record how the query was read and its candidates found
+    /// (`SearchResult::trace`), for `qirvox explain`. Costs a little.
+    pub trace: bool,
+    /// Score every candidate instead of skipping those that cannot make the
+    /// page. The same results, slower: for proving that the skipping is
+    /// exact (tests, `qirvox verify-bound`).
+    pub exhaustive: bool,
 }
 
 impl Default for SearchOptions {
@@ -51,6 +62,8 @@ impl Default for SearchOptions {
             prior_weight: rank::PRIOR_WEIGHT,
             typo_first_letter: true,
             explain: false,
+            trace: false,
+            exhaustive: false,
         }
     }
 }
@@ -91,6 +104,70 @@ pub struct Explain {
     pub sequence: &'static str,
 }
 
+/// How a query was read and its candidates found: the pipeline before
+/// ranking, for debugging (`qirvox explain`).
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+pub struct Trace {
+    /// Characters past MAX_QUERY_CHARS were not read.
+    pub truncated: bool,
+    pub folded: String,
+    /// The words joined ("megamanx5"), and with numerals as digits.
+    pub compact: String,
+    pub sequence_key: String,
+    pub numbers: Vec<u32>,
+    pub words: Vec<WordTrace>,
+    /// Titles brought in by the whole query as one key.
+    pub keyed_titles: usize,
+    /// Titles brought in as starting with the query typed joined (0 when
+    /// over the limit, and so not used).
+    pub compact_prefixed_titles: usize,
+    pub candidates: usize,
+    /// Candidates with every word, and with all but one.
+    pub complete: usize,
+    pub partial: usize,
+    /// Whether the partial ones were scored (the complete did not fill the
+    /// page).
+    pub partial_used: bool,
+    /// The word every partial candidate must have.
+    pub required: Option<String>,
+    /// Whether each candidate was bounded by its own words (exact masks).
+    pub exact_bounds: bool,
+    pub scored: usize,
+    /// Candidates not scored: even a perfect match could not make the page.
+    pub skipped: usize,
+}
+
+/// One typed word: what it is taken for, and what each way of matching it
+/// found in the index.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+pub struct WordTrace {
+    pub text: String,
+    /// "word", "number" (digits or a roman numeral) or "code" (letters and
+    /// digits, "x5").
+    pub kind: &'static str,
+    pub last: bool,
+    /// Too short to know finished (rank.rs, QueryWord::open).
+    pub open: bool,
+    pub typo_budget: u8,
+    /// Documents with the word itself, and with its numeral twin.
+    pub exact: usize,
+    pub numeral_twin: usize,
+    /// Words it is the start of, looked up (and whether there were more).
+    pub prefix_terms: usize,
+    pub prefix_cut: bool,
+    /// Words within its typo budget.
+    pub typo_terms: usize,
+    /// Documents with it split in two, joined with the next word, or as an
+    /// acronym (alone and with the next word).
+    pub split: usize,
+    pub joined: usize,
+    pub acronym: usize,
+    pub acronym_joined: usize,
+    /// Documents reached by its certain forms, and by any.
+    pub certain: usize,
+    pub reach: usize,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
 pub struct SearchResult {
     pub hits: Vec<Hit>,
@@ -105,6 +182,9 @@ pub struct SearchResult {
     pub retrieval_us: f32,
     /// Time spent scoring and ordering them, in microseconds.
     pub ranking_us: f32,
+    /// With `SearchOptions::trace`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trace: Option<Box<Trace>>,
 }
 
 /// Per-thread scratch, sized to the index once and reused: a stamp marks the
@@ -185,11 +265,16 @@ fn split_points(word: &[char]) -> impl Iterator<Item = usize> + '_ {
 
 pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResult {
     let started = std::time::Instant::now();
+    let truncated = query.char_indices().nth(MAX_QUERY_CHARS);
+    let query = match truncated {
+        Some((end, _)) => &query[..end],
+        None => query,
+    };
     let analysis = analyze(query);
     if analysis.compact.is_empty() || index.is_empty() {
         return SearchResult::default();
     }
-    let words: Vec<QueryWord> = analysis
+    let mut words: Vec<QueryWord> = analysis
         .words
         .iter()
         .take(MAX_WORDS)
@@ -235,9 +320,38 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
         // reach says more about the guess than about the word.
         let mut certain = vec![0usize; words.len()];
         let mut reach = vec![0usize; words.len()];
+        let mut acronym = vec![false; words.len()];
+        // Whether the last word's prefixes were more than were looked up.
+        let mut prefix_cut = false;
+        let mut acronym_joined = vec![false; words.len()];
 
+        let mut traces: Vec<WordTrace> = Vec::new();
+        let postings_of =
+            |term: Option<TermId>| term.map_or(0, |t| index.postings[t as usize].len());
         for (i, word) in words.iter().enumerate() {
             let bit = 1u16 << i;
+            let mut trace = options.trace.then(|| WordTrace {
+                text: word.text.clone(),
+                kind: if word.numeral.is_some() {
+                    "number"
+                } else if word.chars.iter().any(|c| c.is_ascii_digit()) {
+                    "code"
+                } else {
+                    "word"
+                },
+                last: word.last,
+                open: word.open,
+                typo_budget: word.budget,
+                exact: postings_of(index.term(&word.text)),
+                numeral_twin: word.numeral.map_or(0, |v| {
+                    if word.text.chars().all(|c| c.is_ascii_digit()) {
+                        postings_of(roman_of(v).and_then(|r| index.term(r)))
+                    } else {
+                        postings_of(index.term(&v.to_string()))
+                    }
+                }),
+                ..WordTrace::default()
+            });
             let mut terms: Vec<TermId> = Vec::new();
             terms.extend(index.term(&word.text));
             if let Some(value) = word.numeral {
@@ -251,16 +365,27 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                 .map(|t| index.postings[*t as usize].len())
                 .sum();
             if word.last && word.chars.len() >= 2 {
-                terms.extend(index.terms_with_prefix(&word.text, PREFIX_TERMS));
+                let (prefixed, cut) = index.terms_with_prefix(&word.text, PREFIX_TERMS);
+                prefix_cut |= cut;
+                if let Some(t) = trace.as_mut() {
+                    t.prefix_terms = prefixed.len();
+                    t.prefix_cut = cut;
+                }
+                terms.extend(prefixed);
+            } else if word.last {
+                // One letter is not looked up as a prefix, though a title
+                // word starting with it still matches when scored.
+                prefix_cut = true;
             }
             if word.budget > 0 {
-                terms.extend(
+                let typos =
                     index
                         .fuzzy
-                        .within(&word.chars, word.budget, !options.typo_first_letter)
-                        .into_iter()
-                        .map(|(t, _)| t),
-                );
+                        .within(&word.chars, word.budget, !options.typo_first_letter);
+                if let Some(t) = trace.as_mut() {
+                    t.typo_terms = typos.len();
+                }
+                terms.extend(typos.into_iter().map(|(t, _)| t));
             }
             terms.sort_unstable();
             terms.dedup();
@@ -281,17 +406,53 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                         );
                         reach[i] += both.len();
                         certain[i] += both.len();
+                        if let Some(t) = trace.as_mut() {
+                            t.split += both.len();
+                        }
                         for doc in &both {
                             scratch.mark(*doc, bit, false);
                         }
                     }
                 }
             }
+            // An acronym of a name: "gta" for Grand Theft Auto V, "ff7" for
+            // Final Fantasy VII, and with the next word, "ff" + "7".
+            // Counted in reach, not in what the word certainly means: a
+            // typed word that is also some names' initials ("gae" for "a
+            // gae about digging a hole") is not made the word every partial
+            // match must have.
+            // A numeral is a sequel, never the initials themselves ("ii" is
+            // the initials of 400 titles); after an acronym it is joined to it.
+            if word.numeral.is_none() && text::acronym_candidate(&word.text) {
+                let found = index.acronym(&word.text);
+                acronym[i] = !found.is_empty();
+                if let Some(t) = trace.as_mut() {
+                    t.acronym = found.len();
+                }
+                reach[i] += found.len();
+                mark_postings(&mut scratch, found, bit);
+            }
+            if let Some(joined) = word
+                .joined
+                .as_deref()
+                .filter(|j| text::acronym_candidate(j))
+            {
+                let found = index.acronym(joined);
+                acronym_joined[i] = !found.is_empty();
+                if let Some(t) = trace.as_mut() {
+                    t.acronym_joined = found.len();
+                }
+                reach[i] += found.len();
+                mark_postings(&mut scratch, found, bit | (bit << 1));
+            }
             // Join: "mega man" over "megaman", "x 5" over "x5".
             if let Some(joined) = &word.joined {
                 if let Some(term) = index.term(joined) {
                     reach[i] += index.postings[term as usize].len();
                     certain[i] += index.postings[term as usize].len();
+                    if let Some(t) = trace.as_mut() {
+                        t.joined = index.postings[term as usize].len();
+                    }
                     mark_postings(
                         &mut scratch,
                         &index.postings[term as usize],
@@ -299,10 +460,19 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                     );
                 }
             }
+            if let Some(t) = trace {
+                traces.push(t);
+            }
         }
 
+        for (t, (c, r)) in traces.iter_mut().zip(certain.iter().zip(&reach)) {
+            t.certain = *c;
+            t.reach = *r;
+        }
         // The whole query as one key: joined, or with its numerals switched.
-        let keyed = |titles: &[u32], scratch: &mut Scratch| {
+        let mut keyed_titles = 0;
+        let mut keyed = |titles: &[u32], scratch: &mut Scratch| {
+            keyed_titles += titles.len();
             for title in titles {
                 scratch.mark(index.titles[*title as usize].doc, full, true);
             }
@@ -314,15 +484,22 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
         } else if !analysis.numbers.is_empty() {
             keyed(index.sequence_equal(&analysis.sequence_key), &mut scratch);
         }
+        let mut compact_prefixed_titles = 0;
         if analysis.compact.chars().count() >= 4 {
             let prefixed = index.compact_prefixed(&analysis.compact);
             if prefixed.len() <= COMPACT_PREFIX_TITLES {
+                compact_prefixed_titles = prefixed.len();
                 for title in prefixed {
                     scratch.mark(index.titles[*title as usize].doc, full, false);
                 }
             }
         }
 
+        for (i, word) in words.iter_mut().enumerate() {
+            word.acronym = acronym[i];
+            word.acronym_joined = acronym_joined[i];
+        }
+        let words = &words[..];
         let candidates = scratch.touched.len();
         let retrieved = started.elapsed();
         let allowed = |doc: DocId| {
@@ -366,24 +543,27 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
             })
             .collect();
         let selective: u16 = least(&judged).or_else(|| least(&reach)).unwrap_or(full);
-        let mut pool: Vec<DocId> = Vec::new();
-        let mut short: Vec<DocId> = Vec::new();
+        // Each candidate with the typed words retrieval found in it.
+        let mut pool: Vec<(DocId, u16)> = Vec::new();
+        let mut short: Vec<(DocId, u16)> = Vec::new();
         for &doc in &scratch.touched {
             if !allowed(doc) {
                 continue;
             }
             let mask = scratch.mask[doc as usize];
             if mask == full || scratch.key[doc as usize] {
-                pool.push(doc);
+                pool.push((doc, full));
             } else if n >= 2 && mask.count_ones() as usize + 1 >= n && mask & selective != 0 {
-                short.push(doc);
+                short.push((doc, mask));
             }
         }
         let full_normal = pool
             .iter()
-            .filter(|d| index.docs[**d as usize].visibility == Visibility::Normal)
+            .filter(|(d, _)| index.docs[*d as usize].visibility == Visibility::Normal)
             .count();
-        if full_normal < need {
+        let (complete, partial) = (pool.len(), short.len());
+        let partial_used = full_normal < need;
+        if partial_used {
             pool.extend(short);
         }
         drop(scratch);
@@ -394,21 +574,48 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
         // the prior as the part known before scoring.
         pool.sort_unstable();
         let weight = options.prior_weight.clamp(0.0, 1.0);
-        let ceiling = rank::MAX_BUCKET as f32 + (1.0 - weight);
+        // The best bucket this query can reach: with an open last word no
+        // match is certain (rank.rs), one level below the maximum. Exact,
+        // so it never skips a document that could make the page, and the
+        // difference between skipping almost all of a two-letter query's
+        // candidates and none of them.
+        let open = words.last().is_some_and(|w| w.open);
+        // A document cannot score a word retrieval did not find in it: every
+        // way a word matches (itself, its numeral twin, a prefix, a typo, a
+        // split, a join, an acronym, the compact keys) is looked up the same
+        // in both stages. So its words bound its bucket, as long as the
+        // lookup was whole: the last word's prefixes all looked up, typos
+        // looked up on any letter.
+        let exact_masks = !prefix_cut && options.typo_first_letter;
+        let last_bit = 1u16 << (n - 1).min(15);
+        let ceiling = |mask: u16| {
+            let (matched, open) = if exact_masks {
+                // Uncertain only if it has the open word at all: one lacking
+                // it is certain of the words it has.
+                (mask.count_ones() as usize, open && mask & last_bit != 0)
+            } else {
+                (n, open)
+            };
+            rank::ceiling(matched.min(n), n, open) as f32 + (1.0 - weight)
+        };
         let mut floor: std::collections::BinaryHeap<std::cmp::Reverse<Ordered>> =
             std::collections::BinaryHeap::new();
         let mut scored: Vec<(f32, DocId, TitleScore)> = Vec::with_capacity(pool.len().min(4096));
         let mut skipped_normal = 0usize;
-        for &doc in &pool {
+        let mut skipped = 0usize;
+        for &(doc, mask) in &pool {
             let record = &index.docs[doc as usize];
-            if floor.len() >= need.max(1) {
-                let bound = (ceiling + weight * record.prior) / rank::BUCKETS;
-                if bound <= floor.peek().map_or(0.0, |r| r.0 .0) {
+            if floor.len() >= need.max(1) && !options.exhaustive {
+                let bound = (ceiling(mask) + weight * record.prior) / rank::BUCKETS;
+                // Strictly below: a document that could tie the last place may
+                // still win it on the tie-break (by id).
+                if bound < floor.peek().map_or(0.0, |r| r.0 .0) {
                     skipped_normal += usize::from(record.visibility == Visibility::Normal);
+                    skipped += 1;
                     continue;
                 }
             }
-            let best = best_title(index, doc, &words, &analysis);
+            let best = best_title(index, doc, words, &analysis);
             if !best.is_match() {
                 continue;
             }
@@ -488,6 +695,27 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
             })
             .collect();
         let finished = started.elapsed();
+        let trace = options.trace.then(|| {
+            Box::new(Trace {
+                truncated: truncated.is_some(),
+                folded: analysis.folded.clone(),
+                compact: analysis.compact.clone(),
+                sequence_key: analysis.sequence_key.clone(),
+                numbers: analysis.numbers.clone(),
+                words: traces,
+                keyed_titles,
+                compact_prefixed_titles,
+                candidates,
+                complete,
+                partial,
+                partial_used,
+                required: (n >= 2 && selective != full)
+                    .then(|| words[selective.trailing_zeros() as usize].text.clone()),
+                exact_bounds: exact_masks,
+                scored: scored_count,
+                skipped,
+            })
+        });
         SearchResult {
             hits,
             candidates,
@@ -495,6 +723,7 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
             total,
             retrieval_us: retrieved.as_secs_f32() * 1e6,
             ranking_us: (finished - retrieved).as_secs_f32() * 1e6,
+            trace,
         }
     })
 }

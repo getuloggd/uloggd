@@ -177,6 +177,164 @@ pub fn analyze(text: &str) -> Analysis {
     }
 }
 
+/// The longest acronym indexed, in characters.
+pub const ACRONYM_MAX: usize = 10;
+
+/// Whether a typed word could be an acronym: two to ten characters, some of
+/// them letters.
+pub fn acronym_candidate(word: &str) -> bool {
+    let length = word.chars().count();
+    (2..=ACRONYM_MAX).contains(&length) && word.chars().any(char::is_alphabetic)
+}
+
+/// The acronyms a name is abbreviated to, each with the words it stands for
+/// (first word, end word, exclusive).
+///
+/// Players abbreviate a name from where it starts reading: the name's start,
+/// the start of each part after a separator (":", " - ", brackets), and the
+/// start after a leading "the". From each such start, the initials run to
+/// three places: before the first number ("gta" for Grand Theft Auto V),
+/// through it ("gta5" and "gtav"), and to the end of the part ("botw" for
+/// Breath of the Wild). The whole name gives one more ("tlozbotw"). A number
+/// stands as itself, in digits and in roman numerals ("ff7", "ffvii"); the
+/// "s" of a possessive is not a word ("ac" for Assassin's Creed).
+///
+/// Bounded: two or more words, two to ten characters, so a name yields a
+/// handful of keys, not every run of its words.
+pub fn acronyms(folded: &str) -> Vec<(usize, usize, String)> {
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    let mut start = None;
+    for (at, c) in folded
+        .char_indices()
+        .chain(std::iter::once((folded.len(), ' ')))
+    {
+        match (is_word_char(c) && at < folded.len(), start) {
+            (true, None) => start = Some(at),
+            (false, Some(s)) => {
+                spans.push((s, at));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    let words: Vec<&str> = spans.iter().map(|(s, e)| &folded[*s..*e]).collect();
+    if words.len() < 2 {
+        return Vec::new();
+    }
+    // Part starts: the name's, and after each separator between two words.
+    let separated = |gap: &str| {
+        gap.contains([
+            ':', '(', ')', '[', ']', '|', '/', '~', '\u{2013}', '\u{2014}',
+        ]) || (gap.contains('-') && gap.contains(' '))
+    };
+    let mut parts = vec![0];
+    for i in 1..words.len() {
+        if separated(&folded[spans[i - 1].1..spans[i].0]) {
+            parts.push(i);
+        }
+    }
+    parts.push(words.len());
+
+    let mut out: Vec<(usize, usize, String)> = Vec::new();
+    let mut add = |first: usize, end: usize| {
+        let run = &words[first..end];
+        if run.iter().filter(|w| **w != "s").count() < 2 {
+            return;
+        }
+        let mut digits = String::new();
+        let mut roman = String::new();
+        for word in run {
+            if *word == "s" {
+                continue;
+            }
+            match numeral_value(word) {
+                Some(value) => {
+                    digits.push_str(&value.to_string());
+                    roman.push_str(roman_of(value).unwrap_or(word));
+                }
+                None if word.chars().all(|c| c.is_ascii_digit()) => {
+                    digits.push_str(word);
+                    roman.push_str(word);
+                }
+                None => {
+                    let initial = word.chars().next().unwrap_or(' ');
+                    digits.push(initial);
+                    roman.push(initial);
+                }
+            }
+        }
+        for key in [digits, roman] {
+            let length = key.chars().count();
+            if (2..=ACRONYM_MAX).contains(&length)
+                && !out
+                    .iter()
+                    .any(|(f, e, k)| *f == first && *e == end && *k == key)
+            {
+                out.push((first, end, key));
+            }
+        }
+    };
+    for pair in parts.windows(2) {
+        let (part_start, part_end) = (pair[0], pair[1]);
+        let mut starts = vec![part_start];
+        if words[part_start] == "the" && part_end - part_start >= 3 {
+            starts.push(part_start + 1);
+        }
+        for first in starts {
+            let numeral = (first..part_end).find(|&i| numeral_value(words[i]).is_some());
+            if let Some(n) = numeral {
+                add(first, n);
+                add(first, n + 1);
+            }
+            add(first, part_end);
+        }
+    }
+    if parts.len() > 2 {
+        add(0, words.len());
+    }
+    out
+}
+
+/// Whether a name could be abbreviated to an acronym starting with `first`:
+/// one of the words acronyms start from (the name's first, the one after a
+/// leading "the", the first after a separator) starts with it. Checked
+/// without allocating, before `acronyms` builds the name's runs.
+pub fn acronym_may_start(folded: &str, first: char) -> bool {
+    let mut previous_end = None;
+    let mut index = 0;
+    let mut after_the = false;
+    let mut chars = folded.char_indices().peekable();
+    while let Some((at, c)) = chars.next() {
+        if !is_word_char(c) {
+            continue;
+        }
+        let start = at;
+        let mut end = at + c.len_utf8();
+        while let Some(&(next_at, next)) = chars.peek() {
+            if !is_word_char(next) {
+                break;
+            }
+            end = next_at + next.len_utf8();
+            chars.next();
+        }
+        let anchor = index == 0
+            || after_the
+            || previous_end.is_some_and(|e: usize| {
+                let gap = &folded[e..start];
+                gap.contains([
+                    ':', '(', ')', '[', ']', '|', '/', '~', '\u{2013}', '\u{2014}',
+                ]) || (gap.contains('-') && gap.contains(' '))
+            });
+        if anchor && c == first {
+            return true;
+        }
+        after_the = index == 0 && &folded[start..end] == "the";
+        previous_end = Some(end);
+        index += 1;
+    }
+    false
+}
+
 /// Edit distance between two short words, counting a swap of neighbours as
 /// one edit (optimal string alignment), or None when it exceeds `max`.
 pub fn distance_within(a: &[char], b: &[char], max: u8) -> Option<u8> {
@@ -278,6 +436,74 @@ mod tests {
         assert!(!same_word("i", "1"));
         assert_eq!(roman_of(7), Some("vii"));
         assert_eq!(roman_of(1), None);
+    }
+
+    fn keys(name: &str) -> Vec<String> {
+        let mut keys: Vec<String> = acronyms(&fold(name))
+            .into_iter()
+            .map(|(_, _, k)| k)
+            .collect();
+        keys.sort();
+        keys.dedup();
+        keys
+    }
+
+    #[test]
+    fn acronyms_read_from_where_a_name_starts() {
+        assert_eq!(keys("Grand Theft Auto V"), ["gta", "gta5", "gtav"]);
+        assert_eq!(keys("Final Fantasy VII"), ["ff", "ff7", "ffvii"]);
+        let zelda = keys("The Legend of Zelda: Breath of the Wild");
+        for key in ["tloz", "loz", "botw", "tlozbotw"] {
+            assert!(zelda.contains(&key.to_string()), "{key}: {zelda:?}");
+        }
+        assert!(keys("Call of Duty: Black Ops").contains(&"cod".to_string()));
+        assert!(keys("Assassin's Creed").contains(&"ac".to_string()));
+        assert!(keys("Metal Gear Solid 3: Snake Eater").contains(&"mgs3".to_string()));
+    }
+
+    #[test]
+    fn acronym_starts_are_checked_without_building() {
+        assert!(acronym_may_start("grand theft auto v", 'g'));
+        assert!(acronym_may_start(
+            "the legend of zelda: breath of the wild",
+            'l'
+        ));
+        assert!(acronym_may_start(
+            "the legend of zelda: breath of the wild",
+            'b'
+        ));
+        assert!(!acronym_may_start(
+            "the legend of zelda: breath of the wild",
+            'w'
+        ));
+        assert!(!acronym_may_start("counter-strike 2", 's'));
+        // Every start acronyms() reads from passes the check.
+        for name in [
+            "assassin's creed",
+            "pac-man - championship edition",
+            "metal gear solid 3: snake eater",
+        ] {
+            for (first, _, key) in acronyms(name) {
+                let _ = first;
+                assert!(
+                    acronym_may_start(name, key.chars().next().unwrap()),
+                    "{name} {key}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn acronyms_stay_few_and_bounded() {
+        assert!(keys("Minecraft").is_empty());
+        // A hyphen inside a word does not start a part.
+        assert_eq!(keys("Counter-Strike 2"), ["cs", "cs2", "csii"]);
+        let long = keys("A Very Long Title With Far Too Many Words In It To Abbreviate");
+        assert!(
+            long.iter().all(|k| k.chars().count() <= ACRONYM_MAX),
+            "{long:?}"
+        );
+        assert!(keys("Pac-Man - Championship Edition").len() <= 6);
     }
 
     #[test]

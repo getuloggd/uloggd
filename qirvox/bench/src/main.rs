@@ -2,15 +2,21 @@
 //!
 //!   qirvox build <documents.ndjson> <index.qvx>
 //!   qirvox search <index.qvx> <query> [--explain] [--limit N]
+//!   qirvox explain <index.qvx> <query> [--limit N]             the whole pipeline
 //!   qirvox topn <index.qvx> <queries.json> [--limit N]       JSON to stdout
 //!   qirvox latency <index.qvx> <queries.json> [--runs N] [--threads T]
 //!   qirvox update <index.qvx> <documents.ndjson> [--count N]
 //!   qirvox fuzzy-experiment <index.qvx>
+//!   qirvox eval <index.qvx> <cases.json> [--label L] [--out report.json]
+//!   qirvox eval-compare <before.json> <after.json>
+//!   qirvox verify-bound <index.qvx> <queries.json> [--limit N]
 //!
 //! Every number this prints is measured on the machine it runs on; nothing
 //! here is a target or an estimate.
 
+mod eval;
 mod experiment;
+mod explain;
 
 use std::fs::File;
 use std::io::{BufRead, BufReader};
@@ -39,6 +45,10 @@ fn main() {
         Some("latency") => latency(&args[1], &args[2], flag("--runs"), flag("--threads")),
         Some("update") => update(&args[1], &args[2], flag("--count")),
         Some("fuzzy-experiment") => experiment::run(&args[1]),
+        Some("explain") => explain::run(&args[1], &args[2], flag("--limit")),
+        Some("eval") => eval::run(&args[1], &args[2], flag("--label"), flag("--out")),
+        Some("eval-compare") => eval::compare(&args[1], &args[2]),
+        Some("verify-bound") => verify_bound(&args[1], &args[2], flag("--limit")),
         _ => Err("usage: see the top of bench/src/main.rs".into()),
     };
     if let Err(error) = result {
@@ -182,6 +192,43 @@ fn topn(path: &str, queries: &str, limit: Option<String>) -> Result<()> {
         out.insert(query, serde_json::to_value(&result)?);
     }
     println!("{}", serde_json::Value::Object(out));
+    Ok(())
+}
+
+/// Searches every query twice, skipping as in production and scoring every
+/// candidate, and fails on any page that differs: the skipping must be exact.
+fn verify_bound(path: &str, queries: &str, limit: Option<String>) -> Result<()> {
+    let engine = open(path)?;
+    let limit = limit.map_or(Ok(10), |l| l.parse())?;
+    let (mut differ, mut quick, mut full) = (0usize, 0usize, 0usize);
+    let queries = read_queries(queries)?;
+    for query in &queries {
+        let options = SearchOptions {
+            limit,
+            ..SearchOptions::default()
+        };
+        let a = engine.search(query, &options);
+        let b = engine.search(
+            query,
+            &SearchOptions {
+                exhaustive: true,
+                ..options
+            },
+        );
+        quick += a.scored;
+        full += b.scored;
+        if a.hits != b.hits {
+            differ += 1;
+            println!("differs: {query:?}");
+        }
+    }
+    println!(
+        "{} queries, {differ} pages differ; documents scored {quick} skipping, {full} without",
+        queries.len()
+    );
+    if differ > 0 {
+        return Err("the skipping changed a page".into());
+    }
     Ok(())
 }
 

@@ -261,3 +261,75 @@ The corpus stayed at 52/52 and the core's tests passed; a first version
 that judged selectivity by any form, typos included, lost "megamn x5" in
 the tests (the typo "megami" reached as few games as "x5"), and was
 corrected to judge by certain forms first. Kept.
+
+## Version 2: evaluation set
+
+The engine of 7e2703c5 against this version, on the same snapshot of the
+catalogue (379,342 documents), measured back to back in one sitting on a
+desktop that was not idle: absolute numbers are about twice an idle
+machine's, the comparison between the two is what holds. Method and
+relevance results in [evaluation.md](evaluation.md).
+
+### Index
+
+| Measure                     | 7e2703c5 | This version |
+| --------------------------- | -------- | ------------ |
+| Build from documents        | 1.48 s   | 2.12 s       |
+| Load from snapshot          | 1.68 s   | 3.08 s       |
+| Snapshot on disk            | 18.4 MB  | 18.4 MB      |
+| Index structures (heap)     | 61.9 MB  | 76.1 MB      |
+| Process RSS after the build | 87 MB    | 126 MB       |
+
+The difference is the acronym dictionary (14.3 MB), derived when the index is
+built: the snapshot format is unchanged, so either version loads either's
+snapshot. A worker pays it once at start.
+
+### Latency over the 4,209 distinct queries of the set
+
+Per-query median of five runs; percentiles across the queries; two rounds,
+each version run right after the other.
+
+| Group     | p50 ms                    | p95 ms                      | p99 ms                        | documents scored |
+| --------- | ------------------------- | --------------------------- | ----------------------------- | ---------------- |
+| all       | 0.97 → 0.90 / 0.94 → 1.09 | 6.37 → 4.80 / 6.50 → 5.40   | 38.57 → 9.24 / 39.86 → 10.35  | 716 → 152        |
+| 1 token   | 0.32 → 0.24 / 0.30 → 0.35 | 6.25 → 1.59 / 6.13 → 2.50   | 14.58 → 2.93 / 14.04 → 4.54   | 767 → 135        |
+| 2 tokens  | 0.69 → 0.88 / 0.65 → 0.99 | 38.06 → 8.35 / 39.39 → 9.17 | 46.39 → 18.48 / 48.27 → 18.08 | 1,947 → 428      |
+| 3+ tokens | 1.71 → 1.78 / 1.65 → 2.02 | 5.23 → 5.10 / 5.16 → 5.81   | 6.95 → 7.39 / 7.88 → 8.91     | 23 → 22          |
+
+By family (round 1; round 2 agrees within its noise):
+
+| Family            | p50 ms      | p95 ms       | documents scored |
+| ----------------- | ----------- | ------------ | ---------------- |
+| short (2 letters) | 1.67 → 0.45 | 13.93 → 1.48 | 2,828 → 248      |
+| first-word-prefix | 0.69 → 0.19 | 5.72 → 1.17  | 849 → 259        |
+| prefix            | 0.99 → 0.64 | 3.38 → 2.64  | 197 → 167        |
+| acronym           | 0.04 → 0.19 | 3.44 → 2.03  | 551 → 213        |
+| acronym-roman     | 0.44 → 1.09 | 40.58 → 9.50 | 4,539 → 351      |
+| typo-1            | 1.50 → 1.44 | 5.94 → 6.25  | 217 → 169        |
+| typo-2            | 2.19 → 2.18 | 6.77 → 6.17  | 599 → 448        |
+| typo-short-word   | 1.60 → 1.57 | 5.01 → 4.60  | 451 → 83         |
+| numeral-swap      | 1.53 → 2.02 | 5.15 → 5.61  | 27 → 36          |
+| exact             | 1.23 → 1.36 | 4.87 → 5.39  | 55 → 46          |
+| foreign-alias     | 0.67 → 0.79 | 3.54 → 3.57  | 18 → 26          |
+| accent-dropped    | 1.12 → 1.14 | 3.66 → 3.41  | 71 → 55          |
+| joined            | 0.18 → 0.14 | 2.06 → 1.45  | 6 → 6            |
+
+What got faster: the tail. Two-letter and short-prefix queries, and every
+query that used to score tens of thousands of candidates ("th" 35 → 3 ms,
+"the expend" 44 → 3 ms), now stop as soon as the page is decided: each
+candidate is bounded by the words it has and by what an open last word can
+reach, and that bound is exact (`qirvox verify-bound`: 4,576 queries at
+limits 1, 10 and 24, no page differs; 76% fewer documents scored).
+
+What got slower, and why it stays:
+
+- **Acronym queries** cost a few tenths of a millisecond more at the median:
+  the old engine answered most of them instantly by finding nothing
+  (acronym top-1 0.09 → 0.64).
+- **Long queries with a sequel number** (numeral-swap) cost about half a
+  millisecond more at the median, in every round. Disabling the acronym
+  lookups does not recover it; disabling the four-letter typo for words
+  followed by another, or the acronym dictionary, recovers part of it, each
+  within the machine's noise (the same binary moved from 1.08 to 0.84 ms
+  between rounds). Both are kept for what they find (short-word typos 0.75 →
+  0.83, acronyms as above); their tails are unchanged.

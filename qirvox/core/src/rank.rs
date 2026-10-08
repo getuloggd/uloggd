@@ -98,6 +98,10 @@ pub enum Class {
     None,
     Partial,
     AllWords,
+    /// The query is the whole name's acronym ("ffx" for Final Fantasy X).
+    /// As exact as the name typed joined, but not an exact name for
+    /// visibility: initials can fit a title by chance.
+    ExactAcronym,
     ExactSequence,
     ExactCompact,
     ExactName,
@@ -115,6 +119,7 @@ impl Class {
             Class::None => "none",
             Class::Partial => "partial",
             Class::AllWords => "all words",
+            Class::ExactAcronym => "exact acronym",
             Class::ExactSequence => "exact sequence",
             Class::ExactCompact => "exact compact",
             Class::ExactName => "exact name",
@@ -293,6 +298,18 @@ fn bucket(matched: usize, words: usize, sequence: Sequence, uncertain: u8, sourc
     ((l.share * 3 + l.sequence) * 3 + l.unity) * 3 + l.certainty
 }
 
+/// The best bucket a document can reach with `matched` of `words` typed
+/// words: the right number, one name, as certain as the query allows.
+pub fn ceiling(matched: usize, words: usize, open: bool) -> u16 {
+    bucket(
+        matched,
+        words,
+        Sequence::Unasked,
+        u8::from(open),
+        Source::Title,
+    )
+}
+
 /// The bucket's parts, for the bucket and for explaining it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct Levels {
@@ -345,19 +362,45 @@ pub struct QueryWord {
     pub joined: Option<String>,
     /// Typos allowed (0 for a word with digits).
     pub budget: u8,
+    /// The last word, too short to tell finished from still being typed:
+    /// letters only, not a numeral, under the length a typo is allowed at
+    /// (five). "map" may be Map or the start of MapleStory, "po" PO'ed or
+    /// Portal; a match on it, whole or as a prefix, is uncertain alike, and
+    /// trust decides between them.
+    pub open: bool,
+    /// Some name is abbreviated to this word (set by the search, from the
+    /// index); only then is the word tried as an acronym.
+    pub acronym: bool,
+    /// The same, for this word and the next written together ("ff" + "7").
+    pub acronym_joined: bool,
 }
 
 impl QueryWord {
     pub fn new(text: &str, last: bool, next: Option<&str>) -> Self {
         let chars: Vec<char> = text.chars().collect();
-        let budget = if chars.iter().all(|c| c.is_alphabetic()) {
-            typo_budget(chars.len())
-        } else {
+        // A word typed in full and followed by another may carry a typo
+        // from four letters ("bloo strike"); the last word, still being
+        // typed, only from five, as its prefixes already answer it. Measured
+        // on the evaluation set: one typo at four letters everywhere fixed
+        // as many queries as it broke, all broken ones a last word.
+        let budget = if !chars.iter().all(|c| c.is_alphabetic()) {
             0
+        } else if !last && chars.len() == 4 {
+            1
+        } else {
+            typo_budget(chars.len())
         };
+        let numeral = numeral_value(text);
+        let open = last
+            && typo_budget(chars.len()) == 0
+            && numeral.is_none()
+            && chars.iter().all(|c| c.is_alphabetic());
         QueryWord {
             text: text.to_string(),
-            numeral: numeral_value(text),
+            numeral,
+            open,
+            acronym: false,
+            acronym_joined: false,
             last,
             joined: next.map(|n| format!("{text}{n}")),
             budget,
@@ -379,6 +422,8 @@ struct WordMatch {
     used: usize,
     /// Query words it used (two for a join).
     consumed: usize,
+    /// Matched as an acronym of the name's words.
+    acronym: bool,
 }
 
 fn match_word(
@@ -409,6 +454,7 @@ fn match_word(
                 first: j,
                 used: 1,
                 consumed: 1,
+                acronym: false,
             });
             break;
         }
@@ -421,6 +467,7 @@ fn match_word(
                     first: j,
                     used: 1,
                     consumed: 2,
+                    acronym: false,
                 });
                 continue;
             }
@@ -438,6 +485,7 @@ fn match_word(
                     first: j,
                     used: 2,
                     consumed: 1,
+                    acronym: false,
                 });
                 continue;
             }
@@ -451,6 +499,7 @@ fn match_word(
                 first: j,
                 used: 1,
                 consumed: 1,
+                acronym: false,
             });
             continue;
         }
@@ -474,12 +523,63 @@ fn match_word(
                     first: j,
                     used: 1,
                     consumed: 1,
+                    acronym: false,
                 });
             }
         }
     }
     best
 }
+
+/// A typed word as an acronym of a run of the name's words ("gta" for
+/// "grand theft auto"), when no word of the name answers it otherwise and
+/// the index has the acronym at all. Certain, as a word typed in full is:
+/// an abbreviation is how the game is named, not a guess; a little less
+/// exact than the words themselves.
+fn acronym_word(query: &[QueryWord], i: usize, folded: &str, used: &[bool]) -> Option<WordMatch> {
+    let word = &query[i];
+    if !word.acronym && !word.acronym_joined {
+        return None;
+    }
+    if !word
+        .chars
+        .first()
+        .is_some_and(|c| text::acronym_may_start(folded, *c))
+    {
+        return None;
+    }
+    let mut best: Option<WordMatch> = None;
+    for (first, end, key) in text::acronyms(folded) {
+        if end > used.len() || used[first..end].iter().any(|u| *u) {
+            continue;
+        }
+        let consumed = if word.acronym_joined && word.joined.as_deref() == Some(key.as_str()) {
+            2
+        } else if word.acronym && key == word.text {
+            1
+        } else {
+            continue;
+        };
+        if best.is_none_or(|b| {
+            consumed > b.consumed || (consumed == b.consumed && end - first > b.used)
+        }) {
+            best = Some(WordMatch {
+                quality: ACRONYM_QUALITY,
+                typos: 0,
+                unfinished: false,
+                first,
+                used: end - first,
+                consumed,
+                acronym: true,
+            });
+        }
+    }
+    best
+}
+
+/// How exact an acronym is against the words it stands for: below the
+/// words typed (1.0), above a prefix (from 0.85).
+const ACRONYM_QUALITY: f32 = 0.95;
 
 /// Scores one title. `folded` is the title as indexed; `own` is the
 /// document's own title, to tell an alternative name from the title
@@ -512,8 +612,10 @@ pub fn score_title(
         }
     };
     // Exactly the title: every word, nothing else, all the weak evidence.
+    // A whole name typed is certain, unless its last word is open.
+    let open = u8::from(query.last().is_some_and(|w| w.open));
     let exact = |class: Class, weak: f32| TitleScore {
-        bucket: bucket(query.len(), query.len(), sequence, 0, source),
+        bucket: bucket(query.len(), query.len(), sequence, open, source),
         weak: weak * factor,
         class,
         title,
@@ -521,7 +623,7 @@ pub fn score_title(
         typos: 0,
         sequence,
         words: all_words(query.len()),
-        uncertain: 0,
+        uncertain: open,
         source,
     };
 
@@ -539,6 +641,37 @@ pub fn score_title(
     if text::sequence_chars(folded).eq(analysis.sequence_key.chars()) {
         return exact(Class::ExactSequence, 0.95);
     }
+    // The whole name abbreviated: "ffx" is Final Fantasy X, while Final
+    // Fantasy XV only starts with it; "ff7" is Final Fantasy VII, and only
+    // the start of Final Fantasy VII Remake's "ff7r". Looked at only when the
+    // whole query could be one acronym (a word that is some name's acronym,
+    // and at most a numeral after it) with no fewer characters than this
+    // name has words, and the name could start with it.
+    let typed = analysis.compact.chars().count();
+    if query.len() <= 2
+        && typed <= text::ACRONYM_MAX
+        && (query[0].acronym || query[0].acronym_joined)
+        && words.len() >= 2
+        && words.iter().filter(|w| **w != "s").count() <= typed
+        && analysis
+            .compact
+            .chars()
+            .next()
+            .is_some_and(|c| text::acronym_may_start(folded, c))
+        && text::acronyms(folded).iter().any(|(first, end, key)| {
+            *first == 0
+                && *end == words.len()
+                && (*key == analysis.compact || *key == analysis.sequence_key)
+        })
+    {
+        let mut score = exact(Class::ExactAcronym, 0.97);
+        // Two letters as initials are a second guess (see the alignment).
+        if open == 1 && typed == 2 {
+            score.uncertain += 1;
+            score.bucket -= 1;
+        }
+        return score;
+    }
 
     // Align the typed words with the title's, left to right.
     let mut used = vec![false; words.len()];
@@ -553,7 +686,9 @@ pub fn score_title(
     let mut positions = 0u64;
     let mut i = 0;
     while i < query.len() {
-        match match_word(query, i, &words, &used) {
+        let found =
+            match_word(query, i, &words, &used).or_else(|| acronym_word(query, i, folded, &used));
+        match found {
             Some(m) => {
                 for flag in used.iter_mut().skip(m.first).take(m.used) {
                     *flag = true;
@@ -575,7 +710,18 @@ pub fn score_title(
                 }
                 quality += m.quality * m.consumed as f32;
                 typos += m.typos;
-                unfinished += u8::from(m.unfinished);
+                // An open last word is uncertain however it matched. Two
+                // letters read as an acronym are a second guess as well:
+                // every word typed passes through two letters, and two
+                // initials fit thousands of names, so "no" is first the start
+                // of a word and then the initials of two. From three letters
+                // an acronym is evidence ("gta", "cod"): measured on the
+                // evaluation set, costing it there lost far more acronyms
+                // than it gained prefixes (docs/qirvox/evaluation.md).
+                let last = &query[i + m.consumed - 1];
+                let open_match = m.typos == 0 && last.open;
+                unfinished += u8::from(m.unfinished || open_match)
+                    + u8::from(open_match && m.acronym && last.chars.len() == 2);
                 i += m.consumed;
             }
             None => i += 1,
@@ -617,6 +763,10 @@ pub fn score_title(
             }
         }
         if at_boundary {
+            // Typed joined, the open last word is still being typed too.
+            if query.last().is_some_and(|w| w.open) {
+                unfinished = unfinished.max(1);
+            }
             positions = (0..covered.min(64)).fold(0u64, |m, j| m | 1 << j);
             all = true;
             matched = query.len();

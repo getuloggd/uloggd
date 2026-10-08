@@ -55,6 +55,7 @@
     "qirvox:bench:load": "tsx scripts/qirvox/load-bench-database.mts",
     "qirvox:bench:postgres": "tsx scripts/qirvox/postgres-extra.mts",
     "qirvox:benchmark": "tsx scripts/qirvox/benchmark.mts",
+    "qirvox:eval:cases": "tsx scripts/qirvox/eval-cases.mts",
     "qirvox:benchmark:integration": "tsx scripts/qirvox/integration-benchmark.mts",
     "qirvox:report": "tsx scripts/qirvox/report.mts",
     "qirvox:benchmark:path": "tsx scripts/qirvox/full-path-benchmark.mts",

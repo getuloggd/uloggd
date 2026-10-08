@@ -33,6 +33,8 @@ See [production.md](production.md).
 | Document                                   | What it answers                                                                                                                                          |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [research.md](research.md)                 | What Lucene, Tantivy, Meilisearch, Typesense, Sonic, Quickwit and Elasticsearch do for each mechanism, and what Qirvox keeps or drops                    |
+| [pipeline.md](pipeline.md)                 | The stages of a search and what each owns: normalisation, words, retrieval, relevance, ranking, popularity, tie-break, pages                             |
+| [evaluation.md](evaluation.md)             | The 4,265-query evaluation set, its metrics, and what each change measured                                                                               |
 | [design.md](design.md)                     | The fourteen design questions, answered: index, normalisation, prefix, typos, aliases, ranking, persistence, rebuild, updates, memory, cost, measurement |
 | [fuzzy-experiment.md](fuzzy-experiment.md) | The "word as a number" hypothesis tested against SymSpell, a BK-tree, trigrams and MinHash                                                               |
 | [integration.md](integration.md)           | Node-API in process, a separate service, or both: measured, and the choice for phase one                                                                 |
@@ -49,13 +51,14 @@ qirvox/                 Cargo workspace
     src/index.rs        term dictionary, postings, titles, keys, updates
     src/fuzzy.rs        typo candidates (length buckets + letter signatures)
     src/search.rs       retrieval and the search loop (with pruning)
-    src/rank.rs         relevance: buckets, weak signals, prior
+    src/rank.rs         relevance: query words, buckets, weak signals, acronyms, prior
     src/storage.rs      snapshots
     src/engine.rs       concurrency and rebuilds
     tests/              behaviour (hard queries) and storage/update tests
   node/                 Node-API adapter (napi-rs) + loader and types
   server/               HTTP adapter (loopback), for option B
-  bench/                the qirvox CLI: build, search, latency, updates, experiment
+  bench/                the qirvox CLI: build, search, explain, eval, verify-bound, latency, updates
+  eval/cases.json       the evaluation set (npm run qirvox:eval:cases)
 scripts/qirvox/         export, indexer + game adapter, benchmarks (TypeScript)
 scripts/catalog/search-corpus.ts   the relevance corpus both engines are judged by
 ```
@@ -74,7 +77,8 @@ npm run qirvox:export                     # catalogue snapshot (read-only) to .q
 npm run qirvox:index -- --from-snapshot   # documents.ndjson (or without the flag: from the database)
 qirvox/target/release/qirvox build .qirvox/documents.ndjson .qirvox/games.qvx
 
-qirvox/target/release/qirvox search .qirvox/games.qvx "megaman x5" --explain
+qirvox/target/release/qirvox explain .qirvox/games.qvx "megaman x5"   # the whole pipeline
+qirvox/target/release/qirvox eval .qirvox/games.qvx qirvox/eval/cases.json --out run.json
 npm run qirvox:benchmark                  # the relevance corpus
 npm run qirvox:benchmark:integration      # Node-API vs HTTP
 ```

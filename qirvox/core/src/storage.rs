@@ -167,7 +167,9 @@ impl Index {
             .map(|_| r.short_string())
             .collect::<Result<_, _>>()?;
         let count = r.u32()? as usize;
-        let mut documents = Vec::with_capacity(count);
+        // A document takes eleven bytes at least: the count cannot ask for
+        // more room than the file could fill, whatever it says.
+        let mut documents = Vec::with_capacity(count.min(body.len() / 11));
         for _ in 0..count {
             let id = r.short_string()?;
             let kind = kinds

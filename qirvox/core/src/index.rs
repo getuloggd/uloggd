@@ -11,7 +11,11 @@
 //! - the terms grouped by length, for typo matching (see `fuzzy`);
 //! - the titles sorted by compact key ("megamanx5") and, where it differs,
 //!   by sequence key ("darksouls3"), for a title typed joined or with its
-//!   numeral spelt the other way.
+//!   numeral spelt the other way;
+//! - the acronyms the titles are abbreviated to ("gta5", "botw"; see
+//!   `text::acronyms`), each with the documents it stands for: apart from
+//!   the term dictionary, so a derived acronym never passes for a word a
+//!   title has.
 //!
 //! Updates are append-and-tombstone, like a Lucene segment: a changed
 //! document is marked dead and added again at the end, so postings stay
@@ -90,6 +94,8 @@ pub struct Index {
 
     pub(crate) by_compact: Vec<TitleId>,
     pub(crate) by_sequence: Vec<TitleId>,
+
+    pub(crate) acronyms: rustc_hash::FxHashMap<Box<str>, Vec<DocId>>,
 }
 
 /// Why a document could not be added.
@@ -168,13 +174,14 @@ impl Index {
         for title in &mut self.titles {
             title.doc = renumber[title.doc as usize];
         }
-        for list in &mut self.postings {
+        for list in self.postings.iter_mut().chain(self.acronyms.values_mut()) {
             list.retain_mut(|doc| {
                 *doc = renumber[*doc as usize];
                 *doc != DocId::MAX
             });
             list.sort_unstable();
         }
+        self.acronyms.retain(|_, list| !list.is_empty());
         self.docs = docs;
         self.ids = IdMap::default();
         for doc in 0..self.docs.len() as DocId {
@@ -190,10 +197,11 @@ impl Index {
         self.text.shrink_to_fit();
         self.titles.shrink_to_fit();
         self.term_text.shrink_to_fit();
-        for list in &mut self.postings {
+        for list in self.postings.iter_mut().chain(self.acronyms.values_mut()) {
             list.shrink_to_fit();
         }
         self.postings.shrink_to_fit();
+        self.acronyms.shrink_to_fit();
         self.fuzzy.shrink();
         self.by_compact.shrink_to_fit();
         self.by_sequence.shrink_to_fit();
@@ -264,8 +272,14 @@ impl Index {
         self.terms.get(word).copied()
     }
 
-    /// Terms starting with `prefix`, longest postings first, at most `limit`.
-    pub(crate) fn terms_with_prefix(&self, prefix: &str, limit: usize) -> Vec<TermId> {
+    /// The documents a name of which is abbreviated to `key`.
+    pub(crate) fn acronym(&self, key: &str) -> &[DocId] {
+        self.acronyms.get(key).map_or(&[], Vec::as_slice)
+    }
+
+    /// Terms starting with `prefix`, longest postings first, at most
+    /// `limit`; and whether there were more.
+    pub(crate) fn terms_with_prefix(&self, prefix: &str, limit: usize) -> (Vec<TermId>, bool) {
         let mut found: Vec<TermId> = self
             .terms
             .range::<str, _>((
@@ -275,11 +289,12 @@ impl Index {
             .take_while(|(term, _)| term.starts_with(prefix))
             .map(|(_, id)| *id)
             .collect();
-        if found.len() > limit {
+        let cut = found.len() > limit;
+        if cut {
             found.sort_unstable_by_key(|id| std::cmp::Reverse(self.postings[*id as usize].len()));
             found.truncate(limit);
         }
-        found
+        (found, cut)
     }
 
     fn intern_kind(&mut self, kind: &str) -> Result<u16, IndexError> {
@@ -371,6 +386,12 @@ impl Index {
             for word in words(&folded) {
                 let term = self.intern_term(word);
                 let list = &mut self.postings[term as usize];
+                if list.last() != Some(&doc) {
+                    list.push(doc);
+                }
+            }
+            for (_, _, key) in text::acronyms(&folded) {
+                let list = self.acronyms.entry(key.into_boxed_str()).or_default();
                 if list.last() != Some(&doc) {
                     list.push(doc);
                 }
@@ -485,6 +506,14 @@ impl Index {
             .map(|p| p.capacity() * 4 + size_of::<Vec<DocId>>())
             .sum::<usize>();
         let keys = (self.by_compact.capacity() + self.by_sequence.capacity()) * 4;
+        // Each entry: the key's bytes and box, its list, and the table slot.
+        let acronyms = self
+            .acronyms
+            .iter()
+            .map(|(k, v)| {
+                k.len() + v.capacity() * 4 + std::mem::size_of::<(Box<str>, Vec<DocId>)>() + 1
+            })
+            .sum::<usize>();
         vec![
             ("documents", docs),
             ("id map", ids),
@@ -492,6 +521,7 @@ impl Index {
             ("terms", terms),
             ("postings", postings),
             ("keys", keys),
+            ("acronyms", acronyms),
             ("typo index", self.fuzzy.heap_bytes()),
         ]
     }

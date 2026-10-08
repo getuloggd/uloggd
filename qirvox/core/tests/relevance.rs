@@ -496,3 +496,244 @@ fn a_typo_in_one_word_does_not_beat_every_word_right() {
     let results = ids(&engine, "pokemon emerald", 5);
     assert_eq!(results[0], "1517", "{results:?}");
 }
+
+#[test]
+fn skipping_never_changes_the_page() {
+    // Documents are skipped once even a perfect match on the words they have
+    // could not reach the page; scoring every one must give the same page.
+    let mut documents = catalogue();
+    // Enough documents for the skipping to start.
+    for i in 0..400 {
+        documents.push(game(
+            &format!("filler-{i}"),
+            &format!("The Filler Game {i} Edition"),
+            &[],
+            (i % 97) as f32 / 100.0,
+        ));
+    }
+    let engine = Engine::build(documents).unwrap();
+    for query in [
+        "the",
+        "th",
+        "t",
+        "the filler",
+        "the filler gam",
+        "filler 7",
+        "pokemon em",
+        "shin megami tensei v",
+        "100 the cats",
+        "gta",
+        "gta v",
+        "ff7",
+        "codename d",
+        "the expend",
+        "witchr 3",
+        "mega man x5",
+        "zelda ocar",
+        "s",
+        "re",
+    ] {
+        for limit in [1, 5, 12] {
+            let quick = engine.search(
+                query,
+                &SearchOptions {
+                    limit,
+                    ..SearchOptions::default()
+                },
+            );
+            let full = engine.search(
+                query,
+                &SearchOptions {
+                    limit,
+                    exhaustive: true,
+                    ..SearchOptions::default()
+                },
+            );
+            assert_eq!(quick.hits, full.hits, "{query} (limit {limit})");
+        }
+    }
+}
+
+#[test]
+fn hostile_queries_are_answered_safely_and_quickly() {
+    let engine = engine();
+    let huge = "pokemon ".repeat(150_000);
+    let many_words = (0..5_000)
+        .map(|i| format!("w{i}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let cases: Vec<String> = vec![
+        String::new(),
+        huge,
+        many_words,
+        "a".repeat(100_000),
+        "gta ".repeat(3_000),
+        "\u{200b}\u{200d}\u{feff}".into(),
+        "\u{0301}\u{0301}\u{0301}".into(),
+        "pok\u{0000}emon".into(),
+        "مرحبا بالعالم".into(),
+        "🎮🕹️👾".into(),
+        "ゼルダの伝説".into(),
+        "ＰＯＫＥＭＯＮ　ＥＭ".into(),
+        "İstanbul ı".into(),
+        "ꝏ ǅ ﬁ ﬀ".into(),
+        "0".repeat(50),
+        "99999999999999999999 99999".into(),
+        "x".into(),
+        "-".repeat(1_000),
+    ];
+    for query in &cases {
+        let started = std::time::Instant::now();
+        let result = engine.search(
+            query,
+            &SearchOptions {
+                limit: 20,
+                explain: true,
+                ..SearchOptions::default()
+            },
+        );
+        assert!(
+            started.elapsed().as_millis() < 500,
+            "{} chars took {:?}",
+            query.len(),
+            started.elapsed()
+        );
+        assert!(
+            result.hits.iter().all(|h| (0.0..=1.0).contains(&h.score)),
+            "{query:?}"
+        );
+    }
+    // Width-folded, the query still reads as typed.
+    assert_eq!(ids(&engine, "ＰＯＫＥＭＯＮ　ＥＭ", 1), ["1517"]);
+}
+
+#[test]
+fn a_crafted_snapshot_is_refused_without_allocating_its_claims() {
+    // Valid magic, version and checksum, and a document count of four
+    // billion with nothing after it.
+    let mut body = b"QIRVOX\0\0".to_vec();
+    body.extend(1u32.to_le_bytes());
+    body.extend(0u32.to_le_bytes());
+    body.extend(u32::MAX.to_le_bytes());
+    let crc = crc32fast_hash(&body);
+    body.extend(crc.to_le_bytes());
+    assert!(qirvox::Index::from_snapshot(&body).is_err());
+}
+
+/// CRC-32 (IEEE), as the snapshot writes it.
+fn crc32fast_hash(bytes: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for byte in bytes {
+        crc ^= *byte as u32;
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+/// Real records for the abbreviations and short queries: acronyms derived
+/// from titles (no alias says them), and the distractors each one met.
+fn abbreviations() -> Engine {
+    // Without the fixture's own Final Fantasy VII, whose aliases say "FF7".
+    let mut documents: Vec<Document> = catalogue().into_iter().filter(|d| d.id != "ff7").collect();
+    documents.extend([
+        game("11169", "Final Fantasy VII Remake", &["FF7R"], 1.0),
+        game("427", "Final Fantasy VII", &["FFVII"], 0.9039),
+        game("359", "Final Fantasy XV", &["FFXV"], 1.0),
+        game("733", "Grand Theft Auto: Vice City", &[], 0.95),
+        game("twsh", "The Witch's House", &[], 0.5021),
+        game("botw", "The Legend of Zelda: Breath of the Wild", &[], 1.0),
+        game("loz", "The Legend of Zelda", &[], 0.9),
+        game("aw", "Arkham Wars", &[], 0.6),
+        game("map", "Map", &[], 0.24),
+        game("maple", "MapleStory", &[], 0.6048),
+        game("poed", "PO'ed", &[], 0.4064),
+        game("portal", "Portal", &[], 1.0),
+        game("blood", "Blood Strike", &[], 0.5633),
+        game("bloo", "Bloo Kid", &[], 0.4288),
+        game("digging", "A Game About Digging A Hole", &[], 0.6316),
+        game("gae", "Galactic Arena Elite", &[], 0.3),
+    ]);
+    Engine::build(documents).unwrap()
+}
+
+#[test]
+fn acronyms_are_derived_from_titles() {
+    let engine = abbreviations();
+    // No alias says these: the titles' initials do.
+    // A possessive's "s" is not a word: The Witch's House is "twh".
+    assert_eq!(ids(&engine, "twh", 1), ["twsh"]);
+    assert_eq!(ids(&engine, "tlozbotw", 1), ["botw"]);
+    let gta = ids(&engine, "gta", 5);
+    assert!(gta.contains(&"733".to_string()), "{gta:?}");
+    // With the sequel number, typed joined or apart, in either numeral.
+    for query in ["gta 5", "gta v", "gtav", "gta5"] {
+        assert_eq!(ids(&engine, query, 1), ["1020"], "{query}");
+    }
+}
+
+#[test]
+fn the_whole_name_abbreviated_beats_one_that_starts_with_it() {
+    let engine = abbreviations();
+    // "ffx" is all of Final Fantasy X's initials, only the start of XV's.
+    assert_eq!(ids(&engine, "ffx", 1), ["418"]);
+    // "ff7" is all of Final Fantasy VII's, only the start of the Remake's.
+    for query in ["ff7", "ff vii", "ffvii"] {
+        assert_eq!(ids(&engine, query, 1), ["427"], "{query}");
+    }
+    let first = hits(&engine, "ff7", 1).remove(0).explain.unwrap();
+    assert_eq!(first.class, "exact acronym");
+}
+
+#[test]
+fn a_short_last_word_is_a_prefix_as_much_as_a_word() {
+    let engine = abbreviations();
+    // A game named "Map" does not hide MapleStory, more trusted, from "map".
+    assert_eq!(ids(&engine, "map", 1), ["maple"]);
+    assert_eq!(ids(&engine, "po", 1), ["portal"]);
+    // Typed to five letters a word is taken as finished again.
+    assert_eq!(ids(&engine, "portal", 1), ["portal"]);
+}
+
+#[test]
+fn two_letters_are_a_prefix_before_they_are_initials() {
+    let engine = abbreviations();
+    // "aw" fits Arkham Wars as initials; a title starting with "aw..." is
+    // what two letters most often are on the way to. None here, so the
+    // initials answer; and they never outrank a name the letters start.
+    let aw = ids(&engine, "aw", 3);
+    assert_eq!(aw.first().map(String::as_str), Some("aw"), "{aw:?}");
+    let explain = hits(&engine, "aw", 1).remove(0).explain.unwrap();
+    assert_eq!(explain.levels.certainty, 0);
+}
+
+#[test]
+fn a_finished_four_letter_word_may_carry_a_typo() {
+    let engine = abbreviations();
+    // "bloo" is followed by another word: typed in full, a typo away from
+    // "blood". As the last word it would be the start of "bloo kid".
+    assert_eq!(ids(&engine, "bloo strike", 1), ["blood"]);
+    // Alone and last it is open: Bloo Kid and the start of Blood Strike
+    // alike, for trust to order.
+    let mut alone = ids(&engine, "bloo", 2);
+    alone.sort();
+    assert_eq!(alone, ["bloo", "blood"]);
+}
+
+#[test]
+fn initials_of_unrelated_names_do_not_decide_which_word_is_required() {
+    let engine = abbreviations();
+    // "gae" is Galactic Arena Elite's initials and a typo of "game": the
+    // game typed with the typo must still be found.
+    let results = ids(&engine, "a gae about digging a hole", 3);
+    assert_eq!(
+        results.first().map(String::as_str),
+        Some("digging"),
+        "{results:?}"
+    );
+}

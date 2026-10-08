@@ -36,6 +36,18 @@ list per id. Numerals are stored as typed (`iii`, `3`); the query looks up
 both spellings. Names keep their folded text, from which compact and
 sequence forms are derived when compared (no allocation).
 
+Acronyms are a second dictionary, apart from the words, so a derived acronym
+never passes for a word a title has: each name's initials from where it
+starts reading (its start, after a separator, after a leading "the"), cut
+before the first number, through it and at the end of the part ("gta",
+"gta5", "gtav"; "tloz", "loz", "botw", "tlozbotw"), numbers in digits and in
+roman numerals, a possessive's "s" skipped ("ac"). A name yields a handful
+of keys, not every run of its words: 14 MB for the catalogue. A query word
+of two to ten characters is looked up there as well; scoring reads it as the
+run of the name's words it stands for, certain evidence. The query being a
+name's whole acronym is an exact match of its own ("exact acronym"): "ffx" is
+Final Fantasy X; Final Fantasy XV only starts with it.
+
 ## 4. How does prefix search work?
 
 The last typed word is a prefix (Meilisearch's rule): it expands to the
@@ -45,10 +57,22 @@ with it, only when the cut falls at a word boundary of the name (`witchr` is
 not "Witch R..."). A prefix that is not the whole word counts as uncertain
 evidence, like a typo (question 7).
 
+A last word under five letters (letters only, not a numeral) is open: too
+short to tell finished from still being typed. Any match of it, whole or as
+a prefix, is uncertain alike, so a game named "Map" does not hide
+MapleStory from "map", and trust decides between them. Two letters read as
+an acronym are a guess on top of that and cost one level more; from three
+letters an acronym is evidence ("gta", "cod"). Both thresholds were set by
+the evaluation set ([evaluation.md](evaluation.md)), by query length.
+
 ## 5. How does fuzzy matching work?
 
 A word of 5 to 8 letters may carry one edit, from 9 two (Meilisearch's and
-Typesense's thresholds); words with digits none. Edits are optimal string
+Typesense's thresholds); words with digits none. A four-letter word may
+carry one when another word follows it, so it was typed in full ("bloo
+strike"); the last word, still being typed, keeps the threshold of five, as
+its prefixes answer it (measured: one typo at four letters everywhere fixed
+as many queries as it broke, every broken one a last word). Edits are optimal string
 alignment (a swap of neighbours is one). Candidates come from the terms of
 reachable lengths, each ruled out first by its letter signature (an edit
 changes at most two letters' presence, so `popcount(a ^ b) > 2 x budget`
@@ -145,8 +169,9 @@ index and swaps it in; searches continue throughout.
 
 ## 11. How much RAM?
 
-About 62 MB of index structures for 379k games (titles 17 MB, documents
-14 MB, terms 10 MB, postings 9 MB, typo index 7 MB, ids 2 MB, keys 2 MB).
+About 76 MB of index structures for 379k games (titles 17 MB, acronyms
+14 MB, documents 14 MB, terms 10 MB, postings 9 MB, typo index 7 MB, ids
+2 MB, keys 2 MB).
 In a Node process the native module adds what `benchmarks.md` reports as
 RSS.
 
@@ -168,7 +193,10 @@ time.
 
 ## 14. How is result quality measured?
 
-By the relevance corpus in `scripts/catalog/search-corpus.ts`: 52 queries,
+By the evaluation set ([evaluation.md](evaluation.md)): 4,265 queries
+generated from the catalogue in fifteen families, scored by top-1,
+Recall@1/5/10, MRR and NDCG@10, comparing any two versions. And by the
+relevance corpus in `scripts/catalog/search-corpus.ts`: 52 queries,
 each with what must come first, what must not beat what, what must stay out
 of the top results, which results must be complete games and which must not
 be obscure. The same judge scores both engines on the same snapshot. The
