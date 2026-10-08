@@ -135,6 +135,22 @@ fi
 mkdir -p "${qirvox_dir}"
 cp "${root}/qirvox/node/index.js" "${root}/qirvox/node/package.json" "${root}/qirvox/node/qirvox.linux-x64-gnu.node" "${qirvox_dir}/"
 
+# What this artifact is, read by /api/health/replica and the logs so replicas
+# running different builds can be told apart. Written once here: every
+# replica of one deploy receives this same file.
+node -e '
+  const fs = require("node:fs");
+  const { execSync } = require("node:child_process");
+  const commit = process.env.GITHUB_SHA || execSync("git rev-parse HEAD").toString().trim();
+  const qirvox = /^version\s*=\s*"([^"]+)"/m.exec(fs.readFileSync("qirvox/core/Cargo.toml", "utf8"))?.[1] ?? null;
+  fs.writeFileSync(process.argv[1], JSON.stringify({
+    commit,
+    builtAt: new Date().toISOString(),
+    version: require("./package.json").version,
+    qirvox,
+  }));
+' "${out}/.next/standalone/build-info.json"
+
 # Source maps are optional debugging metadata and exceed the upload size budget
 # when complete modules are included for independent runtime jobs.
 find "${out}" -type f -name '*.map' -delete

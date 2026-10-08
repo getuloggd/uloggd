@@ -26,6 +26,7 @@ in [Self-hosted authentication](operations/self-hosted-auth.md).
 
 | Document                                                               | About                                                                                        |
 | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [Horizontal scaling](operations/horizontal-scaling.md)                 | N replicas: shared and local state, jobs, health, configuration drift, rolling deploy        |
 | [Web push](operations/web-push.md)                                     | Generating the VAPID pair, the dispatch secret, and what the database sends                  |
 | [Backloggd import](operations/backloggd-import.md)                     | Partner allowlisting and reading an import that went wrong                                   |
 | [spawnd catalogue](operations/spawnd-catalogue.md)                     | Refreshing the demo catalogue a game page plays from                                         |

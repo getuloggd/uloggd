@@ -10,6 +10,8 @@
     "spawnd:sync": "python scripts/integrations/spawnd/spawnd-sync.py",
     "start": "next start",
     "package:square": "bash scripts/deploy/package-square.sh",
+    "check:production-env": "node scripts/deploy/check-production-env.mjs",
+    "deploy:replicas": "node scripts/deploy/replicas.mjs",
     "lint": "eslint",
     "test:unit": "node scripts/testing/run-unit-tests.mjs",
     "test:db": "tsx --import ./scripts/testing/require-test-database.ts --test --test-concurrency=1 tests/db/*.test.mts",

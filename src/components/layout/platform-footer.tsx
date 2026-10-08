@@ -8,6 +8,8 @@ import { tri } from "@/shared/i18n/ui-text";
 import { getSiteConfig } from "@/shared/constants/site-config";
 import { SystemStatusBadge } from "./system-status-badge";
 import { SystemStatusLink } from "./system-status-link";
+import { Tooltip } from "@/components/ui/tooltip";
+import { instanceInfo } from "@/server/runtime/instance";
 
 export function PlatformFooter({
   lang,
@@ -18,11 +20,28 @@ export function PlatformFooter({
 }) {
   const { contactEmail } = getSiteConfig();
   const year = new Date().getUTCFullYear();
+  // Which Square Cloud cluster served this page (written per application by
+  // the deploy). Read per request: every route renders dynamically, and one
+  // artifact serves every replica, so a build-time value would be the same
+  // everywhere.
+  const { cluster } = instanceInfo();
   return (
     <footer className="platform-footer">
       <div>
         <strong>© {year} uloggd</strong>
         <span className="platform-version">v{packageInfo.version}</span>
+        {cluster && (
+          <Tooltip
+            label={tri(
+              lang,
+              "Cluster da Square Cloud que serviu esta página",
+              "The Square Cloud cluster that served this page",
+              "Clúster de Square Cloud que sirvió esta página",
+            )}
+          >
+            <span className="platform-version">{cluster}</span>
+          </Tooltip>
+        )}
         <span>
           {d.platform.gameData}{" "}
           <a

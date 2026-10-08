@@ -36,9 +36,30 @@ const extensions = [
 const edges = new Map(files.map((file) => [file, new Set()]));
 const violations = [];
 
+// uloggd runs as N identical replicas (docs/operations/horizontal-scaling.md).
+// Which replica a process is may be logged, shown and reported, never
+// decided on: so the instance metadata is read in one module, that module is
+// imported only by the places that report it, and no source names a replica.
+const INSTANCE_MODULE = "src/server/runtime/instance.ts";
+const INSTANCE_READERS = new Set([
+  "src/app/api/health/replica/route.ts",
+  "src/components/layout/platform-footer.tsx",
+  "src/features/catalog/server/persistent-catalog.ts",
+]);
+const INSTANCE_VARIABLE = /\b(ULOGGD_INSTANCE_ID|ULOGGD_SQUARE_CLUSTER|SQUARE_CLUSTER)\b/;
+const REPLICA_NAME = /["'`](uloggd-)?(atlas|orbit)["'`]/i;
+
 for (const file of files) {
   const source = await readFile(file, "utf8");
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  if (file !== INSTANCE_MODULE && INSTANCE_VARIABLE.test(source))
+    violations.push(
+      `${file}: reads instance metadata directly; use ${INSTANCE_MODULE}`,
+    );
+  if (REPLICA_NAME.test(source))
+    violations.push(
+      `${file}: names a replica; behaviour must not depend on which one runs`,
+    );
   function dependency(spec, runtime) {
     if (spec.startsWith("@/.source/")) return;
     const base = spec.startsWith("@/")
@@ -52,6 +73,10 @@ for (const file of files) {
       .find((candidate) => known.has(candidate));
     if (!target) return; // CSS, JSON and external assets are not module graph edges.
     if (runtime) edges.get(file).add(target);
+    if (target === INSTANCE_MODULE && !INSTANCE_READERS.has(file))
+      violations.push(
+        `${file} -> ${target}: instance metadata is for logs, health and the footer only`,
+      );
     if (
       /^src\/(shared\/|components\/ui\/)/.test(file) &&
       /^src\/(features|server|integrations|app)\//.test(target)

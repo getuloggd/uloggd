@@ -28,6 +28,11 @@ for (const prefix of ["DATABASE", "CATALOG_DATABASE"]) {
 }
 
 const entrypoint = path.join(__dirname, ".next", "standalone", "server.js");
+// Which replica wrote a line, when the deploy named it (metadata only; see
+// src/server/runtime/instance.ts). "[cluster <name>]", or "[cluster]" alone.
+const replicaName = /^[\w.-]{1,64}$/.test(process.env.ULOGGD_INSTANCE_ID ?? "")
+  ? ` ${process.env.ULOGGD_INSTANCE_ID}`
+  : "";
 const guard = path.join(__dirname, "src/server/runtime/worker-guard.js");
 const workerCount = workerCountFor();
 const port = Number(process.env.PORT) || 3000;
@@ -122,18 +127,18 @@ if (cluster.isPrimary) {
       // Its replacement was started before it was asked to leave, so there is
       // nothing to respawn, and a planned exit is not a restart to count.
       recycling.delete(worker.id);
-      console.log(`[cluster] worker ${worker.process.pid} recycled`);
+      console.log(`[cluster${replicaName}] worker ${worker.process.pid} recycled`);
       return;
     }
     const now = Date.now();
     restarts = restarts.filter((at) => now - at < restartWindowMs);
     restarts.push(now);
     console.error(
-      `[cluster] worker ${worker.process.pid} exited (code=${code}, signal=${signal ?? "none"}); respawning`,
+      `[cluster${replicaName}] worker ${worker.process.pid} exited (code=${code}, signal=${signal ?? "none"}); respawning`,
     );
     if (restarts.length > maxRestartsPerWindow) {
       console.error(
-        `[cluster] ${restarts.length} restarts in ${restartWindowMs}ms; giving up so the platform restarts the container`,
+        `[cluster${replicaName}] ${restarts.length} restarts in ${restartWindowMs}ms; giving up so the platform restarts the container`,
       );
       process.exit(1);
     }
@@ -163,7 +168,7 @@ if (cluster.isPrimary) {
 
     recycling.add(worker.id);
     console.warn(
-      `[cluster] worker ${worker.process.pid} at ${Math.round(message.rss / 1048576)}MB resident, over its ${plan.rssLimitMb}MB share; replacing it`,
+      `[cluster${replicaName}] worker ${worker.process.pid} at ${Math.round(message.rss / 1048576)}MB resident, over its ${plan.rssLimitMb}MB share; replacing it`,
     );
     spawn();
     worker.disconnect();
@@ -215,7 +220,7 @@ if (cluster.isPrimary) {
   process.on("SIGINT", () => shutdown("SIGINT"));
 
   console.log(
-    `[cluster] starting ${workerCount} workers on ${hostname}:${port} (${require("node:os").availableParallelism()} cores seen${process.env.WEB_CONCURRENCY ? ", pinned by WEB_CONCURRENCY" : ""}); budget ${plan.budgetMb}MB, heap ${plan.heapMb}MB and recycle at ${plan.rssLimitMb}MB per worker`,
+    `[cluster${replicaName}] starting ${workerCount} workers on ${hostname}:${port} (${require("node:os").availableParallelism()} cores seen${process.env.WEB_CONCURRENCY ? ", pinned by WEB_CONCURRENCY" : ""}); budget ${plan.budgetMb}MB, heap ${plan.heapMb}MB and recycle at ${plan.rssLimitMb}MB per worker`,
   );
   for (let index = 0; index < workerCount; index += 1) spawn();
 }

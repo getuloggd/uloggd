@@ -1,0 +1,78 @@
+import { catalogSearchStatus } from "@/features/catalog/server/persistent-catalog";
+import { catalogRedis } from "@/integrations/redis/catalog-redis-client";
+import {
+  HEALTH_HEADERS,
+  HEALTH_TIMEOUT_MS,
+} from "@/server/health/health-check";
+import {
+  authDatabaseAnswers,
+  catalogAnswers,
+} from "@/server/health/health-probes";
+import { classifyReplica } from "@/server/health/replica-health";
+import { buildInfo, instanceInfo } from "@/server/runtime/instance";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+async function answers(probe: () => Promise<unknown>) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      probe().then(
+        (value) => value !== false,
+        () => false,
+      ),
+      new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), HEALTH_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * This replica's health, build and identity (replica-health.ts): read by
+ * the rolling deploy on each application's own address, and by operators.
+ * Cheap: one indexed read per database and a Redis lookup, all with a
+ * deadline; no IGDB, no warm cache needed. 503 only when the replica cannot
+ * serve.
+ */
+export async function GET() {
+  const search = catalogSearchStatus();
+  const [database, catalog, redis] = await Promise.all([
+    answers(authDatabaseAnswers),
+    answers(catalogAnswers),
+    process.env.REDIS_URL
+      ? answers(() => catalogRedis().hmGet("{uloggd:health}:probe", ["x"]))
+      : Promise.resolve(null),
+  ]);
+  const checks = {
+    database,
+    catalog,
+    redis,
+    search: { engine: search.engine, index: search.index?.state ?? null },
+  };
+  const status = classifyReplica(checks);
+  const instance = instanceInfo();
+  const build = buildInfo();
+  return new Response(
+    JSON.stringify({
+      status,
+      checks,
+      search: search.index
+        ? {
+            documents: search.index.documents,
+            indexVersion: search.index.indexVersion,
+            sourceVersion: search.index.sourceVersion,
+            syncedAt: search.index.syncedAt,
+          }
+        : null,
+      build,
+      instance: { id: instance.id, cluster: instance.cluster },
+      uptimeSeconds: Math.round(process.uptime()),
+      timestamp: new Date().toISOString(),
+    }),
+    { status: status === "down" ? 503 : 200, headers: HEALTH_HEADERS },
+  );
+}

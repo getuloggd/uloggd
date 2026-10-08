@@ -22,6 +22,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Generic server infrastructure belongs to `src/server`; it must not import feature UI. Domain queries belong to the domain's `server` folder.
 - `src/components/ui` contains generic primitives. Layout belongs to `components/layout`; cross-domain widgets belong to `components/shared`.
 - `src/shared` must remain independent of features, server code and providers. Do not create a new catch-all `lib` directory or default to barrels.
+- Production is N identical replicas (`docs/operations/horizontal-scaling.md`). Durable state goes to PostgreSQL, Redis or Blob; process memory and local disk are caches; once-only work is claimed with a lease. Instance identity is for logs, health and the footer only: never branch on it or name a replica in code.
 - Keep runtime secrets server-only. Extract serializable contracts instead of importing component props into server modules. Preserve `use client` directive prologues and `server-only` boundaries.
 - Styling is Tailwind-first and mobile-first: layout, spacing, type, colour, responsive behaviour and states go in the markup as utilities reading the design tokens (`bg-panel`, `text-muted`, `text-11`). Do not add feature stylesheets, classes that only point at CSS, `@apply`, or Tailwind's stock palette. Read `docs/architecture/frontend-styling.md` before styling anything.
 - Keep the global stylesheet import order of what remains. Later overrides are deliberate; moving rules together by selector can change the cascade.

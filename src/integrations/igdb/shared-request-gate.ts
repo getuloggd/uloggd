@@ -19,10 +19,34 @@ let client: ReturnType<typeof createClient> | undefined;
 let connecting: Promise<void> | undefined;
 let retryAt = 0;
 let queued = 0;
+let nextDegraded = 0;
+
+/**
+ * Redis is the one place every replica's IGDB requests are counted. When it
+ * is configured but cannot be reached, the budget can no longer be shared,
+ * and each process falls back to the cluster gate alone, which N replicas
+ * would multiply. So until Redis answers again each process also spaces its
+ * own requests (IGDB_DEGRADED_INTERVAL_MS, one a second by default):
+ * conservative, independent of how many replicas there are, and IGDB's own
+ * 429 breaker stays in front. Without Redis configured (development) nothing
+ * changes.
+ */
+async function degraded(): Promise<() => void> {
+  const interval = Math.max(
+    0,
+    Number(process.env.IGDB_DEGRADED_INTERVAL_MS) || 1000,
+  );
+  const start = Math.max(Date.now(), nextDegraded);
+  nextDegraded = start + interval;
+  if (start > Date.now())
+    await new Promise((resolve) => setTimeout(resolve, start - Date.now()));
+  return () => {};
+}
 
 /** Shared by web workers, deployments and catalog jobs using this IGDB identity. */
 export async function acquireSharedIgdbRequest(): Promise<() => void> {
-  if (!process.env.REDIS_URL || Date.now() < retryAt) return () => {};
+  if (!process.env.REDIS_URL) return () => {};
+  if (Date.now() < retryAt) return degraded();
   if (queued >= 32) throw new Error("IGDB shared request queue full");
   queued++;
   const token = randomUUID();
@@ -66,8 +90,8 @@ export async function acquireSharedIgdbRequest(): Promise<() => void> {
     retryAt = Date.now() + 30000;
     if (client?.isOpen) client.destroy();
     client = undefined;
-    // Existing cluster/process gate remains enforced during a Redis outage.
-    return () => {};
+    // The cluster/process gates remain, and this process paces itself.
+    return degraded();
   } finally {
     queued--;
   }

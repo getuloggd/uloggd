@@ -2,6 +2,7 @@ import "server-only";
 import { apiPool } from "@/server/db/pool";
 import { ownedDatabase } from "@/server/db/owned-database";
 import { deliverPush, type PushDevice } from "@/integrations/web-push/delivery";
+import { pushTopic } from "@/integrations/web-push/topic";
 import { isPushKind, pushMessage } from "../push-copy";
 import { pushTargetGameId, resolvePushTarget } from "../push-target";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
@@ -76,6 +77,9 @@ export async function dispatchClaimedPush(
       tag: notification.id,
       icon: data.actor?.avatar_url ? getMediaUrl(data.actor.avatar_url) : null,
     }),
+    // The notification's own id: a retry after a lost acknowledgement
+    // replaces the copy the push service still holds.
+    pushTopic(notification.id),
   );
   if (result.expired.length)
     await apiPool().query(

@@ -269,6 +269,17 @@ async function runEmbedsVerify() {
 
 try {
   await redis.connect().catch(() => {});
+  // Every replica's launcher starts this worker. Without the lease there is
+  // no telling who else is running, so a worker skips its turn rather than
+  // run reconcile and the community rebuild beside N copies of itself; the
+  // next turn, five minutes on, tries again. A hand-run job (--flags, no
+  // --worker) keeps running without Redis, as before.
+  if (worker && !redis.isReady) {
+    console.log(
+      JSON.stringify({ skipped: "no lease: the catalog Redis is unavailable" }),
+    );
+    process.exit(0);
+  }
   if (redis.isReady) {
     if (!(await redis.set(lease, token, { NX: true, PX: 15 * 60_000 }))) {
       console.log(

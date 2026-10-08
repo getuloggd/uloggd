@@ -250,9 +250,9 @@ npm run package:square
 
 Run packaging in a Bash environment. [`scripts/deploy/package-square.sh`](scripts/deploy/package-square.sh) builds with Webpack and assembles `square-deploy/` with the standalone server, static assets, public files, runtime helpers, cache handler, and Linux Sharp binaries.
 
-The [Deploy workflow](.github/workflows/deploy.yml) validates the application, builds the artifact, checks isolated storage SDK resolution, and uploads the verified ZIP to Square Cloud with a restart. It runs on pushes to `main` and can also be triggered manually.
+The [Deploy workflow](.github/workflows/deploy.yml) validates the application, builds the artifact once, and rolls it out to every replica in turn, waiting for each to report healthy on the new commit before the next. It runs on pushes to `main` and can also be triggered manually. Replicas, configuration drift and rollback are in [Horizontal scaling](docs/operations/horizontal-scaling.md).
 
-Configure the repository secrets required by the workflow, including `SQUARE_TOKEN`, `SQUARE_APPLICATION_ID`, the public build variables, and IGDB credentials. Configure runtime database, cache, authentication, and storage secrets in the Square Cloud application environment.
+Configure the repository secrets required by the workflow, including `SQUARE_TOKEN`, `SQUARE_APPLICATION_IDS` (one application id per line; the older single `SQUARE_APPLICATION_ID` still works), the public build variables, and IGDB credentials. Configure runtime database, cache, authentication, and storage secrets in the Square Cloud application environment.
 
 Database migrations are managed separately from code deployment. Apply compatible schema changes with `npm run db:apply` before deploying code that requires them. Backup, restore, and moving to another PostgreSQL host are covered in [authentication and PostgreSQL operations](docs/operations/self-hosted-auth.md).
 

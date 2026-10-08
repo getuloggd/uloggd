@@ -18,6 +18,7 @@ import {
 } from "./search-engine";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
+import { buildInfo, instanceFields } from "@/server/runtime/instance";
 import { join } from "node:path";
 
 /**
@@ -73,13 +74,20 @@ type SearchState = {
 };
 const state: SearchState = ((globalThis as Record<symbol, unknown>)[
   Symbol.for("uloggd.catalogSearch")
-] ??= { metrics: new SearchMetrics() }) as SearchState;
+] ??= {
+  // Every line says which replica and worker wrote it.
+  metrics: new SearchMetrics((line) =>
+    console.info("search.engine", { ...instanceFields(), ...line }),
+  ),
+}) as SearchState;
 
 function catalogIndex() {
   return (state.index ??= new CatalogIndex({
     native: loadQirvox,
     source: new PostgresCatalogSource(catalogPool()),
     directory: process.env.QIRVOX_DIR || join(tmpdir(), "uloggd-qirvox"),
+    engineVersion: buildInfo().qirvox,
+    log: (event, data) => console.info(event, { ...instanceFields(), ...data }),
   }));
 }
 

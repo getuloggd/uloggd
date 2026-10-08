@@ -40,6 +40,15 @@ export type IndexStatus = {
   loadedAt: string | null;
   syncedAt: string | null;
   lastSyncError: string | null;
+  /**
+   * Versions, for logs, health and comparing replicas; never for product
+   * behaviour. indexVersion: when the base index (snapshot or build) was
+   * made. sourceVersion: the catalogue's updated_at of the last change this
+   * index applied. engineVersion: the Qirvox build.
+   */
+  indexVersion: string | null;
+  sourceVersion: string | null;
+  engineVersion: string | null;
 };
 
 type Meta = {
@@ -63,6 +72,8 @@ export type CatalogIndexOptions = {
   /** How long a build may hold the lock before another worker takes over. */
   lockStaleMs?: number;
   retryAfterMs?: number;
+  /** The Qirvox build, reported in status. */
+  engineVersion?: string | null;
 };
 
 const PAGE = 5000;
@@ -82,6 +93,7 @@ export class CatalogIndex {
   private retryAt = 0;
   private cursor: ChangeCursor | null = null;
   private popularity: string | null = null;
+  private builtAt: string | null = null;
   private applied = new Map<string, string>();
   private loadedAt: number | null = null;
   private syncedAt: number | null = null;
@@ -136,6 +148,9 @@ export class CatalogIndex {
       loadedAt: this.loadedAt ? new Date(this.loadedAt).toISOString() : null,
       syncedAt: this.syncedAt ? new Date(this.syncedAt).toISOString() : null,
       lastSyncError: this.lastSyncError,
+      indexVersion: this.builtAt,
+      sourceVersion: this.cursor?.at ?? null,
+      engineVersion: this.options.engineVersion ?? null,
     };
   }
 
@@ -166,6 +181,7 @@ export class CatalogIndex {
     this.engine = opened.engine;
     this.cursor = opened.meta.cursor;
     this.popularity = opened.meta.popularity;
+    this.builtAt = opened.meta.builtAt;
     this.origin = opened.origin;
     this.loadedAt = this.now();
     this.state = "ready";
@@ -174,6 +190,8 @@ export class CatalogIndex {
       event: "ready",
       origin: opened.origin,
       documents: opened.engine.stats().documents,
+      indexVersion: this.builtAt,
+      sourceVersion: this.cursor.at,
     });
     // Caught up at once (a snapshot may be hours old), then every minute.
     await this.sync();

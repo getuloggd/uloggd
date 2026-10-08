@@ -9,8 +9,21 @@ export type PushDevice = {
   auth: string;
 };
 
-/** Bounded device concurrency; retryable failures remain in the durable outbox. */
-export async function deliverPush(devices: PushDevice[], payload: string) {
+/**
+ * Bounded device concurrency; retryable failures remain in the durable outbox.
+ *
+ * Delivery is at least once: a replica that hands a message to the push
+ * service and dies before recording it leaves a lease that expires, and
+ * another replica sends it again. `topic` (Web Push's Topic header, at most
+ * 32 base64url characters) lets the push service replace a copy still
+ * waiting for the device, and the service worker shows notifications by
+ * `tag`, so a copy that does arrive replaces the first on screen.
+ */
+export async function deliverPush(
+  devices: PushDevice[],
+  payload: string,
+  topic?: string,
+) {
   webpush.setVapidDetails(
     process.env.VAPID_SUBJECT || `mailto:${getSiteConfig().contactEmail}`,
     process.env.VAPID_PUBLIC_KEY!,
@@ -28,7 +41,10 @@ export async function deliverPush(devices: PushDevice[], payload: string) {
               keys: { p256dh: device.p256dh, auth: device.auth },
             },
             payload,
-            { timeout: 8_000 },
+            {
+              timeout: 8_000,
+              ...(topic ? { topic } : {}),
+            },
           );
         } catch (error) {
           const status = (error as { statusCode?: number }).statusCode;

@@ -13,7 +13,9 @@ jobs:
   deploy:
     name: Build and deploy to Square Cloud
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A build, then each replica in turn: up to 15 minutes each to come
+    # back healthy on the new build.
+    timeout-minutes: 60
     env:
       NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
@@ -25,16 +27,22 @@ jobs:
       - name: Check the build environment
         env:
           SQUARE_TOKEN: ${{ secrets.SQUARE_TOKEN }}
+          SQUARE_APPLICATION_IDS: ${{ secrets.SQUARE_APPLICATION_IDS }}
           SQUARE_APPLICATION_ID: ${{ secrets.SQUARE_APPLICATION_ID }}
         run: |
           missing=""
           for name in NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_TURNSTILE_SITE_KEY \
             NEXT_PUBLIC_VAPID_PUBLIC_KEY TWITCH_CLIENT_ID TWITCH_CLIENT_SECRET \
-            SQUARE_TOKEN SQUARE_APPLICATION_ID; do
+            SQUARE_TOKEN; do
             if [ -z "${!name:-}" ]; then
               missing="${missing} ${name}"
             fi
           done
+          # The replicas: SQUARE_APPLICATION_IDS, one application id per line;
+          # the single SQUARE_APPLICATION_ID still works until it is replaced.
+          if [ -z "${SQUARE_APPLICATION_IDS:-}${SQUARE_APPLICATION_ID:-}" ]; then
+            missing="${missing} SQUARE_APPLICATION_IDS"
+          fi
           if [ -n "${missing}" ]; then
             echo "::error::missing or empty repository secrets:${missing}"
             exit 1
@@ -63,6 +71,9 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # The values inlined into the one artifact every replica receives.
+      - run: npm run check:production-env
 
       # The search engine's Node-API module for the server (Linux x64, glibc),
       # built and exercised before the application's checks so the unit
@@ -168,11 +179,20 @@ jobs:
         if: vars.ULOGGD_DEPLOY_HOLD != 'true'
         working-directory: square-deploy
         env:
+          SQUARE_APPLICATION_IDS: ${{ secrets.SQUARE_APPLICATION_IDS }}
           SQUARE_APPLICATION_ID: ${{ secrets.SQUARE_APPLICATION_ID }}
           SQUARE_TOKEN: ${{ secrets.SQUARE_TOKEN }}
+          # Optional: the canonical runtime environment (dotenv), merged into
+          # every replica before its deploy. Unset, the replicas must already
+          # agree, which the deploy checks.
+          ULOGGD_RUNTIME_ENV: ${{ secrets.ULOGGD_RUNTIME_ENV }}
         run: |
           # Directory commits can omit node_modules. Send the verified artifact verbatim.
+          # One archive, built once: every replica receives this same file
+          # (its sha256 is printed), one at a time, each checked healthy on
+          # this commit before the next is touched.
           archive="${RUNNER_TEMP}/uloggd-standalone.zip"
           zip -qr "${archive}" .
           unzip -Z1 "${archive}" | grep -Fx '.next/standalone/node_modules/@aws-sdk/client-s3/dist-cjs/index.js' >/dev/null
-          node "${GITHUB_WORKSPACE}/scripts/deploy/commit-square.mjs" "${archive}"
+          unzip -Z1 "${archive}" | grep -Fx '.next/standalone/build-info.json' >/dev/null
+          node "${GITHUB_WORKSPACE}/scripts/deploy/replicas.mjs" deploy "${archive}"
