@@ -25,6 +25,8 @@ const publicSegments = new Set([
   "verification",
   // The company page: who makes uloggd and how it came to be.
   "about",
+  // Qirvox, the search engine, explained.
+  "qirvox",
   "u",
   "lists",
   "awards",

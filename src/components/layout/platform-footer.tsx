@@ -98,6 +98,10 @@ export function PlatformFooter({
           href: `/${lang}/search`,
         },
         {
+          label: "Qirvox",
+          href: `/${lang}/qirvox`,
+        },
+        {
           label: tri(lang, "API pública", "Public API", "API pública"),
           href: `/${lang}/developers`,
         },

@@ -143,15 +143,16 @@
       .spawnd-panel-primary a,
       .spawnd-player-error-actions a,
       .journey-manage a,
-      .verification-apply,
-      .verification-process > a,
       .content-like,
       .screenshot-gallery-meta a,
       .activity-comment-link,
       .activity-read-more,
       [data-feedback],
       [data-liked],
-      [data-mine]
+      [data-mine],
+      /* Migrated links own their states; on a filled button the accent
+         text was the fill's own colour, and the label disappeared. */
+      [data-ui]
     )
   ):is(:hover, :focus-visible) {
   color: var(--brand-blurple-bright);
