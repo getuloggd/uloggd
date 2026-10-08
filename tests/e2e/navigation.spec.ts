@@ -46,24 +46,31 @@ test("provider branding and verification controls follow the flat design", async
   page,
 }) => {
   await page.goto("/pt-BR/login");
-  const twitch = page.locator('.provider-grid [data-provider="twitch"]');
+  const providers = page.getByRole("group", { name: "Continue com" });
+  const twitch = providers.locator('[data-provider="twitch"]');
   await expect(twitch).toBeVisible();
-  const grid = (await page.locator(".provider-grid").boundingBox())!;
-  const button = (await twitch.boundingBox())!;
-  expect(Math.abs(grid.width - button.width)).toBeLessThan(1);
+  // The three providers share one row, the same width each.
+  const boxes = await providers
+    .locator("[data-provider]")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getBoundingClientRect().toJSON()),
+    );
+  expect(boxes).toHaveLength(3);
+  expect(new Set(boxes.map((box) => Math.round(box.top))).size).toBe(1);
+  expect(Math.abs(boxes[0].width - boxes[2].width)).toBeLessThan(1);
   expect(
     await twitch.locator("svg").evaluate((el) => getComputedStyle(el).color),
   ).toBe("rgb(145, 70, 255)");
   expect(
-    await page
-      .locator('.provider-grid [data-provider="discord"] > svg')
+    await providers
+      .locator('[data-provider="discord"] > svg')
       .evaluate((el) => getComputedStyle(el).color),
   ).toBe("rgb(88, 101, 242)");
   expect(await twitch.evaluate((el) => getComputedStyle(el).boxShadow)).toBe(
     "none",
   );
   await page.goto("/pt-BR/verification");
-  const apply = page.locator(".verification-apply");
+  const apply = page.getByRole("link", { name: "Solicitar verificação" });
   await apply.hover();
   const style = await apply.evaluate((el) => {
     const css = getComputedStyle(el);
@@ -78,7 +85,11 @@ test("provider branding and verification controls follow the flat design", async
     color: "rgb(255, 255, 255)",
     shadow: "none",
   });
-  await expect(page.locator(".cookie-settings-link > svg")).toBeAttached();
+  await expect(
+    page
+      .locator(".platform-footer")
+      .getByRole("button", { name: "Configurações de cookies" }),
+  ).toBeVisible();
 });
 
 test("sidebar identity aligns with the header and its divider reaches both edges", async ({

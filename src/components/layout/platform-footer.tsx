@@ -124,6 +124,10 @@ export function PlatformFooter({
           href: `/${lang}/about`,
         },
         {
+          label: tri(lang, "Marca", "Branding", "Marca"),
+          href: `/${lang}/branding`,
+        },
+        {
           label: tri(lang, "Contato", "Contact", "Contacto"),
           href: `mailto:${contactEmail}`,
           external: true,
@@ -138,6 +142,15 @@ export function PlatformFooter({
     {
       title: tri(lang, "Políticas", "Policies", "Políticas"),
       links: [
+        {
+          label: tri(
+            lang,
+            "Central de segurança",
+            "Safety centre",
+            "Centro de seguridad",
+          ),
+          href: `/${lang}/safety`,
+        },
         { label: d.legal.terms, href: `/${lang}/legal/terms` },
         { label: d.legal.privacy, href: `/${lang}/legal/privacy` },
         {

@@ -114,12 +114,6 @@
 }
 
 @media (max-width: 370px) {
-  .provider-grid {
-    grid-template-columns: 1fr;
-  }
-  .login-library {
-    min-height: 150px;
-  }
   .login-panel {
     padding-inline: 16px;
   }

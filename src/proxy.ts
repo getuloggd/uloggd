@@ -27,6 +27,9 @@ const publicSegments = new Set([
   "about",
   // Qirvox, the search engine, explained.
   "qirvox",
+  // The brand kit and the safety centre.
+  "branding",
+  "safety",
   "u",
   "lists",
   "awards",

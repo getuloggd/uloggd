@@ -8,12 +8,6 @@
   .login-shell {
     grid-template-columns: minmax(300px, 1fr) minmax(370px, 470px);
   }
-  .login-library {
-    padding-inline: 30px;
-  }
-  .login-highlight-list {
-    display: none;
-  }
 }
 
 @media (max-width: 960px) {
@@ -207,22 +201,6 @@
   .login-shell {
     display: block;
     min-height: calc(100dvh - 60px);
-  }
-  .login-library {
-    display: flex;
-    min-height: 164px;
-    padding: 25px 22px 22px;
-    border-right: 0;
-    border-bottom: 1px solid var(--shell-line);
-  }
-  .login-library-copy h2 {
-    max-width: 270px;
-    margin: 10px 0 6px;
-    font-size: 1.5rem;
-  }
-  .login-library-copy p {
-    max-width: 280px;
-    font-size: 0.6875rem;
   }
   .login-panel {
     max-width: none;

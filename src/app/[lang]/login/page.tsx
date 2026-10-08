@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import {
+  ArrowRight,
   Gamepad2,
   LibraryBig,
   ListChecks,
@@ -7,7 +8,9 @@ import {
   RefreshCw,
   Sparkles,
 } from "lucide-react";
+import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
+import { IconTile } from "@/components/shared/page-sections";
 import { LoginPanel } from "@/features/auth/components/login-panel";
 import { getAuthUser } from "@/server/auth/session";
 import { serverApi, settleServer } from "@/server/api/api-server";
@@ -133,25 +136,55 @@ export default async function LoginPage({
     ],
   ] as const;
   return (
-    <main className="login-shell">
-      <aside className="login-library" aria-label={d.auth.libraryLabel}>
-        <div className="login-library-copy">
-          <h2>{d.auth.libraryLabel}</h2>
-          <p>{d.auth.libraryHint}</p>
-        </div>
-        <div className="login-highlight-list">
+    <main className="mx-auto grid w-full max-w-[1180px] items-start gap-10 px-4 py-8 sm:px-6 md:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(400px,460px)] lg:gap-16 lg:px-8 lg:py-16">
+      <div className="lg:sticky lg:top-24 lg:order-last">
+        <LoginPanel lang={lang} dictionary={d} />
+      </div>
+      <aside
+        className="flex flex-col gap-8 lg:pt-4"
+        aria-labelledby="login-library-title"
+      >
+        <header className="flex flex-col gap-4">
+          <h2
+            id="login-library-title"
+            className="text-[clamp(2rem,4.6vw,3.25rem)] leading-[1.04] font-[780] tracking-[-0.045em] text-balance text-fg"
+          >
+            {d.auth.libraryLabel}
+          </h2>
+          <p className="max-w-[520px] text-16 leading-relaxed text-dim">
+            {d.auth.libraryHint}
+          </p>
+        </header>
+        <ul className="grid gap-3 sm:grid-cols-2">
           {highlights.map(([Icon, title, description]) => (
-            <article key={title}>
-              <Icon size={20} />
-              <div>
-                <h3>{title}</h3>
-                <p>{description}</p>
+            <li
+              key={title}
+              className="flex gap-4 rounded-14 border border-line bg-panel p-4"
+            >
+              <IconTile icon={Icon} />
+              <div className="flex min-w-0 flex-col gap-1">
+                <h3 className="text-14 font-semibold text-fg">{title}</h3>
+                <p className="text-13 leading-relaxed text-dim">
+                  {description}
+                </p>
               </div>
-            </article>
+            </li>
           ))}
-        </div>
+        </ul>
+        <Link
+          className="inline-flex w-fit items-center gap-1.5 text-13 font-semibold text-brand-bright no-underline hover:underline"
+          href={`/${lang}/about`}
+          data-ui
+        >
+          {tri(
+            lang,
+            "Conheça a história do uloggd",
+            "Read how uloggd came to be",
+            "Conoce la historia de uloggd",
+          )}
+          <ArrowRight size={14} aria-hidden />
+        </Link>
       </aside>
-      <LoginPanel lang={lang} dictionary={d} />
     </main>
   );
 }

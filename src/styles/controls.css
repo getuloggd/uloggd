@@ -225,7 +225,6 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
     a.year-genre-name,
     .cookie-banner-copy a,
     .cookie-modal > footer a,
-    .auth-legal a,
     .spawnd-facts dd a,
     .markdown-body a:not(.md-gc-quick a),
     .user-mention,

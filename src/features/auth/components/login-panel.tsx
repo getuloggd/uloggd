@@ -6,8 +6,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
-import { Fingerprint, LoaderCircle, ShieldCheck } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { Fingerprint, LoaderCircle, MailCheck } from "lucide-react";
+import { IconTile } from "@/components/shared/page-sections";
+import { cn } from "@/shared/utils/utils";
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
 import { authClient } from "@/integrations/better-auth/client";
@@ -96,17 +98,17 @@ export function LoginPanel({
       "Introduce tu correo para recibir el enlace de recuperación.",
     ),
     continueWith: tri(lang, "Continue com", "Continue with", "Continuar con"),
+    forgotLink: tri(
+      lang,
+      "Esqueceu a senha?",
+      "Forgot your password?",
+      "¿Olvidaste tu contraseña?",
+    ),
     continueWithEmail: tri(
       lang,
       "ou continue com e-mail",
       "or continue with email",
       "o continúa con correo",
-    ),
-    backToSignin: tri(
-      lang,
-      "Voltar para entrar",
-      "Back to sign in",
-      "Volver a iniciar sesión",
     ),
     email: tri(lang, "E-mail", "Email", "Correo electrónico"),
     password: t.password,
@@ -531,27 +533,44 @@ export function LoginPanel({
 
   if (mode === "check-email")
     return (
-      <section className="login-panel auth-state" aria-live="polite">
-        <ShieldCheck size={30} />
-        <h1>{copy.checkTitle}</h1>
-        <p>{copy.checkBody}</p>
-        <AuthTurnstile
-          ref={turnstile}
-          language={lang}
-          onToken={setCaptchaToken}
-        />
+      <section
+        className="flex w-full flex-col items-center gap-5 rounded-16 border border-line bg-panel p-6 text-center sm:p-8"
+        aria-live="polite"
+      >
+        <IconTile icon={MailCheck} size="lg" />
+        <div className="flex flex-col gap-2">
+          <h1 className="text-[1.75rem] leading-[1.1] font-[740] tracking-[-0.035em] text-fg">
+            {copy.checkTitle}
+          </h1>
+          <p className="text-14 leading-relaxed text-dim">{copy.checkBody}</p>
+        </div>
+        <div className="w-full">
+          <AuthTurnstile
+            ref={turnstile}
+            language={lang}
+            onToken={setCaptchaToken}
+          />
+        </div>
         <button
-          className="auth-primary"
+          type="button"
+          className={submitClass}
           onClick={resend}
           disabled={pending !== null || cooldown}
+          data-ui
         >
-          {pending === "resend" && <LoaderCircle className="spin" size={18} />}{" "}
+          {pending === "resend" && <LoaderCircle className="spin" size={18} />}
           {cooldown ? "60s" : copy.resend}
         </button>
-        {message && <div className="auth-success">{message}</div>}
+        {message && (
+          <div className={successClass} role="status">
+            {message}
+          </div>
+        )}
         <button
-          className="auth-text-button"
+          type="button"
+          className={inlineLinkClass}
           onClick={() => changeMode("signin")}
+          data-ui
         >
           {copy.signin}
         </button>
@@ -561,52 +580,41 @@ export function LoginPanel({
   const showProviders = mode === "signin" || mode === "signup";
 
   return (
-    <section className="login-panel" aria-labelledby="login-title">
+    <section
+      className="flex w-full flex-col gap-6 rounded-16 border border-line bg-panel p-5 sm:p-8"
+      aria-labelledby="login-title"
+    >
       <div className={tabBarClass()} role="tablist" aria-label={d.auth.title}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "signin"}
-          className={tabClass({ fill: true })}
-          data-ui
-          tabIndex={mode === "signin" ? 0 : -1}
-          onClick={() => changeMode("signin")}
-        >
-          {copy.signin}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "signup"}
-          className={tabClass({ fill: true })}
-          data-ui
-          tabIndex={mode === "signup" ? 0 : -1}
-          onClick={() => changeMode("signup")}
-        >
-          {copy.signup}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "forgot"}
-          className={tabClass({ fill: true })}
-          data-ui
-          tabIndex={mode === "forgot" ? 0 : -1}
-          onClick={() => changeMode("forgot")}
-        >
-          {copy.forgot}
-        </button>
+        {(["signin", "signup"] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={mode === tab}
+            className={tabClass({ fill: true })}
+            data-ui
+            tabIndex={
+              mode === tab || (mode === "forgot" && tab === "signin") ? 0 : -1
+            }
+            onClick={() => changeMode(tab)}
+          >
+            {tab === "signin" ? copy.signin : copy.signup}
+          </button>
+        ))}
       </div>
 
-      <header className="login-panel-heading">
-        <h1 id="login-title">
+      <header className="flex flex-col gap-2">
+        <h1
+          id="login-title"
+          className="text-[1.875rem] leading-[1.08] font-[740] tracking-[-0.04em] text-balance text-fg"
+        >
           {mode === "signin"
             ? copy.signin
             : mode === "signup"
               ? copy.signup
               : copy.forgot}
         </h1>
-        <p>
+        <p className="text-14 leading-relaxed text-dim">
           {mode === "signin"
             ? copy.signinDescription
             : mode === "signup"
@@ -616,12 +624,12 @@ export function LoginPanel({
       </header>
 
       {showProviders && (
-        <div className="auth-alternatives" aria-label={copy.continueWith}>
-          <div className="auth-divider">
-            <span>{copy.continueWith}</span>
-          </div>
-
-          <div className="provider-grid">
+        <div className="flex flex-col gap-4">
+          <div
+            className="grid grid-cols-3 gap-2"
+            role="group"
+            aria-label={copy.continueWith}
+          >
             {providers.map(([provider, label, Icon]) => (
               <button
                 type="button"
@@ -630,9 +638,14 @@ export function LoginPanel({
                 onClick={() => signInWithOAuth(provider, label)}
                 disabled={pending !== null}
                 data-last-used={lastMethod === provider ? "true" : undefined}
+                className={cn(
+                  "relative flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-10 border border-line bg-raised px-2 py-2.5 text-12 font-semibold text-fg transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-row sm:gap-2",
+                  lastMethod === provider && "border-brand/45",
+                )}
+                data-ui
                 // Part of the name, not decoration: a badge only somebody
                 // looking at the screen can see would leave the person using a
-                // reader with the same four identical buttons.
+                // reader with the same identical buttons.
                 aria-label={
                   lastMethod === provider
                     ? `${copy.continueWith} ${label} (${lastUsedLabel})`
@@ -642,48 +655,55 @@ export function LoginPanel({
                 {pending === provider ? (
                   <LoaderCircle className="spin" size={20} />
                 ) : (
-                  <Icon />
+                  <Icon
+                    className={cn(
+                      "flex-none",
+                      provider === "discord" && "text-[#5865f2]",
+                      provider === "twitch" && "text-[#9146ff]",
+                    )}
+                  />
                 )}
                 <span>{label}</span>
                 {lastMethod === provider && (
-                  <em className="auth-last-used">{lastUsedLabel}</em>
+                  <em className={cn(lastUsedClass, "absolute -top-2 right-2")}>
+                    {lastUsedLabel}
+                  </em>
                 )}
               </button>
             ))}
           </div>
-        </div>
-      )}
-
-      {showProviders && (
-        <div className="auth-divider">
-          <span>
+          <Divider>
             {copy.continueWithEmail}
             {/* On the divider rather than on the submit button: the form below
                 is where an email sign-in happens, and the button says "sign
                 in", not which method it is. */}
             {lastMethod === "email" && mode === "signin" && (
-              <em className="auth-last-used">{lastUsedLabel}</em>
+              <em className={lastUsedClass}>{lastUsedLabel}</em>
             )}
-          </span>
+          </Divider>
         </div>
       )}
 
       {error && (
-        <div className="auth-error" role="alert">
+        <div
+          className="rounded-10 border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-13 leading-relaxed text-danger"
+          role="alert"
+        >
           {error}
         </div>
       )}
 
       {message && (
-        <div className="auth-success" role="status">
+        <div className={successClass} role="status">
           {message}
         </div>
       )}
 
-      <form className="auth-form" onSubmit={submit} noValidate>
-        <label>
+      <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
+        <label className={labelClass}>
           {copy.email}
           <input
+            className={inputClass}
             name="email"
             type="email"
             placeholder={tri(
@@ -699,17 +719,32 @@ export function LoginPanel({
             onChange={() => clearFieldError("email")}
           />
           {fieldErrors.email && (
-            <span className="auth-field-error" id="email-error">
+            <span className={fieldErrorClass} id="email-error">
               {fieldErrors.email}
             </span>
           )}
         </label>
 
         {mode !== "forgot" && (
-          <label>
-            {copy.password}
-
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <label className={labelClass} htmlFor="login-password">
+                {copy.password}
+              </label>
+              {mode === "signin" && (
+                <button
+                  type="button"
+                  className={inlineLinkClass}
+                  onClick={() => changeMode("forgot")}
+                  data-ui
+                >
+                  {copy.forgotLink}
+                </button>
+              )}
+            </div>
             <input
+              id="login-password"
+              className={inputClass}
               name="password"
               type="password"
               placeholder={
@@ -738,24 +773,28 @@ export function LoginPanel({
             />
 
             {mode === "signup" && !fieldErrors.password && (
-              <span className="auth-field-hint" id="password-hint">
+              <span
+                className="text-12 leading-snug text-muted"
+                id="password-hint"
+              >
                 {copy.passwordRules}
               </span>
             )}
 
             {fieldErrors.password && (
-              <span className="auth-field-error" id="password-error">
+              <span className={fieldErrorClass} id="password-error">
                 {fieldErrors.password}
               </span>
             )}
-          </label>
+          </div>
         )}
 
         {mode === "signup" && (
           <>
-            <label>
+            <label className={labelClass}>
               {copy.confirm}
               <input
+                className={inputClass}
                 name="confirmPassword"
                 type="password"
                 placeholder={tri(
@@ -773,15 +812,16 @@ export function LoginPanel({
                 onChange={() => clearFieldError("confirmPassword")}
               />
               {fieldErrors.confirmPassword && (
-                <span className="auth-field-error" id="confirm-error">
+                <span className={fieldErrorClass} id="confirm-error">
                   {fieldErrors.confirmPassword}
                 </span>
               )}
             </label>
 
-            <div className="auth-checkbox-group">
-              <label className="auth-checkbox">
+            <div className="flex flex-col gap-1.5">
+              <label className="flex cursor-pointer items-start gap-2.5 text-13 leading-relaxed text-dim">
                 <Checkbox
+                  className="mt-0.5"
                   name="terms"
                   required
                   aria-invalid={Boolean(fieldErrors.terms)}
@@ -793,7 +833,7 @@ export function LoginPanel({
                 <span>{copy.terms}</span>
               </label>
               {fieldErrors.terms && (
-                <span className="auth-field-error" id="terms-error">
+                <span className={fieldErrorClass} id="terms-error">
                   {fieldErrors.terms}
                 </span>
               )}
@@ -809,10 +849,11 @@ export function LoginPanel({
 
         <button
           type="submit"
-          className="auth-primary"
+          className={submitClass}
           disabled={pending !== null}
+          data-ui
         >
-          {pending === mode && <LoaderCircle className="spin" size={18} />}{" "}
+          {pending === mode && <LoaderCircle className="spin" size={18} />}
           {mode === "signin"
             ? copy.submitSignin
             : mode === "signup"
@@ -822,43 +863,84 @@ export function LoginPanel({
       </form>
 
       {mode === "signin" && (
-        <div className="auth-alternatives">
-          <div className="auth-divider">
-            <span>{d.auth.otherMethods}</span>
-          </div>
-
+        <div className="flex flex-col gap-4">
+          <Divider>{d.auth.otherMethods}</Divider>
           <button
             type="button"
-            className="passkey-button"
+            className="flex w-full cursor-pointer items-center gap-3.5 rounded-12 border border-line bg-raised p-3 text-left transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-brand/45 hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             onClick={signInWithPasskey}
             disabled={pending !== null}
             data-last-used={lastMethod === "passkey" ? "true" : undefined}
+            data-ui
           >
-            <span className="passkey-icon">
+            <span className="grid size-11 flex-none place-items-center rounded-10 border border-brand/25 bg-brand-wash text-brand-bright">
               {pending === "passkey" ? (
-                <LoaderCircle className="spin" size={23} />
+                <LoaderCircle className="spin" size={21} />
               ) : (
-                <Fingerprint size={25} />
+                <Fingerprint size={22} />
               )}
             </span>
-            <span>
-              <strong>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <strong className="flex flex-wrap items-center gap-2 text-14 font-semibold text-fg">
                 {d.auth.passkeyLabel}
                 {lastMethod === "passkey" && (
-                  <em className="auth-last-used">{lastUsedLabel}</em>
+                  <em className={lastUsedClass}>{lastUsedLabel}</em>
                 )}
               </strong>
-              <small>{d.auth.passkeyHint}</small>
+              <small className="text-12 leading-snug text-dim">
+                {d.auth.passkeyHint}
+              </small>
             </span>
           </button>
         </div>
       )}
 
-      <p className="auth-legal">
+      <p className="text-center text-12 leading-relaxed text-muted">
         {d.auth.legalPrefix}{" "}
-        <Link href={`/${lang}/legal/terms`}>{d.legal.terms}</Link> {d.auth.and}{" "}
-        <Link href={`/${lang}/legal/privacy`}>{d.legal.privacy}</Link>.
+        <Link className={legalLinkClass} href={`/${lang}/legal/terms`} data-ui>
+          {d.legal.terms}
+        </Link>{" "}
+        {d.auth.and}{" "}
+        <Link
+          className={legalLinkClass}
+          href={`/${lang}/legal/privacy`}
+          data-ui
+        >
+          {d.legal.privacy}
+        </Link>
+        .
       </p>
     </section>
   );
 }
+
+/** A rule with a few words in the middle, between ways of signing in. */
+function Divider({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 text-12 text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+      <span className="flex items-center gap-2">{children}</span>
+    </div>
+  );
+}
+
+const labelClass = "flex flex-col gap-2 text-12 font-semibold text-dim";
+
+const inputClass =
+  "h-11 w-full rounded-10 border border-control bg-inset px-3.5 text-14 font-normal text-fg outline-none transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-line-strong focus:border-brand-bright aria-invalid:border-danger";
+
+const fieldErrorClass = "text-12 font-medium text-danger";
+
+const submitClass =
+  "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-10 bg-brand px-4 text-14 font-semibold text-white transition-[background-color,transform] duration-(--motion-quick) hover:bg-brand-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+
+const successClass =
+  "w-full rounded-10 border border-success/30 bg-success/10 px-3.5 py-2.5 text-13 leading-relaxed text-success";
+
+const inlineLinkClass =
+  "cursor-pointer border-0 bg-transparent p-0 text-12 font-semibold text-brand-bright hover:underline focus-visible:underline";
+
+const legalLinkClass =
+  "text-dim underline decoration-(--underline-quiet) underline-offset-3 hover:text-brand-bright hover:decoration-current";
+
+const lastUsedClass =
+  "rounded-full border border-brand/30 bg-brand-wash px-1.5 py-px text-10 font-semibold whitespace-nowrap text-brand-tonal not-italic";
