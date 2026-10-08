@@ -1,5 +1,6 @@
 "use client";
 
+import { tabCountClass } from "@/components/ui/tabs";
 import * as Dialog from "@/components/ui/dialog";
 import { LoaderCircle, LogOut, Search, UserPlus, Users, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -170,7 +171,7 @@ export function ListCollaboratorsControl({
         <Users size={14} aria-hidden />{" "}
         {tri(lang, "Colaboradores", "Collaborators", "Colaboradores")}
         {people.length > 0 && (
-          <span className="list-collab-count">{people.length}</span>
+          <span className={tabCountClass()}>{people.length}</span>
         )}
       </button>
       <Dialog.Root open={open} onOpenChange={setOpen}>

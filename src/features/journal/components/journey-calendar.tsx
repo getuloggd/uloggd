@@ -1,5 +1,6 @@
 "use client";
 
+import { tabCountClass } from "@/components/ui/tabs";
 import {
   CalendarDays,
   ChevronLeft,
@@ -372,7 +373,14 @@ export function JourneyCalendar({
               <b>{index + 1}</b>
               {time && <small>{time}</small>}
               {daySessions.length > 1 && (
-                <em className="journey-day-count">{daySessions.length}</em>
+                <em
+                  className={tabCountClass({
+                    className:
+                      "absolute bottom-0.75 left-1 h-3.5 min-w-3.5 px-0.75 py-0 text-9 not-italic",
+                  })}
+                >
+                  {daySessions.length}
+                </em>
               )}
             </span>
           );

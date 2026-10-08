@@ -1,4 +1,5 @@
 "use client";
+import { tabCountClass } from "@/components/ui/tabs";
 import { getMediaUrl } from "@/features/media/media-url";
 
 import { Switch } from "@/components/ui/switch";
@@ -396,7 +397,12 @@ export function NotificationCenter({
         <button className="notification-trigger" aria-label={labels.trigger}>
           <Bell size={18} />
           {unreadCount > 0 && (
-            <span className="notification-badge" aria-hidden>
+            <span
+              className={tabCountClass({
+                className: "absolute -top-1 -right-1 h-4.5 min-w-4.5 px-1 py-0",
+              })}
+              aria-hidden
+            >
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}

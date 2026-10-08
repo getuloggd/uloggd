@@ -94,16 +94,6 @@
   align-items: center;
 }
 /* How many games matched, as a quiet pill. */
-.search-results-count {
-  min-width: 20px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--console-inset);
-  color: var(--screen-dim);
-  font-size: 0.625rem;
-  letter-spacing: 0;
-  text-align: center;
-}
 .search-results-label button {
   display: inline-flex;
   align-items: center;

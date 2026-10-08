@@ -1,4 +1,5 @@
 "use client";
+import { tabCountClass } from "@/components/ui/tabs";
 import { getMediaUrl } from "@/features/media/media-url";
 
 import {
@@ -443,7 +444,7 @@ function ResultList({
           {status === "loading" ? (
             <LoaderCircle className="spin" size={12} />
           ) : (
-            <span className="search-results-count">{results.length}</span>
+            <span className={tabCountClass()}>{results.length}</span>
           )}
         </div>
       )}

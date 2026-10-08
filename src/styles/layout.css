@@ -71,22 +71,6 @@ html[data-sidebar-collapsed] {
 .locale-switcher-trigger:active {
   transform: scale(0.97);
 }
-.notification-badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  display: grid;
-  place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 9px;
-  background: var(--notification-red);
-  box-shadow: none;
-  color: #fff;
-  font: 700 0.5625rem var(--interface-font-family);
-}
 .notification-backdrop {
   position: fixed;
   z-index: 70;

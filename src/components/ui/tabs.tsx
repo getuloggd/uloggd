@@ -51,13 +51,11 @@ const tabVariants = cva(
  * The count beside a tab's label; it takes the accent with its tab. A class,
  * like the others, because callers render it as a span, a strong or a small.
  */
+// Every count badge on the site, in a tab or not, selected or not: lilac and
+// bold, so a number reads the same wherever it sits.
 const tabCountVariants = cva([
-  "inline-grid h-5 min-w-5 flex-none place-items-center rounded-6 bg-inset px-1.5 py-0.5",
-  "font-interface text-10 leading-[normal] font-[650] text-muted tabular-nums",
-  "group-aria-selected/tab:bg-brand group-aria-selected/tab:text-white",
-  "group-aria-[current=page]/tab:bg-brand group-aria-[current=page]/tab:text-white",
-  "group-aria-[current=true]/tab:bg-brand group-aria-[current=true]/tab:text-white",
-  "group-aria-pressed/tab:bg-brand group-aria-pressed/tab:text-white",
+  "inline-grid h-5 min-w-5 flex-none place-items-center rounded-6 bg-brand px-1.5 py-0.5",
+  "font-interface text-10 leading-[normal] font-[650] text-white tabular-nums",
 ]);
 
 type Extra = { className?: string };
