@@ -26,6 +26,11 @@ import { NotificationCenter } from "@/features/notifications/components/notifica
 import { PlaySessionBar } from "@/features/play/components/play-session-bar";
 import { chunkRecoveryBootstrapScript } from "@/shared/navigation/chunk-recovery";
 import { themeBootstrapScript } from "@/features/settings/theme";
+import {
+  SplashScreen,
+  splashBootstrapScript,
+} from "@/components/layout/splash-screen";
+import { SplashDismiss } from "@/components/layout/splash-dismiss";
 import { interfacePreferencesBootstrapScript } from "@/features/settings/interface-preferences";
 import { jsonLd, SITE_URL } from "@/server/seo/seo";
 import { WalletHeaderLink } from "@/features/wallet/components/wallet-header-link";
@@ -271,6 +276,11 @@ export default async function LocaleLayout({
           id="uloggd-theme-bootstrap"
           dangerouslySetInnerHTML={{ __html: themeBootstrapScript }}
         />
+        {/* After the theme's, so the splash is drawn in the right colour. */}
+        <script
+          id="uloggd-splash-bootstrap"
+          dangerouslySetInnerHTML={{ __html: splashBootstrapScript }}
+        />
         <script
           id="uloggd-interface-preferences-bootstrap"
           dangerouslySetInnerHTML={{
@@ -279,6 +289,8 @@ export default async function LocaleLayout({
         />
       </head>
       <body>
+        <SplashScreen />
+        <SplashDismiss />
         <TopProgress />
         <ClientErrorReporter />
         <ScrollReset />

@@ -222,3 +222,19 @@ a,
     width: 108px;
   }
 }
+
+/* The splash screen (components/layout/splash-screen.tsx). Its mark settles
+   in; and if the page never hydrates, the screen still leaves on its own
+   after a few seconds, so nobody is left looking at a logo. */
+@keyframes splash-mark-in {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
+@keyframes splash-failsafe {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
