@@ -23,6 +23,8 @@ const publicSegments = new Set([
   "game",
   "search",
   "verification",
+  // The company page: who makes uloggd and how it came to be.
+  "about",
   "u",
   "lists",
   "awards",

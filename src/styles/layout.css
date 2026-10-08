@@ -38,8 +38,7 @@ html[data-sidebar-collapsed] {
    drifted into two backgrounds, two border tokens and two hover treatments for
    three buttons that sit side by side. */
 .notification-trigger,
-.header-wallet-link,
-.locale-switcher-trigger {
+.header-wallet-link {
   position: relative;
   display: grid;
   place-items: center;
@@ -58,17 +57,14 @@ html[data-sidebar-collapsed] {
     color var(--motion-quick) var(--ease-out);
 }
 .notification-trigger:hover,
-.header-wallet-link:hover,
-.locale-switcher-trigger:hover,
-.locale-switcher-trigger[data-popup-open] {
+.header-wallet-link:hover {
   border-color: var(--brand-blurple-bright);
   background: var(--console-hover);
   color: var(--brand-blurple-bright);
 }
 /* Hover is the shared rule's; only the press belongs to this one. */
 .notification-trigger:active,
-.header-wallet-link:active,
-.locale-switcher-trigger:active {
+.header-wallet-link:active {
   transform: scale(0.97);
 }
 .notification-backdrop {

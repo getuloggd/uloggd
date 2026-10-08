@@ -2259,94 +2259,6 @@ a.year-genre-name:focus-visible {
   font-size: 0.625rem;
 }
 
-.platform-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  margin-top: auto;
-  padding: 24px 32px;
-  border-top: 1px solid var(--shell-line);
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.5;
-}
-.platform-footer > div,
-.platform-footer nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-}
-.platform-footer nav > button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font-size: inherit;
-  cursor: pointer;
-}
-.platform-footer .platform-data-link {
-  color: var(--screen-dim);
-  text-decoration: underline;
-  text-decoration-color: var(--underline-quiet);
-  text-underline-offset: 3px;
-}
-.platform-footer nav > .cookie-settings-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.cookie-settings-link span {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-/* Every link in the footer reads the same: the footer's own grey, a quiet
-   underline, and the accent on hover. The cookie settings were blurple and
-   underlined differently, the X link had no line at all, and a text button
-   took the shaped buttons' square hover outline. */
-.platform-footer nav > a,
-.platform-footer nav > .cookie-settings-link > span,
-.platform-footer .platform-data-link,
-.platform-footer .platform-social-link {
-  color: var(--screen-dim);
-  text-decoration-line: underline;
-  text-decoration-color: var(--underline-quiet);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-  transition:
-    color var(--motion-quick) var(--ease-out),
-    text-decoration-color var(--motion-quick) var(--ease-out);
-}
-.platform-footer nav > .cookie-settings-link {
-  color: var(--screen-dim);
-  text-decoration: none;
-}
-.platform-footer nav > a:is(:hover, :focus-visible),
-.platform-footer nav > .cookie-settings-link:is(:hover, :focus-visible),
-.platform-footer nav > .cookie-settings-link:is(:hover, :focus-visible) > span,
-.platform-footer .platform-data-link:is(:hover, :focus-visible),
-.platform-footer .platform-social-link:is(:hover, :focus-visible) {
-  color: var(--brand-blurple-bright);
-  text-decoration-color: currentColor;
-}
-.platform-footer nav > button:hover {
-  outline: none;
-}
-.platform-footer .platform-social-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--screen-dim);
-}
-.platform-footer .platform-version {
-  padding: 2px 5px;
-  border-radius: 5px;
-  background: var(--console-inset);
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-variant-numeric: tabular-nums;
-}
 /* The infrastructure status pill: a dot and a sentence, a link to the public
    status page. Quiet on purpose; no glow, no pulse, nothing that moves. */
 .system-status-link {
@@ -2415,8 +2327,4 @@ a.year-genre-name:focus-visible {
   .platform-footer .system-status-link {
     transition: none;
   }
-}
-.platform-footer a:hover,
-.platform-footer nav > button:hover {
-  color: var(--screen-dim);
 }

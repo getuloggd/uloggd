@@ -4,18 +4,15 @@ import test from "node:test";
 import path from "node:path";
 
 /**
- * The three controls in the header strip look the same.
+ * The controls in the header strip look the same.
  *
  * They were written as three separate rules and drifted three times: two
  * backgrounds, two border tokens, two hover treatments, and a one-pixel radius
  * difference. The wallet escaped every mobile override because it is a link
  * and the selectors named `button`, which is what made it the visibly odd one.
  */
-const CONTROLS = [
-  ".notification-trigger",
-  ".header-wallet-link",
-  ".locale-switcher-trigger",
-];
+// The language switcher was the third, until it moved to the footer.
+const CONTROLS = [".notification-trigger", ".header-wallet-link"];
 
 async function css() {
   const source = await readProjectCss(

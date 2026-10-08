@@ -197,13 +197,3 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.platform-footer strong {
-  color: var(--screen-dim);
-  font-weight: 600;
-}
-.platform-footer a {
-  transition: color var(--motion-instant) var(--ease-out);
-}
-.platform-footer a:hover {
-  color: var(--screen-white);
-}

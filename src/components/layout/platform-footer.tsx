@@ -1,16 +1,79 @@
 import Link from "next/link";
-import { Suspense } from "react";
-import { FaXTwitter } from "react-icons/fa6";
+import { Suspense, type ReactNode } from "react";
+import { FaGithub, FaXTwitter } from "react-icons/fa6";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
 import packageInfo from "../../../package.json";
 import { CookieSettingsButton } from "@/features/cookies/components/cookie-settings-button";
 import { tri } from "@/shared/i18n/ui-text";
 import { getSiteConfig } from "@/shared/constants/site-config";
+import { STATUS_PAGE_URL } from "@/integrations/better-stack/status-page";
+import { Brand } from "./brand";
+import { LocaleSwitcher } from "./locale-switcher";
 import { SystemStatusBadge } from "./system-status-badge";
 import { SystemStatusLink } from "./system-status-link";
 import { Tooltip } from "@/components/ui/tooltip";
 import { instanceInfo } from "@/server/runtime/instance";
 
+const REPOSITORY_URL = "https://github.com/uesleibros/uloggd";
+
+/** A column's links: the footer's grey, the accent on hover. */
+const linkClass =
+  "w-fit rounded-4 text-12 text-dim no-underline transition-colors duration-(--motion-quick) hover:text-brand-bright focus-visible:text-brand-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright max-sm:inline-flex max-sm:min-h-8 max-sm:items-center";
+
+const headingClass = "text-11 font-semibold text-muted";
+
+const pillClass =
+  "rounded-5 bg-inset px-[5px] py-0.5 text-10 text-muted tabular-nums";
+
+type FooterLink = {
+  label: string;
+  href: string;
+  external?: boolean;
+};
+
+function FooterColumn({
+  title,
+  links,
+  children,
+}: {
+  title: string;
+  links: FooterLink[];
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <h2 className={headingClass}>{title}</h2>
+      <ul className="flex flex-col gap-2.5 max-sm:gap-0">
+        {links.map((link) => (
+          <li key={link.href}>
+            {link.external ? (
+              <a
+                className={linkClass}
+                href={link.href}
+                target="_blank"
+                rel="noreferrer"
+                data-ui
+              >
+                {link.label}
+              </a>
+            ) : (
+              <Link className={linkClass} href={link.href} data-ui>
+                {link.label}
+              </Link>
+            )}
+          </li>
+        ))}
+        {children && <li>{children}</li>}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * The site's footer: who we are and where to change the language on the left,
+ * the links in columns on the right, the name set large below them, and the
+ * small print last.
+ */
 export function PlatformFooter({
   lang,
   dictionary: d,
@@ -25,44 +88,194 @@ export function PlatformFooter({
   // artifact serves every replica, so a build-time value would be the same
   // everywhere.
   const { cluster } = instanceInfo();
+
+  const columns: { title: string; links: FooterLink[]; cookies?: true }[] = [
+    {
+      title: tri(lang, "Produto", "Product", "Producto"),
+      links: [
+        {
+          label: tri(lang, "Catálogo", "Catalogue", "Catálogo"),
+          href: `/${lang}/search`,
+        },
+        {
+          label: tri(lang, "API pública", "Public API", "API pública"),
+          href: `/${lang}/developers`,
+        },
+        {
+          label: tri(lang, "Verificação", "Verification", "Verificación"),
+          href: `/${lang}/verification`,
+        },
+        {
+          label: tri(lang, "Status", "Status", "Estado"),
+          href: STATUS_PAGE_URL,
+          external: true,
+        },
+      ],
+    },
+    {
+      title: tri(lang, "Empresa", "Company", "Empresa"),
+      links: [
+        {
+          label: tri(lang, "Sobre nós", "About us", "Sobre nosotros"),
+          href: `/${lang}/about`,
+        },
+        {
+          label: tri(lang, "Contato", "Contact", "Contacto"),
+          href: `mailto:${contactEmail}`,
+          external: true,
+        },
+        {
+          label: tri(lang, "Código-fonte", "Source code", "Código fuente"),
+          href: REPOSITORY_URL,
+          external: true,
+        },
+      ],
+    },
+    {
+      title: tri(lang, "Políticas", "Policies", "Políticas"),
+      links: [
+        { label: d.legal.terms, href: `/${lang}/legal/terms` },
+        { label: d.legal.privacy, href: `/${lang}/legal/privacy` },
+        {
+          label: tri(lang, "Cookies", "Cookies", "Cookies"),
+          href: `/${lang}/legal/cookies`,
+        },
+        { label: d.legal.safety, href: `/${lang}/legal/child-safety` },
+      ],
+      cookies: true,
+    },
+  ];
+
+  const socials = [
+    {
+      label: tri(lang, "uloggd no X", "uloggd on X", "uloggd en X"),
+      href: "https://x.com/uloggd",
+      rel: "me noreferrer",
+      Icon: FaXTwitter,
+    },
+    {
+      label: tri(
+        lang,
+        "uloggd no GitHub",
+        "uloggd on GitHub",
+        "uloggd en GitHub",
+      ),
+      href: REPOSITORY_URL,
+      rel: "noreferrer",
+      Icon: FaGithub,
+    },
+  ];
+
   return (
-    <footer className="platform-footer">
-      <div>
-        <strong>© {year} uloggd</strong>
-        <span className="platform-version">v{packageInfo.version}</span>
-        {cluster && (
-          <Tooltip
-            label={tri(
-              lang,
-              "Cluster da Square Cloud que serviu esta página",
-              "The Square Cloud cluster that served this page",
-              "Clúster de Square Cloud que sirvió esta página",
-            )}
-          >
-            <span className="platform-version">{cluster}</span>
-          </Tooltip>
-        )}
-        <span>
-          {d.platform.gameData}{" "}
-          <a
-            className="platform-data-link"
-            href="https://www.igdb.com/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            IGDB
-          </a>
-        </span>
-        <a
-          className="platform-social-link"
-          href="https://x.com/uloggd"
-          target="_blank"
-          rel="me noreferrer"
-          aria-label="uloggd no X · @uloggd"
+    <footer className="platform-footer @container mt-auto overflow-hidden border-t border-line px-4 pt-10 pb-6 text-11 leading-normal text-muted sm:px-6 md:px-8 md:pt-12">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] lg:gap-16">
+        <div className="flex max-w-[340px] flex-col gap-7">
+          <div className="flex flex-col gap-3 text-fg">
+            <Brand lang={lang} />
+            <p className="text-12 leading-relaxed font-normal text-dim">
+              {tri(
+                lang,
+                "Um lugar pra registrar sua vida com jogos.",
+                "A place to log your life with games.",
+                "Un lugar para registrar tu vida con los juegos.",
+              )}
+            </p>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            <span id="footer-language" className={headingClass}>
+              {tri(lang, "Idioma", "Language", "Idioma")}
+            </span>
+            <LocaleSwitcher locale={lang} labelId="footer-language" />
+          </div>
+          <div className="flex flex-col gap-2.5">
+            <span className={headingClass}>
+              {tri(lang, "Redes", "Social", "Redes")}
+            </span>
+            <ul className="flex items-center gap-1">
+              {socials.map(({ label, href, rel, Icon }) => (
+                <li key={href}>
+                  <Tooltip label={label}>
+                    <a
+                      className="grid size-9 place-items-center rounded-8 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-brand-bright focus-visible:outline-2 focus-visible:outline-brand-bright"
+                      href={href}
+                      target="_blank"
+                      rel={rel}
+                      aria-label={label}
+                      data-ui
+                    >
+                      <Icon size={18} aria-hidden />
+                    </a>
+                  </Tooltip>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <nav
+          className="grid grid-cols-2 gap-x-6 gap-y-9 sm:grid-cols-3 lg:justify-self-end lg:gap-x-16"
+          aria-label={tri(
+            lang,
+            "Links do rodapé",
+            "Footer links",
+            "Enlaces del pie de página",
+          )}
         >
-          <FaXTwitter size={13} aria-hidden />
-          @uloggd
-        </a>
+          {columns.map((column) => (
+            <FooterColumn
+              key={column.title}
+              title={column.title}
+              links={column.links}
+            >
+              {column.cookies && (
+                <CookieSettingsButton
+                  lang={lang}
+                  className={`${linkClass} cursor-pointer border-0 bg-transparent p-0 text-left`}
+                />
+              )}
+            </FooterColumn>
+          ))}
+        </nav>
+      </div>
+
+      {/* The name, set the width of the footer and fading into it. Decoration:
+          the brand above already names the site to a screen reader. */}
+      <p
+        className="pointer-events-none mt-10 bg-linear-to-b from-brand/45 via-brand/15 to-transparent bg-clip-text text-center text-[27cqw] pb-[0.14em] leading-[0.9] font-[760] tracking-[-0.06em] text-transparent select-none md:mt-14"
+        aria-hidden
+      >
+        uloggd
+      </p>
+
+      <div className="mt-6 flex flex-col items-start gap-4 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+          <strong className="font-semibold text-dim">© {year} uloggd</strong>
+          <span className={pillClass}>v{packageInfo.version}</span>
+          {cluster && (
+            <Tooltip
+              label={tri(
+                lang,
+                "Cluster da Square Cloud que serviu esta página",
+                "The Square Cloud cluster that served this page",
+                "Clúster de Square Cloud que sirvió esta página",
+              )}
+            >
+              <span className={pillClass}>{cluster}</span>
+            </Tooltip>
+          )}
+          <span>
+            {d.platform.gameData}{" "}
+            <a
+              className="text-dim underline decoration-(--underline-quiet) underline-offset-3 transition-colors duration-(--motion-quick) hover:text-brand-bright hover:decoration-current"
+              href="https://www.igdb.com/"
+              target="_blank"
+              rel="noreferrer"
+              data-ui
+            >
+              IGDB
+            </a>
+          </span>
+        </div>
         {/* The fallback is the neutral link, the same size and place, so
             nothing moves if the status page is slow and nothing claims the
             site is healthy before it is known. */}
@@ -70,31 +283,6 @@ export function PlatformFooter({
           <SystemStatusBadge lang={lang} />
         </Suspense>
       </div>
-      <nav
-        aria-label={tri(
-          lang,
-          "Links do rodapé",
-          "Footer links",
-          "Enlaces del pie de página",
-        )}
-      >
-        <a href={`mailto:${contactEmail}`}>
-          {tri(lang, "Entrar em contato", "Contact us", "Contactar")}
-        </a>
-        <Link href={`/${lang}/verification`}>
-          {tri(lang, "Verificação", "Verification", "Verificación")}
-        </Link>
-        <Link href={`/${lang}/developers`}>
-          {tri(lang, "API", "API", "API")}
-        </Link>
-        <Link href={`/${lang}/legal/terms`}>{d.legal.terms}</Link>
-        <Link href={`/${lang}/legal/privacy`}>{d.legal.privacy}</Link>
-        <Link href={`/${lang}/legal/cookies`}>
-          {tri(lang, "Cookies", "Cookies", "Cookies")}
-        </Link>
-        <CookieSettingsButton lang={lang} />
-        <Link href={`/${lang}/legal/child-safety`}>{d.legal.safety}</Link>
-      </nav>
     </footer>
   );
 }

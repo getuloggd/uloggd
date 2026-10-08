@@ -224,8 +224,7 @@
      one instead of hiding it, since a control with an edge is easier to aim at
      on a phone than one that blends into the bar. */
   .mobile-header button,
-  .mobile-header a.header-wallet-link,
-  .mobile-header .locale-switcher-trigger {
+  .mobile-header a.header-wallet-link {
     border-color: var(--shell-line);
     background: var(--console-panel);
     transition:
@@ -236,15 +235,13 @@
   }
 
   .mobile-header button:hover,
-  .mobile-header a.header-wallet-link:hover,
-  .mobile-header .locale-switcher-trigger:hover {
+  .mobile-header a.header-wallet-link:hover:hover {
     border-color: var(--brand-blurple-bright);
     background: var(--console-hover);
   }
 
   .mobile-header button:active,
-  .mobile-header a.header-wallet-link:active,
-  .mobile-header .locale-switcher-trigger:active {
+  .mobile-header a.header-wallet-link:active:active {
     transform: scale(0.95);
   }
 }

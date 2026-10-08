@@ -84,12 +84,11 @@ test("opens shared menus without composition errors and preserves motion", async
   page.on("pageerror", (error) => errors.push(error.message));
 
   await page.goto("/pt-BR");
-  // Both navigation variants stay mounted for responsive continuity. This
-  // desktop-only test must target the visible header instead of whichever
-  // trigger happens to come first in DOM order.
-  const languageTrigger = page.locator(
-    ".content-header .locale-switcher-trigger",
-  );
+  // The language is chosen in the footer, under its "Idioma" label.
+  const languageTrigger = page
+    .locator(".platform-footer")
+    .getByRole("button", { name: "Idioma" });
+  await languageTrigger.scrollIntoViewIfNeeded();
   await expect(languageTrigger).toBeVisible();
   await languageTrigger.click();
 

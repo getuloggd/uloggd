@@ -9,7 +9,6 @@ import { ArrowUpRight, LogIn } from "lucide-react";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
 import { AccountMenu, type NavigationAccount } from "./account-menu";
 import { Brand } from "./brand";
-import { LocaleSwitcher } from "./locale-switcher";
 import { MobileSidebar } from "./mobile-sidebar";
 import { MobileGameSearch } from "@/features/games/components/game-search";
 import { SidebarCollapseButton } from "./sidebar-collapse-button";
@@ -253,8 +252,6 @@ export function PlatformNavigation({
               <NotificationCenter lang={lang} labels={d.notifications} />
             </>
           )}
-
-          <LocaleSwitcher locale={lang} />
 
           <MobileGameSearch
             dictionary={d}

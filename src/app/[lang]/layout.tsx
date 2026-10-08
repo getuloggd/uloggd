@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import { PlatformNavigation } from "@/components/layout/platform-navigation";
 import { DesktopGameSearch } from "@/features/games/components/game-search";
 import { PlatformFooter } from "@/components/layout/platform-footer";
-import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { CookieConsent } from "@/features/cookies/components/cookie-consent";
 import { CommentAnchor } from "@/features/comments/components/comment-anchor";
 import { ClientErrorReporter } from "@/components/shared/client-error-reporter";
@@ -185,7 +184,6 @@ async function AuthedHeaderTools({
             <NotificationCenter lang={lang} labels={dictionary.notifications} />
           </>
         )}
-        <LocaleSwitcher locale={lang} />
       </div>
     </>
   );
@@ -325,9 +323,7 @@ export default async function LocaleLayout({
                             cacheScope="anonymous"
                             signedIn={false}
                           />
-                          <div className="content-header-actions">
-                            <LocaleSwitcher locale={lang} />
-                          </div>
+                          <div className="content-header-actions" />
                         </>
                       }
                     >

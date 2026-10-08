@@ -113,7 +113,9 @@ test("uses current dates and deployment addresses across public pages", async ({
   );
   const contact = process.env.CONTACT_EMAIL?.trim() || `contact@${domain}`;
   await expect(
-    page.getByRole("link", { name: "Entrar em contato" }),
+    page
+      .locator(".platform-footer")
+      .getByRole("link", { name: "Contato", exact: true }),
   ).toHaveAttribute("href", `mailto:${contact}`);
   await page.getByRole("button", { name: "Filtros avançados" }).click();
   await expect(

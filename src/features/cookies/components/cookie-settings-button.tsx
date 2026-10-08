@@ -1,26 +1,29 @@
 "use client";
 
-import { ToggleRight } from "lucide-react";
-
 import { openCookieSettings } from "./cookie-consent";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
-export function CookieSettingsButton({ lang }: { lang: UiLang }) {
+/** Reopens the consent choices; it reads as one more link where it is placed. */
+export function CookieSettingsButton({
+  lang,
+  className,
+}: {
+  lang: UiLang;
+  className?: string;
+}) {
   return (
     <button
-      className="cookie-settings-link"
+      className={className}
       type="button"
       onClick={openCookieSettings}
+      data-ui
     >
-      <ToggleRight size={22} aria-hidden />
-      <span>
-        {tri(
-          lang,
-          "Configurações de cookies",
-          "Cookie settings",
-          "Ajustes de cookies",
-        )}
-      </span>
+      {tri(
+        lang,
+        "Configurações de cookies",
+        "Cookie settings",
+        "Ajustes de cookies",
+      )}
     </button>
   );
 }

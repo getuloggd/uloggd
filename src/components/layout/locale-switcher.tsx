@@ -8,25 +8,35 @@ import { withEmoji } from "@/shared/text/emoji";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
- * A language is shown as its flag rather than as two letters.
+ * A language is shown as its flag and its name.
  *
  * `region` is the country whose flag stands for the language, not the
  * language itself: a flag is a place and a language is not, which is why it
  * is written down here instead of being derived from the locale. The letters
- * stay in the menu beside each name, because a flag on its own is a guess
- * and this is the one place with room to say which is which.
+ * stay in the menu beside each name, because a flag on its own is a guess.
  *
  * The flags go through the same twemoji pass as the rest of the site: a
  * Windows browser draws a flag emoji as the two letters it is made of, which
  * would have made the change do nothing there.
+ *
+ * It lives in the footer, under its own label, as a field the width of the
+ * column: choosing a language is done once, and the header is for what is
+ * done on every visit.
  */
 const languages = [
-  { locale: "pt-BR", short: "PT", region: "BR", label: "Português" },
+  { locale: "pt-BR", short: "PT", region: "BR", label: "Português (Brasil)" },
   { locale: "en", short: "EN", region: "US", label: "English" },
   { locale: "es", short: "ES", region: "ES", label: "Español" },
 ] as const;
 
-export function LocaleSwitcher({ locale }: { locale: UiLang }) {
+export function LocaleSwitcher({
+  locale,
+  labelId,
+}: {
+  locale: UiLang;
+  /** The id of the visible label that names the field. */
+  labelId?: string;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const current = languages.find((language) => language.locale === locale)!;
@@ -40,27 +50,33 @@ export function LocaleSwitcher({ locale }: { locale: UiLang }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        className="locale-switcher-trigger"
-        aria-label={tri(
-          locale,
-          "Mudar idioma",
-          "Change language",
-          "Cambiar idioma",
-        )}
+        className="group flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-10 border border-line bg-panel px-3.5 text-left text-13 font-semibold text-fg transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-popup-open:border-brand-bright"
+        aria-labelledby={labelId}
+        aria-label={
+          labelId
+            ? undefined
+            : tri(locale, "Mudar idioma", "Change language", "Cambiar idioma")
+        }
+        data-ui
       >
         <span
-          className="locale-flag [&_.twemoji]:size-[17px] [&_.twemoji]:rounded-[3px]"
+          className="inline-flex flex-none items-center [&_.twemoji]:size-[17px] [&_.twemoji]:rounded-[3px]"
           aria-hidden
         >
           {withEmoji(flagEmoji(current.region))}
         </span>
-        <span>{current.label}</span>
-        <ChevronDown size={14} aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{current.label}</span>
+        <ChevronDown
+          className="flex-none text-muted transition-transform duration-(--motion-quick) group-data-popup-open:rotate-180"
+          size={16}
+          aria-hidden
+        />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          className="p-1.5"
-          align="end"
+          className="min-w-(--anchor-width) p-1.5"
+          side="top"
+          align="start"
           sideOffset={8}
           collisionPadding={12}
         >

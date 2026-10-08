@@ -114,36 +114,6 @@
     min-height: 40px;
     border-radius: 8px;
   }
-  .mobile-header .locale-switcher-trigger {
-    width: auto;
-    min-width: 40px;
-    padding: 0 9px;
-  }
-  /* The name goes on a phone; the flag stays, so the button still says
-     which language it is in. Hiding every span took the flag with it and
-     left an arrow on its own. */
-  .mobile-header .locale-switcher-trigger > span:not(.locale-flag),
-  .mobile-header .locale-switcher-trigger > small {
-    display: none;
-  }
-  .platform-footer {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 12px;
-    padding: 22px 18px 28px;
-  }
-  .platform-footer nav {
-    gap: 4px 16px;
-  }
-  .platform-footer a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 32px;
-  }
-  .platform-footer .platform-data-link {
-    display: inline;
-    min-height: 0;
-  }
   .featured-game {
     grid-template-columns: 96px minmax(0, 1fr);
     gap: 16px;

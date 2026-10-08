@@ -223,31 +223,6 @@ html[data-sidebar-resizing] .platform-shell {
   }
 }
 
-/* Shares the header control treatment below; only the text sizing is its
-   own, since this one carries a label rather than a single icon. */
-.locale-switcher-trigger {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-/* The flag stands where the globe icon stood, at the size the icon was, so
-   the control keeps its height whichever language is on. */
-.locale-flag {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-}
-.locale-switcher-trigger[data-popup-open] > svg:last-child {
-  transform: rotate(180deg);
-}
-.locale-switcher-trigger > svg:last-child {
-  color: var(--screen-muted);
-  transition: transform var(--motion-quick) var(--ease-out);
-}
-
 @keyframes menu-out {
   to {
     opacity: 0;
