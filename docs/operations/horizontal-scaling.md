@@ -172,6 +172,11 @@ deploy does next.
    unverified, and which were not touched.
 4. A final status across every replica; different commits fail the job.
 
+`SQUARE_TOKEN` needs the envs scopes (`envs:read`, `envs:write`) besides
+reading, committing and restarting applications. Without them the deploy
+still ships, with a warning, but cannot check drift or write the instance
+metadata, so the footer shows no cluster.
+
 Concurrency: the workflow's `square-deploy` group runs one deploy at a time and
 never cancels one in progress.
 

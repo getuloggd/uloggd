@@ -66,10 +66,27 @@ async function api(path, { method = "GET", body, timeout = 60_000 } = {}) {
   });
   const result = await response.json().catch(() => null);
   if (!response.ok || result?.status !== "success")
-    throw new Error(
-      `Square ${method} ${path.replace(/^[^/]+/, "<app>")} failed (HTTP ${response.status}${result?.code ? ` ${result.code}` : ""})`,
+    throw Object.assign(
+      new Error(
+        `Square ${method} ${path.replace(/^[^/]+/, "<app>")} failed (HTTP ${response.status}${result?.code ? ` ${result.code}` : ""})`,
+      ),
+      { code: result?.code },
     );
   return result.response;
+}
+
+// A token without the envs scopes can still deploy; it only cannot read or
+// write the replicas' environments. That is reported, not fatal, so a token
+// issued before replicas existed does not stop every deploy.
+let envAccess = true;
+function noEnvScope(error) {
+  if (error?.code !== "MISSING_SCOPE") return false;
+  if (envAccess)
+    console.log(
+      "::warning::SQUARE_TOKEN lacks the envs:read/envs:write scopes: environment drift is not checked and instance metadata (ULOGGD_INSTANCE_ID, ULOGGD_SQUARE_CLUSTER) is not written. Issue a token with those scopes.",
+    );
+  envAccess = false;
+  return true;
 }
 
 async function replicas() {
@@ -194,7 +211,9 @@ async function deploy(archive) {
     );
   } else {
     // Without a canonical environment the replicas must already agree.
-    await envCheck(list);
+    await envCheck(list).catch((error) => {
+      if (!noEnvScope(error)) throw error;
+    });
   }
 
   const done = [];
@@ -202,21 +221,27 @@ async function deploy(archive) {
     const label = `${replica.name} (${shortId(replica.id)})`;
     console.log(`\n== ${label}`);
     try {
-      await api(`${encodeURIComponent(replica.id)}/envs`, {
-        method: "POST",
-        body: {
-          envs: {
-            ...(canonical ?? {}),
-            ULOGGD_INSTANCE_ID: replica.name
-              .replace(/[^\w.-]/g, "-")
-              .slice(0, 64),
-            ...(replica.cluster
-              ? { ULOGGD_SQUARE_CLUSTER: replica.cluster }
-              : {}),
+      if (envAccess)
+        await api(`${encodeURIComponent(replica.id)}/envs`, {
+          method: "POST",
+          body: {
+            envs: {
+              ...(canonical ?? {}),
+              ULOGGD_INSTANCE_ID: replica.name
+                .replace(/[^\w.-]/g, "-")
+                .slice(0, 64),
+              ...(replica.cluster
+                ? { ULOGGD_SQUARE_CLUSTER: replica.cluster }
+                : {}),
+            },
           },
-        },
-      });
-      console.log("environment merged (instance metadata set)");
+        }).then(
+          () => console.log("environment merged (instance metadata set)"),
+          (error) => {
+            // A canonical environment that cannot be applied is fatal.
+            if (canonical || !noEnvScope(error)) throw error;
+          },
+        );
       const form = new FormData();
       form.set(
         "file",
