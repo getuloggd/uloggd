@@ -31,6 +31,9 @@ pub struct SearchInput {
     pub offset: Option<u32>,
     pub kinds: Option<Vec<String>>,
     pub explain: Option<bool>,
+    /// The page a person sees, when more results are asked for (core
+    /// SearchOptions::page).
+    pub page: Option<u32>,
 }
 
 #[napi(object)]
@@ -89,6 +92,7 @@ fn options(input: Option<SearchInput>) -> SearchOptions {
         options.offset = input.offset.unwrap_or(0).min(MAX_LIMIT) as usize;
         options.kinds = input.kinds.unwrap_or_default();
         options.explain = input.explain.unwrap_or(false);
+        options.page = input.page.map(|page| page.clamp(1, MAX_LIMIT) as usize);
     }
     options
 }

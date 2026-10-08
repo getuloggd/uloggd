@@ -111,9 +111,15 @@ function filterClauses(
     if (safe.length)
       clauses.push(`g.${column} && ${parameter(safe)}::integer[]`);
   }
-  clauses.push(
-    `coalesce(g.category,0)=any(${parameter(f.types.length ? f.types : [0, 8, 9])}::integer[])`,
-  );
+  // A type chosen in the filters always applies. Without one, browsing
+  // shows main games, remakes and remasters; a typed name shows what the
+  // search found, as the search box does. The default was invisible (no type
+  // shows as selected) and hid the very game typed when the catalogue files
+  // it as a port or an expansion: "persona 4 golden" lost Persona 4 Golden.
+  if (f.types.length || !hasQuery)
+    clauses.push(
+      `coalesce(g.category,0)=any(${parameter(f.types.length ? f.types : [0, 8, 9])}::integer[])`,
+    );
   if (f.engines.length)
     clauses.push(
       `exists(select 1 from jsonb_array_elements(coalesce(g.payload->'game_engines','[]')) e where e->>'name'=any(${parameter(f.engines)}::text[]))`,

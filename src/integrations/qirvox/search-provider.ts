@@ -66,9 +66,9 @@ export class QirvoxSearchProvider {
     return engine;
   }
 
-  private ids(query: string, limit: number) {
+  private ids(query: string, limit: number, page?: number) {
     return this.engine()
-      .search(query, { limit })
+      .search(query, { limit, page })
       .hits.map((hit) => Number(hit.id))
       .filter((id) => Number.isSafeInteger(id) && id > 0);
   }
@@ -84,10 +84,15 @@ export class QirvoxSearchProvider {
   async browse(filters: CatalogSearchFilters) {
     const term = clean(filters.query);
     if (term.length < 2) return this.rows.browse(filters);
-    return this.rows.browseCandidates(this.ids(term, CANDIDATES), {
-      ...filters,
-      query: term,
-    });
+    // Every reachable page's ids, decided as one page is (what joins when
+    // the complete matches run short), so the first page is the search box's.
+    return this.rows.browseCandidates(
+      this.ids(term, CANDIDATES, CATALOG_PAGE_SIZE),
+      {
+        ...filters,
+        query: term,
+      },
+    );
   }
 
   async count(query: string, cap = 1000) {

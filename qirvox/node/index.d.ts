@@ -90,6 +90,11 @@ export interface SearchInput {
   offset?: number
   kinds?: Array<string>
   explain?: boolean
+  /**
+   * The page a person sees, when more results are asked for (core
+   * SearchOptions::page).
+   */
+  page?: number
 }
 
 export interface SearchOutput {

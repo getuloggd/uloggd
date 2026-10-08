@@ -17,14 +17,14 @@ PostgreSQL search as the fallback. Nothing else uses it yet.
 
 With Qirvox:
 
-| operation            | Qirvox                                                           | PostgreSQL                                                                                                                                                           |
-| -------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| search (12)          | finds and ranks: 20 ids (8 spare)                                | `hydrate`: the rows of those ids, in that order, without deleted games                                                                                               |
-| catalogue page       | up to 2,400 ranked ids (every page the catalogue lets you reach) | `browseCandidates`: the page's filters and explicit sort over those ids only, relevance (Qirvox's order) otherwise and as the tie-break, then the page and the total |
-| count                | its count of matches, capped                                     | not asked                                                                                                                                                            |
-| page without a query | not asked                                                        | the catalogue's own browse, as before                                                                                                                                |
+| operation            | Qirvox                                                                                                                                         | PostgreSQL                                                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| search (12)          | finds and ranks: 20 ids (8 spare)                                                                                                              | `hydrate`: the rows of those ids, in that order, without deleted games                                                                                               |
+| catalogue page       | up to 2,400 ranked ids (every page the catalogue lets you reach), decided as one page of 24 (`page`), so the first page is the search box list | `browseCandidates`: the page's filters and explicit sort over those ids only, relevance (Qirvox's order) otherwise and as the tie-break, then the page and the total |
+| count                | its count of matches, capped                                                                                                                   | not asked                                                                                                                                                            |
+| page without a query | not asked                                                                                                                                      | the catalogue's own browse, as before                                                                                                                                |
 
-PostgreSQL never runs the text search again on the Qirvox path. The filters
+PostgreSQL never runs the text search again on the Qirvox path. With a query and no type chosen in the filters, every type the search found is shown, as in the search box; the default of main games, remakes and remasters is for browsing without one. The filters
 are the same SQL as PostgreSQL search's own (`filterClauses` in
 `catalog-postgres/search-provider.ts`, shared, not copied), so a filter
 means the same thing whichever engine found the games. Pages come from one

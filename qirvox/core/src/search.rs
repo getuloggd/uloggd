@@ -53,6 +53,12 @@ pub struct SearchOptions {
     /// page. The same results, slower: for proving that the skipping is
     /// exact (tests, `qirvox verify-bound`).
     pub exhaustive: bool,
+    /// The page a person sees, when more results are asked for than that:
+    /// a catalogue takes 2,400 ids to filter and paginate, but whether to
+    /// add matches lacking a word, or obscure documents, is decided for the
+    /// page as a search box decides it. Its first page is then the search
+    /// box's list. None: the results asked for (offset + limit).
+    pub page: Option<usize>,
 }
 
 impl Default for SearchOptions {
@@ -66,6 +72,7 @@ impl Default for SearchOptions {
             explain: false,
             trace: false,
             exhaustive: false,
+            page: None,
         }
     }
 }
@@ -559,6 +566,7 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
         // and then only documents with the most selective word: for "gta v",
         // the games with "gta", not every game with a "v" or a "5" in it.
         let need = options.offset + options.limit;
+        let page = options.page.map_or(need, |page| page.min(need));
         let least = |counts: &[usize]| {
             counts
                 .iter()
@@ -628,7 +636,7 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
             .filter(|(d, _)| index.docs[*d as usize].visibility == Visibility::Normal)
             .count();
         let (complete, partial) = (pool.len(), short.len());
-        let partial_used = full_normal < need;
+        let partial_used = full_normal < page;
         if partial_used {
             pool.extend(short);
         }
@@ -708,7 +716,7 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                 .count();
         scored.retain(|(_, d, s)| match index.docs[*d as usize].visibility {
             Visibility::Normal => true,
-            Visibility::Fallback => s.class.is_exact() || normal < need,
+            Visibility::Fallback => s.class.is_exact() || normal < page,
             Visibility::ExactOnly => s.class.is_exact(),
         });
 

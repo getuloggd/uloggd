@@ -40,6 +40,7 @@ fn main() {
             &args[2],
             args.contains(&"--explain".into()),
             flag("--limit"),
+            flag("--page"),
         ),
         Some("topn") => topn(&args[1], &args[2], flag("--limit")),
         Some("latency") => latency(&args[1], &args[2], flag("--runs"), flag("--threads")),
@@ -125,10 +126,17 @@ fn open(path: &str) -> Result<Engine> {
     Ok(Engine::open(Path::new(path))?)
 }
 
-fn search(path: &str, query: &str, explain: bool, limit: Option<String>) -> Result<()> {
+fn search(
+    path: &str,
+    query: &str,
+    explain: bool,
+    limit: Option<String>,
+    page: Option<String>,
+) -> Result<()> {
     let engine = open(path)?;
     let options = SearchOptions {
         limit: limit.map_or(Ok(10), |l| l.parse())?,
+        page: page.map(|p| p.parse()).transpose()?,
         explain,
         ..SearchOptions::default()
     };

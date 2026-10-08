@@ -805,3 +805,66 @@ fn a_word_lost_to_typos_is_tried_with_one_more_and_a_number_never_stands_alone()
     let first = hits(&engine, "bayonetta 2", 1).remove(0).explain.unwrap();
     assert_eq!(first.typos, 0);
 }
+
+#[test]
+fn a_long_list_starts_with_the_search_box_page() {
+    // A catalogue asks for thousands of ids to filter and paginate. Deciding
+    // fallback documents and partial matches for all of them let obscure
+    // bundles and one-word matches into its first page, which the search
+    // box, asking for a page, never shows. With the page given, the first
+    // page of the long list is the search box's list.
+    let mut documents = catalogue();
+    for i in 0..30 {
+        documents.push(game(
+            &format!("ed{i}"),
+            &format!("Persona 4 Golden Edition {i}"),
+            &[],
+            0.5,
+        ));
+    }
+    let mut bundle = game(
+        "bundle",
+        "Persona 3 Portable & Persona 4 Golden Bundle",
+        &[],
+        0.12,
+    );
+    bundle.rank.visibility = Visibility::Fallback;
+    documents.push(bundle);
+    documents.push(game("p4g", "Persona 4 Golden", &[], 0.83));
+    let engine = Engine::build(documents).unwrap();
+    for query in ["persona 4 golden", "persona golden", "golden"] {
+        let short = engine.search(
+            query,
+            &SearchOptions {
+                limit: 24,
+                ..SearchOptions::default()
+            },
+        );
+        let long = engine.search(
+            query,
+            &SearchOptions {
+                limit: 2400,
+                page: Some(24),
+                ..SearchOptions::default()
+            },
+        );
+        let short: Vec<&str> = short.hits.iter().map(|h| h.id.as_str()).collect();
+        let long: Vec<&str> = long
+            .hits
+            .iter()
+            .take(short.len())
+            .map(|h| h.id.as_str())
+            .collect();
+        assert_eq!(long, short, "{query}");
+    }
+    let long = engine.search(
+        "persona 4 golden",
+        &SearchOptions {
+            limit: 2400,
+            page: Some(24),
+            ..SearchOptions::default()
+        },
+    );
+    assert!(long.hits.iter().all(|h| h.id != "bundle"));
+    assert_eq!(long.hits[0].id, "p4g");
+}
