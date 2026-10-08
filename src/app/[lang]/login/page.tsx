@@ -136,7 +136,7 @@ export default async function LoginPage({
     ],
   ] as const;
   return (
-    <main className="mx-auto grid w-full max-w-[1180px] items-start gap-10 px-4 py-8 sm:px-6 md:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(400px,460px)] lg:gap-16 lg:px-8 lg:py-16">
+    <main className="grid w-full items-start gap-10 px-3 pt-5 pb-12 sm:px-6 sm:pb-16 lg:px-8 lg:pb-18 lg:grid-cols-[minmax(0,1fr)_minmax(400px,460px)] lg:gap-16">
       <div className="lg:sticky lg:top-24 lg:order-last">
         <LoginPanel lang={lang} dictionary={d} />
       </div>

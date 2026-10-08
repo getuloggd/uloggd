@@ -61,9 +61,13 @@ export function SectionHeading({
 export const pageTitleClass =
   "text-[clamp(2.25rem,6.2vw,4rem)] leading-[1.02] font-[780] tracking-[-0.045em] text-fg";
 
-/** The column every long-form page sits in. */
+/**
+ * The column every long-form page sits in: the full width, with the
+ * catalogue's gutters (12px on a phone, 24px from 621px, 32px from 1024px),
+ * so these pages line up with the rest of the site.
+ */
 export const pageColumnClass =
-  "mx-auto flex w-full max-w-[1080px] flex-col gap-20 px-4 py-10 sm:px-6 md:gap-28 md:px-8 md:py-16";
+  "flex w-full flex-col gap-20 px-3 pt-5 pb-12 sm:px-6 sm:pb-16 lg:px-8 lg:pb-18 md:gap-28";
 
 /** Filled with the accent; the hover deepens the fill and keeps the label white. */
 export const primaryActionClass =
