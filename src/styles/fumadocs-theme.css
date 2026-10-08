@@ -1,0 +1,5 @@
+/* fumadocs's text colour is the site's, in both themes (see globals.css).
+   Unlayered, after fumadocs's @theme, so it is the value that holds. */
+:root {
+  --color-fd-foreground: var(--screen-white);
+}

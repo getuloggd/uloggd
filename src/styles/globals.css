@@ -13,6 +13,12 @@
    order. After the site's base so fumadocs's base sits where it always did. */
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
+/* Compiled into the site's build, fumadocs's base colours every page's text
+   (body { color: var(--color-fd-foreground) }) and switches its palette
+   with a .dark class the site does not use: in the dark theme every
+   heading that inherits its colour was near black. Its text colour is the
+   site's, which follows data-theme. */
+@import "./fumadocs-theme.css";
 @import "./layout.css";
 @import "../components/layout/styles/navigation.css";
 @import "../features/activity/styles/feed.css";
