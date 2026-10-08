@@ -37,7 +37,12 @@
     <img src="https://img.shields.io/badge/Rust-Qirvox-B7410E?style=flat-square&amp;logo=rust&amp;logoColor=white" alt="Rust Qirvox" />
     <img src="https://img.shields.io/badge/Drizzle_ORM-C5F74F?style=flat-square&amp;logo=drizzle&amp;logoColor=black" alt="Drizzle ORM" />
     <img src="https://img.shields.io/badge/Better_Auth-000000?style=flat-square" alt="Better Auth" />
-    <img src="https://img.shields.io/badge/Square_Cloud-2563EB?style=flat-square" alt="Square Cloud" />
+  </p>
+
+  <p>
+    <a href="https://squarecloud.app" rel="noopener">
+      <img src="https://cdn.squarecloud.app/assets/powered-by.svg" alt="Powered by Square Cloud" height="36" />
+    </a>
   </p>
 </div>
 
