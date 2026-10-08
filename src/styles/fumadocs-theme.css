@@ -1,5 +1,8 @@
-/* fumadocs's text colour is the site's, in both themes (see globals.css).
-   Unlayered, after fumadocs's @theme, so it is the value that holds. */
+/* fumadocs's text and page colours are the site's, in both themes (see
+   globals.css): its base sets body's colour and background from them, and
+   its own palette follows a .dark class the site does not use.
+   Unlayered, after fumadocs's @theme, so these are the values that hold. */
 :root {
   --color-fd-foreground: var(--screen-white);
+  --color-fd-background: var(--console-black);
 }
