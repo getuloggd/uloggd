@@ -126,12 +126,12 @@ export function PlatformNavigation({
       key: "awards",
       icon: "awards",
       label: awardsLabel(lang),
-      // Like reviews, lists and screenshots: your own shelf when signed in,
-      // the public directory otherwise.
+      // Like reviews, lists and screenshots: your own shelf, locked until
+      // you sign in. Published editions are found through the catalogue.
       href: account?.username
         ? `/${lang}/awards/${account.username}`
-        : `/${lang}/awards`,
-      requiresAuth: false,
+        : `/${lang}/onboarding/username`,
+      requiresAuth: true,
     },
     {
       key: "user",

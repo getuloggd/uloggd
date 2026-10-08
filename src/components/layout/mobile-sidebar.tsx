@@ -93,8 +93,8 @@ export function MobileSidebar({
     [
       Trophy,
       awardsLabel(lang),
-      username ? `/${lang}/awards/${username}` : `/${lang}/awards`,
-      false,
+      username ? `/${lang}/awards/${username}` : `/${lang}/onboarding/username`,
+      true,
     ],
     [
       UserRound,

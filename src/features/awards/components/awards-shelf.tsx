@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FilePen, Layers3, Trophy, Users } from "lucide-react";
 import { serverApi, settleServer } from "@/server/api/api-server";
@@ -125,66 +124,6 @@ export async function AwardsShelf({
           <ReloadError lang={lang} />
         )}
       </div>
-    </main>
-  );
-}
-
-/** Everybody's published editions, at `/awards?view=community`. */
-export async function AwardsCommunity({
-  lang,
-  signedInAs,
-}: {
-  lang: UiLang;
-  signedInAs: string | null;
-}) {
-  const { data } = await settleServer(
-    serverApi.get<Shelf>("/awards?view=community&page=1"),
-  );
-  return (
-    <main className="social-page lists-page awards-page">
-      <header className="social-page-header awards-community-header">
-        <span>
-          <Trophy size={14} />
-          {awardsLabel(lang)}
-        </span>
-        <h1>
-          {tri(
-            lang,
-            "Premiações da comunidade",
-            "Community awards",
-            "Premios de la comunidad",
-          )}
-        </h1>
-        <p>
-          {tri(
-            lang,
-            "As edições publicadas por quem usa o uloggd: categorias, indicados e vencedores escolhidos por cada um.",
-            "Editions published by people on uloggd: categories, nominees and winners chosen by each of them.",
-            "Las ediciones publicadas por quienes usan uloggd: categorías, nominados y ganadores elegidos por cada uno.",
-          )}
-        </p>
-        {signedInAs && (
-          <Link
-            className="awards-community-link"
-            href={`/${lang}/awards/${signedInAs}`}
-          >
-            <Trophy size={15} />
-            {tri(lang, "Minhas premiações", "My awards", "Mis premios")}
-          </Link>
-        )}
-      </header>
-      {data ? (
-        <AwardsCollection
-          lang={lang}
-          username={null}
-          owner={false}
-          heading={tri(lang, "Publicadas", "Published", "Publicadas")}
-          initial={data}
-          grandTotal={data.matching}
-        />
-      ) : (
-        <ReloadError lang={lang} />
-      )}
     </main>
   );
 }

@@ -1,55 +1,25 @@
 import { notFound, redirect } from "next/navigation";
-import { hasLocale } from "@/shared/i18n/dictionaries";
 import { serverApi, settleServer } from "@/server/api/api-server";
-import { AwardsCommunity } from "@/features/awards/components/awards-shelf";
-import { awardsLabel } from "@/features/awards/awards";
-import { socialMetadata } from "@/server/seo/seo";
-import { tri } from "@/shared/i18n/ui-text";
+import { hasLocale } from "@/shared/i18n/dictionaries";
+import { privatePageMetadata } from "@/server/seo/seo";
 
-type Props = {
-  params: Promise<{ lang: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-};
-
-export async function generateMetadata({ params }: Props) {
-  const { lang } = await params;
-  if (!hasLocale(lang)) return {};
-  const title = awardsLabel(lang);
-  const description = tri(
-    lang,
-    "Crie premiações com suas categorias, indicados e vencedores.",
-    "Create awards with your own categories, nominees and winners.",
-    "Crea premios con tus categorías, nominados y ganadores.",
-  );
-  return {
-    title,
-    description,
-    ...socialMetadata({
-      lang,
-      path: "/awards",
-      title,
-      description,
-      image: `/${lang}/opengraph-image`,
-      largeImage: true,
-    }),
-  };
-}
+export const metadata = privatePageMetadata;
 
 /**
- * `/awards` is where the sidebar points.
- *
- * Signed in, it is your own shelf, the same way `/lists` is your own lists.
- * Signed out, or asked for `?view=community`, it is everybody's published
- * editions, since there is no shelf of yours to show.
+ * `/awards` is where the sidebar used to point, and links still do: your own
+ * awards, the way `/lists` is your own lists. There is no community directory
+ * here; published editions are found through the catalogue's search.
+ * Signed out, it asks you to sign in first, like every other shelf.
  */
-export default async function AwardsPage({ params, searchParams }: Props) {
-  const [{ lang }, query] = await Promise.all([params, searchParams]);
+export default async function AwardsPage({
+  params,
+}: PageProps<"/[lang]/awards">) {
+  const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const { data: me } = await settleServer(
     serverApi.get<{ owner: { username: string | null } }>("/me"),
   );
-  const username = me?.owner.username ?? null;
-  if (query.view !== "community" && username)
-    redirect(`/${lang}/awards/${username}`);
-  return <AwardsCommunity lang={lang} signedInAs={username} />;
+  if (!me) redirect(`/${lang}/login?next=/${lang}/awards`);
+  if (!me.owner.username) redirect(`/${lang}/onboarding/username`);
+  redirect(`/${lang}/awards/${me.owner.username}`);
 }

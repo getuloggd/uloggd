@@ -595,31 +595,6 @@
   gap: 8px;
   margin-top: 14px;
 }
-.awards-community-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  background: var(--console-raised);
-  color: var(--screen-white);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition:
-    border-color var(--motion-quick) var(--ease-out),
-    color var(--motion-quick) var(--ease-out);
-}
-.awards-community-link:is(:hover, :focus-visible) {
-  border-color: var(--brand-blurple);
-  color: var(--brand-blurple-bright);
-}
-.awards-community-header .awards-community-link {
-  margin-top: 16px;
-}
-
 /* ── An edition's page: the list page's header. ───────────────────────── */
 .awards-detail-header .list-detail-author > a > span img {
   width: 100%;
