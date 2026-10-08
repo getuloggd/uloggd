@@ -127,7 +127,9 @@ if (cluster.isPrimary) {
       // Its replacement was started before it was asked to leave, so there is
       // nothing to respawn, and a planned exit is not a restart to count.
       recycling.delete(worker.id);
-      console.log(`[cluster${replicaName}] worker ${worker.process.pid} recycled`);
+      console.log(
+        `[cluster${replicaName}] worker ${worker.process.pid} recycled`,
+      );
       return;
     }
     const now = Date.now();

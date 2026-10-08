@@ -46,7 +46,8 @@ const INSTANCE_READERS = new Set([
   "src/components/layout/platform-footer.tsx",
   "src/features/catalog/server/persistent-catalog.ts",
 ]);
-const INSTANCE_VARIABLE = /\b(ULOGGD_INSTANCE_ID|ULOGGD_SQUARE_CLUSTER|SQUARE_CLUSTER)\b/;
+const INSTANCE_VARIABLE =
+  /\b(ULOGGD_INSTANCE_ID|ULOGGD_SQUARE_CLUSTER|SQUARE_CLUSTER)\b/;
 const REPLICA_NAME = /["'`](uloggd-)?(atlas|orbit)["'`]/i;
 
 for (const file of files) {
