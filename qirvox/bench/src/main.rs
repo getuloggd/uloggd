@@ -220,6 +220,19 @@ fn verify_bound(path: &str, queries: &str, limit: Option<String>) -> Result<()> 
         if a.hits != b.hits {
             differ += 1;
             println!("differs: {query:?}");
+            let page = |r: &qirvox::SearchResult| {
+                r.hits
+                    .iter()
+                    .map(|h| format!("{}:{:.6}", h.id, h.score))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            println!(
+                "  skipping: {}
+  scoring every one: {}",
+                page(&a),
+                page(&b)
+            );
         }
     }
     println!(

@@ -177,6 +177,43 @@ pub fn analyze(text: &str) -> Analysis {
     }
 }
 
+/// The plural and singular a word may be written in: an "s" or "es" more or
+/// less ("night" and "nights", "hero" and "heroes"), the way English,
+/// Portuguese and Spanish make most plurals ("noite"/"noites",
+/// "juego"/"juegos"). Words of letters, three or more left either way, not a
+/// numeral: "as" is not "a" more, "iii" not "ii" more.
+pub fn number_forms(word: &str) -> Vec<String> {
+    let length = word.chars().count();
+    if length < 3 || !word.chars().all(char::is_alphabetic) || numeral_value(word).is_some() {
+        return Vec::new();
+    }
+    let mut forms = vec![format!("{word}s"), format!("{word}es")];
+    if length >= 4 {
+        if let Some(stem) = word.strip_suffix('s') {
+            forms.push(stem.to_string());
+        }
+    }
+    if length >= 5 {
+        if let Some(stem) = word.strip_suffix("es") {
+            forms.push(stem.to_string());
+        }
+    }
+    forms
+}
+
+/// Whether two words are one word in the singular and the plural.
+pub fn same_but_number(a: &str, b: &str) -> bool {
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    let Some(rest) = long.strip_prefix(short) else {
+        return false;
+    };
+    (rest == "s" || rest == "es")
+        && short.chars().count() >= 3
+        && short.chars().all(char::is_alphabetic)
+        && numeral_value(short).is_none()
+        && numeral_value(long).is_none()
+}
+
 /// The longest acronym indexed, in characters.
 pub const ACRONYM_MAX: usize = 10;
 
@@ -504,6 +541,20 @@ mod tests {
             "{long:?}"
         );
         assert!(keys("Pac-Man - Championship Edition").len() <= 6);
+    }
+
+    #[test]
+    fn singular_and_plural_are_one_word() {
+        assert!(same_but_number("night", "nights"));
+        assert!(same_but_number("heroes", "hero"));
+        assert!(same_but_number("noite", "noites"));
+        assert!(!same_but_number("a", "as"));
+        assert!(!same_but_number("ii", "iis"));
+        assert!(!same_but_number("night", "nightly"));
+        assert!(!same_but_number("x5", "x5s"));
+        let forms = number_forms("nights");
+        assert!(forms.contains(&"night".to_string()), "{forms:?}");
+        assert!(number_forms("as").is_empty());
     }
 
     #[test]

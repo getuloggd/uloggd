@@ -362,17 +362,28 @@ pub struct QueryWord {
     pub joined: Option<String>,
     /// Typos allowed (0 for a word with digits).
     pub budget: u8,
-    /// The last word, too short to tell finished from still being typed:
-    /// letters only, not a numeral, under the length a typo is allowed at
-    /// (five). "map" may be Map or the start of MapleStory, "po" PO'ed or
-    /// Portal; a match on it, whole or as a prefix, is uncertain alike, and
-    /// trust decides between them.
+    /// The last word, letters and not a numeral, may still be being typed,
+    /// at any length: "night" is as likely the start of "Nights" (Five
+    /// Nights at Freddy's) as the word itself (Ultimate Custom Night), "map"
+    /// the start of MapleStory as Map. A match on it, whole, as a prefix or
+    /// with a typo, is uncertain alike, and trust decides between them;
+    /// exactness still counts, in the weak signals. A sequel number or a
+    /// code ("x5") is whole as typed.
+    pub pending: bool,
+    /// Pending and short (under five letters): no typo is guessed at, and
+    /// two letters read as initials cost one level more.
     pub open: bool,
     /// Some name is abbreviated to this word (set by the search, from the
     /// index); only then is the word tried as an acronym.
     pub acronym: bool,
     /// The same, for this word and the next written together ("ff" + "7").
     pub acronym_joined: bool,
+    /// The index has the word as typed (set by the search). Read as a typo
+    /// of another, a pending word that is a word of its own is a weaker
+    /// guess than read as typed or as the start of a longer one: "emerald"
+    /// is not "Emeralt", while "witchr", no word, is "Witcher" misspelt as
+    /// much as the start of "WitchRider".
+    pub known: bool,
 }
 
 impl QueryWord {
@@ -391,16 +402,16 @@ impl QueryWord {
             typo_budget(chars.len())
         };
         let numeral = numeral_value(text);
-        let open = last
-            && typo_budget(chars.len()) == 0
-            && numeral.is_none()
-            && chars.iter().all(|c| c.is_alphabetic());
+        let pending = last && numeral.is_none() && chars.iter().all(|c| c.is_alphabetic());
+        let open = pending && typo_budget(chars.len()) == 0;
         QueryWord {
             text: text.to_string(),
             numeral,
+            pending,
             open,
             acronym: false,
             acronym_joined: false,
+            known: false,
             last,
             joined: next.map(|n| format!("{text}{n}")),
             budget,
@@ -457,6 +468,20 @@ fn match_word(
                 acronym: false,
             });
             break;
+        }
+        // The same word in the other number ("night" for "Nights"): certain,
+        // a little less exact than the word itself.
+        if text::same_but_number(&word.text, candidate) {
+            offer(WordMatch {
+                quality: NUMBER_QUALITY,
+                typos: 0,
+                unfinished: false,
+                first: j,
+                used: 1,
+                consumed: 1,
+                acronym: false,
+            });
+            continue;
         }
         if let Some(joined) = joined {
             if joined == *candidate {
@@ -580,6 +605,9 @@ fn acronym_word(query: &[QueryWord], i: usize, folded: &str, used: &[bool]) -> O
 /// How exact an acronym is against the words it stands for: below the
 /// words typed (1.0), above a prefix (from 0.85).
 const ACRONYM_QUALITY: f32 = 0.95;
+/// How exact a word is in the other number ("night" for "nights"): just
+/// below the word itself, above an acronym, a prefix or a typo.
+const NUMBER_QUALITY: f32 = 0.97;
 
 /// Scores one title. `folded` is the title as indexed; `own` is the
 /// document's own title, to tell an alternative name from the title
@@ -612,8 +640,9 @@ pub fn score_title(
         }
     };
     // Exactly the title: every word, nothing else, all the weak evidence.
-    // A whole name typed is certain, unless its last word is open.
-    let open = u8::from(query.last().is_some_and(|w| w.open));
+    // A whole name typed is certain, unless its last word may still be
+    // being typed.
+    let open = u8::from(query.last().is_some_and(|w| w.pending));
     let exact = |class: Class, weak: f32| TitleScore {
         bucket: bucket(query.len(), query.len(), sequence, open, source),
         weak: weak * factor,
@@ -666,7 +695,7 @@ pub fn score_title(
     {
         let mut score = exact(Class::ExactAcronym, 0.97);
         // Two letters as initials are a second guess (see the alignment).
-        if open == 1 && typed == 2 {
+        if query.last().is_some_and(|w| w.open) && typed == 2 {
             score.uncertain += 1;
             score.bucket -= 1;
         }
@@ -710,7 +739,7 @@ pub fn score_title(
                 }
                 quality += m.quality * m.consumed as f32;
                 typos += m.typos;
-                // An open last word is uncertain however it matched. Two
+                // A pending last word is uncertain however it matched. Two
                 // letters read as an acronym are a second guess as well:
                 // every word typed passes through two letters, and two
                 // initials fit thousands of names, so "no" is first the start
@@ -719,9 +748,10 @@ pub fn score_title(
                 // evaluation set, costing it there lost far more acronyms
                 // than it gained prefixes (docs/qirvox/evaluation.md).
                 let last = &query[i + m.consumed - 1];
-                let open_match = m.typos == 0 && last.open;
-                unfinished += u8::from(m.unfinished || open_match)
-                    + u8::from(open_match && m.acronym && last.chars.len() == 2);
+                let pending_match = m.typos == 0 && last.pending;
+                unfinished += u8::from(m.unfinished || pending_match)
+                    + u8::from(pending_match && m.acronym && last.open && last.chars.len() == 2)
+                    + u8::from(m.typos > 0 && last.pending && last.known);
                 i += m.consumed;
             }
             None => i += 1,
@@ -763,8 +793,8 @@ pub fn score_title(
             }
         }
         if at_boundary {
-            // Typed joined, the open last word is still being typed too.
-            if query.last().is_some_and(|w| w.open) {
+            // Typed joined, the last word may still be being typed too.
+            if query.last().is_some_and(|w| w.pending) {
                 unfinished = unfinished.max(1);
             }
             positions = (0..covered.min(64)).fold(0u64, |m, j| m | 1 << j);

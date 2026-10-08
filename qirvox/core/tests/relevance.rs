@@ -737,3 +737,46 @@ fn initials_of_unrelated_names_do_not_decide_which_word_is_required() {
         "{results:?}"
     );
 }
+
+#[test]
+fn a_word_typed_singular_finds_the_plural_title() {
+    // "five night" is how Five Nights at Freddy's is typed half the time.
+    // Titles with the word "Night" exactly were first: the series only had
+    // it as the start of "Nights", a level below, and no trust could cross.
+    let mut documents = catalogue();
+    documents.extend([
+        game(
+            "8499",
+            "Five Nights at Freddy's",
+            &["FNaF", "FNaF 1"],
+            0.7547,
+        ),
+        game("9195", "Five Nights at Freddy's 2", &["FNaF 2"], 0.7253),
+        game(
+            "103629",
+            "Ultimate Custom Night",
+            &["Five Nights at Freddy's: Custom Night"],
+            0.5947,
+        ),
+        game("250124", "Five Night At Lego World", &[], 0.2),
+        game("240312", "Five Nights at Freddy's: Killer Night", &[], 0.23),
+    ]);
+    let engine = Engine::build(documents).unwrap();
+    // Last, still being typed; followed by more; and the plural typed.
+    for query in [
+        "five night",
+        "five night at",
+        "five night at freddy",
+        "five nights",
+    ] {
+        let results = ids(&engine, query, 5);
+        assert_eq!(results[0], "8499", "{query}: {results:?}");
+        above(&results, "9195", &["250124", "240312"]);
+    }
+    // The singular title still answers its own name typed whole.
+    assert_eq!(ids(&engine, "five night at lego world", 1), ["250124"]);
+    // A typo of a word that is a word of its own is a weaker guess than the
+    // word itself: "night" is not read as "knight".
+    let explain = hits(&engine, "five night", 1).remove(0).explain.unwrap();
+    assert_eq!(explain.typos, 0);
+}

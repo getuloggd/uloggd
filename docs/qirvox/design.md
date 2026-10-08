@@ -57,13 +57,24 @@ with it, only when the cut falls at a word boundary of the name (`witchr` is
 not "Witch R..."). A prefix that is not the whole word counts as uncertain
 evidence, like a typo (question 7).
 
-A last word under five letters (letters only, not a numeral) is open: too
-short to tell finished from still being typed. Any match of it, whole or as
-a prefix, is uncertain alike, so a game named "Map" does not hide
-MapleStory from "map", and trust decides between them. Two letters read as
-an acronym are a guess on top of that and cost one level more; from three
-letters an acronym is evidence ("gta", "cod"). Both thresholds were set by
-the evaluation set ([evaluation.md](evaluation.md)), by query length.
+The last word (letters only, not a numeral) may still be being typed, at
+any length: "night" is as likely the start of "Nights" as the word itself.
+Any match of it, whole or as a prefix, is uncertain alike, so games titled
+with the word "Night" do not hide Five Nights at Freddy's from "five night",
+nor a game named "Map" MapleStory from "map", and trust decides between them.
+A typo of it, when it is a word of its own, is a guess on top ("emerald" is
+not "Emeralt"); when it is no word ("witchr"), a typo and a prefix are equal
+guesses. Under five letters the word is open: no typo is guessed at, and two
+letters read as initials cost one level more; from three letters an acronym
+is evidence ("gta", "cod"). The thresholds were set by the evaluation set
+([evaluation.md](evaluation.md)), by query length.
+
+A word also matches in the other grammatical number, an "s" or "es" more or
+less ("night"/"nights", "noite"/"noites", "hero"/"heroes"): certain, just
+below the word itself in exactness. Retrieval looks up the same forms, and a
+split anywhere in a word, as scoring reads it, so a candidate's words bound
+its score; neither form nor a split through one letter makes a word look
+selective.
 
 ## 5. How does fuzzy matching work?
 

@@ -8,7 +8,7 @@ each stage owns, where it lives, and what it may not do. `qirvox explain
 query
   -> normalisation      text.rs::fold, analyze
   -> tokenisation       text.rs::words
-  -> reading the words  rank.rs::QueryWord (kind, last, open, typo budget)
+  -> reading the words  rank.rs::QueryWord (kind, last, pending, open, typo budget)
   -> retrieval          search.rs: candidates and the words each one has
   -> candidate filter   search.rs: complete, else partial with the required word
   -> relevance          rank.rs::score_title, best_title, across_names
@@ -41,14 +41,21 @@ is taken for.
 | ----------- | ---------------------------------------------------------------------------------------------------------------- |
 | kind        | word, number (digits or a roman numeral II to XX, V, X) or code (letters and digits, "x5")                       |
 | last        | the word being typed: it may match as a prefix                                                                   |
-| open        | the last word, letters only, not a numeral, under five letters: too short to know finished                       |
+| pending     | the last word, letters only, not a numeral: it may still be being typed, at any length ("night" of "Nights")     |
+| open        | pending and under five letters: no typo is guessed, and two letters read as initials cost one level more         |
+| known       | the index has the word as typed: read as a typo of another, it is a weaker guess                                 |
 | typo budget | 0 under five letters (four for a word followed by another), 1 to eight, 2 from nine; none for a word with digits |
 | acronym     | some name is abbreviated to it (set from the index during retrieval)                                             |
 | joined      | it and the next word written together ("x" + "5", "ff" + "7")                                                    |
 
 The query-level shapes the brief lists fall out of these: one word or
-several; an unfinished last word (last, open); a sequel (a number word); an
-acronym (acronym, joined); a code ("mk8"); a very short query (open).
+several; an unfinished last word (last, pending); a sequel (a number word);
+an acronym (acronym, joined); a code ("mk8"); a very short query (open).
+
+Every word also matches in the other grammatical number: "night" and
+"nights", "hero" and "heroes", "noite" and "noites" (an "s" or "es" more or
+less, words of three letters or more, numerals aside), as certain evidence a
+little less exact than the word itself. No other stemming.
 
 **Retrieval** (`search.rs`). Cheap and wide: every way a word can match is
 looked up, and each candidate records which typed words it has (a bit mask).
@@ -90,8 +97,9 @@ prior can never cross, compared in this order:
 2. sequence: the typed number present, absent, or a different one;
 3. unity: one name; across names; only a qualifier or a field;
 4. certainty: every word typed in full and right; one not (a typo, an
-   unfinished prefix, any match of an open word); more. Two letters read as
-   an acronym cost one level more.
+   unfinished prefix, any match of a pending last word); more. Two letters
+   read as initials cost one level more, and so does a typo of a pending word
+   that is a word of its own ("emerald" is not "Emeralt").
 
 Inside a bucket, the text's weak signals (exactness, coverage of the name,
 starting with it, order, completeness) are blended 40/60 with the prior.
@@ -128,8 +136,10 @@ fallback ones only while normal ones do not fill the page.
    at relevance (bounded edit distance with transpositions); a typo costs a
    certainty level, so it never passes the word typed right.
 6. **Prefix matching** enters at retrieval for the last word, and at
-   relevance as an unfinished match, a certainty level below a word typed in
-   full, except for an open word, where both are uncertain alike.
+   relevance as an unfinished match. The last word may still be being typed
+   at any length, so a match on it, whole or as a prefix, is uncertain alike
+   and trust decides: "five night" finds Five Nights at Freddy's before the
+   games titled with the word "Night".
 7. **Aliases** enter at indexing as names (postings, keys and acronyms like a
    title's) and at relevance, a little weaker in the weak signals; an alias
    that qualifies the title is qualifier evidence.

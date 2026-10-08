@@ -296,6 +296,11 @@ const REGRESSION: [string, string, "starts"?][] = [
   ["kingdom hearts 2", "Kingdom Hearts II"],
   ["dmc5", "Devil May Cry 5"],
   ["ac", "Assassin's Creed", "starts"],
+  ["five night", "Five Nights at Freddy's"],
+  ["five night at", "Five Nights at Freddy's"],
+  ["five nights", "Five Nights at Freddy's"],
+  ["dark soul", "Dark Souls"],
+  ["the sim", "The Sims", "starts"],
 ];
 function regression(query: string, name: string, starts?: "starts"): Case {
   const key = words(name).join(" ");

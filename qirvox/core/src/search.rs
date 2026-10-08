@@ -254,13 +254,12 @@ fn intersect(a: &[DocId], b: &[DocId], out: &mut Vec<DocId>) {
     }
 }
 
-/// Where a word may be split into two indexed words: both halves of two or
-/// more characters, or one character where letters meet digits ("x5").
+/// Where a word may be split into two indexed words: anywhere, as scoring
+/// splits it (rank.rs, match_word): "megaman" over "mega" + "man", "x5"
+/// over "x" + "5", "wl" over the "w" and "l" of "W.L.F.". The same points in
+/// both stages, so a candidate's words bound its score (the skipping).
 fn split_points(word: &[char]) -> impl Iterator<Item = usize> + '_ {
-    (1..word.len()).filter(move |&k| {
-        let boundary = word[k - 1].is_ascii_digit() != word[k].is_ascii_digit();
-        boundary || (k >= 2 && word.len() - k >= 2)
-    })
+    1..word.len()
 }
 
 pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResult {
@@ -364,6 +363,14 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                 .iter()
                 .map(|t| index.postings[*t as usize].len())
                 .sum();
+            // The word in the other number ("nights" for "night"), as
+            // scoring matches it. Counted in reach, not in what makes the
+            // word selective: a misspelt "wre" is no word, but "wres" may be,
+            // and the typo must not become the word every partial match
+            // needs.
+            for form in text::number_forms(&word.text) {
+                terms.extend(index.term(&form));
+            }
             if word.last && word.chars.len() >= 2 {
                 let (prefixed, cut) = index.terms_with_prefix(&word.text, PREFIX_TERMS);
                 prefix_cut |= cut;
@@ -405,7 +412,14 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                             &mut both,
                         );
                         reach[i] += both.len();
-                        certain[i] += both.len();
+                        // A split through a single letter ("g" + "ae" in a
+                        // mistyped "gae") says little about what the word
+                        // means: found, but not what makes it selective.
+                        let digits_meet =
+                            word.chars[k - 1].is_ascii_digit() != word.chars[k].is_ascii_digit();
+                        if digits_meet || (k >= 2 && word.chars.len() - k >= 2) {
+                            certain[i] += both.len();
+                        }
                         if let Some(t) = trace.as_mut() {
                             t.split += both.len();
                         }
@@ -498,6 +512,7 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
         for (i, word) in words.iter_mut().enumerate() {
             word.acronym = acronym[i];
             word.acronym_joined = acronym_joined[i];
+            word.known = index.term(&word.text).is_some();
         }
         let words = &words[..];
         let candidates = scratch.touched.len();
@@ -579,7 +594,7 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
         // so it never skips a document that could make the page, and the
         // difference between skipping almost all of a two-letter query's
         // candidates and none of them.
-        let open = words.last().is_some_and(|w| w.open);
+        let open = words.last().is_some_and(|w| w.pending);
         // A document cannot score a word retrieval did not find in it: every
         // way a word matches (itself, its numeral twin, a prefix, a typo, a
         // split, a join, an acronym, the compact keys) is looked up the same
