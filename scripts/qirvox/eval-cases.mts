@@ -300,6 +300,8 @@ const REGRESSION: [string, string, "starts"?][] = [
   ["five night at", "Five Nights at Freddy's"],
   ["five nights", "Five Nights at Freddy's"],
   ["dark soul", "Dark Souls"],
+  ["bayoenta 2", "Bayonetta 2"],
+  ["bayoenta", "Bayonetta"],
   ["the sim", "The Sims", "starts"],
 ];
 function regression(query: string, name: string, starts?: "starts"): Case {
@@ -367,6 +369,35 @@ const cases: Case[] = [
     w[at] = typo(w[at], 2);
     if (w[at] === plain(d)[at]) return null;
     return known("typo-2", w.join(" "), d);
+  }),
+  ...family("typo-2-mid", () => {
+    const d = target();
+    const w = [...plain(d)];
+    const at = w.findIndex(
+      (x) => x.length >= 6 && x.length <= 8 && /^[a-z]+$/.test(x),
+    );
+    if (at < 0) return null;
+    w[at] = typo(w[at], 2);
+    if (w[at] === plain(d)[at] || w[at].length < 4) return null;
+    return known("typo-2-mid", w.join(" "), d);
+  }),
+  ...family("typo-sequel", () => {
+    const d = target();
+    const w = [...plain(d)];
+    const n = w.findIndex((x) => numeral(x) !== null);
+    if (n < 1) return null;
+    const at = w.findIndex(
+      (x, i) => i < n && x.length >= 5 && /^[a-z]+$/.test(x),
+    );
+    if (at < 0) return null;
+    // Cut at the sequel number, the query fits every game whose title
+    // starts with those words (Persona 5 and its editions): judged as the
+    // prefixes are, the most trusted first.
+    const cut = w.slice(0, n + 1);
+    const q = [...cut];
+    q[at] = typo(q[at], q[at].length >= 8 ? 2 : 1);
+    if (q[at] === w[at]) return null;
+    return ambiguous("typo-sequel", q.join(" "), fitsPrefix(cut));
   }),
   ...family("typo-short-word", () => {
     const d = target();

@@ -74,6 +74,11 @@ looked up, and each candidate records which typed words it has (a bit mask).
 The acronym dictionary is separate from the term dictionary on purpose: a
 derived acronym must never pass for a word a title has.
 
+A word that finds nothing at all, in any form, within its typo budget is
+looked up again with one more typo (four letters and up, two at most):
+"bayoenta" is two edits from "bayonetta". Only then, so a query whose words
+are found pays nothing for it.
+
 **Candidate filter** (`search.rs`). A candidate with every word (or keyed
 by the whole query) is complete. Only when complete candidates do not fill
 the page are those lacking one word added, and only those with the most
@@ -81,7 +86,9 @@ selective word: the one that literally reaches fewest documents. An open
 last word that is a word of its own is judged by everything it can become,
 so "em" in "pokemon em" never becomes the required word; acronym hits do
 not count towards it, so a typo that happens to be some names' initials
-("gae") does not either.
+("gae") does not either. A number is never the required word: it says which
+sequel, not which game; with no other word to require there are no partial
+matches, rather than every game with a 2.
 
 **Relevance** (`rank.rs`). Each candidate's names (title, aliases, other
 fields) are aligned with the typed words, left to right; the best name

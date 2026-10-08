@@ -21,6 +21,8 @@ use crate::index::{DocId, Index, TermId};
 use crate::rank::{self, QueryWord, TitleScore};
 use crate::text::{self, analyze, roman_of};
 
+/// The most typos a word may carry, its budget widened or not.
+const MAX_TYPOS: u8 = 2;
 /// Typed words considered; the rest of a long query is ignored.
 pub const MAX_WORDS: usize = 10;
 /// Characters of a query read at all: past any title anyone types, and a
@@ -323,6 +325,8 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
         // Whether the last word's prefixes were more than were looked up.
         let mut prefix_cut = false;
         let mut acronym_joined = vec![false; words.len()];
+        // Typo budgets widened for words that found nothing (below).
+        let mut widened: Vec<Option<u8>> = vec![None; words.len()];
 
         let mut traces: Vec<WordTrace> = Vec::new();
         let postings_of =
@@ -379,9 +383,10 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                     t.prefix_cut = cut;
                 }
                 terms.extend(prefixed);
-            } else if word.last {
+            } else if word.last && !word.chars[0].is_ascii_digit() {
                 // One letter is not looked up as a prefix, though a title
-                // word starting with it still matches when scored.
+                // word starting with it still matches when scored. One digit
+                // is a whole sequel number in both stages ("2" is not "2077").
                 prefix_cut = true;
             }
             if word.budget > 0 {
@@ -474,6 +479,31 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                     );
                 }
             }
+            // A word that found nothing at all, in any form, within its typo
+            // budget is tried with one more typo: "bayoenta" is two edits
+            // from "bayonetta", one more than eight letters are allowed, and
+            // lost, it left "2" to answer "bayoenta 2" with every sequel in
+            // the catalogue. Only then, so a query whose words are found
+            // pays nothing. A four-letter word, allowed no typo while it
+            // has an answer, gets one when it has none ("mrio").
+            let four = word.chars.len() == 4 && word.chars.iter().all(|c| c.is_alphabetic());
+            if reach[i] == 0 && (word.budget > 0 || four) && word.budget < MAX_TYPOS {
+                let wider = word.budget + 1;
+                let typos = index
+                    .fuzzy
+                    .within(&word.chars, wider, !options.typo_first_letter);
+                for (term, _) in &typos {
+                    reach[i] += index.postings[*term as usize].len();
+                    mark_postings(&mut scratch, &index.postings[*term as usize], bit);
+                }
+                if !typos.is_empty() {
+                    widened[i] = Some(wider);
+                }
+                if let Some(t) = trace.as_mut() {
+                    t.typo_terms += typos.len();
+                    t.typo_budget = wider;
+                }
+            }
             if let Some(t) = trace {
                 traces.push(t);
             }
@@ -513,6 +543,9 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
             word.acronym = acronym[i];
             word.acronym_joined = acronym_joined[i];
             word.known = index.term(&word.text).is_some();
+            if let Some(wider) = widened[i] {
+                word.budget = wider;
+            }
         }
         let words = &words[..];
         let candidates = scratch.touched.len();
@@ -544,20 +577,38 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
         // and a long one ("no straight") still is. One that is not a word
         // ("emera") is not judged, as before. A number or a code ("x5",
         // "23") is whole as typed.
+        //
+        // A number is never the required word: it says which sequel, not
+        // which game, and "bayoenta 2" with "bayoenta" found nowhere would
+        // otherwise list every game with a 2 (and score twenty thousand of
+        // them). With no other word to require, no partial matches.
         let judged: Vec<usize> = (0..n)
             .map(|i| {
                 let open = n >= 2
                     && words[i].last
                     && certain[i] > 0
                     && words[i].chars.iter().all(|c| c.is_alphabetic());
-                if open {
+                if words[i].numeral.is_some() {
+                    0
+                } else if open {
                     reach[i]
                 } else {
                     certain[i]
                 }
             })
             .collect();
-        let selective: u16 = least(&judged).or_else(|| least(&reach)).unwrap_or(full);
+        let reach_of_words: Vec<usize> = (0..n)
+            .map(|i| {
+                if words[i].numeral.is_some() {
+                    0
+                } else {
+                    reach[i]
+                }
+            })
+            .collect();
+        let selective: u16 = least(&judged)
+            .or_else(|| least(&reach_of_words))
+            .unwrap_or(0);
         // Each candidate with the typed words retrieval found in it.
         let mut pool: Vec<(DocId, u16)> = Vec::new();
         let mut short: Vec<(DocId, u16)> = Vec::new();
@@ -724,7 +775,7 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                 complete,
                 partial,
                 partial_used,
-                required: (n >= 2 && selective != full)
+                required: (n >= 2 && selective != 0 && selective != full)
                     .then(|| words[selective.trailing_zeros() as usize].text.clone()),
                 exact_bounds: exact_masks,
                 scored: scored_count,

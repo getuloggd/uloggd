@@ -515,7 +515,10 @@ fn match_word(
                 continue;
             }
         }
-        if word.last && candidate.starts_with(word.text.as_str()) {
+        // A last word may be a prefix, but not one digit: a sequel number
+        // typed is whole ("2" is not "2077"), as retrieval reads it.
+        let one_digit = word.chars.len() == 1 && word.chars[0].is_ascii_digit();
+        if word.last && !one_digit && candidate.starts_with(word.text.as_str()) {
             let ratio = word.chars.len() as f32 / candidate.chars().count() as f32;
             offer(WordMatch {
                 quality: 0.85 + 0.12 * ratio,

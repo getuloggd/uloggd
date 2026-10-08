@@ -93,8 +93,15 @@ fn typos_are_tolerated_by_word_length() {
     assert_eq!(top(&engine, "resdent evil 4"), "Resident Evil 4");
     assert_eq!(top(&engine, "pokemon emerld"), "Pokémon Emerald Version");
     assert_eq!(top(&engine, "final fantasi vii"), "Final Fantasy VII");
-    // Under five letters a typo is not guessed at: "mrio" is not Mario.
-    assert!(top_n(&engine, "mrio", 5).is_empty());
+    // Under five letters a typo is guessed at only when the word, as typed,
+    // matches nothing: "mrio" has no answer of its own, so it is Mario.
+    assert!(top_n(&engine, "mrio", 5)
+        .iter()
+        .any(|t| t.contains("Mario")));
+    // A four-letter word that is a word keeps its own matches: "zeld" is the
+    // start of Zelda, not a typo of anything else.
+    let zeld = top_n(&engine, "zeld", 3);
+    assert!(zeld.iter().all(|t| t.contains("Zelda")), "{zeld:?}");
 }
 
 #[test]

@@ -780,3 +780,28 @@ fn a_word_typed_singular_finds_the_plural_title() {
     let explain = hits(&engine, "five night", 1).remove(0).explain.unwrap();
     assert_eq!(explain.typos, 0);
 }
+
+#[test]
+fn a_word_lost_to_typos_is_tried_with_one_more_and_a_number_never_stands_alone() {
+    // "bayoenta" is two edits from "bayonetta", one more than eight letters
+    // are allowed. Lost, it left "2" to answer with every sequel in the
+    // catalogue, the most popular first.
+    let mut documents = catalogue();
+    documents.extend([
+        game("2135", "Bayonetta 2", &[], 0.8058),
+        game("2136", "Bayonetta", &[], 0.8507),
+        game("hl2", "Half-Life 2", &[], 1.0),
+        game("portal2", "Portal 2", &[], 1.0),
+    ]);
+    let engine = Engine::build(documents).unwrap();
+    assert_eq!(ids(&engine, "bayoenta 2", 1), ["2135"]);
+    assert_eq!(ids(&engine, "bayoenta", 1), ["2136"]);
+    // A word found nowhere, even with more typos, and a number: no list of
+    // every game with a 2.
+    let results = ids(&engine, "qqqqzzzz 2", 10);
+    assert!(results.is_empty(), "{results:?}");
+    // One more typo only when nothing else matched: a word with its own
+    // answers keeps them.
+    let first = hits(&engine, "bayonetta 2", 1).remove(0).explain.unwrap();
+    assert_eq!(first.typos, 0);
+}
