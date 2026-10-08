@@ -132,8 +132,25 @@ fn search(path: &str, query: &str, explain: bool, limit: Option<String>) -> Resu
             .unwrap_or_default();
         match &hit.explain {
             Some(e) => println!(
-                "{:>8} {:.3}  {}  [{} bucket {} weak {:.3} prior {:.3} via \"{}\" words {} typos {} {}]",
-                hit.id, hit.score, title, e.class, e.bucket, e.weak, e.prior, e.title, e.matched_words, e.typos, e.sequence
+                "{:>8} {:.4}  {}  [{} | bucket {} = share {} seq {} unity {} certainty {} | {} \"{}\" | found {:?} missing {:?} typos {} unfinished {} {} | weak {:.3} prior {:.3}]",
+                hit.id,
+                hit.score,
+                title,
+                e.class,
+                e.bucket,
+                e.levels.share,
+                e.levels.sequence,
+                e.levels.unity,
+                e.levels.certainty,
+                e.source,
+                e.title,
+                e.found,
+                e.missing,
+                e.typos,
+                e.unfinished,
+                e.sequence,
+                e.weak,
+                e.prior
             ),
             None => println!("{:>8} {:.3}  {}", hit.id, hit.score, title),
         }

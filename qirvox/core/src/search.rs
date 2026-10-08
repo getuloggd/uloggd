@@ -64,15 +64,30 @@ pub struct Hit {
     pub explain: Option<Explain>,
 }
 
+/// Why a hit scored what it did (rank.rs): its bucket and the levels that
+/// make it up, then what was blended inside the bucket.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Explain {
     pub class: &'static str,
-    pub bucket: u8,
+    pub bucket: u16,
+    /// The bucket's parts, strongest first.
+    pub levels: rank::Levels,
+    /// Where the evidence was found: "title", "alias", "field" or "across
+    /// names".
+    pub source: &'static str,
     pub weak: f32,
     pub prior: f32,
+    /// How much of the final score the prior contributed.
+    pub prior_part: f32,
+    /// The name that matched best.
     pub title: String,
     pub matched_words: u8,
+    /// The typed words found, and those not.
+    pub found: Vec<String>,
+    pub missing: Vec<String>,
     pub typos: u8,
+    /// Words matched as a prefix still being typed.
+    pub unfinished: u8,
     pub sequence: &'static str,
 }
 
@@ -327,7 +342,30 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                 .min_by_key(|(_, r)| **r)
                 .map(|(i, _)| 1u16 << i)
         };
-        let selective: u16 = least(&certain).or_else(|| least(&reach)).unwrap_or(full);
+        // A last word of letters may still be being typed. When it is also a
+        // word of its own, it stands for that and for every word it can
+        // become, so it is judged by their reach, not by its own short
+        // form's: "em" in "pokemon em" is a word and the start of Emerald
+        // and hundreds more; taken as itself it looks rarer than "pokemon",
+        // and the games lacking a word would be the ones with "em" ("... em
+        // Ação"). Judged so, a short common word is never the one required,
+        // and a long one ("no straight") still is. One that is not a word
+        // ("emera") is not judged, as before. A number or a code ("x5",
+        // "23") is whole as typed.
+        let judged: Vec<usize> = (0..n)
+            .map(|i| {
+                let open = n >= 2
+                    && words[i].last
+                    && certain[i] > 0
+                    && words[i].chars.iter().all(|c| c.is_alphabetic());
+                if open {
+                    reach[i]
+                } else {
+                    certain[i]
+                }
+            })
+            .collect();
+        let selective: u16 = least(&judged).or_else(|| least(&reach)).unwrap_or(full);
         let mut pool: Vec<DocId> = Vec::new();
         let mut short: Vec<DocId> = Vec::new();
         for &doc in &scratch.touched {
@@ -424,15 +462,27 @@ pub fn search(index: &Index, query: &str, options: &SearchOptions) -> SearchResu
                 Hit {
                     id: record.id.to_string(),
                     score: final_score,
-                    explain: options.explain.then(|| Explain {
-                        class: s.class.name(),
-                        bucket: s.bucket,
-                        weak: s.weak,
-                        prior: record.prior,
-                        title: index.title_text(s.title).to_string(),
-                        matched_words: s.matched,
-                        typos: s.typos,
-                        sequence: s.sequence.name(),
+                    explain: options.explain.then(|| {
+                        let (found, missing): (Vec<_>, Vec<_>) = words
+                            .iter()
+                            .enumerate()
+                            .partition(|(i, _)| s.words & (1 << (*i).min(15)) != 0);
+                        Explain {
+                            class: s.class.name(),
+                            bucket: s.bucket,
+                            levels: s.levels(n),
+                            source: s.source.name(),
+                            weak: s.weak,
+                            prior: record.prior,
+                            prior_part: weight * record.prior / rank::BUCKETS,
+                            title: index.title_text(s.title).to_string(),
+                            matched_words: s.matched,
+                            found: found.into_iter().map(|(_, w)| w.text.clone()).collect(),
+                            missing: missing.into_iter().map(|(_, w)| w.text.clone()).collect(),
+                            typos: s.typos,
+                            unfinished: s.uncertain.saturating_sub(s.typos),
+                            sequence: s.sequence.name(),
+                        }
                     }),
                 }
             })
@@ -480,9 +530,20 @@ fn best_title(
     let mut best = TitleScore::none();
     let mut names = [TitleScore::none(); KEEP];
     let mut count = 0;
-    for title in index.doc_titles(doc) {
+    let titles = index.doc_titles(doc);
+    // The document's own title, against which an alternative name is told
+    // apart from the title qualified.
+    let mut own = rank::OwnTitle::new(index.title_text(titles.start));
+    for title in titles {
         let record = index.titles[title as usize];
-        let score = rank::score_title(index.title_text(title), record.role, title, words, analysis);
+        let score = rank::score_title(
+            index.title_text(title),
+            record.role,
+            title,
+            words,
+            analysis,
+            &mut own,
+        );
         if score.is_match() && count < KEEP {
             names[count] = score;
             count += 1;

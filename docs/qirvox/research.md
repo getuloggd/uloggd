@@ -96,8 +96,8 @@ attribute, sort, exactness. Typesense: a text-match score, then sort fields.
 **Kept**: Meilisearch's lexicographic structure, because it answers the
 brief's central requirement (a popular game must not pass a clearly better
 textual match): strong evidence in buckets the prior cannot cross (share of
-words matched, the sequence number, certainty: typos and unfinished
-prefixes), then weak evidence (exactness, coverage, order) blended with the
+words matched, the sequence number, unity: one name or gathered from
+several, certainty: typos and unfinished prefixes), then weak evidence (exactness, coverage, order) blended with the
 prior inside a bucket. Meilisearch ranks exactness _after_ a custom sort; we
 blend the two, measured against the corpus (`rank.rs`).
 **Dropped**: BM25. IDF and term frequency are signals for long text; in

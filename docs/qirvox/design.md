@@ -59,12 +59,32 @@ won the experiment in [fuzzy-experiment.md](fuzzy-experiment.md).
 
 As names of the document, indexed like its title: they feed the same
 postings and keys. In ranking, a match on an alias is the same strong
-evidence as on the title (`gta v` _is_ Grand Theft Auto V) but weaker in
-exactness (x 0.85). When no single name has every typed word but the names
-together do (`gta` in the alias GTA SA, `san` in the title), the words count
-across names, with exactness discounted further (Elasticsearch's
-cross_fields; today's `search_vector` does the same). The game adapter drops
-aliases that are executable names (`re4.exe`).
+evidence as on the title (`gta v` _is_ Grand Theft Auto V, `ffx` is Final
+Fantasy X, `cs go` is Counter-Strike: Global Offensive) but weaker in
+exactness (x 0.85). The game adapter drops aliases that are executable names
+(`re4.exe`).
+
+Two kinds of evidence are weaker, and strong evidence says so (unity, below):
+
+- **Words across names.** When no single name has every typed word but the
+  names together do (`gta` in the alias GTA SA, `san` in the title), the
+  words count across names (Elasticsearch's cross_fields; the catalogue's
+  `search_vector` does the same), below any one name with as many words.
+  Go Catch 'Em has "Pokémon" in an alias and "em" in its title; that is not
+  a name reading `pokemon em`, and Pokémon Emerald is.
+- **A qualified title.** An alias that holds the whole title and more, or
+  ends with the start of the title after other words, is the title with its
+  series written in: "Shin Megami Tensei: Persona 5" for Persona 5 and for
+  Persona 5: Ultimate Edition. The added words say what the game relates
+  to, like a field would; a match only on them is a qualifier's, and a
+  match mixing them with the title's is across names. So `shin megami`
+  finds the games titled so before Persona 5, and `shin megami tensei v`
+  finds Shin Megami Tensei V although Persona 5's alias has every word (5
+  for V) and the catalogue's highest prior. Typed whole, the alias is a name
+  again.
+
+Fields after the first (none for games today) are related information, not
+names: the weakest unity.
 
 ## 7. How does ranking work?
 
@@ -72,17 +92,30 @@ Lexicographic, like Meilisearch's ranking rules (`rank.rs`):
 
 1. bucket, compared first, the prior can never cross it:
    share of typed words matched → sequence number (matches / absent /
-   different) → certainty (typed in full and right / one uncertain word /
-   more);
+   different) → unity (one name / across names / only a qualifier or a
+   field) → certainty (typed in full and right / one uncertain word / more);
 2. inside a bucket: weak textual signals (exactly the name, how much of the
-   name the query covers, starts with it, in order) blended 40/60 with the
-   prior.
+   name the query covers, starts with it, in order; an alias's discounted)
+   blended 40/60 with the prior.
 
 A missing word, a wrong sequel or a typo are strong: `megaman x5` puts Mega
 Man X5 first although Mega Man X is better known. Exactness is weak, as
 Meilisearch ranks it after a custom sort: `zelda` shows The Legend of Zelda
-games before an obscure game named exactly "Zelda". The score returned is
-`(bucket + blend) / 99`, between 0 and 1 and in rank order.
+games before an obscure game named exactly "Zelda". Unity sits above
+certainty: a name the query reads as, its last word still being typed
+(`pokemon em` → Pokémon Emerald), beats words found in two places and typed
+in full. The score returned is `(bucket + blend) / 297`, between 0 and 1 and
+in rank order. With `explain`, each hit says its bucket's levels, where the
+evidence was found (title, alias, alias qualifier, field, across names), the
+words found and missing, typos, unfinished words and the prior's part of the
+score.
+
+When documents with every word do not fill the page, those lacking one come
+next, but only ones with the query's most selective word. A last word of
+letters may still be being typed: when it is a word of its own it is judged
+by the reach of everything it can become, so a short one ("em") is never the
+word required and "pokemon em" falls back to Pokémon games, not to games
+with "em".
 
 The product's rules reach the engine as two numbers set by the adapter:
 prior (catalogue relevance plus uloggd popularity, bounded) and visibility
