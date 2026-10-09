@@ -25,6 +25,7 @@ npm run ci:local -- -Skip qirvox      # only the application checks
 ```powershell
 npm run deploy:local -- -DryRun       # build, verify and archive; upload nothing
 npm run deploy:local                  # the same, then asks, then deploys
+npm run deploy:local -- -ConfirmCommit <first 8 of HEAD>   # without a terminal
 ```
 
 `scripts/local/deploy.ps1` follows `deploy.yml`:

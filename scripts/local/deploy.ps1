@@ -29,10 +29,17 @@
 .EXAMPLE
   npm run deploy:local -- -DryRun
   npm run deploy:local
+  npm run deploy:local -- -ConfirmCommit 1a2b3c4d
+
+.PARAMETER ConfirmCommit
+  The confirmation given up front, for a run without a terminal: the
+  first eight characters of the commit being deployed. Anything else stops
+  the deploy before it uploads, as a wrong answer to the prompt does.
 #>
 param(
   [switch]$DryRun,
-  [switch]$SkipSearchCheck
+  [switch]$SkipSearchCheck,
+  [string]$ConfirmCommit = ""
 )
 
 . (Join-Path $PSScriptRoot "common.ps1")
@@ -151,7 +158,12 @@ if ($DryRun) {
 # 8. Confirmation ------------------------------------------------------------------
 Write-Host ""
 Write-Host "About to deploy $short to every replica above, the first one alone." -ForegroundColor Yellow
-$typed = Read-Host "Type $short to deploy, anything else to stop"
+if ($ConfirmCommit) {
+  $typed = $ConfirmCommit
+  Write-Host "confirmation given with -ConfirmCommit"
+} else {
+  $typed = Read-Host "Type $short to deploy, anything else to stop"
+}
 if ($typed.Trim() -ne $short) {
   Write-Host "stopped: nothing was uploaded."
   exit 1
