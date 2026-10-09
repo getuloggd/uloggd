@@ -40,11 +40,12 @@ test.describe("developer portal", () => {
     await expect(
       page.getByRole("heading", { name: "Aplicativos", exact: true }),
     ).toBeVisible();
-    // The cookie banner sits over the foot of the page, where the key list is.
+    // The cookie banner comes up after hydration, over the foot of the page
+    // where the save buttons and the key list are; accepted once it is there.
     const consent = page.getByRole("button", {
       name: "Continuar com necessários",
     });
-    if (await consent.isVisible()) await consent.click();
+    await consent.click({ timeout: 5_000 }).catch(() => {});
 
     // Creating needs a name and the terms.
     await page.getByRole("button", { name: "Novo aplicativo" }).first().click();
@@ -57,8 +58,12 @@ test.describe("developer portal", () => {
     await expect(page).toHaveURL(
       /\/pt-BR\/developers\/applications\/[0-9a-f-]{36}$/,
     );
+    // The app is named in the sidebar's switcher, its page by its section.
     await expect(
-      page.getByRole("heading", { name: "Bot de teste" }),
+      page.getByRole("button", { name: "Trocar de aplicativo" }),
+    ).toContainText("Bot de teste");
+    await expect(
+      page.getByRole("heading", { name: "Informações gerais" }),
     ).toBeVisible();
 
     // Permissions, saved.
@@ -115,7 +120,11 @@ test.describe("developer portal", () => {
     await expect(page.getByText("Nenhum aplicativo ainda")).toBeVisible();
   });
 
-  test("another account's app is a 404", async ({ page, context, browser }) => {
+  test("another account's app is not found", async ({
+    page,
+    context,
+    browser,
+  }) => {
     const owner = await createAccount("portalowner");
     const stranger = await createAccount("portalstranger");
     accounts.push(owner, stranger);
@@ -130,10 +139,17 @@ test.describe("developer portal", () => {
     const strangerContext = await browser.newContext();
     await signIn(strangerContext, stranger);
     const strangerPage = await strangerContext.newPage();
-    const response = await strangerPage.goto(
-      `/pt-BR/developers/applications/${data.id}`,
+    // The API refuses it as if it did not exist; the page says as much and
+    // never shows the app's name.
+    const read = await strangerPage.request.get(
+      `/api/v1/account/apps/${data.id}`,
     );
-    expect(response?.status()).toBe(404);
+    expect(read.status()).toBe(404);
+    await strangerPage.goto(`/pt-BR/developers/applications/${data.id}`);
+    await expect(
+      strangerPage.getByRole("heading", { name: "Aplicativo não encontrado" }),
+    ).toBeVisible();
+    await expect(strangerPage.getByText("Só meu")).toHaveCount(0);
     await strangerContext.close();
   });
 });

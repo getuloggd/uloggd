@@ -1,6 +1,7 @@
 {
   "title": "Get started",
   "description": "Authentication, limits and errors: the essentials of the API.",
+  "icon": "BookOpen",
   "root": true,
   "pages": [
     "index",

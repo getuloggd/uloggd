@@ -1,6 +1,7 @@
 {
   "title": "Recursos",
   "description": "Cada recurso de la API, con sus endpoints.",
+  "icon": "Braces",
   "root": true,
   "pages": [
     "identity",

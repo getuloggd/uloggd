@@ -1,6 +1,7 @@
 {
   "title": "Começar",
   "description": "Autenticação, limites e erros: o essencial para usar a API.",
+  "icon": "BookOpen",
   "root": true,
   "pages": [
     "index",

@@ -238,3 +238,18 @@ a,
     visibility: hidden;
   }
 }
+
+/* A developer portal page coming in (developers/components/portal). */
+@keyframes portal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* A card in the portal's grid, after the page: each one a little later. */
+@keyframes portal-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}

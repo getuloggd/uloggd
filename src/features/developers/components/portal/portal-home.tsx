@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -10,10 +12,10 @@ import {
 } from "lucide-react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
-import type { DeveloperApp } from "@/features/developers/app-types";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { IconTile } from "@/components/shared/page-sections";
 import { AppIcon } from "./app-icon";
+import { usePortalData } from "./portal-data";
 import { NewAppDialog } from "./new-app-dialog";
 import { portalCard, portalPrimary, portalSecondary } from "./portal-ui";
 
@@ -21,15 +23,10 @@ import { portalCard, portalPrimary, portalSecondary } from "./portal-ui";
  * The portal's home: a welcome, the apps changed most recently, to pick up
  * where you left off, and the ways into the documentation.
  */
-export function PortalHome({
-  lang,
-  name,
-  apps,
-}: {
-  lang: UiLang;
-  name: string;
-  apps: DeveloperApp[];
-}) {
+export function PortalHome({ lang }: { lang: UiLang }) {
+  const { me, apps: loaded } = usePortalData();
+  const apps = loaded ?? [];
+  const name = me ? me.display_name || me.username || "" : "";
   const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
   const recent = apps.slice(0, 4);
   const docs = `/${lang}/developers/docs`;
@@ -109,7 +106,7 @@ export function PortalHome({
               "Continúa donde lo dejaste",
             )}
           </h2>
-          {apps.length > 0 && (
+          {loaded !== null && apps.length > 0 && (
             <Link
               className={cn(portalSecondary, "min-h-9 px-3")}
               href={`/${lang}/developers/applications`}
@@ -120,7 +117,22 @@ export function PortalHome({
             </Link>
           )}
         </div>
-        {recent.length === 0 ? (
+        {loaded === null ? (
+          <ul className="grid gap-3 lg:grid-cols-2" aria-busy="true">
+            {[0, 1].map((index) => (
+              <li
+                key={index}
+                className={cn(portalCard, "flex items-center gap-4 p-4")}
+              >
+                <span className="skeleton-block size-16 rounded-[22%]" />
+                <span className="flex flex-1 flex-col gap-2">
+                  <span className="skeleton-block h-4 w-32 rounded-4" />
+                  <span className="skeleton-block h-3 w-48 rounded-4" />
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : recent.length === 0 ? (
           <div
             className={cn(
               portalCard,

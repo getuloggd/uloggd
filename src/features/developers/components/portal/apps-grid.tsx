@@ -6,8 +6,8 @@ import { Check, ChevronDown, LayoutGrid, Grid2x2, Plus } from "lucide-react";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
-import type { DeveloperApp } from "@/features/developers/app-types";
 import { AppIcon } from "./app-icon";
+import { usePortalData } from "./portal-data";
 import { NewAppDialog } from "./new-app-dialog";
 import { portalPrimary, portalSecondary } from "./portal-ui";
 
@@ -41,13 +41,9 @@ function subscribeSize(changed: () => void) {
  * "Aplicativos": every app the account has, as a grid of icons, in the
  * order and size the reader chose. The size is remembered on this browser.
  */
-export function AppsGrid({
-  lang,
-  apps,
-}: {
-  lang: UiLang;
-  apps: DeveloperApp[];
-}) {
+export function AppsGrid({ lang }: { lang: UiLang }) {
+  const { apps: loaded } = usePortalData();
+  const apps = useMemo(() => loaded ?? [], [loaded]);
   const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
   const [sort, setSort] = useState<Sort>("updated");
   const size = useSyncExternalStore(subscribeSize, readSize, () => "small");
@@ -106,7 +102,22 @@ export function AppsGrid({
         </NewAppDialog>
       </header>
 
-      {apps.length === 0 ? (
+      {loaded === null ? (
+        <ul
+          className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-3"
+          aria-busy="true"
+        >
+          {Array.from({ length: 6 }, (_, index) => (
+            <li
+              key={index}
+              className="flex flex-col items-center gap-3 rounded-14 border border-line bg-panel p-3"
+            >
+              <span className="skeleton-block aspect-square w-full max-w-[104px] rounded-[22%]" />
+              <span className="skeleton-block h-3 w-20 rounded-4" />
+            </li>
+          ))}
+        </ul>
+      ) : apps.length === 0 ? (
         <div className="flex flex-col items-center gap-4 rounded-16 border border-dashed border-line-strong px-6 py-16 text-center">
           <span className="grid size-14 place-items-center rounded-16 bg-brand-wash text-brand-bright">
             <LayoutGrid size={26} aria-hidden />
@@ -226,8 +237,12 @@ export function AppsGrid({
                 : "grid-cols-[repeat(auto-fill,minmax(220px,1fr))]",
             )}
           >
-            {ordered.map((app) => (
-              <li key={app.id}>
+            {ordered.map((app, index) => (
+              <li
+                key={app.id}
+                className="animate-[portal-card-in_260ms_cubic-bezier(0.2,0.8,0.2,1)_both] motion-reduce:animate-none"
+                style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }}
+              >
                 <Link
                   className="flex h-full flex-col items-center gap-3 rounded-14 border border-line bg-panel p-3 text-center text-fg no-underline transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-bright active:scale-[0.99]"
                   href={`/${lang}/developers/applications/${app.id}`}

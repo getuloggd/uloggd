@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   Check,
@@ -16,6 +15,7 @@ import { api } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import type { DeveloperAppKey } from "@/features/developers/app-types";
+import { usePortalData } from "./portal-data";
 import {
   formError,
   portalCard,
@@ -43,7 +43,7 @@ export function AppKeysPanel({
   hasScopes: boolean;
 }) {
   const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
-  const router = useRouter();
+  const { loadApp, reloadApps } = usePortalData();
   const [name, setName] = useState("");
   const [lifetime, setLifetime] = useState<number>(90);
   const [pending, setPending] = useState<string | null>(null);
@@ -71,7 +71,7 @@ export function AppKeysPanel({
       setToken(data.token);
       setCopied(false);
       setName("");
-      router.refresh();
+      await Promise.all([loadApp(appId, true), reloadApps()]);
     } catch {
       setError(
         t(
@@ -90,7 +90,7 @@ export function AppKeysPanel({
     setError(null);
     try {
       await api.delete(`/account/keys/${id}`);
-      router.refresh();
+      await Promise.all([loadApp(appId, true), reloadApps()]);
     } catch {
       setError(
         t(

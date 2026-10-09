@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Info, LoaderCircle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -8,6 +7,8 @@ import { api } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { SCOPE_RESOURCES } from "@/features/developers/app-scopes";
+import type { DeveloperApp } from "@/features/developers/app-types";
+import { usePortalData } from "./portal-data";
 import { formError, portalCard, portalPrimary } from "./portal-ui";
 
 /**
@@ -26,7 +27,7 @@ export function AppPermissionsForm({
   activeKeys: number;
 }) {
   const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
-  const router = useRouter();
+  const { storeApp } = usePortalData();
   const [scopes, setScopes] = useState<string[]>(initial);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -45,10 +46,13 @@ export function AppPermissionsForm({
     setSaving(true);
     setError(null);
     try {
-      await api.patch(`/account/apps/${appId}`, { scopes });
+      const { data } = await api.patch<{ data: DeveloperApp }>(
+        `/account/apps/${appId}`,
+        { scopes },
+      );
+      storeApp(data);
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2000);
-      router.refresh();
     } catch {
       setError(
         t(

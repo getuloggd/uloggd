@@ -55,38 +55,19 @@ export type NavigationAccount = {
 const ACCOUNT_INITIAL =
   "grid size-9 flex-none place-items-center overflow-hidden rounded-full border border-control bg-inset font-interface text-12 leading-[normal] font-bold text-fg [&>img]:block [&>img]:size-full [&>img]:object-cover";
 
-export function AccountMenu({
-  account,
-  lang,
-  onNavigate,
-  variant = "sidebar",
-}: {
-  account: NavigationAccount;
-  lang: UiLang;
-  onNavigate?: () => void;
-  variant?: "sidebar" | "drawer";
-}) {
-  const t = uiText(lang);
+/**
+ * Revoke the native session, then navigate after the server clears its
+ * cookies.
+ *
+ * The route answers with a redirect meant for a form post. Followed here,
+ * it was one more request whose failure left the tab looking signed in:
+ * when that redirect pointed at the internal listener, the cookies were
+ * already gone but the fetch threw, so the page never moved until a manual
+ * reload. The cookies arrive with the redirect itself, so it is not
+ * followed; this navigates on its own. Shared by every account menu.
+ */
+export function useSignOut(lang: UiLang) {
   const [signingOut, setSigningOut] = useState(false);
-  const handle = account.username ? `@${account.username}` : account.email;
-  const label = account.displayName || handle;
-  const initial = avatarInitial(account);
-  const profileHref = account.username
-    ? `/${lang}/u/${account.username}`
-    : `/${lang}/onboarding/username`;
-  const standing = useXpStanding();
-
-  /**
-   * Revoke the native session, then navigate after the server clears its
-   * cookies.
-   *
-   * The route answers with a redirect meant for a form post. Followed here,
-   * it was one more request whose failure left the tab looking signed in:
-   * when that redirect pointed at the internal listener, the cookies were
-   * already gone but the fetch threw, so the page never moved until a manual
-   * reload. The cookies arrive with the redirect itself, so it is not
-   * followed; this navigates on its own.
-   */
   async function signOut() {
     if (signingOut) return;
     setSigningOut(true);
@@ -103,6 +84,30 @@ export function AccountMenu({
       setSigningOut(false);
     }
   }
+  return { signingOut, signOut };
+}
+
+export function AccountMenu({
+  account,
+  lang,
+  onNavigate,
+  variant = "sidebar",
+}: {
+  account: NavigationAccount;
+  lang: UiLang;
+  onNavigate?: () => void;
+  variant?: "sidebar" | "drawer";
+}) {
+  const t = uiText(lang);
+  const handle = account.username ? `@${account.username}` : account.email;
+  const label = account.displayName || handle;
+  const initial = avatarInitial(account);
+  const profileHref = account.username
+    ? `/${lang}/u/${account.username}`
+    : `/${lang}/onboarding/username`;
+  const standing = useXpStanding();
+
+  const { signingOut, signOut } = useSignOut(lang);
 
   return (
     <DropdownMenu.Root>

@@ -23,7 +23,7 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
  * column: choosing a language is done once, and the header is for what is
  * done on every visit.
  */
-const languages = [
+export const LANGUAGES = [
   { locale: "pt-BR", short: "PT", region: "BR", label: "Português (Brasil)" },
   { locale: "en", short: "EN", region: "US", label: "English" },
   { locale: "es", short: "ES", region: "ES", label: "Español" },
@@ -39,7 +39,7 @@ export function LocaleSwitcher({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const current = languages.find((language) => language.locale === locale)!;
+  const current = LANGUAGES.find((language) => language.locale === locale)!;
 
   function hrefFor(nextLocale: UiLang) {
     const segments = pathname.split("/");
@@ -83,7 +83,7 @@ export function LocaleSwitcher({
           <DropdownMenu.Label>
             {tri(locale, "Idioma", "Language", "Idioma")}
           </DropdownMenu.Label>
-          {languages.map((language) => (
+          {LANGUAGES.map((language) => (
             <DropdownMenu.Item
               className="grid min-h-10 grid-cols-[auto_1fr_auto_16px] gap-2.5 font-normal [&>svg]:text-brand-bright"
               key={language.locale}

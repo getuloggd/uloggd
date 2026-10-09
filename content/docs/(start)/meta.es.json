@@ -1,6 +1,7 @@
 {
   "title": "Empezar",
   "description": "Autenticación, límites y errores: lo esencial de la API.",
+  "icon": "BookOpen",
   "root": true,
   "pages": [
     "index",

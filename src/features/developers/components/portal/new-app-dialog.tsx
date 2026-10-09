@@ -10,6 +10,7 @@ import { ApiError, api } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import type { DeveloperApp } from "@/features/developers/app-types";
 import { APP_LIMIT } from "@/features/developers/app-scopes";
+import { usePortalData } from "./portal-data";
 import {
   dialogOverlay,
   dialogPopup,
@@ -36,6 +37,7 @@ export function NewAppDialog({
 }) {
   const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
   const router = useRouter();
+  const { storeApp } = usePortalData();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -53,8 +55,8 @@ export function NewAppDialog({
         name: name.trim(),
       });
       setOpen(false);
+      storeApp(data);
       router.push(`/${lang}/developers/applications/${data.id}`);
-      router.refresh();
     } catch (reason) {
       setError(
         reason instanceof ApiError && reason.message.includes("too many apps")

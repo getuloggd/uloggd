@@ -1,0 +1,92 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
+import { ArrowUpRight } from "lucide-react";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { PortalDataProvider, usePortalData } from "./portal-data";
+import { PortalAccountMenu } from "./portal-account-menu";
+import { PortalSidebar } from "./portal-sidebar";
+
+/** An account still without a username finishes signing up first. */
+function NeedsUsername({ lang }: { lang: UiLang }) {
+  const { me } = usePortalData();
+  const router = useRouter();
+  useEffect(() => {
+    if (me && !me.username) router.replace(`/${lang}/onboarding/username`);
+  }, [me, lang, router]);
+  return null;
+}
+
+/**
+ * The developer portal's frame, drawn in the browser: the session is checked
+ * on the server, everything else is read here and shared across its pages,
+ * so moving between them is a client navigation with nothing to wait for.
+ * Each page comes in with a short rise, keyed on the address.
+ */
+export function PortalShell({
+  lang,
+  email,
+  children,
+}: {
+  lang: UiLang;
+  email: string;
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+  return (
+    <PortalDataProvider>
+      <NeedsUsername lang={lang} />
+      <div className="flex min-h-dvh flex-col bg-page">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-line bg-(--header-glass-base) px-4 backdrop-blur-[16px] sm:px-6 lg:px-8">
+          <Link
+            className="flex min-w-0 items-center gap-2.5 text-fg no-underline hover:text-fg"
+            href={`/${lang}/developers`}
+            data-ui
+          >
+            <Image
+              className="flex-none rounded-[22%]"
+              src="/icons/icon-192.png"
+              alt=""
+              width={30}
+              height={30}
+            />
+            <span className="text-16 font-[760] tracking-[-0.04em]">
+              uloggd
+            </span>
+            <span className="truncate text-11 font-[650] tracking-[0.08em] text-muted uppercase max-sm:hidden">
+              Developer Portal
+            </span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              className="inline-flex h-10 items-center gap-1.5 rounded-8 px-3 text-13 font-semibold text-dim no-underline transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg"
+              href={`/${lang}/developers/docs`}
+              data-ui
+            >
+              {tri(lang, "Documentação", "Docs", "Documentación")}
+              <ArrowUpRight size={14} aria-hidden />
+            </Link>
+            <span className="mx-1 h-6 w-px bg-line" aria-hidden />
+            <PortalAccountMenu lang={lang} email={email} />
+          </div>
+        </header>
+        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-6 px-3 py-5 sm:px-6 md:flex-row md:gap-8 lg:px-8 lg:py-8">
+          <aside className="md:w-64 md:flex-none">
+            <div className="md:sticky md:top-24">
+              <PortalSidebar lang={lang} />
+            </div>
+          </aside>
+          <main
+            key={pathname}
+            className="min-w-0 flex-1 animate-[portal-in_240ms_cubic-bezier(0.2,0.8,0.2,1)_both] motion-reduce:animate-none"
+          >
+            {children}
+          </main>
+        </div>
+      </div>
+    </PortalDataProvider>
+  );
+}

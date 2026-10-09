@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import { DocsLayout } from "fumadocs-ui/layouts/notebook";
 import { RootProvider } from "fumadocs-ui/provider/next";
+import { AppWindow, House } from "lucide-react";
+import { ThemeSwitch } from "@/features/settings/components/theme-switch";
 import { DocsThemeBridge } from "@/features/docs/components/theme-bridge";
 import { source } from "@/features/docs/source";
 import { docsUiStrings } from "@/features/docs/ui-strings";
@@ -17,6 +19,21 @@ import "@/features/developers/styles/developers.css";
  * The tabs are the folders marked `root` in content/docs: "(start)" (the
  * guides, a folder group, so not part of any address) and "resources".
  */
+function IconLabel({
+  icon,
+  children,
+}: {
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <span className="inline-flex items-center gap-2 [&>svg]:size-4 [&>svg]:flex-none">
+      {icon}
+      {children}
+    </span>
+  );
+}
+
 export default async function DeveloperDocsLayout({
   children,
   params,
@@ -42,7 +59,23 @@ export default async function DeveloperDocsLayout({
         <DocsLayout
           tree={source.pageTree[lang]}
           tabMode="navbar"
+          // A tab is a root folder; its meta.json names an icon, drawn
+          // beside the title the way the sidebar draws a page's.
+          tabs={{
+            transform: (tab, folder) => ({
+              ...tab,
+              title: <IconLabel icon={folder.icon}>{tab.title}</IconLabel>,
+            }),
+          }}
           themeSwitch={{ enabled: false }}
+          sidebar={{
+            // The site's own switch: the same preference as Configurações.
+            footer: (
+              <div className="flex justify-end pt-2">
+                <ThemeSwitch lang={ui} />
+              </div>
+            ),
+          }}
           nav={{
             mode: "top",
             url: `/${lang}/developers`,
@@ -66,17 +99,22 @@ export default async function DeveloperDocsLayout({
           }}
           links={[
             {
-              text: tri(
-                ui,
-                "Portal do desenvolvedor",
-                "Developer portal",
-                "Portal de desarrolladores",
+              // The navbar draws a link's text alone, so the icon goes in it.
+              text: (
+                <IconLabel icon={<AppWindow />}>
+                  {tri(
+                    ui,
+                    "Portal do desenvolvedor",
+                    "Developer portal",
+                    "Portal de desarrolladores",
+                  )}
+                </IconLabel>
               ),
               url: `/${lang}/developers/applications`,
               active: "none",
             },
             {
-              text: "uloggd",
+              text: <IconLabel icon={<House />}>uloggd</IconLabel>,
               url: `/${lang}`,
               active: "none",
               secondary: true,

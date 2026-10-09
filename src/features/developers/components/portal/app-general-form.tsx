@@ -9,6 +9,7 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import type { DeveloperApp } from "@/features/developers/app-types";
 import { AppIcon } from "./app-icon";
+import { usePortalData } from "./portal-data";
 import {
   dialogOverlay,
   dialogPopup,
@@ -34,6 +35,7 @@ export function AppGeneralForm({
 }) {
   const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
   const router = useRouter();
+  const { storeApp, forgetApp } = usePortalData();
   const [name, setName] = useState(app.name);
   const [description, setDescription] = useState(app.description);
   const [icon, setIcon] = useState(app.icon_url);
@@ -54,13 +56,13 @@ export function AppGeneralForm({
     setSaving(true);
     setError(null);
     try {
-      await api.patch(`/account/apps/${app.id}`, {
-        name: name.trim(),
-        description: description.trim(),
-      });
+      const { data } = await api.patch<{ data: DeveloperApp }>(
+        `/account/apps/${app.id}`,
+        { name: name.trim(), description: description.trim() },
+      );
+      storeApp(data);
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2000);
-      router.refresh();
     } catch {
       setError(
         t(
@@ -86,7 +88,7 @@ export function AppGeneralForm({
         form,
       );
       setIcon(data.icon_url);
-      router.refresh();
+      storeApp({ ...app, icon_url: data.icon_url });
     } catch (reason) {
       setError(
         reason instanceof ApiError && reason.code === "invalid_request"
@@ -109,7 +111,7 @@ export function AppGeneralForm({
     try {
       await api.delete(`/account/apps/${app.id}/icon`);
       setIcon(null);
-      router.refresh();
+      storeApp({ ...app, icon_url: null });
     } catch {
       setError(
         t(
@@ -128,8 +130,8 @@ export function AppGeneralForm({
     setDeleting(true);
     try {
       await api.delete(`/account/apps/${app.id}`);
+      forgetApp(app.id);
       router.push(`/${lang}/developers/applications`);
-      router.refresh();
     } catch {
       setDeleting(false);
       setError(
@@ -189,7 +191,7 @@ export function AppGeneralForm({
                   disabled={uploading}
                   data-ui
                 >
-                  {t("Tirar", "Remove", "Quitar")}
+                  {t("Remover", "Remove", "Quitar")}
                 </button>
               )}
             </div>
@@ -215,10 +217,7 @@ export function AppGeneralForm({
             <label className={portalLabel}>
               {t("Descrição", "Description", "Descripción")}
               <textarea
-                className={cn(
-                  portalInput,
-                  "min-h-28 resize-y py-3 leading-relaxed",
-                )}
+                className={cn(portalInput, "min-h-20 py-3 leading-relaxed")}
                 value={description}
                 maxLength={400}
                 onChange={(event) => setDescription(event.target.value)}
