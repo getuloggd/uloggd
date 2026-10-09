@@ -1,3 +1,4 @@
 # Shell scripts run in bash, on Linux and in Git Bash alike: a checkout with
-# core.autocrlf would give them CRLF, and bash reads the  as part of a command.
+# core.autocrlf would give them CRLF, and bash reads the carriage return as
+# part of each command.
 *.sh text eol=lf
