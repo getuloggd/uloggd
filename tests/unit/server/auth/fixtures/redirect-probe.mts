@@ -51,8 +51,8 @@ const internal = "https://squarecloud.app:80";
 const lang = { params: Promise.resolve({ lang: "pt-BR" }) } as never;
 const bad = { params: Promise.resolve({ lang: "xx" }) } as never;
 
-const callback = await import("@/app/[lang]/auth/callback/route");
-const signout = await import("@/app/[lang]/auth/signout/route");
+const callback = await import("@/app/[lang]/(platform)/auth/callback/route");
+const signout = await import("@/app/[lang]/(platform)/auth/signout/route");
 const steamConnect = await import("@/app/api/steam/connect/route");
 const steamBack = await import("@/app/api/steam/callback/route");
 const twitchConnect = await import("@/app/api/twitch/connect/route");

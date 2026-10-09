@@ -55,7 +55,7 @@ test("the auto-scrolling showcase grid can still be clicked", async () => {
 });
 
 test("a profile's lists are a row under the activity, not a sticky rail", async () => {
-  const page = await read("src/app/[lang]/u/[username]/page.tsx");
+  const page = await read("src/app/[lang]/(platform)/u/[username]/page.tsx");
   assert.match(page, /<section className="profile-lists-section">/);
   assert.doesNotMatch(page, /className="profile-lists"/);
   // Lists and tierlists together, five of them, and a way to see the rest.

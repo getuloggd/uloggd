@@ -17,7 +17,7 @@ const ROOT = process.cwd();
 const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
 
 test("a collection's placeholder has one cell per game in the list", async () => {
-  const page = await read("src/app/[lang]/lists/[id]/page.tsx");
+  const page = await read("src/app/[lang]/(platform)/lists/[id]/page.tsx");
   assert.match(page, /<CollectionGridSkeleton count=\{items\.length\}/);
   const skeleton = await read(
     "src/features/lists/components/collection-grid-skeleton.tsx",
@@ -35,8 +35,8 @@ test("a collection's placeholder has one cell per game in the list", async () =>
   // Both boundaries a visit to a list passes through draw that same skeleton,
   // so the hand-over from /lists to /lists/[id] cannot be seen.
   for (const route of [
-    "src/app/[lang]/lists/[id]/loading.tsx",
-    "src/app/[lang]/lists/loading.tsx",
+    "src/app/[lang]/(platform)/lists/[id]/loading.tsx",
+    "src/app/[lang]/(platform)/lists/loading.tsx",
   ])
     assert.match(await read(route), /<ListDetailSkeleton \/>/, route);
 });
@@ -65,7 +65,7 @@ test("the search placeholder holds a page of results", async () => {
 });
 
 test("the game skeleton is as tall as a game page", async () => {
-  const loading = await read("src/app/[lang]/game/[slug]/loading.tsx");
+  const loading = await read("src/app/[lang]/(platform)/game/[slug]/loading.tsx");
   assert.match(loading, /game-route-skeleton-body/);
   assert.match(loading, /game-route-skeleton-panels/);
   const css = await readProjectCss(path.join(ROOT, "src/styles/globals.css"));

@@ -19,13 +19,15 @@ import path from "node:path";
  * state away from every route at once, and the workspaces that look nothing
  * like the home page have their own.
  */
-const APP_ROOT = path.join(process.cwd(), "src/app/[lang]");
+// The site's pages live in the (platform) group; its skeleton is the one
+// every route there falls back to.
+const APP_ROOT = path.join(process.cwd(), "src/app/[lang]/(platform)");
 
 test("the locale root has a skeleton every route can fall back to", async () => {
   const entries = await readdir(APP_ROOT);
   assert.ok(
     entries.includes("loading.tsx"),
-    "src/app/[lang]/loading.tsx is gone, so any route without its own now navigates with nothing on screen",
+    "src/app/[lang]/(platform)/loading.tsx is gone, so any route without its own now navigates with nothing on screen",
   );
 });
 

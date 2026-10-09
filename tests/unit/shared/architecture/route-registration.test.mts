@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { routeEntries } from "../../../helpers/app-segments";
 
 /**
  * Every top-level route must be registered in the proxy.
@@ -25,9 +26,8 @@ const APP_ROOT = path.join(process.cwd(), "src/app/[lang]");
 
 /** Everything under `app/[lang]` that actually serves something. */
 async function routeSegments() {
-  const entries = await readdir(APP_ROOT, { withFileTypes: true });
   const segments: string[] = [];
-  for (const entry of entries) {
+  for (const { entry, dir } of await routeEntries(APP_ROOT)) {
     // Metadata images are routes too, and they are files rather than
     // directories: `opengraph-image.tsx` is served at `/<lang>/opengraph-image`
     // and the proxy has to know about it like any other. Missing this made the
@@ -40,7 +40,7 @@ async function routeSegments() {
     if (!entry.isDirectory()) continue;
     // Dynamic segments are reached through a parent that is itself registered.
     if (entry.name.startsWith("[") || entry.name.startsWith("(")) continue;
-    const children = await readdir(path.join(APP_ROOT, entry.name), {
+    const children = await readdir(path.join(dir, entry.name), {
       withFileTypes: true,
     });
     const servesSomething = children.some(

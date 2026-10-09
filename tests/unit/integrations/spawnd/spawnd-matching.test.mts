@@ -41,7 +41,7 @@ test("both keys reach every caller that decides availability", async () => {
   // about the twenty-five games that only have a Steam id. Listed by hand
   // rather than discovered, so adding a fourth caller fails here too.
   for (const file of [
-    "src/app/[lang]/game/[slug]/page.tsx",
+    "src/app/[lang]/(platform)/game/[slug]/page.tsx",
     "src/app/api/v1/games/route.ts",
     "src/app/api/igdb/search/route.ts",
   ]) {

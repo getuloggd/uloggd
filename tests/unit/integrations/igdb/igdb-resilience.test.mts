@@ -35,11 +35,11 @@ test("a rate limit is backed off and held for everybody", async () => {
 
 test("every share card that reads the catalogue is guarded", async () => {
   const cards = [
-    "src/app/[lang]/game/[slug]/opengraph-image.tsx",
-    "src/app/[lang]/entry/[id]/opengraph-image.tsx",
-    "src/app/[lang]/journal/[id]/opengraph-image.tsx",
-    "src/app/[lang]/review/[id]/opengraph-image.tsx",
-    "src/app/[lang]/shot/[id]/opengraph-image.tsx",
+    "src/app/[lang]/(platform)/game/[slug]/opengraph-image.tsx",
+    "src/app/[lang]/(platform)/entry/[id]/opengraph-image.tsx",
+    "src/app/[lang]/(platform)/journal/[id]/opengraph-image.tsx",
+    "src/app/[lang]/(platform)/review/[id]/opengraph-image.tsx",
+    "src/app/[lang]/(platform)/shot/[id]/opengraph-image.tsx",
   ];
   for (const card of cards) {
     const source = await readFile(path.join(ROOT, card), "utf8");

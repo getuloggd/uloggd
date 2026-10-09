@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { contentKey } from "@/shared/utils/public-id";
-import ShelfLoading from "@/app/[lang]/lists/loading";
+import ShelfLoading from "@/app/[lang]/(platform)/lists/loading";
 import { AwardCategoriesSkeleton } from "@/features/awards/components/award-skeleton";
 
 /** A username is a shelf; a public id is an edition. Each waits in its shape. */

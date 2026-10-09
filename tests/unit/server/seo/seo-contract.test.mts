@@ -51,7 +51,7 @@ test("every indexable public page owns a complete social metadata bundle", async
   ];
   for (const page of pages) {
     const source = await readFile(
-      path.join(ROOT, "src/app/[lang]", page),
+      path.join(ROOT, "src/app/[lang]/(platform)", page),
       "utf8",
     );
     assert.ok(
@@ -85,7 +85,7 @@ test("private shortcuts and account flows cannot inherit index=true", async () =
   ];
   for (const page of pages) {
     const source = await readFile(
-      path.join(ROOT, "src/app/[lang]", page),
+      path.join(ROOT, "src/app/[lang]/(platform)", page),
       "utf8",
     );
     assert.match(

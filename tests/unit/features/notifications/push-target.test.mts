@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { routeEntries } from "../../../helpers/app-segments";
 
 /**
  * The routes a push notification can open.
@@ -20,12 +21,14 @@ const source = await readFile(
   "utf8",
 );
 
-/** Top-level segments that exist under `app/[lang]`. */
+/** Top-level segments that exist under `app/[lang]`, route groups seen through. */
 async function routeSegments() {
   const root = path.join(process.cwd(), "src/app/[lang]");
-  const entries = await readdir(root, { withFileTypes: true });
+  const entries = await routeEntries(root);
   return new Set(
-    entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name),
+    entries
+      .filter(({ entry }) => entry.isDirectory())
+      .map(({ entry }) => entry.name),
   );
 }
 

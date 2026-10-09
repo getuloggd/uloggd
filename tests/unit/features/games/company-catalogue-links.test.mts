@@ -41,7 +41,7 @@ test("the catalogue sweep keeps the ids the search filters by", async () => {
 });
 
 test("the rail and the chart link to the search that reproduces them", async () => {
-  const page = await read("src/app/[lang]/publisher/[slug]/page.tsx");
+  const page = await read("src/app/[lang]/(platform)/publisher/[slug]/page.tsx");
   // Genres and platforms, the two the rail counts.
   assert.match(
     page,
@@ -60,7 +60,7 @@ test("the rail and the chart link to the search that reproduces them", async () 
 });
 
 test("the chart is no longer one image with the bars inside it", async () => {
-  const page = await read("src/app/[lang]/publisher/[slug]/page.tsx");
+  const page = await read("src/app/[lang]/(platform)/publisher/[slug]/page.tsx");
   // From the element itself, so the comment above it explaining why the role
   // is gone is not read as the role still being there.
   const chart = page.slice(

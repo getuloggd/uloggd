@@ -111,8 +111,8 @@ test("the canonical origin refuses anything that is not a bare https origin", ()
 
 test("no route handler builds a redirect from the request's own address", async () => {
   const files = [
-    "src/app/[lang]/auth/callback/route.ts",
-    "src/app/[lang]/auth/signout/route.ts",
+    "src/app/[lang]/(platform)/auth/callback/route.ts",
+    "src/app/[lang]/(platform)/auth/signout/route.ts",
     "src/app/api/steam/connect/route.ts",
     "src/app/api/steam/callback/route.ts",
     "src/app/api/twitch/connect/route.ts",

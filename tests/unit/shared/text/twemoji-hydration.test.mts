@@ -32,7 +32,7 @@ test("what was not hydrated yet is looked at again", async () => {
 });
 
 test("the company flag is drawn by React, not rewritten", async () => {
-  const page = await read("src/app/[lang]/publisher/[slug]/page.tsx");
+  const page = await read("src/app/[lang]/(platform)/publisher/[slug]/page.tsx");
   assert.match(page, /withEmoji\(flagEmoji\(/);
 });
 

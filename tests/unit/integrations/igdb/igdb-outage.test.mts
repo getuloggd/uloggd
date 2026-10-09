@@ -73,7 +73,7 @@ test("a failed lookup is never remembered as a missing game", async () => {
 });
 
 test("a list or library whose games did not load says so", async () => {
-  const list = await read("src/app/[lang]/lists/[id]/page.tsx");
+  const list = await read("src/app/[lang]/(platform)/lists/[id]/page.tsx");
   assert.match(list, /if \(items\.length && !byId\.size\)/);
   const library = await read(
     "src/features/library/components/library-loader.tsx",

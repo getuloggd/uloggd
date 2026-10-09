@@ -1,2 +1,2 @@
 /** Someone else's library renders the same screen, so it waits the same way. */
-export { default } from "@/app/[lang]/library/loading";
+export { default } from "@/app/[lang]/(platform)/library/loading";
