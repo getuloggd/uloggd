@@ -46,7 +46,14 @@ if (Test-Path $configFile) {
     $match = [regex]::Match($line, '^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$')
     if (-not $match.Success) { continue }
     $value = $match.Groups[2].Value
-    if ($value -match '^"(.*)"$' -or $value -match "^'(.*)'$") { $value = $Matches[1] }
+    # As dotenv (and replicas.mjs) read it: inside double quotes \n is a line
+    # break, so SQUARE_APPLICATION_IDS="id1\nid2" is two ids; single quotes
+    # keep the text as written.
+    if ($value -match '^"(.*)"$') {
+      $value = $Matches[1].Replace('\n', "`n").Replace('\"', '"')
+    } elseif ($value -match "^'(.*)'$") {
+      $value = $Matches[1]
+    }
     # The shell's own environment wins, as it would over a secret.
     if (-not [Environment]::GetEnvironmentVariable($match.Groups[1].Value)) {
       [Environment]::SetEnvironmentVariable($match.Groups[1].Value, $value)
