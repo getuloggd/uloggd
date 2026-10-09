@@ -2,6 +2,7 @@
 
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import Link from "next/link";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { cn } from "@/shared/utils/utils";
 import { BookOpen, FilePen, Layers3, Plus, ScanLine } from "lucide-react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -30,6 +31,85 @@ const QUICK_ROW =
 const QUICK_ICON =
   "grid size-10 place-items-center rounded-8 border border-edge bg-inset text-muted";
 
+// The floating button steps aside while somebody reads down the page and
+// comes back the moment they turn round. Same feel as the smart header: a
+// few pixels of travel before a direction counts, so a finger resting on the
+// glass does not make it blink.
+const FAB_TOP_RANGE = 80;
+const FAB_DIRECTION_THRESHOLD = 8;
+// Close enough to the end that the reserved room under the footer is in view.
+const FAB_BOTTOM_RANGE = 24;
+
+/**
+ * Whether the floating button should be tucked away. It stays out while the
+ * page scrolls down and returns on the way up, near the top and at the very
+ * end. It never leaves while it, or its menu, is in use: focus inside it or
+ * an open menu keeps it where it is.
+ */
+function useTuckedOnScroll(
+  active: boolean,
+  frameRef: RefObject<HTMLDivElement | null>,
+  menuOpen: boolean,
+) {
+  const [tucked, setTucked] = useState(false);
+  const menuOpenRef = useRef(menuOpen);
+
+  useEffect(() => {
+    menuOpenRef.current = menuOpen;
+  }, [menuOpen]);
+
+  useEffect(() => {
+    const frameElement = frameRef.current;
+    if (!active || !frameElement) return;
+    let anchorY = Math.max(window.scrollY, 0);
+    let frame: number | null = null;
+
+    // Keyboard focus only: a tap leaves focus on the button after the menu
+    // closes, and that should not pin it in place for the rest of the read.
+    const inUse = () => {
+      if (menuOpenRef.current) return true;
+      const focused = document.activeElement;
+      return (
+        focused instanceof HTMLElement &&
+        frameElement.contains(focused) &&
+        focused.matches(":focus-visible")
+      );
+    };
+    const onScroll = () => {
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        const currentY = Math.max(window.scrollY, 0);
+        const atEnd =
+          currentY + window.innerHeight >=
+          document.documentElement.scrollHeight - FAB_BOTTOM_RANGE;
+        if (currentY <= FAB_TOP_RANGE || atEnd) {
+          anchorY = currentY;
+          setTucked(false);
+          return;
+        }
+        const delta = currentY - anchorY;
+        if (Math.abs(delta) < FAB_DIRECTION_THRESHOLD) return;
+        anchorY = currentY;
+        if (delta < 0 || inUse()) setTucked(false);
+        else setTucked(true);
+      });
+    };
+    const onFocusIn = () => setTucked(false);
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    frameElement.addEventListener("focusin", onFocusIn);
+    return () => {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      frameElement.removeEventListener("focusin", onFocusIn);
+    };
+  }, [active, frameRef]);
+
+  // An open menu always has its button in view, whatever the scroll did.
+  return active && tucked && !menuOpen;
+}
+
 /**
  * The create menu, in the content header on wider screens and as the
  * floating button on a phone. One trigger per screen: the sidebar no longer
@@ -49,6 +129,9 @@ export function QuickCreateAction({
   listsHref: string;
 }) {
   const mobile = placement === "fab";
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const tucked = useTuckedOnScroll(mobile, frameRef, menuOpen);
   const t = uiText(lang);
   const createLabel = t.create;
   const reviewLabel = tri(
@@ -60,15 +143,25 @@ export function QuickCreateAction({
 
   return (
     <div
+      ref={frameRef}
       className={
         mobile
-          ? // `quick-create-mobile` lets a page with its own bar at the
-            // bottom (the awards editor) set this aside.
-            "quick-create-mobile fixed right-4 bottom-[calc(18px+env(safe-area-inset-bottom))] z-29 sm:hidden"
+          ? cn(
+              // `quick-create-mobile` lets a page with its own bar at the
+              // bottom (the awards editor) set this aside.
+              "quick-create-mobile fixed right-4 bottom-[calc(18px+env(safe-area-inset-bottom))] z-29 sm:hidden",
+              // Tucked: slid below the bottom edge and faded, out of reach of
+              // a tap. The reduced-motion reset (both the system setting and
+              // the site's switch) makes the move instant.
+              "transition-[translate,opacity] duration-(--motion-quick) ease-out",
+              tucked &&
+                "pointer-events-none translate-y-[calc(100%+18px+env(safe-area-inset-bottom))] opacity-0",
+            )
           : "flex"
       }
+      data-tucked={mobile ? (tucked ? "true" : "false") : undefined}
     >
-      <DropdownMenu.Root>
+      <DropdownMenu.Root onOpenChange={(open) => setMenuOpen(open)}>
         {/* Tooltip on the outside: both it and `asChild` clone their child, so
             nesting the other way round has the menu trigger and the tooltip
             trigger fighting over the same button. There is only a hint while

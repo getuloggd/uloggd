@@ -202,7 +202,11 @@ export function PlatformFooter({
   ];
 
   return (
-    <footer className="platform-footer @container mt-auto overflow-hidden border-t border-line px-4 pt-10 pb-6 text-11 leading-normal text-muted sm:px-6 md:px-8 md:pt-12">
+    // On a phone the floating create button sits over the bottom-right
+    // corner, so the footer ends with room for it: 56px of button, its 18px
+    // from the edge and a 12px gap, above the system inset. The last row can
+    // always scroll clear of it.
+    <footer className="platform-footer @container mt-auto overflow-hidden border-t border-line px-4 pt-10 pb-[calc(86px+env(safe-area-inset-bottom))] text-11 leading-normal text-muted sm:px-6 sm:pb-6 md:px-8 md:pt-12">
       <div className="grid gap-10 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] lg:gap-16">
         <div className="flex max-w-[340px] flex-col gap-7">
           <div className="flex flex-col gap-3 text-fg">
