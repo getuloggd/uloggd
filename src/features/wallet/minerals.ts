@@ -27,6 +27,20 @@ export const MINERAL_ART: Record<MineralKind, string> = {
   RUBY: "/minerals/ruby.png",
 };
 
+/**
+ * The colour of each mineral's art, for the halo the wallet draws behind it.
+ * Taken from the pictures themselves, so it reads as the mineral's own light
+ * in every theme rather than as one of the site's tokens.
+ */
+export const MINERAL_TINT: Record<MineralKind, string> = {
+  COPPER: "#c8743c",
+  IRON: "#9aa3ad",
+  GOLD: "#f2c230",
+  EMERALD: "#34b874",
+  DIAMOND: "#62d4f4",
+  RUBY: "#e0245e",
+};
+
 /** Shared localized name for wallet and level-up reward surfaces. */
 export function mineralName(mineral: MineralKind, lang: UiLang) {
   const names: Record<MineralKind, [string, string, string]> = {

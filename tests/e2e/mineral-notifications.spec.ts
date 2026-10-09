@@ -38,10 +38,10 @@ test("a real mineral transfer opens the recipient wallet and never looks like a 
       target_title: "1",
       actor: { username: sender.username },
     });
-    for (const [lang, line, wrong] of [
-      ["pt-BR", "te enviou minérios", "curtiu sua lista"],
-      ["en", "sent you minerals", "liked your list"],
-      ["es", "te envió minerales", "le gustó tu lista"],
+    for (const [lang, line, wrong, history] of [
+      ["pt-BR", "te enviou minérios", "curtiu sua lista", "Histórico"],
+      ["en", "sent you minerals", "liked your list", "History"],
+      ["es", "te envió minerales", "le gustó tu lista", "Historial"],
     ]) {
       await page.goto(`/${lang}`);
       await page.locator(".notification-trigger:visible").click();
@@ -56,9 +56,9 @@ test("a real mineral transfer opens the recipient wallet and never looks like a 
       await item.click();
       await expect(page).toHaveURL(`/${lang}/wallet/${recipient.username}`);
       await expect(
-        page.locator(
-          `.wallet-transfer-copy a[href="/${lang}/u/${sender.username}"]`,
-        ),
+        page
+          .getByRole("region", { name: history, exact: true })
+          .locator(`a[href="/${lang}/u/${sender.username}"]`),
       ).toBeVisible();
     }
     expect(errors).toEqual([]);

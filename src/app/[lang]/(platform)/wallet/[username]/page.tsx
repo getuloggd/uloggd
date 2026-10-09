@@ -4,10 +4,12 @@ import { Coins, Gem, TrendingUp } from "lucide-react";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { getAuthUser } from "@/server/auth/session";
 import { getPublicProfile } from "@/features/profile/server/profiles";
-import { serverApi } from "@/server/api/api-server";
+import { serverApi, settleServer } from "@/server/api/api-server";
 import type { ProfileWallet } from "@/features/profile/profile-types";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
 import { WalletWorkspace } from "@/features/wallet/components/wallet-workspace";
+import { SendMinerals } from "@/features/wallet/components/send-minerals";
+import type { MineralHolding } from "@/features/wallet/minerals";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { socialMetadata } from "@/server/seo/seo";
 
@@ -49,6 +51,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/** The visitor's own balances, or nothing when they cannot be read. */
+async function readViewerWallet(): Promise<MineralHolding[] | null> {
+  const { data: me } = await settleServer(
+    serverApi.get<{ owner: { username: string | null } }>("/me"),
+  );
+  if (!me?.owner.username) return null;
+  const { data } = await settleServer(
+    serverApi.get<ProfileWallet>(
+      `/profiles/${encodeURIComponent(me.owner.username)}/minerals`,
+    ),
+  );
+  return data?.data ?? null;
+}
+
 /**
  * Somebody's minerals, laid out like every other workspace here.
  *
@@ -79,6 +95,9 @@ export default async function WalletPage({ params }: Props) {
   const owned = holdings.reduce((sum, holding) => sum + holding.amount, 0);
   const kinds = holdings.filter((holding) => holding.amount > 0).length;
   const t = uiText(lang);
+  // A signed-in visitor can send minerals from here, as from the profile; the
+  // dialog's steppers stop at the sender's own balances, read here.
+  const senderWallet = viewer && !isOwner ? await readViewerWallet() : null;
 
   return (
     <main className="social-page wallet-page workspace-layout-page">
@@ -117,7 +136,7 @@ export default async function WalletPage({ params }: Props) {
           },
           {
             icon: <Gem size={14} />,
-            label: tri(lang, "Tipos", "Kinds", "Tipos"),
+            label: tri(lang, "Coleção", "Collection", "Colección"),
             value: `${kinds}/${holdings.length}`,
           },
           {
@@ -126,13 +145,23 @@ export default async function WalletPage({ params }: Props) {
             value: standing?.level ?? 1,
           },
         ]}
-      />
+      >
+        {senderWallet && (
+          <div className="mt-3 flex">
+            <SendMinerals
+              lang={lang}
+              recipientUsername={profile.username}
+              recipientName={name}
+              wallet={senderWallet}
+            />
+          </div>
+        )}
+      </WorkspaceHero>
       <div className="workspace-page-body reviews-workspace">
-        {/* First child of the body, exactly like /reviews and /shots. It was
-            also rendered above the hero, so the page carried two of them. */}
         <WalletWorkspace
           holdings={holdings}
           grants={wallet.grants ?? []}
+          standing={standing}
           lang={lang}
           profileId={profile.id}
           canClaim={isOwner}
