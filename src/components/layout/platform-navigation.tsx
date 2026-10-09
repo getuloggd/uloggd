@@ -1,11 +1,5 @@
 import { cn } from "@/shared/utils/utils";
-import {
-  accountButtonClass,
-  RAIL_LABEL,
-  SIGNED_OUT_ICON,
-} from "./sidebar-classes";
-import Link from "next/link";
-import { ArrowUpRight, LogIn } from "lucide-react";
+import { accountButtonClass } from "./sidebar-classes";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
 import { AccountMenu, type NavigationAccount } from "./account-menu";
 import { Brand } from "./brand";
@@ -168,13 +162,6 @@ export function PlatformNavigation({
               pending={pending}
               requiresSignIn={d.actions.requiresSignIn}
             />
-
-            <QuickCreateAction
-              lang={lang}
-              enabled={isAuthenticated && !pending}
-              requiresSignIn={d.actions.requiresSignIn}
-              listsHref={listsHref}
-            />
           </div>
 
           {pending ? (
@@ -191,33 +178,7 @@ export function PlatformNavigation({
             </div>
           ) : account ? (
             <AccountMenu account={account} lang={lang} />
-          ) : (
-            <Link
-              className={accountButtonClass("sidebar")}
-              href={`/${lang}/login`}
-              data-ui
-              data-account
-            >
-              <span className={SIGNED_OUT_ICON} aria-hidden>
-                <LogIn size={18} />
-              </span>
-
-              <div className={cn("min-w-0", RAIL_LABEL)}>
-                <strong className="block text-12 text-fg">
-                  {d.actions.signIn}
-                </strong>
-                <small className="mt-0.75 block text-11 text-muted">
-                  {d.actions.syncJourney}
-                </small>
-              </div>
-
-              <ArrowUpRight
-                size={18}
-                aria-hidden
-                className={cn("text-muted", RAIL_LABEL)}
-              />
-            </Link>
-          )}
+          ) : null}
         </div>
       </aside>
 
@@ -265,7 +226,7 @@ export function PlatformNavigation({
       <QuickCreateAction
         lang={lang}
         enabled={isAuthenticated && !pending}
-        mobile
+        placement="fab"
         requiresSignIn={d.actions.requiresSignIn}
         listsHref={listsHref}
       />

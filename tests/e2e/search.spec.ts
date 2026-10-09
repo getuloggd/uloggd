@@ -184,17 +184,28 @@ test("routes creation modes through game selection", async ({ page }) => {
   );
 });
 
-test("keeps protected quick creation visible while signed out", async ({
+test("signed out, creating waits for an account", async ({
   page,
 }, testInfo) => {
   await openSearch(page);
-  const trigger = page.locator(
-    testInfo.project.name.startsWith("mobile")
-      ? ".quick-create-mobile button"
-      : ".sidebar button[aria-haspopup]:has(> span)",
+  if (testInfo.project.name.startsWith("mobile")) {
+    // On a phone the floating button stays, locked.
+    const trigger = page.locator(".quick-create-mobile button");
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toBeDisabled();
+    return;
+  }
+  // On a wider screen the header offers the account instead, once: the
+  // sidebar no longer repeats the sign-in or the create menu.
+  const header = page.locator(".content-header");
+  await expect(header.getByRole("link", { name: "Entrar" })).toHaveAttribute(
+    "href",
+    "/pt-BR/login",
   );
-  await expect(trigger).toBeVisible();
-  await expect(trigger).toBeDisabled();
+  await expect(
+    header.getByRole("link", { name: "Criar conta" }),
+  ).toHaveAttribute("href", "/pt-BR/login?mode=signup");
+  await expect(page.locator(".sidebar a[href='/pt-BR/login']")).toHaveCount(0);
 });
 
 test("opens the filters dialog and applies a complete draft once", async ({

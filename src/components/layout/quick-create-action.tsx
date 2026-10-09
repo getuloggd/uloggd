@@ -3,26 +3,18 @@
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import Link from "next/link";
 import { cn } from "@/shared/utils/utils";
-import {
-  BookOpen,
-  FilePen,
-  Layers3,
-  LockKeyhole,
-  Plus,
-  ScanLine,
-} from "lucide-react";
+import { BookOpen, FilePen, Layers3, Plus, ScanLine } from "lucide-react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { Tooltip } from "@/components/ui/tooltip";
 
 const CREATE_TRIGGER =
   "flex cursor-pointer items-center justify-center gap-2.5 border font-[650] transition-[background-color,border-color,color,transform] duration-(--motion-quick) ease-out active:scale-97 disabled:cursor-not-allowed";
-const CREATE_ROW = [
-  "min-h-11 w-full rounded-9 border-brand/35 bg-brand-wash px-3 text-13 text-brand-tonal",
-  "enabled:hover:border-brand enabled:hover:bg-[color-mix(in_srgb,var(--brand-blurple-wash)_76%,var(--brand-blurple)_24%)] enabled:hover:text-fg",
-  "data-popup-open:border-brand data-popup-open:bg-[color-mix(in_srgb,var(--brand-blurple-wash)_76%,var(--brand-blurple)_24%)] data-popup-open:text-fg",
-  "disabled:border-line disabled:bg-inset disabled:text-muted disabled:opacity-62",
-  "[&>svg:last-child:not(:first-child)]:ml-auto",
-  "rail:w-12 rail:px-0 rail:[&>span]:hidden rail:[&>svg:last-child:not(:first-child)]:hidden",
+// In the content header: the one filled control there, the page's main
+// action, at the height of the bell and the wallet beside it.
+const CREATE_HEADER = [
+  "h-10 rounded-8 border-brand bg-brand px-3.5 text-12 text-white",
+  "enabled:hover:border-brand-bright enabled:hover:bg-brand-bright data-popup-open:border-brand-bright data-popup-open:bg-brand-bright",
+  "[&_svg]:transition-transform [&_svg]:duration-(--motion-quick) data-popup-open:[&_svg]:rotate-45",
 ].join(" ");
 const CREATE_FAB = [
   "size-14 rounded-full border-brand bg-brand p-0 text-white",
@@ -38,19 +30,25 @@ const QUICK_ROW =
 const QUICK_ICON =
   "grid size-10 place-items-center rounded-8 border border-edge bg-inset text-muted";
 
+/**
+ * The create menu, in the content header on wider screens and as the
+ * floating button on a phone. One trigger per screen: the sidebar no longer
+ * carries one, so the same action never shows twice.
+ */
 export function QuickCreateAction({
   lang,
   enabled,
-  mobile = false,
+  placement,
   requiresSignIn,
   listsHref,
 }: {
   lang: UiLang;
   enabled: boolean;
-  mobile?: boolean;
+  placement: "header" | "fab";
   requiresSignIn: string;
   listsHref: string;
 }) {
+  const mobile = placement === "fab";
   const t = uiText(lang);
   const createLabel = t.create;
   const reviewLabel = tri(
@@ -67,7 +65,7 @@ export function QuickCreateAction({
           ? // `quick-create-mobile` lets a page with its own bar at the
             // bottom (the awards editor) set this aside.
             "quick-create-mobile fixed right-4 bottom-[calc(18px+env(safe-area-inset-bottom))] z-29 sm:hidden"
-          : "mt-4 rail:flex rail:justify-center"
+          : "flex"
       }
     >
       <DropdownMenu.Root>
@@ -79,22 +77,24 @@ export function QuickCreateAction({
           <DropdownMenu.Trigger asChild disabled={!enabled}>
             <button
               type="button"
-              className={cn(CREATE_TRIGGER, mobile ? CREATE_FAB : CREATE_ROW)}
+              className={cn(
+                CREATE_TRIGGER,
+                mobile ? CREATE_FAB : CREATE_HEADER,
+              )}
               aria-label={enabled ? createLabel : requiresSignIn}
               data-ui
             >
-              <Plus size={mobile ? 25 : 20} aria-hidden />
+              <Plus size={mobile ? 25 : 17} strokeWidth={2.4} aria-hidden />
               {!mobile && <span>{createLabel}</span>}
-              {!enabled && !mobile && <LockKeyhole size={12} aria-hidden />}
             </button>
           </DropdownMenu.Trigger>
         </Tooltip>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
             className="w-[min(320px,calc(100vw-24px))] p-2"
-            side={mobile ? "top" : "right"}
-            align={mobile ? "end" : "start"}
-            sideOffset={mobile ? 10 : 12}
+            side={mobile ? "top" : "bottom"}
+            align="end"
+            sideOffset={mobile ? 10 : 8}
             collisionPadding={12}
           >
             <DropdownMenu.Label className="px-2 pb-2">

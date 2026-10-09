@@ -31,6 +31,8 @@ import {
   splashBootstrapScript,
 } from "@/components/layout/splash-screen";
 import { SplashDismiss } from "@/components/layout/splash-dismiss";
+import { QuickCreateAction } from "@/components/layout/quick-create-action";
+import { HeaderSignIn } from "@/components/layout/header-sign-in";
 import { interfacePreferencesBootstrapScript } from "@/features/settings/interface-preferences";
 import { jsonLd, SITE_URL } from "@/server/seo/seo";
 import { WalletHeaderLink } from "@/features/wallet/components/wallet-header-link";
@@ -170,7 +172,10 @@ async function AuthedHeaderTools({
   lang: Locale;
   dictionary: Dictionary;
 }) {
-  const user = await getAuthUser();
+  const [user, account] = await Promise.all([
+    getAuthUser(),
+    getNavigationAccount(),
+  ]);
   return (
     <>
       <DesktopGameSearch
@@ -180,14 +185,29 @@ async function AuthedHeaderTools({
         signedIn={Boolean(user)}
       />
       <div className="content-header-actions">
-        {user && (
+        {user ? (
           <>
+            {/* The page's main action, moved here from the sidebar rather
+                than repeated. */}
+            <QuickCreateAction
+              lang={lang}
+              enabled
+              placement="header"
+              requiresSignIn={dictionary.actions.requiresSignIn}
+              listsHref={
+                account?.username
+                  ? `/${lang}/lists/${account.username}`
+                  : `/${lang}/lists`
+              }
+            />
             {/* Beside the bell on desktop too: what happened, and what you
                 have. The href needs the username, which the wallet routes are
                 keyed by. */}
             <WalletHeaderLink lang={lang} userId={user.id} />
             <NotificationCenter lang={lang} labels={dictionary.notifications} />
           </>
+        ) : (
+          <HeaderSignIn lang={lang} signInLabel={dictionary.actions.signIn} />
         )}
       </div>
     </>
