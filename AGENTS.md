@@ -29,3 +29,20 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Place scripts by responsibility and retain existing npm entrypoints. Unit discovery is recursive; never remove or skip tests to make a move pass.
 - Preserve `supabase/migrations`, root `public` URLs, `.source` generation, and Square standalone packaging unless explicitly asked to change them.
 - Validate lint, unit, database, build and relevant desktop/mobile browser flows. Keep mechanical Prettier formatting in a separate commit after structural work.
+
+## Engineering rules
+
+- Find the root cause before changing code: reproduce it, read the code path, the policy or the test involved. Fix the cause at the layer that owns it; do not patch the symptom in a caller.
+- Make the smallest change that fully solves the problem, in the style of the code around it. No rewrites, new abstractions or new dependencies without a demonstrated need. Comments explain why, in plain prose, as the existing ones do.
+- Plan in proportion: a one-file fix needs none; a feature that crosses the database, the API and the interface needs its requirements, affected layers, migration compatibility and acceptance criteria agreed before code.
+- Test at the level that would catch the failure: database rules in `tests/db`, contracts and policies in unit tests, flows in Playwright. Choose checks in proportion to what changed (`.claude/skills/verify-change/SKILL.md` lists them). Never remove, skip or weaken a test to get a pass.
+- Report verified results separately from hypotheses: say what was run and what it showed, and name what was not checked.
+- Record a decision that changes how the system works in the owning document under `docs/architecture` or `docs/operations`, in the same change. Do not start a parallel decision log.
+- Text the user reads and text in the repository: no em dash (U+2014) anywhere; interface text in pt-BR, English and Spanish; no "Voltar"/back buttons or links on any page; reuse `src/components/ui` and `src/components/shared` before building a control. Commit messages are in English.
+
+## Production and secrets
+
+- `.env.local` holds the PRODUCTION database, Redis and provider credentials, and most scripts load it. `npm run db:apply`, `db:migrate`, `db:backup`, the `catalog:*`, `media:*`, `embeds:*` and `igdb:webhooks:*` scripts act on production: run them only when the user asks for that operation.
+- Tests and local runs go through `scripts/testing/load-test-environment.ts`, which loads `.env.test.local` (local PostgreSQL on 127.0.0.1:5549) and refuses any non-test connection. Never weaken it, never export production URLs into a test run, and never load `.env.local` before Playwright.
+- Never print, copy or commit a secret. Name the variable, not the value. `NEXT_PUBLIC_*` is public by definition.
+- GitHub currently refuses pushes, so production ships with `npm run deploy:local` (`docs/operations/local-ci-and-deploy.md`), run only when the user asks for a deploy of that commit. No force push.

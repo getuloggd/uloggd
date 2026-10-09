@@ -47,8 +47,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# claude code local state
-/.claude/
+# claude code local state; the project's agents, skills and shared settings
+# are part of the repository
+/.claude/*
+!/.claude/agents/
+!/.claude/skills/
+!/.claude/settings.json
 .source
 
 # A screenshot written to a path built from an environment variable that was
