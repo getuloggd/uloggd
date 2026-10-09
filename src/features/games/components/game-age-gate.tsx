@@ -1,7 +1,7 @@
 import { getMediaUrl } from "@/features/media/media-url";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, LogIn, ShieldCheck } from "lucide-react";
+import { LogIn, ShieldCheck } from "lucide-react";
 import { AnonymousAgeForm } from "@/features/age/components/anonymous-age-form";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -86,10 +86,8 @@ export function GameAgeGate({
         {!signedIn && rating.minimumAge !== null && (
           <AnonymousAgeForm minimumAge={rating.minimumAge} lang={lang} />
         )}
-        <div
-          className={`age-gate-actions${signedIn ? "" : " age-gate-actions-guest"}`}
-        >
-          {!signedIn && (
+        {!signedIn && (
+          <div className="age-gate-actions age-gate-actions-guest">
             <Link href={`/${lang}/login`}>
               <LogIn size={16} aria-hidden />
               {tri(
@@ -99,17 +97,8 @@ export function GameAgeGate({
                 "Inicia sesión en tu cuenta",
               )}
             </Link>
-          )}
-          <Link href={`/${lang}`}>
-            <ArrowLeft size={16} aria-hidden />
-            {tri(
-              lang,
-              "Voltar ao catálogo",
-              "Back to catalog",
-              "Volver al catálogo",
-            )}
-          </Link>
-        </div>
+          </div>
+        )}
         <small>
           {tri(
             lang,

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import {
   StatusScreen,
@@ -57,16 +57,6 @@ export function NotFoundView() {
         </label>
         <button type="submit">{t.search}</button>
       </form>
-      <div className="status-screen-actions">
-        <button
-          type="button"
-          className="status-screen-secondary"
-          onClick={() => history.back()}
-        >
-          <ArrowLeft size={15} aria-hidden />
-          {tri(lang, "Voltar", "Go back", "Volver")}
-        </button>
-      </div>
       <StatusScreenLinks lang={lang} />
     </StatusScreen>
   );
