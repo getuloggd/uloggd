@@ -211,9 +211,6 @@ export function DevelopersLanding({ lang }: { lang: UiLang }) {
         aria-labelledby="developers-title"
       >
         <div className="flex flex-col gap-5">
-          <span className="text-12 font-semibold tracking-[0.08em] text-brand-bright uppercase">
-            uloggd Developers
-          </span>
           <h1 id="developers-title" className={pageTitleClass}>
             {t(
               "Construa em cima da sua vida com jogos.",

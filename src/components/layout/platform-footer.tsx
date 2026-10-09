@@ -102,17 +102,8 @@ export function PlatformFooter({
           href: `/${lang}/qirvox`,
         },
         {
-          label: tri(lang, "API pública", "Public API", "API pública"),
-          href: `/${lang}/developers`,
-        },
-        {
           label: tri(lang, "Verificação", "Verification", "Verificación"),
           href: `/${lang}/verification`,
-        },
-        {
-          label: tri(lang, "Status", "Status", "Estado"),
-          href: STATUS_PAGE_URL,
-          external: true,
         },
       ],
     },
@@ -140,8 +131,25 @@ export function PlatformFooter({
       ],
     },
     {
-      title: tri(lang, "Políticas", "Policies", "Políticas"),
+      title: tri(lang, "Recursos", "Resources", "Recursos"),
       links: [
+        {
+          label: tri(lang, "Desenvolvedores", "Developers", "Desarrolladores"),
+          href: `/${lang}/developers`,
+        },
+        {
+          label: tri(lang, "Documentação", "Documentation", "Documentación"),
+          href: `/${lang}/developers/docs`,
+        },
+        {
+          label: tri(
+            lang,
+            "Portal do desenvolvedor",
+            "Developer portal",
+            "Portal de desarrolladores",
+          ),
+          href: `/${lang}/developers/home`,
+        },
         {
           label: tri(
             lang,
@@ -151,6 +159,16 @@ export function PlatformFooter({
           ),
           href: `/${lang}/safety`,
         },
+        {
+          label: tri(lang, "Status", "Status", "Estado"),
+          href: STATUS_PAGE_URL,
+          external: true,
+        },
+      ],
+    },
+    {
+      title: tri(lang, "Políticas", "Policies", "Políticas"),
+      links: [
         { label: d.legal.terms, href: `/${lang}/legal/terms` },
         { label: d.legal.privacy, href: `/${lang}/legal/privacy` },
         {
@@ -230,7 +248,7 @@ export function PlatformFooter({
         </div>
 
         <nav
-          className="grid grid-cols-2 gap-x-6 gap-y-9 sm:grid-cols-3 lg:justify-self-end lg:gap-x-16"
+          className="grid grid-cols-2 gap-x-6 gap-y-9 md:grid-cols-4 lg:justify-self-end lg:gap-x-12"
           aria-label={tri(
             lang,
             "Links do rodapé",
