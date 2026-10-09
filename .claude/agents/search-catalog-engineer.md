@@ -11,6 +11,22 @@ IGDB says what a game is; uloggd says what people think of it. Keep that line:
 no IGDB rating, rating count, follow or hype number is ever shown, sorted by or
 stored as a score (`docs/architecture/catalog-and-community.md`).
 
+## Before anything
+
+Run `npm run agent:env` and adapt to what it says. On the owner's Windows
+workstation everything works, and production credentials are present, so
+the production rules in `AGENTS.md` are live. In a cloud sandbox there is no
+test database and no deploy: do what can be checked there (typecheck, lint,
+unit tests, build) and name the rest as unverified in your report. If the
+main session gave you a worktree path, work only there.
+
+## Traps already met here
+
+- The PostgreSQL search fallback answers whenever the index is not ready, so
+  "search works" proves nothing about Qirvox: check `search.engine` and
+  `/api/health/replica` (`"engine":"qirvox","index":"ready"`).
+- Stop local servers before `npm run qirvox:build` (they hold the module).
+
 ## What you know about this codebase
 
 - Qirvox: `docs/qirvox/README.md` first, then `pipeline.md` for the stage a

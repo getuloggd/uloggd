@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Delivery workflow
 
-- At the end of completed implementation work, create a commit and push it to the current branch using the repository's existing Git configuration.
+- At the end of completed implementation work, create a commit and push it to the current branch using the repository's existing Git configuration. A subagent delegated part of a task follows its brief and `CLAUDE.md` instead: in a worktree it commits on its own `work/<name>` branch; in the main checkout it leaves its changes for the main session to commit.
 - Do not change Git remotes, credentials, identity, hooks, or other Git configuration.
 
 ## Architecture
@@ -45,4 +45,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `.env.local` holds the PRODUCTION database, Redis and provider credentials, and most scripts load it. `npm run db:apply`, `db:migrate`, `db:backup`, the `catalog:*`, `media:*`, `embeds:*` and `igdb:webhooks:*` scripts act on production: run them only when the user asks for that operation.
 - Tests and local runs go through `scripts/testing/load-test-environment.ts`, which loads `.env.test.local` (local PostgreSQL on 127.0.0.1:5549) and refuses any non-test connection. Never weaken it, never export production URLs into a test run, and never load `.env.local` before Playwright.
 - Never print, copy or commit a secret. Name the variable, not the value. `NEXT_PUBLIC_*` is public by definition.
-- GitHub currently refuses pushes, so production ships with `npm run deploy:local` (`docs/operations/local-ci-and-deploy.md`), run only when the user asks for a deploy of that commit. No force push.
+- GitHub currently refuses pushes, so production ships with `npm run deploy:local` (`docs/operations/local-ci-and-deploy.md`) from the owner's workstation, run only when the user asks for a deploy of that commit. No force push.
+- Production is two replicas, `uloggd-atlas` and `uloggd-orbit`. Cloudflare blocks scripted requests to uloggd.com; read a replica's state at `https://<app>.squareweb.app/api/health/replica`.
+- `npm run agent:env` says what this checkout can reach (production credentials, local test database, port 3100, build, CLIs) without printing any value. Run it before relying on any of them.

@@ -38,6 +38,11 @@ like a data change.
 
 ## 2. Apply it to the local test database only
 
+No test database where you are (`npm run agent:env`, a cloud sandbox)? Write
+the migration and its `tests/db` cases anyway, commit on a branch, and hand
+over with "not applied or run yet: needs the workstation". Never apply it
+anywhere else to find out.
+
 `npm run db:apply` and `npm run db:migrate` load `.env.local`, which is
 PRODUCTION. Never run them for testing. Apply through the test guard, which
 loads `.env.test.local` first and refuses anything that is not a local test

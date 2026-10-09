@@ -19,7 +19,21 @@
       "Bash(npm run community:trending:rebuild:*)",
       "Bash(npm run embeds:sync:*)",
       "Bash(npm run igdb:webhooks:sync:*)",
-      "Bash(npm run spawnd:sync:*)"
+      "Bash(npm run spawnd:sync:*)",
+      "Bash(squarecloud app restart:*)",
+      "Bash(squarecloud app stop:*)",
+      "Bash(squarecloud app commit:*)",
+      "Bash(squarecloud commit:*)",
+      "Bash(squarecloud app env:*)",
+      "Bash(squarecloud app delete:*)",
+      "Bash(squarecloud app file:*)",
+      "Bash(squarecloud app upload:*)",
+      "Bash(squarecloud app deploy:*)",
+      "Bash(squarecloud app start:*)",
+      "Bash(squarecloud app snapshot:*)",
+      "Bash(squarecloud app network:*)",
+      "Bash(squarecloud upload:*)",
+      "Bash(squarecloud db:*)"
     ],
     "deny": [
       "Bash(git push --force:*)",
@@ -29,6 +43,19 @@
       "Read(./.env.deploy.local)",
       "Read(./.env.redis.squarecloud)",
       "Read(./.env.production*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/maintenance/agent-environment.mjs",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   }
 }

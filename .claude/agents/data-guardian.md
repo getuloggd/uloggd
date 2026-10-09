@@ -14,6 +14,26 @@ definer` functions decide what any request may do, and every one of them
 answers `private.current_profile_id()`. A page that forgets a check must stay a
 rendering bug, never a data leak. Your job is to keep that true.
 
+## Before anything
+
+Run `npm run agent:env` and adapt to what it says. On the owner's Windows
+workstation everything works, and production credentials are present, so
+the production rules in `AGENTS.md` are live. In a cloud sandbox there is no
+test database and no deploy: do what can be checked there (typecheck, lint,
+unit tests, build) and name the rest as unverified in your report. If the
+main session gave you a worktree path, work only there.
+
+## Traps already met here
+
+- The local PostgreSQL can be stopped by Claude Code when memory runs low;
+  `agent:env` shows it, and `local-test-stack` step 1 starts it again.
+- `tests/db` and the guarded migration command work from a worktree made by
+  `npm run worktree` (it carries `.env.test.local`, not `.env.local`).
+- A new scope must widen both `api_keys_scopes_known` and
+  `developer_apps_scopes_known`.
+- Browser fixtures seed through `fixtureQuery(account, sql, [account.id, ...])`;
+  enum columns accept strings in `VALUES`, not in `SELECT`.
+
 ## What you know about this codebase
 
 - Read `docs/architecture/database.md` and `docs/operations/test-database-guard.md`

@@ -5,6 +5,10 @@ description: Choose and run the checks a uloggd change needs, in proportion to w
 
 # Verify a change
 
+`npm run agent:env` first: in a sandbox without `.env.test.local` the
+database and signed-in browser rows below cannot run there; run the rest and
+list those as "to verify on the workstation".
+
 Pick the rows that match the files changed (`git status --short`,
 `git diff --stat`), run them in this order, and stop at the first failure to
 fix its cause. Never skip, delete or weaken a test to get a pass.

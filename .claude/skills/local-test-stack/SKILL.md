@@ -1,15 +1,23 @@
 ---
 name: local-test-stack
-description: Run uloggd locally for browser checks without touching production. Starts the local test PostgreSQL, runs Playwright specs against a built server, takes screenshots at phone and desktop widths with a signed-in test account, and cleans up afterwards. Use for any visual check, E2E spec, or "does it work in the browser" question.
+description: Run uloggd locally for browser checks without touching production. Starts the local test PostgreSQL, serves the production build in test mode, runs Playwright specs, takes screenshots at phone and desktop widths with seeded signed-in accounts, and cleans up afterwards. Use for any visual check, E2E spec, or "does it work in the browser" question.
 argument-hint: "[spec files or pages to check]"
 ---
 
 # Local test stack
 
-Production credentials live in `.env.local`. Everything here goes through
-`scripts/testing/load-test-environment.ts`, which loads `.env.test.local`
-first and refuses any non-test connection. Never `source` or export
-`.env.local` before Playwright, and never weaken the guard.
+Start with `npm run agent:env`. It says whether this is the owner's Windows
+workstation or a sandbox, whether `.env.test.local` and the local database
+exist, and whether port 3100 is taken.
+
+- **Sandbox without `.env.test.local`**: there is no test database here.
+  Unit tests, typecheck, lint and the build work; DB tests skip and signed-in
+  browser specs skip. Say so in your report; never point anything at a
+  remote database to fill the gap.
+- **Owner's workstation**: production credentials live in `.env.local`.
+  Everything below goes through `scripts/testing/load-test-environment.ts`,
+  which loads `.env.test.local` first and refuses any non-test connection.
+  Never `source` or export `.env.local`, and never weaken the guard.
 
 ## 1. Database
 
@@ -21,59 +29,90 @@ $P/pg_ctl.exe -D .migration-artifacts/vanilla/data status \
   || $P/pg_ctl.exe -D .migration-artifacts/vanilla/data -o "-p 5549" -l "$TEMP/pg.log" start
 ```
 
-`start -w` can hang the shell on Windows; start without it, then poll
-`status`. `.env.test.local` must exist (local URLs only, Redis empty); if it
-is missing, stop and ask the user rather than inventing values.
+Start without `-w` (it can hang the shell on Windows), then check `status`.
+If `.env.test.local` is missing, stop and ask the owner rather than inventing
+values.
 
 ## 2. Free the port and old processes
 
-A server left on port 3100 is reused by dev-mode Playwright and answers from
-stale code; a leftover server also locks `.next/standalone` (build `EBUSY`)
-and `qirvox/node/*.node` (the deploy's napi build fails with `EPERM`).
+A leftover server on 3100 answers from stale code, locks `.next/standalone`
+(the next build fails with `EBUSY`) and holds `qirvox/node/*.node` (the
+deploy's Linux napi build fails with `EPERM`).
 
 ```powershell
 Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
-  Where-Object { $_.CommandLine -match 'playwright|next.*(dev|start)|standalone|start-server' } |
+  Where-Object { $_.CommandLine -match 'playwright|next.*(dev|start)|standalone|start-server|serve-e2e' } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 ```
 
-Only stop processes you or a previous test run started; ask before stopping
-anything else.
+Only stop processes you or a previous test run started; another agent may be
+using the server (ask the main session).
 
-## 3. Run specs
+## 3. Serve and run specs
 
-Believable results come from a built server (`ULOGGD_E2E_BUILT=1`, it builds
-and serves on 3100):
+Build once, serve it, run specs against it as many times as needed:
 
 ```bash
-npm run test:e2e:built -- tests/e2e/<a>.spec.ts tests/e2e/<b>.spec.ts --project=desktop-chromium
-npm run test:e2e:built -- tests/e2e/<a>.spec.ts --project=mobile-chromium
+npm run build                    # after a source change; minutes, gigabytes
+npm run e2e:serve                # in the background; guarded, ULOGGD_E2E=1, port 3100
+npx playwright test tests/e2e/<a>.spec.ts tests/e2e/<b>.spec.ts --project=desktop-chromium
+npx playwright test tests/e2e/<a>.spec.ts --project=mobile-chromium
 ```
 
-Run a few named specs per invocation, never the whole suite at once (long
-runs get killed). While writing a spec, `npm run test:e2e -- <spec>` uses
-`next dev` and picks up edits, but its first hit on each route compiles and
-can fail on time alone.
+Playwright's normal mode reuses the server on 3100. `npm run test:e2e:built`
+also works but rebuilds on every invocation. Playwright's own dev server
+(`next dev --webpack`, used by `npm run test:e2e` when 3100 is free) failed
+on 2026-10-09 to compile the instrumentation bundle (the Redis client asks
+for Node's `stream`); plain `npm run dev` uses Turbopack and was not checked.
+Use the built server for anything you report.
 
-Signed-in specs use `tests/e2e/fixtures/account.ts` (`createAccount`,
-`signIn`, `destroyAccount`) and must destroy what they create (a unit test
-enforces it). The cookie banner appears after hydration and covers the foot
-of the page: `await page.getByRole("button", { name: "Continuar com necessários" }).click({ timeout: 5_000 }).catch(() => {})`.
+- A few spec files per invocation, in the foreground; the whole suite at once
+  is too heavy for this machine and gets killed.
+- Never edit source while a run is in progress.
+- If a run prints no "passed/failed" line, read the end of its output: the
+  production guard aborts at config load with a clear message.
+- Rebuild after every source change before believing a browser result.
 
-## 4. Screenshots for a visual check
+## 4. Seeded data and signed-in pages
 
-Write a temporary spec `tests/e2e/zz-preview.spec.ts` that signs in a fixture
-account, visits the pages, and saves screenshots outside the repository (the
-session scratchpad), at least 390x844 and 1440x900, plus 1920 wide for
-layout edges and both themes when colours changed. Destroy the account in a
-`finally`. Then look at every image yourself before describing it.
+`tests/e2e/fixtures/account.ts`: `createAccount(label)`, `signIn(context,
+account)`, `destroyAccount(account)`, plus `giveLibrary`,
+`giveIgnoredGames`, `giveProfileImages`, `giveScreenshot`, `giveShowcase`,
+`giveJourney`, `giveCopies`, `makeStaff`, `makePrivate`, `issueApiKey`,
+`revokeApiKey`, `fileReport` and `unfinishAccount`. For anything else,
+`fixtureQuery(account, sql, values)` runs SQL directly, with two rules: the
+first argument is the account that owns the rows and `values[0]` must be its
+id; and an enum column takes a plain string in `VALUES (...)` but not in
+`SELECT`, so insert with `VALUES` (use `(select $2::uuid where $1::uuid is not
+null)` to bind the owner when the row is keyed on something else).
 
-## 5. Clean up, always
+Every account a spec creates is destroyed in a `finally` (a unit test checks
+this for committed specs). The cookie banner appears after hydration and
+covers the foot of the page:
+`await page.getByRole("button", { name: "Continuar com necessários" }).click({ timeout: 5_000 }).catch(() => {})`.
 
-- Delete temporary specs (`tests/e2e/zz-*.spec.ts`) and any temporary
-  launcher you created; they must never be committed.
-- Stop the servers from step 2.
-- Leave `.env.test.local` and the database running; they are the user's.
+Theme: `await page.addInitScript(() => localStorage.setItem("uloggd:theme", "dark"))`
+before `goto`.
+
+## 5. Screenshots for a visual check
+
+A temporary spec `tests/e2e/zz-preview.spec.ts` that seeds and signs in, then
+saves screenshots outside the repository (the session scratchpad): at least
+390x844 and 1440x900, 1920 wide for layout edges, both themes when colours
+changed, owner and visitor when the page differs. Read every image yourself
+before describing it. For layout changes also run
+`npx playwright test tests/e2e/responsive-overflow.spec.ts --project=desktop-chromium -g "no page scrolls sideways"` (about 5 minutes).
+
+## 6. Clean up, always
+
+- Delete `tests/e2e/zz-*.spec.ts`; they must never be committed.
+- Stop the servers you started (step 2).
+- Leave `.env.test.local` and the database running; they are the owner's.
+
+Memory: the machine has about 16 GB. A build, the server, Playwright and a
+Rust compile at once can exhaust it, and Claude Code then stops background
+commands (the deploy, the database) while the session is idle. Run heavy
+steps one at a time and stop what you no longer need.
 
 Report which specs ran on which project and their result, and what the
 screenshots showed.

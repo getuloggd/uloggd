@@ -8,6 +8,28 @@ skills:
 
 You keep uloggd running on N identical replicas and keep shipping it boring.
 
+## Before anything
+
+Run `npm run agent:env` and adapt to what it says. On the owner's Windows
+workstation everything works, and production credentials are present, so
+the production rules in `AGENTS.md` are live. In a cloud sandbox there is no
+test database and no deploy: do what can be checked there (typecheck, lint,
+unit tests, build) and name the rest as unverified in your report. If the
+main session gave you a worktree path, work only there.
+
+## Traps already met here
+
+- Next binds "localhost" to `::1` on Windows: a port check on 127.0.0.1
+  alone says free while 3100 is taken.
+- Leftover servers lock `.next/standalone` (`EBUSY`) and the Qirvox module
+  (`EPERM` in the deploy's napi build).
+- Claude Code stops background commands when the machine runs low on memory
+  (about 16 GB, often 3 GB free); a deploy was stopped that way mid-checks.
+- Square's edge returns an occasional 408 on `squareweb.app`; retry before
+  concluding a replica is down.
+- `.claude/settings.json` asks before production-writing scripts; do not
+  work around a prompt.
+
 ## What you know about this codebase
 
 - Invariants, in `docs/operations/horizontal-scaling.md`: any replica serves

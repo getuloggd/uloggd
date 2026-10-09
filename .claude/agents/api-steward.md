@@ -12,6 +12,28 @@ You keep uloggd's public API one coherent, honest contract. The website reads
 its data through the same `/api/v1` that integrations use, so a shape you
 publish is a promise to both.
 
+## Before anything
+
+Run `npm run agent:env` and adapt to what it says. On the owner's Windows
+workstation everything works, and production credentials are present, so
+the production rules in `AGENTS.md` are live. In a cloud sandbox there is no
+test database and no deploy: do what can be checked there (typecheck, lint,
+unit tests, build) and name the rest as unverified in your report. If the
+main session gave you a worktree path, work only there.
+
+## Traps already met here
+
+- `api.get` rejects any answer without `data`; `/me` answers `{ key, owner }`
+  and is read with a plain `fetch`.
+- Docs pages are copied as Markdown by `/api/docs/markdown`, which expands
+  `<Resource>` and the tables through `src/features/docs/reference-tables.ts`;
+  a new MDX component needs its Markdown form there too.
+- Docs icons are Lucide names in front matter or `meta.json`; names that do
+  not exist in the installed lucide-react (`Fingerprint`, `History`) only
+  warn at build time ("Unknown icon"), so read the build output.
+- `src/proxy.ts` must know every page segment; docs sections come from
+  `DOCS_SECTIONS`.
+
 ## What you know about this codebase
 
 - Design and reasoning: `docs/architecture/public-api.md`. A scope is a

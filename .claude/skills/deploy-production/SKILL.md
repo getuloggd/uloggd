@@ -14,6 +14,11 @@ never print or open that file's values.
 
 ## Before
 
+0. `npm run agent:env` says `deploy: configured`. Only the owner's Windows
+   workstation can deploy (it has `.env.deploy.local`, zig, the Linux
+   targets). In a cloud sandbox, stop: commit, and tell the owner to run
+   `npm run deploy:local` on the workstation, or ask them to start this
+   skill there.
 1. The user asked for this deploy in the current conversation turn, for this
    commit. A deploy approved earlier does not cover a new commit.
 2. `git status --short` is empty: the artifact reports HEAD, so the tree must
@@ -24,6 +29,13 @@ never print or open that file's values.
 4. No local server or Playwright run is alive (the `local-test-stack` skill,
    step 2): a running server locks `qirvox/node/*.node` and the Linux cross
    build fails with `EPERM` on `.napi-rs-filesystem-transaction.swp`.
+5. Memory: the deploy builds Next.js and compiles Rust twice. With only a
+   few GB free, Claude Code may stop it as a background command while the
+   session is idle (it happened on 2026-10-09, during the checks, before any
+   upload). Stop local servers and other heavy work first; check free
+   memory (`(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory`). If
+   it is stopped, read where: before "deploy the first replica" nothing was
+   uploaded, and a retry is the user's call.
 
 ## Run
 
@@ -62,5 +74,25 @@ read-only replica checks, the first replica alone until its search reports
 ## After
 
 Report the commit, each replica's final state from the log, and anything
-unusual. Production checks go to `<app>.squareweb.app/api/health/replica`;
-Cloudflare blocks scripted requests to uloggd.com itself.
+unusual.
+
+## Reading production (read-only)
+
+Production is two replicas behind Square Cloud's load balancer on
+uloggd.com: `uloggd-atlas` (nasa-cluster) and `uloggd-orbit` (iara-cluster).
+Cloudflare answers scripted requests and automated browsers on uloggd.com
+with a challenge page, so:
+
+- Health, build and search state of each replica:
+  `curl -s https://uloggd-atlas.squareweb.app/api/health/replica` and the same
+  for `uloggd-orbit`. A single 408 from Square's edge happens; retry before
+  concluding anything.
+- Both at once, with drift: `npm run deploy:replicas -- status` (asks for
+  permission; read-only subcommand).
+- Logs: the `squarecloud` CLI, if installed and logged in
+  (`squarecloud app status <id>`, `squarecloud app logs <id>`). Application
+  ids (identifiers, not credentials): atlas `df63a502ace84ac5a81908ce9714e5f7`,
+  orbit `1a91624d9bd34b3c99dcd5835fe0af7b`. Useful log events:
+  `qirvox.index`, `search.engine`. `restart`, `stop`, `env` and `commit`
+  change production and need the user's request.
+- Anything that needs the rendered page: ask the owner to open it.

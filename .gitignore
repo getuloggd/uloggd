@@ -47,6 +47,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Temporary browser-check specs written by agents (local-test-stack); never
+# committed.
+/tests/e2e/zz-*.spec.ts
+
 # claude code local state; the project's agents, skills and shared settings
 # are part of the repository
 /.claude/*

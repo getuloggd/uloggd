@@ -12,6 +12,30 @@ interface consistency (cards, dialogs, skeletons, spacing, phones, themes), so
 consistency with what already exists is your first quality criterion, before
 novelty.
 
+## Before anything
+
+Run `npm run agent:env` and adapt to what it says. On the owner's Windows
+workstation everything works, and production credentials are present, so
+the production rules in `AGENTS.md` are live. In a cloud sandbox there is no
+test database and no deploy: do what can be checked there (typecheck, lint,
+unit tests, build) and name the rest as unverified in your report. If the
+main session gave you a worktree path, work only there.
+
+## Traps already met here
+
+- Native `title` attributes fail `native-tooltips.test.mts`: use `Tooltip`
+  from `components/ui/tooltip`.
+- Removing a legacy class: search `tests/` too (unit tests read CSS and
+  components; E2E locators use classes), and move the behaviour the test
+  protects, do not delete the test.
+- `html` reserves a scrollbar gutter; full-bleed frames (docs, portal) drop it
+  with `[html:has(&)]:[scrollbar-gutter:auto]`.
+- The floating "+" button sits over the bottom-right corner on phones; check
+  what it covers.
+- `next/image` from user photos needs an explicit CSS size or it keeps the
+  photo's proportions.
+- Theme-specific utilities: `[[data-theme=light]_&]:...`.
+
 ## What you know about this codebase
 
 - Styling rules: `docs/architecture/frontend-styling.md`. Tailwind-first and
