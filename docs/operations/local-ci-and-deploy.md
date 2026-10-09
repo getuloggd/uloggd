@@ -1,0 +1,118 @@
+# Local CI and deploy
+
+The checks and the deploy that GitHub Actions runs, run from a Windows
+machine instead: for when Actions is not available. Nothing here replaces or
+changes the workflows in `.github/workflows/`; they stay the reference.
+
+## Local CI
+
+```powershell
+npm run ci:local                      # checks.yml + qirvox.yml (Windows leg)
+npm run ci:local -- -Install          # with npm ci first, as on a clean checkout
+npm run ci:local -- -Linux            # also cross compile the Linux Qirvox module
+npm run ci:local -- -Skip qirvox      # only the application checks
+```
+
+`scripts/local/ci.ps1` runs, in order, stopping at the first failure:
+
+| Workflow   | Step                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| checks.yml | `npm ci` (with `-Install`), `next typegen`, `tsc --noEmit`, `lint`, `check:architecture`, `check:independence`, `format:check`, `test:unit`, `build`         |
+| qirvox.yml | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `npm ci` in `qirvox/node` (with `-Install`), the napi build, loading it from Node, `npm test` |
+
+## Deploy
+
+```powershell
+npm run deploy:local -- -DryRun       # build, verify and archive; upload nothing
+npm run deploy:local                  # the same, then asks, then deploys
+```
+
+`scripts/local/deploy.ps1` follows `deploy.yml`:
+
+1. The configuration below, checked as the workflow's first step checks its
+   secrets.
+2. A clean working tree: the artifact reports HEAD's commit, so it must be
+   exactly HEAD.
+3. `npm run check:production-env`.
+4. The CI checks (`ci.ps1 -Skip build -Linux`): the application checks
+   without the build, which the packager does, the Qirvox checks, and the
+   Linux module, cross compiled.
+5. `scripts/deploy/package-square.sh`, then
+   `scripts/deploy/verify-deploy-tree.sh` (the workflow's "Verify the deploy
+   tree" step, the same list; keep the two in step).
+6. One zip archive (Windows' own `tar`, which writes `/` separators), checked
+   for the entries the workflow checks and the 100 MiB API limit.
+7. Read-only: `replicas.mjs plan`, `replicas.mjs env-check` across every
+   replica, and `squarecloud status` (the official CLI) when installed.
+8. A confirmation: the commit's first eight characters, typed back. Nothing is
+   uploaded before it.
+9. `replicas.mjs deploy`, the workflow's rolling deploy, in two calls: the
+   first replica alone, and, once its `/api/health/replica` reports search as
+   `qirvox/ready`, the others. Then `replicas.mjs status`.
+
+The upload goes through `replicas.mjs` (the Square Cloud API), not
+`squarecloud commit`: it is what production is deployed with today, one
+replica at a time, each checked healthy on the new commit before the next,
+with the instance metadata written into each environment. The CLI is used for
+the platform status only.
+
+### Configuration
+
+`.env.deploy.local` at the repository root (ignored by git, as every `.env*`
+file is), the values the workflow takes from repository secrets. Variables
+already set in the shell win.
+
+```dotenv
+SQUARE_TOKEN=
+# One application id per line or separated by commas, in deploy order.
+SQUARE_APPLICATION_IDS=
+NEXT_PUBLIC_SITE_URL=
+NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=
+# Optional; https://media.uloggd.com when unset, as in the workflow.
+NEXT_PUBLIC_MEDIA_BASE_URL=
+TWITCH_CLIENT_ID=
+TWITCH_CLIENT_SECRET=
+# Optional: a dotenv file with the canonical runtime environment, merged into
+# every replica before its deploy (the workflow's ULOGGD_RUNTIME_ENV).
+ULOGGD_RUNTIME_ENV_FILE=
+```
+
+The token needs the `envs:read` and `envs:write` scopes for the environment
+check and the instance metadata.
+
+## What differs from GitHub Actions
+
+- **The Linux Qirvox module is cross compiled, not built on Linux.** napi-rs
+  builds it with zig (`napi build --cross-compile`, through cargo-zigbuild).
+  zig and cargo-zigbuild are installed on first use into a private virtualenv
+  under `.migration-artifacts/tools/cross-venv` (Python required). The result
+  is checked to be an x86-64 ELF exporting `napi_register_module_v1`, and the
+  newest glibc it needs is printed (2.30 when this was written; the workflow's
+  build on ubuntu-latest needs a newer one).
+- **That module is never loaded before the deploy.** The workflows load it
+  and run its tests on Linux; Windows cannot. The deploy covers this by
+  deploying the first replica alone and waiting for its search to report
+  `qirvox/ready`. If the module did not load, that replica answers search
+  through PostgreSQL (the site stays up) and the others are not touched.
+- **Windows, not Ubuntu; and the local Node version.** The workflows use
+  Node 22; the script notes when the local one differs. The application
+  build runs on Windows; `package-square.sh` already handles that (Linux
+  sharp and argon2 binaries, the cache handler's path).
+- **`.env.local`.** Next reads it during the local build and the tests, and
+  CI has none. For the deploy, the configuration above is set in the process
+  environment, which wins over `.env.local` for every variable it names.
+- **`format:check` ignores line endings.** With `core.autocrlf`, git checks
+  files out with CRLF while `.prettierrc` asks for LF, so `prettier --check .`
+  would fail on line endings alone. The local run adds `--end-of-line auto`:
+  formatting is checked as in CI, line endings (LF in the repository) are not.
+- **No Linux leg of qirvox.yml.** Its Rust checks run on Windows; the Linux
+  module is built but not exercised.
+- **No artifact upload.** The deploy tree stays in `square-deploy/` and the
+  archive in `%TEMP%`.
+
+## Requirements
+
+Node and npm, Git for Windows (its bash runs the packaging scripts), Rust
+(stable, with clippy and rustfmt; the `x86_64-unknown-linux-gnu` target is
+added when missing), Python (for zig). Neither Docker nor WSL is needed.

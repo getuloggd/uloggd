@@ -11,6 +11,8 @@
     "start": "next start",
     "package:square": "bash scripts/deploy/package-square.sh",
     "check:production-env": "node scripts/deploy/check-production-env.mjs",
+    "ci:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local/ci.ps1",
+    "deploy:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local/deploy.ps1",
     "deploy:replicas": "node scripts/deploy/replicas.mjs",
     "lint": "eslint",
     "test:unit": "node scripts/testing/run-unit-tests.mjs",

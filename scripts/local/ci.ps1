@@ -1,0 +1,97 @@
+<#
+.SYNOPSIS
+  The CI checks, run locally on Windows: what .github/workflows/checks.yml
+  and .github/workflows/qirvox.yml run, in the same order, stopping at the
+  first failure.
+
+.DESCRIPTION
+  checks.yml (Ubuntu, Node 22):
+    npm ci, next typegen, tsc --noEmit, lint, check:architecture,
+    check:independence, format:check, test:unit, build
+  qirvox.yml (Linux x64 and Windows x64):
+    cargo fmt --check, clippy -D warnings, cargo test,
+    the Node-API module built (napi), loaded from Node, and npm test
+
+  Here the Qirvox job runs as its Windows x64 leg. Its Linux leg is cross
+  compiled with -Linux (zig): built and inspected, but not loaded, since that
+  needs Linux. See docs/operations/local-ci-and-deploy.md for what differs
+  from GitHub Actions.
+
+.PARAMETER Install
+  Run `npm ci` first (and in qirvox/node), as CI does on a clean checkout.
+  Off by default: it reinstalls node_modules.
+
+.PARAMETER Skip
+  Steps to leave out: app, build, qirvox. deploy.ps1 uses this to run the
+  checks its own workflow runs and build once, in the packager.
+
+.PARAMETER Linux
+  Also cross compile the Linux Qirvox module and inspect it.
+
+.EXAMPLE
+  npm run ci:local
+  powershell -File scripts/local/ci.ps1 -Install -Linux
+#>
+param(
+  [switch]$Install,
+  [ValidateSet("app", "build", "qirvox")][string[]]$Skip = @(),
+  [switch]$Linux
+)
+
+. (Join-Path $PSScriptRoot "common.ps1")
+Set-Location $script:Root
+
+$major = [int]((& node --version).TrimStart("v").Split(".")[0])
+if ($major -ne 22) {
+  Write-Host "note: Node $major here; the workflows use Node 22" -ForegroundColor Yellow
+}
+
+if ($Skip -notcontains "app") {
+  # checks.yml sets only this for its build; a local .env.local is still read
+  # by Next, which CI does not have (docs/operations/local-ci-and-deploy.md).
+  if (-not $env:NEXT_PUBLIC_SITE_URL) { $env:NEXT_PUBLIC_SITE_URL = "https://uloggd.example" }
+
+  if ($Install) { Invoke-Step "npm ci" { npm ci } }
+  Invoke-Step "next typegen" { npx next typegen }
+  Invoke-Step "tsc --noEmit" { npx tsc --noEmit }
+  Invoke-Step "lint" { npm run lint }
+  Invoke-Step "check:architecture" { npm run check:architecture }
+  Invoke-Step "check:independence" { npm run check:independence }
+  # format:check is `prettier --check .`. With core.autocrlf, git checks files
+  # out here with CRLF while .prettierrc asks for LF, so every such file would
+  # fail on line endings alone; the repository holds LF (git normalises it),
+  # which is what CI checks. Formatting is checked the same; line endings not.
+  Invoke-Step "format:check (line endings as checked out)" { npx prettier --check . --end-of-line auto }
+  Invoke-Step "test:unit" { npm run test:unit }
+  if ($Skip -notcontains "build") { Invoke-Step "build" { npm run build } }
+}
+
+if ($Skip -notcontains "qirvox") {
+  Push-Location (Join-Path $script:Root "qirvox")
+  try {
+    Invoke-Step "cargo fmt --check" { cargo fmt --all --check }
+    Invoke-Step "cargo clippy -D warnings" { cargo clippy --release --workspace --all-targets -- -D warnings }
+    Invoke-Step "cargo test" { cargo test --release --workspace }
+  } finally { Pop-Location }
+
+  Push-Location (Join-Path $script:Root "qirvox\node")
+  try {
+    if ($Install) { Invoke-Step "qirvox/node npm ci" { npm ci } }
+    # napi rewrites index.js with this machine's line endings; the content is
+    # the same, so the checked-in file is put back afterwards.
+    Invoke-Step "napi build (win32-x64)" { npm run build }
+    & git checkout -q -- index.js
+    Invoke-Step "module loads from Node" {
+      if (-not (Test-Path "qirvox.win32-x64-msvc.node")) { throw "qirvox.win32-x64-msvc.node missing" }
+      # Single quotes inside: Windows PowerShell 5.1 strips double quotes
+      # from arguments passed to native programs.
+      node -e "const q = require('./index.js'); console.log('loaded', Object.keys(q).join(', '))"
+    }
+    Invoke-Step "qirvox/node npm test" { npm test }
+  } finally { Pop-Location }
+
+  if ($Linux) { Invoke-Step "napi cross build (linux-x64-gnu)" { Build-LinuxQirvox } }
+}
+
+Show-Summary
+Write-Host "local CI passed" -ForegroundColor Green
