@@ -55,10 +55,16 @@ export default async function DeveloperDocsLayout({
       {/* fumadocs' grey is drawn for its own white page; on the site's tinted
           ground it falls just short of readable contrast. The site's own
           secondary text colour, made for that ground, in both themes. */}
-      <div className="[--color-fd-muted-foreground:var(--screen-dim)]">
+      {/* The header and sidebar run to the window's edges: no reserved
+          scrollbar gutter on these pages. */}
+      <div className="[--color-fd-muted-foreground:var(--screen-dim)] [html:has(&)]:[scrollbar-gutter:auto]">
         <DocsLayout
           tree={source.pageTree[lang]}
           tabMode="navbar"
+          // Edge to edge, like platform docs: the grid's outer columns, which
+          // centre it in a 1600px box, collapse, so the header and the
+          // sidebar meet the window; the page column keeps its own measure.
+          containerProps={{ className: "[--fd-layout-width:100vw]" }}
           // A tab is a root folder; its meta.json names an icon, drawn
           // beside the title the way the sidebar draws a page's.
           tabs={{

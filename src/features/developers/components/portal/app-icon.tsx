@@ -26,6 +26,9 @@ export function AppIcon({
         alt=""
         width={size}
         height={size}
+        // Square at its size unless a class sizes it: the base style lets an
+        // image keep its own proportions.
+        style={className ? undefined : { width: size, height: size }}
       />
     );
   return (

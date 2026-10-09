@@ -36,6 +36,9 @@ function Avatar({
       alt=""
       width={size}
       height={size}
+      // A square, whatever the photo: the base style lets an image keep its
+      // own proportions, so the size is set here and the photo cropped.
+      style={{ width: size, height: size }}
     />
   ) : (
     <span

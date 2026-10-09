@@ -132,11 +132,10 @@
   display: none;
 }
 
-/* The site owns the rail on the left. The reference's own navigation should
-   read as a list on the page next to it, not as a second panel with its own
-   ground and its own edge. */
+/* The docs are a site of their own now: the sidebar is ruled off from the
+   page in the same line as the header. */
 #nd-sidebar {
-  border-inline-end: 0;
+  border-inline-end: 1px solid var(--color-fd-border);
   background: transparent;
 }
 /* The site's text colour for the page list, not fumadocs' grey: what these

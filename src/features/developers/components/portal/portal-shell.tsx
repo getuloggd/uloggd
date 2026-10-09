@@ -39,7 +39,9 @@ export function PortalShell({
   return (
     <PortalDataProvider>
       <NeedsUsername lang={lang} />
-      <div className="flex min-h-dvh flex-col bg-page">
+      {/* The site keeps a gutter for the scrollbar; this frame's header and
+          sidebar run to the window's edges, so it goes without one. */}
+      <div className="flex min-h-dvh flex-col bg-page [html:has(&)]:[scrollbar-gutter:auto]">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-line bg-(--header-glass-base) px-4 backdrop-blur-[16px] sm:px-6 lg:px-8">
           <Link
             className="flex min-w-0 items-center gap-2.5 text-fg no-underline hover:text-fg"
@@ -73,17 +75,17 @@ export function PortalShell({
             <PortalAccountMenu lang={lang} email={email} />
           </div>
         </header>
-        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-6 px-3 py-5 sm:px-6 md:flex-row md:gap-8 lg:px-8 lg:py-8">
-          <aside className="md:w-64 md:flex-none">
-            <div className="md:sticky md:top-24">
-              <PortalSidebar lang={lang} />
-            </div>
+        {/* The sidebar is a column of its own, edge to edge in height and
+            ruled off from the page; on a phone it sits above, ruled below. */}
+        <div className="flex flex-1 flex-col md:flex-row">
+          <aside className="border-b border-line px-3 py-4 sm:px-6 md:sticky md:top-16 md:h-[calc(100dvh-4rem)] md:w-72 md:flex-none md:overflow-y-auto md:border-r md:border-b-0 md:px-4 md:py-6">
+            <PortalSidebar lang={lang} />
           </aside>
           <main
             key={pathname}
-            className="min-w-0 flex-1 animate-[portal-in_240ms_cubic-bezier(0.2,0.8,0.2,1)_both] motion-reduce:animate-none"
+            className="min-w-0 flex-1 animate-[portal-in_240ms_cubic-bezier(0.2,0.8,0.2,1)_both] px-3 py-5 motion-reduce:animate-none sm:px-6 lg:px-12 lg:py-10"
           >
-            {children}
+            <div className="mx-auto w-full max-w-[1120px]">{children}</div>
           </main>
         </div>
       </div>
