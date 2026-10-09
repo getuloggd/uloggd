@@ -2,8 +2,9 @@ import Image from "next/image";
 
 /**
  * The splash screen: the mark, centred on the page's own colour, while the
- * site opens. Like an app's, it greets the first page of a visit, once per
- * tab: a reload or a link inside the site goes straight to the page.
+ * site loads, on every full page load, a reload included, the way X shows
+ * its own. A link inside the site navigates without a page load, so it
+ * never shows there.
  *
  * Whether it shows is decided by `splashBootstrapScript`, in <head>, before
  * the first paint (the way the theme is), so it never flashes in and out:
@@ -16,14 +17,10 @@ import Image from "next/image";
  * blink). Automated browsers and crawlers never see it.
  */
 
-export const SPLASH_STORAGE_KEY = "uloggd-splash";
-
 export const splashBootstrapScript = `(() => {
   try {
     if (navigator.webdriver) return;
     if (/bot|crawl|spider|slurp|lighthouse|headless|preview/i.test(navigator.userAgent)) return;
-    if (sessionStorage.getItem(${JSON.stringify(SPLASH_STORAGE_KEY)})) return;
-    sessionStorage.setItem(${JSON.stringify(SPLASH_STORAGE_KEY)}, "1");
     document.documentElement.dataset.splash = "show";
   } catch {}
 })();`;
