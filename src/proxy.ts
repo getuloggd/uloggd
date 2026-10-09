@@ -167,7 +167,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
   // /developers is the developers' landing page; the documentation lives
-  // under /developers/docs and the portal under /developers/applications.
+  // under /developers/docs and the portal under /developers/home and
+  // /developers/applications.
   // The documentation's sections are a closed set: answering here rather than
   // with notFound() in the page is what makes the status a real 404, since
   // once the layout has started streaming the status line is already gone.
@@ -185,7 +186,9 @@ export async function proxy(request: NextRequest) {
       const docs =
         rest === "docs" ? "" : rest.startsWith("docs/") ? rest.slice(5) : null;
       const portal =
-        rest === "applications" || rest.startsWith("applications/");
+        rest === "home" ||
+        rest === "applications" ||
+        rest.startsWith("applications/");
       if (docs === null ? !portal : docs !== "" && !DOCS_SECTIONS.has(docs))
         return NextResponse.rewrite(
           new URL(`/${lang}/not-found`, request.url),

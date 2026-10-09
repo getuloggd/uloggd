@@ -196,34 +196,6 @@ test.describe("signed in", () => {
   });
 
   /**
-   * The key lifetime was the last native `<select>` on the site, so it opened
-   * with the operating system's dropdown in a page where nothing else does.
-   */
-  test("the developer key lifetime opens the site's own dropdown", async ({
-    page,
-    context,
-  }) => {
-    const account = await createAccount("keys");
-    accounts.push(account);
-    await signIn(context, account);
-
-    await page.goto("/pt-BR/settings?tab=developer");
-    await expect(page.locator("select")).toHaveCount(0);
-
-    const trigger = page.getByRole("combobox", {
-      name: "Expira em",
-      exact: true,
-    });
-    await expect(trigger).toHaveCount(1);
-    await expect(trigger).toBeVisible();
-    await trigger.click();
-    const menu = page.locator(".settings-api-select-menu");
-    await expect(menu).toBeVisible();
-    await menu.getByRole("option", { name: "Nunca" }).click();
-    await expect(trigger).toContainText("Nunca");
-  });
-
-  /**
    * Fullscreen writing is the one place the layer ladder had been abandoned.
    * The shell took z-index 10000 to cover the page, and then each menu that
    * had to open over it was given a number one higher, one at a time. The

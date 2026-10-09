@@ -256,7 +256,6 @@
 /* Light mode keeps neutral actions tactile and brand actions unmistakable. */
 :root[data-theme="light"] .catalog-search-field button,
 :root[data-theme="light"] .catalog-sort-trigger,
-:root[data-theme="light"] .settings-api-select,
 :root[data-theme="light"] .catalog-context-navigation button,
 :root[data-theme="light"] .pagination button,
 :root[data-theme="light"] .settings-passkey-list button,
@@ -267,7 +266,6 @@
 
 :root[data-theme="light"] .catalog-search-field button:hover,
 :root[data-theme="light"] .catalog-sort-trigger:hover,
-:root[data-theme="light"] .settings-api-select:hover,
 :root[data-theme="light"]
   .catalog-context-navigation
   button:hover:not(:disabled),
@@ -284,9 +282,7 @@
 }
 
 :root[data-theme="light"] .catalog-sort-option[data-highlighted],
-:root[data-theme="light"] .catalog-sort-option[data-checked],
-:root[data-theme="light"] .settings-api-select-option[data-highlighted],
-:root[data-theme="light"] .settings-api-select-option[data-checked] {
+:root[data-theme="light"] .catalog-sort-option[data-checked] {
   color: var(--screen-white);
 }
 

@@ -1,1 +1,4 @@
-export { default, generateMetadata } from "@/app/[lang]/(platform)/publisher/[slug]/page";
+export {
+  default,
+  generateMetadata,
+} from "@/app/[lang]/(platform)/publisher/[slug]/page";

@@ -697,7 +697,6 @@ a.year-genre-name,
 .profile-connections-summary a,
 .wallet-transfer-copy a,
 .spawnd-facts dd a,
-.settings-api-keys > header p a,
 .suspension-countdown a {
   text-decoration-line: underline !important;
   text-decoration-color: var(--underline-quiet);

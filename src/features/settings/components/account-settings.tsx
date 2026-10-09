@@ -15,7 +15,6 @@ import {
   SwatchBook,
   UserRound,
   LockKeyhole,
-  Terminal,
 } from "lucide-react";
 
 import { calendarDate } from "@/shared/utils/dates";
@@ -24,7 +23,6 @@ import { shallowNavigate } from "@/components/shared/shallow-link";
 import { motion } from "motion/react";
 import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
 import { useStill } from "@/shared/hooks/use-still";
-import { ApiKeySettings } from "./api-key-settings";
 import { ProfileSettingsPanel } from "./profile-settings-panel";
 import { PasskeySettings } from "./passkey-settings";
 import { TwoFactorSettings } from "./two-factor-settings";
@@ -57,7 +55,6 @@ type Tab =
   | "appearance"
   | "connections"
   | "import"
-  | "developer"
   | "security"
   | "data";
 
@@ -102,7 +99,6 @@ export function AccountSettings({
     requestedTab === "appearance" ||
     requestedTab === "connections" ||
     requestedTab === "import" ||
-    requestedTab === "developer" ||
     requestedTab === "security" ||
     requestedTab === "data"
       ? requestedTab
@@ -161,13 +157,6 @@ export function AccountSettings({
       id: "import" as const,
       label: tri(lang, "Importar", "Import", "Importar"),
       icon: CloudDownload,
-    },
-    // Before security rather than after: a key is something you set up once,
-    // like a connection, not one of the controls that protect the account.
-    {
-      id: "developer" as const,
-      label: tri(lang, "Desenvolvedor", "Developer", "Desarrollador"),
-      icon: Terminal,
     },
     {
       id: "security" as const,
@@ -395,7 +384,6 @@ export function AccountSettings({
         {tab === "data" && (
           <DataSettings lang={lang} username={profile.username ?? ""} />
         )}
-        {tab === "developer" && <ApiKeySettings lang={lang} />}
 
         {tab === "security" && (
           <div className="settings-security-stack">

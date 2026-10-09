@@ -70,7 +70,10 @@ test("every Open Graph card also serves the same image to Twitter", async () => 
 
 test("wallet metadata describes and localizes the public collection", async () => {
   const page = await readFile(
-    path.join(process.cwd(), "src/app/[lang]/(platform)/wallet/[username]/page.tsx"),
+    path.join(
+      process.cwd(),
+      "src/app/[lang]/(platform)/wallet/[username]/page.tsx",
+    ),
     "utf8",
   );
   assert.match(
@@ -102,7 +105,10 @@ test("the card header carries the real mark, not a placeholder", async () => {
 
 test("a sensitive screenshot never reaches an unfurl", async () => {
   const route = await readFile(
-    path.join(process.cwd(), "src/app/[lang]/(platform)/shot/[id]/opengraph-image.tsx"),
+    path.join(
+      process.cwd(),
+      "src/app/[lang]/(platform)/shot/[id]/opengraph-image.tsx",
+    ),
     "utf8",
   );
   assert.ok(
@@ -120,7 +126,10 @@ test("a sensitive screenshot never reaches an unfurl", async () => {
 
 test("a tierlist unfurls as a tierlist", async () => {
   const route = await readFile(
-    path.join(process.cwd(), "src/app/[lang]/(platform)/lists/[id]/opengraph-image.tsx"),
+    path.join(
+      process.cwd(),
+      "src/app/[lang]/(platform)/lists/[id]/opengraph-image.tsx",
+    ),
     "utf8",
   );
   assert.ok(
@@ -171,7 +180,10 @@ test("the profile card is the name, the picture and the counts", async () => {
   // actually identify the account, and the level cost six table reads of its
   // own on every unfurl. The assertion is now the opposite of what it was.
   const route = await readFile(
-    path.join(process.cwd(), "src/app/[lang]/(platform)/u/[username]/opengraph-image.tsx"),
+    path.join(
+      process.cwd(),
+      "src/app/[lang]/(platform)/u/[username]/opengraph-image.tsx",
+    ),
     "utf8",
   );
   assert.ok(

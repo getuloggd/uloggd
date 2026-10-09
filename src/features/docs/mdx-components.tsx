@@ -1,4 +1,5 @@
 import defaultComponents from "fumadocs-ui/mdx";
+import type { ComponentProps, ReactNode } from "react";
 import type { MDXComponents } from "mdx/types";
 import { Resource } from "@/features/docs/components/resource";
 import {
@@ -20,8 +21,26 @@ import type { UiLang } from "@/shared/i18n/ui-text";
  * that had to remember to pass it would eventually not.
  */
 export function getMDXComponents(lang: UiLang): MDXComponents {
+  const Anchor = defaultComponents.a as (
+    props: ComponentProps<"a">,
+  ) => ReactNode;
   return {
     ...defaultComponents,
+    // A site link in the prose is written without a language
+    // ("/developers/applications"); it opens in the reader's own.
+    a: ({ href, ...props }: ComponentProps<"a">) => (
+      <Anchor
+        href={
+          href &&
+          href.startsWith("/") &&
+          !href.startsWith("/api/") &&
+          !/^\/(pt-BR|en|es)(\/|$)/.test(href)
+            ? `/${lang}${href}`
+            : href
+        }
+        {...props}
+      />
+    ),
     Resource: ({ slug }: { slug: string }) => (
       <Resource slug={slug} lang={lang} />
     ),

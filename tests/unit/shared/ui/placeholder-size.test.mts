@@ -65,7 +65,9 @@ test("the search placeholder holds a page of results", async () => {
 });
 
 test("the game skeleton is as tall as a game page", async () => {
-  const loading = await read("src/app/[lang]/(platform)/game/[slug]/loading.tsx");
+  const loading = await read(
+    "src/app/[lang]/(platform)/game/[slug]/loading.tsx",
+  );
   assert.match(loading, /game-route-skeleton-body/);
   assert.match(loading, /game-route-skeleton-panels/);
   const css = await readProjectCss(path.join(ROOT, "src/styles/globals.css"));

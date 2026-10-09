@@ -1,0 +1,43 @@
+import Image from "next/image";
+import { appInitials } from "@/features/developers/app-types";
+import { getMediaUrl } from "@/features/media/media-url";
+import { cn } from "@/shared/utils/utils";
+
+/**
+ * An app's icon: its image, or its initials on a plain square until it has
+ * one, the way the portal's grid shows apps nobody has pictured yet.
+ */
+export function AppIcon({
+  name,
+  iconUrl,
+  size,
+  className,
+}: {
+  name: string;
+  iconUrl: string | null;
+  size: number;
+  className?: string;
+}) {
+  if (iconUrl)
+    return (
+      <Image
+        className={cn("flex-none rounded-[22%] object-cover", className)}
+        src={getMediaUrl(iconUrl)}
+        alt=""
+        width={size}
+        height={size}
+      />
+    );
+  return (
+    <span
+      className={cn(
+        "grid flex-none place-items-center rounded-[22%] border border-line bg-raised font-semibold tracking-[0.02em] text-dim",
+        className,
+      )}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.3) }}
+      aria-hidden
+    >
+      {appInitials(name)}
+    </span>
+  );
+}

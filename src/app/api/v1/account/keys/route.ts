@@ -1,10 +1,11 @@
-import { jsonBody, optionalText } from "@/server/api/body";
+import { jsonBody, optionalText, optionalUuid } from "@/server/api/body";
+import { createAppKey } from "@/features/developers/server/apps";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const SHAPE = `id, name, prefix, scopes, last_used_at, expires_at, revoked_at,
+const SHAPE = `id, app_id, name, prefix, scopes, last_used_at, expires_at, revoked_at,
   created_at`;
 
 /**
@@ -32,21 +33,26 @@ export const GET = apiRoute({
   },
 });
 
+/**
+ * A key for one of the account's apps (body `app_id`), holding the app's
+ * permissions: keys belong to apps, made and managed in the developer portal.
+ * Kept here for whatever already posts to it; the portal posts to
+ * /api/v1/account/apps/{id}/keys.
+ */
 export const POST = apiRoute({
   sessionOnly: true,
   bucket: "write",
   status: 201,
   handle: async ({ request, db }) => {
     const body = await jsonBody(request);
-    const name = optionalText(body, "name", 60)?.trim();
-    if (!name) throw new ApiFailure("invalid_request", "name is required.");
-
-    const scopes = body.scopes;
-    if (!Array.isArray(scopes) || scopes.some((one) => typeof one !== "string"))
+    const appId = optionalUuid(body, "app_id");
+    if (!appId)
       throw new ApiFailure(
         "invalid_request",
-        "scopes must be a list of names.",
+        "app_id is required: a key belongs to an app, made in the developer portal.",
       );
+    const name = optionalText(body, "name", 60)?.trim();
+    if (!name) throw new ApiFailure("invalid_request", "name is required.");
 
     const days = body.expires_in_days;
     if (days !== undefined && days !== null && typeof days !== "number")
@@ -55,21 +61,14 @@ export const POST = apiRoute({
         "expires_in_days must be a number of days, or null to never expire.",
       );
 
-    // The token is returned once, by the function that generated it, and is
-    // never readable again: only its hash is stored, in a column no role that
-    // talks to this API is granted.
-    const made = await db(async (client) => {
-      const { rows } = await client.query(
-        `select id, token, prefix, created_at
-           from public.create_api_key(
-             key_name => $1, key_scopes => $2::text[],
-             key_expires => case when $3::numeric is null then null
-                                 else now() + ($3 || ' days')::interval end)`,
-        [name, scopes, days ?? null],
-      );
-      return rows[0] ?? null;
-    });
-
+    const made = await db((client) =>
+      createAppKey(
+        client,
+        appId,
+        name,
+        (days as number | null | undefined) ?? null,
+      ),
+    );
     if (!made) throw new ApiFailure("internal", "The key was not created.");
     return { data: made };
   },

@@ -148,7 +148,10 @@ test("the profile card shows no level and no check mark", async () => {
   // A card is read at a glance in a group chat: the name, the picture and the
   // counts carry it. The level also cost six table reads of its own.
   const source = await readFile(
-    path.join(ROOT, "src/app/[lang]/(platform)/u/[username]/opengraph-image.tsx"),
+    path.join(
+      ROOT,
+      "src/app/[lang]/(platform)/u/[username]/opengraph-image.tsx",
+    ),
     "utf8",
   );
   assert.ok(

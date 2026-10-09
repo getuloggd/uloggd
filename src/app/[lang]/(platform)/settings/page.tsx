@@ -12,9 +12,14 @@ import { hasLocale } from "@/shared/i18n/dictionaries";
 
 export default async function SettingsPage({
   params,
+  searchParams,
 }: PageProps<"/[lang]/settings">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
+  // Keys moved to the developer portal, inside apps; an old link to the tab
+  // that held them goes there.
+  if ((await searchParams).tab === "developer")
+    redirect(`/${lang}/developers/applications`);
   const user = await getAuthUser();
   if (!user) redirect(`/${lang}/login?next=/${lang}/settings?tab=general`);
   const [
