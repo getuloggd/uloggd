@@ -148,14 +148,19 @@ export function QuickCreateAction({
         mobile
           ? cn(
               // `quick-create-mobile` lets a page with its own bar at the
-              // bottom (the awards editor) set this aside.
-              "quick-create-mobile fixed right-4 bottom-[calc(18px+env(safe-area-inset-bottom))] z-29 sm:hidden",
+              // bottom (the awards editor) set this aside. While the cookie
+              // notice is up it sits above it, like the playlog bar:
+              // `--bottom-notice` is the room the notice takes from the
+              // bottom edge, its own gap included, so it replaces the inset.
+              "quick-create-mobile fixed right-4 bottom-[calc(18px+var(--bottom-notice,env(safe-area-inset-bottom)))] z-29 sm:hidden",
               // Tucked: slid below the bottom edge and faded, out of reach of
-              // a tap. The reduced-motion reset (both the system setting and
-              // the site's switch) makes the move instant.
+              // a tap. Over the notice it travels the same distance, passing
+              // behind it (the notice is higher in the stack). The
+              // reduced-motion reset (both the system setting and the site's
+              // switch) makes the move instant.
               "transition-[translate,opacity] duration-(--motion-quick) ease-out",
               tucked &&
-                "pointer-events-none translate-y-[calc(100%+18px+env(safe-area-inset-bottom))] opacity-0",
+                "pointer-events-none translate-y-[calc(100%+18px+var(--bottom-notice,env(safe-area-inset-bottom)))] opacity-0",
             )
           : "flex"
       }

@@ -53,10 +53,13 @@ export function CookieConsent({ lang }: { lang: UiLang }) {
       clear();
       return;
     }
+    // Its resting place, not where it is drawn this frame: the notice slides
+    // up a few pixels as it enters, and a bounding box taken mid-entrance
+    // would stay short, since nothing measures again once the slide ends.
     const measure = () =>
       root.style.setProperty(
         "--bottom-notice",
-        `${Math.round(window.innerHeight - element.getBoundingClientRect().top)}px`,
+        `${Math.round(element.offsetHeight + (Number.parseFloat(getComputedStyle(element).bottom) || 0))}px`,
       );
     measure();
     const watch = new ResizeObserver(measure);
