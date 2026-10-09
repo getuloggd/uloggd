@@ -60,11 +60,14 @@ npx playwright test tests/e2e/<a>.spec.ts --project=mobile-chromium
 ```
 
 Playwright's normal mode reuses the server on 3100. `npm run test:e2e:built`
-also works but rebuilds on every invocation. Playwright's own dev server
-(`next dev --webpack`, used by `npm run test:e2e` when 3100 is free) failed
-on 2026-10-09 to compile the instrumentation bundle (the Redis client asks
-for Node's `stream`); plain `npm run dev` uses Turbopack and was not checked.
-Use the built server for anything you report.
+also works but rebuilds on every invocation. While writing a spec,
+`npm run test:e2e -- <spec>` starts Playwright's own dev server
+(`next dev --webpack`, when 3100 is free) and picks up edits, but its first
+hit on each route compiles for up to a minute and can fail on time alone.
+Use the built server for anything you report. (Dev mode once failed on
+`Can't resolve 'stream'` because `src/instrumentation.ts` let the Node-only
+catalogue into the Edge bundle; keep its import inside the positive
+`NEXT_RUNTIME === "nodejs"` block.)
 
 - A few spec files per invocation, in the foreground; the whole suite at once
   is too heavy for this machine and gets killed.

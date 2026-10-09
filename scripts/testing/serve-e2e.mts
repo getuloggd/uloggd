@@ -19,8 +19,8 @@ import { loadTestEnvironment } from "./load-test-environment";
  * the deterministic catalogue fixtures, and the standalone tree gets the
  * static assets and `public/` that `next build` leaves outside it.
  *
- * `next dev` is not used: with webpack it currently fails to compile the
- * instrumentation bundle (the Redis client asks for Node's `stream`).
+ * A built server rather than `next dev`: a dev server compiles each route on
+ * its first request, which turns a browser test's timings into compile times.
  */
 try {
   loadTestEnvironment({ requireFlag: true });
