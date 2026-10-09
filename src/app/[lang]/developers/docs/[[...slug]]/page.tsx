@@ -5,7 +5,7 @@ import {
   DocsBody,
   DocsTitle,
   DocsDescription,
-} from "fumadocs-ui/layouts/docs/page";
+} from "fumadocs-ui/layouts/notebook/page";
 import { getMDXComponents } from "@/features/docs/mdx-components";
 import { source } from "@/features/docs/source";
 import type { UiLang } from "@/shared/i18n/ui-text";

@@ -175,7 +175,11 @@ test("every documentation page is reachable, and every reachable one exists", as
   async function pages(dir: string, prefix = ""): Promise<string[]> {
     const found: string[] = [];
     for (const entry of await readdir(dir, { withFileTypes: true })) {
-      if (entry.isDirectory()) {
+      // A folder group, `(start)`, holds pages without adding to their
+      // address, as a route group does: its pages are the parent's own.
+      if (entry.isDirectory() && /^\(.+\)$/.test(entry.name)) {
+        found.push(...(await pages(path.join(dir, entry.name), prefix)));
+      } else if (entry.isDirectory()) {
         found.push(prefix + entry.name);
         found.push(
           ...(await pages(

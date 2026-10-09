@@ -1,0 +1,14 @@
+{
+  "title": "Get started",
+  "description": "Authentication, limits and errors: the essentials of the API.",
+  "root": true,
+  "pages": [
+    "index",
+    "authentication",
+    "scopes",
+    "limits",
+    "errors",
+    "pagination",
+    "versioning"
+  ]
+}

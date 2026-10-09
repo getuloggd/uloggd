@@ -126,7 +126,7 @@ test("uses current dates and deployment addresses across public pages", async ({
   await expect(legal).toHaveCount(1);
   await expect(legal).toContainText(`email ${contact}.`);
   await expect(legal).not.toContainText("{{contactEmail}}");
-  await page.goto("/en/developers/resources/screenshots");
+  await page.goto("/en/developers/docs/resources/screenshots");
   const example = page
     .locator(".docs-example:visible")
     .filter({ hasText: "curl" });

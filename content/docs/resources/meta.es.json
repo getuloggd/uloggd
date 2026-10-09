@@ -1,5 +1,7 @@
 {
   "title": "Recursos",
+  "description": "Cada recurso de la API, con sus endpoints.",
+  "root": true,
   "pages": [
     "identity",
     "catalog",

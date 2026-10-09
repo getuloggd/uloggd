@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { DOCS_SECTIONS } from "@/features/docs/api-reference";
 import { cachedCardData } from "@/server/seo/og-data";
 import type { SiteIndex } from "@/features/search/site-index-types";
 import { locales } from "@/shared/i18n/dictionaries";
@@ -251,6 +252,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...entry("/search", { changeFrequency: "daily", priority: 0.8 }),
     ...entry("/about", { changeFrequency: "monthly", priority: 0.5 }),
     ...entry("/qirvox", { changeFrequency: "monthly", priority: 0.4 }),
+    ...entry("/developers", { changeFrequency: "monthly", priority: 0.5 }),
+    ...entry("/developers/docs", { changeFrequency: "monthly", priority: 0.4 }),
+    // The documentation's sections, from the list the proxy answers with.
+    ...[...DOCS_SECTIONS].flatMap((section) =>
+      entry(`/developers/docs/${section}`, {
+        changeFrequency: "monthly",
+        priority: 0.3,
+      }),
+    ),
     ...entry("/branding", { changeFrequency: "yearly", priority: 0.3 }),
     ...entry("/safety", { changeFrequency: "monthly", priority: 0.5 }),
     ...entry("/verification", {

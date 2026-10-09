@@ -166,6 +166,33 @@ export async function proxy(request: NextRequest) {
     url.pathname = `/${lang}/${LEGACY_PROFILE_ROUTES[legacy[2]]}/${legacy[1]}`;
     return NextResponse.redirect(url, 308);
   }
+  // /developers is the developers' landing page; the documentation lives
+  // under /developers/docs and the portal under /developers/applications.
+  // The documentation's sections are a closed set: answering here rather than
+  // with notFound() in the page is what makes the status a real 404, since
+  // once the layout has started streaming the status line is already gone.
+  // A section at its old address, /developers/<section>, moved permanently.
+  // Ahead of the early return below, like the profile redirects, so a test
+  // run takes the same path production does.
+  if (segment === "developers") {
+    const rest = pathname.split("/").slice(3).filter(Boolean).join("/");
+    if (rest) {
+      if (DOCS_SECTIONS.has(rest)) {
+        const moved = new URL(`/${lang}/developers/docs/${rest}`, request.url);
+        moved.search = request.nextUrl.search;
+        return NextResponse.redirect(moved, 308);
+      }
+      const docs =
+        rest === "docs" ? "" : rest.startsWith("docs/") ? rest.slice(5) : null;
+      const portal =
+        rest === "applications" || rest.startsWith("applications/");
+      if (docs === null ? !portal : docs !== "" && !DOCS_SECTIONS.has(docs))
+        return NextResponse.rewrite(
+          new URL(`/${lang}/not-found`, request.url),
+          { status: 404 },
+        );
+    }
+  }
   const response = NextResponse.next({ request });
   // The suite runs signed out for almost everything, and skipping the auth
   // work here is why it is quick. A request that carries a session is not that
@@ -181,16 +208,6 @@ export async function proxy(request: NextRequest) {
     return NextResponse.rewrite(new URL(`/${lang}/not-found`, request.url), {
       status: 404,
     });
-  // The documentation's sections are a closed set. Answering here rather than
-  // with notFound() in the page is what makes the status a real 404: once the
-  // layout has started streaming, the status line is already gone.
-  if (segment === "developers") {
-    const rest = pathname.split("/").slice(3).filter(Boolean).join("/");
-    if (rest && !DOCS_SECTIONS.has(rest))
-      return NextResponse.rewrite(new URL(`/${lang}/not-found`, request.url), {
-        status: 404,
-      });
-  }
   if (segment === "explore")
     return NextResponse.redirect(new URL(`/${lang}`, request.url));
   const hasAuthCookies = hasAuthSessionCookie(request.headers.get("cookie"));
