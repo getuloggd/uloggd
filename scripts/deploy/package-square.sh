@@ -83,6 +83,38 @@ node -e '
   fs.writeFileSync(file, JSON.stringify(config));
 ' "${out}/.next/standalone/.next/required-server-files.json"
 
+# The same config is inlined into the standalone server.js, and that copy is
+# the one the server boots with. Built on Windows it carried
+# "..\\src\\server\\cache\\next-handler.js", and every request on Linux died
+# with ERR_INVALID_MODULE_SPECIFIER. Rewritten the same way, and refused if
+# any cache handler path with a backslash is left anywhere it is recorded.
+node -e '
+  const fs = require("node:fs");
+  const file = process.argv[1];
+  const source = fs.readFileSync(file, "utf8");
+  const pattern = /"cacheHandler":"[^"]*"/g;
+  const found = source.match(pattern) ?? [];
+  if (!found.length) {
+    console.error("package-square: server.js records no cache handler");
+    process.exit(1);
+  }
+  fs.writeFileSync(
+    file,
+    source.replace(pattern, "\"cacheHandler\":\"../src/server/cache/next-handler.js\""),
+  );
+' "${out}/.next/standalone/server.js"
+node -e '
+  const fs = require("node:fs");
+  const backslash = String.fromCharCode(92);
+  for (const file of process.argv.slice(1)) {
+    const handlers = fs.readFileSync(file, "utf8").match(/"cacheHandler":"[^"]*"/g) ?? [];
+    if (handlers.some((value) => value.includes(backslash))) {
+      console.error("package-square: " + file + " still records the cache handler with a backslash");
+      process.exit(1);
+    }
+  }
+' "${out}/.next/standalone/server.js" "${out}/.next/standalone/.next/required-server-files.json"
+
 if [ ! -f "${out}/.next/standalone/src/server/cache/next-handler.js" ]; then
   echo "package-square: the cache handler is missing from the deploy" >&2
   exit 1

@@ -61,6 +61,19 @@ if ! head -c 4 square-deploy/.next/standalone/qirvox/node/qirvox.linux-x64-gnu.n
   echo 'verify-deploy-tree: the packaged Qirvox module is not an ELF object' >&2
   exit 1
 fi
+# A path recorded with Windows separators is a file name with backslashes on
+# Linux: the cache handler built that way took every request down.
+node -e '
+  const fs = require("node:fs");
+  const backslash = String.fromCharCode(92);
+  for (const file of process.argv.slice(1)) {
+    const handlers = fs.readFileSync(file, "utf8").match(/"cacheHandler":"[^"]*"/g) ?? [];
+    if (handlers.some((value) => value.includes(backslash))) {
+      console.error("verify-deploy-tree: " + file + " records the cache handler with a backslash");
+      process.exit(1);
+    }
+  }
+' square-deploy/.next/standalone/server.js square-deploy/.next/standalone/.next/required-server-files.json
 du -sh square-deploy
 node scripts/deploy/verify-standalone-media.mjs square-deploy/.next/standalone
 node scripts/deploy/verify-standalone-auth.mjs square-deploy/.next/standalone
