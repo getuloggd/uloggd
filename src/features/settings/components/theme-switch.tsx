@@ -31,8 +31,8 @@ function subscribe(changed: () => void) {
 /**
  * System, light or dark, as three icons: the quick switch for pages that
  * have no settings of their own (the developer docs and portal). It saves
- * the same preference Configurações → Aparência does; a gray, onyx or custom
- * theme chosen there simply shows no icon lit here.
+ * the same preference Configurações → Aparência does; a gray or onyx theme
+ * chosen there simply shows no icon lit here.
  */
 export function ThemeSwitch({
   lang,

@@ -29,11 +29,8 @@
   --screen-dim: #aaa5af;
   /* Lifted from #827d87, which was below AA on the two surfaces the contrast
      test was not checking: 4.30 on --console-raised and 4.01 on
-     --console-hover. Found while building the custom theme, whose tint has to
-     be backed off until every text token clears every surface, against the
-     old value there was no tint that could, so a custom dark theme came out
-     with no colour in it at all. #8f8a94 is the first value with margin: its
-     worst pair is 4.78. */
+     --console-hover. #8f8a94 is the first value with margin: its worst pair
+     is 4.78. */
   --screen-muted: #8f8a94;
   --shell-line: rgb(255 255 255 / 7%);
   --shell-line-strong: rgb(255 255 255 / 11%);
@@ -117,8 +114,8 @@
 /*
  * The tokens above, as Tailwind utilities: bg-panel, text-muted, border-edge,
  * rounded-8, text-11. `inline` makes every utility read the variable itself
- * (bg-panel is background-color: var(--console-panel)), so the light, gray,
- * onyx and custom themes, which only redefine the variables, keep working
+ * (bg-panel is background-color: var(--console-panel)), so the light, gray
+ * and onyx themes, which only redefine the variables, keep working
  * with nothing copied here. Use these instead of hex values or Tailwind's
  * palette, which knows nothing about the themes.
  *
@@ -147,8 +144,8 @@
 @custom-variant sidebar-resizing (html[data-sidebar-resizing] &);
 
 @theme {
-  /* No stock palette: a gray-400 knows nothing about the light, onyx or
-     custom themes. White and black stay for text and scrims over artwork,
+  /* No stock palette: a gray-400 knows nothing about the light, gray or onyx
+     themes. White and black stay for text and scrims over artwork,
      which keep their colour in every theme. */
   --color-*: initial;
   --color-white: #fff;

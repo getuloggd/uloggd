@@ -43,7 +43,7 @@ Inside flex rows, give the item that holds text `min-w-0` (and the text
 
 The tokens in `src/styles/tokens.css` are exposed to Tailwind by an
 `@theme inline` block, so every utility reads the CSS variable and every theme
-(light, gray, dark, onyx, the custom one) keeps working:
+(light, gray, dark, onyx) keeps working:
 
 | Utility                                                                         | Reads                                |
 | ------------------------------------------------------------------------------- | ------------------------------------ |
