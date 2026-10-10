@@ -1,0 +1,472 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { defaultLayout } from "@/features/profile/layout/default-layout";
+import type {
+  BlockType,
+  ProfileLayout,
+} from "@/features/profile/layout/layout-blocks";
+import type { Outcome } from "@/features/profile/layout/layout-operations";
+import { validateLayout } from "@/features/profile/layout/layout-validation";
+import { api, ApiError } from "@/shared/api/api-client";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import {
+  record,
+  redo as redoHistory,
+  resetHistory,
+  startHistory,
+  undo as undoHistory,
+  type LayoutHistory,
+} from "./layout-history";
+import { LayoutSaver, type SaveResult, type SaveStatus } from "./layout-saver";
+import { shareUnchanged } from "./layout-sharing";
+import { refusalMessage } from "./studio-text";
+
+/**
+ * The editor's state: the document with its undo history, what is selected,
+ * the autosave's status and what visitors currently see.
+ *
+ * The document only changes through `run`, which applies one of the pure
+ * operations and records the result as one step, or through undo and redo.
+ * Every change goes to the saver, which decides when to send it. Refusals are
+ * said out loud (`notice`), never swallowed.
+ */
+
+/** What `GET /api/v1/profile/layout` answers. */
+export type StudioInitial = {
+  draft: ProfileLayout;
+  published: ProfileLayout | null;
+  version: number;
+  published_version: number | null;
+  published_at: string | null;
+  updated_at: string | null;
+  customized: boolean;
+  /**
+   * The stored draft held something this build cannot read (a block from a
+   * newer release during a rolling deploy), so `draft` comes without it and
+   * the next save drops it for good.
+   */
+  draft_incomplete: boolean;
+};
+
+export type Selection =
+  { kind: "block"; id: string } | { kind: "section"; id: string } | null;
+
+export type Notice = { text: string; tone: "info" | "error"; n: number };
+
+export type PublishedState = {
+  layout: ProfileLayout | null;
+  version: number | null;
+  at: string | null;
+};
+
+export type RunOptions = {
+  /** Same-key edits close together are one undo step (typing, a divider). */
+  key?: string;
+  /** The block type involved, for a refusal that names it. */
+  type?: BlockType;
+  /** What to announce when it worked. */
+  message?: (layout: ProfileLayout, focus: string | undefined) => string;
+};
+
+async function saveLayout(
+  layout: ProfileLayout,
+  version: number,
+): Promise<SaveResult> {
+  // The server's check is the one that counts; this one spares a request the
+  // server would refuse and says why at once.
+  const checked = validateLayout(layout);
+  if (!checked.ok)
+    throw new ApiError("invalid_request", "The layout is not valid.", 400, {
+      issues: checked.issues,
+    });
+  const { data } = await api.put<{ data: SaveResult }>("/profile/layout", {
+    layout,
+    version,
+  });
+  return data;
+}
+
+/** A stable string for comparing two documents by value. */
+export function layoutKey(layout: ProfileLayout) {
+  return JSON.stringify(layout);
+}
+
+export function useStudio(initial: StudioInitial, lang: UiLang) {
+  const [history, setHistory] = useState<LayoutHistory>(() =>
+    startHistory(initial.draft),
+  );
+  const historyRef = useRef(history);
+  const [selection, setSelection] = useState<Selection>(null);
+  const [status, setStatus] = useState<SaveStatus>({
+    state: "saved",
+    at: initial.updated_at,
+  });
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [published, setPublished] = useState<PublishedState>({
+    layout: initial.published,
+    version: initial.published_version,
+    at: initial.published_at,
+  });
+  const [publishing, setPublishing] = useState(false);
+  /**
+   * Another editor saved between this one's last save and its Publish: the
+   * server refused the publish with the version it holds. The saver is not
+   * stopped (its save went through), so the studio asks the same question a
+   * save conflict asks.
+   */
+  const [publishConflict, setPublishConflict] = useState<number | null>(null);
+  // Nothing is saved on load or on a reload, so an incomplete draft stays as
+  // it is on the server until the owner makes an edit; once that edit has
+  // been saved, the part this build could not read is gone and so is the
+  // warning.
+  const [incomplete, setIncomplete] = useState(initial.draft_incomplete);
+  const [{ saver, inFlight }] = useState(() => {
+    let previous: SaveStatus["state"] = "saved";
+    // The save on the wire, if any: a reset waits for it rather than race it.
+    const inFlight: { current: Promise<unknown> | null } = { current: null };
+    const saver = new LayoutSaver({
+      version: initial.version,
+      savedAt: initial.updated_at,
+      save: (layout, version) => {
+        const request = saveLayout(layout, version);
+        inFlight.current = request;
+        return request;
+      },
+      onStatus: (next) => {
+        if (previous === "saving" && next.state === "saved")
+          setIncomplete(false);
+        previous = next.state;
+        setStatus(next);
+      },
+    });
+    return { saver, inFlight };
+  });
+
+  useEffect(() => () => saver.dispose(), [saver]);
+
+  // Back online: send what is waiting now rather than at the next backoff.
+  useEffect(() => {
+    const online = () => saver.retry();
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, [saver]);
+
+  const say = useCallback((text: string, tone: Notice["tone"] = "info") => {
+    if (!text) return;
+    setNotice((current) => ({ text, tone, n: (current?.n ?? 0) + 1 }));
+  }, []);
+
+  const replace = useCallback((next: LayoutHistory) => {
+    historyRef.current = next;
+    setHistory(next);
+  }, []);
+
+  /** A document from somewhere other than an operation, as one step. */
+  const apply = useCallback(
+    (next: ProfileLayout, key?: string) => {
+      const current = historyRef.current;
+      const shared = shareUnchanged(current.present, next);
+      if (shared === current.present) return false;
+      replace(record(current, shared, { key, at: Date.now() }));
+      saver.change(shared);
+      return true;
+    },
+    [replace, saver],
+  );
+
+  const run = useCallback(
+    (operate: (layout: ProfileLayout) => Outcome, options: RunOptions = {}) => {
+      const outcome = operate(historyRef.current.present);
+      if (!outcome.ok) {
+        say(
+          refusalMessage(lang, outcome.reason, { type: options.type }),
+          "error",
+        );
+        return null;
+      }
+      // A move to where the block already was changes nothing, and says
+      // nothing either.
+      const changed = apply(outcome.layout, options.key);
+      if (changed && options.message)
+        say(options.message(historyRef.current.present, outcome.focus));
+      return outcome;
+    },
+    [apply, lang, say],
+  );
+
+  const step = useCallback(
+    (direction: "undo" | "redo") => {
+      const current = historyRef.current;
+      const next =
+        direction === "undo" ? undoHistory(current) : redoHistory(current);
+      if (next === current) {
+        say(
+          direction === "undo"
+            ? tri(
+                lang,
+                "Nada para desfazer.",
+                "Nothing to undo.",
+                "Nada que deshacer.",
+              )
+            : tri(
+                lang,
+                "Nada para refazer.",
+                "Nothing to redo.",
+                "Nada que rehacer.",
+              ),
+        );
+        return;
+      }
+      replace(next);
+      saver.change(next.present);
+      say(
+        direction === "undo"
+          ? tri(lang, "Desfeito.", "Undone.", "Deshecho.")
+          : tri(lang, "Refeito.", "Redone.", "Rehecho."),
+      );
+    },
+    [lang, replace, saver, say],
+  );
+
+  const undo = useCallback(() => step("undo"), [step]);
+  const redo = useCallback(() => step("redo"), [step]);
+
+  /** The server's copy becomes the editor's: after a conflict or a reset. */
+  const adopt = useCallback(
+    (state: StudioInitial) => {
+      replace(resetHistory(state.draft));
+      saver.rebase(state.version, state.updated_at);
+      setPublished({
+        layout: state.published,
+        version: state.published_version,
+        at: state.published_at,
+      });
+      setIncomplete(state.draft_incomplete);
+      setPublishConflict(null);
+      setSelection(null);
+    },
+    [replace, saver],
+  );
+
+  const reload = useCallback(async () => {
+    try {
+      const { data } = await api.get<{ data: StudioInitial }>(
+        "/profile/layout",
+      );
+      adopt(data);
+      say(
+        tri(
+          lang,
+          "Layout recarregado do servidor.",
+          "Layout reloaded from the server.",
+          "Diseño recargado del servidor.",
+        ),
+      );
+      return true;
+    } catch {
+      say(
+        tri(
+          lang,
+          "Não foi possível recarregar. Tente de novo.",
+          "Could not reload. Try again.",
+          "No se pudo recargar. Inténtalo de nuevo.",
+        ),
+        "error",
+      );
+      return false;
+    }
+  }, [adopt, lang, say]);
+
+  /** After a conflict: this editor's document wins, on the server's version. */
+  const keepMine = useCallback(
+    async (serverVersion: number) => {
+      let version = serverVersion;
+      if (version < 0) {
+        // The conflict did not say which version won; ask.
+        try {
+          version = (await api.get<{ data: StudioInitial }>("/profile/layout"))
+            .data.version;
+        } catch {
+          say(
+            tri(
+              lang,
+              "Não foi possível falar com o servidor. Tente de novo.",
+              "Could not reach the server. Try again.",
+              "No se pudo contactar con el servidor. Inténtalo de nuevo.",
+            ),
+            "error",
+          );
+          return;
+        }
+      }
+      if (saver.status.state === "conflict") saver.overwrite(version);
+      else {
+        // A refused publish: the saver's own state is fine, only its version
+        // is behind. This document is saved on the server's version, and
+        // Publish can go again.
+        saver.rebase(version);
+        saver.change(historyRef.current.present);
+      }
+      setPublishConflict(null);
+    },
+    [lang, saver, say],
+  );
+
+  const resetToDefault = useCallback(async () => {
+    try {
+      // Edits waiting to be sent are about to be thrown away, so they are not
+      // sent; a save already on the wire is waited for, or its answer could
+      // land after the reset and bring the old document back.
+      saver.rebase(saver.baseVersion);
+      await inFlight.current?.catch(() => undefined);
+      await api.delete("/profile/layout");
+      adopt({
+        draft: defaultLayout(),
+        published: null,
+        version: 0,
+        published_version: null,
+        published_at: null,
+        updated_at: null,
+        customized: false,
+        draft_incomplete: false,
+      });
+      say(
+        tri(
+          lang,
+          "Perfil de volta ao layout padrão.",
+          "Profile back to the default layout.",
+          "Perfil de vuelta al diseño predeterminado.",
+        ),
+      );
+      return true;
+    } catch {
+      say(
+        tri(
+          lang,
+          "Não foi possível restaurar o padrão. Tente de novo.",
+          "Could not restore the default. Try again.",
+          "No se pudo restaurar el predeterminado. Inténtalo de nuevo.",
+        ),
+        "error",
+      );
+      return false;
+    }
+  }, [adopt, inFlight, lang, saver, say]);
+
+  /** Back to what visitors see, as an edit that can be undone. */
+  const discardDraft = useCallback(() => {
+    const target = published.layout ?? defaultLayout();
+    setSelection(null);
+    if (apply(structuredClone(target)))
+      say(
+        tri(
+          lang,
+          "Rascunho descartado: o editor voltou ao que os visitantes veem.",
+          "Draft discarded: the editor is back to what visitors see.",
+          "Borrador descartado: el editor volvió a lo que ven los visitantes.",
+        ),
+      );
+  }, [apply, lang, published.layout, say]);
+
+  /**
+   * Saves what is on screen, then publishes it. `rewrite` saves the document
+   * even without an edit: an incomplete draft holds a part this build cannot
+   * show, and publishing the stored copy would put that part live while the
+   * editor shows it without.
+   */
+  const publish = useCallback(
+    async (options: { rewrite?: boolean } = {}) => {
+      if (publishing) return;
+      setPublishing(true);
+      const failed = () =>
+        say(
+          tri(
+            lang,
+            "Não foi possível publicar: o rascunho ainda não está salvo.",
+            "Could not publish: the draft is not saved yet.",
+            "No se pudo publicar: el borrador aún no está guardado.",
+          ),
+          "error",
+        );
+      try {
+        if (options.rewrite) saver.change(historyRef.current.present);
+        // Edits made while a save is in flight are sent after it; keep flushing
+        // until the server holds exactly what is on screen.
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (!(await saver.flush())) return failed();
+          if (!saver.unsaved) break;
+        }
+        // Nothing was ever saved (version 0): the server has no row to publish,
+        // so the document on screen is saved first.
+        if (saver.baseVersion === 0) {
+          saver.change(historyRef.current.present);
+          if (!(await saver.flush())) return failed();
+        }
+        if (saver.unsaved) return failed();
+        const snapshot = historyRef.current.present;
+        const { data } = await api.post<{
+          data: { version: number; published_at: string };
+        }>("/profile/layout/publish", { version: saver.baseVersion });
+        setPublished({
+          layout: snapshot,
+          version: data.version,
+          at: data.published_at,
+        });
+        say(
+          tri(
+            lang,
+            "Publicado. Os visitantes já veem este layout.",
+            "Published. Visitors now see this layout.",
+            "Publicado. Los visitantes ya ven este diseño.",
+          ),
+        );
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) {
+          const version = Number(error.extra.version);
+          setPublishConflict(Number.isInteger(version) ? version : -1);
+          return;
+        }
+        say(
+          tri(
+            lang,
+            "Não foi possível publicar. Tente de novo.",
+            "Could not publish. Try again.",
+            "No se pudo publicar. Inténtalo de nuevo.",
+          ),
+          "error",
+        );
+      } finally {
+        setPublishing(false);
+      }
+    },
+    [lang, publishing, saver, say],
+  );
+
+  return {
+    layout: history.present,
+    canUndo: history.past.length > 0,
+    canRedo: history.future.length > 0,
+    selection,
+    setSelection,
+    status,
+    notice,
+    say,
+    published,
+    publishing,
+    incomplete,
+    publishConflict,
+    dismissPublishConflict: () => setPublishConflict(null),
+    run,
+    apply,
+    undo,
+    redo,
+    reload,
+    keepMine,
+    resetToDefault,
+    discardDraft,
+    publish,
+  };
+}
+
+export type Studio = ReturnType<typeof useStudio>;

@@ -509,6 +509,99 @@ export const RESOURCES: Resource[] = [
           },
         ],
       },
+      {
+        method: "GET",
+        path: "/api/v1/profile/layout",
+        scope: "profile.read",
+        bucket: "read",
+        summary: [
+          "O layout do Profile Studio do dono: draft (o rascunho em edição), published (o que os visitantes veem, ou null), version (a versão que o próximo salvamento deve citar), published_version, published_at, updated_at, customized e draft_incomplete (o rascunho guardado tinha algo que esta versão do site não sabe ler e veio sem isso). Sem layout salvo, draft é o layout padrão, version é 0 e customized é false. Um documento salvo que esta versão do site não consegue ler aparece como o padrão, mas com a version real, para o próximo salvamento funcionar.",
+          "The owner's Profile Studio layout: draft (the copy being edited), published (what visitors see, or null), version (the version the next save must name), published_version, published_at, updated_at, customized and draft_incomplete (the stored draft held something this build cannot read and comes without it). With nothing saved, draft is the default layout, version is 0 and customized is false. A stored document this build cannot read is shown as the default but under its real version, so the next save succeeds.",
+          "El layout de Profile Studio del dueño: draft (el borrador en edición), published (lo que ven los visitantes, o null), version (la versión que el próximo guardado debe citar), published_version, published_at, updated_at, customized y draft_incomplete (el borrador guardado tenía algo que esta versión del sitio no sabe leer y llega sin eso). Sin layout guardado, draft es el layout por defecto, version es 0 y customized es false. Un documento guardado que esta versión del sitio no puede leer aparece como el de por defecto, pero con su version real, para que el próximo guardado funcione.",
+        ],
+        example: `{
+  "data": {
+    "draft": { "schema": 1, "page": { ... }, "sections": [ ... ] },
+    "published": null,
+    "version": 3,
+    "published_version": null,
+    "published_at": null,
+    "updated_at": "2026-10-09T18:20:00.000Z",
+    "customized": true,
+    "draft_incomplete": false
+  }
+}`,
+      },
+      {
+        method: "PUT",
+        path: "/api/v1/profile/layout",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Salva o rascunho. Os visitantes continuam vendo o publicado até POST /api/v1/profile/layout/publish. version é a versão que o editor carregou; se outra aba salvou antes, a resposta é 409 conflict com a version atual em error.version, para recarregar em vez de sobrescrever. Um documento inválido é 400 invalid_request com error.issues (até 20, cada um com code, message e, quando houver, path e type). Responde version e updated_at; salvar um rascunho igual ao atual não muda a version.",
+          "Saves the draft. Visitors keep seeing the published copy until POST /api/v1/profile/layout/publish. version is the version the editor loaded; if another tab saved first, the answer is 409 conflict with the current version in error.version, so the editor reloads rather than overwrites. An invalid document is 400 invalid_request with error.issues (up to 20, each with code, message and, where it applies, path and type). Answers version and updated_at; saving a draft identical to the current one does not change the version.",
+          "Guarda el borrador. Los visitantes siguen viendo el publicado hasta POST /api/v1/profile/layout/publish. version es la versión que cargó el editor; si otra pestaña guardó antes, la respuesta es 409 conflict con la version actual en error.version, para recargar en lugar de sobrescribir. Un documento inválido es 400 invalid_request con error.issues (hasta 20, cada uno con code, message y, cuando corresponde, path y type). Responde version y updated_at; guardar un borrador idéntico al actual no cambia la version.",
+        ],
+        body: [
+          {
+            name: "layout",
+            type: "object",
+            required: true,
+            note: [
+              "O documento: schema 1, page (width, density) e de 1 a 12 sections; cada seção tem de 1 a 3 columns cujos span somam 12, e cada coluna até 12 blocks. Cada bloco tem id, type, visibility (mobile, tablet, desktop), style e config. type é um destes, e nenhum outro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, text, heading, divider, spacer. identity é obrigatório e sempre visível. No máximo 40 blocos e 48000 bytes em UTF-8.",
+              "The document: schema 1, page (width, density) and 1 to 12 sections; each section has 1 to 3 columns whose spans add up to 12, and each column up to 12 blocks. Every block has id, type, visibility (mobile, tablet, desktop), style and config. type is one of these and nothing else: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, text, heading, divider, spacer. identity is required and always visible. At most 40 blocks and 48000 bytes of UTF-8.",
+              "El documento: schema 1, page (width, density) y de 1 a 12 sections; cada sección tiene de 1 a 3 columns cuyos span suman 12, y cada columna hasta 12 blocks. Cada bloque tiene id, type, visibility (mobile, tablet, desktop), style y config. type es uno de estos y ningún otro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, text, heading, divider, spacer. identity es obligatorio y siempre visible. Como máximo 40 bloques y 48000 bytes en UTF-8.",
+            ],
+          },
+          {
+            name: "version",
+            type: "integer",
+            required: true,
+            note: [
+              "A version que o editor carregou: 0 quando ainda não há nada salvo (também depois de um DELETE).",
+              "The version the editor loaded: 0 when nothing is saved yet (also after a DELETE).",
+              "La version que cargó el editor: 0 cuando aún no hay nada guardado (también después de un DELETE).",
+            ],
+          },
+        ],
+        example: `{ "data": { "version": 4, "updated_at": "2026-10-09T18:21:02.000Z" } }`,
+      },
+      {
+        method: "DELETE",
+        path: "/api/v1/profile/layout",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Volta ao layout padrão: apaga o rascunho e o publicado, para o dono e para todos. Repetir não é erro. Depois disso o próximo salvamento cita version 0.",
+          "Goes back to the default layout: removes the draft and the published copy, for the owner and for everyone. Doing it twice is not an error. After it, the next save names version 0.",
+          "Vuelve al layout por defecto: borra el borrador y el publicado, para el dueño y para todos. Repetirlo no es un error. Después, el próximo guardado cita version 0.",
+        ],
+        example: `{ "data": { "reset": true } }`,
+      },
+      {
+        method: "POST",
+        path: "/api/v1/profile/layout/publish",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Publica o rascunho salvo na version indicada, que passa a ser o que os visitantes veem. Se o rascunho mudou desde então, 409 conflict com a version atual em error.version; sem layout salvo, 404 not_found. Publicar não muda a version.",
+          "Publishes the saved draft at the given version, which becomes what visitors see. If the draft has changed since, 409 conflict with the current version in error.version; with no saved layout, 404 not_found. Publishing does not change the version.",
+          "Publica el borrador guardado en la version indicada, que pasa a ser lo que ven los visitantes. Si el borrador cambió desde entonces, 409 conflict con la version actual en error.version; sin layout guardado, 404 not_found. Publicar no cambia la version.",
+        ],
+        body: [
+          {
+            name: "version",
+            type: "integer",
+            required: true,
+            note: [
+              "A version do rascunho que o editor mostra, 1 ou mais.",
+              "The version of the draft the editor is showing, 1 or more.",
+              "La version del borrador que muestra el editor, 1 o más.",
+            ],
+          },
+        ],
+        example: `{ "data": { "version": 4, "published_at": "2026-10-09T18:22:10.000Z" } }`,
+      },
     ],
   },
   {
@@ -3156,9 +3249,9 @@ export const RESOURCES: Resource[] = [
         scope: "screenshots.read",
         bucket: "read",
         summary: [
-          "Galeria paginada (48 por página), contagens, jogos e interações. Filtros: page, q, spoilers (all/safe/spoilers), sort (new/old), game.",
-          "Paged gallery (48 per page), counts, games and interactions. Filters: page, q, spoilers (all/safe/spoilers), sort (new/old), game.",
-          "Galería paginada (48 por página), recuentos, juegos e interacciones. Filtros: page, q, spoilers (all/safe/spoilers), sort (new/old), game.",
+          "Galeria paginada (48 por página), contagens, jogos e interações. Cada captura traz contains_spoilers e sensitive (verdadeiro quando o autor ou a verificação automática a marcou: mostre atrás de um aviso). Filtros: page, q, spoilers (all/safe/spoilers), sort (new/old), game.",
+          "Paged gallery (48 per page), counts, games and interactions. Each capture carries contains_spoilers and sensitive (true when the author or the automatic check marked it: show it behind a warning). Filters: page, q, spoilers (all/safe/spoilers), sort (new/old), game.",
+          "Galería paginada (48 por página), recuentos, juegos e interacciones. Cada captura trae contains_spoilers y sensitive (verdadero cuando el autor o la verificación automática la marcó: muéstrala tras un aviso). Filtros: page, q, spoilers (all/safe/spoilers), sort (new/old), game.",
         ],
       },
       {
@@ -3226,6 +3319,23 @@ export const RESOURCES: Resource[] = [
           "Visible counts and the visitor relationship.",
           "Recuentos visibles y relacion con el visitante.",
         ],
+      },
+      {
+        method: "GET",
+        path: "/api/v1/profiles/{username}/layout",
+        scope: "profile.read",
+        bucket: "read",
+        summary: [
+          "O layout com que o perfil é desenhado: o publicado pelo dono no Profile Studio, ou o padrão. Nunca o rascunho, nem para o próprio dono. customized diz se veio de um layout publicado. Um perfil que o leitor não pode ver por inteiro responde com o padrão, como um perfil sem layout.",
+          "The layout the profile is drawn with: the one its owner published in Profile Studio, or the default. Never the draft, not even for the owner. customized says whether it came from a published layout. A profile the reader may not see in full answers with the default, like a profile with no layout.",
+          "El layout con el que se dibuja el perfil: el publicado por el dueño en Profile Studio, o el de por defecto. Nunca el borrador, ni para el propio dueño. customized dice si vino de un layout publicado. Un perfil que el lector no puede ver entero responde con el de por defecto, como un perfil sin layout.",
+        ],
+        example: `{
+  "data": {
+    "layout": { "schema": 1, "page": { ... }, "sections": [ ... ] },
+    "customized": true
+  }
+}`,
       },
       {
         method: "GET",

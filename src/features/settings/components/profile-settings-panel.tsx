@@ -23,7 +23,13 @@ import { SiSteam, SiTwitch } from "react-icons/si";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
-import { RotateCcw } from "lucide-react";
+import { LayoutDashboard, RotateCcw } from "lucide-react";
+import Link from "next/link";
+import { cn } from "@/shared/utils/utils";
+import {
+  IconTile,
+  secondaryActionClass,
+} from "@/components/shared/page-sections";
 import dynamic from "next/dynamic";
 import { MarkdownEditor } from "@/components/shared/markdown/lazy-markdown-editor";
 import { ProfileImageHistory } from "./profile-image-history";
@@ -389,6 +395,38 @@ export function ProfileSettingsPanel({
         lang={lang}
         dirty={detailsDirty || drawer.trim() !== savedDrawer.trim()}
       />
+      {/* Where the page's arrangement is changed, next to what is on it. */}
+      <section className="col-span-full flex min-w-0 flex-col gap-3 rounded-11 border border-edge bg-panel p-4 sm:flex-row sm:items-center sm:gap-4">
+        <IconTile icon={LayoutDashboard} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 className="text-14 font-semibold text-fg">
+            {tri(
+              lang,
+              "Layout do perfil",
+              "Profile layout",
+              "Diseño del perfil",
+            )}
+          </h2>
+          <p className="text-12 leading-normal text-pretty text-dim">
+            {tri(
+              lang,
+              "Escolha as partes do seu perfil, organize em colunas e decida o que aparece no celular, no tablet e no computador.",
+              "Choose the parts of your profile, arrange them in columns and decide what shows on a phone, a tablet and a computer.",
+              "Elige las partes de tu perfil, ordénalas en columnas y decide qué aparece en el móvil, la tableta y el ordenador.",
+            )}
+          </p>
+        </div>
+        <Link
+          href={`/${lang}/studio`}
+          data-ui
+          className={cn(
+            secondaryActionClass,
+            "flex-none self-start sm:self-center",
+          )}
+        >
+          {tri(lang, "Personalizar", "Customize", "Personalizar")}
+        </Link>
+      </section>
       <form
         className="profile-details-form"
         ref={detailsRef}

@@ -55,15 +55,31 @@ test("the auto-scrolling showcase grid can still be clicked", async () => {
 });
 
 test("a profile's lists are a row under the activity, not a sticky rail", async () => {
-  const page = await read("src/app/[lang]/(platform)/u/[username]/page.tsx");
-  assert.match(page, /<section className="profile-lists-section">/);
-  assert.doesNotMatch(page, /className="profile-lists"/);
-  // Lists and tierlists together, five of them, and a way to see the rest.
-  assert.match(page, /lists\?visibility=PUBLIC&limit=5/);
-  assert.match(page, /className="profile-lists-all"/);
-  // The placeholder holds the row it becomes rather than a single card.
+  // The profile is drawn from its layout now: the default layout puts the
+  // lists in the same column as the activity, straight after it, and the
+  // lists block draws the row.
+  const layout = await read("src/features/profile/layout/default-layout.ts");
   assert.match(
-    page,
+    layout,
+    /createBlock\("activity", "activity"\),\s*createBlock\("lists", "recentlists"\)/,
+  );
+  const blocks = await read("src/features/profile/layout/layout-blocks.ts");
+  // Lists and tierlists together, five of them, and a way to see the rest.
+  assert.match(blocks, /mode: "ALL",[\s\S]{0,80}count: 5,/);
+  const data = await read("src/features/profile/layout/block-data.ts");
+  assert.match(data, /visibility: "PUBLIC",\s*limit: String\(count\)/);
+  const view = await read(
+    "src/features/profile/components/layout/blocks/feed-blocks.tsx",
+  );
+  assert.doesNotMatch(view, /className="profile-lists"/);
+  assert.match(view, /className="profile-lists-all"/);
+  assert.match(view, /className="lists-row profile-lists-row"/);
+  // The placeholder holds the row it becomes rather than a single card.
+  const skeleton = await read(
+    "src/features/profile/components/layout/block-skeletons.tsx",
+  );
+  assert.match(
+    skeleton,
     /className="lists-row profile-lists-row"[\s\S]{0,200}aria-busy/,
   );
 

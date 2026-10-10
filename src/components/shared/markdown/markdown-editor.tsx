@@ -439,6 +439,7 @@ export function MarkdownEditor({
   placeholder,
   lang,
   variant = "showcase",
+  labelledBy,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -448,6 +449,8 @@ export function MarkdownEditor({
   placeholder?: string;
   lang: UiLang;
   variant?: MarkdownEditorVariant;
+  /** The id of a visible label, for the editable area's accessible name. */
+  labelledBy?: string;
 }) {
   const t = uiText(lang);
   const [tab, setTab] = useState<Tab>("write");
@@ -571,6 +574,9 @@ export function MarkdownEditor({
         autocompletion({ override: [mentionCompletion] }),
         EditorView.lineWrapping,
         placeholder ? codeMirrorPlaceholder(placeholder) : [],
+        labelledBy
+          ? EditorView.contentAttributes.of({ "aria-labelledby": labelledBy })
+          : [],
         EditorState.transactionFilter.of((transaction) =>
           transaction.docChanged && transaction.newDoc.length > maxLength
             ? []
@@ -588,7 +594,7 @@ export function MarkdownEditor({
       view.destroy();
       viewRef.current = null;
     };
-  }, [activeTab, fullscreen, maxLength, placeholder, variant]);
+  }, [activeTab, fullscreen, labelledBy, maxLength, placeholder, variant]);
 
   useEffect(() => {
     const view = viewRef.current;

@@ -1,0 +1,40 @@
+import {
+  Activity,
+  AlignLeft,
+  AtSign,
+  ChartNoAxesColumn,
+  Gamepad2,
+  Heading,
+  Image as ImageIcon,
+  Images,
+  LayoutGrid,
+  List,
+  MessageSquare,
+  MoveVertical,
+  SeparatorHorizontal,
+  Sparkles,
+  Star,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
+import type { BlockType } from "@/features/profile/layout/layout-blocks";
+
+/** One glyph per block type, in the palette, the layers and on the canvas. */
+export const BLOCK_ICONS: Record<BlockType, LucideIcon> = {
+  identity: UserRound,
+  shortcuts: LayoutGrid,
+  social: AtSign,
+  stats: ChartNoAxesColumn,
+  showcase: Sparkles,
+  games: Gamepad2,
+  reviews: Star,
+  activity: Activity,
+  lists: List,
+  screenshots: Images,
+  image: ImageIcon,
+  comments: MessageSquare,
+  text: AlignLeft,
+  heading: Heading,
+  divider: SeparatorHorizontal,
+  spacer: MoveVertical,
+};

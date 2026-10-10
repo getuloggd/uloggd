@@ -8,3 +8,76 @@ full: true
 Ningún permiso aquí alcanza el de otra persona. Enviar solo los campos que cambian deja el resto como está.
 
 <Resource slug="profile" />
+
+## El layout de Profile Studio
+
+Un perfil se puede componer con bloques organizados en secciones y columnas.
+La composición es un documento JSON por perfil, guardado en dos copias: el
+**borrador** (`draft`), que solo lee el dueño y que cada `PUT` reemplaza, y la
+copia **publicada** (`published`), que es lo que ven los visitantes. Guardar
+nunca cambia lo que ven los visitantes; `POST /api/v1/profile/layout/publish`
+copia el borrador guardado sobre el publicado. Sin nada guardado, el borrador
+es el layout por defecto, el perfil que todos ya conocen, y `published` es
+`null` (los visitantes ven el de por defecto). `DELETE` vuelve a él para
+todos. Cuando el borrador guardado tiene algo que esta versión del sitio no
+sabe leer (un tipo de bloque de una versión más nueva), `draft_incomplete`
+es `true` y `draft` llega sin esa parte: guardar encima la borra.
+
+El `type` de cada bloque es uno de un conjunto cerrado, y cualquier otro se
+rechaza: `identity`, `shortcuts`, `social`, `stats`, `showcase`, `games`,
+`reviews`, `activity`, `lists`, `screenshots`, `image`, `comments`, `text`,
+`heading`, `divider`, `spacer`. El `config` de un bloque guarda opciones y
+referencias (el slug de un juego, el id público de una captura), nunca
+marcado, script ni URL. `identity`, el encabezado del perfil, es obligatorio y
+no se puede ocultar.
+
+### Versiones
+
+`version` cuenta los cambios del borrador. `GET` responde la actual (0 cuando
+no hay nada guardado), y cada guardado y publicación cita la versión en la que
+se basó. Si el borrador cambió entretanto, en otra pestaña u otro
+dispositivo, la respuesta es un conflicto que trae la versión actual, para que
+el editor ofrezca recargar en lugar de sobrescribir el trabajo de alguien:
+
+```json
+{
+  "error": {
+    "code": "conflict",
+    "message": "The layout changed elsewhere. Reload it before saving.",
+    "version": 5
+  }
+}
+```
+
+Guardar un borrador idéntico al guardado mantiene la misma versión. Después de
+un `DELETE`, el próximo guardado cita la versión 0 otra vez.
+
+### Validación
+
+El documento se revisa entero antes de guardarse: la forma, ids únicos,
+columnas cuyos spans suman 12, los límites de bloques por tipo y en total, el
+encabezado obligatorio y como máximo 48000 bytes. Un rechazo lista lo que está
+mal, hasta 20 problemas, cada uno con un `code` estable (`shape`,
+`duplicate_id`, `spans`, `too_many_blocks`, `too_many_of_type`,
+`required_missing`, `required_hidden`, `too_large`), un `message` para
+personas y, cuando corresponde, el `path` dentro del documento y el `type` del
+bloque:
+
+```json
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "The layout is not valid.",
+    "issues": [
+      {
+        "code": "spans",
+        "message": "The columns of a section must add up to 12.",
+        "path": ["sections", 1, "columns"]
+      }
+    ]
+  }
+}
+```
+
+Los visitantes leen el layout publicado con
+`GET /api/v1/profiles/{username}/layout`, en Personas.

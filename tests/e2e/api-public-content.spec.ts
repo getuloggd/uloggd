@@ -80,6 +80,7 @@ test.describe("public content API", () => {
     const shots = await read(
       "/api/v1/profiles/" + owner.username + "/screenshots",
     );
+    expect(shots.data[0].sensitive).toBe(false);
     const shot = await read("/api/v1/screenshots/" + shots.data[0].public_id);
     expect(shot.data.description).toBe("API detail capture");
     const lists = [];

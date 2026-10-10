@@ -624,6 +624,33 @@
     grid-column: 1 / -1;
   }
 }
+/* The same rules again for the profile layout's blocks, by the width of the
+   block instead of the window (`@container/block`, layout-grid.tsx), so a
+   part of the profile laid out in a narrow column, or in the Studio's phone
+   preview on a computer, takes its phone shape. Each copy sits right after
+   the media block it repeats, with the same selectors, so the cascade is the
+   one the phone has always had. 30rem is below every block on the default
+   profile from 621px up (494px at 621px, with the sidebar's rail), so the
+   default page is only ever shaped by the media queries, as before. */
+@container block (max-width: 30rem) {
+  .profile-title-row {
+    min-width: 0;
+  }
+  .profile-title-row > div {
+    min-width: 0;
+  }
+  .profile-verified-title h1 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .profile-secondary-actions {
+    grid-column: 1 / -1;
+  }
+  .profile-social-links {
+    grid-column: 1 / -1;
+  }
+}
 .profile-social-links {
   gap: 8px;
 }
@@ -689,6 +716,19 @@
     padding: 0;
   }
 }
+/* The same, by the block's width (see the first `@container block`). */
+@container block (max-width: 30rem) {
+  .profile-social-links {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .profile-social-links a {
+    flex-basis: 44px;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+}
 .profile-banner {
   position: relative;
   width: calc(100% + var(--profile-page-gutter) * 2);
@@ -714,12 +754,15 @@
       var(--console-canvas) 94%
     );
 }
+/* The top padding is the page's usual one (content-surfaces.css). A
+   `padding-top: 0` here only ever lost to it by load order, and the profile
+   was laid out with that padding; when the order flipped it pulled the
+   header 32px up, so the declaration that never applied is gone. */
 .profile-page {
   --profile-page-gutter: 36px;
   position: relative;
   isolation: isolate;
   margin-top: -76px;
-  padding-top: 0;
 }
 .profile-page[data-has-banner]::before {
   position: absolute;
@@ -778,6 +821,12 @@
   flex: 1;
   min-width: 0;
   padding-top: 68px;
+  /* The room beside the name is measured on the header itself, not on the
+     window: in a tablet window, in the Studio's tablet preview (a narrow
+     canvas in a wide window) or under a narrow page width, the window says
+     nothing about how much space the name and the actions share. No effect
+     on a phone, where this box is `display: contents`. */
+  container: profile-identity / inline-size;
 }
 .profile-title-row {
   display: flex;
@@ -785,9 +834,11 @@
   justify-content: space-between;
   gap: 20px;
 }
+/* The actions take what the name leaves them, and the name always keeps
+   13rem: the third term only bites below 1024px or in a narrow canvas. */
 .profile-title-row > div:first-child {
   min-width: 0;
-  padding-right: min(46vw, 520px);
+  padding-right: min(46vw, 520px, 100cqi - 13rem);
 }
 .profile-meta-row {
   display: flex;
@@ -809,13 +860,40 @@
      minerals buttons joined five social links and the awards link, the row
      outgrew that room and ran over the name and its verified mark; now it
      wraps onto a second line instead. */
-  max-width: min(46vw, 520px);
+  max-width: min(46vw, 520px, 100cqi - 13rem);
 }
 .profile-action-cluster .profile-social-links,
 .profile-action-cluster .profile-secondary-actions {
   flex-wrap: wrap;
   justify-content: flex-end;
   margin-top: 0;
+}
+/* The card and centred headers lay their actions out in utilities; the space
+   the more menu's wrapper keeps above itself would drop it 5px below the
+   buttons beside it, and this rule is unlayered, so a utility cannot undo it. */
+header[data-context-actions] .profile-secondary-actions {
+  margin-top: 0;
+}
+/* When the header is too narrow for the name and a usable row of actions
+   side by side (a tablet window, the Studio's tablet preview), the actions
+   leave the corner and take their own row under the bio, as on a phone, so
+   the name stops breaking one word per line. 38rem keeps a 1024px window and
+   wider as they were; a phone and a narrow block never get here, the box
+   being `display: contents` there. */
+@container profile-identity (width < 38rem) {
+  .profile-title-row > div:first-child {
+    padding-right: 0;
+  }
+  .profile-action-cluster {
+    position: static;
+    justify-content: flex-start;
+    max-width: none;
+    margin-top: 16px;
+  }
+  .profile-action-cluster .profile-social-links,
+  .profile-action-cluster .profile-secondary-actions {
+    justify-content: flex-start;
+  }
 }
 .profile-edit-link,
 .profile-follow-control button {
@@ -995,14 +1073,18 @@
   color: var(--brand-blurple-bright);
   text-decoration-color: currentColor;
 }
+/* No margin above or below: the profile's layout puts the space between its
+   blocks (layout-grid.tsx). The side inset is the row's own. */
 .profile-stats {
   display: flex;
   gap: 28px;
-  margin: 30px 28px 40px;
+  margin: 0 28px;
   padding: 16px 0;
   border-block: 1px solid var(--shell-line);
 }
-.profile-shelf {
+/* On the profile the layout spaces its blocks; only the loading skeleton,
+   which is not a layout, still needs the room under its shelf. */
+.social-skeleton .profile-shelf {
   margin-bottom: 40px;
 }
 .profile-page .profile-shelf .cover-shelf {
@@ -1176,6 +1258,136 @@
     margin-top: 0;
   }
 }
+/* The same, by the block's width (see the first `@container block`). */
+@container block (max-width: 30rem) {
+  .profile-page .profile-shelf .cover-shelf {
+    gap: 10px;
+  }
+  .profile-page .profile-shelf .cover-shelf .quick-game-card,
+  .profile-page .profile-shelf .shelf-cover-skeleton {
+    flex: 0 0 104px;
+    width: 104px;
+  }
+  .profile-banner {
+    height: auto;
+    aspect-ratio: 8 / 3;
+    border-radius: 0;
+  }
+  .profile-header {
+    display: grid;
+    grid-template-columns: 82px minmax(0, 1fr);
+    align-items: start;
+    gap: 13px;
+    margin-top: -32px;
+    padding: 0 8px;
+  }
+  .profile-identity {
+    display: contents;
+    padding: 0;
+  }
+  .profile-title-row > div:first-child {
+    padding-right: 0;
+  }
+  .profile-meta-row {
+    display: grid;
+    gap: 4px;
+  }
+  .profile-action-cluster {
+    position: static;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    max-width: none;
+    margin-top: 8px;
+  }
+  .profile-action-cluster .profile-social-links,
+  .profile-action-cluster .profile-secondary-actions {
+    justify-content: flex-start;
+  }
+  .profile-title-row {
+    grid-column: 2;
+    align-self: center;
+    margin-top: 0;
+    gap: 10px;
+  }
+  .profile-edit-link,
+  .profile-follow-control button {
+    min-height: 34px;
+    padding-inline: 9px;
+    font-size: 0;
+  }
+  .profile-edit-link svg,
+  .profile-follow-control button svg {
+    margin: 0;
+  }
+  .profile-avatar {
+    width: 82px;
+    height: 82px;
+    font-size: 1.25rem;
+  }
+  .profile-avatar-anchor {
+    width: 82px;
+    margin-top: 0;
+  }
+  .profile-thought-bubble {
+    right: auto;
+    bottom: calc(100% + 10px);
+    left: 12px;
+    max-width: calc(100cqi - 20px);
+    border-radius: 12px 12px 12px 4px;
+    transform-origin: left bottom;
+  }
+  .profile-thought-bubble::after {
+    right: auto;
+    left: -1px;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+  }
+  .profile-header h1 {
+    font-size: 1.3125rem;
+  }
+  .profile-verified-title {
+    font-size: 1.3125rem;
+  }
+  .profile-bio {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+  }
+  .profile-connections-summary {
+    grid-column: 1 / -1;
+    gap: 16px;
+    margin-top: 1px;
+  }
+  .profile-joined {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+}
+/* The phone's sliding shelf, which the global sheets give `.cover-shelf`
+   below 620px (legal-surfaces.css, editor-controls.css), for a narrow block.
+   The rule above that leaves out what one row cannot hold is for wide
+   shelves; in a slider it would only leave a few covers to slide through, so
+   every cover comes back. */
+@container block (max-width: 30rem) {
+  .profile-page .profile-shelf .cover-shelf {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    margin-right: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+  }
+  .profile-page .profile-shelf .cover-shelf::-webkit-scrollbar {
+    display: none;
+  }
+  .profile-page .profile-shelf .cover-shelf > * {
+    display: block;
+    scroll-snap-align: start;
+  }
+  .profile-page .profile-shelf .cover-shelf .quick-game-card:last-child {
+    margin-right: 18px;
+  }
+}
 @media (max-width: 620px) {
   .profile-title-row {
     align-items: flex-end;
@@ -1206,6 +1418,37 @@
     margin-right: 1px;
   }
 
+  .profile-edit-link:active,
+  .profile-follow-control button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+/* The same, by the block's width (see the first `@container block`). */
+@container block (max-width: 30rem) {
+  .profile-title-row {
+    align-items: flex-end;
+    gap: 12px;
+  }
+  .profile-title-row > div:first-child {
+    min-width: 0;
+  }
+  .profile-edit-link,
+  .profile-follow-control button {
+    flex: 0 0 auto;
+    min-width: 108px;
+    min-height: 42px;
+    padding-inline: 13px;
+    border-radius: 9px;
+    font-size: 0.6875rem;
+  }
+  .profile-follow-control {
+    flex: 0 0 auto;
+  }
+  .profile-edit-link svg,
+  .profile-follow-control button svg {
+    flex: 0 0 auto;
+    margin-right: 1px;
+  }
   .profile-edit-link:active,
   .profile-follow-control button:active:not(:disabled) {
     transform: scale(0.97);
@@ -2053,7 +2296,7 @@
   }
   .profile-stats {
     display: flex;
-    margin: 22px 4px 32px;
+    margin: 0 4px;
     padding: 10px 0;
   }
 
@@ -2084,6 +2327,26 @@
   .profile-connection-avatar {
     width: 46px;
     height: 46px;
+  }
+}
+/* The same, by the block's width (see the first `@container block`). */
+@container block (max-width: 30rem) {
+  .profile-comments {
+    margin: 44px 0 0;
+    padding-top: 24px;
+  }
+  .profile-stats {
+    display: flex;
+    margin: 0 4px;
+    padding: 10px 0;
+  }
+  .profile-stats > a {
+    min-height: 82px;
+    padding: 0;
+    box-shadow: none;
+  }
+  .profile-stat-label svg {
+    display: block;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2503,7 +2766,6 @@ a.year-top-game:hover .year-top-copy strong {
   grid-template-columns: 168px minmax(0, 1fr);
   gap: 16px;
   align-items: center;
-  margin-bottom: 40px;
   padding: 12px;
   border: 1px solid color-mix(in srgb, #9146ff 42%, var(--shell-line));
   border-radius: 14px;
@@ -2608,6 +2870,12 @@ a.year-top-game:hover .year-top-copy strong {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* The same, by the block's width (see the first `@container block`). */
+@container block (max-width: 30rem) {
+  .twitch-live-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
 /* "Playing now", in the identity row beside the handle and the join date.
  *
@@ -2673,9 +2941,6 @@ a.year-top-game:hover .year-top-copy strong {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.profile-drawer {
-  margin-bottom: 40px;
-}
 .profile-drawer-body {
   min-width: 0;
   margin-top: 20px;
@@ -2693,6 +2958,12 @@ a.year-top-game:hover .year-top-copy strong {
   .profile-drawer-setting .md-editor {
     margin: 0 14px;
   }
+  .profile-drawer-body {
+    padding: 15px 14px;
+  }
+}
+/* The same, by the block's width (see the first `@container block`). */
+@container block (max-width: 30rem) {
   .profile-drawer-body {
     padding: 15px 14px;
   }

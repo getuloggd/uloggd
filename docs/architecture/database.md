@@ -57,6 +57,32 @@ something the rest of the schema deliberately does not:
   series' progress and is read and written by its owner alone, in both
   directions.
 
+## Profile layouts
+
+`profile_layouts` holds the Profile Studio arrangement of a public profile, one
+row per profile; no row means the default layout. The row carries two JSON
+documents: `draft`, the owner's working copy, autosaved while they edit and
+readable by them alone through RLS, and `published`, what visitors see, copied
+from the draft only when the owner publishes. `version` counts changes to the
+draft (a trigger sets it, so no path can choose one) and every save or publish
+names the version the editor loaded: a mismatch is refused with 55006 and the
+current version in HINT, so two open editors cannot overwrite each other.
+Versions never repeat for a profile: a reset deletes the row, but the trigger
+remembers the version it reached in `private.profile_layout_retired_versions`
+and the next row starts above it, so an editor left open from before a reset
+conflicts instead of matching a version saved after it. Counting is per
+profile, so a first layout is version 1 and nobody can spend another
+profile's range. Nobody writes the table directly; `save_profile_layout`,
+`publish_profile_layout` and `reset_profile_layout` are the only writers and
+each holds a rate limit (240 saves, 60 publishes and 30 resets per ten
+minutes). Visitors read through `profile_layout(target)`, which
+returns the published document and never the draft: to the owner always, to
+anyone else only when neither has blocked the other, `profile_visible` allows
+it and the owner is not suspended, and null otherwise, which reads the same as
+"use the default". The database checks only shape and size (an object, a
+`schema` number, at most twelve `sections`, 64 KB); the full validation of
+blocks lives in TypeScript at the API boundary.
+
 ## Moderation
 
 Reports, decisions and sanctions live in the database rather than in the

@@ -208,6 +208,9 @@ test.describe("no page scrolls sideways", () => {
       `/pt-BR/u/${u}`,
       `/pt-BR/u/${u}/stats`,
       `/pt-BR/u/${u}/connections`,
+      // The owner's Profile Studio: three panes on a computer, a canvas and
+      // sheets on a phone.
+      "/pt-BR/studio",
       `/pt-BR/library/${u}`,
       "/pt-BR/lists",
       `/pt-BR/lists/${lists[0]}`,

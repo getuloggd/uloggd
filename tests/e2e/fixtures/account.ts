@@ -166,19 +166,21 @@ export async function giveScreenshot(
     game: number;
     visibility?: "PUBLIC" | "PRIVATE";
     description: string;
+    sensitive?: boolean;
   },
 ) {
   return withDatabase(
     async (client) =>
       (
         await client.query<{ id: string; public_id: string }>(
-          "insert into public.screenshots(profile_id,igdb_id,game_slug,image_url,width,height,description,visibility,contains_spoilers) values($1,$2,$3,'https://cdn.imgchest.com/files/e2e-fixture.png',800,600,$4,$5,false) returning id,public_id",
+          "insert into public.screenshots(profile_id,igdb_id,game_slug,image_url,width,height,description,visibility,contains_spoilers,sensitive) values($1,$2,$3,'https://cdn.imgchest.com/files/e2e-fixture.png',800,600,$4,$5,false,$6) returning id,public_id",
           [
             account.id,
             900000 + options.game,
             "e2e-game-" + options.game,
             options.description,
             options.visibility ?? "PUBLIC",
+            options.sensitive ?? false,
           ],
         )
       ).rows[0],

@@ -8,3 +8,74 @@ full: true
 No scope here reaches anybody else's. Sending only the fields that change leaves the rest as they stand.
 
 <Resource slug="profile" />
+
+## The Profile Studio layout
+
+A profile can be composed from blocks arranged in sections and columns. The
+arrangement is one JSON document per profile, kept in two copies: the
+**draft**, which only the owner reads and which every `PUT` replaces, and the
+**published** copy, which is what visitors see. Saving never changes what
+visitors see; `POST /api/v1/profile/layout/publish` copies the saved draft
+over the published one. With nothing saved, the draft is the default layout,
+the profile everybody already knows, and `published` is `null` (visitors
+see the default). `DELETE` goes back to it for everyone. When the stored
+draft holds something this build cannot read (a block type from a newer
+release), `draft_incomplete` is `true` and `draft` comes without it:
+saving over it deletes it.
+
+Every block's `type` is one of a closed set, and anything else is refused:
+`identity`, `shortcuts`, `social`, `stats`, `showcase`, `games`, `reviews`,
+`activity`, `lists`, `screenshots`, `image`, `comments`, `text`, `heading`,
+`divider`, `spacer`. A block's `config` holds options and references (a game
+slug, a screenshot's public id), never markup, script or a URL. `identity`, the
+profile's header, is required and cannot be hidden.
+
+### Versions
+
+`version` counts changes to the draft. `GET` answers the current one (0 when
+nothing is saved), and every save and publish names the version it was based
+on. If the draft changed in the meantime, in another tab or another device,
+the answer is a conflict that carries the current version, so the editor can
+offer to reload instead of overwriting somebody's work:
+
+```json
+{
+  "error": {
+    "code": "conflict",
+    "message": "The layout changed elsewhere. Reload it before saving.",
+    "version": 5
+  }
+}
+```
+
+A save of a draft identical to the stored one keeps the same version. After a
+`DELETE`, the next save names version 0 again.
+
+### Validation
+
+A document is checked in full before it is stored: its shape, unique ids,
+column spans adding up to 12, the per type and total block limits, the
+required header, and at most 48000 bytes. A refusal lists what is wrong, up to
+20 issues, each with a stable `code` (`shape`, `duplicate_id`, `spans`,
+`too_many_blocks`, `too_many_of_type`, `required_missing`, `required_hidden`,
+`too_large`), a `message` for people, and where it applies the `path` inside
+the document and the block `type`:
+
+```json
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "The layout is not valid.",
+    "issues": [
+      {
+        "code": "spans",
+        "message": "The columns of a section must add up to 12.",
+        "path": ["sections", 1, "columns"]
+      }
+    ]
+  }
+}
+```
+
+Visitors read the published layout through
+`GET /api/v1/profiles/{username}/layout`, under People.

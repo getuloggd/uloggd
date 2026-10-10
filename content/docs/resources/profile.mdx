@@ -8,3 +8,75 @@ full: true
 Nenhum escopo aqui alcança o de outra pessoa. Mandar só os campos que mudam deixa o resto como está.
 
 <Resource slug="profile" />
+
+## O layout do Profile Studio
+
+Um perfil pode ser montado com blocos organizados em seções e colunas. A
+montagem é um documento JSON por perfil, guardado em duas cópias: o
+**rascunho** (`draft`), que só o dono lê e que cada `PUT` substitui, e a cópia
+**publicada** (`published`), que é o que os visitantes veem. Salvar nunca muda
+o que os visitantes veem; `POST /api/v1/profile/layout/publish` copia o
+rascunho salvo por cima do publicado. Sem nada salvo, o rascunho é o layout
+padrão, o perfil que todo mundo já conhece, e `published` é `null` (os
+visitantes veem o padrão). `DELETE` volta a ele para todos. Quando o rascunho
+guardado tem algo que esta versão do site não sabe ler (um tipo de bloco de
+uma versão mais nova), `draft_incomplete` é `true` e `draft` vem sem essa
+parte: salvar por cima a apaga.
+
+O `type` de cada bloco é um de um conjunto fechado, e qualquer outro é
+recusado: `identity`, `shortcuts`, `social`, `stats`, `showcase`, `games`,
+`reviews`, `activity`, `lists`, `screenshots`, `image`, `comments`, `text`,
+`heading`, `divider`, `spacer`. O `config` de um bloco guarda opções e
+referências (o slug de um jogo, o id público de uma captura), nunca marcação,
+script ou URL. `identity`, o cabeçalho do perfil, é obrigatório e não pode ser
+escondido.
+
+### Versões
+
+`version` conta as mudanças no rascunho. `GET` responde a atual (0 quando não
+há nada salvo), e cada salvamento e publicação cita a versão em que se baseou.
+Se o rascunho mudou nesse meio tempo, em outra aba ou outro aparelho, a
+resposta é um conflito que traz a versão atual, para o editor oferecer
+recarregar em vez de sobrescrever o trabalho de alguém:
+
+```json
+{
+  "error": {
+    "code": "conflict",
+    "message": "The layout changed elsewhere. Reload it before saving.",
+    "version": 5
+  }
+}
+```
+
+Salvar um rascunho idêntico ao guardado mantém a mesma versão. Depois de um
+`DELETE`, o próximo salvamento cita a versão 0 de novo.
+
+### Validação
+
+O documento é conferido por inteiro antes de ser guardado: a forma, ids
+únicos, colunas cujos spans somam 12, os limites de blocos por tipo e no
+total, o cabeçalho obrigatório e no máximo 48000 bytes. Uma recusa lista o que
+está errado, até 20 problemas, cada um com um `code` estável (`shape`,
+`duplicate_id`, `spans`, `too_many_blocks`, `too_many_of_type`,
+`required_missing`, `required_hidden`, `too_large`), uma `message` para
+pessoas e, quando se aplica, o `path` dentro do documento e o `type` do bloco:
+
+```json
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "The layout is not valid.",
+    "issues": [
+      {
+        "code": "spans",
+        "message": "The columns of a section must add up to 12.",
+        "path": ["sections", 1, "columns"]
+      }
+    ]
+  }
+}
+```
+
+Os visitantes leem o layout publicado por
+`GET /api/v1/profiles/{username}/layout`, em Pessoas.

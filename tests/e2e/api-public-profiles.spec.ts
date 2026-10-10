@@ -141,6 +141,7 @@ test.describe("public profile reads", () => {
     await giveScreenshot(owner, {
       game: 1,
       description: "Visible capture 100%",
+      sensitive: true,
     });
     await giveScreenshot(owner, {
       game: 2,
@@ -198,6 +199,8 @@ test.describe("public profile reads", () => {
     const gallery = await publicBody(`${base}/screenshots?q=100%25`);
     expect(gallery.total).toBe(1);
     expect(gallery.data[0].description).toBe("Visible capture 100%");
+    // A visitor's read carries the flag, so a gallery can veil the capture.
+    expect(gallery.data[0].sensitive).toBe(true);
     const lists = await publicBody(`${base}/lists`);
     expect(lists.data[0].count).toBe(1);
     expect(lists.data[0].covers).toHaveLength(1);

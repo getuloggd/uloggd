@@ -46,7 +46,7 @@ export const GET = apiRoute({
       const [items, stats, games, matching] = await series(
         () =>
           client.query<ScreenshotPreview>(
-            `select id,public_id,igdb_id,game_slug,image_url,description,contains_spoilers,width,height,created_at
+            `select id,public_id,igdb_id,game_slug,image_url,description,contains_spoilers,sensitive,width,height,created_at
           from public.screenshots where ${filter} order by created_at ${options.sort === "old" ? "asc" : "desc"},id desc limit 48 offset $5`,
             [...values, (options.page - 1) * 48],
           ),

@@ -1,0 +1,73 @@
+import { cn } from "@/shared/utils/utils";
+
+/**
+ * The studio while it loads: the same bar, panels and canvas the workspace
+ * draws, at the same sizes, so nothing jumps when it arrives. Three panels
+ * from lg up; the canvas and the bottom toolbar below that.
+ */
+export function StudioSkeleton() {
+  return (
+    <main
+      aria-busy="true"
+      className={cn(
+        "flex h-[calc(100dvh-60px)] min-h-0 min-w-0 flex-col bg-canvas sm:h-[calc(100dvh-64px)]",
+        "[body:has(&)_.platform-footer]:hidden [body:has(&)_.quick-create-mobile]:hidden [html:has(&)]:[scrollbar-gutter:auto]",
+      )}
+    >
+      <div className="flex min-h-13 flex-none items-center gap-2 border-b border-line bg-panel px-2 py-1.5 sm:px-3">
+        <span className="skeleton-block hidden h-7 w-16 rounded-8 lg:block" />
+        <span className="skeleton-block h-3.5 w-24 rounded-6" />
+        <span className="flex-1" />
+        <span className="skeleton-block hidden h-9 w-28 rounded-9 lg:block" />
+        <span className="skeleton-block hidden h-9 w-30 rounded-8 lg:block" />
+        <span className="skeleton-block size-9 rounded-8" />
+        <span className="skeleton-block h-9 w-24 rounded-8" />
+      </div>
+      <div className="flex min-h-0 flex-1">
+        <div className="hidden w-68 flex-none flex-col gap-4 border-r border-line bg-panel p-3 lg:flex">
+          <span className="skeleton-block h-8 w-full rounded-8" />
+          {Array.from({ length: 6 }, (_, index) => (
+            <span key={index} className="flex items-start gap-3 p-2">
+              <span className="skeleton-block size-9 flex-none rounded-8" />
+              <span className="flex flex-1 flex-col gap-2 pt-1">
+                <span className="skeleton-block h-3 w-24 rounded-5" />
+                <span className="skeleton-block h-2.5 w-full rounded-5" />
+              </span>
+            </span>
+          ))}
+        </div>
+        <div className="min-w-0 flex-1 overflow-hidden px-3 py-4 lg:bg-page lg:p-4 xl:p-6">
+          <div className="mx-auto flex max-w-[1120px] flex-col gap-10 lg:rounded-14 lg:border lg:border-line lg:bg-canvas lg:px-9 lg:pt-10 lg:pb-16">
+            <span className="skeleton-block h-40 w-full rounded-12 sm:h-52" />
+            <span className="skeleton-block h-12 w-full rounded-10" />
+            <div className="grid grid-cols-12 gap-7.5">
+              <span className="skeleton-block col-span-12 h-56 rounded-12 lg:col-span-8" />
+              <span className="skeleton-block col-span-12 h-56 rounded-12 lg:col-span-4" />
+            </div>
+          </div>
+        </div>
+        <div className="hidden w-76 flex-none flex-col gap-4 border-l border-line bg-panel p-4 lg:flex xl:w-80">
+          <span className="skeleton-block h-4 w-28 rounded-6" />
+          <span className="skeleton-block h-3 w-full rounded-5" />
+          {Array.from({ length: 4 }, (_, index) => (
+            <span key={index} className="flex flex-col gap-2 pt-2">
+              <span className="skeleton-block h-2.5 w-20 rounded-5" />
+              <span className="skeleton-block h-9 w-full rounded-9" />
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="grid flex-none grid-cols-6 gap-1 border-t border-line bg-panel px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))] lg:hidden">
+        {Array.from({ length: 6 }, (_, index) => (
+          <span
+            key={index}
+            className="flex min-h-13 flex-col items-center justify-center gap-1.5"
+          >
+            <span className="skeleton-block size-4.5 rounded-5" />
+            <span className="skeleton-block h-2 w-10 rounded-4" />
+          </span>
+        ))}
+      </div>
+    </main>
+  );
+}

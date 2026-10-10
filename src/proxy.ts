@@ -80,6 +80,8 @@ const knownSegments = new Set([
   "explore",
   "moderation",
   "settings",
+  // Profile Studio: the owner's own layout editor, signed in only.
+  "studio",
   "suspended",
 ]);
 
@@ -331,8 +333,12 @@ export async function proxy(request: NextRequest) {
         path: "/",
       });
   }
+  // Profile Studio is here too: the database refuses profile writes from a
+  // session that owes its second factor, so the editor would open and then
+  // fail every save.
   const mfaProtected =
     pathname.startsWith(`/${lang}/settings`) ||
+    pathname.startsWith(`/${lang}/studio`) ||
     pathname.startsWith(`/${lang}/moderation`);
   if (mfaProtected) {
     const challenge = mfaChallengeRequired(current);

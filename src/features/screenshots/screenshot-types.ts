@@ -6,6 +6,8 @@ export type ScreenshotPreview = {
   image_url: string;
   description: string | null;
   contains_spoilers: boolean;
+  // The author marked it, or screening flagged it: veil it behind a warning.
+  sensitive: boolean;
   width: number;
   height: number;
   created_at: string;
