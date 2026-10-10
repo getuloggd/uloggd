@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { X } from "lucide-react";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { secondaryActionClass } from "@/components/shared/page-sections";
 import { ReloadError } from "@/components/ui/reload-error";
 import type { AccountProfile } from "@/features/auth/account-types";
 import {
@@ -12,6 +15,7 @@ import type {
 } from "@/features/profile/profile-types";
 import type { ProfileSocial } from "@/features/profile/profile-social-types";
 import { getPublicProfile } from "@/features/profile/server/profiles";
+import { exitEditorText } from "@/features/profile/studio/studio-text";
 import { StudioWorkspace } from "@/features/profile/studio/studio-workspace";
 import type { StudioInitial } from "@/features/profile/studio/use-studio";
 import { serverApi, settleServer } from "@/server/api/api-server";
@@ -34,7 +38,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 /**
- * `/studio`: where the owner composes their profile.
+ * `/studio`: where the owner composes their profile, full screen in the
+ * editor's frame (`(editor)/layout.tsx`) rather than inside the site's shell.
  *
  * Theirs alone, so a visitor is sent to sign in and comes back here. The
  * server reads the owner's layout state and, with the same reads the public
@@ -70,8 +75,20 @@ export default async function StudioPage({ params }: Params) {
   ]);
   if (!layout.data || !username || !profile?.data || !details?.data)
     return (
-      <main className="flex min-h-[60dvh] items-center justify-center p-6">
+      // Outside the site's shell there is no sidebar to leave by, so the
+      // failure keeps the editor's own way out.
+      <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-6">
         <ReloadError lang={lang} />
+        <Link
+          href={
+            username ? `/${lang}/u/${encodeURIComponent(username)}` : `/${lang}`
+          }
+          data-ui
+          className={secondaryActionClass}
+        >
+          <X size={15} aria-hidden />
+          {exitEditorText(lang)}
+        </Link>
       </main>
     );
   const [summary, social, minerals] = details.data;

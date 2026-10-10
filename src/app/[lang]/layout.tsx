@@ -240,7 +240,8 @@ export default async function LocaleLayout({
           >
             <SiteContextMenu lang={lang}>
               {/* The site's own frame is (platform)/layout.tsx; the developer
-                  docs and portal draw theirs. */}
+                  docs and portal draw theirs, and Profile Studio's is
+                  (editor)/layout.tsx. */}
               {children}
               <CookieConsent lang={lang} />
             </SiteContextMenu>

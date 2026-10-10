@@ -1,6 +1,7 @@
 "use client";
 
 import { Layers, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -60,6 +61,7 @@ import { Sheet } from "./studio-controls";
 import {
   ConflictDialog,
   DiscardDialog,
+  LeaveDialog,
   PublishIncompleteDialog,
   RemoveBlockDialog,
   RemoveSectionDialog,
@@ -70,10 +72,12 @@ import { LayersPanel } from "./studio-layers";
 import { PropertiesPanel } from "./studio-properties";
 import {
   DeviceSwitch,
+  ExitEditorButton,
   PreviewToggle,
   PublishButton,
   SaveStatusView,
   StudioMenu,
+  StudioTitle,
   UndoRedo,
   ViewProfileLink,
 } from "./studio-top-bar";
@@ -88,6 +92,7 @@ import { typingTarget, workspaceCommand } from "./studio-keys";
 import {
   addedMessage,
   blockLabel,
+  leaveWarning,
   movedMessage,
   spansText,
 } from "./studio-text";
@@ -95,9 +100,17 @@ import { useCanvasDrag, type DragPayload } from "./use-canvas-drag";
 import { layoutKey, useStudio, type StudioInitial } from "./use-studio";
 
 const DESKTOP_QUERY = "(min-width: 1024px)";
+/** Wide enough for "View profile" on the bar as well; below, it is in the menu. */
+const WIDE_QUERY = "(min-width: 1280px)";
 
 function subscribeDesktop(change: () => void) {
   const query = window.matchMedia(DESKTOP_QUERY);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+
+function subscribeWide(change: () => void) {
+  const query = window.matchMedia(WIDE_QUERY);
   query.addEventListener("change", change);
   return () => query.removeEventListener("change", change);
 }
@@ -218,6 +231,7 @@ export function StudioWorkspace({
   bundle: ProfileBundle;
 }) {
   const studio = useStudio(initial, lang);
+  const router = useRouter();
   const {
     layout,
     selection,
@@ -239,6 +253,11 @@ export function StudioWorkspace({
   const isDesktop = useSyncExternalStore(
     subscribeDesktop,
     () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => true,
+  );
+  const isWide = useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE_QUERY).matches,
     () => true,
   );
   const online = useSyncExternalStore(
@@ -271,6 +290,9 @@ export function StudioWorkspace({
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [conflictHidden, setConflictHidden] = useState(false);
+  // Leaving: saving first, then the reason it could not, when it could not.
+  const [leaving, setLeaving] = useState(false);
+  const [leaveReason, setLeaveReason] = useState<string | null>(null);
   const [available, setAvailable] = useState(0);
   const [pageWidth, setPageWidth] = useState(0);
 
@@ -732,6 +754,21 @@ export function StudioWorkspace({
   }, [preview, setSelection, undo, redo]);
 
   const profileHref = `/${lang}/u/${encodeURIComponent(username)}`;
+  /**
+   * Leaves edit mode for the owner's profile, where the site's shell is back.
+   * What is waiting is sent now rather than after the pause; when that fails
+   * (offline, a conflict, a refused change, an ended session) the owner is
+   * asked with the reason before anything is left behind.
+   */
+  const leave = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    const saved = await studio.flush();
+    setLeaving(false);
+    if (saved) router.push(profileHref);
+    else
+      setLeaveReason(leaveWarning(lang, studio.saveStatus(), navigator.onLine));
+  };
   const loginHref = `/${lang}/login?next=${encodeURIComponent(`/${lang}/studio`)}`;
   const editing = !preview;
   const removing = confirmRemove ? findBlock(layout, confirmRemove.id) : null;
@@ -781,13 +818,9 @@ export function StudioWorkspace({
     <StudioActionsContext.Provider value={actions}>
       <CanvasDataContext.Provider value={canvasData}>
         <main
-          // The studio is a workspace of its own height: the site's footer and
-          // the floating create button would sit under its toolbars, and the
-          // page's reserved scrollbar gutter would be an empty strip beside it.
-          className={cn(
-            "flex h-[calc(100dvh-60px)] min-h-0 min-w-0 flex-col bg-canvas sm:h-[calc(100dvh-64px)]",
-            "[body:has(&)_.platform-footer]:hidden [body:has(&)_.quick-create-mobile]:hidden [html:has(&)]:[scrollbar-gutter:auto]",
-          )}
+          // The whole of the editor's frame (`(editor)/layout.tsx`), which is
+          // the window: the panels and the canvas scroll inside it.
+          className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas"
           data-studio
           aria-label={tri(
             lang,
@@ -806,14 +839,14 @@ export function StudioWorkspace({
             )}
           </p>
           <header className="flex min-h-13 flex-none items-center gap-2 border-b border-line bg-panel px-2 py-1.5 sm:px-3">
-            <h1 className="sr-only">
-              {tri(
-                lang,
-                "Studio do perfil",
-                "Profile Studio",
-                "Studio del perfil",
-              )}
-            </h1>
+            <StudioTitle lang={lang} username={username} />
+            <ExitEditorButton
+              lang={lang}
+              compact={!isDesktop}
+              leaving={leaving}
+              onExit={() => void leave()}
+            />
+            <span className="hidden h-6 w-px bg-line lg:block" aria-hidden />
             <UndoRedo
               lang={lang}
               canUndo={studio.canUndo}
@@ -847,7 +880,7 @@ export function StudioWorkspace({
                 preview={preview}
                 onChange={setPreview}
               />
-              <ViewProfileLink lang={lang} href={profileHref} />
+              {isWide && <ViewProfileLink lang={lang} href={profileHref} />}
             </div>
             <StudioMenu
               lang={lang}
@@ -855,7 +888,7 @@ export function StudioWorkspace({
               canDiscard={differs}
               onDiscard={() => setConfirmDiscard(true)}
               onReset={() => setConfirmReset(true)}
-              showProfileLink={!isDesktop}
+              showProfileLink={!isWide}
             />
             <PublishButton
               lang={lang}
@@ -1105,6 +1138,15 @@ export function StudioWorkspace({
             onOpenChange={setConfirmPublish}
             lang={lang}
             onConfirm={() => void studio.publish({ rewrite: true })}
+          />
+          <LeaveDialog
+            open={leaveReason !== null}
+            onOpenChange={(open) => {
+              if (!open) setLeaveReason(null);
+            }}
+            lang={lang}
+            reason={leaveReason ?? ""}
+            onConfirm={() => router.push(profileHref)}
           />
           <ConflictDialog
             lang={lang}

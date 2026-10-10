@@ -370,6 +370,20 @@ export function useStudio(initial: StudioInitial, lang: UiLang) {
   }, [apply, lang, published.layout, say]);
 
   /**
+   * Sends what is waiting now instead of after the pause, and resolves true
+   * once the server holds what is on screen; false when a save is stopped on
+   * a problem or will only be retried later. Leaving the editor waits on it.
+   */
+  const flush = useCallback(async () => {
+    // Edits made while a save is in flight are sent after it.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (!(await saver.flush())) return false;
+      if (!saver.unsaved) return true;
+    }
+    return !saver.unsaved;
+  }, [saver]);
+
+  /**
    * Saves what is on screen, then publishes it. `rewrite` saves the document
    * even without an edit: an incomplete draft holds a part this build cannot
    * show, and publishing the stored copy would put that part live while the
@@ -466,6 +480,9 @@ export function useStudio(initial: StudioInitial, lang: UiLang) {
     resetToDefault,
     discardDraft,
     publish,
+    flush,
+    /** The saver's state now, for code that has just awaited a flush. */
+    saveStatus: () => saver.status,
   };
 }
 

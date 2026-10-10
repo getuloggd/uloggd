@@ -18,7 +18,9 @@ import {
   Undo2,
   Upload,
   WifiOff,
+  X,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
@@ -35,6 +37,7 @@ import {
 } from "./studio-ui";
 import {
   deviceName,
+  exitEditorText,
   publishBlocked,
   spokenStatus,
   statusText,
@@ -44,6 +47,88 @@ import {
 const noSubscription = () => () => undefined;
 
 const DEVICE_ICONS = { mobile: Smartphone, tablet: Tablet, desktop: Monitor };
+
+/**
+ * The editor's name at the start of its bar, the only chrome on screen: the
+ * uloggd mark, and from xl the title with whose profile this is. Not a link:
+ * the way out is the exit beside it, which saves first.
+ */
+export function StudioTitle({
+  lang,
+  username,
+}: {
+  lang: UiLang;
+  username: string;
+}) {
+  return (
+    <div className="flex min-w-0 flex-none items-center gap-2.5 sm:pl-1">
+      <Image
+        className="size-7 flex-none rounded-8 object-cover outline outline-white/10 -outline-offset-1 max-sm:hidden"
+        src="/logo-mark.webp"
+        alt=""
+        width={28}
+        height={28}
+      />
+      <div className="flex min-w-0 flex-col max-xl:sr-only">
+        <h1 className="truncate text-13 leading-tight font-semibold text-fg">
+          {tri(lang, "Studio do perfil", "Profile Studio", "Studio del perfil")}
+        </h1>
+        <span className="max-w-40 truncate text-11 leading-tight text-muted">
+          @{username}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Leaves edit mode. It saves first and asks only when something cannot be
+ * saved (the workspace decides), so it is a button rather than a link the
+ * unsaved-changes guard would stop. Labelled on a desktop; an icon with its
+ * name as a tooltip on smaller screens.
+ */
+export function ExitEditorButton({
+  lang,
+  compact,
+  leaving,
+  onExit,
+}: {
+  lang: UiLang;
+  compact: boolean;
+  /** Saving before leaving: the button waits and says so. */
+  leaving: boolean;
+  onExit: () => void;
+}) {
+  const label = exitEditorText(lang);
+  const icon = leaving ? (
+    <LoaderCircle
+      size={compact ? 17 : 14}
+      aria-hidden
+      className="animate-spin"
+    />
+  ) : (
+    <X size={compact ? 18 : 14} aria-hidden />
+  );
+  const shared = {
+    "data-studio-exit": true,
+    "aria-busy": leaving || undefined,
+    onClick: () => {
+      if (!leaving) onExit();
+    },
+  };
+  if (compact)
+    return (
+      <IconButton label={label} {...shared}>
+        {icon}
+      </IconButton>
+    );
+  return (
+    <button type="button" data-ui className={barButtonClass} {...shared}>
+      {icon}
+      {label}
+    </button>
+  );
+}
 
 export function SaveStatusView({
   lang,
@@ -245,7 +330,7 @@ export function StudioMenu({
   canDiscard: boolean;
   onDiscard: () => void;
   onReset: () => void;
-  /** On a phone the bar has no room for the link, so it moves in here. */
+  /** Below xl the bar has no room for the link, so it moves in here. */
   showProfileLink: boolean;
 }) {
   const label = tri(lang, "Mais opções", "More options", "Más opciones");

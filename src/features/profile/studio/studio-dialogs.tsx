@@ -185,6 +185,45 @@ export function PublishIncompleteDialog({
   );
 }
 
+/**
+ * Leaving the editor when the save it tried first did not go through: the
+ * reason, and a choice between staying to fix it and leaving without it.
+ */
+export function LeaveDialog({
+  lang,
+  reason,
+  onConfirm,
+  ...open
+}: Open & { lang: UiLang; reason: string; onConfirm: () => void }) {
+  return (
+    <ConfirmDialog
+      {...open}
+      lang={lang}
+      icon={<TriangleAlert size={19} />}
+      title={tri(
+        lang,
+        "Sair sem salvar?",
+        "Leave without saving?",
+        "¿Salir sin guardar?",
+      )}
+      description={reason}
+      cancel={tri(
+        lang,
+        "Continuar editando",
+        "Keep editing",
+        "Seguir editando",
+      )}
+      confirm={tri(
+        lang,
+        "Sair mesmo assim",
+        "Leave anyway",
+        "Salir de todos modos",
+      )}
+      onConfirm={onConfirm}
+    />
+  );
+}
+
 export function ConflictDialog({
   lang,
   open,

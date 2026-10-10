@@ -373,6 +373,7 @@ export function ConfirmDialog({
   title,
   description,
   confirm,
+  cancel,
   lang,
   onConfirm,
   icon,
@@ -383,6 +384,8 @@ export function ConfirmDialog({
   title: string;
   description: string;
   confirm: string;
+  /** The answer that keeps things as they are; "Cancel" unless given. */
+  cancel?: string;
   lang: UiLang;
   onConfirm: () => void;
   icon?: ReactNode;
@@ -419,7 +422,7 @@ export function ConfirmDialog({
               data-ui
               className={cn(secondaryActionClass, "min-h-10 cursor-pointer")}
             >
-              {uiText(lang).cancel}
+              {cancel ?? uiText(lang).cancel}
             </Dialog.Close>
             <button
               type="button"

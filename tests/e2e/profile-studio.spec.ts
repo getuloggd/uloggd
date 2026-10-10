@@ -535,4 +535,116 @@ test.describe("profile studio", () => {
       if (owner) await destroyAccount(owner);
     }
   });
+
+  test("full screen, and leaving saves first or asks", async ({
+    browser,
+  }, testInfo) => {
+    const phone = testInfo.project.name.startsWith("mobile");
+    let owner: TestAccount | null = null;
+    const context = await browser.newContext({
+      ...testInfo.project.use,
+      ...(phone ? {} : { viewport: { width: 1440, height: 900 } }),
+      reducedMotion: "reduce",
+    });
+    try {
+      owner = await createAccount("studioexit");
+      await signIn(context, owner);
+      const page = await context.newPage();
+      await openStudio(page);
+      const canvas = page.getByRole("region", { name: "Tela do perfil" });
+      await expect(canvas.getByText(`@${owner.username}`).first()).toBeVisible({
+        timeout: 20_000,
+      });
+
+      // Only the editor: none of the site's shell, and the page itself
+      // never scrolls.
+      await expect(page.locator(".platform-shell")).toHaveCount(0);
+      await expect(page.locator(".content-header")).toHaveCount(0);
+      await expect(page.locator(".mobile-header")).toHaveCount(0);
+      await expect(page.locator(".platform-footer")).toHaveCount(0);
+      await expect(page.locator(".quick-create-mobile")).toHaveCount(0);
+      const room = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollHeight,
+        view: window.innerHeight,
+      }));
+      expect(room.scroll).toBeLessThanOrEqual(room.view);
+      const exit = page.getByRole("button", { name: "Sair do editor" });
+      await expect(exit).toBeVisible();
+
+      /** A heading from the palette, from the sheet on a phone. */
+      const addHeading = async () => {
+        if (phone)
+          await page
+            .getByRole("navigation", { name: "Ferramentas" })
+            .getByRole("button", { name: "Adicionar" })
+            .click();
+        await page.locator('[data-insert-type="heading"]:visible').click();
+      };
+      const headings = async () =>
+        blocksOf((await ownState(context.request)).draft).filter(
+          (one) => one.type === "heading",
+        ).length;
+
+      // A save that cannot go through: leaving asks, and staying stays.
+      await page.route("**/api/v1/profile/layout", (route) =>
+        route.request().method() === "PUT"
+          ? route.abort("internetdisconnected")
+          : route.continue(),
+      );
+      await addHeading();
+      await exit.click();
+      const ask = page.getByRole("dialog", { name: "Sair sem salvar?" });
+      await expect(ask).toBeVisible({ timeout: 20_000 });
+      await expect(ask).toContainText("não foram salvas");
+      await ask.getByRole("button", { name: "Continuar editando" }).click();
+      await expect(ask).toHaveCount(0);
+      await expect(page).toHaveURL(/\/pt-BR\/studio$/);
+      expect(await headings()).toBe(0);
+
+      // Back online: the edit waiting is sent as the editor closes, without
+      // a question, and the site's shell is back on the profile.
+      await page.unroute("**/api/v1/profile/layout");
+      await exit.click();
+      await expect(page).toHaveURL(new RegExp(`/pt-BR/u/${owner.username}$`), {
+        timeout: 20_000,
+      });
+      await expect(ask).toHaveCount(0);
+      await expect(page.locator(".platform-shell")).toBeVisible();
+      // The site's header: the bar with search on a computer, its own on a
+      // phone.
+      await expect(
+        page.locator(phone ? ".mobile-header" : ".content-header"),
+      ).toBeVisible();
+      expect(await headings()).toBe(1);
+
+      // Leaving anyway: the edit that could not be saved stays behind.
+      await openStudio(page);
+      await expect(canvas.getByText(`@${owner.username}`).first()).toBeVisible({
+        timeout: 20_000,
+      });
+      await page.route("**/api/v1/profile/layout", (route) =>
+        route.request().method() === "PUT"
+          ? route.abort("internetdisconnected")
+          : route.continue(),
+      );
+      await addHeading();
+      await page.getByRole("button", { name: "Sair do editor" }).click();
+      await ask.getByRole("button", { name: "Sair mesmo assim" }).click();
+      await expect(page).toHaveURL(new RegExp(`/pt-BR/u/${owner.username}$`), {
+        timeout: 20_000,
+      });
+      await expect(page.locator(".platform-shell")).toBeVisible();
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      expect(await headings()).toBe(1);
+
+      // And in again from the profile: the shell goes as the editor opens.
+      await page.getByRole("link", { name: "Personalizar" }).first().click();
+      await expect(page).toHaveURL(/\/pt-BR\/studio$/);
+      await expect(page.locator("[data-studio]")).toBeVisible();
+      await expect(page.locator(".platform-shell")).toHaveCount(0);
+    } finally {
+      await context.close();
+      if (owner) await destroyAccount(owner);
+    }
+  });
 });

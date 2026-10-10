@@ -191,6 +191,20 @@ while editing so a click selects instead of navigating. Device previews narrow
 the canvas frame; because the layout answers to its container, that is the
 real phone or tablet layout, not an imitation.
 
+The editor is full screen. Its route sits in its own group,
+`src/app/[lang]/(editor)/`, outside the site's shell (the precedent is the
+developer docs and portal): no sidebar, header, footer, floating create
+button or play-session bar, and the editor's top bar is the only chrome. The
+frame is exactly the window, without the scrollbar gutter, and the panels and
+canvas scroll inside it; while the cookie notice is up the frame lifts the
+editor above it. The way out is "Sair do editor" at the start of the bar (an
+icon with its name below lg). It is a button, not a link: it sends what is
+waiting at once and goes to the owner's profile, where the site's shell is
+back, only once the server holds what is on screen. When the save cannot go
+through (offline or a server error, a conflict, a refused change, an ended
+session) it asks first, with the reason, and leaving then leaves that edit
+behind. It leaves edit mode; it is not a back button.
+
 Block data on the canvas comes from a cache kept for the editing session
 (`studio/canvas-data.ts`), keyed by request: a block asks again only when what
 it reads changes (its source, count or kind, never its title), two blocks

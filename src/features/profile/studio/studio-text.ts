@@ -503,3 +503,63 @@ export function spokenStatus(
     n: previous.n + 1,
   };
 }
+
+/** The way out of the editor. It leaves edit mode; it is not a "back". */
+export function exitEditorText(lang: UiLang) {
+  return tri(lang, "Sair do editor", "Exit editor", "Salir del editor");
+}
+
+/**
+ * Why leaving now would lose something, for the question asked before the
+ * editor closes: the save was tried first and this is what stopped it.
+ */
+export function leaveWarning(
+  lang: UiLang,
+  status: SaveStatus,
+  online = true,
+): string {
+  switch (status.state) {
+    case "retrying":
+      return online
+        ? tri(
+            lang,
+            "O servidor não respondeu, então as últimas alterações ainda não foram salvas. Se sair agora, elas se perdem.",
+            "The server did not answer, so your latest changes are not saved yet. If you leave now, they are lost.",
+            "El servidor no respondió, así que tus últimos cambios aún no se guardaron. Si sales ahora, se pierden.",
+          )
+        : tri(
+            lang,
+            "Você está sem conexão, então as últimas alterações ainda não foram salvas. Se sair agora, elas se perdem.",
+            "You are offline, so your latest changes are not saved yet. If you leave now, they are lost.",
+            "Estás sin conexión, así que tus últimos cambios aún no se guardaron. Si sales ahora, se pierden.",
+          );
+    case "invalid":
+      return tri(
+        lang,
+        "A última alteração foi recusada e não foi salva. Se sair agora, o rascunho fica como estava antes dela.",
+        "Your latest change was refused and is not saved. If you leave now, the draft stays as it was before it.",
+        "Tu último cambio fue rechazado y no se guardó. Si sales ahora, el borrador queda como estaba antes de él.",
+      );
+    case "conflict":
+      return tri(
+        lang,
+        "Outra aba ou outro aparelho salvou este layout antes, então as suas últimas alterações não foram salvas. Se sair agora, elas se perdem.",
+        "Another tab or device saved this layout first, so your latest changes are not saved. If you leave now, they are lost.",
+        "Otra pestaña u otro dispositivo guardó este diseño antes, así que tus últimos cambios no se guardaron. Si sales ahora, se pierden.",
+      );
+    case "denied":
+      return tri(
+        lang,
+        "Sua sessão terminou, então as últimas alterações não foram salvas. Entre de novo para salvá-las; se sair agora, elas se perdem.",
+        "Your session ended, so your latest changes are not saved. Sign in again to save them; if you leave now, they are lost.",
+        "Tu sesión terminó, así que tus últimos cambios no se guardaron. Inicia sesión de nuevo para guardarlos; si sales ahora, se pierden.",
+      );
+    default:
+      return tri(
+        lang,
+        "As últimas alterações ainda não foram salvas. Se sair agora, elas se perdem.",
+        "Your latest changes are not saved yet. If you leave now, they are lost.",
+        "Tus últimos cambios aún no se guardaron. Si sales ahora, se pierden.",
+      );
+  }
+}

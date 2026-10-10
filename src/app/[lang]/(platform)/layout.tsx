@@ -21,7 +21,8 @@ import {
  * The site's shell: the sidebar, the header, the footer and the play-session
  * bar, around every page of the site. The developer docs and the developer
  * portal sit outside this group and draw their own frame, the way a
- * platform's developer site is a site of its own.
+ * platform's developer site is a site of its own, and so does Profile
+ * Studio ((editor)), which takes the whole window while somebody edits.
  */
 
 // Auth reads cookies, so it stays behind Suspense to keep the static shell
