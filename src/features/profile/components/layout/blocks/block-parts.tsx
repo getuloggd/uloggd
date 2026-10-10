@@ -166,7 +166,9 @@ export function IdentityActions({
         <Trophy size={15} />
         {tri(lang, "Premiações", "Awards", "Premios")}
       </Link>
-      {bundle.isOwner ? (
+      {/* In the studio the owner is already editing; these two would leave
+          it. */}
+      {bundle.isOwner && !bundle.inStudio ? (
         <>
           <Link
             className="profile-edit-link"
@@ -182,7 +184,7 @@ export function IdentityActions({
             {tri(lang, "Personalizar", "Customize", "Personalizar")}
           </Link>
         </>
-      ) : !bundle.interactionBlocked ? (
+      ) : !bundle.isOwner && !bundle.interactionBlocked ? (
         <>
           <FollowButton
             viewerId={viewerId}

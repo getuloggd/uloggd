@@ -13,6 +13,8 @@ import type { BlockType } from "@/features/profile/layout/layout-blocks";
  */
 export type StudioActions = {
   selectBlock: (id: string) => void;
+  /** Scrolls a block into view on the canvas (picked in the layers). */
+  revealBlock: (id: string) => void;
   selectSection: (id: string) => void;
   selectPage: () => void;
   stepBlock: (id: string, direction: -1 | 1) => void;
@@ -32,6 +34,8 @@ export type StudioActions = {
   resizeColumns: (sectionId: string, divider: number, delta: number) => void;
   stepSection: (id: string, direction: -1 | 1) => void;
   removeSection: (id: string) => void;
+  /** A copy of the section right after it, or the reason it cannot be. */
+  duplicateSection: (id: string) => void;
   addSection: (spans: readonly number[], index?: number) => void;
   /** Opens the properties (a sheet on a phone, the panel on a desktop). */
   showProperties: () => void;

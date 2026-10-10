@@ -221,6 +221,41 @@ properties. Below the `lg` breakpoint the panels become sheets opened from a
 bottom toolbar, and dragging starts only from the handle of the selected
 block, so it never takes over scrolling.
 
+Each desktop side panel folds to a slim rail of labelled buttons
+(`studio/studio-panels.ts`). Until the owner chooses, the palette is open
+from xl (1280px) up and folded below it, and the properties are open from xl
+up and, below it, while something is selected; a choice the owner makes is
+kept on that device in `localStorage` and wins over the defaults. The first
+paint does not wait for the script: the side panels, the phone toolbar and
+both forms of the exit button are drawn by the server and CSS shows the ones
+for the window, and the canvas stays unseen (keeping its place) until its
+room is measured, so nothing jumps into place. The canvas zooms to fit its
+room by default (`canvasFrame` in `studio-geometry.ts`, rounded down so the
+frame never needs a scrollbar it would then make room for) or at a fixed
+100, 75 or 50%, where it scrolls sideways and a drag scrolls it on both axes.
+A drag that starts inside an edge band does not scroll toward that edge
+until the pointer leaves the band or pushes further toward it.
+
+Whole layouts can start from a template (`layout-templates.ts`, offered in
+the editor's menu and, while the layout is still the default, at the top of
+the palette). Applying one keeps the owner's header and page settings and is
+one undo step. A section can be copied in place (`duplicateSection`); one
+holding a block that may appear only once is refused whole, and the refusal
+names that block. The palette can be searched by name and description in
+the reader's language, without accents or case, and "?" lists the keyboard
+shortcuts.
+
+The preview draws the page as a signed-in visitor gets it: the header shows
+Follow rather than the owner's links (the canvas's bundle says `inStudio`,
+and in the preview it is not the owner's), and, as while editing, its content
+is inert, so a link cannot leave the editor with the draft unsaved. While
+editing, the header leaves out the owner's own links to settings and to the
+studio. Leaving with a draft that is saved but not published asks first,
+because the profile it opens shows the published copy: publish and leave,
+leave with the draft, or keep editing. After an ended session the owner
+signs in in a new tab; coming back to the editor, or "Try again", sends the
+waiting save.
+
 When the owner's read reports `draft_incomplete`, the editor says so and
 saves nothing until the owner actually edits, so the stored draft (with the
 part this build cannot read) survives until they decide.

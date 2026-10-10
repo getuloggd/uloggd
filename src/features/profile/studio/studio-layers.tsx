@@ -3,6 +3,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  Copy,
   Eye,
   EyeOff,
   FileText,
@@ -124,6 +125,18 @@ export function LayersPanel({
                     <IconButton
                       label={tri(
                         lang,
+                        "Duplicar seção",
+                        "Duplicate section",
+                        "Duplicar sección",
+                      )}
+                      onClick={() => actions.duplicateSection(section.id)}
+                      className="size-8"
+                    >
+                      <Copy size={14} aria-hidden />
+                    </IconButton>
+                    <IconButton
+                      label={tri(
+                        lang,
                         "Remover seção",
                         "Remove section",
                         "Quitar sección",
@@ -178,7 +191,10 @@ export function LayersPanel({
                               data-layer-block={block.id}
                               aria-pressed={selected}
                               aria-describedby="studio-block-hint"
-                              onClick={() => actions.selectBlock(block.id)}
+                              onClick={() => {
+                                actions.selectBlock(block.id);
+                                actions.revealBlock(block.id);
+                              }}
                               onKeyDown={(
                                 event: KeyboardEvent<HTMLButtonElement>,
                               ) => {

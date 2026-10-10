@@ -29,11 +29,14 @@ export function CanvasBlockBody({
   block,
   state,
   placement,
+  preview,
   lang,
 }: {
   block: ProfileBlock;
   state: CanvasBlockData<BlockType>;
   placement: BlockPlacement;
+  /** Drawn for a visitor (the preview) rather than for its owner. */
+  preview: boolean;
   lang: UiLang;
 }) {
   const context = useContext(CanvasDataContext);
@@ -55,7 +58,7 @@ export function CanvasBlockBody({
     <BlockView
       block={block}
       data={state.data as BlockDataMap[BlockType]}
-      bundle={context.bundle}
+      bundle={context.views[preview ? "preview" : "editing"]}
       lang={lang}
       placement={placement}
     />

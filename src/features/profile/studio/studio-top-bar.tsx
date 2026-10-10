@@ -6,6 +6,8 @@ import {
   CircleDot,
   Eye,
   ExternalLink,
+  Keyboard,
+  LayoutTemplate,
   LoaderCircle,
   LogIn,
   Monitor,
@@ -22,14 +24,15 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
 import { DEVICES, type Device } from "@/features/profile/layout/profile-layout";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import type { SaveStatus } from "./layout-saver";
-import { IconButton } from "./studio-controls";
+import { IconButton, usePlatformMod } from "./studio-controls";
+import { ZOOM_CHOICES, type ZoomChoice } from "./studio-geometry";
 import {
   barButtonClass,
   iconButtonClass,
@@ -43,8 +46,6 @@ import {
   statusText,
   type Spoken,
 } from "./studio-text";
-
-const noSubscription = () => () => undefined;
 
 const DEVICE_ICONS = { mobile: Smartphone, tablet: Tablet, desktop: Monitor };
 
@@ -83,32 +84,29 @@ export function StudioTitle({
 
 /**
  * Leaves edit mode. It saves first and asks only when something cannot be
- * saved (the workspace decides), so it is a button rather than a link the
- * unsaved-changes guard would stop. Labelled on a desktop; an icon with its
- * name as a tooltip on smaller screens.
+ * saved or is not published (the workspace decides), so it is a button
+ * rather than a link the unsaved-changes guard would stop. Labelled on a
+ * desktop; an icon with its name as a tooltip on smaller screens. Both are
+ * drawn and CSS shows one, so the first paint, before the script knows the
+ * window, is already the right one.
  */
 export function ExitEditorButton({
   lang,
-  compact,
   leaving,
   onExit,
 }: {
   lang: UiLang;
-  compact: boolean;
   /** Saving before leaving: the button waits and says so. */
   leaving: boolean;
   onExit: () => void;
 }) {
   const label = exitEditorText(lang);
-  const icon = leaving ? (
-    <LoaderCircle
-      size={compact ? 17 : 14}
-      aria-hidden
-      className="animate-spin"
-    />
-  ) : (
-    <X size={compact ? 18 : 14} aria-hidden />
-  );
+  const icon = (size: number) =>
+    leaving ? (
+      <LoaderCircle size={size} aria-hidden className="animate-spin" />
+    ) : (
+      <X size={size + 1} aria-hidden />
+    );
   const shared = {
     "data-studio-exit": true,
     "aria-busy": leaving || undefined,
@@ -116,17 +114,21 @@ export function ExitEditorButton({
       if (!leaving) onExit();
     },
   };
-  if (compact)
-    return (
-      <IconButton label={label} {...shared}>
-        {icon}
-      </IconButton>
-    );
   return (
-    <button type="button" data-ui className={barButtonClass} {...shared}>
-      {icon}
-      {label}
-    </button>
+    <>
+      <IconButton label={label} className="lg:hidden" {...shared}>
+        {icon(17)}
+      </IconButton>
+      <button
+        type="button"
+        data-ui
+        className={cn(barButtonClass, "max-lg:hidden")}
+        {...shared}
+      >
+        {icon(13)}
+        {label}
+      </button>
+    </>
   );
 }
 
@@ -136,6 +138,7 @@ export function SaveStatusView({
   online,
   differs,
   onResolve,
+  onResume,
   loginHref,
 }: {
   lang: UiLang;
@@ -143,6 +146,8 @@ export function SaveStatusView({
   online: boolean;
   differs: boolean;
   onResolve: () => void;
+  /** Tries the save again once the owner signed in in the other tab. */
+  onResume: () => void;
   loginHref: string;
 }) {
   const text = statusText(lang, status, online);
@@ -201,13 +206,35 @@ export function SaveStatusView({
         </button>
       )}
       {status.state === "denied" && (
-        <Link
-          href={loginHref}
-          data-ui
-          className="flex-none text-11 font-semibold text-brand-bright underline underline-offset-2"
-        >
-          {tri(lang, "Entrar", "Sign in", "Iniciar sesión")}
-        </Link>
+        // Signing in here would leave the editor and the edit with it, so it
+        // opens in a new tab; coming back to this one tries the save again,
+        // and so does the button.
+        <>
+          <a
+            href={loginHref}
+            target="_blank"
+            rel="noopener"
+            data-ui
+            aria-label={tri(
+              lang,
+              "Entrar em uma nova aba",
+              "Sign in in a new tab",
+              "Iniciar sesión en una pestaña nueva",
+            )}
+            className="flex-none text-11 font-semibold text-brand-bright underline underline-offset-2"
+          >
+            {tri(lang, "Entrar", "Sign in", "Iniciar sesión")}
+          </a>
+          <button
+            type="button"
+            data-ui
+            data-studio-resume
+            onClick={onResume}
+            className="flex-none cursor-pointer text-11 font-semibold text-brand-bright underline underline-offset-2"
+          >
+            {tri(lang, "Tentar de novo", "Try again", "Reintentar")}
+          </button>
+        </>
       )}
     </div>
   );
@@ -267,15 +294,22 @@ export function DeviceSwitch({
   lang,
   device,
   onChange,
+  frame,
   zoom,
+  onZoom,
+  className,
 }: {
   lang: UiLang;
   device: Device;
   onChange: (device: Device) => void;
-  zoom: number;
+  /** The frame's zoom now and at "fit", once the canvas is measured. */
+  frame: { zoom: number; fit: number } | null;
+  zoom: ZoomChoice;
+  onZoom: (zoom: ZoomChoice) => void;
+  className?: string;
 }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className={cn("flex items-center gap-2", className)}>
       <div
         role="group"
         aria-label={tri(lang, "Aparelho", "Device", "Dispositivo")}
@@ -296,24 +330,107 @@ export function DeviceSwitch({
           );
         })}
       </div>
-      {zoom < 1 && (
-        <Tooltip
-          label={tri(
-            lang,
-            "A tela está reduzida para caber o aparelho inteiro",
-            "The canvas is zoomed out to fit the whole device",
-            "El lienzo está reducido para que quepa el dispositivo entero",
-          )}
-        >
-          <span
-            tabIndex={0}
-            className="rounded-6 px-1 text-10 font-semibold text-muted tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-brand-bright"
-          >
-            {Math.round(zoom * 100)}%
-          </span>
-        </Tooltip>
+      {frame && (
+        <ZoomMenu lang={lang} frame={frame} zoom={zoom} onZoom={onZoom} />
       )}
     </div>
+  );
+}
+
+function percent(zoom: number) {
+  return `${Math.round(zoom * 100)}%`;
+}
+
+/**
+ * The canvas's zoom: fitted to the room (the default, never above 100%) or
+ * a fixed size, where the canvas scrolls sideways when the frame is wider
+ * than its room. Ctrl with plus or minus stays the browser's own zoom.
+ */
+function ZoomMenu({
+  lang,
+  frame,
+  zoom,
+  onZoom,
+}: {
+  lang: UiLang;
+  frame: { zoom: number; fit: number };
+  zoom: ZoomChoice;
+  onZoom: (zoom: ZoomChoice) => void;
+}) {
+  const now = percent(frame.zoom);
+  const label =
+    zoom === "fit"
+      ? tri(
+          lang,
+          `Tela em ${now}, ajustada ao espaço. Mudar o zoom`,
+          `Canvas at ${now}, fitted to the space. Change the zoom`,
+          `Lienzo al ${now}, ajustado al espacio. Cambiar el zoom`,
+        )
+      : tri(
+          lang,
+          `Tela em ${now}. Mudar o zoom`,
+          `Canvas at ${now}. Change the zoom`,
+          `Lienzo al ${now}. Cambiar el zoom`,
+        );
+  return (
+    <DropdownMenu.Root>
+      <Tooltip label={tri(lang, "Zoom", "Zoom", "Zoom")}>
+        <DropdownMenu.Trigger asChild>
+          <button
+            type="button"
+            data-ui
+            data-motion="none"
+            data-studio-zoom
+            aria-label={label}
+            className="inline-flex min-h-8 min-w-12 cursor-pointer items-center justify-center rounded-8 px-1.5 text-11 font-semibold text-dim tabular-nums transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-popup-open:bg-hover"
+          >
+            {now}
+          </button>
+        </DropdownMenu.Trigger>
+      </Tooltip>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={6} className="w-56">
+          <DropdownMenu.RadioGroup
+            value={String(zoom)}
+            onValueChange={(value: string) =>
+              onZoom(ZOOM_CHOICES.find((one) => String(one) === value) ?? "fit")
+            }
+          >
+            {ZOOM_CHOICES.map((one) => (
+              <DropdownMenu.RadioItem
+                key={String(one)}
+                value={String(one)}
+                closeOnClick
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  {one === "fit"
+                    ? tri(
+                        lang,
+                        "Ajustar à tela",
+                        "Fit to screen",
+                        "Ajustar a la pantalla",
+                      )
+                    : percent(one)}
+                </span>
+                {one === "fit" && (
+                  <span className="text-10 text-muted tabular-nums">
+                    {percent(frame.fit)}
+                  </span>
+                )}
+                <Check
+                  size={14}
+                  aria-hidden
+                  className={cn(
+                    "flex-none text-brand-bright",
+                    zoom !== one && "invisible",
+                  )}
+                />
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 
@@ -323,6 +440,8 @@ export function StudioMenu({
   canDiscard,
   onDiscard,
   onReset,
+  onTemplates,
+  onShortcuts,
   showProfileLink,
 }: {
   lang: UiLang;
@@ -330,6 +449,8 @@ export function StudioMenu({
   canDiscard: boolean;
   onDiscard: () => void;
   onReset: () => void;
+  onTemplates: () => void;
+  onShortcuts: () => void;
   /** Below xl the bar has no room for the link, so it moves in here. */
   showProfileLink: boolean;
 }) {
@@ -362,6 +483,28 @@ export function StudioMenu({
               <DropdownMenu.Separator />
             </>
           )}
+          <DropdownMenu.Item onSelect={onTemplates}>
+            <LayoutTemplate size={15} aria-hidden />
+            {tri(
+              lang,
+              "Modelos de layout",
+              "Layout templates",
+              "Plantillas de diseño",
+            )}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={onShortcuts}>
+            <Keyboard size={15} aria-hidden />
+            <span className="min-w-0 flex-1">
+              {tri(
+                lang,
+                "Atalhos do teclado",
+                "Keyboard shortcuts",
+                "Atajos de teclado",
+              )}
+            </span>
+            <kbd className="flex-none font-[inherit] text-10 text-muted">?</kbd>
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator />
           <DropdownMenu.Item disabled={!canDiscard} onSelect={onDiscard}>
             <RotateCcw size={15} aria-hidden />
             {tri(
@@ -402,11 +545,7 @@ export function UndoRedo({
   className?: string;
 }) {
   // The shortcut as this keyboard writes it.
-  const mod = useSyncExternalStore(
-    noSubscription,
-    () => (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"),
-    () => "Ctrl+",
-  );
+  const mod = usePlatformMod();
   return (
     <div className={cn("flex items-center gap-0.5", className)}>
       <IconButton
@@ -464,9 +603,11 @@ export function PreviewToggle({
 export function ViewProfileLink({
   lang,
   href,
+  className,
 }: {
   lang: UiLang;
   href: string;
+  className?: string;
 }) {
   return (
     <Link
@@ -474,7 +615,7 @@ export function ViewProfileLink({
       target="_blank"
       rel="noopener"
       data-ui
-      className={barButtonClass}
+      className={cn(barButtonClass, className)}
     >
       <ExternalLink size={14} aria-hidden />
       {uiText(lang).seeProfile}

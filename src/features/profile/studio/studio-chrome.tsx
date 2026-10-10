@@ -37,6 +37,7 @@ export function MobileToolbar({
   onPreview,
   onUndo,
   onRedo,
+  className,
 }: {
   lang: UiLang;
   preview: boolean;
@@ -46,11 +47,15 @@ export function MobileToolbar({
   onPreview: () => void;
   onUndo: () => void;
   onRedo: () => void;
+  className?: string;
 }) {
   return (
     <nav
       aria-label={tri(lang, "Ferramentas", "Tools", "Herramientas")}
-      className="grid flex-none grid-cols-6 border-t border-line bg-panel px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))]"
+      className={cn(
+        "grid flex-none grid-cols-6 border-t border-line bg-panel px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))]",
+        className,
+      )}
     >
       <ToolbarButton
         label={tri(lang, "Adicionar", "Add", "Añadir")}
@@ -118,6 +123,77 @@ function ToolbarButton({
       {icon}
       <span className="max-w-full truncate">{label}</span>
     </button>
+  );
+}
+
+/**
+ * How a side panel is drawn: open, folded to its rail, or, before the script
+ * knows the window and the owner's choice, "auto": folded below xl and open
+ * from it, by CSS alone, which is the default (`studio-panels.ts`), so the
+ * first paint is already the right one.
+ */
+export type PanelState = "open" | "closed" | "auto";
+
+const PANEL_WIDTH = {
+  insert: { open: "w-68", auto: "xl:w-68" },
+  properties: { open: "w-76 xl:w-80", auto: "xl:w-80" },
+} as const;
+
+/**
+ * A side panel of the desktop editor: its content when open, a slim rail of
+ * labelled buttons that open it when folded. Below lg the panels are sheets,
+ * so the aside is not drawn there (and hidden by CSS on the first paint).
+ */
+export function SidePanel({
+  side,
+  state,
+  label,
+  rail,
+  children,
+}: {
+  side: "insert" | "properties";
+  state: PanelState;
+  label: string;
+  rail: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <aside
+      aria-label={label}
+      data-studio-panel={side}
+      data-state={state}
+      data-studio-properties={side === "properties" || undefined}
+      className={cn(
+        "flex min-h-0 flex-none flex-col border-line bg-panel max-lg:hidden",
+        side === "insert" ? "border-r" : "border-l",
+        state === "open"
+          ? PANEL_WIDTH[side].open
+          : state === "closed"
+            ? "w-12"
+            : cn("w-12", PANEL_WIDTH[side].auto),
+      )}
+    >
+      {state !== "open" && (
+        <div
+          className={cn(
+            "flex flex-col items-center",
+            state === "auto" && "xl:hidden",
+          )}
+        >
+          {rail}
+        </div>
+      )}
+      {state !== "closed" && (
+        <div
+          className={cn(
+            "flex min-h-0 flex-1 flex-col",
+            state === "auto" && "max-xl:hidden",
+          )}
+        >
+          {children}
+        </div>
+      )}
+    </aside>
   );
 }
 

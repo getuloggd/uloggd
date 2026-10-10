@@ -1,7 +1,13 @@
 "use client";
 
-import { X } from "lucide-react";
-import { useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { LayoutTemplate, Search, X } from "lucide-react";
+import {
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   BLOCKS,
   BLOCK_CATEGORIES,
@@ -17,8 +23,9 @@ import {
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { BLOCK_ICONS } from "./block-icons";
+import { searchBlockTypes } from "./studio-blocks";
 import { IconButton } from "./studio-controls";
-import { panelHeadingClass } from "./studio-ui";
+import { inputClass, panelHeadingClass } from "./studio-ui";
 import { langIndex, refusalMessage } from "./studio-text";
 import type { DragPayload } from "./use-canvas-drag";
 
@@ -26,7 +33,8 @@ import type { DragPayload } from "./use-canvas-drag";
 const DRAG_THRESHOLD = 6;
 
 /**
- * The palette: every block type by category, with what it shows.
+ * The palette: every block type by category, with what it shows, and a
+ * search over their names and descriptions in the reader's language.
  *
  * A click adds the block after the selected one (or where the empty column's
  * "Add" pointed); dragging it with a mouse or a pen puts it where it is
@@ -41,6 +49,7 @@ export function InsertPanel({
   onInsert,
   onRefused,
   startDrag,
+  onTemplates,
 }: {
   layout: ProfileLayout;
   lang: UiLang;
@@ -51,9 +60,17 @@ export function InsertPanel({
   onRefused: (message: string) => void;
   /** Present on the desktop workspace, where the canvas is beside the palette. */
   startDrag?: (payload: DragPayload, x: number, y: number) => void;
+  /** Offers the layout templates at the top, while the layout is the default. */
+  onTemplates?: () => void;
 }) {
   const index = langIndex(lang);
   const dragged = useRef(false);
+  const [query, setQuery] = useState("");
+  const found = useMemo(
+    () => new Set(searchBlockTypes(query, index)),
+    [query, index],
+  );
+  const searching = query.trim().length > 0;
 
   function pressStart(
     event: ReactPointerEvent<HTMLButtonElement>,
@@ -66,6 +83,12 @@ export function InsertPanel({
     const origin = { x: event.clientX, y: event.clientY };
     const label = BLOCKS[type].name[index];
     const move = (moveEvent: PointerEvent) => {
+      // The button was let go somewhere the release was never heard (outside
+      // the window, over a native scrollbar): no drag without a held button.
+      if (moveEvent.buttons === 0) {
+        stop();
+        return;
+      }
       const distance = Math.hypot(
         moveEvent.clientX - origin.x,
         moveEvent.clientY - origin.y,
@@ -83,14 +106,79 @@ export function InsertPanel({
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", stop);
       window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("blur", stop);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", stop);
     window.addEventListener("pointercancel", stop);
+    window.addEventListener("blur", stop);
   }
 
+  const searchLabel = tri(
+    lang,
+    "Buscar blocos",
+    "Search blocks",
+    "Buscar bloques",
+  );
   return (
     <div className="flex flex-col">
+      <div className="relative mx-3 mt-3">
+        <Search
+          size={15}
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+        />
+        <input
+          type="search"
+          data-insert-search
+          aria-label={searchLabel}
+          placeholder={searchLabel}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+            // Escape empties the search first; the workspace hears the next.
+            if (event.key === "Escape" && query) {
+              event.preventDefault();
+              setQuery("");
+            }
+          }}
+          className={cn(inputClass, "pl-9")}
+        />
+      </div>
+      {onTemplates && !searching && (
+        <button
+          type="button"
+          data-ui
+          data-studio-templates-entry
+          onClick={onTemplates}
+          className="group/templates mx-3 mt-3 grid cursor-pointer grid-cols-[36px_minmax(0,1fr)] items-center gap-3 rounded-10 border border-dashed border-line-strong p-2 text-left transition-colors duration-(--motion-quick) hover:border-brand/50 hover:bg-brand-wash focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright"
+        >
+          <span
+            aria-hidden
+            className="grid size-9 place-items-center rounded-8 border border-line bg-inset text-dim group-hover/templates:text-brand-bright"
+          >
+            <LayoutTemplate size={17} />
+          </span>
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate text-12 font-semibold text-fg">
+              {tri(
+                lang,
+                "Começar de um modelo",
+                "Start from a template",
+                "Empezar con una plantilla",
+              )}
+            </span>
+            <span className="text-11 leading-normal text-muted">
+              {tri(
+                lang,
+                "Um layout pronto, para mudar do seu jeito depois.",
+                "A finished layout, to change your way afterwards.",
+                "Un diseño listo, para cambiarlo a tu manera después.",
+              )}
+            </span>
+          </span>
+        </button>
+      )}
       {targetLabel && (
         <div className="mx-3 mt-3 flex items-center gap-2 rounded-9 border border-brand/35 bg-brand-wash py-1 pr-1 pl-3 text-11 text-brand-tonal">
           <span className="min-w-0 flex-1">
@@ -117,8 +205,9 @@ export function InsertPanel({
       )}
       {BLOCK_CATEGORIES.map((category) => {
         const types = BLOCK_TYPES.filter(
-          (type) => BLOCKS[type].category === category,
+          (type) => BLOCKS[type].category === category && found.has(type),
         );
+        if (!types.length) return null;
         return (
           <section
             key={category}
@@ -191,6 +280,19 @@ export function InsertPanel({
           </section>
         );
       })}
+      {/* Said out loud too, so typing a word with no match is not silence. */}
+      <p role="status" className="px-4">
+        {found.size === 0 && (
+          <span className="block py-6 text-center text-12 text-muted">
+            {tri(
+              lang,
+              "Nenhum bloco encontrado.",
+              "No blocks found.",
+              "No se encontró ningún bloque.",
+            )}
+          </span>
+        )}
+      </p>
     </div>
   );
 }

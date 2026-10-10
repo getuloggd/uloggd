@@ -1,6 +1,14 @@
 "use client";
 
-import { Layers, Plus } from "lucide-react";
+import {
+  Layers,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Plus,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -11,6 +19,7 @@ import {
   useState,
   useSyncExternalStore,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
 } from "react";
 import { createPortal } from "react-dom";
@@ -26,7 +35,9 @@ import {
 import {
   addBlock,
   addSection,
+  applyTemplate,
   duplicateBlock,
+  duplicateSection,
   findBlock,
   findColumn,
   moveBlock,
@@ -37,6 +48,7 @@ import {
   stepBlock,
   stepSection,
 } from "@/features/profile/layout/layout-operations";
+import { findTemplate } from "@/features/profile/layout/layout-templates";
 import {
   LAYOUT_LIMITS,
   type Device,
@@ -50,6 +62,8 @@ import {
   IncompleteNotice,
   MobileToolbar,
   NoticeToast,
+  SidePanel,
+  type PanelState,
   type ToolSheet,
 } from "./studio-chrome";
 import {
@@ -57,19 +71,30 @@ import {
   type ColumnChoice,
   type StudioActions,
 } from "./studio-context";
-import { Sheet } from "./studio-controls";
+import { IconButton, Sheet } from "./studio-controls";
 import {
   ConflictDialog,
   DiscardDialog,
+  ExitDraftDialog,
   LeaveDialog,
   PublishIncompleteDialog,
   RemoveBlockDialog,
   RemoveSectionDialog,
   ResetDialog,
+  ShortcutsDialog,
 } from "./studio-dialogs";
 import { InsertPanel } from "./studio-insert";
 import { LayersPanel } from "./studio-layers";
+import {
+  choosePanel,
+  panelOpen,
+  parsePanelPrefs,
+  readPanelPrefs,
+  subscribePanelPrefs,
+  type PanelSide,
+} from "./studio-panels";
 import { PropertiesPanel } from "./studio-properties";
+import { TemplatesDialog } from "./studio-templates";
 import {
   DeviceSwitch,
   ExitEditorButton,
@@ -83,24 +108,29 @@ import {
 } from "./studio-top-bar";
 import { hasAuthoredContent, hiddenEverywhere } from "./studio-blocks";
 import {
-  FRAME_BORDER,
+  canvasFrame,
   deviceForWidth,
-  deviceFrame,
   pageGutter,
+  type ZoomChoice,
 } from "./studio-geometry";
-import { typingTarget, workspaceCommand } from "./studio-keys";
+import { escapeAction, typingTarget, workspaceCommand } from "./studio-keys";
 import {
   addedMessage,
   blockLabel,
+  langIndex,
   leaveWarning,
   movedMessage,
   spansText,
 } from "./studio-text";
+import { panelHeadingClass } from "./studio-ui";
 import { useCanvasDrag, type DragPayload } from "./use-canvas-drag";
 import { layoutKey, useStudio, type StudioInitial } from "./use-studio";
 
 const DESKTOP_QUERY = "(min-width: 1024px)";
-/** Wide enough for "View profile" on the bar as well; below, it is in the menu. */
+/**
+ * Wide enough for "View profile" on the bar and for both panels open by
+ * default; below, the link is in the menu and the palette starts folded.
+ */
 const WIDE_QUERY = "(min-width: 1280px)";
 
 function subscribeDesktop(change: () => void) {
@@ -125,6 +155,17 @@ function subscribeOnline(change: () => void) {
 }
 
 const noSubscription = () => () => undefined;
+
+/** Where a key press belongs to something open over the editor. */
+const OVERLAYS = '[role="dialog"], [role="menu"], [role="listbox"]';
+
+/**
+ * Stands in for the viewer in the preview: somebody signed in who is not the
+ * owner, so the header draws Follow instead of the owner's links, as a
+ * visitor gets it. Nothing in the preview can be used (it is inert), so this
+ * id never reaches a request.
+ */
+const PREVIEW_VISITOR = "studio-preview-visitor";
 
 /**
  * Which copy of a block holds the focus, the canvas's or the layers', so a
@@ -210,13 +251,16 @@ function columnLabel(
       );
 }
 
+const PANEL_TABS = ["insert", "layers"] as const;
+
 /**
  * Profile Studio: the owner's workspace for composing their profile.
  *
- * Three panels on a desktop (insert and layers, the canvas, properties) and a
- * full-width canvas with a bottom toolbar and sheets below that. One document,
- * edited through the pure operations, autosaved as a draft and published on
- * request; see docs/architecture/profile-studio.md.
+ * Three panels on a desktop (insert and layers, the canvas, properties), each
+ * side panel foldable to a rail, and a full-width canvas with a bottom
+ * toolbar and sheets below that. One document, edited through the pure
+ * operations, autosaved as a draft and published on request; see
+ * docs/architecture/profile-studio.md.
  */
 export function StudioWorkspace({
   initial,
@@ -230,7 +274,7 @@ export function StudioWorkspace({
   /** What the profile's blocks share, read by the page as the owner. */
   bundle: ProfileBundle;
 }) {
-  const studio = useStudio(initial, lang);
+  const studio = useStudio(initial, lang, bundle.profile.id);
   const router = useRouter();
   const {
     layout,
@@ -246,9 +290,25 @@ export function StudioWorkspace({
   const still = useStill();
 
   // One cache of block reads for the session, so the canvas asks for a
-  // block's data only when what it reads changes.
+  // block's data only when what it reads changes. The blocks read with the
+  // owner's bundle and are drawn with the one for the mode on screen.
   const [reads] = useState(() => new CanvasReads());
-  const canvasData = useMemo(() => ({ bundle, reads }), [bundle, reads]);
+  const canvasData = useMemo(
+    () => ({
+      bundle,
+      reads,
+      views: {
+        editing: { ...bundle, inStudio: true },
+        preview: {
+          ...bundle,
+          inStudio: true,
+          isOwner: false,
+          viewerId: PREVIEW_VISITOR,
+        },
+      },
+    }),
+    [bundle, reads],
+  );
 
   const isDesktop = useSyncExternalStore(
     subscribeDesktop,
@@ -270,8 +330,18 @@ export function StudioWorkspace({
     () => true,
     () => false,
   );
+  const storedPanels = useSyncExternalStore(
+    subscribePanelPrefs,
+    readPanelPrefs,
+    () => null,
+  );
+  const panelPrefs = useMemo(
+    () => parsePanelPrefs(storedPanels),
+    [storedPanels],
+  );
 
   const [chosenDevice, setChosenDevice] = useState<Device>("desktop");
+  const [zoomChoice, setZoomChoice] = useState<ZoomChoice>("fit");
   const [preview, setPreview] = useState(false);
   const [panel, setPanel] = useState<"insert" | "layers">("insert");
   const [sheet, setSheet] = useState<ToolSheet | null>(null);
@@ -290,17 +360,32 @@ export function StudioWorkspace({
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [conflictHidden, setConflictHidden] = useState(false);
-  // Leaving: saving first, then the reason it could not, when it could not.
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // Leaving: saving first, then the reason it could not, when it could not,
+  // or the question about a draft that is saved but not published.
   const [leaving, setLeaving] = useState(false);
   const [leaveReason, setLeaveReason] = useState<string | null>(null);
+  const [exitDraft, setExitDraft] = useState(false);
+  // "Publish and leave" on an incomplete draft asks that question first.
+  const [leaveAfterPublish, setLeaveAfterPublish] = useState(false);
   const [available, setAvailable] = useState(0);
   const [pageWidth, setPageWidth] = useState(0);
 
-  // A new conflict always asks, even if the previous one was set aside.
+  // A new conflict always asks, even if the previous one was set aside; a
+  // save that went through answers the question about leaving without it.
   const [lastStatus, setLastStatus] = useState(status);
   if (status !== lastStatus) {
     setLastStatus(status);
     if (status.state === "conflict") setConflictHidden(false);
+    if (status.state === "saved") setLeaveReason(null);
+  }
+  // A sheet belongs below lg and a panel above it: crossing lg closes the
+  // sheet, which would otherwise come back open on the way back down.
+  const [wasDesktop, setWasDesktop] = useState(isDesktop);
+  if (wasDesktop !== isDesktop) {
+    setWasDesktop(isDesktop);
+    setSheet(null);
   }
 
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -333,21 +418,15 @@ export function StudioWorkspace({
       ? deviceForWidth(pageWidth)
       : "mobile";
   // On a desktop the canvas is a frame as wide as the device plus the page's
-  // own margins and the frame's border, zoomed out when the room is narrower
-  // than that, so the profile inside lays out as that device.
+  // own margins and the frame's border, zoomed to fit (or as the owner
+  // chose), so the profile inside lays out as that device.
   const gutter = pageGutter(device, layout.page);
-  const chrome = 2 * (gutter + FRAME_BORDER);
-  const fit = deviceFrame(device, Math.max(available - chrome, 1));
-  const frame =
-    isDesktop && available > 0
-      ? {
-          width: fit.width + chrome,
-          zoom: Math.min(
-            1,
-            Math.round((available / (fit.width + chrome)) * 1000) / 1000,
-          ),
-        }
-      : { width: 0, zoom: 1 };
+  const frame = isDesktop
+    ? canvasFrame({ device, available, gutter, zoom: zoomChoice })
+    : null;
+  // Until the canvas's room is measured its content waits unseen, keeping
+  // its place: drawn at the wrong width it would jump into the frame.
+  const measured = available > 0;
 
   // What visitors see as a string once per published copy, the draft's once
   // per edit.
@@ -355,10 +434,10 @@ export function StudioWorkspace({
     () => layoutKey(published.layout ?? defaultLayout()),
     [published.layout],
   );
-  const differs = useMemo(
-    () => layoutKey(layout) !== publishedKey,
-    [layout, publishedKey],
-  );
+  const defaultKey = useMemo(() => layoutKey(defaultLayout()), []);
+  const currentKey = useMemo(() => layoutKey(layout), [layout]);
+  const differs = currentKey !== publishedKey;
+  const untouched = currentKey === defaultKey;
 
   const selectedPlace =
     selection?.kind === "block" ? findBlock(layout, selection.id) : null;
@@ -376,6 +455,16 @@ export function StudioWorkspace({
           ? selection
           : null
         : null;
+
+  const panelContext = {
+    prefs: panelPrefs,
+    wide: isWide,
+    selected: validSelection !== null,
+  };
+  const insertOpen = panelOpen("insert", panelContext);
+  const propertiesOpen = panelOpen("properties", panelContext);
+  const panelState = (open: boolean): PanelState =>
+    !mounted ? "auto" : open ? "open" : "closed";
 
   const targetLabel = useMemo(() => {
     if (!insertTarget) return null;
@@ -405,14 +494,33 @@ export function StudioWorkspace({
 
   // Everything the canvas, the layers and the palette ask for, as one object
   // made once; each function reads the latest state through this ref.
-  const latest = useRef({ layout, lang, isDesktop, still });
+  const latest = useRef({
+    layout,
+    lang,
+    isDesktop,
+    still,
+    differs,
+    insertOpen,
+    propertiesOpen,
+    selection: validSelection,
+  });
   useLayoutEffect(() => {
-    latest.current = { layout, lang, isDesktop, still };
+    latest.current = {
+      layout,
+      lang,
+      isDesktop,
+      still,
+      differs,
+      insertOpen,
+      propertiesOpen,
+      selection: validSelection,
+    };
   });
 
   // After a keyboard move or a removal the focus goes back to the block, or
   // its neighbour: changing the document remounts or reorders elements,
-  // which drops focus otherwise.
+  // which drops focus otherwise. Folding a panel hands the focus to the
+  // control that unfolds it, the same way.
   useLayoutEffect(() => {
     const selector = focusAfter.current;
     if (!selector) return;
@@ -427,10 +535,32 @@ export function StudioWorkspace({
     requestAnimationFrame(() =>
       document.querySelector(`[data-block-id="${id}"]`)?.scrollIntoView({
         block: "nearest",
+        inline: "nearest",
         behavior: latest.current.still ? "auto" : "smooth",
       }),
     );
   }, []);
+
+  const revealSection = useCallback((id: string) => {
+    requestAnimationFrame(() =>
+      document.querySelector(`[data-section-id="${id}"]`)?.scrollIntoView({
+        block: "nearest",
+        behavior: latest.current.still ? "auto" : "smooth",
+      }),
+    );
+  }, []);
+
+  /**
+   * Opens or folds a side panel, as the owner's choice for this device, and
+   * puts the focus on `focus` once it is drawn.
+   */
+  const setPanelOpen = useCallback(
+    (side: PanelSide, open: boolean, focus: string) => {
+      focusAfter.current = focus;
+      choosePanel(side, open);
+    },
+    [],
+  );
 
   /** Removes a block now, saying so, and keeps the keyboard's place. */
   const removeNow = useCallback(
@@ -497,6 +627,7 @@ export function StudioWorkspace({
     };
     return {
       selectBlock: (id) => setSelection({ kind: "block", id }),
+      revealBlock: reveal,
       selectSection: (id) => setSelection({ kind: "section", id }),
       selectPage: () => setSelection(null),
       stepBlock: (id, direction) => {
@@ -571,8 +702,10 @@ export function StudioWorkspace({
       insertInto: (columnId) => {
         setInsertTarget(columnId);
         setPreview(false);
-        if (latest.current.isDesktop) setPanel("insert");
-        else setSheet("add");
+        if (latest.current.isDesktop) {
+          setPanel("insert");
+          if (!latest.current.insertOpen) choosePanel("insert", true);
+        } else setSheet("add");
       },
       addBlockAt: (type, columnId, index) => {
         addAt(type, { columnId, index });
@@ -627,6 +760,24 @@ export function StudioWorkspace({
         if (holds && !required) setConfirmSection({ id, focus });
         else removeSectionNow(id, focus);
       },
+      duplicateSection: (id) => {
+        const language = latest.current.lang;
+        const outcome = run((doc) => duplicateSection(doc, id), {
+          message: (doc, focus) => {
+            const at = doc.sections.findIndex((one) => one.id === focus);
+            return tri(
+              language,
+              `Seção copiada para a posição ${at + 1}.`,
+              `Section copied to position ${at + 1}.`,
+              `Sección copiada en la posición ${at + 1}.`,
+            );
+          },
+        });
+        if (outcome?.ok && outcome.focus) {
+          setSelection({ kind: "section", id: outcome.focus });
+          revealSection(outcome.focus);
+        }
+      },
       addSection: (spans, index) => {
         const language = latest.current.lang;
         const outcome = run((doc) => addSection(doc, spans, index), {
@@ -641,20 +792,14 @@ export function StudioWorkspace({
           },
         });
         if (outcome?.ok && outcome.focus) {
-          const focus = outcome.focus;
-          setSelection({ kind: "section", id: focus });
-          requestAnimationFrame(() =>
-            document
-              .querySelector(`[data-section-id="${focus}"]`)
-              ?.scrollIntoView({
-                block: "nearest",
-                behavior: latest.current.still ? "auto" : "smooth",
-              }),
-          );
+          setSelection({ kind: "section", id: outcome.focus });
+          revealSection(outcome.focus);
         }
       },
       showProperties: () => {
         if (!latest.current.isDesktop) setSheet("properties");
+        else if (!latest.current.propertiesOpen)
+          choosePanel("properties", true);
       },
       columnChoices: (blockId): ColumnChoice[] => {
         const { layout: current, lang: language } = latest.current;
@@ -671,7 +816,7 @@ export function StudioWorkspace({
         );
       },
     };
-  }, [run, setSelection, reveal, removeNow, removeSectionNow]);
+  }, [run, setSelection, reveal, revealSection, removeNow, removeSectionNow]);
 
   const insertClick = useCallback(
     (type: BlockType) => {
@@ -690,6 +835,35 @@ export function StudioWorkspace({
     },
     [insertPlace, lang, run, setSelection, reveal],
   );
+
+  /** A whole template in place of the layout, as one step undo takes back. */
+  const applyLayoutTemplate = useCallback(
+    (templateId: string) => {
+      const name = findTemplate(templateId)?.name[langIndex(lang)] ?? "";
+      const outcome = run((doc) => applyTemplate(doc, templateId), {
+        message: () =>
+          tri(
+            lang,
+            `Modelo ${name} aplicado. Desfazer traz o layout anterior de volta.`,
+            `${name} template applied. Undo brings the previous layout back.`,
+            `Plantilla ${name} aplicada. Deshacer recupera el diseño anterior.`,
+          ),
+      });
+      if (!outcome) return;
+      setSelection(null);
+      setInsertTarget(null);
+      scrollerRef.current?.scrollTo({
+        top: 0,
+        left: 0,
+        behavior: still ? "auto" : "smooth",
+      });
+    },
+    [lang, run, setSelection, still],
+  );
+  const openTemplates = useCallback(() => {
+    setSheet(null);
+    setTemplatesOpen(true);
+  }, []);
 
   const onDrop = useCallback(
     (
@@ -726,8 +900,8 @@ export function StudioWorkspace({
     onCancel: onCancelDrag,
   });
 
-  // The workspace's keys: undo and redo, and Escape to leave the preview or
-  // let go of the selection.
+  // The workspace's keys: undo and redo, the shortcuts' help, and Escape to
+  // leave the preview, go back to what is selected or let go of it.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       // Somebody nearer used the key already: an open suggestion list in the
@@ -735,14 +909,35 @@ export function StudioWorkspace({
       if (event.defaultPrevented) return;
       const command = workspaceCommand(event, typingTarget(event.target));
       if (!command) return;
+      const target = event.target as Element | null;
+      // A dialog or menu owns the keys while it is open: an undo behind the
+      // exit question would change what it just said was saved.
+      if (target?.closest?.(OVERLAYS)) return;
+      if (command === "help") {
+        event.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
       if (command === "escape") {
-        const target = event.target as Element | null;
-        if (
-          target?.closest?.('[role="dialog"], [role="menu"], [role="listbox"]')
-        )
-          return;
-        if (preview) setPreview(false);
-        else setSelection(null);
+        const selected = latest.current.selection;
+        const action = escapeAction({
+          preview,
+          selected: selected !== null,
+          inProperties: Boolean(target?.closest?.("[data-studio-properties]")),
+        });
+        if (action === "leave-preview") setPreview(false);
+        else if (action === "return-to-canvas" && selected) {
+          const element = document.querySelector<HTMLElement>(
+            selected.kind === "block"
+              ? `[data-block-id="${selected.id}"]`
+              : `[data-section-tab="${selected.id}"]`,
+          );
+          if (element) {
+            event.preventDefault();
+            element.focus({ preventScroll: true });
+            element.scrollIntoView({ block: "nearest", inline: "nearest" });
+          } else setSelection(null);
+        } else setSelection(null);
         return;
       }
       event.preventDefault();
@@ -754,22 +949,65 @@ export function StudioWorkspace({
   }, [preview, setSelection, undo, redo]);
 
   const profileHref = `/${lang}/u/${encodeURIComponent(username)}`;
+  /** Goes to the owner's profile; the button stays busy until it is gone. */
+  const leaveNow = () => {
+    setLeaving(true);
+    router.push(profileHref);
+  };
+  /**
+   * Goes to the owner's profile once everything on screen is saved: an edit
+   * made while a publish was on the wire, or behind the exit question, would
+   * otherwise be dropped with the page. A failed save asks, as `leave` does.
+   */
+  const goToProfile = async () => {
+    setLeaving(true);
+    if (await studio.flush()) {
+      router.push(profileHref);
+      return;
+    }
+    setLeaving(false);
+    if (studio.saveStatus().state === "conflict") setConflictHidden(false);
+    else
+      setLeaveReason(leaveWarning(lang, studio.saveStatus(), navigator.onLine));
+  };
   /**
    * Leaves edit mode for the owner's profile, where the site's shell is back.
    * What is waiting is sent now rather than after the pause; when that fails
-   * (offline, a conflict, a refused change, an ended session) the owner is
-   * asked with the reason before anything is left behind.
+   * (offline, a refused change, an ended session) the owner is asked with
+   * the reason before anything is left behind, and a conflict asks its own
+   * question instead. A draft that is saved but not published asks whether
+   * to publish first: the profile shows the published copy.
    */
   const leave = async () => {
     if (leaving) return;
     setLeaving(true);
     const saved = await studio.flush();
+    if (saved && !latest.current.differs) {
+      router.push(profileHref);
+      return;
+    }
     setLeaving(false);
-    if (saved) router.push(profileHref);
+    if (saved) setExitDraft(true);
+    else if (studio.saveStatus().state === "conflict") setConflictHidden(false);
     else
       setLeaveReason(leaveWarning(lang, studio.saveStatus(), navigator.onLine));
   };
-  const loginHref = `/${lang}/login?next=${encodeURIComponent(`/${lang}/studio`)}`;
+  const publishAndLeave = async () => {
+    if (studio.incomplete) {
+      // Publishing would drop the part this build cannot show; that has its
+      // own question, and leaving follows its answer.
+      setExitDraft(false);
+      setLeaveAfterPublish(true);
+      setConfirmPublish(true);
+      return;
+    }
+    const done = await studio.publish();
+    setExitDraft(false);
+    if (done) await goToProfile();
+  };
+  // Signing in again happens in another tab, which lands on the profile:
+  // a second editor there could only conflict with this one.
+  const loginHref = `/${lang}/login?next=${encodeURIComponent(profileHref)}`;
   const editing = !preview;
   const removing = confirmRemove ? findBlock(layout, confirmRemove.id) : null;
   const removingSection = confirmSection
@@ -788,6 +1026,28 @@ export function StudioWorkspace({
   const deselect = (event: MouseEvent) => {
     if (event.target === event.currentTarget) setSelection(null);
   };
+  // Before the script knows the window both the desktop's panels and the
+  // phone's toolbar are drawn, and CSS shows the right ones.
+  const showDesktop = isDesktop || !mounted;
+  const showMobile = !isDesktop || !mounted;
+
+  /** The panel tabs follow the arrow keys, as tabs do. */
+  const moveTab = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const at = PANEL_TABS.indexOf(panel);
+    const next =
+      event.key === "Home"
+        ? PANEL_TABS[0]
+        : event.key === "End"
+          ? PANEL_TABS[PANEL_TABS.length - 1]
+          : PANEL_TABS[
+              (at + (event.key === "ArrowRight" ? 1 : -1) + PANEL_TABS.length) %
+                PANEL_TABS.length
+            ];
+    setPanel(next);
+    focusAfter.current = `#studio-tab-${next}`;
+  };
 
   const insertPanel = (
     <InsertPanel
@@ -798,6 +1058,7 @@ export function StudioWorkspace({
       onInsert={insertClick}
       onRefused={(message) => say(message, "error")}
       startDrag={isDesktop ? startDrag : undefined}
+      onTemplates={untouched ? openTemplates : undefined}
     />
   );
   const layersPanel = (
@@ -813,6 +1074,13 @@ export function StudioWorkspace({
       run={run}
     />
   );
+  const panelLabels = {
+    collapse: tri(lang, "Recolher painel", "Collapse panel", "Contraer panel"),
+    expand: tri(lang, "Expandir painel", "Expand panel", "Expandir panel"),
+    add: tri(lang, "Adicionar bloco", "Add a block", "Añadir un bloque"),
+    layers: tri(lang, "Camadas", "Layers", "Capas"),
+    properties: tri(lang, "Propriedades", "Properties", "Propiedades"),
+  };
 
   return (
     <StudioActionsContext.Provider value={actions}>
@@ -833,16 +1101,15 @@ export function StudioWorkspace({
           <p id={BLOCK_HINT_ID} className="sr-only">
             {tri(
               lang,
-              "Enter seleciona. Alt com seta para cima ou para baixo move. Delete remove.",
-              "Enter selects. Alt with the up or down arrow moves. Delete removes.",
-              "Enter selecciona. Alt con la flecha arriba o abajo mueve. Suprimir quita.",
+              "Enter seleciona. Alt com seta para cima ou para baixo move. Delete remove. Interrogação mostra os atalhos.",
+              "Enter selects. Alt with the up or down arrow moves. Delete removes. Question mark shows the shortcuts.",
+              "Enter selecciona. Alt con la flecha arriba o abajo mueve. Suprimir quita. El signo de interrogación muestra los atajos.",
             )}
           </p>
           <header className="flex min-h-13 flex-none items-center gap-2 border-b border-line bg-panel px-2 py-1.5 sm:px-3">
             <StudioTitle lang={lang} username={username} />
             <ExitEditorButton
               lang={lang}
-              compact={!isDesktop}
               leaving={leaving}
               onExit={() => void leave()}
             />
@@ -863,15 +1130,19 @@ export function StudioWorkspace({
                 online={online}
                 differs={differs}
                 onResolve={() => setConflictHidden(false)}
+                onResume={() => void studio.resume()}
                 loginHref={loginHref}
               />
             </div>
-            {isDesktop && (
+            {showDesktop && (
               <DeviceSwitch
                 lang={lang}
                 device={chosenDevice}
                 onChange={setChosenDevice}
-                zoom={frame.zoom}
+                frame={frame}
+                zoom={zoomChoice}
+                onZoom={setZoomChoice}
+                className="max-lg:hidden"
               />
             )}
             <div className="hidden items-center gap-2 lg:flex">
@@ -880,7 +1151,11 @@ export function StudioWorkspace({
                 preview={preview}
                 onChange={setPreview}
               />
-              {isWide && <ViewProfileLink lang={lang} href={profileHref} />}
+              <ViewProfileLink
+                lang={lang}
+                href={profileHref}
+                className="max-xl:hidden"
+              />
             </div>
             <StudioMenu
               lang={lang}
@@ -888,6 +1163,8 @@ export function StudioWorkspace({
               canDiscard={differs}
               onDiscard={() => setConfirmDiscard(true)}
               onReset={() => setConfirmReset(true)}
+              onTemplates={openTemplates}
+              onShortcuts={() => setShortcutsOpen(true)}
               showProfileLink={!isWide}
             />
             <PublishButton
@@ -912,53 +1189,135 @@ export function StudioWorkspace({
           )}
 
           <div className="flex min-h-0 flex-1">
-            {isDesktop && editing && (
-              <aside
-                aria-label={tri(
+            {showDesktop && editing && (
+              <SidePanel
+                side="insert"
+                state={panelState(insertOpen)}
+                label={tri(
                   lang,
                   "Blocos e camadas",
                   "Blocks and layers",
                   "Bloques y capas",
                 )}
-                className="flex w-68 flex-none flex-col border-r border-line bg-panel"
+                rail={
+                  <>
+                    <div className="flex w-full flex-none justify-center border-b border-line">
+                      <div className="flex min-h-10.5 items-center">
+                        <IconButton
+                          label={panelLabels.expand}
+                          aria-expanded={false}
+                          data-panel-expand="insert"
+                          tooltipSide="right"
+                          onClick={() =>
+                            setPanelOpen(
+                              "insert",
+                              true,
+                              '[data-panel-collapse="insert"]',
+                            )
+                          }
+                          className="size-8"
+                        >
+                          <PanelLeftOpen size={16} aria-hidden />
+                        </IconButton>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-center gap-1 py-2">
+                      <IconButton
+                        label={panelLabels.add}
+                        aria-expanded={false}
+                        tooltipSide="right"
+                        onClick={() => {
+                          setPanel("insert");
+                          setPanelOpen("insert", true, "[data-insert-search]");
+                        }}
+                      >
+                        <Plus size={17} aria-hidden />
+                      </IconButton>
+                      <IconButton
+                        label={panelLabels.layers}
+                        aria-expanded={false}
+                        tooltipSide="right"
+                        onClick={() => {
+                          setPanel("layers");
+                          setPanelOpen("insert", true, "#studio-tab-layers");
+                        }}
+                      >
+                        <Layers size={16} aria-hidden />
+                      </IconButton>
+                    </div>
+                  </>
+                }
               >
-                <div
-                  role="tablist"
-                  aria-label={tri(lang, "Painel", "Panel", "Panel")}
-                  className={tabBarClass({ className: "flex-none px-2" })}
-                >
-                  {(["insert", "layers"] as const).map((one) => (
-                    <button
-                      key={one}
-                      type="button"
-                      role="tab"
-                      id={`studio-tab-${one}`}
-                      aria-controls={`studio-panel-${one}`}
-                      aria-selected={panel === one}
-                      data-ui
-                      onClick={() => setPanel(one)}
-                      className={tabClass({ fill: true })}
+                <div className="flex flex-none items-stretch border-b border-line pr-1">
+                  <div
+                    role="tablist"
+                    aria-label={tri(lang, "Painel", "Panel", "Panel")}
+                    onKeyDown={moveTab}
+                    className={tabBarClass({
+                      className: "min-w-0 flex-1 border-b-0 px-2",
+                    })}
+                  >
+                    {PANEL_TABS.map((one) => (
+                      <button
+                        key={one}
+                        type="button"
+                        role="tab"
+                        id={`studio-tab-${one}`}
+                        aria-controls={`studio-panel-${one}`}
+                        aria-selected={panel === one}
+                        tabIndex={panel === one ? 0 : -1}
+                        data-ui
+                        onClick={() => {
+                          setPanel(one);
+                          // A click on Add is a wish to add: the search is
+                          // ready for typing.
+                          if (one === "insert" && panel !== one)
+                            focusAfter.current = "[data-insert-search]";
+                        }}
+                        className={tabClass({ fill: true })}
+                      >
+                        {one === "insert" ? (
+                          <Plus size={14} aria-hidden />
+                        ) : (
+                          <Layers size={14} aria-hidden />
+                        )}
+                        {one === "insert"
+                          ? tri(lang, "Adicionar", "Add", "Añadir")
+                          : panelLabels.layers}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center">
+                    <IconButton
+                      label={panelLabels.collapse}
+                      aria-expanded
+                      data-panel-collapse="insert"
+                      onClick={() =>
+                        setPanelOpen(
+                          "insert",
+                          false,
+                          '[data-panel-expand="insert"]',
+                        )
+                      }
+                      className="size-8"
                     >
-                      {one === "insert" ? (
-                        <Plus size={14} aria-hidden />
-                      ) : (
-                        <Layers size={14} aria-hidden />
-                      )}
-                      {one === "insert"
-                        ? tri(lang, "Adicionar", "Add", "Añadir")
-                        : tri(lang, "Camadas", "Layers", "Capas")}
-                    </button>
-                  ))}
+                      <PanelLeftClose size={16} aria-hidden />
+                    </IconButton>
+                  </div>
                 </div>
-                <div
-                  role="tabpanel"
-                  id={`studio-panel-${panel}`}
-                  aria-labelledby={`studio-tab-${panel}`}
-                  className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4"
-                >
-                  {panel === "insert" ? insertPanel : layersPanel}
-                </div>
-              </aside>
+                {PANEL_TABS.map((one) => (
+                  <div
+                    key={one}
+                    role="tabpanel"
+                    id={`studio-panel-${one}`}
+                    aria-labelledby={`studio-tab-${one}`}
+                    hidden={panel !== one}
+                    className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4"
+                  >
+                    {one === "insert" ? insertPanel : layersPanel}
+                  </div>
+                ))}
+              </SidePanel>
             )}
 
             <section
@@ -972,21 +1331,20 @@ export function StudioWorkspace({
             >
               <div
                 ref={scrollerRef}
-                className={cn(
-                  "min-h-0 flex-1 overflow-auto overscroll-contain",
-                  isDesktop && "bg-page p-4 xl:p-6",
-                )}
+                // The gutter is kept even without a scrollbar: a scrollbar
+                // that came and went would change the room, and with it the
+                // zoom, and with that the height that made it come.
+                className="min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-gutter:stable] lg:bg-page lg:p-4 xl:p-6"
                 onClick={deselect}
               >
                 <div
                   ref={canvasRef}
                   className={cn(
-                    "min-h-full bg-canvas",
-                    isDesktop &&
-                      "mx-auto overflow-clip rounded-14 border border-line shadow-[0_10px_40px_var(--shadow-soft)]",
+                    "min-h-full bg-canvas lg:mx-auto lg:overflow-clip lg:rounded-14 lg:border lg:border-line lg:shadow-[0_10px_40px_var(--shadow-soft)]",
+                    !measured && "invisible",
                   )}
                   style={
-                    isDesktop && frame.width
+                    frame
                       ? ({
                           width: frame.width,
                           zoom: frame.zoom,
@@ -1018,44 +1376,113 @@ export function StudioWorkspace({
               <NoticeToast notice={studio.notice} />
             </section>
 
-            {isDesktop && editing && (
-              <aside
-                aria-label={tri(
-                  lang,
-                  "Propriedades",
-                  "Properties",
-                  "Propiedades",
-                )}
-                className="flex w-76 flex-none flex-col overflow-y-auto overscroll-contain border-l border-line bg-panel xl:w-80"
+            {showDesktop && editing && (
+              <SidePanel
+                side="properties"
+                state={panelState(propertiesOpen)}
+                label={panelLabels.properties}
+                rail={
+                  <>
+                    <div className="flex w-full flex-none justify-center border-b border-line">
+                      <div className="flex min-h-10.5 items-center">
+                        <IconButton
+                          label={panelLabels.expand}
+                          aria-expanded={false}
+                          data-panel-expand="properties"
+                          tooltipSide="left"
+                          onClick={() =>
+                            setPanelOpen(
+                              "properties",
+                              true,
+                              '[data-panel-collapse="properties"]',
+                            )
+                          }
+                          className="size-8"
+                        >
+                          <PanelRightOpen size={16} aria-hidden />
+                        </IconButton>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-center gap-1 py-2">
+                      <IconButton
+                        label={panelLabels.properties}
+                        aria-expanded={false}
+                        tooltipSide="left"
+                        onClick={() =>
+                          setPanelOpen(
+                            "properties",
+                            true,
+                            '[data-panel-collapse="properties"]',
+                          )
+                        }
+                        className="relative"
+                      >
+                        <SlidersHorizontal size={16} aria-hidden />
+                        {/* Something is selected: its properties are here. */}
+                        {validSelection && (
+                          <span
+                            aria-hidden
+                            className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-brand-bright"
+                          />
+                        )}
+                      </IconButton>
+                    </div>
+                  </>
+                }
               >
-                {propertiesPanel}
-              </aside>
+                <div className="flex flex-none items-center justify-between gap-2 border-b border-line pr-1 pl-4">
+                  <span
+                    className={cn(
+                      panelHeadingClass,
+                      "flex min-h-10.5 items-center",
+                    )}
+                  >
+                    {panelLabels.properties}
+                  </span>
+                  <IconButton
+                    label={panelLabels.collapse}
+                    aria-expanded
+                    data-panel-collapse="properties"
+                    onClick={() =>
+                      setPanelOpen(
+                        "properties",
+                        false,
+                        '[data-panel-expand="properties"]',
+                      )
+                    }
+                    className="size-8"
+                  >
+                    <PanelRightClose size={16} aria-hidden />
+                  </IconButton>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  {propertiesPanel}
+                </div>
+              </SidePanel>
             )}
           </div>
 
+          {showMobile && (
+            <MobileToolbar
+              lang={lang}
+              preview={preview}
+              canUndo={studio.canUndo}
+              canRedo={studio.canRedo}
+              onSheet={setSheet}
+              onPreview={() => setPreview((value) => !value)}
+              onUndo={studio.undo}
+              onRedo={studio.redo}
+              className="lg:hidden"
+            />
+          )}
           {!isDesktop && (
             <>
-              <MobileToolbar
-                lang={lang}
-                preview={preview}
-                canUndo={studio.canUndo}
-                canRedo={studio.canRedo}
-                onSheet={setSheet}
-                onPreview={() => setPreview((value) => !value)}
-                onUndo={studio.undo}
-                onRedo={studio.redo}
-              />
               <Sheet
                 open={sheet === "add"}
                 onOpenChange={(open) => {
                   if (!open) setSheet(null);
                 }}
-                title={tri(
-                  lang,
-                  "Adicionar bloco",
-                  "Add a block",
-                  "Añadir un bloque",
-                )}
+                title={panelLabels.add}
                 lang={lang}
               >
                 {insertPanel}
@@ -1065,7 +1492,7 @@ export function StudioWorkspace({
                 onOpenChange={(open) => {
                   if (!open) setSheet(null);
                 }}
-                title={tri(lang, "Camadas", "Layers", "Capas")}
+                title={panelLabels.layers}
                 lang={lang}
               >
                 {layersPanel}
@@ -1075,7 +1502,7 @@ export function StudioWorkspace({
                 onOpenChange={(open) => {
                   if (!open) setSheet(null);
                 }}
-                title={tri(lang, "Propriedades", "Properties", "Propiedades")}
+                title={panelLabels.properties}
                 lang={lang}
               >
                 {propertiesPanel}
@@ -1135,18 +1562,56 @@ export function StudioWorkspace({
           />
           <PublishIncompleteDialog
             open={confirmPublish}
-            onOpenChange={setConfirmPublish}
+            onOpenChange={(open) => {
+              setConfirmPublish(open);
+              if (!open) setLeaveAfterPublish(false);
+            }}
             lang={lang}
-            onConfirm={() => void studio.publish({ rewrite: true })}
+            onConfirm={() => {
+              const thenLeave = leaveAfterPublish;
+              void studio.publish({ rewrite: true }).then((done) => {
+                if (done && thenLeave) void goToProfile();
+              });
+            }}
+          />
+          <TemplatesDialog
+            open={templatesOpen}
+            onOpenChange={setTemplatesOpen}
+            lang={lang}
+            onApply={applyLayoutTemplate}
+          />
+          <ShortcutsDialog
+            open={shortcutsOpen}
+            onOpenChange={setShortcutsOpen}
+            lang={lang}
+          />
+          <ExitDraftDialog
+            open={exitDraft}
+            onOpenChange={(open) => {
+              // A publish on its way leaves when it lands; closing the
+              // question then would not stop it.
+              if (!open && studio.publishing) return;
+              setExitDraft(open);
+            }}
+            lang={lang}
+            publishing={studio.publishing}
+            onPublish={() => void publishAndLeave()}
+            onLeave={() => {
+              if (studio.publishing) return;
+              setExitDraft(false);
+              void goToProfile();
+            }}
           />
           <LeaveDialog
-            open={leaveReason !== null}
+            // A conflict asks its own question; two at once would be one too
+            // many.
+            open={leaveReason !== null && status.state !== "conflict"}
             onOpenChange={(open) => {
               if (!open) setLeaveReason(null);
             }}
             lang={lang}
             reason={leaveReason ?? ""}
-            onConfirm={() => router.push(profileHref)}
+            onConfirm={leaveNow}
           />
           <ConflictDialog
             lang={lang}

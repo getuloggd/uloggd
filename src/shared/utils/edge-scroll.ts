@@ -9,6 +9,10 @@
  * of the screen, the page moves as soon as the pointer enters it, faster the
  * deeper it goes, and faster again the longer it is held there. Speeds are
  * per millisecond, so a slow or fast display scrolls the same distance.
+ *
+ * The arithmetic is the same on either axis: the names are the vertical
+ * ones, and a sideways scroll passes the pointer's x as `y`, the area's left
+ * edge as `top` and its right edge as `bottom`.
  */
 export function edgeScrollDelta({
   y,
@@ -17,7 +21,7 @@ export function edgeScrollDelta({
   heldMs,
   elapsedMs,
 }: {
-  /** The pointer's vertical position in the viewport. */
+  /** The pointer's position in the viewport on the scrolling axis. */
   y: number;
   /** Where the visible area starts (below a sticky header). */
   top: number;
@@ -28,7 +32,7 @@ export function edgeScrollDelta({
   /** Time since the previous frame. */
   elapsedMs: number;
 }) {
-  const band = Math.max(96, Math.min(180, (bottom - top) * 0.22));
+  const band = edgeBand(top, bottom);
   let depth = 0;
   let direction = 0;
   if (y < top + band) {
@@ -44,4 +48,12 @@ export function edgeScrollDelta({
   const speed = (0.6 + 2.6 * depth ** 1.5) * (1 + Math.min(0.75, heldMs / 930));
   const frame = Math.min(Math.max(elapsedMs, 0), 34);
   return direction * Math.max(1, Math.round(speed * frame));
+}
+
+/**
+ * The depth of each edge band of a visible area from `start` to `end`: 22%
+ * of it, between 96 and 180 pixels.
+ */
+export function edgeBand(start: number, end: number) {
+  return Math.max(96, Math.min(180, (end - start) * 0.22));
 }

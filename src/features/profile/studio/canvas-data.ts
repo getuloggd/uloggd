@@ -104,7 +104,17 @@ export class CanvasReads {
   }
 }
 
-export type CanvasData = { bundle: ProfileBundle; reads: CanvasReads };
+export type CanvasData = {
+  /** What the blocks read with: the owner's own, as the page read it. */
+  bundle: ProfileBundle;
+  reads: CanvasReads;
+  /**
+   * What the blocks are drawn with: while editing, the owner's without their
+   * links out of the editor; in the preview, a visitor's, so the owner's own
+   * controls are gone and a visitor's (Follow) are there, inert.
+   */
+  views: { editing: ProfileBundle; preview: ProfileBundle };
+};
 
 export const CanvasDataContext = createContext<CanvasData | null>(null);
 

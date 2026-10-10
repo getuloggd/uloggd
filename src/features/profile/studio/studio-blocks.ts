@@ -1,4 +1,9 @@
-import type { ProfileBlock } from "@/features/profile/layout/layout-blocks";
+import {
+  BLOCKS,
+  BLOCK_TYPES,
+  type BlockType,
+  type ProfileBlock,
+} from "@/features/profile/layout/layout-blocks";
 
 /**
  * Whether removing a block would throw away something its owner wrote or
@@ -53,4 +58,32 @@ export function oneLine(value: string) {
 /** A Markdown body as the layout accepts it: tabs and line breaks stay. */
 export function bodyText(value: string) {
   return value.replace(BODY_CONTROLS, "");
+}
+
+/**
+ * Text folded for a search: lower case and without accents, so "secao"
+ * finds "Seção" and "CAPTURA" finds "capturas".
+ */
+export function searchKey(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/\p{Mn}/gu, "")
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * The block types whose name or description, in the reader's language,
+ * holds every word of the query, in the registry's order. An empty query
+ * is every type.
+ */
+export function searchBlockTypes(query: string, lang: 0 | 1 | 2): BlockType[] {
+  const words = searchKey(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [...BLOCK_TYPES];
+  return BLOCK_TYPES.filter((type) => {
+    const text = searchKey(
+      `${BLOCKS[type].name[lang]} ${BLOCKS[type].description[lang]}`,
+    );
+    return words.every((word) => text.includes(word));
+  });
 }

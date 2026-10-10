@@ -4,6 +4,7 @@ import { Minus, Plus, X } from "lucide-react";
 import {
   forwardRef,
   useId,
+  useSyncExternalStore,
   type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
@@ -30,16 +31,32 @@ import { oneLine } from "./studio-blocks";
  * label above, a count beside, a 44px target on touch) to live with it.
  */
 
+const noSubscription = () => () => undefined;
+
+/** The undo modifier as this keyboard writes it: "⌘" on Apple, "Ctrl+" elsewhere. */
+export function usePlatformMod() {
+  return useSyncExternalStore(
+    noSubscription,
+    () => (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"),
+    () => "Ctrl+",
+  );
+}
+
 /** An icon-only control: always labelled, with the label as its tooltip. */
 export const IconButton = forwardRef<
   HTMLButtonElement,
   ButtonHTMLAttributes<HTMLButtonElement> & {
     label: string;
     tone?: "default" | "danger";
+    /** Where the tooltip opens; beside a panel's rail, away from its edge. */
+    tooltipSide?: "top" | "right" | "bottom" | "left";
   }
->(function IconButton({ label, tone, className, children, ...props }, ref) {
+>(function IconButton(
+  { label, tone, tooltipSide, className, children, ...props },
+  ref,
+) {
   return (
-    <Tooltip label={label}>
+    <Tooltip label={label} side={tooltipSide}>
       <button
         ref={ref}
         type="button"

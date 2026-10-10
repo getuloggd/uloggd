@@ -52,6 +52,24 @@ export function deviceName(lang: UiLang, device: Device) {
       : tri(lang, "Computador", "Desktop", "Escritorio");
 }
 
+/**
+ * The block type a refusal is about: the one the operation named in its
+ * `detail` (a section copy refused for a block that may appear only once
+ * says which), or the one the caller was working on.
+ */
+export function refusedType(
+  outcome: { reason: Refusal; detail?: string },
+  fallback?: BlockType,
+): BlockType | undefined {
+  if (
+    outcome.reason === "max_of_type" &&
+    outcome.detail &&
+    Object.hasOwn(BLOCKS, outcome.detail)
+  )
+    return outcome.detail as BlockType;
+  return fallback;
+}
+
 /** The sentence for an operation that was refused, never a silent no. */
 export function refusalMessage(
   lang: UiLang,

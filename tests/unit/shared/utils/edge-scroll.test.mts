@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { edgeScrollDelta } from "@/shared/utils/edge-scroll";
+import { edgeBand, edgeScrollDelta } from "@/shared/utils/edge-scroll";
 
 /**
  * Dragging a game down a long list on a phone used to crawl: a fixed 150px
@@ -41,4 +41,19 @@ test("the speed is per millisecond, not per frame", () => {
   );
   // A stalled frame does not jump the page.
   assert.ok(frame(778, 0, 500) <= frame(778, 0, 34));
+});
+
+test("the bands are a share of the area, within limits", () => {
+  assert.equal(edgeBand(0, 600), 132);
+  assert.equal(edgeBand(0, 200), 96, "never shallower than 96px");
+  assert.equal(edgeBand(0, 2000), 180, "never deeper than 180px");
+});
+
+test("the same arithmetic scrolls sideways", () => {
+  // A canvas from x = 300 to x = 1300, passed as top and bottom.
+  const sideways = (x: number) =>
+    edgeScrollDelta({ y: x, top: 300, bottom: 1300, heldMs: 0, elapsedMs: 16 });
+  assert.equal(sideways(800), 0);
+  assert.ok(sideways(310) < 0, "near the left edge, to the left");
+  assert.ok(sideways(1290) > 0, "near the right edge, to the right");
 });

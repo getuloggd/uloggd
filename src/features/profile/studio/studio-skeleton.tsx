@@ -1,7 +1,8 @@
 /**
  * The studio while it loads: the same full-screen bar, panels and canvas the
  * workspace draws, at the same sizes, so nothing jumps when it arrives. Three
- * panels from lg up; the canvas and the bottom toolbar below that.
+ * panels from xl up, the side panels folded to their rails between lg and xl
+ * (the workspace's defaults); the canvas and the bottom toolbar below lg.
  */
 export function StudioSkeleton() {
   return (
@@ -30,9 +31,15 @@ export function StudioSkeleton() {
         <span className="skeleton-block h-9 w-24 rounded-8 pointer-coarse:h-11" />
       </div>
       <div className="flex min-h-0 flex-1">
-        <div className="hidden w-68 flex-none flex-col gap-4 border-r border-line bg-panel p-3 lg:flex">
+        <div className="hidden w-12 flex-none flex-col items-center gap-2 border-r border-line bg-panel py-2.5 lg:flex xl:hidden">
+          {Array.from({ length: 3 }, (_, index) => (
+            <span key={index} className="skeleton-block size-8 rounded-8" />
+          ))}
+        </div>
+        <div className="hidden w-68 flex-none flex-col gap-4 border-r border-line bg-panel p-3 xl:flex">
           <span className="skeleton-block h-8 w-full rounded-8" />
-          {Array.from({ length: 6 }, (_, index) => (
+          <span className="skeleton-block h-9.5 w-full rounded-8" />
+          {Array.from({ length: 5 }, (_, index) => (
             <span key={index} className="flex items-start gap-3 p-2">
               <span className="skeleton-block size-9 flex-none rounded-8" />
               <span className="flex flex-1 flex-col gap-2 pt-1">
@@ -57,7 +64,12 @@ export function StudioSkeleton() {
             </div>
           </div>
         </div>
-        <div className="hidden w-76 flex-none flex-col gap-4 border-l border-line bg-panel p-4 lg:flex xl:w-80">
+        <div className="hidden w-12 flex-none flex-col items-center gap-2 border-l border-line bg-panel py-2.5 lg:flex xl:hidden">
+          {Array.from({ length: 2 }, (_, index) => (
+            <span key={index} className="skeleton-block size-8 rounded-8" />
+          ))}
+        </div>
+        <div className="hidden w-80 flex-none flex-col gap-4 border-l border-line bg-panel p-4 xl:flex">
           <span className="skeleton-block h-4 w-28 rounded-6" />
           <span className="skeleton-block h-3 w-full rounded-5" />
           {Array.from({ length: 4 }, (_, index) => (

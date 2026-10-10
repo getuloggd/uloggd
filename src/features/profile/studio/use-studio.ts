@@ -20,7 +20,7 @@ import {
 } from "./layout-history";
 import { LayoutSaver, type SaveResult, type SaveStatus } from "./layout-saver";
 import { shareUnchanged } from "./layout-sharing";
-import { refusalMessage } from "./studio-text";
+import { refusalMessage, refusedType } from "./studio-text";
 
 /**
  * The editor's state: the document with its undo history, what is selected,
@@ -92,7 +92,12 @@ export function layoutKey(layout: ProfileLayout) {
   return JSON.stringify(layout);
 }
 
-export function useStudio(initial: StudioInitial, lang: UiLang) {
+export function useStudio(
+  initial: StudioInitial,
+  lang: UiLang,
+  /** The profile being edited, to check who a resumed save would go to. */
+  ownerId: string,
+) {
   const [history, setHistory] = useState<LayoutHistory>(() =>
     startHistory(initial.draft),
   );
@@ -180,7 +185,9 @@ export function useStudio(initial: StudioInitial, lang: UiLang) {
       const outcome = operate(historyRef.current.present);
       if (!outcome.ok) {
         say(
-          refusalMessage(lang, outcome.reason, { type: options.type }),
+          refusalMessage(lang, outcome.reason, {
+            type: refusedType(outcome, options.type),
+          }),
           "error",
         );
         return null;
@@ -384,16 +391,76 @@ export function useStudio(initial: StudioInitial, lang: UiLang) {
   }, [saver]);
 
   /**
-   * Saves what is on screen, then publishes it. `rewrite` saves the document
-   * even without an edit: an incomplete draft holds a part this build cannot
-   * show, and publishing the stored copy would put that part live while the
-   * editor shows it without.
+   * Tries the save again after the session ended and the owner signed in.
+   * A save goes to whoever is signed in now, so it waits until that is known
+   * to be the owner: signed in as another account in the other tab, this
+   * document would otherwise land in that account's draft. `quiet` is for
+   * the tab coming back into focus, which says nothing while still signed out.
+   */
+  const checkingSession = useRef(false);
+  const resume = useCallback(
+    async (quiet = false) => {
+      if (saver.status.state !== "denied" || checkingSession.current) return;
+      checkingSession.current = true;
+      try {
+        const { data } = await api.get<{ data: { id: string } }>("/profile");
+        if (data.id === ownerId) saver.resume();
+        else
+          say(
+            tri(
+              lang,
+              "Você entrou com outra conta. Entre com a conta deste perfil para salvar.",
+              "You signed in with another account. Sign in with this profile's account to save.",
+              "Iniciaste sesión con otra cuenta. Entra con la cuenta de este perfil para guardar.",
+            ),
+            "error",
+          );
+      } catch (error) {
+        if (quiet) return;
+        say(
+          error instanceof ApiError &&
+            (error.status === 401 || error.status === 403)
+            ? tri(
+                lang,
+                "A sessão ainda não voltou. Entre de novo e tente outra vez.",
+                "You are still signed out. Sign in again, then try again.",
+                "La sesión aún no volvió. Entra de nuevo e inténtalo otra vez.",
+              )
+            : tri(
+                lang,
+                "Não foi possível verificar a sessão. Tente de novo.",
+                "Could not check the session. Try again.",
+                "No se pudo verificar la sesión. Inténtalo de nuevo.",
+              ),
+          "error",
+        );
+      } finally {
+        checkingSession.current = false;
+      }
+    },
+    [saver, ownerId, lang, say],
+  );
+
+  // Back in this tab after the session ended: the owner may have signed in
+  // again in the tab the editor opened for it, so the save is tried again.
+  useEffect(() => {
+    const focus = () => void resume(true);
+    window.addEventListener("focus", focus);
+    return () => window.removeEventListener("focus", focus);
+  }, [resume]);
+
+  /**
+   * Saves what is on screen, then publishes it, and resolves whether it went
+   * live (leaving with "Publish and exit" waits on that). `rewrite` saves the
+   * document even without an edit: an incomplete draft holds a part this
+   * build cannot show, and publishing the stored copy would put that part
+   * live while the editor shows it without.
    */
   const publish = useCallback(
-    async (options: { rewrite?: boolean } = {}) => {
-      if (publishing) return;
+    async (options: { rewrite?: boolean } = {}): Promise<boolean> => {
+      if (publishing) return false;
       setPublishing(true);
-      const failed = () =>
+      const failed = () => {
         say(
           tri(
             lang,
@@ -403,6 +470,8 @@ export function useStudio(initial: StudioInitial, lang: UiLang) {
           ),
           "error",
         );
+        return false;
+      };
       try {
         if (options.rewrite) saver.change(historyRef.current.present);
         // Edits made while a save is in flight are sent after it; keep flushing
@@ -435,11 +504,12 @@ export function useStudio(initial: StudioInitial, lang: UiLang) {
             "Publicado. Los visitantes ya ven este diseño.",
           ),
         );
+        return true;
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
           const version = Number(error.extra.version);
           setPublishConflict(Number.isInteger(version) ? version : -1);
-          return;
+          return false;
         }
         say(
           tri(
@@ -450,6 +520,7 @@ export function useStudio(initial: StudioInitial, lang: UiLang) {
           ),
           "error",
         );
+        return false;
       } finally {
         setPublishing(false);
       }
@@ -481,6 +552,7 @@ export function useStudio(initial: StudioInitial, lang: UiLang) {
     discardDraft,
     publish,
     flush,
+    resume,
     /** The saver's state now, for code that has just awaited a flush. */
     saveStatus: () => saver.status,
   };

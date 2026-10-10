@@ -10,10 +10,14 @@ import {
 import type { BlockType } from "@/features/profile/layout/layout-blocks";
 import { edgeScrollDelta } from "@/shared/utils/edge-scroll";
 import {
+  armedDelta,
   dropTarget,
   indicatorLine,
+  startEdgeArming,
+  updateEdgeArming,
   type ColumnBox,
   type DropTarget,
+  type EdgeArming,
 } from "./studio-geometry";
 
 /**
@@ -21,7 +25,8 @@ import {
  *
  * No library: the pointer is followed on the window, the place it points to
  * is worked out from the columns' and blocks' boxes (`dropTarget`), and the
- * auto-scroll is the site's shared edge band. Moving the pointer only moves
+ * auto-scroll is the site's shared edge band, on both axes (at a fixed zoom
+ * the canvas can be wider than its room). Moving the pointer only moves
  * two fixed elements, the ghost and the insertion line, through their style;
  * React draws once when the drag starts and once when it ends, and the
  * document changes only on the drop, through the same operation the keyboard
@@ -37,8 +42,9 @@ type Session = {
   payload: DragPayload;
   x: number;
   y: number;
-  /** Whether the pointer has left the place it grabbed from. */
-  moved: boolean;
+  /** Which edges may scroll the canvas yet, per axis (`EdgeArming`). */
+  armX: EdgeArming | null;
+  armY: EdgeArming | null;
   target: DropTarget | null;
   raf: number;
   frame: number;
@@ -167,7 +173,6 @@ export function useCanvasDrag({
         if (!current) return;
         current.x = event.clientX;
         current.y = event.clientY;
-        current.moved ||= Math.hypot(event.clientX - x, event.clientY - y) > 6;
       };
       const up = () => finish(true, "up");
       const cancel = () => finish(false, "none");
@@ -183,25 +188,57 @@ export function useCanvasDrag({
         const current = session.current;
         if (!current) return;
         const scroller = scrollerRef.current;
-        // A handle grabbed near the canvas's top or bottom edge would set the
-        // page scrolling before the pointer moved, carrying the block away
-        // from under it; the edge scroll waits for the first real movement.
-        if (scroller && current.moved) {
+        if (scroller) {
           const box = scroller.getBoundingClientRect();
-          const inside = current.x >= box.left && current.x <= box.right;
-          const delta = inside
-            ? edgeScrollDelta({
-                y: current.y,
-                top: box.top,
-                bottom: box.bottom,
-                heldMs: current.since ? now - current.since : 0,
-                elapsedMs: current.frame ? now - current.frame : 16,
-              })
+          // A drag that starts in an edge band does not scroll toward that
+          // edge until the pointer means it (`EdgeArming`).
+          current.armY = updateEdgeArming(
+            current.armY ?? startEdgeArming(y, box.top, box.bottom),
+            current.y,
+            box.top,
+            box.bottom,
+          );
+          current.armX = updateEdgeArming(
+            current.armX ?? startEdgeArming(x, box.left, box.right),
+            current.x,
+            box.left,
+            box.right,
+          );
+          const timing = {
+            heldMs: current.since ? now - current.since : 0,
+            elapsedMs: current.frame ? now - current.frame : 16,
+          };
+          const insideX = current.x >= box.left && current.x <= box.right;
+          const insideY = current.y >= box.top && current.y <= box.bottom;
+          const dy = insideX
+            ? armedDelta(
+                edgeScrollDelta({
+                  y: current.y,
+                  top: box.top,
+                  bottom: box.bottom,
+                  ...timing,
+                }),
+                current.armY,
+              )
             : 0;
+          // Sideways only when there is somewhere to go: at "fit" the frame
+          // is never wider than the canvas.
+          const dx =
+            insideY && scroller.scrollWidth > scroller.clientWidth
+              ? armedDelta(
+                  edgeScrollDelta({
+                    y: current.x,
+                    top: box.left,
+                    bottom: box.right,
+                    ...timing,
+                  }),
+                  current.armX,
+                )
+              : 0;
           current.frame = now;
-          if (delta) {
+          if (dx || dy) {
             current.since ||= now;
-            scroller.scrollBy(0, delta);
+            scroller.scrollBy(dx, dy);
           } else current.since = 0;
         }
         paint();
@@ -219,7 +256,8 @@ export function useCanvasDrag({
         payload,
         x,
         y,
-        moved: false,
+        armX: null,
+        armY: null,
         target: null,
         raf: 0,
         frame: 0,

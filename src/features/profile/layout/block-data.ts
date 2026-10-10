@@ -59,6 +59,12 @@ export type ProfileBundle = {
   blockedByTarget: boolean;
   /** Either side blocked the other: only the header is shown. */
   interactionBlocked: boolean;
+  /**
+   * Drawn inside Profile Studio. The owner's ways into their settings and
+   * into the studio itself are left out of the header there: the editor is
+   * where they already are, and the link would leave it.
+   */
+  inStudio?: boolean;
 };
 
 /** The reads behind a ProfileBundle, by name. */

@@ -74,7 +74,9 @@ import type { DragPayload } from "./use-canvas-drag";
  * page under it keeps the public page's spacing. While editing, the blocks'
  * own content is inert: a link in a review or a card's quick action does
  * nothing here. In preview the editor's layer goes and what is left is what
- * a visitor sees on that device, empty and hidden blocks left out.
+ * a visitor sees on that device, empty and hidden blocks left out, drawn for
+ * a visitor (no owner's links, a Follow button) and just as inert: a link in
+ * it would leave the editor with the edit unsaved.
  *
  * Sections and blocks are memoised by identity (the workspace keeps unchanged
  * ones as the same objects), so typing into one block redraws that block.
@@ -86,8 +88,8 @@ export const BLOCK_HINT_ID = "studio-block-hint";
  * The variable the workspace sets on a zoomed-out device frame (one over its
  * zoom), and the class that undoes that zoom. The page shrinks to fit the
  * device; the editor's own controls floating over it keep their real size,
- * or at the 52% a 1024px page gets beside both panels they would be 6px text
- * and 15px targets.
+ * or, zoomed to fit beside both open panels on a 1024px window (under 40%),
+ * they would be 4px text and 14px targets.
  */
 export const UNZOOM_VAR = "--studio-unzoom";
 const UNZOOM = "[zoom:var(--studio-unzoom,1)]";
@@ -501,6 +503,18 @@ function SectionTab({
           <IconButton
             label={tri(
               lang,
+              "Duplicar seção",
+              "Duplicate section",
+              "Duplicar sección",
+            )}
+            onClick={() => actions.duplicateSection(sectionId)}
+            className="size-6 rounded-full"
+          >
+            <Copy size={12} aria-hidden />
+          </IconButton>
+          <IconButton
+            label={tri(
+              lang,
               "Remover seção",
               "Remove section",
               "Quitar sección",
@@ -736,6 +750,7 @@ const CanvasBlock = memo(function CanvasBlock({
       block={block}
       state={state}
       placement={placement}
+      preview={preview}
       lang={lang}
     />
   );
@@ -747,7 +762,9 @@ const CanvasBlock = memo(function CanvasBlock({
     if (state.status === "ready" && state.data === null) return null;
     return (
       <LayoutBlockFrame block={block} data-block-id={block.id}>
-        {body}
+        <div inert className="min-w-0">
+          {body}
+        </div>
       </LayoutBlockFrame>
     );
   }
@@ -792,6 +809,9 @@ const CanvasBlock = memo(function CanvasBlock({
       onKeyDown={onKeyDown}
       className={cn(
         "group/block relative outline-1 outline-offset-4 outline-transparent transition-[outline-color,opacity] duration-(--motion-quick)",
+        // Room above for the selected block's bar, which keeps its real size
+        // in a zoomed frame, so scrolling to a block that moved shows it.
+        "scroll-mt-[calc(2.75rem*var(--studio-unzoom,1))] pointer-coarse:scroll-mt-[calc(3.75rem*var(--studio-unzoom,1))]",
         "hover:z-4 hover:outline-line-strong focus-visible:z-4 focus-visible:outline-2 focus-visible:outline-brand-bright",
         selected &&
           "z-4 outline-2 outline-brand-bright hover:outline-brand-bright",

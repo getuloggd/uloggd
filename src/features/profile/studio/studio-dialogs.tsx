@@ -1,12 +1,25 @@
 "use client";
 
-import { PanelsTopLeft, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
+import {
+  LoaderCircle,
+  PanelsTopLeft,
+  RotateCcw,
+  Trash2,
+  TriangleAlert,
+  Upload,
+  X,
+} from "lucide-react";
 import * as Dialog from "@/components/ui/dialog";
 import { secondaryActionClass } from "@/components/shared/page-sections";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
-import { ConfirmDialog } from "./studio-controls";
-import { dialogClass, overlayClass, publishButtonClass } from "./studio-ui";
+import { ConfirmDialog, usePlatformMod } from "./studio-controls";
+import {
+  dialogClass,
+  iconButtonClass,
+  overlayClass,
+  publishButtonClass,
+} from "./studio-ui";
 
 /**
  * The studio's questions: before removing what the owner wrote, before
@@ -298,6 +311,254 @@ export function ConflictDialog({
               {tri(lang, "Recarregar", "Reload", "Recargar")}
             </button>
           </footer>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+/**
+ * Leaving with a draft that is saved but not published: the profile the
+ * editor leaves for shows the published copy, so leaving as it is would land
+ * on a page without the edits. Three ways out of the question, the safe one
+ * (keep editing) first.
+ */
+export function ExitDraftDialog({
+  lang,
+  open,
+  onOpenChange,
+  publishing,
+  onPublish,
+  onLeave,
+}: {
+  lang: UiLang;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Publishing before leaving: the button waits and says so. */
+  publishing: boolean;
+  onPublish: () => void;
+  onLeave: () => void;
+}) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className={overlayClass} />
+        <Dialog.Content
+          className={cn(dialogClass, "w-[min(520px,calc(100vw-24px))]")}
+          data-studio-exit-draft
+        >
+          <span
+            aria-hidden
+            className="grid size-11 place-items-center rounded-10 bg-brand-wash text-brand-bright"
+          >
+            <Upload size={19} />
+          </span>
+          <div className="flex flex-col gap-1.5">
+            <Dialog.Title className="text-17 font-semibold text-balance">
+              {tri(
+                lang,
+                "Publicar antes de sair?",
+                "Publish before leaving?",
+                "¿Publicar antes de salir?",
+              )}
+            </Dialog.Title>
+            <Dialog.Description className="text-13 leading-relaxed text-pretty text-dim">
+              {tri(
+                lang,
+                "Suas alterações estão salvas como rascunho, mas ainda não foram publicadas: o seu perfil continua mostrando a versão anterior até você publicar.",
+                "Your changes are saved as a draft but not published yet: your profile keeps showing the earlier version until you publish.",
+                "Tus cambios están guardados como borrador, pero aún no se publicaron: tu perfil sigue mostrando la versión anterior hasta que publiques.",
+              )}
+            </Dialog.Description>
+          </div>
+          <footer className="flex flex-wrap justify-end gap-2 max-sm:*:flex-1">
+            <Dialog.Close
+              data-ui
+              className={cn(secondaryActionClass, "min-h-10 cursor-pointer")}
+            >
+              {tri(
+                lang,
+                "Continuar editando",
+                "Keep editing",
+                "Seguir editando",
+              )}
+            </Dialog.Close>
+            <button
+              type="button"
+              data-ui
+              className={cn(secondaryActionClass, "min-h-10 cursor-pointer")}
+              onClick={onLeave}
+            >
+              {tri(
+                lang,
+                "Sair com rascunho",
+                "Leave with draft",
+                "Salir con borrador",
+              )}
+            </button>
+            <button
+              type="button"
+              data-ui
+              aria-busy={publishing || undefined}
+              className={cn(
+                publishButtonClass,
+                "min-h-10 rounded-10 px-4 text-13",
+              )}
+              onClick={() => {
+                if (!publishing) onPublish();
+              }}
+            >
+              {publishing && (
+                <LoaderCircle size={14} aria-hidden className="animate-spin" />
+              )}
+              {publishing
+                ? tri(lang, "Publicando…", "Publishing…", "Publicando…")
+                : tri(
+                    lang,
+                    "Publicar e sair",
+                    "Publish and leave",
+                    "Publicar y salir",
+                  )}
+            </button>
+          </footer>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+/** Keys as this keyboard writes them: "⌘" and "⌥" on Apple. */
+function shortcutRows(lang: UiLang, mod: string) {
+  const alt = mod === "⌘" ? "⌥" : "Alt+";
+  return [
+    {
+      keys: [`${mod}Z`],
+      label: tri(lang, "Desfazer", "Undo", "Deshacer"),
+    },
+    {
+      keys: [`${mod}Shift+Z`, `${mod}Y`],
+      label: tri(lang, "Refazer", "Redo", "Rehacer"),
+    },
+    {
+      keys: [`${alt}↑`, `${alt}↓`],
+      label: tri(
+        lang,
+        "Mover o bloco em foco para cima ou para baixo",
+        "Move the focused block up or down",
+        "Mover el bloque enfocado arriba o abajo",
+      ),
+    },
+    {
+      keys: ["Enter"],
+      label: tri(
+        lang,
+        "Selecionar o bloco em foco",
+        "Select the focused block",
+        "Seleccionar el bloque enfocado",
+      ),
+    },
+    {
+      keys: ["Delete"],
+      label: tri(
+        lang,
+        "Remover o bloco em foco",
+        "Remove the focused block",
+        "Quitar el bloque enfocado",
+      ),
+    },
+    {
+      keys: ["←", "→"],
+      label: tri(
+        lang,
+        "Mudar a largura das colunas, no divisor em foco",
+        "Change the columns' widths, on a focused divider",
+        "Cambiar el ancho de las columnas, en el divisor enfocado",
+      ),
+    },
+    {
+      keys: ["Esc"],
+      label: tri(
+        lang,
+        "Voltar ao bloco, soltar a seleção ou sair da prévia",
+        "Back to the block, let go of the selection or leave the preview",
+        "Volver al bloque, soltar la selección o salir de la vista previa",
+      ),
+    },
+    {
+      keys: ["?"],
+      label: tri(
+        lang,
+        "Mostrar estes atalhos",
+        "Show these shortcuts",
+        "Mostrar estos atajos",
+      ),
+    },
+  ];
+}
+
+export function ShortcutsDialog({
+  lang,
+  open,
+  onOpenChange,
+}: {
+  lang: UiLang;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const mod = usePlatformMod();
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className={overlayClass} />
+        <Dialog.Content
+          className={cn(dialogClass, "w-[min(480px,calc(100vw-24px))] gap-3")}
+          data-studio-shortcuts
+        >
+          <header className="flex items-center justify-between gap-3">
+            <Dialog.Title className="text-17 font-semibold">
+              {tri(
+                lang,
+                "Atalhos do teclado",
+                "Keyboard shortcuts",
+                "Atajos de teclado",
+              )}
+            </Dialog.Title>
+            <Dialog.Close
+              aria-label={uiText(lang).close}
+              data-ui
+              className={iconButtonClass}
+            >
+              <X size={18} aria-hidden />
+            </Dialog.Close>
+          </header>
+          <dl className="flex flex-col">
+            {shortcutRows(lang, mod).map((row) => (
+              <div
+                key={row.label}
+                className="flex items-center justify-between gap-4 border-b border-line py-2.5 last:border-b-0"
+              >
+                <dt className="min-w-0 text-13 text-dim">{row.label}</dt>
+                <dd className="flex flex-none items-center gap-1">
+                  {row.keys.map((one) => (
+                    <kbd
+                      key={one}
+                      className="inline-flex h-6 min-w-6 items-center justify-center rounded-6 border border-line-strong bg-inset px-1.5 font-[inherit] text-11 font-semibold whitespace-nowrap text-fg"
+                    >
+                      {one}
+                    </kbd>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <Dialog.Description className="text-11 leading-normal text-muted">
+            {tri(
+              lang,
+              "Enquanto você digita num campo, as teclas são do campo.",
+              "While you type in a field, the keys are the field's.",
+              "Mientras escribes en un campo, las teclas son del campo.",
+            )}
+          </Dialog.Description>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -4,11 +4,13 @@ import {
   type Device,
   type LayoutPage,
 } from "@/features/profile/layout/profile-layout";
+import { edgeBand } from "@/shared/utils/edge-scroll";
 
 /**
  * The editor's arithmetic, apart from the DOM so it can be tested: where a
- * dragged block would land, how many twelfths a divider has travelled, and
- * how wide the canvas frame is for each device.
+ * dragged block would land, how many twelfths a divider has travelled, how
+ * wide the canvas frame is for each device and zoom, and when a drag may
+ * scroll the canvas.
  */
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
@@ -161,3 +163,105 @@ export function pageGutter(device: Device, page: Pick<LayoutPage, "width">) {
 
 /** The frame's own border, around the page and its margins. */
 export const FRAME_BORDER = 1;
+
+/** How the desktop canvas is scaled: to fit its room, or at a fixed size. */
+export type ZoomChoice = "fit" | 1 | 0.75 | 0.5;
+
+export const ZOOM_CHOICES: readonly ZoomChoice[] = ["fit", 1, 0.75, 0.5];
+
+/**
+ * The desktop canvas frame: its width in CSS pixels (the device, the page's
+ * margins on both sides and the frame's border) and the zoom it is drawn at
+ * in `available` pixels, or null while the room is not measured yet.
+ *
+ * "fit" zooms the frame out until it fits, never in; a fixed zoom draws it
+ * at that size and lets the canvas scroll sideways when it is wider than the
+ * room. A desktop frame takes all the room the zoom gives it, as a desktop
+ * page does. The zoom is rounded down, so the frame is never a fraction of
+ * a pixel wider than its room: that fraction would be a scrollbar, whose
+ * height changes the room, which changes the zoom again.
+ */
+export function canvasFrame({
+  device,
+  available,
+  gutter,
+  zoom = "fit",
+}: {
+  device: Device;
+  available: number;
+  /** The page's side margin (`pageGutter`). */
+  gutter: number;
+  zoom?: ZoomChoice;
+}): { width: number; zoom: number; fit: number } | null {
+  if (!(available > 0)) return null;
+  const chrome = 2 * (gutter + FRAME_BORDER);
+  const widthAt = (scale: number) =>
+    deviceFrame(device, Math.max(Math.floor(available / scale) - chrome, 1))
+      .width + chrome;
+  const fitWidth = widthAt(1);
+  const fit = Math.min(1, Math.floor((available / fitWidth) * 1000) / 1000);
+  if (zoom === "fit") return { width: fitWidth, zoom: fit, fit };
+  return { width: widthAt(zoom), zoom, fit };
+}
+
+/**
+ * Which edges of the canvas may scroll it during a drag, on one axis.
+ *
+ * A drag that starts inside an edge band (a handle near the top of the
+ * canvas, a block at the bottom of the screen) would set the canvas
+ * scrolling toward that edge at once and carry the block away from under the
+ * pointer. So a band that held the start is armed only once the pointer has
+ * left it, or has moved `EDGE_ARM_TRAVEL` pixels further toward its edge,
+ * which is a deliberate push. The other band works as usual.
+ */
+export type EdgeArming = {
+  /** Where the drag started on this axis. */
+  start: number;
+  /** The start-side edge (top, left) may scroll. */
+  low: boolean;
+  /** The end-side edge (bottom, right) may scroll. */
+  high: boolean;
+};
+
+export const EDGE_ARM_TRAVEL = 24;
+
+/** Arming at the start of a drag in a visible area from `low` to `high`. */
+export function startEdgeArming(
+  position: number,
+  low: number,
+  high: number,
+): EdgeArming {
+  const band = edgeBand(low, high);
+  const inLow = position >= low && position < low + band;
+  const inHigh = position <= high && position > high - band;
+  return { start: position, low: !inLow, high: !inHigh };
+}
+
+/** Arming after the pointer moved to `position`; once armed, a band stays armed. */
+export function updateEdgeArming(
+  arming: EdgeArming,
+  position: number,
+  low: number,
+  high: number,
+): EdgeArming {
+  if (arming.low && arming.high) return arming;
+  const band = edgeBand(low, high);
+  const nextLow =
+    arming.low ||
+    position >= low + band ||
+    position <= arming.start - EDGE_ARM_TRAVEL;
+  const nextHigh =
+    arming.high ||
+    position <= high - band ||
+    position >= arming.start + EDGE_ARM_TRAVEL;
+  return nextLow === arming.low && nextHigh === arming.high
+    ? arming
+    : { start: arming.start, low: nextLow, high: nextHigh };
+}
+
+/** An edge scroll for this frame, kept only toward an armed edge. */
+export function armedDelta(delta: number, arming: EdgeArming) {
+  if (delta < 0) return arming.low ? delta : 0;
+  if (delta > 0) return arming.high ? delta : 0;
+  return 0;
+}

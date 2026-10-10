@@ -196,6 +196,11 @@ test.describe("profile studio", () => {
       await text.fill("Meu canto");
       const heading = canvas.getByRole("group", { name: /^Meu canto, bloco/ });
       await expect(heading).toBeVisible();
+      // Escape in a field gives the focus back to the block, still selected,
+      // rather than dropping it at the top of the page.
+      await page.keyboard.press("Escape");
+      await expect(heading).toBeFocused();
+      await expect(heading).toHaveAttribute("aria-current", "true");
       // Drawn by the public page's own view, inert while editing.
       await expect(
         heading.locator("[inert]").getByText("Meu canto"),
@@ -298,6 +303,12 @@ test.describe("profile studio", () => {
         (await visibleLayout(context.request, owner.username)).customized,
       ).toBe(false);
 
+      // The owner's links out of the editor are not on its canvas.
+      await expect(canvas.locator('a[href$="/studio"]')).toHaveCount(0);
+      await expect(
+        canvas.locator('a[href*="/settings?tab=profile"]'),
+      ).toHaveCount(0);
+
       // Preview: no editing chrome at all.
       await page.getByRole("button", { name: "Pré-visualizar" }).click();
       const studio = page.locator("[data-studio]");
@@ -310,6 +321,17 @@ test.describe("profile studio", () => {
       await expect(canvas.locator('[data-block-id="showcase"]')).toHaveCount(0);
       await expect(canvas.locator("[data-studio-empty]")).toHaveCount(0);
       await expect(canvas.getByText("Meu canto")).toBeVisible();
+      // As a visitor sees it, and nothing in it can be used: a link would
+      // leave the editor.
+      await expect(canvas.locator('a[href$="/studio"]')).toHaveCount(0);
+      await expect(
+        canvas.locator('[data-block-id="identity"] button', {
+          hasText: "Seguir",
+        }),
+      ).toHaveCount(1);
+      await expect(
+        canvas.locator('[data-block-id="identity"] > [inert]'),
+      ).toHaveCount(1);
       await page.keyboard.press("Escape");
       await expect(studio.getByRole("complementary")).toHaveCount(2);
 
@@ -337,7 +359,11 @@ test.describe("profile studio", () => {
       try {
         const profile = await visitor.newPage();
         await profile.goto(`/pt-BR/u/${owner.username}`);
-        await expect(profile.getByText("Meu canto")).toBeVisible();
+        // Streaming first parks the page in a hidden holder, where the heading
+        // exists but cannot show: the visible copy is the one that counts.
+        await expect(
+          profile.getByText("Meu canto").filter({ visible: true }),
+        ).toBeVisible();
         await expect(profile.locator("[data-studio]")).toHaveCount(0);
         // The editor's column dividers; the site's sidebar has a separator
         // of its own (its width), which is not the profile's.
@@ -601,10 +627,24 @@ test.describe("profile studio", () => {
       await expect(page).toHaveURL(/\/pt-BR\/studio$/);
       expect(await headings()).toBe(0);
 
-      // Back online: the edit waiting is sent as the editor closes, without
-      // a question, and the site's shell is back on the profile.
+      // Back online: the edit waiting is sent as the editor closes. It is a
+      // draft the profile does not show yet, so leaving asks whether to
+      // publish it first; leaving with the draft goes, and the site's shell
+      // is back on the profile.
       await page.unroute("**/api/v1/profile/layout");
       await exit.click();
+      const draftAsk = page.getByRole("dialog", {
+        name: "Publicar antes de sair?",
+      });
+      await expect(draftAsk).toBeVisible({ timeout: 20_000 });
+      await expect(ask).toHaveCount(0);
+      await draftAsk
+        .getByRole("button", { name: "Continuar editando" })
+        .click();
+      await expect(draftAsk).toHaveCount(0);
+      await expect(page).toHaveURL(/\/pt-BR\/studio$/);
+      await exit.click();
+      await draftAsk.getByRole("button", { name: "Sair com rascunho" }).click();
       await expect(page).toHaveURL(new RegExp(`/pt-BR/u/${owner.username}$`), {
         timeout: 20_000,
       });
@@ -642,6 +682,237 @@ test.describe("profile studio", () => {
       await expect(page).toHaveURL(/\/pt-BR\/studio$/);
       await expect(page.locator("[data-studio]")).toBeVisible();
       await expect(page.locator(".platform-shell")).toHaveCount(0);
+
+      // Publish and leave: what visitors see is the draft by the time the
+      // profile opens.
+      await expect(canvas.getByText(`@${owner.username}`).first()).toBeVisible({
+        timeout: 20_000,
+      });
+      expect(
+        (await visibleLayout(context.request, owner.username)).customized,
+      ).toBe(false);
+      await page.getByRole("button", { name: "Sair do editor" }).click();
+      await draftAsk.getByRole("button", { name: "Publicar e sair" }).click();
+      await expect(page).toHaveURL(new RegExp(`/pt-BR/u/${owner.username}$`), {
+        timeout: 20_000,
+      });
+      expect(
+        (await visibleLayout(context.request, owner.username)).customized,
+      ).toBe(true);
+    } finally {
+      await context.close();
+      if (owner) await destroyAccount(owner);
+    }
+  });
+
+  test("templates, section copies, the palette's search, folding panels and zoom", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    let owner: TestAccount | null = null;
+    const context = await browser.newContext({
+      ...testInfo.project.use,
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: "reduce",
+    });
+    try {
+      owner = await createAccount("studiotools");
+      await signIn(context, owner);
+      const page = await context.newPage();
+      await openStudio(page);
+      const canvas = page.getByRole("region", { name: "Tela do perfil" });
+      await expect(canvas.getByText(`@${owner.username}`).first()).toBeVisible({
+        timeout: 20_000,
+      });
+      const sections = canvas.locator("[data-section-id]");
+      const properties = page.getByRole("complementary", {
+        name: "Propriedades",
+      });
+      const notice = page.locator("[data-studio-notice]");
+
+      // The palette's search: by name or description, without accents or
+      // case, and says so when nothing matches.
+      await expect(page.locator("[data-studio-templates-entry]")).toBeVisible();
+      const search = page.getByRole("searchbox", { name: "Buscar blocos" });
+      await search.fill("TITULO");
+      await expect(page.locator('[data-insert-type="heading"]')).toBeVisible();
+      await expect(page.locator('[data-insert-type="games"]')).toHaveCount(0);
+      await search.fill("nada parecido");
+      await expect(page.getByText("Nenhum bloco encontrado.")).toBeVisible();
+      await search.press("Escape");
+      await expect(search).toHaveValue("");
+      await expect(page.locator('[data-insert-type="games"]')).toBeVisible();
+
+      // A template replaces the layout as one step, and undo brings it back.
+      const before = await canvasOrder(page);
+      await page.getByRole("button", { name: "Mais opções" }).click();
+      await page.getByRole("menuitem", { name: "Modelos de layout" }).click();
+      const gallery = page.getByRole("dialog", { name: "Modelos de layout" });
+      await expect(gallery.locator("[data-template]")).toHaveCount(5);
+      await gallery.locator('[data-template="sidebar"]').click();
+      await expect(gallery).toContainText(
+        "Seu layout atual será substituído; você pode desfazer.",
+      );
+      await gallery.getByRole("button", { name: "Usar modelo" }).click();
+      await expect(gallery).toHaveCount(0);
+      await expect(sections).toHaveCount(2);
+      await expect(sections.first().locator("[data-drop-column]")).toHaveCount(
+        2,
+      );
+      // The owner's own header carries over.
+      expect(await canvasOrder(page)).toContain("identity");
+      await page.keyboard.press("Control+z");
+      await expect.poll(() => canvasOrder(page)).toEqual(before);
+
+      // The header's section cannot be copied (the header appears once),
+      // and says why; a section of headings can.
+      await canvas.getByRole("button", { name: "Seção 1" }).click();
+      await canvas.getByRole("button", { name: "Duplicar seção" }).click();
+      await expect(notice).toContainText("só pode aparecer uma vez");
+      await canvas.locator("[data-add-section]").click();
+      await page.getByRole("menuitem", { name: "Uma coluna" }).click();
+      await expect(sections).toHaveCount(3);
+      await page.locator('[data-insert-type="heading"]').click();
+      await properties.getByLabel("Texto").fill("Copiada");
+      // Escape twice: back to the block, then let go of it, so the
+      // section's own tab is back.
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await canvas.getByRole("button", { name: "Seção 3" }).click();
+      await canvas.getByRole("button", { name: "Duplicar seção" }).click();
+      await expect(sections).toHaveCount(4);
+      await expect(
+        canvas.getByRole("group", { name: /^Copiada, bloco/ }),
+      ).toHaveCount(2);
+      await page.keyboard.press("Escape");
+
+      // An ended session: signing in opens in a new tab, and trying again
+      // sends the edit that waited.
+      await page.route("**/api/v1/profile/layout", (route) =>
+        route.request().method() === "PUT"
+          ? route.fulfill({
+              status: 401,
+              json: { error: { code: "unauthorized", message: "Sign in." } },
+            })
+          : route.continue(),
+      );
+      await page.locator('[data-insert-type="divider"]').click();
+      await expect(page.locator('[data-save-state="denied"]')).toBeVisible({
+        timeout: 20_000,
+      });
+      await expect(
+        page.getByRole("link", { name: "Entrar em uma nova aba" }),
+      ).toHaveAttribute("target", "_blank");
+      // Signed in again as somebody else: the save waits, and says why.
+      await page.route("**/api/v1/profile", (route) =>
+        route.fulfill({ json: { data: { id: "someone-else" } } }),
+      );
+      await page.getByRole("button", { name: "Tentar de novo" }).click();
+      await expect(
+        page.getByText("Você entrou com outra conta.").first(),
+      ).toBeVisible();
+      await expect(page.locator('[data-save-state="denied"]')).toBeVisible();
+      await page.unroute("**/api/v1/profile");
+      await page.unroute("**/api/v1/profile/layout");
+      await page.getByRole("button", { name: "Tentar de novo" }).click();
+      await waitSaved(page);
+      await page.keyboard.press("Escape");
+
+      // "?" lists the shortcuts.
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await page.keyboard.press("?");
+      const help = page.getByRole("dialog", { name: "Atalhos do teclado" });
+      await expect(help).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(help).toHaveCount(0);
+
+      // At 1024 the palette starts folded; it opens and folds again, the
+      // canvas's zoom following, and the choice is kept.
+      await page.setViewportSize({ width: 1024, height: 768 });
+      const palette = page.locator('[data-studio-panel="insert"]');
+      await expect(palette).toHaveAttribute("data-state", "closed");
+      await expect(
+        page.locator('[data-studio-panel="properties"]'),
+      ).toHaveAttribute("data-state", "closed");
+      const zoom = page.locator("[data-studio-zoom]");
+      const percent = async () =>
+        Number((await zoom.textContent())!.replace("%", ""));
+      const folded = await percent();
+      await palette.getByRole("button", { name: "Expandir painel" }).click();
+      await expect(palette).toHaveAttribute("data-state", "open");
+      await expect(
+        palette.getByRole("button", { name: "Recolher painel" }),
+      ).toBeFocused();
+      await expect.poll(percent).toBeLessThan(folded);
+      await page.reload();
+      await expect(palette).toHaveAttribute("data-state", "open");
+      await palette.getByRole("button", { name: "Recolher painel" }).click();
+      await expect(palette).toHaveAttribute("data-state", "closed");
+      await expect.poll(percent).toBe(folded);
+
+      // 100% scrolls sideways at this width; fitting stops that.
+      const scroller = canvas.locator(":scope > div").first();
+      const sideways = () =>
+        scroller.evaluate((node) => node.scrollWidth - node.clientWidth);
+      await zoom.click();
+      await page.getByRole("menuitemradio", { name: "100%" }).click();
+      await expect(zoom).toHaveText("100%");
+      await expect.poll(sideways).toBeGreaterThan(0);
+      await zoom.click();
+      await page
+        .getByRole("menuitemradio", { name: /^Ajustar à tela/ })
+        .click();
+      await expect.poll(sideways).toBeLessThanOrEqual(0);
+      await noSidewaysScroll(page);
+    } finally {
+      await context.close();
+      if (owner) await destroyAccount(owner);
+    }
+  });
+
+  test("the first paint is already the right layout", async ({
+    browser,
+  }, testInfo) => {
+    const phone = testInfo.project.name.startsWith("mobile");
+    let owner: TestAccount | null = null;
+    const context = await browser.newContext({
+      ...testInfo.project.use,
+      ...(phone ? {} : { viewport: { width: 1100, height: 800 } }),
+      reducedMotion: "reduce",
+    });
+    try {
+      owner = await createAccount("studiopaint");
+      await signIn(context, owner);
+      const page = await context.newPage();
+      // The page as the server drew it: the streamed HTML, never hydrated.
+      // The bundles answer empty rather than fail, since a failed bundle
+      // makes the page reload itself.
+      await page.route("**/_next/static/**", (route) =>
+        route.request().resourceType() === "script"
+          ? route.fulfill({ contentType: "text/javascript", body: "" })
+          : route.continue(),
+      );
+      await page.goto("/pt-BR/studio", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("[data-studio]")).toBeVisible({
+        timeout: 20_000,
+      });
+      const tools = page.getByRole("navigation", { name: "Ferramentas" });
+      if (phone) {
+        await expect(page.locator("[data-studio-panel]")).toHaveCount(2);
+        for (const panel of await page.locator("[data-studio-panel]").all())
+          await expect(panel).toBeHidden();
+        await expect(tools).toBeVisible();
+        await expect(page.locator("[data-studio-exit]:visible")).toHaveCount(1);
+      } else {
+        // Between lg and xl both panels start folded to their rails.
+        await expect(tools).toBeHidden();
+        for (const side of ["insert", "properties"]) {
+          const box = await page
+            .locator(`[data-studio-panel="${side}"]`)
+            .boundingBox();
+          expect(box?.width).toBe(48);
+        }
+      }
     } finally {
       await context.close();
       if (owner) await destroyAccount(owner);

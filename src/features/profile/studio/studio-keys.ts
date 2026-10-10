@@ -1,8 +1,8 @@
 /**
  * The editor's keyboard, as a mapping from a key press to a command.
  *
- * Two scopes: the workspace (undo, redo, leaving the preview, letting go of
- * the selection), which listens on the window, and a focused block (select,
+ * Two scopes: the workspace (undo, redo, the shortcuts' help, leaving the
+ * preview, letting go of the selection), which listens on the window, and a focused block (select,
  * move, remove), which listens on the block. Typing in a field always wins:
  * Ctrl+Z inside a title undoes the typing, not the layout.
  */
@@ -15,7 +15,7 @@ export type KeyLike = {
   altKey: boolean;
 };
 
-export type WorkspaceCommand = "undo" | "redo" | "escape";
+export type WorkspaceCommand = "undo" | "redo" | "escape" | "help";
 export type BlockCommand =
   "select" | "move-up" | "move-down" | "remove" | "deselect";
 
@@ -38,10 +38,35 @@ export function workspaceCommand(
   const mod = event.ctrlKey || event.metaKey;
   const key = event.key.toLowerCase();
   if (event.key === "Escape") return "escape";
+  // "?" takes Shift on most layouts, so Shift is not checked; typed into a
+  // field it is a question mark.
+  if (event.key === "?") return typing || mod || event.altKey ? null : "help";
   if (typing || event.altKey || !mod) return null;
   if (key === "z") return event.shiftKey ? "redo" : "undo";
   if (key === "y" && !event.shiftKey) return "redo";
   return null;
+}
+
+export type EscapeAction = "leave-preview" | "return-to-canvas" | "deselect";
+
+/**
+ * What Escape does in the workspace. Inside the properties of something
+ * selected, the first Escape gives the focus back to that thing on the
+ * canvas and keeps it selected (letting go there would drop the focus to the
+ * top of the page, since its properties go with it); the next one lets go.
+ */
+export function escapeAction({
+  preview,
+  selected,
+  inProperties,
+}: {
+  preview: boolean;
+  selected: boolean;
+  inProperties: boolean;
+}): EscapeAction {
+  if (preview) return "leave-preview";
+  if (selected && inProperties) return "return-to-canvas";
+  return "deselect";
 }
 
 export function blockCommand(event: KeyLike): BlockCommand | null {

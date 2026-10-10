@@ -553,6 +553,15 @@ function SectionProperties({
         <button
           type="button"
           data-ui
+          className={barButtonClass}
+          onClick={() => actions.duplicateSection(section.id)}
+        >
+          <Copy size={14} aria-hidden />
+          {tri(lang, "Duplicar", "Duplicate", "Duplicar")}
+        </button>
+        <button
+          type="button"
+          data-ui
           className={cn(dangerButtonClass, "min-h-9 px-3 text-12")}
           onClick={() => actions.removeSection(section.id)}
         >
