@@ -217,6 +217,21 @@ export class LayoutSaver {
     else this.emit({ state: "saved", at: null });
   }
 
+  /**
+   * After the session ended and the owner signed in again (in another tab,
+   * since leaving this one would lose the edit): try the save again. If the
+   * session is still gone the save is refused again and says so.
+   */
+  resume() {
+    if (this.halted !== "denied") return;
+    this.halted = null;
+    this.attempt = 0;
+    if (this.pending) {
+      this.emit({ state: "pending" });
+      this.schedule(0);
+    } else this.emit({ state: "saved", at: null });
+  }
+
   /** After a reload or a reset: the server's document is the editor's again. */
   rebase(version: number, savedAt: string | null = null) {
     if (this.timer !== null) this.timers.clearTimeout(this.timer);

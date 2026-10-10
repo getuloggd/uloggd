@@ -19,6 +19,7 @@ import {
   type SectionSettings,
 } from "./profile-layout";
 import { layoutBlocks, layoutIssues } from "./layout-validation";
+import { findTemplate } from "./layout-templates";
 
 /**
  * Every change the editor can make to a layout, as pure functions.
@@ -440,6 +441,49 @@ export function removeSection(
   return commit(next);
 }
 
+/**
+ * A copy of a section right after it, with new identities for the section,
+ * its columns and its blocks and the same settings, spans and configurations.
+ * All or nothing: a section holding a block that may only appear once (the
+ * header, the activity, the comments...) is refused whole, with the type in
+ * `detail`, rather than copied without it.
+ */
+export function duplicateSection(
+  layout: ProfileLayout,
+  sectionId: string,
+): Outcome {
+  const index = layout.sections.findIndex(
+    (section) => section.id === sectionId,
+  );
+  if (index < 0) return refuse("not_found");
+  if (layout.sections.length >= LAYOUT_LIMITS.sections) return refuse("limit");
+  const source = layout.sections[index];
+  const blocks = source.columns.flatMap((column) => column.blocks);
+  for (const type of new Set(blocks.map((block) => block.type))) {
+    const adding = blocks.filter((block) => block.type === type).length;
+    if (countOfType(layout, type) + adding > BLOCKS[type].max)
+      return refuse("max_of_type", type);
+  }
+  if ([...layoutBlocks(layout)].length + blocks.length > LAYOUT_LIMITS.blocks)
+    return refuse("limit");
+  const next = copy(layout);
+  const taken = layoutIds(next);
+  const clone: LayoutSection = {
+    ...structuredClone(source),
+    id: newLayoutId(taken),
+    columns: source.columns.map((column) => ({
+      ...structuredClone(column),
+      id: newLayoutId(taken),
+      blocks: column.blocks.map((block) => ({
+        ...structuredClone(block),
+        id: newLayoutId(taken),
+      })),
+    })),
+  };
+  next.sections.splice(index + 1, 0, clone);
+  return commit(next, clone.id);
+}
+
 export function stepSection(
   layout: ProfileLayout,
   sectionId: string,
@@ -540,5 +584,41 @@ export function updatePage(
 ): Outcome {
   const next = copy(layout);
   next.page = { ...next.page, ...patch };
+  return commit(next);
+}
+
+/**
+ * Replaces the layout with a template. The owner's header carries over (its
+ * identity, its toggles and its style), taking only the template's shape for
+ * it (a card in a sidebar, centred in a single column); every other block is
+ * the template's, with fresh identities. The page settings carry over too.
+ * Undoable like any other edit, so the editor only has to confirm it.
+ */
+export function applyTemplate(
+  layout: ProfileLayout,
+  templateId: string,
+): Outcome {
+  const template = findTemplate(templateId);
+  if (!template) return refuse("not_found");
+  const owned = [...layoutBlocks(layout)].find(
+    (block) => block.type === "identity",
+  );
+  const taken = new Set(owned ? [owned.id] : []);
+  const next = template.build(() => newLayoutId(taken));
+  next.page = { ...layout.page };
+  if (owned)
+    for (const section of next.sections)
+      for (const column of section.columns)
+        column.blocks = column.blocks.map((block) =>
+          block.type === "identity"
+            ? {
+                ...structuredClone(owned),
+                config: {
+                  ...structuredClone(owned.config),
+                  variant: block.config.variant,
+                },
+              }
+            : block,
+        );
   return commit(next);
 }

@@ -26,6 +26,9 @@ import { ApiError } from "@/shared/api/api-client.ts";
  * hand-resolved requests, so every interleaving is chosen, not hoped for.
  */
 
+/** Read through a call, so an assertion on one state does not narrow the next. */
+const stateOf = (saver: LayoutSaver): SaveStatus["state"] => saver.status.state;
+
 function titled(layout: ProfileLayout, title: string) {
   const outcome = updateBlockConfig(layout, "recentgames", { title });
   assert.ok(outcome.ok);
@@ -247,6 +250,33 @@ test("saver: a refused document waits for the next edit; an ended session stops"
   saver.change(titled(defaultLayout(), "z"));
   assert.equal(queue.length, 0);
   assert.ok(saver.unsaved);
+});
+
+test("saver: after signing in again, resume sends the edit the ended session kept", async () => {
+  const { saver, requests, tick, settle, queue } = harness(4);
+  const edit = titled(defaultLayout(), "kept through sign-in");
+  saver.change(edit);
+  await tick();
+  requests[0].reject(new ApiError("unauthorized", "Sign in.", 401));
+  await settle();
+  assert.equal(stateOf(saver), "denied");
+  saver.retry();
+  assert.equal(
+    queue.length,
+    0,
+    "retry alone does not override an ended session",
+  );
+  saver.resume();
+  assert.equal(stateOf(saver), "pending");
+  await tick();
+  assert.equal(requests[1].layout, edit);
+  assert.equal(requests[1].version, 4);
+  requests[1].resolve({ version: 5, updated_at: null });
+  await settle();
+  assert.equal(stateOf(saver), "saved");
+  // Resume does nothing unless the session had ended.
+  saver.resume();
+  assert.equal(stateOf(saver), "saved");
 });
 
 test("saver: flush sends what is waiting and reports whether it all arrived", async () => {
