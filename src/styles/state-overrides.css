@@ -73,17 +73,6 @@
   cursor: wait;
 }
 
-.report-success {
-  animation: report-success-in var(--motion-normal) var(--ease-out) both;
-}
-
-@keyframes report-success-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.98);
-  }
-}
-
 @media (max-width: 620px) {
   .report-dialog[data-open] {
     animation-name: sheet-in;
@@ -96,8 +85,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .report-dialog-overlay[data-state],
-  .report-dialog[data-state],
-  .report-success {
+  .report-dialog[data-state] {
     animation: none;
   }
 }
@@ -106,28 +94,6 @@
 .verified-mark {
   display: block;
   flex: none;
-}
-
-.settings-mfa-enroll-row input,
-.mfa-setup-dialog input,
-.mfa-remove-dialog input {
-  min-width: 0;
-  height: 42px;
-  padding: 0 11px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  outline: 0;
-  background: var(--console-inset);
-  color: var(--screen-white);
-  font-size: 0.6875rem;
-}
-
-.settings-mfa-enroll-row input:focus,
-.mfa-setup-dialog input:focus,
-.mfa-remove-dialog input:focus {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
 }
 
 @keyframes dialog-in {
@@ -222,8 +188,10 @@
      a link rather than a button and so never matched this selector: one solid
      bordered control among borderless ones is what stood out. Matching the odd
      one instead of hiding it, since a control with an edge is easier to aim at
-     on a phone than one that blends into the bar. */
-  .mobile-header button,
+     on a phone than one that blends into the bar. Migrated controls
+     (`data-ui`) own their look, as in controls.css: the create button is the
+     bar's one filled control, as it is in the desktop header. */
+  .mobile-header button:where(:not([data-ui])),
   .mobile-header a.header-wallet-link {
     border-color: var(--shell-line);
     background: var(--console-panel);
@@ -234,7 +202,7 @@
       border-color var(--motion-quick) var(--ease-out);
   }
 
-  .mobile-header button:hover,
+  .mobile-header button:where(:not([data-ui])):hover,
   .mobile-header a.header-wallet-link:hover:hover {
     border-color: var(--brand-blurple-bright);
     background: var(--console-hover);
@@ -258,8 +226,6 @@
 :root[data-theme="light"] .catalog-sort-trigger,
 :root[data-theme="light"] .catalog-context-navigation button,
 :root[data-theme="light"] .pagination button,
-:root[data-theme="light"] .settings-passkey-list button,
-:root[data-theme="light"] .settings-mfa-list button,
 :root[data-theme="light"] .review-score-stage > header button,
 :root[data-theme="light"] .review-aspect-presets button {
 }
@@ -270,8 +236,6 @@
   .catalog-context-navigation
   button:hover:not(:disabled),
 :root[data-theme="light"] .pagination button:hover:not(:disabled),
-:root[data-theme="light"] .settings-passkey-list button:hover,
-:root[data-theme="light"] .settings-mfa-list button:hover,
 :root[data-theme="light"] .review-score-stage > header button:hover,
 :root[data-theme="light"] .review-aspect-presets button:hover {
   border-color: rgb(88 101 242 / 22%);
@@ -293,7 +257,6 @@
 }
 
 :root[data-theme="light"] .cover-modal,
-:root[data-theme="light"] .profile-crop-modal,
 :root[data-theme="light"] .social-editor-dialog,
 :root[data-theme="light"] .catalog-filter-dialog,
 :root[data-theme="light"] .create-list-dialog,
@@ -302,9 +265,6 @@
 :root[data-theme="light"] .share-dialog,
 :root[data-theme="light"] .report-dialog,
 :root[data-theme="light"] .verified-dialog,
-:root[data-theme="light"] .account-delete-dialog,
-:root[data-theme="light"] .mfa-setup-dialog,
-:root[data-theme="light"] .mfa-remove-dialog,
 :root[data-theme="light"] .cookie-modal {
   box-shadow:
     0 0 0 1px rgb(24 27 35 / 4%),
@@ -314,8 +274,6 @@
 :root[data-theme="light"] .game-surface,
 :root[data-theme="light"] .game-body-layout .game-section,
 :root[data-theme="light"] .activity-entry[data-kind="review"],
-:root[data-theme="light"] .settings-account-card,
-:root[data-theme="light"] .settings-security-card,
 :root[data-theme="light"] .profile-image-setting,
 :root[data-theme="light"] .profile-details-form,
 :root[data-theme="light"] .profile-birth-date-setting,
@@ -336,8 +294,6 @@
   color: var(--tonal-brand-text);
 }
 
-:root[data-theme="light"] .settings-security-title-row small[data-active],
-:root[data-theme="light"] .settings-mfa-card > header > span[data-active],
 :root[data-theme="light"]
   .review-recommend-control
   button:first-child[aria-pressed="true"] {

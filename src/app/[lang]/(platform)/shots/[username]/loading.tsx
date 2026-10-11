@@ -15,7 +15,7 @@ export default function Loading() {
       className="social-page social-skeleton workspace-layout-page reviews-page"
       aria-busy="true"
     >
-      <WorkspaceHeroSkeleton />
+      <WorkspaceHeroSkeleton named />
       <div className="workspace-page-body reviews-workspace">
         <ShotsBodySkeleton />
       </div>

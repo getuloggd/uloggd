@@ -175,6 +175,13 @@ export type Game = {
    */
   primaryCompany: { name: string; slug: string } | null;
   /**
+   * What the entry is, as IGDB's `game_type` id: 0 a main game, 1 a DLC, 2 an
+   * expansion, 8 a remake, 10 an expanded edition, and so on
+   * (`gameTypeLabel` names them). Null when the catalogue does not say. A
+   * card uses it to mark what is not the game itself.
+   */
+  type: number | null;
+  /**
    * The game on Steam, when IGDB knows it.
    *
    * spawnd's catalogue carries a Steam app id for every one of its games and
@@ -319,6 +326,7 @@ function normalize(game: IgdbGameResponse): Game {
         )
         .find((one): one is { name: string; slug: string } => one !== null) ??
       null,
+    type: gameTypeId(game.game_type) ?? null,
   };
 }
 
@@ -382,6 +390,11 @@ export async function countGames(rawQuery: string, cap: number) {
   return localSearch.count(query.length >= 2 ? query : "", cap);
 }
 
+/**
+ * The header search's games. Every platform is kept: the search route picks
+ * the oldest one as the label and counts the rest as "+N", and a list cut to
+ * three said "+2" for a game on twenty.
+ */
 export async function searchGames(
   rawQuery: string,
 ): Promise<GameSearchResult[]> {
@@ -402,7 +415,7 @@ export async function searchGames(
         coverUrl: game.coverUrl,
         releaseYear: game.releaseYear,
         releaseTimestamp: game.releaseTimestamp,
-        platforms: game.platforms.slice(0, 3),
+        platforms: game.platforms,
         kind: "game" as const,
         steamAppId: game.steamAppId,
       }));
@@ -418,7 +431,7 @@ export async function searchGames(
       coverUrl: game.coverUrl,
       releaseYear: game.releaseYear,
       releaseTimestamp: game.releaseTimestamp,
-      platforms: game.platforms.slice(0, 3),
+      platforms: game.platforms,
       kind: searchKind(raw.game_type),
       steamAppId: game.steamAppId,
     };
@@ -817,6 +830,12 @@ export type GameDetail = Game & {
     games: Game[];
   }[];
   /**
+   * The game this one belongs to, for the "Base game" row of the details:
+   * see `baseGameOf`. Null for a main game, or when the catalogue does not
+   * hold that game.
+   */
+  parent: { name: string; slug: string } | null;
+  /**
    * The series this game belongs to, or nothing.
    *
    * IGDB has two ideas of a series and a game can be in several of each.
@@ -839,6 +858,20 @@ export type GameDetail = Game & {
     count: number;
   } | null;
 };
+
+/**
+ * The game an entry belongs to, from the cards read beside it: the base game
+ * of a DLC or an expansion (`parent_game`) first, else the game an edition is
+ * a version of (`version_parent`). Null when it has neither, or when the
+ * catalogue does not hold that game; never a guess from the other one.
+ */
+export function baseGameOf(
+  raw: { parent_game?: number; version_parent?: number },
+  cards: ReadonlyMap<number, { name: string; slug: string }>,
+): GameDetail["parent"] {
+  const base = cards.get(raw.parent_game ?? raw.version_parent ?? -1);
+  return base ? { name: base.name, slug: base.slug } : null;
+}
 
 export const getGameBySlug = cache(async function getGameBySlug(
   slug: string,
@@ -863,6 +896,7 @@ export const getGameBySlug = cache(async function getGameBySlug(
     ...(raw.remakes ?? []),
     ...(raw.remasters ?? []),
     ...(raw.similar_games ?? []),
+    ...(raw.parent_game ? [raw.parent_game] : []),
     ...(raw.version_parent ? [raw.version_parent] : []),
   ];
   // Everything the page adds to the document, from the same database, at
@@ -999,9 +1033,13 @@ export const getGameBySlug = cache(async function getGameBySlug(
       .filter((item): item is NonNullable<typeof item> => item !== null),
     alternativeCovers: [...coverOptions.values()].slice(0, 24),
     gallery,
+    // The last six. IGDB lists a game's videos in the order they were added,
+    // which the viewer relies on to put the newest first, and the first six
+    // were the oldest: launch, accolades and update trailers of a game with
+    // more than six never reached the page.
     videos: (raw.videos ?? [])
       .filter((video) => /^[a-zA-Z0-9_-]{6,20}$/.test(video.video_id))
-      .slice(0, 6)
+      .slice(-6)
       .map((video) => ({ id: video.video_id, name: video.name || raw.name })),
     events: events.map((event) => ({
       id: event.id,
@@ -1032,6 +1070,7 @@ export const getGameBySlug = cache(async function getGameBySlug(
       a.name.localeCompare(b.name),
     ),
     related: relatedGroups.filter((group) => group.games.length > 0),
+    parent: baseGameOf(raw, byId),
     timeToBeat: time
       ? {
           source: "igdb",
@@ -1439,7 +1478,10 @@ export const getCompanyTrailers = cache(async function getCompanyTrailers(
   if (!Number.isSafeInteger(companyId) || companyId <= 0) return [];
   const { trailers } = await sectionsOf(companyId);
   return asResponse(trailers).flatMap((game) => {
-    const video = game.videos?.[0];
+    // The newest: IGDB lists a game's videos in the order they were added
+    // (see the game detail's `videos`), so the first was its oldest, often an
+    // announcement trailer years out of date.
+    const video = game.videos?.findLast((item) => item.video_id);
     if (!video?.video_id) return [];
     return [
       {

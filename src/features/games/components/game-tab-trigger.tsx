@@ -1,27 +1,23 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ComponentProps } from "react";
 
+/** A button elsewhere on the game page that opens one of its tabs. */
 export function GameTabTrigger({
   tab,
-  className,
-  children,
-}: {
-  tab: "spawnd";
-  className?: string;
-  children: ReactNode;
+  ...props
+}: Omit<ComponentProps<"button">, "type" | "onClick"> & {
+  tab: "spawnd" | "media";
 }) {
   return (
     <button
+      {...props}
       type="button"
-      className={className}
       onClick={() =>
         window.dispatchEvent(
           new CustomEvent("uloggd:open-game-tab", { detail: tab }),
         )
       }
-    >
-      {children}
-    </button>
+    />
   );
 }

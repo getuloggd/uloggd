@@ -26,7 +26,7 @@ test.describe("catalogue search in list editors", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
-    await Promise.all(accounts.map(destroyAccount));
+    for (const account of accounts) await destroyAccount(account);
   });
 
   async function open(page: Page, kind: "COLLECTION" | "TIERLIST") {

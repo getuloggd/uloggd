@@ -2,12 +2,20 @@
 
 import * as Dialog from "@/components/ui/dialog";
 import {
-  AlertTriangle,
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogMarkClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
+import {
   Clock3,
   LoaderCircle,
+  TriangleAlert,
   UserCheck,
   UserPlus,
-  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -36,7 +44,6 @@ export function FollowButton({
   profileName?: string;
   lang: UiLang;
 }) {
-  const pt = lang === "pt-BR";
   const t = uiText(lang);
   const router = useRouter();
   const [following, setFollowing] = useState(initial);
@@ -141,31 +148,42 @@ export function FollowButton({
         {following ? t.following : requested ? t.requested : t.follow}
       </button>
       {error && <span role="alert">{t.tryAgain}</span>}
+      {/* On the site's dialog skin, the way the other "this will be lost"
+          questions are (UnsavedChangesGuard, the library's ConfirmDialog),
+          with the safe answer first. */}
       <Dialog.Root open={warningOpen} onOpenChange={setWarningOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="recent-unfollow-overlay" />
-          <Dialog.Content className="recent-unfollow-dialog">
-            <Dialog.Close aria-label={t.close}>
-              <X size={17} />
-            </Dialog.Close>
-            <span className="recent-unfollow-mark" aria-hidden>
-              <AlertTriangle size={20} />
+          <Dialog.Overlay className={dialogBackdropClass()} />
+          <Dialog.Content
+            className={dialogPopupClass({ size: "sm", tone: "danger" })}
+          >
+            <span className={dialogMarkClass({ tone: "danger" })} aria-hidden>
+              <TriangleAlert size={20} />
             </span>
-            <Dialog.Title>
-              {tri(
-                lang,
-                "Desfazer conexão recente?",
-                "Undo recent connection?",
-                "¿Deshacer conexión reciente?",
-              )}
-            </Dialog.Title>
-            <Dialog.Description>
-              {pt
-                ? `Você e ${profileName ?? "esta pessoa"} começaram a se seguir recentemente. Ao deixar de seguir, ela também deixará de seguir você.`
-                : `You and ${profileName ?? "this person"} followed each other recently. If you unfollow, they will also stop following you.`}
-            </Dialog.Description>
-            <footer>
-              <Dialog.Close disabled={Boolean(pending)}>
+            <div className="min-w-0">
+              <Dialog.Title className={dialogTitleClass}>
+                {tri(
+                  lang,
+                  "Desfazer conexão recente?",
+                  "Undo recent connection?",
+                  "¿Deshacer conexión reciente?",
+                )}
+              </Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
+                {tri(
+                  lang,
+                  `Você e ${profileName ?? "esta pessoa"} começaram a se seguir recentemente. Ao deixar de seguir, ela também deixará de seguir você.`,
+                  `You and ${profileName ?? "this person"} followed each other recently. If you unfollow, they will also stop following you.`,
+                  `Tú y ${profileName ?? "esta persona"} empezaron a seguirse hace poco. Si dejas de seguir, también dejará de seguirte.`,
+                )}
+              </Dialog.Description>
+            </div>
+            <footer className={dialogFooterClass}>
+              <Dialog.Close
+                className={dialogActionClass()}
+                disabled={Boolean(pending)}
+                data-ui
+              >
                 {tri(
                   lang,
                   "Manter conexão",
@@ -175,8 +193,11 @@ export function FollowButton({
               </Dialog.Close>
               <button
                 type="button"
+                className={dialogActionClass({ tone: "danger" })}
                 disabled={Boolean(pending)}
+                aria-busy={pending === "unfollow" || undefined}
                 onClick={() => void unfollow()}
+                data-ui
               >
                 {pending === "unfollow" && (
                   <LoaderCircle className="spin" size={15} aria-hidden />

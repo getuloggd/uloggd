@@ -1,4 +1,5 @@
 import type { SettingsProfile } from "@/features/settings/account-profile";
+import type { InfractionEntry } from "@/features/moderation/infractions";
 export type AccountProfile = Omit<SettingsProfile, "birth_date">;
 export type AccountState = {
   data: {
@@ -9,6 +10,8 @@ export type AccountState = {
       reason: string | null;
     } | null;
     infractions: number;
+    /** Every entry behind `infractions`, newest first. */
+    infraction_history: InfractionEntry[];
     /** The handle, for a screen that cannot open the profile to look it up. */
     username: string | null;
   };

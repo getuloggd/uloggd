@@ -23,12 +23,19 @@ export const dynamic = "force-dynamic";
  * surviving ones. The body is the part that is actually gone: it is blanked
  * here rather than sent and hidden, because a deleted comment's text should not
  * leave the database at all.
+ *
+ * Two flags ride along. `contains_spoilers` is a moderator's mark that a reply
+ * gives something away, so a reader can be asked before it opens.
+ * `removed_by_staff` tells a tombstone that moderation made from one its
+ * author, or the owner of what it sits under, made: "removed by moderation"
+ * and "deleted" are different things to say about somebody's words.
  */
 const SHAPE = `id, public_id, parent_id, author_id,
   case when deleted_at is null then body else '' end as body,
   deleted_at, created_at,
   updated_at, like_count, liked_by_viewer,
-  username, display_name, avatar_url, verified`;
+  username, display_name, avatar_url, verified,
+  contains_spoilers, removed_by_staff`;
 
 function target(url: URL) {
   const on = url.searchParams.get("on") ?? "";
@@ -78,7 +85,8 @@ export const GET = apiRoute({
                   coalesce(bool_or(likes.profile_id = private.current_profile_id()), false)
                     as liked_by_viewer,
                   author.username, author.display_name, author.avatar_url,
-                  author.verified
+                  author.verified, comment.contains_spoilers,
+                  comment.removed_by_staff
              from public.profile_comments comment
              join public.profiles author on author.id = comment.author_id
              left join public.content_likes likes

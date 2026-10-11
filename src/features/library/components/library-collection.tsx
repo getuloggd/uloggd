@@ -28,6 +28,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { LibraryCopies } from "./library-copies";
 import { LibraryViews } from "./library-views";
 import { AnimatePresence } from "motion/react";
+import { matchesLibraryQuery } from "@/features/library/library-search";
 
 export type LibraryRecord = {
   igdb_id: number;
@@ -165,19 +166,15 @@ export function LibraryCollection({
     [activeRecords],
   );
   const visibleRecords = useMemo(() => {
-    const normalized = (searchParams.get("q") ?? "").trim().toLocaleLowerCase();
+    // Accents and case folded, as the catalogue search does: "pokemon"
+    // finds "Pokémon" here too.
+    const typed = searchParams.get("q") ?? "";
     return activeRecords
-      .filter((record) => {
-        const game = byId.get(record.igdb_id)!;
-        return (
+      .filter(
+        (record) =>
           matchesFilter(record, filter) &&
-          (!normalized ||
-            game.name.toLocaleLowerCase().includes(normalized) ||
-            game.genres.some((genre) =>
-              genre.toLocaleLowerCase().includes(normalized),
-            ))
-        );
-      })
+          matchesLibraryQuery(byId.get(record.igdb_id)!, typed),
+      )
       .sort((a, b) => compareRecords(a, b, byId, sort));
   }, [activeRecords, byId, filter, searchParams, sort]);
   const pageSize = 24;
@@ -310,6 +307,9 @@ export function LibraryCollection({
       </div>
     );
 
+  // The shelves in the words the status menu, the game page and the card
+  // use for the same states (features/games/game-status.ts), in the plural.
+  // They said "Concluídos" for what everything else calls "Jogado".
   const labels: Record<Filter, string> = {
     ALL: t.all,
     UNCLASSIFIED: tri(
@@ -320,10 +320,10 @@ export function LibraryCollection({
     ),
     PLAYING: t.playing,
     BACKLOG: "Backlog",
-    WISHLIST: tri(lang, "Desejos", "Wishlist", "Deseos"),
-    COMPLETED: tri(lang, "Concluídos", "Completed", "Completados"),
-    ON_HOLD: tri(lang, "Pausados", "On hold", "En pausa"),
-    DROPPED: tri(lang, "Abandonados", "Dropped", "Abandonados"),
+    WISHLIST: t.wishlist,
+    COMPLETED: tri(lang, "Jogados", "Played", "Jugados"),
+    ON_HOLD: tri(lang, "Pausados", "Shelved", "En pausa"),
+    DROPPED: tri(lang, "Abandonados", "Abandoned", "Abandonados"),
     LIKED: tri(lang, "Favoritos", "Favorites", "Favoritos"),
     RATED: t.rated,
   };

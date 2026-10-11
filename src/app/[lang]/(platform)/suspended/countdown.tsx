@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useNow } from "@/shared/hooks/use-now";
+import { useEffect, useState } from "react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
+
+/** The label over each of the screen's facts. */
+const eyebrow = "text-9 font-[650] tracking-[0.07em] text-muted uppercase";
 
 /**
  * How much of the suspension is left, counting down.
@@ -13,27 +17,38 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
  * units that still matter, and a bar for how much of the sentence has been
  * served.
  *
+ * It starts from the moment the server rendered and only ticks once the page
+ * is running. Both sides computing "now" on their own meant the text the
+ * server sent and the text the browser drew disagreed, and in the last hour,
+ * when seconds show, they always did.
  */
 export function SuspensionCountdown({
   from,
   until,
+  renderedAt,
   lang,
 }: {
   from: string;
   until: string;
+  /** The server's clock when it drew the page, so both sides agree first. */
+  renderedAt: number;
   lang: UiLang;
 }) {
   const ends = new Date(until).getTime();
   const started = new Date(from).getTime();
+  const [now, setNow] = useState(renderedAt);
   // Every second, because the last minute of a suspension is the one somebody
   // is actually watching, and this is the only thing on the screen that moves.
-  const now = useNow(1000);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const left = Math.max(0, ends - now);
 
   if (left === 0)
     return (
-      <div className="suspension-countdown" data-over>
-        <strong>
+      <div className="grid w-full gap-1 rounded-12 border border-success/40 bg-inset px-4 py-3.5">
+        <strong className="text-16 font-[640] text-success">
           {tri(
             lang,
             "A suspensão terminou",
@@ -41,7 +56,12 @@ export function SuspensionCountdown({
             "La suspensión terminó",
           )}
         </strong>
-        <Link href={`/${lang}`} prefetch={false}>
+        <Link
+          href={`/${lang}`}
+          prefetch={false}
+          className="mt-1.5 justify-self-start text-12 font-[620] text-brand-bright no-underline hover:underline"
+          data-ui
+        >
           {tri(
             lang,
             "Continuar no uloggd",
@@ -98,14 +118,15 @@ export function SuspensionCountdown({
         ];
 
   return (
-    <div className="suspension-countdown">
-      <small>
+    <div className="grid w-full gap-1 rounded-12 border border-control bg-inset px-4 py-3.5">
+      <small className={eyebrow}>
         {tri(lang, "Tempo restante", "Time left", "Tiempo restante")}
       </small>
-      <strong>{parts.join(tri(lang, " e ", " and ", " y "))}</strong>
+      <strong className="text-19 font-[640] tracking-[-0.02em] text-fg tabular-nums sm:text-[1.375rem]">
+        {parts.join(tri(lang, " e ", " and ", " y "))}
+      </strong>
       <span
-        className="suspension-progress"
-        style={{ "--served": `${served}%` } as React.CSSProperties}
+        className="relative mt-2 h-1 overflow-hidden rounded-full bg-line-strong"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
@@ -116,7 +137,12 @@ export function SuspensionCountdown({
           "Part of the suspension already served",
           "Parte de la suspensión ya cumplida",
         )}
-      />
+      >
+        <span
+          className={cn("absolute inset-y-0 left-0 rounded-full bg-danger")}
+          style={{ width: `${served}%` }}
+        />
+      </span>
     </div>
   );
 }

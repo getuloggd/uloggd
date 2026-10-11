@@ -60,7 +60,10 @@ export const e2eCatalogOptions: CatalogSearchOptions = {
     { id: 2, name: "E2E Engine Next" },
     { id: 3, name: "PowerPoint" },
   ],
-  types: [{ id: 0, name: "Main Game" }],
+  types: [
+    { id: 0, name: "Main Game" },
+    { id: 2, name: "Expansion" },
+  ],
   perspectives: [
     { id: 1, name: "First person" },
     { id: 2, name: "Third person" },
@@ -71,6 +74,13 @@ export const e2eCatalogOptions: CatalogSearchOptions = {
 
 /** A stable stand-in for a community score, derived from the fixture id. */
 const fixtureScore = (id: number) => 95 - ((id - 900_000) % 30);
+
+/**
+ * E2E Game 45 is an expansion of E2E Game 01, so the game page's "Base game"
+ * and "Category" rows and the search card's category tag have something to
+ * show under the harness. Every other fixture is a main game.
+ */
+const EXPANSION = { id: 900_045, of: 900_001 };
 
 const allGames: CatalogGame[] = Array.from({ length: 61 }, (_, index) => {
   const number = index + 1;
@@ -110,10 +120,11 @@ const allGames: CatalogGame[] = Array.from({ length: 61 }, (_, index) => {
     ],
     primaryCompany: { name: "uloggd E2E", slug: "uloggd-e2e" },
     steamAppId: null,
+    type: 900_000 + number === EXPANSION.id ? 2 : 0,
     themes: [adventure ? "Fantasy" : "Action"],
     modes: [number % 3 ? "Single player" : "Multiplayer"],
     engines: [number % 2 ? "E2E Engine" : "E2E Engine Next"],
-    typeName: "Main Game",
+    typeName: 900_000 + number === EXPANSION.id ? "Expansion" : "Main Game",
     spawndAvailable: number === 1,
   };
 });
@@ -204,8 +215,13 @@ export function e2eGamesBySlugs(slugs: string[]): Game[] {
 export function e2eGameBySlug(slug: string): GameDetail | null {
   const game = allGames.find((item) => item.slug === slug);
   if (!game) return null;
+  const base =
+    game.id === EXPANSION.id
+      ? allGames.find((item) => item.id === EXPANSION.of)
+      : undefined;
   return {
     ...game,
+    parent: base ? { name: base.name, slug: base.slug } : null,
     series: e2eSeriesOf([game.id]).get(game.id) ?? null,
     ageRatings: [],
     alternativeCovers:
@@ -275,6 +291,8 @@ export async function searchE2eCatalog(filters: CatalogSearchFilters) {
     const matchesEngines =
       !filters.engines.length ||
       filters.engines.some((name) => game.engines.includes(name));
+    const matchesTypes =
+      !filters.types.length || filters.types.includes(game.type ?? 0);
     const currentYear = new Date().getUTCFullYear();
     const matchesRelease =
       filters.releaseStatus === "all" ||
@@ -290,6 +308,7 @@ export async function searchE2eCatalog(filters: CatalogSearchFilters) {
       matchesGenres &&
       matchesPlatforms &&
       matchesEngines &&
+      matchesTypes &&
       matchesPerspectives &&
       matchesRelease &&
       matchesRated &&

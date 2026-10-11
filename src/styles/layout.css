@@ -321,42 +321,6 @@ html[data-sidebar-collapsed] {
   color: var(--screen-muted);
   font-size: 0.625rem;
 }
-.notification-skeleton {
-  display: grid;
-}
-.notification-skeleton > div {
-  display: grid;
-  grid-template-columns: 42px 1fr;
-  gap: 12px;
-  min-height: 76px;
-  padding: 16px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.notification-skeleton span,
-.notification-skeleton i {
-  display: block;
-  background: var(--console-hover);
-  animation: skeleton-pulse 1.4s ease-in-out infinite;
-}
-.notification-skeleton span {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-}
-.notification-skeleton p {
-  display: grid;
-  align-content: center;
-  gap: 8px;
-  margin: 0;
-}
-.notification-skeleton i {
-  width: 88%;
-  height: 9px;
-  border-radius: 4px;
-}
-.notification-skeleton i:last-child {
-  width: 34%;
-}
 .notification-detail-backdrop {
   position: fixed;
   z-index: var(--layer-dialog-backdrop);

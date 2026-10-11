@@ -31,7 +31,8 @@ import { api, settle, isReadAccessFailure } from "@/shared/api/api-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
 import { COMMENT_REVEAL_EVENT } from "@/features/comments/components/comment-anchor";
-import { tri, uiText } from "@/shared/i18n/ui-text";
+import { moderationReasonText } from "@/features/moderation/infractions";
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { RelativeTime } from "@/components/shared/relative-time";
 import type { PushKind } from "@/features/notifications/push-copy";
 
@@ -483,9 +484,12 @@ export function NotificationCenter({
                   {labels.settings}
                 </button>
               </div>
-              <div className="notification-scroll">
+              <div
+                className="notification-scroll"
+                aria-busy={status === "loading"}
+              >
                 {status === "loading" && items.length === 0 && (
-                  <NotificationSkeleton />
+                  <NotificationSkeleton lang={lang} />
                 )}
                 {status === "error" && (
                   <div className="notification-state" role="alert">
@@ -710,7 +714,7 @@ export function NotificationCenter({
             <div>
               <small>{tri(lang, "JUSTIFICATIVA", "REASON", "MOTIVO")}</small>
               <p>
-                {detail?.target_title ||
+                {moderationReasonText(detail?.target_title ?? null, lang) ||
                   tri(
                     lang,
                     "Sem justificativa registrada.",
@@ -729,18 +733,30 @@ export function NotificationCenter({
   );
 }
 
-function NotificationSkeleton() {
+// The rows of a notification, waiting: the same 76px row (80 on a phone),
+// its avatar and two lines. `skeleton-block`, so the fill and the pulse are
+// every other placeholder's, on the shared clock. The drawing is hidden; the
+// status beside it is what a screen reader hears while the inbox is read.
+function NotificationSkeleton({ lang }: { lang: UiLang }) {
   return (
-    <div className="notification-skeleton" aria-hidden>
-      {[0, 1, 2, 3].map((item) => (
-        <div key={item}>
-          <span />
-          <p>
-            <i />
-            <i />
-          </p>
-        </div>
-      ))}
-    </div>
+    <>
+      <p className="sr-only" role="status">
+        {uiText(lang).loading}
+      </p>
+      <div className="grid" aria-hidden>
+        {[0, 1, 2, 3].map((item) => (
+          <div
+            className="grid min-h-19 grid-cols-[44px_minmax(0,1fr)] items-center gap-3 border-b border-line px-4 py-3 max-md:min-h-20 max-md:px-3.5"
+            key={item}
+          >
+            <span className="skeleton-block size-10.5 rounded-full" />
+            <span className="grid gap-2">
+              <span className="skeleton-block h-2.25 w-[88%] rounded-4" />
+              <span className="skeleton-block h-2.25 w-[34%] rounded-4" />
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

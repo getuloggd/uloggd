@@ -3,6 +3,7 @@
 import { tabBarClass, tabClass } from "@/components/ui/tabs";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   BookOpen,
   Images,
@@ -12,10 +13,38 @@ import {
   Gamepad2,
 } from "lucide-react";
 import { SpawndLogo } from "@/features/games/components/spawnd-logo";
+import { shallowNavigate } from "@/components/shared/shallow-link";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
-type TabId =
-  "overview" | "media" | "updates" | "related" | "spawnd" | "community";
+const TAB_IDS = [
+  "overview",
+  "media",
+  "updates",
+  "related",
+  "spawnd",
+  "community",
+] as const;
+type TabId = (typeof TAB_IDS)[number];
+
+/** The tab an address asks for, or the overview when it asks for none. */
+export function gameTabFromQuery(value: string | null | undefined): TabId {
+  return TAB_IDS.find((tab) => tab === value) ?? "overview";
+}
+
+/**
+ * The address for a tab: the current one with `?tab=` set, every other
+ * parameter (a draft, a journey) left as it was, and none for the overview.
+ */
+export function gameTabHref(
+  location: { pathname: string; search: string; hash: string },
+  tab: TabId,
+) {
+  const params = new URLSearchParams(location.search);
+  if (tab === "overview") params.delete("tab");
+  else params.set("tab", tab);
+  const query = params.toString();
+  return `${location.pathname}${query ? `?${query}` : ""}${location.hash}`;
+}
 
 export function GamePageTabs({
   lang,
@@ -35,7 +64,17 @@ export function GamePageTabs({
   community: ReactNode;
 }) {
   const t = uiText(lang);
-  const [active, setActive] = useState<TabId>("overview");
+  // The tab lives in the address, so a tab can be linked and coming back to
+  // the page (Back, or a reload) lands on the one that was open. The state
+  // answers the press at once; the address follows it, and a different
+  // address (Back restoring an older one) moves the state.
+  const requested = gameTabFromQuery(useSearchParams().get("tab"));
+  const [active, setActive] = useState<TabId>(requested);
+  const [seenRequest, setSeenRequest] = useState(requested);
+  if (requested !== seenRequest) {
+    setSeenRequest(requested);
+    setActive(requested);
+  }
   const tabsRef = useRef<HTMLElement>(null);
   const tabs = [
     {
@@ -81,13 +120,21 @@ export function GamePageTabs({
       content: community,
     },
   ].filter((tab): tab is NonNullable<typeof tab> => Boolean(tab));
+  // A tab the game does not have (a link to the media of a game with none)
+  // falls back to the first, and is the one marked selected.
   const selected = tabs.find((tab) => tab.id === active) ?? tabs[0];
+
+  function select(tab: TabId) {
+    setActive(tab);
+    shallowNavigate(gameTabHref(window.location, tab), { replace: true });
+  }
 
   useEffect(() => {
     function openTab(event: Event) {
       const tab = (event as CustomEvent<TabId>).detail;
       if (!tabs.some((item) => item.id === tab)) return;
       setActive(tab);
+      shallowNavigate(gameTabHref(window.location, tab), { replace: true });
       window.requestAnimationFrame(() => {
         tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         tabsRef.current
@@ -108,7 +155,7 @@ export function GamePageTabs({
     else if (event.key === "End") next = tabs.length - 1;
     else return;
     event.preventDefault();
-    setActive(tabs[next].id);
+    select(tabs[next].id);
     const buttons =
       event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
         "[role='tab']",
@@ -130,17 +177,17 @@ export function GamePageTabs({
       >
         {tabs.map((tab, index) => {
           const Icon = tab.icon;
-          const selected = active === tab.id;
+          const isSelected = selected.id === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
               role="tab"
               id={`game-tab-${tab.id}`}
-              aria-selected={selected}
+              aria-selected={isSelected}
               aria-controls={`game-panel-${tab.id}`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => setActive(tab.id)}
+              tabIndex={isSelected ? 0 : -1}
+              onClick={() => select(tab.id)}
               onKeyDown={(event) => navigate(event, index)}
               className={tabClass()}
               data-ui

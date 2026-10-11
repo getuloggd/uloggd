@@ -13,3 +13,65 @@ que torne isso seguro, então não existe escopo: só sessão.
 Uma chave que tentar responde `403 forbidden`.
 
 <Resource slug="account" />
+
+## Provar que é você
+
+Limpar dados (`DELETE /api/v1/account/data`) não tem volta, então uma sessão
+sozinha não basta: quem encontra um notebook esquecido com a conta aberta tem
+uma sessão. O pedido leva um corpo JSON com a prova de que é a pessoa dona da
+conta quem está pedindo agora:
+
+- Uma conta com senha manda a senha em `password`, toda vez.
+- Uma conta sem senha (entra com Google, Discord, Twitch ou uma chave de
+  acesso) não precisa de mais nada se a sessão começou nos últimos 15
+  minutos. Depois disso, entra de novo ou, com a verificação em duas etapas
+  ligada, manda `code`: seis dígitos do app autenticador ou um código de
+  recuperação.
+
+Uma recusa é `403 forbidden` com um `reason` para agir:
+
+```json
+{
+  "error": {
+    "code": "forbidden",
+    "message": "Sign in again to do this: the session has to have started in the last 15 minutes.",
+    "reason": "reauthentication_required",
+    "second_factor": true
+  }
+}
+```
+
+`reason` é um de `password_required`, `password_incorrect`,
+`reauthentication_required` (com `second_factor`, se um `code` serviria) e
+`code_incorrect`. Cada conta tem 10 tentativas de senha ou código a cada 15
+minutos; passando disso, a resposta é `429 rate_limited` com `reason`
+`too_many_attempts` e `retry_after` em segundos.
+
+Antes de tudo isso, uma sessão que ainda deve o segundo fator (a conta tem a
+verificação em duas etapas ligada e o código não foi digitado ao entrar)
+recebe `403 forbidden` com `reason` `mfa_required`, seja qual for o corpo. O
+caminho é concluir a verificação em duas etapas do login; um `code` no corpo
+não substitui esse passo.
+
+Uma sessão antiga também não consegue se renovar para passar por aqui. Numa
+conta sem senha, os endpoints de login que dariam a ela uma sessão nova, um
+segundo fator ou uma chave de acesso (ligar ou desligar a verificação em duas
+etapas, concluir a configuração dela, ler o segredo do app autenticador, gerar
+códigos de recuperação, registrar uma chave de acesso) recusam quando a sessão
+passou desses 15 minutos, e o caminho é o mesmo: entrar de novo. Eles ficam em
+`/api/auth`, o serviço de login do site, e respondem `403` no formato dele:
+
+```json
+{
+  "code": "RECENT_SIGN_IN_REQUIRED",
+  "message": "Sign in again to do this: the session has to have started in the last 15 minutes."
+}
+```
+
+Criar a primeira senha (`POST /api/account/password`, a rota do site para
+isso) segue a mesma regra, porque uma senha também é uma prova que dura mais
+que a sessão: passados os 15 minutos, a resposta é `403` com
+`{ "error": "reauthentication_required", "second_factor": false }`.
+
+Uma conta com senha não muda: a prova dela é a senha, e nenhuma sessão nova
+toma o lugar dela.

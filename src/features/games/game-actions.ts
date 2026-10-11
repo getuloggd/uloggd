@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, settle } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { libraryStatusLabels } from "@/features/games/game-status";
 
 export type GameStatus =
   "WISHLIST" | "BACKLOG" | "PLAYING" | "COMPLETED" | "DROPPED" | "ON_HOLD";
@@ -48,34 +49,13 @@ export function broadcastGameState(
   );
 }
 
-/** The six statuses, named the way the interface names them. */
+/**
+ * The six statuses, named the way the interface names them: the library's
+ * own words from game-status, so a card's menu cannot drift from the shelves
+ * (it said "Pausado" in Spanish where everything else says "En pausa").
+ */
 export function statusLabels(lang: UiLang): Record<GameStatus, string> {
-  return lang === "pt-BR"
-    ? {
-        COMPLETED: "Jogado",
-        PLAYING: "Jogando",
-        ON_HOLD: "Pausado",
-        DROPPED: "Abandonado",
-        BACKLOG: "Backlog",
-        WISHLIST: "Lista de desejos",
-      }
-    : lang === "es"
-      ? {
-          COMPLETED: "Jugado",
-          PLAYING: "Jugando",
-          ON_HOLD: "Pausado",
-          DROPPED: "Abandonado",
-          BACKLOG: "Backlog",
-          WISHLIST: "Lista de deseos",
-        }
-      : {
-          COMPLETED: "Played",
-          PLAYING: "Playing",
-          ON_HOLD: "Shelved",
-          DROPPED: "Abandoned",
-          BACKLOG: "Backlog",
-          WISHLIST: "Wishlist",
-        };
+  return libraryStatusLabels(lang);
 }
 
 /**

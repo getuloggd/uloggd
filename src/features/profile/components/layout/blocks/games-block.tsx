@@ -15,7 +15,7 @@ const SOURCE_TITLES: Record<
   completed: ["Zerados", "Completed", "Completados"],
   backlog: ["Backlog", "Backlog", "Backlog"],
   wishlist: ["Lista de desejos", "Wishlist", "Lista de deseos"],
-  liked: ["Favoritos", "Liked", "Favoritos"],
+  liked: ["Favoritos", "Favorites", "Favoritos"],
   selected: ["Jogos em destaque", "Featured games", "Juegos destacados"],
 };
 

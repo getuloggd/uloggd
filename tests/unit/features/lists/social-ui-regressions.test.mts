@@ -190,8 +190,15 @@ test("showcase overlays and card list actions share the intended surfaces", asyn
   assert.match(listDialog, /\/api\/lists\/options\?gameId=\$\{game\.id\}/);
   assert.doesNotMatch(listDialog, /supabase\.auth\.getUser/);
   assert.match(listDialog, /game-list-dialog-backdrop/);
+  // A list that already holds the game is marked as such, and pressing it
+  // takes the game out: each row is a toggle now, saved at once, not a
+  // radio choice where a member list could only be shown disabled.
   assert.match(listDialog, /data-member=\{list\.containsGame/);
-  assert.match(listDialog, /disabled=\{list\.containsGame\}/);
+  assert.match(listDialog, /aria-pressed=\{list\.containsGame\}/);
+  assert.match(
+    listDialog,
+    /api\.delete<[^>]*>\(\s*`\/lists\/\$\{list\.id\}\/items\/\$\{list\.itemId\}`/,
+  );
   assert.match(listOptions, /getAuthUser\(\)/);
   assert.match(listOptions, /readOwnerListOptions/);
   const listReader = await readFile(
@@ -203,6 +210,10 @@ test("showcase overlays and card list actions share the intended surfaces", asyn
   );
   assert.match(listReader, /ownedDatabase/);
   assert.match(listReader, /exists.*game_list_items/s);
+  // A tier list keeps its games on its board, so the picker never offers
+  // one: a row written there was invisible and marked the game "already in
+  // it" for good.
+  assert.match(listReader, /l\.kind <> 'TIERLIST'/);
   // The order, not the numbers. What this dialog needs is a backdrop above
   // the page and a panel above the backdrop; pinning 1100 made the test fail
   // when the ladder was renumbered to put popovers above dialogs, which is a

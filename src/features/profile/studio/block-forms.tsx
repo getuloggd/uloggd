@@ -125,7 +125,18 @@ const SHORTCUT_NAMES: Record<(typeof SHORTCUTS)[number], Tri> = {
   wallet: ["Carteira", "Wallet", "Cartera"],
   wrapped: ["Retrospectiva", "Year in review", "Resumen del año"],
   numbers: ["Estatísticas", "Stats", "Estadísticas"],
+  ...shelfNames(),
 };
+
+/** The library's shelves, in the words its own filter chips use. */
+function shelfNames() {
+  return {
+    played: ["Jogados", "Played", "Jugados"],
+    playing: ["Jogando", "Playing", "Jugando"],
+    backlog: ["Backlog", "Backlog", "Backlog"],
+    wishlist: ["Lista de desejos", "Wishlist", "Lista de deseos"],
+  } as const satisfies Record<string, Tri>;
+}
 
 const METRIC_NAMES: Record<(typeof METRICS)[number], Tri> = {
   library: ["Biblioteca", "Library", "Biblioteca"],
@@ -136,6 +147,7 @@ const METRIC_NAMES: Record<(typeof METRICS)[number], Tri> = {
   screenshots: ["Capturas", "Screenshots", "Capturas"],
   followers: ["Seguidores", "Followers", "Seguidores"],
   following: ["Seguindo", "Following", "Siguiendo"],
+  ...shelfNames(),
 };
 
 const SOURCE_NAMES: Record<(typeof GAME_SOURCES)[number], Tri> = {
@@ -145,7 +157,7 @@ const SOURCE_NAMES: Record<(typeof GAME_SOURCES)[number], Tri> = {
   completed: ["Jogados", "Played", "Jugados"],
   backlog: ["Backlog", "Backlog", "Backlog"],
   wishlist: ["Lista de desejos", "Wishlist", "Lista de deseos"],
-  liked: ["Favoritos", "Liked", "Favoritos"],
+  liked: ["Favoritos", "Favorites", "Favoritos"],
   selected: ["Escolhidos por mim", "Picked by me", "Elegidos por mí"],
 };
 

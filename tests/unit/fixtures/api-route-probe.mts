@@ -1,0 +1,380 @@
+import { mock } from "node:test";
+
+/**
+ * Runs /api/v1 route handlers against a database that only records what it is
+ * asked, and prints each answer beside the statements behind it. Run in a
+ * child process by `tests/unit/server/api/route-answers.test.mts`: module mocks
+ * have to be in place before a route is imported, and the routes' `server-only`
+ * marker needs the react-server condition.
+ *
+ * Only the edges are replaced: who is asking (a session, or a key holding the
+ * scopes named in its token), the rate counter, the transaction, the media
+ * queue and the catalogue. `apiRoute`, the body readers, the error mapping and
+ * the handlers themselves are the real ones, so a refusal here is the refusal
+ * a request gets.
+ */
+
+const VIEWER = "00000000-0000-4000-8000-000000000001";
+const OWNER = "00000000-0000-4000-8000-000000000002";
+const CONTENT = "00000000-0000-4000-8000-000000000003";
+
+type Call = { sql: string; values: unknown[] };
+type Responder = (sql: string, values: unknown[]) => unknown[];
+
+let calls: Call[] = [];
+let respond: Responder = () => [];
+
+mock.module("@/server/auth/api-identity", {
+  namedExports: {
+    // "Bearer key:social.read,social.write" is a key holding those scopes;
+    // no header is the signed-in session, which holds every scope.
+    identifyRequest: async (request: Request) => {
+      const token = /^Bearer key:(.*)$/.exec(
+        request.headers.get("authorization") ?? "",
+      )?.[1];
+      if (token !== undefined)
+        return {
+          kind: "key",
+          keyId: "key",
+          profileId: VIEWER,
+          scopes: token ? token.split(",") : [],
+        };
+      return {
+        kind: "session",
+        profileId: VIEWER,
+        sessionId: "session",
+        mfaVerified: true,
+      };
+    },
+  },
+});
+mock.module("@/server/api/limit", {
+  namedExports: {
+    claimRate: async () => ({
+      allowed: true,
+      limit: 60,
+      remaining: 59,
+      reset: new Date(0),
+    }),
+    rateHeaders: () => ({}),
+    retryAfterSeconds: () => 0,
+  },
+});
+mock.module("@/server/api/owner", {
+  namedExports: {
+    asOwner: async (
+      _profileId: string | null,
+      run: (client: unknown) => Promise<unknown>,
+    ) =>
+      run({
+        query: async (sql: string, values: unknown[] = []) => {
+          const clean = sql.replace(/\s+/g, " ").trim();
+          calls.push({ sql: clean, values });
+          return { rows: respond(clean, values) };
+        },
+      }),
+  },
+});
+mock.module("@/server/media/media-cleanup", {
+  namedExports: {
+    scheduleMediaCleanup: () => {},
+    drainMediaCleanup: async () => {},
+    rollbackMedia: async () => {},
+  },
+});
+mock.module("@/integrations/igdb/igdb", {
+  namedExports: { getGamesByIds: async () => [] },
+});
+
+const followRequests =
+  await import("@/app/api/v1/social/follow-requests/route");
+const reports = await import("@/app/api/v1/reports/route");
+const comments = await import("@/app/api/v1/comments/route");
+const people = await import("@/app/api/v1/search/people/route");
+const accountState = await import("@/app/api/v1/account/state/route");
+const summary = await import("@/app/api/v1/profiles/[username]/summary/route");
+const profileLists =
+  await import("@/app/api/v1/profiles/[username]/lists/route");
+
+type Handler = (request: Request) => Promise<Response>;
+
+async function run(
+  handler: Handler,
+  path: string,
+  init: {
+    method?: string;
+    body?: unknown;
+    key?: string;
+    responder?: Responder;
+  } = {},
+) {
+  calls = [];
+  respond = init.responder ?? (() => []);
+  const headers: Record<string, string> = {};
+  if (init.key !== undefined) headers.authorization = `Bearer key:${init.key}`;
+  if (init.body !== undefined) headers["content-type"] = "application/json";
+  const response = await handler(
+    new Request(`https://uloggd.com${path}`, {
+      method: init.method ?? "GET",
+      headers,
+      body:
+        init.body === undefined
+          ? undefined
+          : typeof init.body === "string"
+            ? init.body
+            : JSON.stringify(init.body),
+    }),
+  );
+  return {
+    status: response.status,
+    body: (await response.json()) as Record<string, unknown>,
+    calls,
+  };
+}
+
+const failWith =
+  (code: string, message = "") =>
+  () => {
+    throw Object.assign(new Error(message), { code });
+  };
+
+/** Who the report is about, nothing open yet, and the row it makes. */
+const reportResponder =
+  (insert: Responder = () => [{ id: "report-1" }]): Responder =>
+  (sql, values) => {
+    if (sql.startsWith("select id from public.profiles"))
+      return [{ id: OWNER }];
+    if (sql.startsWith("select 1 from public.reports")) return [];
+    if (sql.startsWith("insert into public.reports"))
+      return insert(sql, values);
+    return [];
+  };
+
+const answers: Record<string, Awaited<ReturnType<typeof run>>> = {};
+const bulk = "/api/v1/social/follow-requests";
+const answered = (count: number) => () => [{ answered: count }];
+
+answers.acceptBare = await run(followRequests.PUT, bulk, { method: "PUT" });
+answers.acceptFalse = await run(followRequests.PUT, bulk, {
+  method: "PUT",
+  body: { all: false },
+});
+answers.acceptText = await run(followRequests.PUT, bulk, {
+  method: "PUT",
+  body: { all: "true" },
+});
+answers.acceptInQuery = await run(followRequests.PUT, `${bulk}?all=true`, {
+  method: "PUT",
+});
+answers.accept = await run(followRequests.PUT, bulk, {
+  method: "PUT",
+  body: { all: true },
+  responder: answered(3),
+});
+answers.acceptWithKey = await run(followRequests.PUT, bulk, {
+  method: "PUT",
+  body: { all: true },
+  key: "social.write",
+  responder: answered(1),
+});
+answers.acceptReadKey = await run(followRequests.PUT, bulk, {
+  method: "PUT",
+  body: { all: true },
+  key: "social.read",
+});
+answers.acceptSecondFactor = await run(followRequests.PUT, bulk, {
+  method: "PUT",
+  body: { all: true },
+  responder: failWith("42501", "second factor required"),
+});
+answers.declineBare = await run(followRequests.DELETE, bulk, {
+  method: "DELETE",
+});
+answers.declineOne = await run(followRequests.DELETE, `${bulk}?all=1`, {
+  method: "DELETE",
+});
+answers.decline = await run(followRequests.DELETE, `${bulk}?all=true`, {
+  method: "DELETE",
+  responder: answered(2),
+});
+answers.declineNone = await run(followRequests.DELETE, `${bulk}?all=true`, {
+  method: "DELETE",
+  responder: answered(0),
+});
+answers.queue = await run(followRequests.GET, bulk, {
+  responder: () => [],
+});
+
+const report = (fields: Record<string, unknown>) => ({
+  on: "PROFILE",
+  username: "someone",
+  ...fields,
+});
+answers.otherBare = await run(reports.POST, "/api/v1/reports", {
+  method: "POST",
+  body: report({ reason: "OTHER" }),
+  responder: reportResponder(),
+});
+answers.otherPadded = await run(reports.POST, "/api/v1/reports", {
+  method: "POST",
+  // Nine characters between the spaces.
+  body: report({ reason: "OTHER", details: "   too short   " }),
+  responder: reportResponder(),
+});
+answers.otherEnough = await run(reports.POST, "/api/v1/reports", {
+  method: "POST",
+  // Exactly ten.
+  body: report({ reason: "OTHER", details: "ten chars!" }),
+  responder: reportResponder(),
+});
+answers.spamBare = await run(reports.POST, "/api/v1/reports", {
+  method: "POST",
+  body: report({ reason: "SPAM" }),
+  responder: reportResponder(),
+});
+answers.reportRace = await run(reports.POST, "/api/v1/reports", {
+  method: "POST",
+  body: report({
+    on: "REVIEW",
+    id: CONTENT,
+    reason: "SPOILER",
+  }),
+  responder: (sql, values) =>
+    sql.startsWith("select 1 from public.reviews")
+      ? [{ "?column?": 1 }]
+      : reportResponder(failWith("23505"))(sql, values),
+});
+
+answers.commentsOnReview = await run(
+  comments.GET,
+  `/api/v1/comments?on=review&id=${CONTENT}`,
+  {
+    responder: () => [
+      {
+        id: "c1",
+        body: "",
+        deleted_at: "2026-10-01T00:00:00Z",
+        contains_spoilers: true,
+        removed_by_staff: true,
+      },
+    ],
+  },
+);
+answers.commentsOnProfile = await run(
+  comments.GET,
+  "/api/v1/comments?on=profile&id=someone",
+  {
+    responder: (sql) =>
+      sql.startsWith("select id from public.profiles") ? [{ id: OWNER }] : [],
+  },
+);
+
+answers.people = await run(people.GET, "/api/v1/search/people?q=ada", {
+  responder: () => [{ data: [], total: 0, levels: [], shared: [] }],
+});
+
+const history = [
+  {
+    id: "i2",
+    reason: "Suspensão",
+    details: null,
+    expires_at: "2026-10-20T00:00:00+00:00",
+    created_at: "2026-10-13T00:00:00+00:00",
+  },
+  {
+    id: "i1",
+    reason: "Aviso",
+    details: "Spoilers.",
+    expires_at: null,
+    created_at: "2026-09-01T00:00:00+00:00",
+  },
+];
+answers.accountState = await run(accountState.GET, "/api/v1/account/state", {
+  responder: () => [
+    {
+      suspended: false,
+      state: null,
+      infractions: 2,
+      infraction_history: history,
+      username: "ada",
+    },
+  ],
+});
+
+answers.summary = await run(summary.GET, "/api/v1/profiles/someone/summary", {
+  responder: () => [{ library: 1, follows_viewer: true }],
+});
+
+// Two lists the database already put in size order: the smaller one cannot
+// come back first unless something re-sorts after the read.
+const listRow = (id: string) => ({
+  id,
+  public_id: `pub${id}`,
+  name: id,
+  description: null,
+  visibility: "PUBLIC",
+  ranked: false,
+  kind: "COLLECTION",
+  draft: false,
+  updated_at: "2026-10-01T00:00:00Z",
+  owner: null,
+});
+answers.listsBySize = await run(
+  profileLists.GET,
+  "/api/v1/profiles/someone/lists?sort=size&limit=2",
+  {
+    responder: (sql) => {
+      if (sql.includes("resolve_username_alias"))
+        return [{ id: OWNER, username: "someone" }];
+      if (sql.startsWith("with filtered as"))
+        return [
+          {
+            rows: [listRow("big"), listRow("small")],
+            matching: 2,
+            total: 2,
+            public: 2,
+            shared: 0,
+            games: 4,
+          },
+        ];
+      if (sql.includes("get_list_preview_items"))
+        return [
+          {
+            // Deliberately the other way round from the page: the card counts
+            // say small is bigger, and the page order must still win.
+            previews: [
+              { list_id: "big", igdb_id: 1, item_count: 1 },
+              { list_id: "small", igdb_id: 2, item_count: 3 },
+            ],
+            likes: [],
+            comments: [],
+            custom_cover_scope: null,
+          },
+        ];
+      return [];
+    },
+  },
+);
+answers.listsRecent = await run(
+  profileLists.GET,
+  "/api/v1/profiles/someone/lists",
+  {
+    responder: (sql) =>
+      sql.includes("resolve_username_alias")
+        ? [{ id: OWNER, username: "someone" }]
+        : sql.startsWith("with filtered as")
+          ? [
+              {
+                rows: [],
+                matching: 0,
+                total: 0,
+                public: 0,
+                shared: 0,
+                games: 0,
+              },
+            ]
+          : [],
+  },
+);
+
+console.log(JSON.stringify({ viewer: VIEWER, owner: OWNER, answers }));

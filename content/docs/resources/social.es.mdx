@@ -7,4 +7,10 @@ full: true
 
 Este permiso dice quién, nunca qué tienen esas cuentas.
 
+Las solicitudes para seguir una cuenta privada se responden una a una
+en `/api/v1/social/follow-requests/{username}`, o todas a la vez:
+`PUT /api/v1/social/follow-requests` con `{"all": true}` acepta, y
+`DELETE /api/v1/social/follow-requests?all=true` rechaza. `all` es
+obligatorio en los dos, porque vaciar la cola no tiene vuelta.
+
 <Resource slug="social" />

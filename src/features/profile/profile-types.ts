@@ -31,6 +31,17 @@ export type PublicProfile = {
 
 export type ProfileSummary = {
   library: number;
+  /**
+   * The library's shelves, each counted as the library page filters it, under
+   * the reader's view of the library: played is the COMPLETED status (paused
+   * and dropped games have shelves of their own); then the playing, backlog
+   * and wishlist flags (wishlist also by its old status). A finished game
+   * being replayed is both played and playing.
+   */
+  played: number;
+  playing: number;
+  backlog: number;
+  wishlist: number;
   lists: number;
   reviews: number;
   diary: number;
@@ -42,6 +53,8 @@ export type ProfileSummary = {
   followers: number;
   following: number;
   viewer_follows: boolean;
+  /** Whether this profile follows the reader. False signed out and on one's own profile. */
+  follows_viewer: boolean;
 };
 
 export type ProfileResponse = {
@@ -97,6 +110,12 @@ export type ProfileYear = {
       started_at: string | null;
       completed_at: string | null;
       added: boolean;
+      /**
+       * A game played in the year (finished or started in it, added already
+       * played, or still being played), not merely a row that moved:
+       * wishlisting or rating again moves a row too.
+       */
+      played: boolean;
     }[];
     lists: {
       public_id: string;

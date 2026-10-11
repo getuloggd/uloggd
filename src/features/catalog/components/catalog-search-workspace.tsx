@@ -15,7 +15,13 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type {
   CatalogOption,
   CatalogSearchFilters,
@@ -25,6 +31,8 @@ import { Pagination } from "@/components/shared/pagination";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
 import { SearchSubmit } from "@/features/search/components/search-submit";
 import { shortPlatform } from "@/features/games/game-company";
+import { gameTypeLabel } from "@/features/games/components/game-lineage";
+import { statusPillClass } from "@/components/ui/status-pill";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useApi } from "@/shared/hooks/use-api";
 import { LoadError } from "@/components/ui/load-error";
@@ -59,6 +67,8 @@ function catalogGame(game: ApiCatalogGame) {
     name: game.name,
     coverUrl: game.cover_url,
     releaseYear: game.release_year,
+    // A replica still on the previous build answers without it.
+    type: game.type ?? null,
     rating: game.rating,
     genres: game.genres,
     platforms: game.platforms,
@@ -66,6 +76,42 @@ function catalogGame(game: ApiCatalogGame) {
     publishers: game.publishers,
     spawndAvailable: game.spawnd_available,
   };
+}
+
+/**
+ * What a result is when it is not the game itself (a DLC, an expansion, a
+ * port), on the top left corner of its cover, the one the card leaves free.
+ * A search for a name returns the game and its add-ons side by side, under
+ * the same cover art, and only this tells them apart before one is opened.
+ */
+function CategoryTag({ type, lang }: { type: number | null; lang: UiLang }) {
+  const label = gameTypeLabel(type, lang);
+  if (!label) return null;
+  return (
+    <span
+      className={statusPillClass({
+        className:
+          "pointer-events-none absolute top-1.75 left-1.75 z-3 max-w-[calc(100%-14px)] border-white/12 bg-(--image-control) text-(--image-foreground) backdrop-blur-sm",
+      })}
+    >
+      <span className="min-w-0 truncate">{label}</span>
+    </span>
+  );
+}
+
+/**
+ * Whether the hero's search box is wide enough for the long placeholder. On a
+ * phone (up to 620px) the box leaves the text about 117px at 320 and 187px at
+ * 390, and the long one was cut mid-word ("edição ou ex"); the short one is
+ * sized for 117px in every language. The server and the first render say no,
+ * so a phone never shows the cut text, even before hydration, and a wider
+ * screen swaps in the long one as soon as it hydrates.
+ */
+const WIDE_SEARCH = "(min-width: 38.8125rem)";
+function subscribeWide(onChange: () => void) {
+  const query = window.matchMedia(WIDE_SEARCH);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
 }
 
 type SavedState = {
@@ -405,10 +451,14 @@ export function CatalogSearchWorkspace({
    */
   showScopeTabs?: boolean;
 }) {
-  const pt = lang === "pt-BR";
   const t = uiText(lang);
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const wideSearch = useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE_SEARCH).matches,
+    () => false,
+  );
   const filters = useMemo(
     () => readCatalogFilters(searchParams),
     [searchParams],
@@ -618,11 +668,13 @@ export function CatalogSearchWorkspace({
    */
   const sortFloor =
     filters.sort === "rating" && filters.ratingCountMin === null
-      ? tri(
+      ? // The floor the search applies (search-provider.ts) is three
+        // ratings; this said ten.
+        tri(
           lang,
-          "com 10 votos ou mais",
-          "with 10 votes or more",
-          "con 10 votos o más",
+          "com 3 votos ou mais",
+          "with 3 votes or more",
+          "con 3 votos o más",
         )
       : filters.sort === "hype" && !filters.anticipatedOnly
         ? tri(
@@ -651,6 +703,23 @@ export function CatalogSearchWorkspace({
     Number(draft.ratingCountMin !== null);
   const draftDirty =
     JSON.stringify(draft) !== JSON.stringify(draftFromFilters(filters));
+  // A window that ends before it starts finds nothing, and used to be applied
+  // anyway. It is said beside the two years and keeps Apply from running.
+  const yearsReversed =
+    draft.yearFrom !== null &&
+    draft.yearTo !== null &&
+    draft.yearFrom > draft.yearTo;
+  const canApply = draftDirty && !yearsReversed && !pending;
+  /**
+   * Enter in a year or score box applies, as it would in a form. The dialog
+   * is not one (its body scrolls between a fixed head and foot), so the
+   * number boxes say it themselves.
+   */
+  function applyOnEnter(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    if (canApply) applyFilters();
+  }
   const sortOptions = [
     {
       value: "popular",
@@ -675,7 +744,7 @@ export function CatalogSearchWorkspace({
     },
     {
       value: "hype",
-      label: tri(lang, "Mais aguardados", "Most anticipated", "Solo esperados"),
+      label: tri(lang, "Mais aguardados", "Most anticipated", "Más esperados"),
     },
     { value: "name", label: tri(lang, "Nome A–Z", "Name A–Z", "Nombre A–Z") },
   ];
@@ -858,12 +927,16 @@ export function CatalogSearchWorkspace({
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={tri(
-                lang,
-                "Nome do jogo, edição ou expansão…",
-                "Game, edition, or expansion name…",
-                "Nombre del juego, edición o expansión…",
-              )}
+              placeholder={
+                wideSearch
+                  ? tri(
+                      lang,
+                      "Nome do jogo, edição ou expansão…",
+                      "Game, edition, or expansion name…",
+                      "Nombre del juego, edición o expansión…",
+                    )
+                  : tri(lang, "Jogo ou DLC…", "Game or DLC…", "Juego o DLC…")
+              }
               aria-label={tri(
                 lang,
                 "Buscar jogos",
@@ -1202,6 +1275,8 @@ export function CatalogSearchWorkspace({
                     min="0"
                     max="100"
                     value={draft.ratingMin ?? ""}
+                    onKeyDown={applyOnEnter}
+                    enterKeyHint="search"
                     onChange={(event) =>
                       setDraft((current) => ({
                         ...current,
@@ -1224,6 +1299,8 @@ export function CatalogSearchWorkspace({
                     type="number"
                     min="0"
                     value={draft.ratingCountMin ?? ""}
+                    onKeyDown={applyOnEnter}
+                    enterKeyHint="search"
                     onChange={(event) =>
                       setDraft((current) => ({
                         ...current,
@@ -1255,6 +1332,12 @@ export function CatalogSearchWorkspace({
                       min={CATALOG_YEAR_MIN}
                       max={CATALOG_YEAR_MAX}
                       value={draft.yearFrom ?? ""}
+                      onKeyDown={applyOnEnter}
+                      enterKeyHint="search"
+                      aria-invalid={yearsReversed || undefined}
+                      aria-describedby={
+                        yearsReversed ? "catalog-year-window-error" : undefined
+                      }
                       onChange={(event) =>
                         setDraft((current) => ({
                           ...current,
@@ -1273,6 +1356,12 @@ export function CatalogSearchWorkspace({
                       min={CATALOG_YEAR_MIN}
                       max={CATALOG_YEAR_MAX}
                       value={draft.yearTo ?? ""}
+                      onKeyDown={applyOnEnter}
+                      enterKeyHint="search"
+                      aria-invalid={yearsReversed || undefined}
+                      aria-describedby={
+                        yearsReversed ? "catalog-year-window-error" : undefined
+                      }
                       onChange={(event) =>
                         setDraft((current) => ({
                           ...current,
@@ -1285,6 +1374,20 @@ export function CatalogSearchWorkspace({
                     />
                   </label>
                 </div>
+                {yearsReversed && (
+                  <p
+                    id="catalog-year-window-error"
+                    className="m-0 text-11 leading-normal text-danger"
+                    role="alert"
+                  >
+                    {tri(
+                      lang,
+                      "O ano inicial não pode ser depois do final.",
+                      "The start year cannot be after the end year.",
+                      "El año inicial no puede ser posterior al final.",
+                    )}
+                  </p>
+                )}
               </section>
             </div>
             <footer className="catalog-filter-dialog-actions">
@@ -1296,15 +1399,14 @@ export function CatalogSearchWorkspace({
                       "Pending changes",
                       "Cambios pendientes",
                     )
-                  : pt
-                    ? `${appliedCount} filtro(s) ativo(s)`
-                    : `${appliedCount} active filter(s)`}
+                  : tri(
+                      lang,
+                      `${appliedCount} ${appliedCount === 1 ? "filtro ativo" : "filtros ativos"}`,
+                      `${appliedCount} ${appliedCount === 1 ? "active filter" : "active filters"}`,
+                      `${appliedCount} ${appliedCount === 1 ? "filtro activo" : "filtros activos"}`,
+                    )}
               </span>
-              <button
-                type="button"
-                disabled={!draftDirty || pending}
-                onClick={applyFilters}
-              >
+              <button type="button" disabled={!canApply} onClick={applyFilters}>
                 {pending
                   ? t.applying
                   : tri(
@@ -1328,9 +1430,12 @@ export function CatalogSearchWorkspace({
               <div className="catalog-results-heading-copy">
                 <h2>
                   {filters.query
-                    ? pt
-                      ? `Jogos para “${filters.query}”`
-                      : `Games for “${filters.query}”`
+                    ? tri(
+                        lang,
+                        `Jogos para “${filters.query}”`,
+                        `Games for “${filters.query}”`,
+                        `Juegos para “${filters.query}”`,
+                      )
                     : tri(
                         lang,
                         "Explore o catálogo",
@@ -1341,9 +1446,12 @@ export function CatalogSearchWorkspace({
                 <p>
                   {firstLoad
                     ? tri(lang, "Buscando...", "Searching...", "Buscando...")
-                    : pt
-                      ? `${total.toLocaleString("pt-BR")} encontrados${sortFloor ? ` ${sortFloor}` : ""} · ${games.length} nesta página`
-                      : `${total.toLocaleString(lang)} found${sortFloor ? ` ${sortFloor}` : ""} · ${games.length} on this page`}
+                    : tri(
+                        lang,
+                        `${total.toLocaleString(lang)} encontrados${sortFloor ? ` ${sortFloor}` : ""} · ${games.length} nesta página`,
+                        `${total.toLocaleString(lang)} found${sortFloor ? ` ${sortFloor}` : ""} · ${games.length} on this page`,
+                        `${total.toLocaleString(lang)} encontrados${sortFloor ? ` ${sortFloor}` : ""} · ${games.length} en esta página`,
+                      )}
                 </p>
               </div>
               <div className="catalog-results-tools">
@@ -1425,6 +1533,7 @@ export function CatalogSearchWorkspace({
                         !cards.error
                       }
                       spawndAvailable={game.spawndAvailable}
+                      coverMark={<CategoryTag type={game.type} lang={lang} />}
                       hrefSuffix={
                         createMode === "review"
                           ? "?review=1"

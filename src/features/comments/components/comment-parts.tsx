@@ -1,12 +1,9 @@
 "use client";
 
-import { Check, ChevronDown, Heart, LoaderCircle, X } from "lucide-react";
+import { EyeOff, Heart } from "lucide-react";
 import { avatarInitial } from "@/features/profile/avatar";
-import { reportReasonOptions } from "@/features/moderation/report-reasons";
 import Link from "next/link";
-import { useId, useState, type ReactNode } from "react";
-import * as Dialog from "@/components/ui/dialog";
-import * as Select from "@/components/ui/select";
+import { useId, type ReactNode } from "react";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { ApiError } from "@/shared/api/api-client";
 import {
@@ -190,6 +187,8 @@ export function CommentArticle({
   editor,
   actions,
   trunk = false,
+  removedByStaff = false,
+  spoiler = false,
 }: {
   id: string;
   deleted: boolean;
@@ -205,8 +204,46 @@ export function CommentArticle({
   actions?: ReactNode;
   /** Draws the thread line that hangs off this comment's avatar to its replies. */
   trunk?: boolean;
+  /**
+   * Taken down by moderation rather than deleted by its author. The two left
+   * the same tombstone, so a reader could not tell a rule enforced from a
+   * change of mind.
+   */
+  removedByStaff?: boolean;
+  /**
+   * Marked as a spoiler (by staff, from a report). The words wait behind the
+   * same disclosure a review or a session with spoilers uses, so the thread
+   * under a review does not give away what the review itself covers.
+   */
+  spoiler?: boolean;
 }) {
   const still = useStill();
+  const text = (
+    <p
+      data-deleted={deleted || undefined}
+      data-context-text={!deleted || undefined}
+    >
+      {deleted ? (
+        removedByStaff ? (
+          tri(
+            lang,
+            "Removido pela moderação",
+            "Removed by moderation",
+            "Eliminado por moderación",
+          )
+        ) : (
+          tri(
+            lang,
+            "Comentário excluído",
+            "Comment deleted",
+            "Comentario eliminado",
+          )
+        )
+      ) : (
+        <MentionText text={body} lang={lang} />
+      )}
+    </p>
+  );
   return (
     // Motion rather than a CSS transition because a comment has to animate on
     // the way out as well as in, and CSS cannot hold an element that React has
@@ -249,23 +286,23 @@ export function CommentArticle({
             badge={badge}
           />
         )}
-        {editor ?? (
-          <p
-            data-deleted={deleted || undefined}
-            data-context-text={!deleted || undefined}
-          >
-            {deleted ? (
-              tri(
-                lang,
-                "Comentário removido",
-                "Comment deleted",
-                "Comentario eliminado",
-              )
-            ) : (
-              <MentionText text={body} lang={lang} />
-            )}
-          </p>
-        )}
+        {editor ??
+          (spoiler && !deleted ? (
+            <details className="spoiler-content">
+              <summary>
+                <EyeOff size={14} aria-hidden />
+                {tri(
+                  lang,
+                  "Mostrar comentário com spoilers",
+                  "Show spoiler comment",
+                  "Mostrar comentario con spoilers",
+                )}
+              </summary>
+              {text}
+            </details>
+          ) : (
+            text
+          ))}
         {!editor && actions}
       </div>
     </motion.article>
@@ -521,131 +558,4 @@ export function buildCommentTree<
     });
   }
   return prune(roots);
-}
-
-/**
- * Reporting a comment, wherever the comment lives.
- *
- * Profile threads had this and content threads did not, so an abusive reply on
- * a review had no way out at all while the same reply on a profile did. The
- * form is here rather than in either caller so the second one cannot be a
- * slightly different form again.
- */
-export function CommentReportDialog({
-  open,
-  onClose,
-  onSubmit,
-  pending,
-  lang,
-  className,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onSubmit: (reason: string, details: string) => void;
-  pending: boolean;
-  lang: UiLang;
-  className?: string;
-}) {
-  const t = uiText(lang);
-  const [reason, setReason] = useState("HARASSMENT");
-  const [details, setDetails] = useState("");
-  const reasons = reportReasonOptions(
-    ["HARASSMENT", "HATE_SPEECH", "SPAM", "CHILD_SAFETY", "PRIVACY", "OTHER"],
-    lang,
-  );
-  return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(next) => {
-        if (next) return;
-        onClose();
-        setDetails("");
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Overlay className="report-dialog-overlay" />
-        <Dialog.Content
-          className={`report-dialog ${className ?? "comment-report"}`}
-        >
-          <header>
-            <div>
-              <Dialog.Title>
-                {tri(
-                  lang,
-                  "Denunciar comentário",
-                  "Report comment",
-                  "Denunciar comentario",
-                )}
-              </Dialog.Title>
-            </div>
-            <Dialog.Close aria-label={t.close}>
-              <X size={17} />
-            </Dialog.Close>
-          </header>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              onSubmit(reason, details.trim());
-            }}
-          >
-            <label>
-              {t.reason}
-              <Select.Root value={reason} onValueChange={setReason}>
-                <Select.Trigger className="editor-select-trigger">
-                  <Select.Value />
-                  <Select.Icon>
-                    <ChevronDown size={14} />
-                  </Select.Icon>
-                </Select.Trigger>
-                <Select.Portal>
-                  <Select.Content
-                    className="editor-select-menu"
-                    position="popper"
-                    sideOffset={6}
-                    collisionPadding={12}
-                  >
-                    <Select.Viewport>
-                      {reasons.map(({ value, label, Icon }) => (
-                        <Select.Item
-                          className="editor-select-option"
-                          value={value}
-                          key={value}
-                        >
-                          <Icon size={14} />
-                          <Select.ItemText>{label}</Select.ItemText>
-                          <Select.ItemIndicator>
-                            <Check size={13} />
-                          </Select.ItemIndicator>
-                        </Select.Item>
-                      ))}
-                    </Select.Viewport>
-                  </Select.Content>
-                </Select.Portal>
-              </Select.Root>
-            </label>
-            <label>
-              {tri(
-                lang,
-                "Detalhes (opcional)",
-                "Details (optional)",
-                "Detalles (opcional)",
-              )}
-              <textarea
-                rows={2}
-                maxLength={1000}
-                value={details}
-                onChange={(event) => setDetails(event.target.value)}
-              />
-            </label>
-            <button type="submit" disabled={pending}>
-              {pending && (
-                <LoaderCircle className="spin" size={14} aria-hidden />
-              )}
-              {tri(lang, "Enviar denúncia", "Submit report", "Enviar denuncia")}
-            </button>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
 }

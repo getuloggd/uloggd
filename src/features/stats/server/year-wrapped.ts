@@ -31,10 +31,11 @@ export async function getYearShareSummary(username: string, year: number) {
       sessions: sessions.length,
       // The same count the page shows: a game logged in the library and never
       // written about is still a game played that year, and the card said
-      // zero for anybody who keeps one and no diary.
+      // zero for anybody who keeps one and no diary. Only rows the year
+      // played: a wishlisted or re-rated game moved without being played.
       games: new Set([
         ...sessions.map((row) => row.igdb_id),
-        ...library.map((row) => row.igdb_id),
+        ...library.filter((row) => row.played).map((row) => row.igdb_id),
       ]).size,
       minutes: sessions.reduce((sum, row) => sum + (row.minutes ?? 0), 0),
       reviews: reviews.length,

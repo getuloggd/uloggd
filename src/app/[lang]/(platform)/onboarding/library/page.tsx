@@ -7,10 +7,6 @@ import { privatePageMetadata } from "@/server/seo/seo";
 import { tri } from "@/shared/i18n/ui-text";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import { hasLocale } from "@/shared/i18n/dictionaries";
-// The import panel's styles live with the settings page, because that is where
-// it used to be the only thing that needed them. Imported rather than copied:
-// two stylesheets describing one component is how they drift apart.
-import "@/features/settings/styles/settings.css";
 
 export const metadata = privatePageMetadata;
 

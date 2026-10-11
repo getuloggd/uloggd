@@ -1,4 +1,6 @@
-import { apiRoute } from "@/server/api/route";
+import type { PoolClient } from "pg";
+import { jsonBody, optionalBool } from "@/server/api/body";
+import { ApiFailure, apiRoute } from "@/server/api/route";
 import {
   offsetFor,
   pageMeta,
@@ -43,5 +45,54 @@ export const GET = apiRoute({
     });
 
     return { data: withoutCount(rows), page: pageMeta(page, rows) };
+  },
+});
+
+/**
+ * Answering every waiting request at once: PUT accepts them all, DELETE
+ * declines them all, and each says how many it answered.
+ *
+ * One statement in the database, which answers each request the way the
+ * single route does (an approval goes through the same follow triggers and
+ * asks for the same second factor), so a request that lands while it runs is
+ * answered with the rest or left waiting, never half done. `all` has to be
+ * said: a bare PUT or DELETE on the queue reads like a mistake, and an
+ * emptied queue does not come back.
+ */
+async function answerAll(client: PoolClient, approve: boolean) {
+  const { rows } = await client.query<{ answered: number }>(
+    "select public.review_all_follow_requests(approve => $1::boolean) as answered",
+    [approve],
+  );
+  return rows[0]?.answered ?? 0;
+}
+
+export const PUT = apiRoute({
+  scope: "social.write",
+  bucket: "write",
+  handle: async ({ request, db }) => {
+    if (optionalBool(await jsonBody(request), "all") !== true)
+      throw new ApiFailure(
+        "invalid_request",
+        'Send {"all": true} to accept every waiting request; one request is answered at /social/follow-requests/{username}.',
+      );
+    return {
+      data: { approved: await db((client) => answerAll(client, true)) },
+    };
+  },
+});
+
+export const DELETE = apiRoute({
+  scope: "social.write",
+  bucket: "write",
+  handle: async ({ request, db }) => {
+    if (new URL(request.url).searchParams.get("all") !== "true")
+      throw new ApiFailure(
+        "invalid_request",
+        "Add ?all=true to decline every waiting request; one request is answered at /social/follow-requests/{username}.",
+      );
+    return {
+      data: { declined: await db((client) => answerAll(client, false)) },
+    };
   },
 });

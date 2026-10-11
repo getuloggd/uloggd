@@ -3,7 +3,11 @@ import type { ReactNode } from "react";
 import {
   BookOpen,
   ChartNoAxesColumn,
+  CircleCheck,
+  CirclePlay,
+  Clock3,
   Gamepad2,
+  Gift,
   Images,
   List,
   Sparkles,
@@ -15,6 +19,18 @@ import type { SHORTCUTS } from "@/features/profile/layout/layout-blocks";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import type { ProfileBundle } from "@/features/profile/layout/block-data";
 import type { BlockViewProps } from "../block-types";
+import { libraryShelf } from "./profile-blocks";
+
+/**
+ * The shelves' marks: Backlog and Wishlist as the game page's own controls
+ * draw them, and two circles for the states with no control of their own.
+ */
+const SHELF_ICONS = {
+  played: CircleCheck,
+  playing: CirclePlay,
+  backlog: Clock3,
+  wishlist: Gift,
+} as const;
 
 // The count on each profile shortcut: the site's one count badge, lilac and
 // bold, ringed in the page colour so it sits clear of the circle.
@@ -100,6 +116,19 @@ function shortcut(
         label: tri(lang, "Números", "Numbers", "Números"),
         count: counts.diary ?? 0,
       };
+    case "played":
+    case "playing":
+    case "backlog":
+    case "wishlist": {
+      const shelf = libraryShelf(item, bundle, lang);
+      const Icon = SHELF_ICONS[item];
+      return {
+        href: shelf.href,
+        icon: <Icon size={24} />,
+        label: shelf.label,
+        count: shelf.value,
+      };
+    }
   }
 }
 

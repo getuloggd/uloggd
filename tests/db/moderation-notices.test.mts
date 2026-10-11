@@ -145,8 +145,11 @@ test("a review is taken down, logged and answered for", { skip }, async () => {
        returning id`,
       [authorId],
     );
-    // The score a review leaves on the library card has to come off with it,
-    // the way it does when the author deletes their own.
+    // Stars the author set on the card by hand. This review carries no score,
+    // so it never set them and removing it must leave them alone: removals
+    // used to clear the rating whatever the review was (changed in 0117; a
+    // rated review gives the rating back to the one before it, see
+    // review-rating-sync.test.mts).
     await tx.query(
       `insert into public.user_games(profile_id, igdb_id, game_slug, status, quick_rating)
        values ($1, 1074, 'super-mario-bros', 'COMPLETED', 80)`,
@@ -180,7 +183,11 @@ test("a review is taken down, logged and answered for", { skip }, async () => {
         where profile_id = $1 and igdb_id = 1074`,
       [authorId],
     );
-    assert.equal(card.quick_rating, null);
+    assert.equal(
+      card.quick_rating,
+      80,
+      "removing a review without a score erased the stars",
+    );
     const [notice] = await tx.query<{ kind: string; target_title: string }>(
       `select kind, target_title from public.notifications
         where recipient_id = $1`,

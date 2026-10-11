@@ -2,30 +2,26 @@
 
 import { api, settle } from "@/shared/api/api-client";
 
-import {
-  Accessibility,
-  Check,
-  Images,
-  LoaderCircle,
-  Sparkles,
-  Type,
-} from "lucide-react";
+import { AlertTriangle, Images, LoaderCircle } from "lucide-react";
 import { useState } from "react";
-import {
-  type InterfaceFont,
-  type InterfacePreferences,
-  type ReadingSize,
-} from "@/features/settings/interface-preferences";
-import {
-  updateInterfacePreferences as writeInterfacePreferences,
-  useInterfacePreferences,
-} from "@/features/settings/use-interface-preferences";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Switch } from "@/components/ui/switch";
+import { cn } from "@/shared/utils/utils";
+import {
+  ChoiceDot,
+  SettingsCard,
+  settingsChoiceClass,
+  settingsChoiceItemClass,
+  settingsErrorClass,
+} from "./settings-card";
 
 type CoverScope = "OWN" | "EVERYONE";
 
+/**
+ * What the content around you shows. Font, reading size and motion used to
+ * sit here too; they moved to Aparência, where people look for them, and this
+ * card is about other people's content.
+ */
 export function ContentPreferences({
   initialScope,
   lang,
@@ -36,11 +32,6 @@ export function ContentPreferences({
   const [scope, setScope] = useState(initialScope);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
-  const interfacePreferences = useInterfacePreferences();
-
-  function updateInterfacePreferences(changes: Partial<InterfacePreferences>) {
-    writeInterfacePreferences(interfacePreferences, changes);
-  }
 
   async function select(next: CoverScope) {
     if (pending || next === scope) return;
@@ -81,109 +72,28 @@ export function ContentPreferences({
     },
   ];
 
-  const fontOptions: Array<{
-    id: InterfaceFont;
-    title: string;
-    sample: string;
-  }> = [
-    {
-      id: "inter",
-      title: "Inter",
-      sample: tri(
-        lang,
-        "Clara e familiar",
-        "Clear and familiar",
-        "Clara y familiar",
-      ),
-    },
-    {
-      id: "system",
-      title: tri(lang, "Do sistema", "System", "Del sistema"),
-      sample: tri(
-        lang,
-        "Combina com o aparelho",
-        "Matches your device",
-        "Combina con tu dispositivo",
-      ),
-    },
-    {
-      id: "source-sans",
-      title: "Source Sans 3",
-      sample: tri(
-        lang,
-        "Aberta e equilibrada",
-        "Open and balanced",
-        "Abierta y equilibrada",
-      ),
-    },
-    {
-      id: "readable",
-      title: "Atkinson Hyperlegible",
-      sample: tri(
-        lang,
-        "Letras mais distintas",
-        "More distinct letters",
-        "Letras más distintas",
-      ),
-    },
-    {
-      id: "serif",
-      title: "Source Serif 4",
-      sample: tri(
-        lang,
-        "Confortável para textos",
-        "Comfortable for reading",
-        "Cómoda para leer",
-      ),
-    },
-  ];
-  const sizeOptions: Array<{ id: ReadingSize; label: string; sample: string }> =
-    [
-      {
-        id: "standard",
-        label: tri(lang, "Padrão", "Standard", "Estándar"),
-        sample: "Aa",
-      },
-      {
-        id: "large",
-        label: tri(lang, "Grande", "Large", "Grande"),
-        sample: "Aa",
-      },
-      {
-        id: "extra-large",
-        label: tri(lang, "Maior", "Extra large", "Más grande"),
-        sample: "Aa",
-      },
-    ];
-
   return (
-    <div className="content-preferences-stack">
-      <section className="content-preferences" aria-labelledby="covers-title">
-        <header>
-          <span>
-            <Images size={17} />
-          </span>
-          <div>
-            <h2 id="covers-title">
-              {tri(
-                lang,
-                "Capas personalizadas",
-                "Custom covers",
-                "Portadas personalizadas",
-              )}
-            </h2>
-            <p>
-              {tri(
-                lang,
-                "Escolha quais seleções de capa aparecem enquanto você navega.",
-                "Choose whose cover selections appear while you browse.",
-                "Elige qué selecciones de portada aparecen mientras navegas.",
-              )}
-            </p>
-          </div>
-        </header>
+    <div className="grid min-w-0 gap-4">
+      <SettingsCard
+        id="covers-title"
+        icon={Images}
+        title={tri(
+          lang,
+          "Capas personalizadas",
+          "Custom covers",
+          "Portadas personalizadas",
+        )}
+        description={tri(
+          lang,
+          "Escolha quais seleções de capa aparecem enquanto você navega.",
+          "Choose whose cover selections appear while you browse.",
+          "Elige qué selecciones de portada aparecen mientras navegas.",
+        )}
+      >
+        {/* Side by side where there is room, so the mark stays near the
+            option it selects instead of drifting to the far edge. */}
         <RadioGroup
-          className="content-preference-options"
+          className="grid grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] gap-2"
           value={scope}
           disabled={pending}
           onValueChange={(next) => void select(next as CoverScope)}
@@ -195,23 +105,36 @@ export function ContentPreferences({
           )}
         >
           {options.map((option) => (
-            <RadioGroupItem value={option.id} key={option.id}>
-              <span>
-                <strong>{option.title}</strong>
-                <small>{option.description}</small>
-              </span>
-              <i aria-hidden>
+            <RadioGroupItem
+              className={settingsChoiceItemClass}
+              value={option.id}
+              key={option.id}
+            >
+              <span className={cn(settingsChoiceClass, "min-h-18 py-3.5")}>
+                <span className="grid min-w-0 gap-1">
+                  <strong className="text-12 font-[620] text-fg">
+                    {option.title}
+                  </strong>
+                  <small className="text-11 leading-normal font-normal text-muted">
+                    {option.description}
+                  </small>
+                </span>
                 {pending && scope === option.id ? (
-                  <LoaderCircle className="spin" size={14} />
+                  <LoaderCircle
+                    className="spin flex-none text-brand-bright"
+                    size={18}
+                    aria-hidden
+                  />
                 ) : (
-                  scope === option.id && <Check size={14} />
+                  <ChoiceDot />
                 )}
-              </i>
+              </span>
             </RadioGroupItem>
           ))}
         </RadioGroup>
         {error && (
-          <p role="alert">
+          <p className={settingsErrorClass} role="alert">
+            <AlertTriangle className="mt-px flex-none" size={14} aria-hidden />
             {tri(
               lang,
               "Não foi possível salvar a preferência.",
@@ -220,154 +143,7 @@ export function ContentPreferences({
             )}
           </p>
         )}
-      </section>
-      <section
-        className="content-preferences interface-preferences"
-        aria-labelledby="interface-title"
-      >
-        <header>
-          <span>
-            <Type size={17} />
-          </span>
-          <div>
-            <h2 id="interface-title">
-              {tri(
-                lang,
-                "Texto e acessibilidade",
-                "Text and accessibility",
-                "Texto y accesibilidad",
-              )}
-            </h2>
-            <p>
-              {tri(
-                lang,
-                "Ajustes locais aplicados imediatamente neste dispositivo.",
-                "Local adjustments applied immediately on this device.",
-                "Ajustes locales aplicados de inmediato en este dispositivo.",
-              )}
-            </p>
-          </div>
-        </header>
-        <div className="interface-preference-body">
-          <fieldset className="interface-preference-field">
-            <legend>
-              {tri(
-                lang,
-                "Fonte da interface",
-                "Interface font",
-                "Fuente de la interfaz",
-              )}
-            </legend>
-            <RadioGroup
-              className="interface-font-options"
-              value={interfacePreferences.font}
-              onValueChange={(next) =>
-                updateInterfacePreferences({ font: next as InterfaceFont })
-              }
-            >
-              {fontOptions.map((option) => (
-                <RadioGroupItem
-                  data-font={option.id}
-                  value={option.id}
-                  key={option.id}
-                >
-                  <span aria-hidden>Aa</span>
-                  <strong>{option.title}</strong>
-                  <small>{option.sample}</small>
-                  <i aria-hidden>
-                    {interfacePreferences.font === option.id && (
-                      <Check size={13} />
-                    )}
-                  </i>
-                </RadioGroupItem>
-              ))}
-            </RadioGroup>
-          </fieldset>
-          <fieldset className="interface-preference-field">
-            <legend>
-              {tri(
-                lang,
-                "Tamanho de leitura",
-                "Reading size",
-                "Tamaño de lectura",
-              )}
-            </legend>
-            <RadioGroup
-              className="interface-size-options"
-              value={interfacePreferences.readingSize}
-              onValueChange={(next) =>
-                updateInterfacePreferences({ readingSize: next as ReadingSize })
-              }
-            >
-              {sizeOptions.map((option) => (
-                <RadioGroupItem
-                  data-size={option.id}
-                  value={option.id}
-                  key={option.id}
-                >
-                  <b aria-hidden>{option.sample}</b>
-                  <span>{option.label}</span>
-                </RadioGroupItem>
-              ))}
-            </RadioGroup>
-          </fieldset>
-          <div className="interface-motion-option">
-            <span>
-              <Accessibility size={17} aria-hidden />
-            </span>
-            <label htmlFor="reduce-interface-motion">
-              <strong>
-                {tri(
-                  lang,
-                  "Reduzir movimento",
-                  "Reduce motion",
-                  "Reducir movimiento",
-                )}
-              </strong>
-              <small>
-                {tri(
-                  lang,
-                  "Remove deslocamentos e animações automáticas.",
-                  "Removes movement and automatic animations.",
-                  "Elimina desplazamientos y animaciones automáticas.",
-                )}
-              </small>
-            </label>
-            <Switch
-              id="reduce-interface-motion"
-              checked={interfacePreferences.reduceMotion}
-              onCheckedChange={(reduceMotion) =>
-                updateInterfacePreferences({ reduceMotion })
-              }
-            />
-          </div>
-          <div className="interface-motion-option">
-            <span>
-              <Sparkles size={17} aria-hidden />
-            </span>
-            <label htmlFor="xp-notices">
-              <strong>
-                {tri(lang, "Avisos de XP", "XP notices", "Avisos de XP")}
-              </strong>
-              <small>
-                {tri(
-                  lang,
-                  "O card no canto quando você ganha XP ou sobe de nível. Desligar não muda o que você ganha, só deixa de avisar.",
-                  "The card in the corner when you earn XP or level up. Turning it off does not change what you earn, only whether you are told.",
-                  "La tarjeta en la esquina cuando ganas XP o subes de nivel. Desactivarlo no cambia lo que ganas, solo si se te avisa.",
-                )}
-              </small>
-            </label>
-            <Switch
-              id="xp-notices"
-              checked={interfacePreferences.xpNotices}
-              onCheckedChange={(xpNotices) =>
-                updateInterfacePreferences({ xpNotices })
-              }
-            />
-          </div>
-        </div>
-      </section>
+      </SettingsCard>
     </div>
   );
 }

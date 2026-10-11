@@ -12,7 +12,7 @@ test.describe("panels recover without a document reload", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
-    await Promise.all(accounts.map(destroyAccount));
+    for (const account of accounts) await destroyAccount(account);
   });
 
   test("home distinguishes failed recommendations and library reads from empty data", async ({

@@ -13,4 +13,11 @@ sacan sus ids del mismo generador.
 Quien publicó decide quién puede responder, y el rechazo es `403
 forbidden` con la razón en el mensaje.
 
+Una respuesta eliminada no sale de la lista: queda en su lugar, con
+`body` vacío y `deleted_at` lleno, porque la conversación es un árbol y
+las respuestas a ella volverían como raíces. `removed_by_staff` dice si
+la eliminó moderación, y no su autor o el dueño de lo que comenta.
+`contains_spoilers` dice que moderación marcó la respuesta como
+spoiler: pregunta antes de mostrarla.
+
 <Resource slug="comments" />

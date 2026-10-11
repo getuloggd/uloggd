@@ -15,3 +15,6 @@ without a session. Database policies determine which rows are visible. A key
 still needs the listed scope, and an invalid key returns 401 even on a public
 read. Profile lookup accepts a current username or an alias from the last
 30 days and returns the current username. Mineral balances exclude transfers.
+
+People search leaves suspended accounts out for everyone but staff and the
+account itself, the same rule that hides what they posted.

@@ -11,14 +11,19 @@ import {
   LogOut,
   Mail,
   MessageSquareOff,
+  ScrollText,
 } from "lucide-react";
 import { getAuthUser } from "@/server/auth/session";
 import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
-import "@/features/moderation/styles/suspended.css";
 import { tri, uiText } from "@/shared/i18n/ui-text";
-import { RelativeTime } from "@/components/shared/relative-time";
 import { SuspensionCountdown } from "./countdown";
+import { SuspensionExport } from "./export-button";
 import { getSiteConfig } from "@/shared/constants/site-config";
+import { localDate } from "@/shared/utils/dates";
+import {
+  guidelinesHref,
+  guidelinesLabel,
+} from "@/features/moderation/guidelines";
 
 type Props = { params: Promise<{ lang: string }> };
 
@@ -34,6 +39,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     robots: { index: false, follow: false },
   };
 }
+
+/** The label over each of the screen's facts. */
+const eyebrow = "text-9 font-[650] tracking-[0.07em] text-muted uppercase";
+
+const action =
+  "inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-9 border px-4 text-12 font-[620] whitespace-nowrap no-underline transition-[background-color,border-color,color] duration-(--motion-quick) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none";
+const primaryAction = `${action} border-brand bg-brand text-white hover:bg-brand-bright hover:text-white`;
+const secondaryAction = `${action} border-control bg-raised text-dim hover:border-brand hover:text-fg`;
+const quietAction = `${action} border-transparent bg-transparent text-muted hover:bg-hover hover:text-fg`;
 
 export default async function SuspendedPage({ params }: Props) {
   const { lang } = await params;
@@ -72,12 +86,21 @@ export default async function SuspendedPage({ params }: Props) {
   const consequences = [
     {
       icon: EyeOff,
-      text: tri(
-        lang,
-        "Seu perfil aparece como indisponível para todo mundo.",
-        "Your profile shows as unavailable to everyone.",
-        "Tu perfil aparece como no disponible para todos.",
-      ),
+      // A permanent suspension has no "while it lasts": what ends it is an
+      // appeal that reverses it.
+      text: permanent
+        ? tri(
+            lang,
+            "Seu perfil aparece como indisponível, e o que você publicou deixa de aparecer para as outras pessoas, a não ser que a decisão seja revertida.",
+            "Your profile shows as unavailable, and what you posted no longer shows to other people unless the decision is reversed.",
+            "Tu perfil aparece como no disponible, y lo que publicaste deja de mostrarse a los demás, salvo que la decisión se revierta.",
+          )
+        : tri(
+            lang,
+            "Seu perfil aparece como indisponível, e o que você publicou deixa de aparecer para as outras pessoas enquanto durar a suspensão.",
+            "Your profile shows as unavailable, and what you posted stops showing to other people while the suspension lasts.",
+            "Tu perfil aparece como no disponible, y lo que publicaste deja de mostrarse a los demás mientras dure la suspensión.",
+          ),
     },
     {
       icon: MessageSquareOff,
@@ -92,22 +115,30 @@ export default async function SuspendedPage({ params }: Props) {
       icon: Download,
       text: tri(
         lang,
-        "Nada seu foi apagado: sua biblioteca, listas e avaliações continuam guardadas.",
-        "Nothing of yours was deleted: your library, lists and reviews are all still there.",
-        "No se ha borrado nada tuyo: tu biblioteca, listas y reseñas siguen guardadas.",
+        "Nada seu foi apagado: sua biblioteca, listas e avaliações continuam guardadas, e você pode baixar uma cópia agora.",
+        "Nothing of yours was deleted: your library, lists and reviews are all still there, and you can download a copy now.",
+        "No se ha borrado nada tuyo: tu biblioteca, listas y reseñas siguen guardadas, y puedes descargar una copia ahora.",
       ),
     },
   ];
 
   return (
-    <main className="suspension-screen">
-      <div className="suspension-card">
-        <header className="suspension-head">
-          <span className="suspension-mark" aria-hidden>
+    // A takeover, not a page: it covers the platform shell so a suspended
+    // account never sees a navigable app behind it. Above every layer the
+    // shell draws, the splash included.
+    <main className="fixed inset-0 z-(--layer-takeover) grid place-items-start justify-center overflow-y-auto bg-canvas px-4 py-6 sm:place-items-center">
+      <div className="grid w-[min(560px,100%)] min-w-0 justify-items-start gap-3.5 rounded-16 border border-edge bg-panel px-4.5 py-5.5 sm:p-7">
+        {/* The mark beside the sentence rather than above it: the first line
+            of this screen is what happened. */}
+        <header className="grid w-full grid-cols-[48px_minmax(0,1fr)] items-center gap-3.5">
+          <span
+            className="grid size-12 place-items-center rounded-14 border border-danger/35 bg-danger/12 text-danger"
+            aria-hidden
+          >
             <Ban size={24} />
           </span>
-          <div>
-            <small>
+          <div className="min-w-0">
+            <small className="mb-0.5 block text-9 font-[650] tracking-[0.07em] text-danger uppercase">
               {tri(
                 lang,
                 "Decisão da moderação",
@@ -115,7 +146,7 @@ export default async function SuspendedPage({ params }: Props) {
                 "Decisión de moderación",
               )}
             </small>
-            <h1>
+            <h1 className="m-0 text-17 leading-tight font-[660] tracking-[-0.02em] text-fg sm:text-20">
               {permanent
                 ? tri(
                     lang,
@@ -138,14 +169,15 @@ export default async function SuspendedPage({ params }: Props) {
           <SuspensionCountdown
             from={state.banned_at}
             until={state.banned_until}
+            renderedAt={new Date().getTime()}
             lang={lang}
           />
         ) : (
-          <div className="suspension-countdown" data-permanent>
-            <small>
+          <div className="grid w-full gap-1 rounded-12 border border-control bg-inset px-4 py-3.5">
+            <small className={eyebrow}>
               {tri(lang, "Liberação", "Reinstatement", "Reincorporación")}
             </small>
-            <strong>
+            <strong className="text-16 font-[640] text-danger">
               {tri(
                 lang,
                 "Sem previsão de retorno",
@@ -157,8 +189,8 @@ export default async function SuspendedPage({ params }: Props) {
         )}
 
         {state.reason && (
-          <blockquote className="suspension-reason">
-            <strong>
+          <blockquote className="m-0 w-full rounded-r-9 border-l-3 border-danger bg-inset px-3.5 py-3 text-12 leading-relaxed text-dim [overflow-wrap:anywhere]">
+            <strong className={`${eyebrow} mb-1 block`}>
               {tri(
                 lang,
                 "Motivo informado",
@@ -170,41 +202,60 @@ export default async function SuspendedPage({ params }: Props) {
           </blockquote>
         )}
 
-        <dl className="suspension-facts">
-          <div>
-            <dt>{tri(lang, "Suspensa em", "Suspended on", "Suspendida el")}</dt>
-            <dd>
-              <RelativeTime value={state.banned_at} lang={lang} />
+        <dl className="m-0 grid w-full gap-2.5 sm:grid-cols-2">
+          <div className="grid gap-0.5 rounded-10 border border-edge bg-inset px-3.5 py-3">
+            <dt className={eyebrow}>
+              {tri(lang, "Suspensa em", "Suspended on", "Suspendida el")}
+            </dt>
+            <dd className="m-0 text-12 font-[560] text-fg">
+              {/* A date, not "há 3 dias": a fact sits under a label, and
+                  "Suspensa em: há 3 dias" was not a sentence in any of the
+                  three languages. */}
+              {localDate(state.banned_at, lang, "long")}
             </dd>
           </div>
-          <div>
-            <dt>
-              {tri(lang, "Registros na ficha", "On your record", "En tu ficha")}
-            </dt>
-            <dd>
-              {infractions === 1
-                ? tri(lang, "1 registro", "1 entry", "1 registro")
+          <div className="grid gap-0.5 rounded-10 border border-edge bg-inset px-3.5 py-3">
+            <dt className={eyebrow}>
+              {state.banned_until
+                ? tri(lang, "Termina em", "Ends on", "Termina el")
                 : tri(
                     lang,
-                    `${infractions} registros`,
-                    `${infractions} entries`,
-                    `${infractions} registros`,
+                    "Registros na ficha",
+                    "On your record",
+                    "En tu historial",
                   )}
+            </dt>
+            <dd className="m-0 text-12 font-[560] text-fg">
+              {state.banned_until
+                ? localDate(state.banned_until, lang, "long")
+                : infractions === 1
+                  ? tri(lang, "1 registro", "1 entry", "1 registro")
+                  : tri(
+                      lang,
+                      `${infractions} registros`,
+                      `${infractions} entries`,
+                      `${infractions} registros`,
+                    )}
             </dd>
           </div>
         </dl>
 
-        <ul className="suspension-effects">
+        {/* What the suspension actually does, including the part people fear
+            most: that everything they wrote is gone. It is not. */}
+        <ul className="m-0 grid w-full list-none gap-2.5 p-0">
           {consequences.map(({ icon: Icon, text }) => (
-            <li key={text}>
-              <Icon size={15} aria-hidden />
+            <li
+              key={text}
+              className="grid grid-cols-[15px_minmax(0,1fr)] items-start gap-2.5 text-12 leading-relaxed text-dim"
+            >
+              <Icon size={15} aria-hidden className="mt-0.5 text-muted" />
               {text}
             </li>
           ))}
         </ul>
 
-        <section className="suspension-appeal">
-          <h2>
+        <section className="w-full rounded-12 border border-edge bg-inset px-3.5 py-3.5">
+          <h2 className="m-0 mb-1.5 flex items-center gap-2 text-13 font-[640] text-fg">
             <Gavel size={15} aria-hidden />
             {tri(
               lang,
@@ -213,37 +264,58 @@ export default async function SuspendedPage({ params }: Props) {
               "¿Crees que hubo un error?",
             )}
           </h2>
-          <p>
+          <p className="m-0 text-12 leading-relaxed text-muted">
             {tri(
               lang,
-              "Escreva para a equipe com o seu @ e o que aconteceu. Toda contestação é lida por uma pessoa, e a decisão pode ser revertida.",
-              "Write to the team with your handle and what happened. Every appeal is read by a person, and a decision can be reversed.",
-              "Escribe al equipo con tu @ y lo que pasó. Cada apelación la lee una persona, y la decisión puede revertirse.",
+              "Escreva para a equipe com o seu @ e o que aconteceu. Toda contestação é lida por uma pessoa, e a decisão pode ser revertida. As regras que a moderação aplica estão nas diretrizes da comunidade.",
+              "Write to the team with your handle and what happened. Every appeal is read by a person, and a decision can be reversed. The rules moderation applies are in the community guidelines.",
+              "Escribe al equipo con tu @ y lo que pasó. Cada apelación la lee una persona, y la decisión puede revertirse. Las reglas que aplica moderación están en las normas de la comunidad.",
             )}
           </p>
         </section>
 
-        <div className="suspension-actions">
-          <a href={appeal}>
-            <Mail size={15} />
-            {tri(
-              lang,
-              "Contestar decisão",
-              "Appeal this decision",
-              "Apelar la decisión",
-            )}
-          </a>
-          <Link href={`/${lang}/legal/terms`} prefetch={false}>
-            {tri(lang, "Regras da comunidade", "Community rules", "Reglas")}
-          </Link>
-          {/* A form, not a link: the route only signs out on POST, so a
-              link here answered 405 and left the account signed in. */}
-          <form action={`/${lang}/auth/signout`} method="post">
-            <button type="submit">
-              <LogOut size={15} />
-              {t.signOut}
-            </button>
-          </form>
+        <div className="grid w-full gap-2.5">
+          <div className="flex w-full flex-wrap gap-2.5">
+            <a href={appeal} className={primaryAction} data-ui>
+              <Mail size={15} aria-hidden />
+              {tri(
+                lang,
+                "Contestar decisão",
+                "Appeal this decision",
+                "Apelar la decisión",
+              )}
+            </a>
+            <Link
+              href={guidelinesHref(lang)}
+              prefetch={false}
+              target="_blank"
+              className={secondaryAction}
+              data-ui
+            >
+              <ScrollText size={15} aria-hidden />
+              {guidelinesLabel(lang)}
+            </Link>
+          </div>
+          <div className="flex w-full flex-wrap items-start gap-2.5">
+            <SuspensionExport
+              lang={lang}
+              username={username}
+              className={secondaryAction}
+            />
+            {/* A form, not a link: the route only signs out on POST, so a
+                link here answered 405 and left the account signed in. Last
+                and quiet, so the appeal is the thing being offered. */}
+            <form
+              action={`/${lang}/auth/signout`}
+              method="post"
+              className="flex flex-1 sm:ml-auto sm:flex-none"
+            >
+              <button type="submit" className={quietAction} data-ui>
+                <LogOut size={15} aria-hidden />
+                {t.signOut}
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     </main>

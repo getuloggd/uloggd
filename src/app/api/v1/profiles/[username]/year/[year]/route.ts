@@ -3,6 +3,10 @@ import { lastSegment, segmentBefore, HANDLE } from "@/server/api/path";
 import { readProfile } from "@/features/profile/server/api/profile-read";
 import { parseWrappedYear } from "@/features/stats/server/year-wrapped";
 import { series } from "@/features/series/server/api/series";
+import {
+  YEAR_LIBRARY,
+  yearLibraryParameters,
+} from "@/features/stats/server/api/year-library";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,26 +73,10 @@ export const GET = apiRoute({
               limit 1000`,
             [...window],
           ),
-        // A library row counts for the year it moved in, whichever way it
-        // moved: finished, started, added, or a status changed by hand. This
-        // is the source that makes the page work for somebody who logs games
-        // without ever writing a session about one.
-        () =>
-          client.query(
-            `select igdb_id,status,quick_rating,liked,started_at,completed_at,
-                    (created_at >= $2::timestamptz and created_at < $3::timestamptz) as added
-               from public.user_games
-              where profile_id = $1
-                and (
-                  (completed_at >= $4::date and completed_at < $5::date)
-                  or (started_at >= $4::date and started_at < $5::date)
-                  or (created_at >= $2::timestamptz and created_at < $3::timestamptz)
-                  or (updated_at >= $2::timestamptz and updated_at < $3::timestamptz)
-                )
-              order by coalesce(completed_at, started_at, updated_at::date) desc
-              limit 1200`,
-            [...window, from, to],
-          ),
+        // The rows the year moved, each saying whether it is a game played
+        // in it (`played`): wishlisting or rating again moves a row without
+        // playing anything. The statement and its reasons are in year-library.
+        () => client.query(YEAR_LIBRARY, yearLibraryParameters(id, year)),
         () =>
           client.query(
             `select l.public_id,l.name,l.kind,l.created_at,

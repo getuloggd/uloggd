@@ -42,7 +42,7 @@ test.describe("journal", () => {
   });
 
   test.afterAll(async () => {
-    await Promise.all(accounts.map((account) => destroyAccount(account)));
+    for (const account of accounts) await destroyAccount(account);
     accounts.length = 0;
   });
 
@@ -143,7 +143,9 @@ test.describe("journal", () => {
     await chooser
       .getByRole("button", { name: /excluir primeira run/i })
       .click();
-    const confirm = page.locator(".journey-delete-dialog");
+    const confirm = page.getByRole("dialog", {
+      name: /excluir esta jornada/i,
+    });
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText("Primeira run");
     // Three sessions were seeded into it, and the sentence has to say so.

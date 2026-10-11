@@ -12,6 +12,7 @@ import {
 } from "@/features/games/game-cover";
 import { MediaLightbox } from "@/features/media/components/media-lightbox";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 type Cover = {
   url: string;
@@ -31,7 +32,6 @@ export function CoverSelector({
   lang: UiLang;
   enabled: boolean;
 }) {
-  const pt = lang === "pt-BR";
   const t = uiText(lang);
   const router = useRouter();
   const fallback = covers[0]?.url ?? game.coverUrl;
@@ -42,9 +42,13 @@ export function CoverSelector({
   const [saved, setSaved] = useState(initial);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const labels = pt
-    ? { default: "Padrão", localized: "Localizada", edition: "Edição" }
-    : { default: "Default", localized: "Localized", edition: "Edition" };
+  // Spanish read "Default / Localized / Edition": the labels were Portuguese
+  // or English, with no third case.
+  const labels = {
+    default: tri(lang, "Padrão", "Default", "Predeterminada"),
+    localized: tri(lang, "Localizada", "Localized", "Localizada"),
+    edition: tri(lang, "Edição", "Edition", "Edición"),
+  };
 
   function close() {
     if (pending) return;
@@ -132,18 +136,49 @@ export function CoverSelector({
         lang={lang}
         title={game.name}
       />
+      {/* Over the cover's corner until 961px, under it from there. Under the
+          cover it made the cover's column 48px taller, and below 961px that
+          column decides how tall the stage is (a visitor's title beside it is
+          shorter), so the tabs and everything under them sat 48px lower for
+          a game with other covers than for one without, and the route's
+          skeleton, which cannot know which it is, was wrong for one of them.
+          From 961px the stage is at least 522px whatever the column holds.
+          The label stays in the name on a phone, where only the icon and the
+          count fit on a 124px cover. On a touch screen the 28px chip
+          answers a 44px tall area around it (the 40 to 44px the other
+          controls give a finger) through a transparent layer, so neither the
+          chip nor the column grows; the layer stays inside the cover's right
+          edge and only below 961px, where the chip is the positioned box it
+          hangs from. */}
       {covers.length > 1 && (
         <button
-          className="game-cover-change"
+          className={cn(
+            "absolute right-1.5 bottom-1.5 z-2 flex min-h-7 cursor-pointer items-center gap-1.5 rounded-7 border border-white/22 bg-black/65 px-2 text-11 font-medium text-white backdrop-blur-[6px] hover:bg-black/80",
+            "max-[961px]:pointer-coarse:before:absolute max-[961px]:pointer-coarse:before:-inset-x-1.5 max-[961px]:pointer-coarse:before:-inset-y-2 max-[961px]:pointer-coarse:before:content-['']",
+            "min-[961px]:static min-[961px]:mt-3 min-[961px]:min-h-9 min-[961px]:w-full min-[961px]:justify-center min-[961px]:border-edge min-[961px]:bg-raised min-[961px]:px-2.5 min-[961px]:text-dim min-[961px]:backdrop-blur-none min-[961px]:hover:border-line-strong min-[961px]:hover:bg-hover min-[961px]:hover:text-fg",
+          )}
           type="button"
+          data-ui
+          // Named as a sentence: from its parts it read "Alterar capa2", the
+          // hidden label and the count with nothing between them.
+          aria-label={tri(
+            lang,
+            `Alterar capa, ${covers.length} opções`,
+            `Change cover, ${covers.length} options`,
+            `Cambiar portada, ${covers.length} opciones`,
+          )}
           onClick={() => {
             setSelected(saved);
             setOpen(true);
           }}
         >
-          <Images size={14} />
-          {tri(lang, "Alterar capa", "Change cover", "Cambiar portada")}
-          <span>{covers.length}</span>
+          <Images size={14} aria-hidden />
+          <span className="sr-only min-[961px]:not-sr-only">
+            {tri(lang, "Alterar capa", "Change cover", "Cambiar portada")}
+          </span>
+          <span className="font-interface text-10 font-[550] text-white/80 min-[961px]:ml-auto min-[961px]:text-muted">
+            {covers.length}
+          </span>
         </button>
       )}
       <Dialog.Root

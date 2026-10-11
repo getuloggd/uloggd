@@ -19,6 +19,10 @@ import type {
   AuthEmail,
 } from "@/server/auth/email-contract";
 import { passwordSchema } from "@/features/auth/auth-validation";
+import {
+  RECENT_SIGN_IN_MESSAGE,
+  signedInRecently,
+} from "@/server/api/presence-rules";
 import { hashPassword, verifyPassword, needsPasswordRehash } from "./password";
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -59,13 +63,41 @@ const sensitivePaths = new Set([
   "/two-factor/enable",
   "/two-factor/disable",
   "/two-factor/generate-backup-codes",
+  // The authenticator's secret, which Better Auth hands an account with no
+  // password without asking for anything: on a session still owing its
+  // second factor (an OAuth sign-in), it would be that second factor.
+  "/two-factor/get-totp-uri",
   "/revoke-session",
   "/revoke-sessions",
   "/revoke-other-sessions",
 ]);
 
+/**
+ * What hands a session something that outlives it: a session dated now, a
+ * second factor, or a way to sign in. Turning two-factor on (when the code is
+ * verified) or off rotates to a fresh session; the secret and recovery codes
+ * answer the presence check's code; a passkey signs in fresh whenever it
+ * likes. For an account without a password, a recent sign-in is the presence
+ * proof (`src/server/api/presence-rules.ts`), so an old session doing any of
+ * this could then clear the data or delete the account as if it had just
+ * signed in: it is refused, and signs in again first. Linking a provider is
+ * not here: finishing it needs that provider's account with the same verified
+ * email, which signs in to this account on its own anyway.
+ */
+export const recentSignInPaths = new Set([
+  "/two-factor/enable",
+  "/two-factor/disable",
+  "/two-factor/generate-backup-codes",
+  "/two-factor/get-totp-uri",
+  // Only while enrolling. With two-factor on, a code is a sign-in step or the
+  // presence check itself, and that has to keep working on an old session.
+  "/two-factor/verify-totp",
+  "/passkey/generate-register-options",
+  "/passkey/verify-registration",
+]);
+
 /** Runs after the official 2FA plugin; pending password challenges have no newSession. */
-function assurancePlugin(
+export function assurancePlugin(
   database: NodePgDatabase<typeof schema>,
 ): BetterAuthPlugin {
   return {
@@ -86,6 +118,33 @@ function assurancePlugin(
                 message: "Complete two-factor verification to continue.",
               });
             }
+          }),
+        },
+        {
+          matcher: (context) => recentSignInPaths.has(context.path ?? ""),
+          handler: createAuthMiddleware(async (context) => {
+            const current = await getSessionFromCtx(context);
+            // No session is a pending sign-in or nobody: the endpoint decides.
+            if (!current || signedInRecently(current.session.createdAt)) return;
+            if (
+              context.path === "/two-factor/verify-totp" &&
+              current.user.twoFactorEnabled === true
+            )
+              return;
+            // An account with a password proves it is here with the password,
+            // so a fresh session gives it nothing; these endpoints keep their
+            // own rules for it (the two-factor ones ask for the password).
+            // "Has a password" is read the way Better Auth reads it to decide
+            // whether to ask (shouldRequirePassword), so the two cannot differ.
+            const credential =
+              await context.context.internalAdapter.findCredentialAccount(
+                current.user.id,
+              );
+            if (credential?.password) return;
+            throw new APIError("FORBIDDEN", {
+              code: "RECENT_SIGN_IN_REQUIRED",
+              message: RECENT_SIGN_IN_MESSAGE,
+            });
           }),
         },
       ],

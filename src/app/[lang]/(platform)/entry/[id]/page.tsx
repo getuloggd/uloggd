@@ -19,6 +19,7 @@ import {
 import { notFound, permanentRedirect } from "next/navigation";
 import { ActivityEntryActions } from "@/features/activity/components/activity-entry-actions";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
+import { ReportAction } from "@/features/moderation/components/report-action";
 import type { SocialEntry } from "@/features/activity/types";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { RelativeTime } from "@/components/shared/relative-time";
@@ -305,6 +306,17 @@ export default async function DiaryEntryPage({ params }: Props) {
             copiedLabel={t.linkCopied}
             lang={lang}
           />
+          {/* A reader's action, beside the share: it draws itself only for
+              somebody signed in who did not write it. */}
+          {profile.username && (
+            <ReportAction
+              kind="DIARY"
+              id={entry.id}
+              username={profile.username}
+              authorId={entry.profile_id}
+              lang={lang}
+            />
+          )}
           <span className="activity-entry-tools">
             {isOwner && (
               <ActivityEntryActions

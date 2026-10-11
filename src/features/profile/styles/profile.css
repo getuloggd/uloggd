@@ -12,9 +12,6 @@
 /* On wide screens the identity form sits beside the image cards instead of
    leaving the right half of the page empty. */
 @media (min-width: 1180px) {
-  .settings-main:has(.profile-settings-content) {
-    max-width: 1240px;
-  }
   .profile-settings-content {
     grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
     align-items: start;
@@ -139,62 +136,12 @@
   color: var(--screen-muted);
   font: 500 0.6875rem var(--interface-font-family);
 }
-.profile-image-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 11px;
-}
-/* Avatar and banner actions share one shape. They were 32px with a 6px radius
-   on one and 36px with a 7px radius on the other, for the same two actions. */
-.profile-image-actions button,
-.profile-banner-actions button {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 550;
-  cursor: pointer;
-}
-.profile-image-actions button:hover:not(:disabled),
-.profile-banner-actions button:hover:not(:disabled) {
-  border-color: var(--brand-blurple);
-  color: var(--screen-white);
-}
 .profile-image-setting > small {
   display: block;
   padding: 0 20px 18px;
   color: var(--screen-muted);
   font-size: 0.6875rem;
   line-height: 1.5;
-}
-.profile-banner-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  padding: 14px 20px 20px;
-}
-/* No primary treatment here. "Change banner" was filled and coloured like the
-   save button while "Change avatar" was not, so the same action looked like two
-   different things and a button that saves nothing looked like the one that
-   does. Only the submit is filled now. */
-.profile-banner-actions small {
-  flex: 1 1 240px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.5;
-}
-.profile-image-actions button:hover {
-  background: var(--console-hover);
-  color: var(--screen-dim);
 }
 .profile-details-form {
   display: grid;
@@ -296,90 +243,24 @@
     transform var(--motion-instant) var(--ease-out);
 }
 .profile-form-actions button:not(.settings-revert):hover:not(:disabled),
-.profile-form-footer button:hover:not(:disabled),
-.profile-crop-modal > footer button:last-child:hover:not(:disabled) {
+.profile-form-footer button:hover:not(:disabled) {
   border-color: var(--brand-blurple);
   background: var(--console-hover);
   color: var(--screen-white);
 }
-.profile-form-footer button:active:not(:disabled),
-.profile-crop-modal > footer button:last-child:active:not(:disabled) {
+.profile-form-footer button:active:not(:disabled) {
   transform: scale(0.97);
 }
-.profile-form-footer button:focus-visible,
-.profile-crop-modal > footer button:focus-visible {
+.profile-form-footer button:focus-visible {
   outline: 2px solid var(--brand-blurple-bright);
   outline-offset: 3px;
 }
-.profile-crop-backdrop {
-  position: fixed;
-  z-index: 90;
-  inset: 0;
-  background: rgb(5 4 7 / 82%);
-  backdrop-filter: blur(8px);
-  animation: veil-in var(--motion-quick) var(--ease-out);
-}
-.profile-crop-modal {
-  position: fixed;
-  z-index: 91;
-  top: 50%;
-  left: 50%;
-  display: flex;
-  flex-direction: column;
-  width: min(calc(100% - 32px), 720px);
-  height: min(88dvh, 760px);
-  max-height: min(88dvh, 760px);
-  overflow: hidden;
-  border: 1px solid var(--control-border);
-  border-radius: 12px;
-  outline: 0;
-  background: var(--console-panel);
-  box-shadow: 0 24px 70px var(--shadow-modal);
-  transform: translate(-50%, -50%);
-  animation: modal-center-in var(--motion-enter) var(--ease-out);
-}
-.profile-crop-modal > header {
-  flex: none;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.profile-crop-modal h2 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-}
-.profile-crop-modal header p {
-  margin: 4px 0 0;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
-.profile-crop-modal header button {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--screen-muted);
-  cursor: pointer;
-}
-.profile-crop-stage {
-  container-type: size;
-  flex: 1 1 auto;
-  display: grid;
-  place-items: center;
-  min-height: 0;
-  padding: 20px;
-  overflow: hidden;
-  background: var(--console-inset);
-}
-/* The cropper resolves against the stage's final flexed content box instead
-   of the viewport, so modal chrome and wrapped copy can never clip it. */
+/* The crop dialog wears the dialog skin and its stage is utilities (a size
+   container, image-crop-dialog.tsx). These two stay here because they size
+   react-image-crop's own elements, and its stylesheet is unlayered: a utility
+   could not beat `.ReactCrop { max-width: 100% }`. The cropper resolves
+   against the stage's final flexed content box instead of the viewport, so
+   the dialog's header, footer and wrapped copy can never clip it. */
 .profile-crop-stage > .ReactCrop {
   max-width: 100cqw;
   max-height: 100cqh;
@@ -389,58 +270,8 @@
   max-width: 100cqw;
   max-height: 100cqh;
 }
-.profile-crop-error {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  flex: none;
-  margin: 12px 20px 0;
-  padding: 12px;
-  border: 1px solid
-    color-mix(in srgb, var(--danger-text) 28%, var(--shell-line));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--danger-text) 7%, var(--console-panel));
-  color: var(--danger-text);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-.profile-crop-error svg {
-  flex: none;
-  margin-top: 1px;
-}
-.profile-crop-modal > footer {
-  flex: none;
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 14px 20px;
-  border-top: 1px solid var(--shell-line);
-}
-.profile-crop-modal > footer button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 100px;
-  min-height: 38px;
-  padding: 0 11px;
-  border: 1px solid var(--control-border);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  cursor: pointer;
-}
-.profile-crop-modal > footer button:last-child {
-  border-color: var(--shell-line-strong);
-  background: var(--console-raised);
-  color: var(--screen-white);
-}
-.profile-crop-modal button:disabled,
 .profile-form-actions button:disabled,
-.profile-form-footer button:disabled,
-.profile-image-actions button:disabled,
-.profile-banner-actions button:disabled {
+.profile-form-footer button:disabled {
   opacity: 0.45;
   cursor: wait;
 }
@@ -467,70 +298,9 @@
   .profile-image-setting > small {
     padding: 0 16px 16px;
   }
-  .profile-banner-actions {
-    align-items: stretch;
-    padding: 12px 14px 16px;
-  }
-  .profile-banner-actions button {
-    flex: 1;
-    min-height: 40px;
-  }
-  .profile-banner-actions small {
-    flex-basis: 100%;
-  }
-  .profile-crop-modal {
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    height: calc(100dvh - 20px);
-    max-height: calc(100dvh - 20px);
-    border-radius: 14px 14px 0 0;
-    transform: none;
-    animation-name: modal-sheet-in;
-  }
-  .profile-crop-modal > header,
-  .profile-crop-stage,
-  .profile-crop-modal > footer {
-    padding-inline: 14px;
-  }
-  .profile-crop-modal > footer button {
-    flex: 1;
-    min-height: 42px;
-  }
-  .profile-crop-modal > footer {
-    padding-bottom: max(14px, env(safe-area-inset-bottom));
-  }
 }
-.profile-social-links a svg,
-.profile-social-fields label > svg {
+.profile-social-links a svg {
   flex: none;
-}
-/* Six tracks so five fields make two full rows instead of leaving one
-   stranded: the three you type into span two each, the two filled in from
-   Conexões span three each. Grouping them that way is also the honest
-   arrangement, since the second row is the row nobody writes in. */
-.profile-social-fields {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
-  margin: 4px 20px 0;
-  padding: 16px;
-  border: 1px solid var(--surface-border);
-  border-radius: 9px;
-}
-.profile-social-fields legend {
-  padding: 0 6px;
-  color: var(--screen-white);
-  font-size: 0.6875rem;
-  font-weight: 620;
-}
-.profile-social-fields > p {
-  grid-column: 1 / -1;
-  margin: 0 0 4px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
 }
 /* Last in the fieldset, under the fields it is talking about. */
 .profile-social-elsewhere {
@@ -551,16 +321,6 @@
 }
 .profile-social-locked input:disabled::placeholder {
   color: var(--screen-muted);
-}
-.profile-social-fields label {
-  display: grid;
-  grid-column: span 2;
-  grid-template-columns: 16px 1fr;
-  align-items: center;
-  gap: 6px;
-}
-.profile-social-fields .profile-social-locked {
-  grid-column: span 3;
 }
 /* Beside the picture it belongs to. This used to render down in the details
    form, in the other column, where a cooldown looked like the profile failing
@@ -583,9 +343,6 @@
   flex: none;
   margin-top: 2px;
 }
-.profile-social-fields input {
-  grid-column: 1 / -1;
-}
 .profile-secondary-actions,
 .profile-social-links {
   display: flex;
@@ -594,18 +351,6 @@
   margin-top: 10px;
 }
 @media (max-width: 620px) {
-  .profile-social-fields {
-    grid-template-columns: 1fr;
-    margin-inline: 14px;
-  }
-  /* The spans have to go with the tracks. Left in place against a single
-     explicit column they would each open implicit columns of their own and
-     push the fieldset sideways off the page. */
-  .profile-social-fields label,
-  .profile-social-fields .profile-social-locked,
-  .profile-social-fields > p {
-    grid-column: auto;
-  }
   .profile-title-row {
     min-width: 0;
   }
@@ -1082,11 +827,6 @@ header[data-context-actions] .profile-secondary-actions {
   padding: 16px 0;
   border-block: 1px solid var(--shell-line);
 }
-/* On the profile the layout spaces its blocks; only the loading skeleton,
-   which is not a layout, still needs the room under its shelf. */
-.social-skeleton .profile-shelf {
-  margin-bottom: 40px;
-}
 .profile-page .profile-shelf .cover-shelf {
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   gap: 12px;
@@ -1140,9 +880,6 @@ header[data-context-actions] .profile-secondary-actions {
     }
   }
 }
-.profile-page .profile-shelf .shelf-cover-skeleton {
-  width: 144px;
-}
 .profile-lists-empty {
   padding: 14px 0;
   border-top: 1px solid var(--shell-line);
@@ -1156,8 +893,7 @@ header[data-context-actions] .profile-secondary-actions {
   .profile-page .profile-shelf .cover-shelf {
     gap: 10px;
   }
-  .profile-page .profile-shelf .cover-shelf .quick-game-card,
-  .profile-page .profile-shelf .shelf-cover-skeleton {
+  .profile-page .profile-shelf .cover-shelf .quick-game-card {
     flex: 0 0 104px;
     width: 104px;
   }
@@ -1263,8 +999,7 @@ header[data-context-actions] .profile-secondary-actions {
   .profile-page .profile-shelf .cover-shelf {
     gap: 10px;
   }
-  .profile-page .profile-shelf .cover-shelf .quick-game-card,
-  .profile-page .profile-shelf .shelf-cover-skeleton {
+  .profile-page .profile-shelf .cover-shelf .quick-game-card {
     flex: 0 0 104px;
     width: 104px;
   }
@@ -1877,8 +1612,10 @@ header[data-context-actions] .profile-secondary-actions {
   margin-top: 10px;
 }
 /* The same buttons as a post's footer: an edge, the same height and type, and
-   the author's and staff's controls after a divider. */
-.profile-comment-actions button:not(.staff-remove-action) {
+   the author's and staff's controls after a divider. Migrated controls
+   (`data-ui`, such as the staff removal) carry their own look, so these rules
+   leave them alone. */
+.profile-comment-actions button:not([data-ui]) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1892,7 +1629,7 @@ header[data-context-actions] .profile-secondary-actions {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.profile-comment-actions button:not(.staff-remove-action):hover:not(:disabled) {
+.profile-comment-actions button:not([data-ui]):hover:not(:disabled) {
   border-color: var(--screen-dim);
   background: var(--console-hover);
   color: var(--screen-white);
@@ -1916,7 +1653,7 @@ header[data-context-actions] .profile-secondary-actions {
   font-weight: 600;
   opacity: 0.72;
 }
-.profile-comment-actions button[data-armed] {
+.profile-comment-actions button[data-armed]:not([data-ui]) {
   border-color: var(--danger-text);
   background: color-mix(in srgb, var(--danger-text) 18%, transparent);
   color: var(--danger-text);
@@ -2057,10 +1794,6 @@ header[data-context-actions] .profile-secondary-actions {
   min-height: 42px;
   margin-top: 7px;
   padding: 0 10px;
-}
-.profile-action-error {
-  color: var(--danger-text);
-  font-size: 0.625rem;
 }
 .profile-subpage {
   max-width: 100%;
@@ -2439,16 +2172,18 @@ a.year-step:hover {
      and what follows them is another. */
   margin-bottom: 24px;
 }
-.year-loading-body {
-  display: grid;
-  gap: 24px;
+/* A recap, waiting (ProfileSubpageSkeleton). The cards keep their own
+   margins, so the spacing is the page's; the fill is every placeholder's. */
+.year-loading-body .year-hero-card,
+.year-loading-body .year-stat,
+.year-loading-body .year-panel {
+  background: var(--skeleton-fill);
 }
 .year-loading-body .year-hero-card {
   min-height: 200px;
 }
 .year-loading-body .year-stat {
   min-height: 88px;
-  background: var(--skeleton-fill);
 }
 .year-loading-body .year-panel {
   min-height: 260px;
@@ -3116,83 +2851,6 @@ a.year-top-game:hover .year-top-copy strong {
   background: rgb(88 101 242 / 23%);
 }
 
-/* Recently used avatars and banners. Deliberately small: these are a shortcut
-   back, not a gallery, and at this size five of them fit on one row on a
-   phone. */
-/* Full width of the card, below whatever it belongs to. Both sections above it
-   are flex rows, so this has to be their sibling rather than a child of one
-   column, or it ends up squeezed beside the preview. */
-.image-history {
-  display: grid;
-  gap: 7px;
-  padding: 4px 20px 14px;
-}
-.image-history-label {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.image-history ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.image-history li {
-  position: relative;
-}
-.image-history li > button:first-child {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  overflow: hidden;
-  padding: 0;
-  border: 1px solid var(--control-border);
-  border-radius: 9px;
-  background: var(--console-panel);
-  color: var(--screen-muted);
-  cursor: pointer;
-}
-/* A banner is wide, so its slots are too: a 1800x600 image cropped to a square
-   thumbnail is unrecognisable, which defeats the point of showing it. */
-.image-history[data-kind="banner"] li > button:first-child {
-  width: 84px;
-}
-.image-history li > button:first-child:hover:not(:disabled) {
-  border-color: var(--brand-blurple);
-}
-.image-history li > button:first-child img {
-  object-fit: cover;
-}
-.image-history-drop {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 1px solid var(--control-border);
-  border-radius: 999px;
-  background: var(--console-black);
-  color: var(--screen-muted);
-  cursor: pointer;
-}
-.image-history-drop:hover:not(:disabled) {
-  border-color: var(--danger-text);
-  color: var(--danger-text);
-}
-
 /* The level, beside the name.
    Sized off the exact slot the verified mark uses, in `em` against the name it
    follows, so the two are the same size in a heading, in a comment byline and
@@ -3750,35 +3408,6 @@ a.year-top-game:hover .year-top-copy strong {
 /* The stats page while it is arriving: a card, a row of figures, two panels.
    The grid of covers used to stand in for it, so the page changed shape the
    moment the numbers landed. */
-.skeleton-numbers {
-  display: grid;
-  gap: 16px;
-}
-.skeleton-numbers-hero {
-  height: 116px;
-  border-radius: 14px;
-}
-.skeleton-numbers-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-}
-.skeleton-numbers-grid span {
-  height: 74px;
-  border-radius: 12px;
-}
-.skeleton-numbers-panel {
-  height: 196px;
-  border-radius: 14px;
-}
-@media (max-width: 620px) {
-  .skeleton-numbers-hero {
-    height: 132px;
-  }
-  .skeleton-numbers-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 
 /* ── An image on its way: the chosen picture, dimmed, with its stage. ── */
 .profile-avatar-preview {
@@ -3840,13 +3469,9 @@ a.year-top-game:hover .year-top-copy strong {
   background: var(--brand-blurple-bright);
   transition: width 120ms linear;
 }
-.profile-crop-progress {
-  position: relative;
-  height: 72px;
-  margin: 12px 24px;
-  border: 1px solid var(--console-border);
-  border-radius: 10px;
-}
+/* The crop dialog's progress box is utilities; inside it, the upload
+   progress (still these stylesheet rules) drops the preview, because the
+   stage above already shows the picture. */
 .profile-crop-progress .image-upload-progress > img {
   display: none;
 }

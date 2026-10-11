@@ -147,7 +147,53 @@ menus (`components/ui/dropdown-menu.tsx` styles every panel, row, separator
 and label by default; rows take a `tone` and are 44px on touch screens), the
 sidebar and the phone's drawer (`components/layout`).
 
+Dialogs: `components/ui/dialog.tsx` stays unstyled, because forty callers
+pass their own classes and a default would restyle all of them. The site's
+skin is opt-in from `components/ui/dialog-skin.ts` (plain functions, so a
+Server Component can call them): `dialogBackdropClass()`,
+`dialogPopupClass({ size, tone })` (a bottom sheet with the safe-area inset on
+a phone, a centred card from 621px; `tone: "danger"` for confirmations that
+destroy), the header, title, description, close, mark, footer and
+`dialogActionClass({ tone })`. Use it for any dialog being migrated instead
+of writing another skin. Short states beside a name ("Ativa", "esta sessão")
+use `statusPillClass({ tone })` from `components/ui/status-pill.ts`.
+
+Settings: the page frame, tab row and most tabs and dialogs are utilities;
+the Profile tab's forms still wear stylesheet classes. The Backloggd import
+is a `SettingsCard` like the rest, so `features/settings/styles/settings.css`
+is gone, and the onboarding library page draws the card without any
+stylesheet. The image crop dialog is on the dialog skin with a definite height
+(its stage is a size container); `profile.css` keeps only the two rules that
+size react-image-crop's own elements, because that library's stylesheet is
+unlayered. `UnsavedChangesGuard` and the follow button's "Desfazer conexão
+recente?" question are on the skin too.
+Every card is `SettingsCard` from `features/settings/components/
+settings-card.tsx` (the Preferences card: an icon tile, a bold title, a
+divider under the header), with `SettingsSwitchRow`, `ChoiceDot` and the
+`settings*Class` strings for rows, buttons, errors and results. A card opens
+a body only for children that render (`[false, false]` is no body), and a
+card's result line is `SettingsResult`: one `role="status"` element that is
+always in the page and visually hidden while empty, never a hidden live
+region beside a visible copy, which a screen reader read twice. Radio items
+carry their look on an inner box (`settingsChoiceClass`), because
+`.ui-radio-item` in `lists/styles/formats.css` is unlayered and resets border,
+background and font. Opened tabs stay mounted and hidden rather than
+unmounted, so a draft survives a tab switch; a panel with unsaved edits marks
+its tab by calling `useSettingsTabDirty(dirty)` (`features/settings/
+components/settings-tab-state.tsx`). Card headings carry ids
+(`security-sessions-title`), listed in `features/settings/
+settings-search-index.ts`, which are both the search's targets and links
+(`?tab=security#security-sessions-title`).
+
+Moderation: the console, its dialogs (on the dialog skin), the suspension
+screen and the shared `ReportDialog` (`components/shared/report-dialog.tsx`)
+are utilities; console controls share `features/moderation/components/
+console-classes.ts`. `StaffRemove` is utilities
+(`staffRemoveClass({ compact, overlay })`, with an over-a-picture corner
+variant); `.staff-remove-action` and `data-armed` remain only as hooks for the
+e2e specs.
+
 Next: the rest of the layout (header, footer, page frame), then feature by
 feature: global search,
-lists and tierlists, profile, settings, journal, library, game and catalogue,
-reviews, awards, screenshots, auth, moderation.
+lists and tierlists, profile, journal, library, game and catalogue,
+reviews, awards, screenshots, auth.

@@ -1,12 +1,15 @@
 import type { ComponentType } from "react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import {
+  BookOpen,
   CircleHelp,
   EyeOff,
+  HeartCrack,
   Lock,
   Megaphone,
   MessageSquareWarning,
   ShieldAlert,
+  Swords,
   UserRoundX,
   UserX,
 } from "lucide-react";
@@ -23,7 +26,10 @@ const REASON_ICON: Record<string, ComponentType<{ size?: number }>> = {
   SEXUAL_CONTENT: EyeOff,
   SPAM: Megaphone,
   CHILD_SAFETY: ShieldAlert,
+  SELF_HARM: HeartCrack,
+  VIOLENCE: Swords,
   PRIVACY: Lock,
+  SPOILER: BookOpen,
   OTHER: CircleHelp,
 };
 
@@ -41,10 +47,6 @@ export function reportReasonIcon(reason: string): ComponentType<{
  * had already drifted: the same `IMPERSONATION` read "Falsa identidade" on a
  * profile and "Falsidade ideológica" in the console, which is one code and two
  * accusations.
- *
- * Which reasons a surface offers is still the surface's own decision: a
- * screenshot can be reported for what it shows, a profile for who it claims
- * to be. Only the wording is settled here.
  */
 export function reportReasonLabel(value: string, lang: UiLang) {
   switch (value) {
@@ -71,6 +73,13 @@ export function reportReasonLabel(value: string, lang: UiLang) {
       return tri(lang, "Violência", "Violence", "Violencia");
     case "PRIVACY":
       return uiText(lang).privacy;
+    case "SPOILER":
+      return tri(
+        lang,
+        "Spoiler sem aviso",
+        "Unmarked spoiler",
+        "Spoiler sin aviso",
+      );
     case "OTHER":
       return uiText(lang).other;
     default:
@@ -85,4 +94,147 @@ export function reportReasonOptions(codes: readonly string[], lang: UiLang) {
     label: reportReasonLabel(code, lang),
     Icon: reportReasonIcon(code),
   }));
+}
+
+/** Every value of the database's `ReportReason`, in the order the console lists them. */
+export const REPORT_REASONS = [
+  "CHILD_SAFETY",
+  "SELF_HARM",
+  "VIOLENCE",
+  "HARASSMENT",
+  "HATE_SPEECH",
+  "SEXUAL_CONTENT",
+  "IMPERSONATION",
+  "PRIVACY",
+  "SPOILER",
+  "SPAM",
+  "OTHER",
+] as const;
+
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
+/**
+ * The reasons that cannot wait. The queue puts them above everything else,
+ * whatever the sort, and the console covers the images reported for them.
+ */
+export const CRITICAL_REPORT_REASONS: readonly string[] = [
+  "CHILD_SAFETY",
+  "SELF_HARM",
+  "VIOLENCE",
+];
+
+/** What can be reported, by the words the reports API uses. */
+export const REPORT_KINDS = [
+  "PROFILE",
+  "REVIEW",
+  "DIARY",
+  "LIST",
+  "SCREENSHOT",
+  "PROFILE_COMMENT",
+  "CONTENT_COMMENT",
+] as const;
+
+export type ReportKind = (typeof REPORT_KINDS)[number];
+
+const WRITTEN = [
+  "SPOILER",
+  "HARASSMENT",
+  "HATE_SPEECH",
+  "SPAM",
+  "SEXUAL_CONTENT",
+  "VIOLENCE",
+  "SELF_HARM",
+  "CHILD_SAFETY",
+  "PRIVACY",
+  "OTHER",
+] as const;
+
+/**
+ * Which reasons fit which kind of thing, most likely first.
+ *
+ * In one place since every surface used to choose its own four or five, and
+ * a screenshot could not be reported for child safety or violence while a
+ * comment could: an image showing either arrived as "Conteúdo sexual" or
+ * "Outro" and was never sorted as critical. A spoiler is something a post or
+ * a comment contains, never an account, and the database refuses a SPOILER
+ * report about a profile, so it is not offered there.
+ */
+const REASONS_BY_KIND: Record<ReportKind, readonly ReportReason[]> = {
+  PROFILE: [
+    "IMPERSONATION",
+    "HARASSMENT",
+    "HATE_SPEECH",
+    "SPAM",
+    "SEXUAL_CONTENT",
+    "VIOLENCE",
+    "SELF_HARM",
+    "CHILD_SAFETY",
+    "PRIVACY",
+    "OTHER",
+  ],
+  REVIEW: WRITTEN,
+  DIARY: WRITTEN,
+  LIST: WRITTEN,
+  // What an image shows comes first: that is what a picture is reported for.
+  SCREENSHOT: [
+    "SEXUAL_CONTENT",
+    "VIOLENCE",
+    "CHILD_SAFETY",
+    "SELF_HARM",
+    "SPOILER",
+    "HARASSMENT",
+    "HATE_SPEECH",
+    "PRIVACY",
+    "SPAM",
+    "OTHER",
+  ],
+  PROFILE_COMMENT: [
+    "HARASSMENT",
+    "HATE_SPEECH",
+    "SPAM",
+    "SPOILER",
+    "SEXUAL_CONTENT",
+    "VIOLENCE",
+    "SELF_HARM",
+    "CHILD_SAFETY",
+    "PRIVACY",
+    "OTHER",
+  ],
+  CONTENT_COMMENT: [
+    "HARASSMENT",
+    "HATE_SPEECH",
+    "SPAM",
+    "SPOILER",
+    "SEXUAL_CONTENT",
+    "VIOLENCE",
+    "SELF_HARM",
+    "CHILD_SAFETY",
+    "PRIVACY",
+    "OTHER",
+  ],
+};
+
+export function reportReasonsFor(kind: ReportKind): readonly ReportReason[] {
+  return REASONS_BY_KIND[kind];
+}
+
+/** One limit for every report, the one the API stores. */
+export const REPORT_DETAILS_MAX = 1000;
+
+/**
+ * "Outro" says nothing on its own. A report filed as OTHER without a word
+ * reached the queue as "Denúncia sem conteúdo anexado", which nobody can act
+ * on, so that one reason asks for a sentence.
+ */
+export const REPORT_OTHER_MIN = 10;
+
+export function reportDetailsProblem(
+  reason: string | null,
+  details: string,
+): "reason" | "required" | "too_long" | null {
+  if (!reason) return "reason";
+  const length = details.trim().length;
+  if (length > REPORT_DETAILS_MAX) return "too_long";
+  if (reason === "OTHER" && length < REPORT_OTHER_MIN) return "required";
+  return null;
 }

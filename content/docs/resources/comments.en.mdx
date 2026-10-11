@@ -13,4 +13,11 @@ because both tables take their ids from the same generator.
 The author decides who may reply, and the refusal is `403 forbidden`
 with the reason in the message.
 
+A removed reply does not leave the list: it stays in its place with an
+empty `body` and `deleted_at` set, because a conversation is a tree and
+the replies to it would otherwise come back as roots.
+`removed_by_staff` says whether moderation removed it, rather than its
+author or the owner of what it sits under. `contains_spoilers` says
+moderation marked the reply as a spoiler: ask before showing it.
+
 <Resource slug="comments" />

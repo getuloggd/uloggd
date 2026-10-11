@@ -1,35 +1,30 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
-import { reportReasonLabel } from "@/features/moderation/report-reasons";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
-import * as Select from "@/components/ui/select";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogMarkClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
 import {
   Ban,
-  Check,
-  ChevronDown,
   Flag,
   LoaderCircle,
   MoreHorizontal,
   Share2,
   ShieldOff,
-  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { api, settle } from "@/shared/api/api-client";
-import { reportReasonIcon } from "@/features/moderation/report-reasons";
+import { api } from "@/shared/api/api-client";
+import { ReportDialog } from "@/components/shared/report-dialog";
 import { ShareButton } from "@/components/shared/share-button";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-
-const reasons = [
-  "IMPERSONATION",
-  "HARASSMENT",
-  "HATE_SPEECH",
-  "SPAM",
-  "PRIVACY",
-  "OTHER",
-] as const;
 
 export function ProfileActions({
   profileId,
@@ -46,59 +41,25 @@ export function ProfileActions({
   viewerBlocked?: boolean;
   blockedByTarget?: boolean;
 }) {
-  const pt = lang === "pt-BR";
   const t = uiText(lang);
-  const [reason, setReason] =
-    useState<(typeof reasons)[number]>("IMPERSONATION");
-  const [details, setDetails] = useState("");
-  const [pending, setPending] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
   const [blockPending, setBlockPending] = useState(false);
+  // The block's own failure, shown inside its dialog. It shared one error
+  // with the report form and was drawn only once both dialogs were closed,
+  // so a failed block left the dialog open with nothing said at all.
+  const [blockError, setBlockError] = useState<string | null>(null);
   const router = useRouter();
 
   const isSelf = viewerId === profileId;
   const canReport = !isSelf && !viewerBlocked && !blockedByTarget;
   const canBlock = Boolean(viewerId) && !isSelf && !blockedByTarget;
 
-  // The words come from the module that owns the marks; which reasons a
-  // profile can be reported for is still this screen's decision.
-  const labels = Object.fromEntries(
-    reasons.map((code) => [code, reportReasonLabel(code, lang)]),
-  ) as Record<(typeof reasons)[number], string>;
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!viewerId) return;
-    setPending(true);
-    setError(null);
-    const { error: actionError } = await settle(
-      api.post<{ data: unknown }>("/reports", {
-        on: "PROFILE",
-        username,
-        reason,
-        details: details.trim() || null,
-      }),
-    );
-    if (actionError)
-      setError(
-        tri(
-          lang,
-          "Não foi possível enviar a denúncia.",
-          "Could not submit the report.",
-          "No se pudo enviar la denuncia.",
-        ),
-      );
-    else setSent(true);
-    setPending(false);
-  }
-
   async function updateBlock() {
     if (!viewerId || blockPending) return;
     setBlockPending(true);
+    setBlockError(null);
     try {
       const path = `/social/blocks/${username}`;
       if (viewerBlocked) await api.delete(path);
@@ -106,12 +67,12 @@ export function ProfileActions({
       setBlockOpen(false);
       router.refresh();
     } catch {
-      setError(
+      setBlockError(
         tri(
           lang,
-          "Não foi possível atualizar o bloqueio.",
-          "Could not update the block.",
-          "No se pudo actualizar el bloqueo.",
+          "Não foi possível atualizar o bloqueio. Tente de novo.",
+          "Could not update the block. Try again.",
+          "No se pudo actualizar el bloqueo. Inténtalo de nuevo.",
         ),
       );
     }
@@ -184,161 +145,92 @@ export function ProfileActions({
         lang={lang}
       />
 
-      <Dialog.Root open={reportOpen} onOpenChange={setReportOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="report-dialog-overlay" />
-          <Dialog.Content className="report-dialog">
-            <header>
-              <div>
-                <Dialog.Title>
-                  {tri(
-                    lang,
-                    `Denunciar @${username}`,
-                    `Report @${username}`,
-                    `Denunciar a @${username}`,
-                  )}
-                </Dialog.Title>
-              </div>
-              <Dialog.Close aria-label={t.close}>
-                <X size={17} />
-              </Dialog.Close>
-            </header>
-            {sent ? (
-              <div className="report-success">
-                <Flag size={22} />
-                <strong>
-                  {tri(
-                    lang,
-                    "Denúncia enviada",
-                    "Report sent",
-                    "Denuncia enviada",
-                  )}
-                </strong>
-                <p>
-                  {tri(
-                    lang,
-                    "A moderação analisará as informações.",
-                    "Moderation will review the information.",
-                    "La moderación revisará la información.",
-                  )}
-                </p>
-              </div>
-            ) : (
-              <form onSubmit={submit}>
-                <label>
-                  {t.reason}
-                  <Select.Root
-                    value={reason}
-                    onValueChange={(value) =>
-                      setReason(value as (typeof reasons)[number])
-                    }
-                  >
-                    <Select.Trigger className="editor-select-trigger">
-                      <Select.Value />
-                      <Select.Icon>
-                        <ChevronDown size={14} />
-                      </Select.Icon>
-                    </Select.Trigger>
-                    <Select.Portal>
-                      <Select.Content
-                        className="editor-select-menu"
-                        position="popper"
-                        sideOffset={6}
-                        collisionPadding={12}
-                      >
-                        <Select.Viewport>
-                          {reasons.map((item) => {
-                            const Icon = reportReasonIcon(item);
-                            return (
-                              <Select.Item
-                                className="editor-select-option"
-                                value={item}
-                                key={item}
-                              >
-                                <Icon size={14} />
-                                <Select.ItemText>
-                                  {labels[item]}
-                                </Select.ItemText>
-                                <Select.ItemIndicator>
-                                  <Check size={13} />
-                                </Select.ItemIndicator>
-                              </Select.Item>
-                            );
-                          })}
-                        </Select.Viewport>
-                      </Select.Content>
-                    </Select.Portal>
-                  </Select.Root>
-                </label>
-                <label>
-                  {tri(
-                    lang,
-                    "Detalhes (opcional)",
-                    "Details (optional)",
-                    "Detalles (opcional)",
-                  )}
-                  <textarea
-                    value={details}
-                    onChange={(event) => setDetails(event.target.value)}
-                    maxLength={1000}
-                    rows={4}
-                  />
-                </label>
-                {error && <p role="alert">{error}</p>}
-                <button type="submit" disabled={pending}>
-                  {pending && <LoaderCircle className="spin" size={15} />}
-                  {tri(
-                    lang,
-                    "Enviar denúncia",
-                    "Submit report",
-                    "Enviar denuncia",
-                  )}
-                </button>
-              </form>
-            )}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <ReportDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        subject={{ kind: "PROFILE", id: null, username }}
+        lang={lang}
+      />
 
-      <Dialog.Root open={blockOpen} onOpenChange={setBlockOpen}>
+      <Dialog.Root
+        open={blockOpen}
+        onOpenChange={(open) => {
+          if (blockPending) return;
+          setBlockOpen(open);
+          if (!open) setBlockError(null);
+        }}
+      >
         <Dialog.Portal>
-          <Dialog.Overlay className="recent-unfollow-overlay" />
-          <Dialog.Content className="recent-unfollow-dialog block-profile-dialog">
-            <Dialog.Close aria-label={t.close}>
-              <X size={17} />
-            </Dialog.Close>
-            <span className="recent-unfollow-mark" aria-hidden>
-              <Ban size={20} />
+          <Dialog.Overlay className={dialogBackdropClass()} />
+          <Dialog.Content
+            className={dialogPopupClass({
+              size: "sm",
+              tone: viewerBlocked ? "default" : "danger",
+            })}
+          >
+            <span
+              className={dialogMarkClass({
+                tone: viewerBlocked ? "default" : "danger",
+              })}
+              aria-hidden
+            >
+              {viewerBlocked ? <ShieldOff size={20} /> : <Ban size={20} />}
             </span>
-            <Dialog.Title>
-              {viewerBlocked
-                ? pt
-                  ? `Desbloquear @${username}?`
-                  : `Unblock @${username}?`
-                : pt
-                  ? `Bloquear @${username}?`
-                  : `Block @${username}?`}
-            </Dialog.Title>
-            <Dialog.Description>
-              {viewerBlocked
-                ? tri(
-                    lang,
-                    "Essa pessoa poderá encontrar e interagir com você novamente. Seguir não será restaurado automaticamente.",
-                    "This person will be able to find and interact with you again. Follows will not be restored automatically.",
-                    "Esta persona podrá encontrarte e interactuar contigo otra vez. El seguimiento no se restaura automáticamente.",
-                  )
-                : tri(
-                    lang,
-                    "Vocês deixarão de se seguir. A pessoa não poderá seguir, comentar ou interagir com você, e não será avisada.",
-                    "You will unfollow each other. They will not be able to follow, comment, or interact with you, and will not be notified.",
-                    "Dejaréis de seguiros. Esa persona no podrá seguirte, comentar ni interactuar contigo, y no será avisada.",
-                  )}
-            </Dialog.Description>
-            <footer>
-              <Dialog.Close disabled={blockPending}>{t.cancel}</Dialog.Close>
+            <div>
+              <Dialog.Title className={dialogTitleClass}>
+                {viewerBlocked
+                  ? tri(
+                      lang,
+                      `Desbloquear @${username}?`,
+                      `Unblock @${username}?`,
+                      `¿Desbloquear a @${username}?`,
+                    )
+                  : tri(
+                      lang,
+                      `Bloquear @${username}?`,
+                      `Block @${username}?`,
+                      `¿Bloquear a @${username}?`,
+                    )}
+              </Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
+                {viewerBlocked
+                  ? tri(
+                      lang,
+                      "Essa pessoa poderá encontrar e interagir com você novamente. Seguir não será restaurado automaticamente.",
+                      "This person will be able to find and interact with you again. Follows will not be restored automatically.",
+                      "Esta persona podrá encontrarte e interactuar contigo otra vez. El seguimiento no se restaura automáticamente.",
+                    )
+                  : tri(
+                      lang,
+                      "Vocês deixarão de se seguir. A pessoa não poderá seguir, comentar ou interagir com você, e não será avisada.",
+                      "You will unfollow each other. They will not be able to follow, comment, or interact with you, and will not be notified.",
+                      "Dejaréis de seguiros. Esa persona no podrá seguirte, comentar ni interactuar contigo, y no será avisada.",
+                    )}
+              </Dialog.Description>
+            </div>
+            {blockError && (
+              <p
+                className="m-0 rounded-9 border border-danger/30 bg-danger/10 px-3 py-2.5 text-11 leading-normal text-danger"
+                role="alert"
+              >
+                {blockError}
+              </p>
+            )}
+            <footer className={dialogFooterClass}>
+              <Dialog.Close
+                className={dialogActionClass()}
+                disabled={blockPending}
+                data-ui
+              >
+                {t.cancel}
+              </Dialog.Close>
               <button
                 type="button"
+                className={dialogActionClass({
+                  tone: viewerBlocked ? "primary" : "danger",
+                })}
                 disabled={blockPending}
+                data-ui
                 onClick={() => void updateBlock()}
               >
                 {blockPending && (
@@ -350,12 +242,6 @@ export function ProfileActions({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-
-      {error && !reportOpen && !blockOpen && (
-        <span className="profile-action-error" role="alert">
-          {error}
-        </span>
-      )}
     </div>
   );
 }

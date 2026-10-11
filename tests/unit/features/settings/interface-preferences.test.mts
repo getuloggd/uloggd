@@ -42,3 +42,43 @@ test("interface preferences fall back safely for malformed storage", () => {
     DEFAULT_INTERFACE_PREFERENCES,
   );
 });
+
+/**
+ * A browser that refuses storage (some private windows, strict privacy
+ * settings) used to make every change here throw inside the click, so the
+ * font or the motion switch did nothing. The theme already survived that;
+ * these now apply anyway and hold for the rest of the visit.
+ */
+test("interface preferences still apply when storage refuses the write", async () => {
+  const { saveInterfacePreferences, readInterfacePreferences } =
+    await import("@/features/settings/interface-preferences");
+  const dataset: Record<string, string> = {};
+  const events: string[] = [];
+  const globals = globalThis as Record<string, unknown>;
+  const previous = { window: globals.window, document: globals.document };
+  globals.window = {
+    localStorage: {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("SecurityError");
+      },
+    },
+    dispatchEvent: (event: Event) => events.push(event.type),
+  };
+  globals.document = { documentElement: { dataset } };
+  try {
+    const chosen = {
+      ...DEFAULT_INTERFACE_PREFERENCES,
+      font: "serif" as const,
+      reduceMotion: true,
+    };
+    assert.doesNotThrow(() => saveInterfacePreferences(chosen));
+    assert.equal(dataset.interfaceFont, "serif");
+    assert.equal(dataset.reduceMotion, "true");
+    assert.equal(events.length, 1);
+    assert.deepEqual(readInterfacePreferences(), chosen);
+  } finally {
+    globals.window = previous.window;
+    globals.document = previous.document;
+  }
+});

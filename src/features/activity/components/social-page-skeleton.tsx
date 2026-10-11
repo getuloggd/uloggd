@@ -1,47 +1,20 @@
-export function SocialPageSkeleton({ profile = false }: { profile?: boolean }) {
+import { ArchiveStreamSkeleton } from "@/components/shared/workspace-body-skeletons";
+
+/**
+ * A social page waiting under its heading (the game's logs): the page's own
+ * header, a title and the line under it, then the stream. The profile has its
+ * own drawing (features/profile/components/profile-skeleton.tsx). No name on
+ * the landmark: one in English was read to every locale, and the page names
+ * itself when it arrives.
+ */
+export function SocialPageSkeleton() {
   return (
-    <main
-      className={`social-page social-skeleton${profile ? " profile-page" : ""}`}
-      aria-busy="true"
-      aria-label="Loading"
-    >
-      {profile ? (
-        <>
-          <div className="skeleton-block skeleton-banner" />
-          <div className="skeleton-profile-header">
-            <span className="skeleton-block skeleton-profile-avatar" />
-            <div>
-              <span className="skeleton-block skeleton-title" />
-              <span className="skeleton-block skeleton-subtitle" />
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="skeleton-block skeleton-title" />
-          <div className="skeleton-block skeleton-subtitle" />
-        </>
-      )}
-      {profile && (
-        <>
-          <div className="profile-loading-actions skeleton-tab-row">
-            {Array.from({ length: 5 }, (_, index) => (
-              <span className="skeleton-block" key={index} />
-            ))}
-          </div>
-          <div className="profile-loading-tabs skeleton-tab-row">
-            {Array.from({ length: 8 }, (_, index) => (
-              <span className="skeleton-block" key={index} />
-            ))}
-          </div>
-          <section className="profile-shelf">
-            <ShelfSkeleton layout="covers" count={8} />
-          </section>
-        </>
-      )}
+    <main className="social-page social-skeleton" aria-busy="true">
+      <header className="social-page-header" aria-hidden>
+        <div className="skeleton-block mt-2.25 h-8.5 w-[min(320px,70%)] rounded-8" />
+        <div className="skeleton-block mt-2 h-3.5 w-[min(260px,60%)] rounded-4" />
+      </header>
       <ArchiveStreamSkeleton />
     </main>
   );
 }
-import { ShelfSkeleton } from "@/features/home/components/shelf-skeleton";
-import { ArchiveStreamSkeleton } from "@/components/shared/workspace-body-skeletons";

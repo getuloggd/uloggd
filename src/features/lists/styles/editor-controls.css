@@ -277,8 +277,8 @@
   scrollbar-width: thin;
 }
 /* A list to pick: a preview of what it is (its first covers, fanned), its
-   name with its kind, size and visibility, and a radio dot, or "already in
-   it". A row of names alone made every list look the same. */
+   name with its kind, size and visibility, and whether the game is in it.
+   A row of names alone made every list look the same. */
 .game-list-picker-results {
   max-height: min(340px, 46dvh);
 }
@@ -297,25 +297,6 @@
   font: 650 0.5625rem var(--interface-font-family);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-.game-list-picker-results .ui-radio-item {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 11px;
-  min-height: 60px;
-  padding: 7px 10px 7px 8px;
-  border-radius: 8px;
-  color: var(--screen-dim);
-  font-size: 0.75rem;
-  text-align: left;
-  transition: background-color var(--motion-instant) var(--ease-out);
-}
-.game-list-picker-results .ui-radio-item:hover {
-  background: var(--console-hover);
-}
-.game-list-picker-results .ui-radio-item[data-checked] {
-  background: var(--brand-blurple-wash);
 }
 .game-list-option-preview {
   position: relative;
@@ -377,19 +358,6 @@
   color: var(--screen-muted);
   font-size: 0.625rem;
 }
-.game-list-option-radio {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 1.5px solid var(--shell-line-strong);
-  border-radius: 50%;
-  color: #fff;
-}
-.game-list-option-radio[data-checked] {
-  border-color: var(--brand-blurple);
-  background: var(--brand-blurple);
-}
 .game-list-picker-results > p {
   margin: 0;
   padding: 22px 12px;
@@ -401,32 +369,6 @@
   color: var(--screen-muted);
   font-size: 0.625rem;
   font-variant-numeric: tabular-nums;
-}
-/* Already in it: kept in place so the list is recognisable, and quiet. */
-.game-list-picker-results .ui-radio-item[data-member] {
-  opacity: 1;
-  cursor: default;
-}
-.game-list-picker-results .ui-radio-item[data-member]:hover {
-  background: transparent;
-  filter: none;
-}
-.game-list-picker-results
-  .ui-radio-item[data-member]
-  .game-list-option-preview {
-  opacity: 0.6;
-}
-.game-list-option-member {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--safe-green) 12%, transparent);
-  color: var(--safe-green);
-  font-size: 0.625rem;
-  font-weight: 650;
-  white-space: nowrap;
 }
 .create-list-form {
   --editor-pad-x: 20px;
@@ -684,32 +626,6 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-.game-list-picker-results > .ui-radio-item {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) 18px;
-  align-items: center;
-  gap: 9px;
-  min-height: 44px;
-  padding: 0 10px;
-  border-radius: 7px;
-  color: var(--screen-dim);
-  font-size: 0.75rem;
-  text-align: left;
-}
-.game-list-picker-results > .ui-radio-item span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.game-list-picker-results > .ui-radio-item:hover {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.game-list-picker-results > .ui-radio-item[data-checked] {
-  background: var(--brand-blurple-wash);
-  color: var(--brand-blurple-bright);
-  font-weight: 600;
-}
 .game-list-picker-results > p {
   margin: 0;
   padding: 22px 12px;
@@ -721,26 +637,6 @@
   color: var(--screen-muted);
   font-size: 0.625rem;
   font-variant-numeric: tabular-nums;
-}
-.game-list-picker-results > .ui-radio-item[data-member] {
-  grid-template-columns: 20px minmax(0, 1fr) auto;
-  background: color-mix(in srgb, var(--safe-green) 8%, transparent);
-  color: var(--screen-dim);
-  opacity: 1;
-}
-.game-list-picker-results > .ui-radio-item[data-member]:hover {
-  background: color-mix(in srgb, var(--safe-green) 8%, transparent);
-  color: var(--screen-dim);
-  filter: none;
-}
-.game-list-picker-results > .ui-radio-item[data-member] > svg,
-.game-list-picker-results > .ui-radio-item[data-member] > small {
-  color: var(--safe-green);
-}
-.game-list-picker-results > .ui-radio-item[data-member] > small {
-  font-size: 0.625rem;
-  font-weight: 600;
-  white-space: nowrap;
 }
 .create-list-form {
   width: min(420px, 100%);
@@ -1387,11 +1283,6 @@
   .review-page-verdict {
     gap: 6px;
   }
-  .skeleton-banner {
-    height: auto;
-    aspect-ratio: 3 / 1;
-    border-radius: 9px;
-  }
 }
 
 @media (max-width: 370px) {
@@ -1521,16 +1412,12 @@
   .game-wide-content {
     grid-column: 1 / -1;
   }
-  .game-time-panel dl {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .game-time-panel dl > div {
-    align-items: flex-start;
-    flex-direction: column;
-    justify-content: center;
-  }
+  /* The duration card keeps its rows here too (the label, then the time on
+     the right), as in the 280px rail above 960px. Three columns were for a
+     rail as wide as the page, but `.game-body-layout` keeps the rail in a
+     240px column from 761px and splits it in two below that, where a column
+     of three is about 60px: "Campanha" ran into the next icon and "Com
+     extras" wrapped, its time a line lower. */
   .game-context-rail .game-details {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1649,9 +1536,6 @@
   .game-gallery-more[data-layout="wide"] {
     display: none !important;
   }
-  .game-video-grid {
-    grid-template-columns: 1fr;
-  }
   .game-related-shelf {
     display: flex;
     gap: 12px;
@@ -1755,14 +1639,11 @@ html
     .cover-modal-backdrop,
     .media-lightbox-backdrop,
     .cookie-modal-backdrop,
-    .profile-crop-backdrop,
-    .account-delete-overlay,
     .create-list-overlay,
     .verified-dialog-overlay,
     .report-dialog-overlay,
     .notification-backdrop,
-    .catalog-filter-overlay,
-    .mfa-dialog-overlay
+    .catalog-filter-overlay
   )[data-open] {
   animation-duration: var(--motion-enter);
   animation-timing-function: var(--ease-out);
@@ -1776,14 +1657,11 @@ html
     .cover-modal-backdrop,
     .media-lightbox-backdrop,
     .cookie-modal-backdrop,
-    .profile-crop-backdrop,
-    .account-delete-overlay,
     .create-list-overlay,
     .verified-dialog-overlay,
     .report-dialog-overlay,
     .notification-backdrop,
-    .catalog-filter-overlay,
-    .mfa-dialog-overlay
+    .catalog-filter-overlay
   )[data-closed] {
   animation-duration: var(--motion-quick);
   animation-timing-function: var(--ease-in);
@@ -1796,17 +1674,13 @@ html
     .cover-modal,
     .media-lightbox,
     .cookie-modal,
-    .profile-crop-modal,
-    .account-delete-dialog,
     .create-list-dialog,
     .verified-dialog,
     .share-dialog,
     .report-dialog,
     .social-editor-dialog,
     .notification-dialog,
-    .catalog-filter-dialog,
-    .mfa-setup-dialog,
-    .mfa-remove-dialog
+    .catalog-filter-dialog
   )[data-open] {
   animation-duration: var(--motion-normal);
   animation-timing-function: var(--ease-out);
@@ -1819,17 +1693,13 @@ html
     .cover-modal,
     .media-lightbox,
     .cookie-modal,
-    .profile-crop-modal,
-    .account-delete-dialog,
     .create-list-dialog,
     .verified-dialog,
     .share-dialog,
     .report-dialog,
     .social-editor-dialog,
     .notification-dialog,
-    .catalog-filter-dialog,
-    .mfa-setup-dialog,
-    .mfa-remove-dialog
+    .catalog-filter-dialog
   )[data-closed] {
   animation-duration: var(--motion-quick);
   animation-timing-function: var(--ease-in);

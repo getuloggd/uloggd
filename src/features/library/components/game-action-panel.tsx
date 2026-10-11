@@ -177,7 +177,9 @@ export function GameActionPanel({
       label: t.wishlist,
       icon: Gift,
     },
-    { key: "liked" as const, label: t.like, icon: Heart },
+    // "Favorito", as the card's mark, the shelf and the profile call it: a
+    // toggle reads as the state it turns on, beside Backlog and Wishlist.
+    { key: "liked" as const, label: t.favorite, icon: Heart },
   ];
 
   return (

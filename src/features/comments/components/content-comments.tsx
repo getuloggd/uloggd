@@ -27,6 +27,7 @@ import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { useProfileLevels } from "@/features/profile/use-profile-levels";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { ReportDialog } from "@/components/shared/report-dialog";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { AnimatePresence } from "motion/react";
 import {
@@ -36,7 +37,6 @@ import {
   CommentArticle,
   CommentInlineForm,
   CommentLike,
-  CommentReportDialog,
   CommunityTextArea,
   PendingComment,
 } from "./comment-parts";
@@ -56,6 +56,10 @@ export type ContentComment = {
   verified: boolean;
   like_count: number;
   liked_by_viewer: boolean;
+  /** Marked as a spoiler by staff; the text waits behind a disclosure. */
+  contains_spoilers: boolean;
+  /** Removed by a moderator rather than by its author or the post owner. */
+  removed_by_staff: boolean;
 };
 
 type Node = ContentComment & { replies: Node[] };
@@ -226,32 +230,6 @@ export function ContentComments({
     setPending(null);
   }
 
-  async function submitReport(reason: string, details: string) {
-    if (!viewerId || !reporting || pending) return;
-    setPending(`report-${reporting.id}`);
-    setError(null);
-    const { error: reportError } = await settle(
-      api.post<{ data: unknown }>("/reports", {
-        on: "CONTENT_COMMENT",
-        id: reporting.id,
-        username: reporting.username,
-        reason,
-        details: details || null,
-      }),
-    );
-    if (reportError)
-      setError(
-        tri(
-          lang,
-          "Não foi possível enviar a denúncia.",
-          "Could not send report.",
-          "No se pudo enviar la denuncia.",
-        ),
-      );
-    else setReporting(null);
-    setPending(null);
-  }
-
   async function copyCommentLink(id: string, publicId: string) {
     try {
       const url = new URL(window.location.href);
@@ -336,6 +314,8 @@ export function ContentComments({
         <CommentArticle
           id={comment.public_id}
           deleted={deleted}
+          removedByStaff={comment.removed_by_staff}
+          spoiler={comment.contains_spoilers}
           lang={lang}
           username={comment.username}
           name={name}
@@ -743,11 +723,20 @@ export function ContentComments({
           </div>
         )}
       </div>
-      <CommentReportDialog
+      <ReportDialog
         open={Boolean(reporting)}
-        onClose={() => setReporting(null)}
-        onSubmit={(reason, details) => void submitReport(reason, details)}
-        pending={pending === `report-${reporting?.id}`}
+        onOpenChange={(open) => {
+          if (!open) setReporting(null);
+        }}
+        subject={
+          reporting
+            ? {
+                kind: "CONTENT_COMMENT",
+                id: reporting.id,
+                username: reporting.username,
+              }
+            : null
+        }
         lang={lang}
       />
     </section>

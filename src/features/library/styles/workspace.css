@@ -129,36 +129,6 @@
   min-width: 0;
   padding: 24px 36px 0;
 }
-.library-context-bar {
-  /* One row, because the field on the right now reads as a field: what made
-     these look like one thing before was that neither of them looked like
-     anything. The note a visitor gets is a sentence, so it takes a line of
-     its own underneath. */
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-  margin-bottom: 24px;
-}
-.library-context-bar > a {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 38px;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 580;
-}
-.library-public-note {
-  display: flex;
-  flex: 1 0 100%;
-  align-items: center;
-  gap: 7px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
 .library-privacy-control {
   position: relative;
 }
@@ -585,10 +555,6 @@ focuses the
   }
   .library-page-body {
     padding: 16px 14px 0;
-  }
-  .library-context-bar {
-    gap: 10px;
-    margin-bottom: 18px;
   }
   .library-toolbar {
     grid-template-columns: minmax(0, 1fr) auto;

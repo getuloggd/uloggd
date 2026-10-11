@@ -53,8 +53,19 @@ export function normalizeInterfacePreferences(
   };
 }
 
+/**
+ * The choice made in this tab when the browser refused to store it.
+ *
+ * With storage blocked (a private window on some browsers, a strict privacy
+ * setting) the write used to throw inside the click handler, so the font or
+ * the motion switch did nothing at all. The theme already survived this; now
+ * these do too, for the rest of the visit.
+ */
+let unsaved: InterfacePreferences | null = null;
+
 export function readInterfacePreferences(): InterfacePreferences {
   if (typeof window === "undefined") return DEFAULT_INTERFACE_PREFERENCES;
+  if (unsaved) return unsaved;
   try {
     return normalizeInterfacePreferences(
       JSON.parse(
@@ -75,10 +86,16 @@ export function applyInterfacePreferences(preferences: InterfacePreferences) {
 
 export function saveInterfacePreferences(preferences: InterfacePreferences) {
   const normalized = normalizeInterfacePreferences(preferences);
-  window.localStorage.setItem(
-    INTERFACE_PREFERENCES_KEY,
-    JSON.stringify(normalized),
-  );
+  try {
+    window.localStorage.setItem(
+      INTERFACE_PREFERENCES_KEY,
+      JSON.stringify(normalized),
+    );
+    unsaved = null;
+  } catch {
+    // Still applied, and remembered in memory for this visit.
+    unsaved = normalized;
+  }
   applyInterfacePreferences(normalized);
   window.dispatchEvent(new Event(INTERFACE_PREFERENCES_EVENT));
 }

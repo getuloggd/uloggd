@@ -1,81 +1,288 @@
 "use client";
 import { getMediaUrl } from "@/features/media/media-url";
+import { avatarInitial } from "@/features/profile/avatar";
 
 import { ShallowLink } from "@/components/shared/shallow-link";
 import type { CommentScope } from "@/features/privacy/comment-scope";
+import type { Visibility } from "@/features/privacy/visibility";
 import {
+  AlertTriangle,
   Check,
+  CheckCheck,
   Eye,
+  Info,
+  LibraryBig,
   LoaderCircle,
   LockKeyhole,
   MessageCircle,
+  MessagesSquare,
   Search,
   UserX,
 } from "lucide-react";
 import Link from "next/link";
 import { api, settle, isReadAccessFailure } from "@/shared/api/api-client";
-import { useRef, useState } from "react";
+import { useApi } from "@/shared/hooks/use-api";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LoadError } from "@/components/ui/load-error";
+import * as Dialog from "@/components/ui/dialog";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogMarkClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
 import { SiSteam, SiTwitch } from "react-icons/si";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { SearchSubmit } from "@/features/search/components/search-submit";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import type { UiLang } from "@/shared/i18n/ui-text";
+import { localDate } from "@/shared/utils/dates";
+import { cn } from "@/shared/utils/utils";
+import {
+  ChoiceDot,
+  SettingsCard,
+  SettingsResult,
+  SettingsSwitchRow,
+  settingsButtonClass,
+  settingsChoiceClass,
+  settingsChoiceItemClass,
+  settingsErrorClass,
+  settingsPrimaryButtonClass,
+  settingsQuietButtonClass,
+  settingsRowClass,
+} from "./settings-card";
 
 type Scope = CommentScope;
-type Visibility = "EVERYONE" | "FOLLOWERS";
-type BlockedProfile = {
+type Audience = "EVERYONE" | "FOLLOWERS";
+
+/**
+ * One row of either list. The API also sends `avatar_url` and `created_at`
+ * for blocks (the date the block was made) and for requests (the date it was
+ * asked), and both are drawn: a letter in a circle and no date was what the
+ * blocked list used to show, while the request list beside it had the
+ * pictures all along.
+ */
+type Person = {
   id: string;
   username: string;
   display_name: string | null;
+  avatar_url?: string | null;
+  created_at?: string;
 };
-export type FollowRequest = BlockedProfile & { avatar_url: string | null };
+export type FollowRequest = Person & { avatar_url: string | null };
+
+type ListName = "requests" | "blocked";
+type PeopleList = {
+  rows: Person[];
+  count: number;
+  /**
+   * How many rows of the server's ordering are behind us. A page read adds
+   * its rows; answering a request or unblocking someone takes one away,
+   * because the server's list just got one shorter and everything after it
+   * moved up a place.
+   */
+  fetched: number;
+  pageSize: number;
+  /** The search the rows answer, so an empty result can say what it missed. */
+  answered: string;
+};
+
+const LIST_PATHS: Record<ListName, string> = {
+  requests: "social/follow-requests",
+  blocked: "social/blocks",
+};
 
 /**
- * One picker for all three scopes, so they cannot drift apart.
+ * The page that holds the next row nobody has seen.
+ *
+ * The API pages by number, not by offset, so the next row is found by the
+ * page it falls on. Working the number out from a size written here (20)
+ * while the server pages by 50 asked for page 3 after the first 50 rows and
+ * skipped 51 to 100. The size is the one the server reported, and a page that
+ * begins before the next unseen row repeats a few known rows, which
+ * `mergeRows` drops.
+ */
+export function nextListPage(fetched: number, pageSize: number) {
+  return Math.floor(fetched / Math.max(1, pageSize)) + 1;
+}
+
+/** Adds a page to what is shown, without repeating a row already there. */
+export function mergeRows<T extends { id: string }>(shown: T[], page: T[]) {
+  const seen = new Set(shown.map((row) => row.id));
+  return [...shown, ...page.filter((row) => !seen.has(row.id))];
+}
+
+/**
+ * Whether the whole waiting list can be answered at once: two or more
+ * requests (one has its own buttons), and no search narrowing what is shown,
+ * because the answer covers every request, not only the ones on screen.
+ */
+export function offersBulkAnswer(list: {
+  count: number;
+  answered: string;
+  query: string;
+  failed: boolean;
+}) {
+  return list.count > 1 && !list.answered && !list.query.trim() && !list.failed;
+}
+
+/**
+ * How many requests opening the account would accept, or null when that is
+ * not known: the list could not be read, a read is still on its way (a retry
+ * clears the failure as it starts, while the count is still the failed
+ * read's 0), or a search is narrowing it (the server then counts the
+ * matches, not everyone waiting).
+ *
+ * Opening the account approves every waiting request, so it asks first
+ * unless this is a known zero. It used to ask only when the count on screen
+ * was above zero, and a failed read or a search with no matches both left
+ * that count at 0: the switch opened the account without a word.
+ */
+export function waitingRequestCount(list: {
+  count: number;
+  answered: string;
+  failed: boolean;
+  reading: boolean;
+}) {
+  return list.failed || list.reading || list.answered ? null : list.count;
+}
+
+/**
+ * Which lists have a read on its way, after one starts or settles. One flag
+ * per list: a single slot held the last list read, so a search of the
+ * blocked accounts during a retry of the requests made the requests look
+ * settled at the failed read's 0, and opening the account accepted everyone
+ * waiting without asking.
+ */
+export function markReading(
+  reading: Record<ListName, boolean>,
+  list: ListName,
+  on: boolean,
+) {
+  return reading[list] === on ? reading : { ...reading, [list]: on };
+}
+
+/** What answering every request did, in a sentence for the card. */
+export function bulkAnswerResult(
+  approve: boolean,
+  answered: number,
+  lang: UiLang,
+) {
+  const n = answered.toLocaleString(lang);
+  if (answered === 0)
+    return tri(
+      lang,
+      "Nenhuma solicitação estava esperando.",
+      "No requests were waiting.",
+      "Ninguna solicitud estaba esperando.",
+    );
+  if (approve)
+    return answered === 1
+      ? tri(
+          lang,
+          "1 solicitação aceita. Essa pessoa agora segue você.",
+          "1 request accepted. That person now follows you.",
+          "1 solicitud aceptada. Esa persona ahora te sigue.",
+        )
+      : tri(
+          lang,
+          `${n} solicitações aceitas. Essas pessoas agora seguem você.`,
+          `${n} requests accepted. Those people now follow you.`,
+          `${n} solicitudes aceptadas. Esas personas ahora te siguen.`,
+        );
+  return answered === 1
+    ? tri(
+        lang,
+        "1 solicitação recusada.",
+        "1 request declined.",
+        "1 solicitud rechazada.",
+      )
+    : tri(
+        lang,
+        `${n} solicitações recusadas.`,
+        `${n} requests declined.`,
+        `${n} solicitudes rechazadas.`,
+      );
+}
+
+function startList(rows: Person[], fetched: number, total: number) {
+  return {
+    rows,
+    count: total,
+    fetched,
+    // A first page that was not the whole list was a full page, so its
+    // length is the server's page size until a read reports it.
+    pageSize: Math.max(1, fetched),
+    answered: "",
+  } satisfies PeopleList;
+}
+
+/**
+ * One picker for every choice on this tab, so they cannot drift apart.
  *
  * Built on the shared radio group rather than on buttons wearing
- * `role="radio"`. The roles were right, but the behaviour underneath them was
- * not: a real radio group is one tab stop that the arrow keys move within, and
- * a set of buttons is one tab stop per option with the arrows doing nothing.
+ * `role="radio"`: a real radio group is one tab stop that the arrow keys move
+ * within. Named by the card's heading, because two of the groups offer the
+ * same three words and a screen reader otherwise heard "radio group" for
+ * each with nothing to tell profile comments from post comments.
  */
 function ScopePicker<T extends string>({
   value,
   options,
   disabled,
+  labelledBy,
   onPick,
 }: {
-  value: T;
+  value: T | null;
   options: Array<[T, string]>;
   disabled: boolean;
+  labelledBy: string;
   onPick: (next: T) => void;
 }) {
   return (
     <RadioGroup
-      className="privacy-scope-options"
+      className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))]"
       value={value}
       disabled={disabled}
+      aria-labelledby={labelledBy}
       onValueChange={(next) => onPick(next as T)}
     >
       {options.map(([option, label]) => (
         <RadioGroupItem
-          className="privacy-scope-option"
+          className={settingsChoiceItemClass}
           key={option}
           value={option}
         >
-          <span>{label}</span>
-          <i aria-hidden />
+          <span className={settingsChoiceClass}>
+            <span className="min-w-0">{label}</span>
+            <ChoiceDot />
+          </span>
         </RadioGroupItem>
       ))}
     </RadioGroup>
   );
 }
 
+type Field =
+  | "privacy"
+  | "visibility"
+  | "library"
+  | "scope"
+  | "contentScope"
+  | "twitch"
+  | "steam"
+  | "requests"
+  | "blocked";
+
 export function PrivacySettings({
   initialScope,
   initialContentScope,
   initialVisibility,
+  initialLibraryVisibility,
   initialPrivate,
   initialTwitchUsername,
   initialTwitchLive,
@@ -87,28 +294,36 @@ export function PrivacySettings({
   initialBlockedFetched,
   requestTotal,
   blockedTotal,
+  requestsReadFailed = false,
+  blockedReadFailed = false,
   lang,
 }: {
   initialScope: Scope;
   initialContentScope: Scope;
-  initialVisibility: Visibility;
+  initialVisibility: Audience;
+  /**
+   * The library's own setting. Read here when the page did not pass it, so
+   * the card works before the caller knows about it.
+   */
+  initialLibraryVisibility?: Visibility;
   initialPrivate: boolean;
-  /** Null when no Twitch account is linked, which is what hides the card. */
+  /** Null when no Twitch account is linked. */
   initialTwitchUsername: string | null;
   initialTwitchLive: boolean;
   initialSteamConnected: boolean;
   initialSteamPlaying: boolean;
   initialRequests: FollowRequest[];
-  initialBlocked: BlockedProfile[];
+  initialBlocked: Person[];
   initialRequestsFetched: number;
   initialBlockedFetched: number;
   requestTotal: number;
   blockedTotal: number;
   /**
-   * The follow request read policy admits both participants, so a query
-   * without this filter would fold the viewer's own outgoing requests into
-   * the list of requests they received.
+   * The page could not read the list. Its card says so with a retry instead
+   * of an empty list, which would claim nobody is blocked or waiting.
    */
+  requestsReadFailed?: boolean;
+  blockedReadFailed?: boolean;
   lang: UiLang;
 }) {
   const t = uiText(lang);
@@ -118,214 +333,263 @@ export function PrivacySettings({
   const [isPrivate, setIsPrivate] = useState(initialPrivate);
   const [twitchLive, setTwitchLive] = useState(initialTwitchLive);
   const [steamPlaying, setSteamPlaying] = useState(initialSteamPlaying);
-  const [requests, setRequests] = useState(initialRequests);
-  const [blocked, setBlocked] = useState(initialBlocked);
-  // Both lists are paged from the server. Someone with hundreds of blocks
-  // used to have every row loaded into the settings page at once, and there
-  // was no way to find one account among them.
-  const [requestQuery, setRequestQuery] = useState("");
-  const [blockedQuery, setBlockedQuery] = useState("");
-  const [requestCount, setRequestCount] = useState(requestTotal);
-  const [blockedCount, setBlockedCount] = useState(blockedTotal);
-  // How many rows the database has handed over, which is not how many are on
-  // screen: a row whose profile no longer resolves is dropped after the fetch.
-  // Paging on the rendered length re-requests the difference every time, so
-  // the next page repeats rows the reader has already seen.
-  const [requestOffset, setRequestOffset] = useState(initialRequestsFetched);
-  const [blockedOffset, setBlockedOffset] = useState(initialBlockedFetched);
-  const [loadingList, setLoadingList] = useState<"requests" | "blocked" | null>(
-    null,
+  const ownProfile = useApi<{ data: { library_visibility: Visibility } }>(
+    initialLibraryVisibility ? null : "/profile",
   );
+  const [libraryChoice, setLibraryChoice] = useState<Visibility | null>(null);
+  const library =
+    libraryChoice ??
+    initialLibraryVisibility ??
+    ownProfile.payload?.data.library_visibility ??
+    null;
+  const [lists, setLists] = useState<Record<ListName, PeopleList>>({
+    requests: startList(initialRequests, initialRequestsFetched, requestTotal),
+    blocked: startList(initialBlocked, initialBlockedFetched, blockedTotal),
+  });
+  // Both lists are paged from the server and searched as you type. Someone
+  // with hundreds of blocks used to have every row loaded at once, with no way
+  // to find one account among them.
+  const [queries, setQueries] = useState<Record<ListName, string>>({
+    requests: "",
+    blocked: "",
+  });
+  const [reading, setReading] = useState<Record<ListName, boolean>>({
+    requests: false,
+    blocked: false,
+  });
   const [pending, setPending] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const generations = useRef({ requests: 0, blocked: 0 });
+  // Each failure belongs to the card whose control produced it. One shared
+  // message used to sit at the foot of the last card, so a switch snapped back
+  // while its reason was off screen.
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+  const [openingAccount, setOpeningAccount] = useState(false);
+  const [decliningAll, setDecliningAll] = useState(false);
+  // What the last "accept all" or "decline all" did, said in the card.
+  const [requestsResult, setRequestsResult] = useState<string | null>(null);
+  const generations = useRef<Record<ListName, number>>({
+    requests: 0,
+    blocked: 0,
+  });
+  const searchTimers = useRef<Partial<Record<ListName, number>>>({});
   const [listErrors, setListErrors] = useState<
-    Partial<Record<"requests" | "blocked", { query: string; offset: number }>>
-  >({});
+    Partial<Record<ListName, { query: string; page: number }>>
+  >(() => ({
+    ...(requestsReadFailed ? { requests: { query: "", page: 1 } } : {}),
+    ...(blockedReadFailed ? { blocked: { query: "", page: 1 } } : {}),
+  }));
 
-  const PAGE = 20;
-
-  /**
-   * Fetches a page of either list.
-   *
-   * Both are ordinary collections now, paged and searched the same way as
-   * every other one, so the embed gymnastics that made the search reach the
-   * parent rows rather than only the embedded profile are gone with them.
-   */
-  async function loadList(
-    list: "requests" | "blocked",
-    query: string,
-    offset: number,
-  ) {
-    const path =
-      list === "requests" ? "social/follow-requests" : "social/blocks";
-    const parameters = new URLSearchParams({
-      page: String(Math.floor(offset / PAGE) + 1),
-    });
-    const term = query.trim();
-    if (term) parameters.set("q", term);
-
-    const answer = await api.get<{
-      data: BlockedProfile[];
-      page: { total_items: number };
-    }>(`/${path}?${parameters}`);
-    return {
-      rows: answer.data,
-      count: answer.page.total_items,
-      fetched: answer.data.length,
+  useEffect(() => {
+    const timers = searchTimers.current;
+    return () => {
+      for (const timer of Object.values(timers)) window.clearTimeout(timer);
     };
+  }, []);
+
+  function fail(field: Field, text: string) {
+    setErrors((current) => ({ ...current, [field]: text }));
   }
 
-  async function searchList(list: "requests" | "blocked", query: string) {
-    await readList(list, query, 0);
-  }
-
-  async function loadMore(list: "requests" | "blocked") {
-    await readList(
-      list,
-      list === "requests" ? requestQuery : blockedQuery,
-      list === "requests" ? requestOffset : blockedOffset,
+  function clearError(field: Field) {
+    setErrors((current) =>
+      current[field] ? { ...current, [field]: undefined } : current,
     );
   }
 
-  async function readList(
-    list: "requests" | "blocked",
-    query: string,
-    offset: number,
-  ) {
+  async function readList(list: ListName, query: string, page: number) {
     const generation = ++generations.current[list];
-    setLoadingList(list);
+    setReading((current) => markReading(current, list, true));
     setListErrors((current) => ({ ...current, [list]: undefined }));
+    const term = query.trim();
     try {
-      const result = await loadList(list, query, offset);
+      const parameters = new URLSearchParams({ page: String(page) });
+      if (term) parameters.set("q", term);
+      const answer = await api.get<{
+        data: Person[];
+        page: { number: number; size: number; total_items: number };
+      }>(`/${LIST_PATHS[list]}?${parameters}`);
       if (generations.current[list] !== generation) return;
-      if (list === "requests") {
-        setRequests((rows) =>
-          offset
-            ? [...rows, ...(result.rows as FollowRequest[])]
-            : (result.rows as FollowRequest[]),
-        );
-        setRequestCount(result.count);
-        setRequestOffset(offset + result.fetched);
-      } else {
-        setBlocked((rows) =>
-          offset ? [...rows, ...result.rows] : result.rows,
-        );
-        setBlockedCount(result.count);
-        setBlockedOffset(offset + result.fetched);
-      }
+      setLists((current) => ({
+        ...current,
+        [list]: {
+          rows:
+            page === 1
+              ? answer.data
+              : mergeRows(current[list].rows, answer.data),
+          count: answer.page.total_items,
+          fetched:
+            (answer.page.number - 1) * answer.page.size + answer.data.length,
+          pageSize: answer.page.size,
+          answered: term,
+        },
+      }));
     } catch (error) {
       if (generations.current[list] !== generation) return;
-      if (isReadAccessFailure(error)) {
-        if (list === "requests") setRequests([]);
-        else setBlocked([]);
-      }
-      setListErrors((current) => ({ ...current, [list]: { query, offset } }));
+      if (isReadAccessFailure(error))
+        setLists((current) => ({
+          ...current,
+          [list]: { ...current[list], rows: [], count: 0, fetched: 0 },
+        }));
+      setListErrors((current) => ({ ...current, [list]: { query, page } }));
     } finally {
       if (generations.current[list] === generation)
-        setLoadingList((current) => (current === list ? null : current));
+        setReading((current) => markReading(current, list, false));
     }
   }
 
-  function retryList(list: "requests" | "blocked") {
+  /** Searches a moment after typing stops; Enter or the button search now. */
+  function typeQuery(list: ListName, query: string) {
+    setQueries((current) => ({ ...current, [list]: query }));
+    window.clearTimeout(searchTimers.current[list]);
+    searchTimers.current[list] = window.setTimeout(
+      () => void readList(list, query, 1),
+      350,
+    );
+  }
+
+  function searchNow(list: ListName) {
+    window.clearTimeout(searchTimers.current[list]);
+    void readList(list, queries[list], 1);
+  }
+
+  function loadMore(list: ListName) {
+    const current = lists[list];
+    void readList(
+      list,
+      current.answered,
+      nextListPage(current.fetched, current.pageSize),
+    );
+  }
+
+  function retryList(list: ListName) {
     const failed = listErrors[list];
-    if (failed) void readList(list, failed.query, failed.offset);
+    if (failed) void readList(list, failed.query, failed.page);
+  }
+
+  /** A row answered or unblocked: gone from the list and from its count. */
+  function dropRow(list: ListName, id: string) {
+    setLists((current) => ({
+      ...current,
+      [list]: {
+        ...current[list],
+        rows: current[list].rows.filter((row) => row.id !== id),
+        count: Math.max(0, current[list].count - 1),
+        fetched: Math.max(0, current[list].fetched - 1),
+      },
+    }));
+  }
+
+  /** One PATCH, its optimistic change undone if it fails. */
+  async function saveField(
+    field: Field,
+    body: Record<string, unknown>,
+    rollback: () => void,
+  ) {
+    setPending(field);
+    clearError(field);
+    const { error } = await settle(
+      api.patch<{ data: unknown }>("/profile", body),
+    );
+    if (error) {
+      rollback();
+      fail(field, t.couldNotSave);
+    }
+    setPending(null);
+    return !error;
+  }
+
+  async function updatePrivacy(next: boolean, confirmed = false) {
+    if (pending) return;
+    // Opening the account approves every request that is waiting, which is
+    // not something to do by brushing a switch: it asks first, including when
+    // how many are waiting is not known.
+    if (!next && !confirmed && waiting !== 0) {
+      setOpeningAccount(true);
+      return;
+    }
+    setOpeningAccount(false);
+    const previous = isPrivate;
+    setIsPrivate(next);
+    const saved = await saveField("privacy", { is_private: next }, () =>
+      setIsPrivate(previous),
+    );
+    if (saved && !next)
+      setLists((current) => ({
+        ...current,
+        requests: { ...current.requests, rows: [], count: 0, fetched: 0 },
+      }));
+  }
+
+  async function updateVisibility(next: Audience) {
+    if (pending) return;
+    const previous = visibility;
+    setVisibility(next);
+    await saveField("visibility", { profile_visibility: next }, () =>
+      setVisibility(previous),
+    );
+  }
+
+  async function updateLibrary(next: Visibility) {
+    if (pending || !library) return;
+    const previous = library;
+    setLibraryChoice(next);
+    await saveField("library", { library_visibility: next }, () =>
+      setLibraryChoice(previous),
+    );
+  }
+
+  async function updateScope(next: Scope) {
+    if (pending) return;
+    const previous = scope;
+    setScope(next);
+    await saveField("scope", { profile_comment_scope: next }, () =>
+      setScope(previous),
+    );
   }
 
   async function updateContentScope(next: Scope) {
     if (pending) return;
     const previous = contentScope;
     setContentScope(next);
-    setPending("contentScope");
-    setMessage(null);
-    const { error } = await settle(
-      api.patch<{ data: unknown }>("/profile", { content_comment_scope: next }),
+    await saveField("contentScope", { content_comment_scope: next }, () =>
+      setContentScope(previous),
     );
-    if (error) {
-      setContentScope(previous);
-      setMessage(t.couldNotSave);
-    }
-    setPending(null);
-  }
-
-  async function updateVisibility(next: Visibility) {
-    if (pending) return;
-    const previous = visibility;
-    setVisibility(next);
-    setPending("visibility");
-    setMessage(null);
-    const { error } = await settle(
-      api.patch<{ data: unknown }>("/profile", { profile_visibility: next }),
-    );
-    if (error) {
-      setVisibility(previous);
-      setMessage(t.couldNotSave);
-    }
-    setPending(null);
-  }
-
-  async function updateSteamPlaying(next: boolean) {
-    if (pending) return;
-    const previous = steamPlaying;
-    setSteamPlaying(next);
-    setPending("steam-playing");
-    setMessage(null);
-    const { error } = await settle(
-      api.patch<{ data: unknown }>("/profile", { steam_playing_visible: next }),
-    );
-    if (error) {
-      setSteamPlaying(previous);
-      setMessage(t.couldNotSave);
-    }
-    setPending(null);
   }
 
   async function updateTwitchLive(next: boolean) {
     if (pending) return;
     const previous = twitchLive;
     setTwitchLive(next);
-    setPending("twitch-live");
-    setMessage(null);
-    const { error } = await settle(
-      api.patch<{ data: unknown }>("/profile", { twitch_live_visible: next }),
+    await saveField("twitch", { twitch_live_visible: next }, () =>
+      setTwitchLive(previous),
     );
-    if (error) {
-      setTwitchLive(previous);
-      setMessage(t.couldNotSave);
-    }
-    setPending(null);
   }
 
-  async function updatePrivacy(next: boolean) {
+  async function updateSteamPlaying(next: boolean) {
     if (pending) return;
-    const previous = isPrivate;
-    setIsPrivate(next);
-    setPending("privacy");
-    setMessage(null);
-    const { error } = await settle(
-      api.patch<{ data: unknown }>("/profile", { is_private: next }),
+    const previous = steamPlaying;
+    setSteamPlaying(next);
+    await saveField("steam", { steam_playing_visible: next }, () =>
+      setSteamPlaying(previous),
     );
-    if (error) {
-      setIsPrivate(previous);
-      setMessage(t.couldNotSave);
-    } else if (!next) {
-      // Opening the account approves whatever was waiting, so the queue empties.
-      setRequests([]);
-    }
-    setPending(null);
   }
 
-  async function reviewRequest(id: string, username: string, approve: boolean) {
+  async function reviewRequest(person: Person, approve: boolean) {
     if (pending) return;
-    setPending(`request-${id}`);
-    setMessage(null);
+    setPending(`request-${person.id}`);
+    clearError("requests");
+    setRequestsResult(null);
     const { error } = await settle(
       approve
-        ? api.put<{ data: unknown }>(`/social/follow-requests/${username}`)
-        : api.delete<{ data: unknown }>(`/social/follow-requests/${username}`),
+        ? api.put<{ data: unknown }>(
+            `/social/follow-requests/${person.username}`,
+          )
+        : api.delete<{ data: unknown }>(
+            `/social/follow-requests/${person.username}`,
+          ),
     );
     if (error)
-      setMessage(
+      fail(
+        "requests",
         tri(
           lang,
           "Não foi possível responder.",
@@ -333,35 +597,66 @@ export function PrivacySettings({
           "No se pudo responder.",
         ),
       );
-    else setRequests((current) => current.filter((item) => item.id !== id));
+    else dropRow("requests", person.id);
     setPending(null);
   }
 
-  async function updateScope(next: Scope) {
+  /**
+   * Every waiting request answered in one call, then the list read again:
+   * whatever arrived meanwhile shows up instead of an empty list that is
+   * only true on this screen.
+   */
+  async function answerAllRequests(approve: boolean) {
     if (pending) return;
-    const previous = scope;
-    setScope(next);
-    setPending("scope");
-    setMessage(null);
-    const { error } = await settle(
-      api.patch<{ data: unknown }>("/profile", { profile_comment_scope: next }),
-    );
-    if (error) {
-      setScope(previous);
-      setMessage(t.couldNotSave);
+    setDecliningAll(false);
+    setPending(approve ? "requests-approve-all" : "requests-decline-all");
+    clearError("requests");
+    setRequestsResult(null);
+    // Both verbs answer how many they took; only the name differs.
+    const request = approve
+      ? api
+          .put<{ data: { approved: number } }>("/social/follow-requests", {
+            all: true,
+          })
+          .then(({ data }) => ({ data: data.approved }))
+      : api
+          .delete<{ data: { declined: number } }>(
+            "/social/follow-requests?all=true",
+          )
+          .then(({ data }) => ({ data: data.declined }));
+    const { data: answered, error } = await settle(request);
+    setPending(null);
+    if (error || typeof answered !== "number") {
+      fail(
+        "requests",
+        tri(
+          lang,
+          "Não foi possível responder às solicitações.",
+          "Could not answer the requests.",
+          "No se pudo responder a las solicitudes.",
+        ),
+      );
+      return;
     }
-    setPending(null);
+    setRequestsResult(bulkAnswerResult(approve, answered, lang));
+    // Every row on screen was answered; the read brings back only newcomers.
+    setLists((current) => ({
+      ...current,
+      requests: { ...current.requests, rows: [], count: 0, fetched: 0 },
+    }));
+    await readList("requests", "", 1);
   }
 
-  async function unblock(profile: BlockedProfile) {
+  async function unblock(person: Person) {
     if (pending) return;
-    setPending(profile.id);
-    setMessage(null);
+    setPending(`blocked-${person.id}`);
+    clearError("blocked");
     const { error } = await settle(
-      api.delete<{ data: unknown }>(`/social/blocks/${profile.username}`),
+      api.delete<{ data: unknown }>(`/social/blocks/${person.username}`),
     );
     if (error)
-      setMessage(
+      fail(
+        "blocked",
         tri(
           lang,
           "Não foi possível desbloquear.",
@@ -369,46 +664,40 @@ export function PrivacySettings({
           "No se pudo desbloquear.",
         ),
       );
-    else
-      setBlocked((current) => current.filter((item) => item.id !== profile.id));
+    else dropRow("blocked", person.id);
     setPending(null);
   }
 
+  const spinner = (field: Field) =>
+    pending === field ? (
+      <LoaderCircle className="spin text-muted" size={14} aria-hidden />
+    ) : null;
+
+  const requests = lists.requests;
+  const blocked = lists.blocked;
+  const waiting = waitingRequestCount({
+    count: requests.count,
+    answered: requests.answered,
+    failed: Boolean(listErrors.requests),
+    reading: reading.requests,
+  });
+
   return (
-    <div className="settings-privacy-stack">
-      <section className="settings-security-card settings-privacy-card">
-        <header>
-          <span>
-            <LockKeyhole size={20} />
-          </span>
-          <div>
-            <h2>
-              {tri(lang, "Conta privada", "Private account", "Cuenta privada")}
-            </h2>
-            <p>
-              {tri(
-                lang,
-                "Com a conta privada, quem quiser te seguir precisa da sua aprovação. Quem já segue continua seguindo.",
-                "With a private account, anyone who wants to follow you needs your approval. Current followers stay.",
-                "Con la cuenta privada, quien quiera seguirte necesita tu aprobación. Quien ya te sigue continúa.",
-              )}
-            </p>
-          </div>
-        </header>
-        <div className="privacy-toggle">
-          <Switch
-            checked={isPrivate}
-            disabled={Boolean(pending)}
-            aria-label={tri(
-              lang,
-              "Conta privada",
-              "Private account",
-              "Cuenta privada",
-            )}
-            onCheckedChange={(checked) => void updatePrivacy(checked)}
-          />
-          <span>
-            {isPrivate
+    <div className="grid min-w-0 gap-3">
+      <SettingsCard
+        id="privacy-account-title"
+        icon={LockKeyhole}
+        title={tri(lang, "Conta privada", "Private account", "Cuenta privada")}
+        description={tri(
+          lang,
+          "Decide quem pode seguir você: com a conta privada, cada pedido espera a sua aprovação. Quem já segue continua seguindo, e abrir a conta aceita os pedidos que estiverem esperando. Quem vê o seu perfil é o ajuste logo abaixo.",
+          "Decides who can follow you: with a private account, every request waits for your approval. Current followers stay, and opening the account accepts the requests that are waiting. Who sees your profile is the setting right below.",
+          "Decide quién puede seguirte: con la cuenta privada, cada solicitud espera tu aprobación. Quien ya te sigue continúa, y abrir la cuenta acepta las solicitudes que estén esperando. Quién ve tu perfil es el ajuste de abajo.",
+        )}
+      >
+        <SettingsSwitchRow
+          title={
+            isPrivate
               ? tri(
                   lang,
                   "Sua conta está privada",
@@ -420,27 +709,60 @@ export function PrivacySettings({
                   "Sua conta está pública",
                   "Your account is public",
                   "Tu cuenta está pública",
-                )}
-          </span>
-          {pending === "privacy" && (
-            <LoaderCircle className="spin" size={14} aria-hidden />
-          )}
-        </div>
+                )
+          }
+          detail={
+            isPrivate
+              ? tri(
+                  lang,
+                  "Novos seguidores precisam da sua aprovação.",
+                  "New followers need your approval.",
+                  "Los nuevos seguidores necesitan tu aprobación.",
+                )
+              : tri(
+                  lang,
+                  "Qualquer pessoa pode seguir você sem pedir.",
+                  "Anyone can follow you without asking.",
+                  "Cualquiera puede seguirte sin pedirlo.",
+                )
+          }
+          busy={spinner("privacy")}
+          control={
+            <Switch
+              checked={isPrivate}
+              disabled={Boolean(pending)}
+              aria-label={tri(
+                lang,
+                "Conta privada",
+                "Private account",
+                "Cuenta privada",
+              )}
+              onCheckedChange={(checked) => void updatePrivacy(checked)}
+            />
+          }
+        />
+        <FieldError text={errors.privacy} />
 
         {isPrivate && (
-          <div className="privacy-requests">
-            <h3>
+          <div className="grid min-w-0 gap-2.5 border-t border-line pt-4">
+            <h3 className="m-0 flex items-center gap-2 text-10 font-[680] tracking-[0.08em] text-muted uppercase">
               {tri(
                 lang,
                 "Solicitações para seguir",
                 "Follow requests",
                 "Solicitudes para seguir",
               )}
-              <b>{requestCount}</b>
+              {/* No count after a failed read: the 0 it held claimed nobody
+                  was waiting, beside the message saying the list is missing. */}
+              {!listErrors.requests && (
+                <b className="grid h-5 min-w-5 place-items-center rounded-6 bg-raised px-1.5 text-10 text-dim">
+                  {requests.count}
+                </b>
+              )}
             </h3>
             <PrivacyListSearch
-              value={requestQuery}
-              busy={loadingList === "requests"}
+              value={queries.requests}
+              busy={reading.requests}
               placeholder={tri(
                 lang,
                 "Buscar solicitação",
@@ -448,9 +770,44 @@ export function PrivacySettings({
                 "Buscar solicitud",
               )}
               lang={lang}
-              onChange={setRequestQuery}
-              onSubmit={() => void searchList("requests", requestQuery)}
+              onChange={(next) => typeQuery("requests", next)}
+              onSubmit={() => searchNow("requests")}
             />
+            {offersBulkAnswer({
+              count: requests.count,
+              answered: requests.answered,
+              query: queries.requests,
+              failed: Boolean(listErrors.requests),
+            }) && (
+              <div className="flex min-w-0 flex-wrap gap-1.5 max-sm:*:flex-1">
+                <button
+                  type="button"
+                  className={settingsButtonClass}
+                  data-ui
+                  disabled={Boolean(pending)}
+                  onClick={() => void answerAllRequests(true)}
+                >
+                  {pending === "requests-approve-all" ? (
+                    <LoaderCircle className="spin" size={13} aria-hidden />
+                  ) : (
+                    <CheckCheck size={13} aria-hidden />
+                  )}
+                  {tri(lang, "Aceitar todas", "Accept all", "Aceptar todas")}
+                </button>
+                <button
+                  type="button"
+                  className={settingsQuietButtonClass}
+                  data-ui
+                  disabled={Boolean(pending)}
+                  onClick={() => setDecliningAll(true)}
+                >
+                  {pending === "requests-decline-all" && (
+                    <LoaderCircle className="spin" size={13} aria-hidden />
+                  )}
+                  {tri(lang, "Recusar todas", "Decline all", "Rechazar todas")}
+                </button>
+              </div>
+            )}
             {listErrors.requests && (
               <LoadError
                 lang={lang}
@@ -463,46 +820,39 @@ export function PrivacySettings({
                 )}
               />
             )}
-            {requests.length === 0 &&
-            (listErrors.requests ||
-              loadingList === "requests") ? null : requests.length === 0 ? (
-              <p>
-                {tri(
-                  lang,
-                  "Nenhuma solicitação.",
-                  "No requests.",
-                  "Ninguna solicitud.",
-                )}
-              </p>
+            {requests.rows.length === 0 ? (
+              listErrors.requests || reading.requests ? null : (
+                <EmptyList>
+                  {requests.answered
+                    ? tri(
+                        lang,
+                        `Nenhuma solicitação para “${requests.answered}”.`,
+                        `No requests match “${requests.answered}”.`,
+                        `Ninguna solicitud para “${requests.answered}”.`,
+                      )
+                    : tri(
+                        lang,
+                        "Ninguém está esperando a sua aprovação.",
+                        "Nobody is waiting for your approval.",
+                        "Nadie está esperando tu aprobación.",
+                      )}
+                </EmptyList>
+              )
             ) : (
-              <ul>
-                {requests.map((person) => (
-                  <li key={person.id}>
-                    <Link href={`/${lang}/u/${person.username}`}>
-                      <span className="privacy-request-avatar">
-                        {person.avatar_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={getMediaUrl(person.avatar_url)} alt="" />
-                        ) : (
-                          (person.display_name || person.username)
-                            .slice(0, 1)
-                            .toUpperCase()
-                        )}
-                      </span>
-                      <span>
-                        <strong>
-                          {person.display_name || person.username}
-                        </strong>
-                        <small>@{person.username}</small>
-                      </span>
-                    </Link>
-                    <div>
+              <ul className="m-0 grid list-none gap-2 p-0">
+                {requests.rows.map((person) => (
+                  <li
+                    key={person.id}
+                    className={cn(settingsRowClass, "max-sm:flex-wrap")}
+                  >
+                    <PersonLink person={person} lang={lang} />
+                    <div className="flex flex-none gap-1.5 max-sm:w-full max-sm:*:flex-1">
                       <button
                         type="button"
+                        className={settingsPrimaryButtonClass}
+                        data-ui
                         disabled={Boolean(pending)}
-                        onClick={() =>
-                          void reviewRequest(person.id, person.username, true)
-                        }
+                        onClick={() => void reviewRequest(person, true)}
                       >
                         {pending === `request-${person.id}` ? (
                           <LoaderCircle
@@ -511,101 +861,184 @@ export function PrivacySettings({
                             aria-hidden
                           />
                         ) : (
-                          <Check size={13} />
+                          <Check size={13} aria-hidden />
                         )}
                         {tri(lang, "Aceitar", "Accept", "Aceptar")}
                       </button>
                       <button
                         type="button"
-                        data-danger
+                        className={settingsQuietButtonClass}
+                        data-ui
                         disabled={Boolean(pending)}
-                        onClick={() =>
-                          void reviewRequest(person.id, person.username, false)
-                        }
+                        onClick={() => void reviewRequest(person, false)}
                       >
                         {tri(lang, "Recusar", "Decline", "Rechazar")}
                       </button>
                     </div>
                   </li>
                 ))}
-                {requestOffset < requestCount && (
-                  <li className="privacy-load-more-row">
+                {requests.fetched < requests.count && (
+                  <li>
                     <PrivacyLoadMore
-                      busy={loadingList === "requests"}
+                      busy={reading.requests}
                       lang={lang}
-                      onClick={() => void loadMore("requests")}
+                      onClick={() => loadMore("requests")}
                     />
                   </li>
                 )}
               </ul>
             )}
+            <SettingsResult>{requestsResult}</SettingsResult>
+            <FieldError text={errors.requests} />
           </div>
         )}
-      </section>
+      </SettingsCard>
 
-      <section className="settings-security-card settings-privacy-card">
-        <header>
-          <span>
-            <MessageCircle size={20} />
-          </span>
-          <div>
-            <h2>
-              {tri(
-                lang,
-                "Comentários no perfil",
-                "Profile comments",
-                "Comentarios del perfil",
-              )}
-            </h2>
-            <p>
-              {tri(
-                lang,
-                "Escolha quem pode publicar comentários no seu perfil. Você sempre poderá excluir qualquer comentário recebido.",
-                "Choose who can post on your profile. You can always remove any comment you receive.",
-                "Elige quién puede publicar comentarios en tu perfil. Siempre podrás eliminar cualquier comentario recibido.",
-              )}
-            </p>
-          </div>
-        </header>
+      <SettingsCard
+        id="privacy-visibility-title"
+        icon={Eye}
+        title={tri(
+          lang,
+          "Quem pode ver seu perfil",
+          "Who can see your profile",
+          "Quién puede ver tu perfil",
+        )}
+        description={tri(
+          lang,
+          "Restringir esconde o seu perfil de quem não segue você. Seu @ continua encontrável.",
+          "Restricting hides your profile from people who do not follow you. Your handle stays findable.",
+          "Restringir oculta tu perfil a quien no te sigue. Tu @ sigue siendo localizable.",
+        )}
+      >
+        <ScopePicker
+          disabled={Boolean(pending)}
+          value={visibility}
+          labelledBy="privacy-visibility-title"
+          onPick={(next) => void updateVisibility(next)}
+          options={[
+            ["EVERYONE", t.everyone],
+            ["FOLLOWERS", t.onlyFollowers],
+          ]}
+        />
+        {/* The two settings answer different questions (who can follow,
+            who can look), and one of them on without the other reads as a
+            contradiction unless it is spelled out where both are visible. */}
+        {isPrivate && visibility === "EVERYONE" && (
+          <Hint>
+            {tri(
+              lang,
+              "Sua conta é privada, mas o perfil está aberto: quem não segue você ainda vê o perfil, só não consegue seguir sem a sua aprovação. Para esconder o perfil também, escolha Somente seguidores.",
+              "Your account is private, but your profile is open: people who do not follow you still see it, they just cannot follow without your approval. To hide the profile as well, choose Followers only.",
+              "Tu cuenta es privada, pero el perfil está abierto: quien no te sigue todavía lo ve, solo que no puede seguirte sin tu aprobación. Para ocultar el perfil también, elige Solo seguidores.",
+            )}
+          </Hint>
+        )}
+        {!isPrivate && visibility === "FOLLOWERS" && (
+          <Hint>
+            {tri(
+              lang,
+              "O perfil é só para seguidores, mas a conta está pública: qualquer pessoa pode seguir você sem pedir e passar a ver o perfil.",
+              "Your profile is for followers only, but the account is public: anyone can follow you without asking and then see it.",
+              "El perfil es solo para seguidores, pero la cuenta es pública: cualquiera puede seguirte sin pedirlo y pasar a verlo.",
+            )}
+          </Hint>
+        )}
+        <FieldError text={errors.visibility} />
+      </SettingsCard>
+
+      <SettingsCard
+        id="privacy-library-title"
+        icon={LibraryBig}
+        title={tri(
+          lang,
+          "Quem vê sua biblioteca",
+          "Who sees your library",
+          "Quién ve tu biblioteca",
+        )}
+        description={tri(
+          lang,
+          "Os jogos que você salvou têm um ajuste próprio, separado do perfil. É o mesmo da página da biblioteca.",
+          "The games you saved have a setting of their own, separate from the profile. It is the same one as on your library page.",
+          "Los juegos que guardaste tienen un ajuste propio, separado del perfil. Es el mismo de la página de la biblioteca.",
+        )}
+      >
+        {library === null && ownProfile.error != null ? (
+          <LoadError
+            lang={lang}
+            onRetry={ownProfile.reload}
+            what={tri(
+              lang,
+              "o ajuste da biblioteca",
+              "the library setting",
+              "el ajuste de la biblioteca",
+            )}
+          />
+        ) : (
+          <ScopePicker
+            disabled={Boolean(pending) || library === null}
+            value={library}
+            labelledBy="privacy-library-title"
+            onPick={(next) => void updateLibrary(next)}
+            options={[
+              ["PUBLIC", t.everyone],
+              ["FOLLOWERS", t.onlyFollowers],
+              ["PRIVATE", tri(lang, "Somente você", "Only you", "Solo tú")],
+            ]}
+          />
+        )}
+        <FieldError text={errors.library} />
+      </SettingsCard>
+
+      <SettingsCard
+        id="privacy-profile-comments-title"
+        icon={MessageCircle}
+        title={tri(
+          lang,
+          "Comentários no perfil",
+          "Profile comments",
+          "Comentarios del perfil",
+        )}
+        description={tri(
+          lang,
+          "Escolha quem pode publicar comentários no seu perfil. Você sempre poderá excluir qualquer comentário recebido.",
+          "Choose who can post on your profile. You can always remove any comment you receive.",
+          "Elige quién puede publicar comentarios en tu perfil. Siempre podrás eliminar cualquier comentario recibido.",
+        )}
+      >
         <ScopePicker
           disabled={Boolean(pending)}
           value={scope}
+          labelledBy="privacy-profile-comments-title"
           onPick={(next) => void updateScope(next)}
           options={[
-            ["FOLLOWERS", t.onlyFollowers],
             ["EVERYONE", t.everyone],
+            ["FOLLOWERS", t.onlyFollowers],
             ["NOBODY", t.nobody],
           ]}
         />
-      </section>
+        <FieldError text={errors.scope} />
+      </SettingsCard>
 
-      <section className="settings-security-card settings-privacy-card">
-        <header>
-          <span>
-            <MessageCircle size={20} />
-          </span>
-          <div>
-            <h2>
-              {tri(
-                lang,
-                "Comentários nas suas publicações",
-                "Comments on your posts",
-                "Comentarios en tus publicaciones",
-              )}
-            </h2>
-            <p>
-              {tri(
-                lang,
-                "Vale para avaliações, listas, capturas e sessões. Você sempre poderá remover qualquer comentário.",
-                "Applies to reviews, lists, screenshots, and sessions. You can always remove any comment.",
-                "Vale para reseñas, listas, capturas y sesiones. Siempre podrás quitar cualquier comentario.",
-              )}
-            </p>
-          </div>
-        </header>
+      <SettingsCard
+        id="privacy-post-comments-title"
+        icon={MessagesSquare}
+        title={tri(
+          lang,
+          "Comentários nas suas publicações",
+          "Comments on your posts",
+          "Comentarios en tus publicaciones",
+        )}
+        description={tri(
+          lang,
+          "Vale para avaliações, listas, capturas e sessões. Você sempre poderá remover qualquer comentário.",
+          "Applies to reviews, lists, screenshots, and sessions. You can always remove any comment.",
+          "Vale para reseñas, listas, capturas y sesiones. Siempre podrás quitar cualquier comentario.",
+        )}
+      >
         <ScopePicker
           disabled={Boolean(pending)}
           value={contentScope}
+          labelledBy="privacy-post-comments-title"
           onPick={(next) => void updateContentScope(next)}
           options={[
             ["EVERYONE", t.everyone],
@@ -613,230 +1046,190 @@ export function PrivacySettings({
             ["NOBODY", t.nobody],
           ]}
         />
-      </section>
+        <FieldError text={errors.contentScope} />
+      </SettingsCard>
 
-      <section className="settings-security-card settings-privacy-card">
-        <header>
-          <span>
-            <Eye size={20} />
-          </span>
-          <div>
-            <h2>
-              {tri(
+      {/* Shown whether or not a channel is linked, so the person looking for
+          it finds out it exists. Without a link there is nothing to switch:
+          a switch drawn "on" for an account that is not there read as a
+          feature already working. */}
+      <SettingsCard
+        id="privacy-twitch-title"
+        icon={SiTwitch}
+        title={tri(
+          lang,
+          "Live da Twitch no perfil",
+          "Twitch stream on your profile",
+          "Directo de Twitch en tu perfil",
+        )}
+        description={
+          initialTwitchUsername
+            ? tri(
                 lang,
-                "Quem pode ver seu perfil",
-                "Who can see your profile",
-                "Quién puede ver tu perfil",
-              )}
-            </h2>
-            <p>
-              {tri(
+                `Quando o canal ${initialTwitchUsername} estiver ao vivo, aparece um card no seu perfil com um link para assistir. Desligar mantém o link da Twitch nas suas redes.`,
+                `While ${initialTwitchUsername} is live, a card appears on your profile with a link to watch. Turning this off keeps the Twitch link in your social networks.`,
+                `Cuando el canal ${initialTwitchUsername} esté en vivo, aparece una tarjeta en tu perfil con un enlace para verlo. Desactivarlo mantiene el enlace de Twitch en tus redes.`,
+              )
+            : tri(
                 lang,
-                "Restringir esconde biblioteca, listas e atividade de quem não segue você. Seu @ continua encontrável.",
-                "Restricting hides your library, lists and activity from people who do not follow you. Your handle stays findable.",
-                "Restringir oculta la biblioteca, las listas y la actividad a quien no te sigue. Tu @ sigue siendo localizable.",
-              )}
-            </p>
-          </div>
-        </header>
-        <ScopePicker
-          disabled={Boolean(pending)}
-          value={visibility}
-          onPick={(next) => void updateVisibility(next)}
-          options={[
-            ["EVERYONE", t.everyone],
-            ["FOLLOWERS", t.onlyFollowers],
-          ]}
-        />
-      </section>
-
-      {/* Shown whether or not a channel is linked. Gating it meant the one
-          person looking for it could not find out it existed, which is the
-          opposite of what a privacy page is for; when nothing is linked it
-          says so and points at where to link. */}
-      <section className="settings-security-card settings-privacy-card">
-        <header>
-          <span>
-            <SiTwitch size={19} />
-          </span>
-          <div>
-            <h2>
-              {tri(
-                lang,
-                "Live da Twitch no perfil",
-                "Twitch stream on your profile",
-                "Directo de Twitch en tu perfil",
-              )}
-            </h2>
-            <p>
-              {initialTwitchUsername
+                "Quando seu canal estiver ao vivo, aparece um card no seu perfil com um link para assistir.",
+                "While your channel is live, a card appears on your profile with a link to watch.",
+                "Cuando tu canal esté en vivo, aparece una tarjeta en tu perfil con un enlace para verlo.",
+              )
+        }
+      >
+        {initialTwitchUsername ? (
+          <SettingsSwitchRow
+            title={
+              twitchLive
                 ? tri(
                     lang,
-                    `Quando o canal ${initialTwitchUsername} estiver ao vivo, aparece um card no seu perfil com um link para assistir. Desligar mantém o link da Twitch nas suas redes.`,
-                    `While ${initialTwitchUsername} is live, a card appears on your profile with a link to watch. Turning this off keeps the Twitch link in your social networks.`,
-                    `Cuando el canal ${initialTwitchUsername} esté en vivo, aparece una tarjeta en tu perfil con un enlace para verlo. Desactivarlo mantiene el enlace de Twitch en tus redes.`,
+                    "A live aparece no seu perfil",
+                    "The stream appears on your profile",
+                    "El directo aparece en tu perfil",
                   )
                 : tri(
                     lang,
-                    "Quando seu canal estiver ao vivo, aparece um card no seu perfil com um link para assistir. Você ainda não conectou uma conta da Twitch.",
-                    "While your channel is live, a card appears on your profile with a link to watch. You have not connected a Twitch account yet.",
-                    "Cuando tu canal esté en vivo, aparece una tarjeta en tu perfil con un enlace para verlo. Todavía no has conectado una cuenta de Twitch.",
-                  )}
-            </p>
-          </div>
-        </header>
-        <div className="privacy-toggle">
-          <Switch
-            checked={twitchLive}
-            disabled={Boolean(pending)}
-            aria-label={tri(
-              lang,
-              "Mostrar a live no perfil",
-              "Show the stream on my profile",
-              "Mostrar el directo en mi perfil",
-            )}
-            onCheckedChange={(checked) => void updateTwitchLive(checked)}
-          />
-          <span>
-            {twitchLive
-              ? tri(
+                    "A live não aparece no seu perfil",
+                    "The stream does not appear on your profile",
+                    "El directo no aparece en tu perfil",
+                  )
+            }
+            busy={spinner("twitch")}
+            control={
+              <Switch
+                checked={twitchLive}
+                disabled={Boolean(pending)}
+                aria-label={tri(
                   lang,
-                  "A live aparece no seu perfil",
-                  "The stream appears on your profile",
-                  "El directo aparece en tu perfil",
-                )
-              : tri(
-                  lang,
-                  "A live não aparece no seu perfil",
-                  "The stream does not appear on your profile",
-                  "El directo no aparece en tu perfil",
+                  "Mostrar a live no perfil",
+                  "Show the stream on my profile",
+                  "Mostrar el directo en mi perfil",
                 )}
-          </span>
-          {pending === "twitch-live" && (
-            <LoaderCircle className="spin" size={14} aria-hidden />
-          )}
-        </div>
-        {!initialTwitchUsername && (
-          <p className="privacy-twitch-hint">
-            <ShallowLink href={`/${lang}/settings?tab=connections`}>
-              {tri(
-                lang,
-                "Conectar uma conta da Twitch",
-                "Connect a Twitch account",
-                "Conectar una cuenta de Twitch",
-              )}
-            </ShallowLink>
-          </p>
+                onCheckedChange={(checked) => void updateTwitchLive(checked)}
+              />
+            }
+          />
+        ) : (
+          <NotConnected
+            text={tri(
+              lang,
+              "Nenhuma conta da Twitch conectada.",
+              "No Twitch account connected.",
+              "Ninguna cuenta de Twitch conectada.",
+            )}
+            action={tri(
+              lang,
+              "Conectar a Twitch",
+              "Connect Twitch",
+              "Conectar Twitch",
+            )}
+            lang={lang}
+          />
         )}
-      </section>
+        <FieldError text={errors.twitch} />
+      </SettingsCard>
 
       {/* Separate from the Steam link itself, and separate from the library.
           A list of games you own says what you like; what you are playing at
           this moment says you are at a keyboard right now, and somebody can
           reasonably want the first without the second. */}
-      <section className="settings-security-card settings-privacy-card">
-        <header>
-          <span>
-            <SiSteam size={19} />
-          </span>
-          <div>
-            <h2>
-              {tri(
+      <SettingsCard
+        id="privacy-steam-title"
+        icon={SiSteam}
+        title={tri(
+          lang,
+          "O que você está jogando",
+          "What you are playing",
+          "A qué estás jugando",
+        )}
+        description={
+          initialSteamConnected
+            ? tri(
                 lang,
-                "O que você está jogando",
-                "What you are playing",
-                "A qué estás jugando",
-              )}
-            </h2>
-            <p>
-              {initialSteamConnected
+                "Quando você estiver em um jogo na Steam, seu perfil mostra qual é. Desligar mantém a conexão e o link da Steam.",
+                "While you are in a game on Steam, your profile shows which one. Turning this off keeps the connection and the Steam link.",
+                "Mientras estés en un juego en Steam, tu perfil muestra cuál. Desactivarlo mantiene la conexión y el enlace de Steam.",
+              )
+            : tri(
+                lang,
+                "Quando você estiver em um jogo na Steam, seu perfil mostra qual é.",
+                "While you are in a game on Steam, your profile shows which one.",
+                "Mientras estés en un juego en Steam, tu perfil muestra cuál.",
+              )
+        }
+      >
+        {initialSteamConnected ? (
+          <SettingsSwitchRow
+            title={
+              steamPlaying
                 ? tri(
                     lang,
-                    "Quando você estiver em um jogo na Steam, seu perfil mostra qual é. Desligar mantém a conexão e o link da Steam.",
-                    "While you are in a game on Steam, your profile shows which one. Turning this off keeps the connection and the Steam link.",
-                    "Mientras estés en un juego en Steam, tu perfil muestra cuál. Desactivarlo mantiene la conexión y el enlace de Steam.",
+                    "Seu perfil mostra o que você está jogando",
+                    "Your profile shows what you are playing",
+                    "Tu perfil muestra a qué estás jugando",
                   )
                 : tri(
                     lang,
-                    "Quando você estiver em um jogo na Steam, seu perfil mostra qual é. Você ainda não conectou uma conta da Steam.",
-                    "While you are in a game on Steam, your profile shows which one. You have not connected a Steam account yet.",
-                    "Mientras estés en un juego en Steam, tu perfil muestra cuál. Todavía no has conectado una cuenta de Steam.",
-                  )}
-            </p>
-          </div>
-        </header>
-        <div className="privacy-toggle">
-          <Switch
-            checked={steamPlaying}
-            disabled={Boolean(pending)}
-            aria-label={tri(
-              lang,
-              "Mostrar o que estou jogando",
-              "Show what I am playing",
-              "Mostrar a qué estoy jugando",
-            )}
-            onCheckedChange={(checked) => void updateSteamPlaying(checked)}
-          />
-          <span>
-            {steamPlaying
-              ? tri(
+                    "Seu perfil não mostra o que você está jogando",
+                    "Your profile does not show what you are playing",
+                    "Tu perfil no muestra a qué estás jugando",
+                  )
+            }
+            busy={spinner("steam")}
+            control={
+              <Switch
+                checked={steamPlaying}
+                disabled={Boolean(pending)}
+                aria-label={tri(
                   lang,
-                  "Seu perfil mostra o que você está jogando",
-                  "Your profile shows what you are playing",
-                  "Tu perfil muestra a qué estás jugando",
-                )
-              : tri(
-                  lang,
-                  "Seu perfil não mostra o que você está jogando",
-                  "Your profile does not show what you are playing",
-                  "Tu perfil no muestra a qué estás jugando",
+                  "Mostrar o que estou jogando",
+                  "Show what I am playing",
+                  "Mostrar a qué estoy jugando",
                 )}
-          </span>
-          {pending === "steam-playing" && (
-            <LoaderCircle className="spin" size={14} aria-hidden />
-          )}
-        </div>
-        {!initialSteamConnected && (
-          <p className="privacy-twitch-hint">
-            <ShallowLink href={`/${lang}/settings?tab=connections`}>
-              {tri(
-                lang,
-                "Conectar uma conta da Steam",
-                "Connect a Steam account",
-                "Conectar una cuenta de Steam",
-              )}
-            </ShallowLink>
-          </p>
+                onCheckedChange={(checked) => void updateSteamPlaying(checked)}
+              />
+            }
+          />
+        ) : (
+          <NotConnected
+            text={tri(
+              lang,
+              "Nenhuma conta da Steam conectada.",
+              "No Steam account connected.",
+              "Ninguna cuenta de Steam conectada.",
+            )}
+            action={tri(
+              lang,
+              "Conectar a Steam",
+              "Connect Steam",
+              "Conectar Steam",
+            )}
+            lang={lang}
+          />
         )}
-      </section>
+        <FieldError text={errors.steam} />
+      </SettingsCard>
 
-      <section className="settings-security-card settings-privacy-card">
-        <header>
-          <span>
-            <UserX size={20} />
-          </span>
-          <div>
-            <h2>
-              {tri(
-                lang,
-                "Contas bloqueadas",
-                "Blocked accounts",
-                "Cuentas bloqueadas",
-              )}
-            </h2>
-            <p>
-              {tri(
-                lang,
-                "Contas bloqueadas não podem seguir, comentar ou interagir com você. As conexões existentes são removidas.",
-                "Blocked accounts cannot follow, comment, or interact with you. Existing connections are removed.",
-                "Las cuentas bloqueadas no pueden seguirte, comentar ni interactuar contigo. Las conexiones existentes se eliminan.",
-              )}
-            </p>
-          </div>
-        </header>
+      <SettingsCard
+        id="privacy-blocked-title"
+        icon={UserX}
+        title={tri(
+          lang,
+          "Contas bloqueadas",
+          "Blocked accounts",
+          "Cuentas bloqueadas",
+        )}
+        description={tri(
+          lang,
+          "Contas bloqueadas não podem seguir, comentar ou interagir com você. As conexões existentes são removidas.",
+          "Blocked accounts cannot follow, comment, or interact with you. Existing connections are removed.",
+          "Las cuentas bloqueadas no pueden seguirte, comentar ni interactuar contigo. Las conexiones existentes se eliminan.",
+        )}
+      >
         <PrivacyListSearch
-          value={blockedQuery}
-          busy={loadingList === "blocked"}
+          value={queries.blocked}
+          busy={reading.blocked}
           placeholder={tri(
             lang,
             "Buscar conta bloqueada",
@@ -844,8 +1237,8 @@ export function PrivacySettings({
             "Buscar cuenta bloqueada",
           )}
           lang={lang}
-          onChange={setBlockedQuery}
-          onSubmit={() => void searchList("blocked", blockedQuery)}
+          onChange={(next) => typeQuery("blocked", next)}
+          onSubmit={() => searchNow("blocked")}
         />
         {listErrors.blocked && (
           <LoadError
@@ -859,61 +1252,318 @@ export function PrivacySettings({
             )}
           />
         )}
-        {!blocked.length &&
-        (listErrors.blocked ||
-          loadingList === "blocked") ? null : blocked.length ? (
-          <div className="privacy-blocked-list">
-            {blocked.map((profile) => (
-              <article key={profile.id}>
-                <span aria-hidden>
-                  {(profile.display_name || profile.username)
-                    .slice(0, 1)
-                    .toUpperCase()}
-                </span>
-                <div>
-                  <strong>
-                    {profile.display_name || `@${profile.username}`}
-                  </strong>
-                  <small>@{profile.username}</small>
-                </div>
+        {blocked.rows.length === 0 ? (
+          listErrors.blocked || reading.blocked ? null : (
+            <EmptyList icon>
+              {blocked.answered
+                ? tri(
+                    lang,
+                    `Nenhuma conta bloqueada para “${blocked.answered}”.`,
+                    `No blocked accounts match “${blocked.answered}”.`,
+                    `Ninguna cuenta bloqueada para “${blocked.answered}”.`,
+                  )
+                : tri(
+                    lang,
+                    "Você não bloqueou nenhuma conta.",
+                    "You have not blocked any accounts.",
+                    "No has bloqueado ninguna cuenta.",
+                  )}
+            </EmptyList>
+          )
+        ) : (
+          <ul className="m-0 grid list-none gap-2 p-0">
+            {blocked.rows.map((person) => (
+              <li key={person.id} className={settingsRowClass}>
+                <PersonLink
+                  person={person}
+                  lang={lang}
+                  since={
+                    person.created_at
+                      ? tri(
+                          lang,
+                          `Bloqueada em ${localDate(person.created_at, lang)}`,
+                          `Blocked on ${localDate(person.created_at, lang)}`,
+                          `Bloqueada el ${localDate(person.created_at, lang)}`,
+                        )
+                      : undefined
+                  }
+                />
                 <button
                   type="button"
+                  className={settingsButtonClass}
+                  data-ui
                   disabled={Boolean(pending)}
-                  onClick={() => void unblock(profile)}
+                  onClick={() => void unblock(person)}
                 >
-                  {pending === profile.id && (
+                  {pending === `blocked-${person.id}` && (
                     <LoaderCircle className="spin" size={14} aria-hidden />
                   )}
                   {t.unblock}
                 </button>
-              </article>
+              </li>
             ))}
-            {blockedOffset < blockedCount && (
-              <PrivacyLoadMore
-                busy={loadingList === "blocked"}
-                lang={lang}
-                onClick={() => void loadMore("blocked")}
-              />
+            {blocked.fetched < blocked.count && (
+              <li>
+                <PrivacyLoadMore
+                  busy={reading.blocked}
+                  lang={lang}
+                  onClick={() => loadMore("blocked")}
+                />
+              </li>
             )}
-          </div>
-        ) : (
-          <div className="privacy-blocked-empty">
-            <LockKeyhole size={18} />
-            {tri(
-              lang,
-              "Você não bloqueou nenhuma conta.",
-              "You have not blocked any accounts.",
-              "No has bloqueado ninguna cuenta.",
-            )}
-          </div>
+          </ul>
         )}
-        {message && (
-          <p className="settings-security-error" role="alert">
-            {message}
-          </p>
-        )}
-      </section>
+        <FieldError text={errors.blocked} />
+      </SettingsCard>
+
+      <Dialog.Root
+        open={openingAccount}
+        onOpenChange={(open) => {
+          if (!open) setOpeningAccount(false);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className={dialogBackdropClass()} />
+          <Dialog.Content className={dialogPopupClass({ size: "sm" })}>
+            <span className={dialogMarkClass()} aria-hidden>
+              <LockKeyhole size={20} />
+            </span>
+            <div>
+              <Dialog.Title className={dialogTitleClass}>
+                {tri(
+                  lang,
+                  "Abrir a conta?",
+                  "Open your account?",
+                  "¿Abrir la cuenta?",
+                )}
+              </Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
+                {/* A read that lands while this is open can turn an unknown
+                    count into 0; that keeps the wording without a number. */}
+                {waiting === null || waiting === 0
+                  ? tri(
+                      lang,
+                      "Com a conta pública, as solicitações que estiverem esperando são aceitas agora, e essas pessoas passam a seguir você.",
+                      "With a public account, any requests that are waiting are accepted now, and those people start following you.",
+                      "Con la cuenta pública, las solicitudes que estén esperando se aceptan ahora, y esas personas pasan a seguirte.",
+                    )
+                  : waiting === 1
+                    ? tri(
+                        lang,
+                        "Com a conta pública, a solicitação que está esperando é aceita agora, e essa pessoa passa a seguir você.",
+                        "With a public account, the request that is waiting is accepted now, and that person starts following you.",
+                        "Con la cuenta pública, la solicitud que está esperando se acepta ahora, y esa persona pasa a seguirte.",
+                      )
+                    : tri(
+                        lang,
+                        `Com a conta pública, as ${waiting} solicitações que estão esperando são aceitas agora, e essas pessoas passam a seguir você.`,
+                        `With a public account, the ${waiting} requests that are waiting are accepted now, and those people start following you.`,
+                        `Con la cuenta pública, las ${waiting} solicitudes que están esperando se aceptan ahora, y esas personas pasan a seguirte.`,
+                      )}
+              </Dialog.Description>
+            </div>
+            <footer className={dialogFooterClass}>
+              <Dialog.Close className={dialogActionClass()} data-ui>
+                {tri(
+                  lang,
+                  "Manter privada",
+                  "Keep it private",
+                  "Mantenerla privada",
+                )}
+              </Dialog.Close>
+              <button
+                type="button"
+                className={dialogActionClass({ tone: "primary" })}
+                data-ui
+                onClick={() => void updatePrivacy(false, true)}
+              >
+                {tri(
+                  lang,
+                  "Abrir e aceitar",
+                  "Open and accept",
+                  "Abrir y aceptar",
+                )}
+              </button>
+            </footer>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {/* Declining everyone at once asks first, because it turns away people
+          who may not even be on screen yet. Accepting everyone does not:
+          each of them asked to follow. */}
+      <Dialog.Root
+        open={decliningAll}
+        onOpenChange={(open) => {
+          if (!open) setDecliningAll(false);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className={dialogBackdropClass()} />
+          <Dialog.Content
+            className={dialogPopupClass({ size: "sm", tone: "danger" })}
+          >
+            <span className={dialogMarkClass({ tone: "danger" })} aria-hidden>
+              <UserX size={20} />
+            </span>
+            <div>
+              <Dialog.Title className={dialogTitleClass}>
+                {requests.count === 1
+                  ? tri(
+                      lang,
+                      "Recusar a solicitação?",
+                      "Decline the request?",
+                      "¿Rechazar la solicitud?",
+                    )
+                  : tri(
+                      lang,
+                      `Recusar as ${requests.count} solicitações?`,
+                      `Decline all ${requests.count} requests?`,
+                      `¿Rechazar las ${requests.count} solicitudes?`,
+                    )}
+              </Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
+                {tri(
+                  lang,
+                  "Todas as solicitações que estão esperando são recusadas, inclusive as que não aparecem na lista ainda, e essas pessoas não passam a seguir você.",
+                  "Every request that is waiting is declined, including the ones not shown in the list yet, and those people do not start following you.",
+                  "Se rechazan todas las solicitudes que están esperando, incluidas las que aún no aparecen en la lista, y esas personas no pasan a seguirte.",
+                )}
+              </Dialog.Description>
+            </div>
+            <footer className={dialogFooterClass}>
+              <Dialog.Close className={dialogActionClass()} data-ui>
+                {tri(
+                  lang,
+                  "Manter as solicitações",
+                  "Keep the requests",
+                  "Mantener las solicitudes",
+                )}
+              </Dialog.Close>
+              <button
+                type="button"
+                className={dialogActionClass({ tone: "danger" })}
+                data-ui
+                onClick={() => void answerAllRequests(false)}
+              >
+                {tri(lang, "Recusar todas", "Decline all", "Rechazar todas")}
+              </button>
+            </footer>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
+  );
+}
+
+function FieldError({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <p className={settingsErrorClass} role="alert">
+      <AlertTriangle className="mt-px flex-none" size={14} aria-hidden />
+      {text}
+    </p>
+  );
+}
+
+function Hint({ children }: { children: ReactNode }) {
+  return (
+    <p className="m-0 flex items-start gap-2 rounded-9 border border-brand/25 bg-brand-wash px-3.5 py-3 text-11 leading-[1.55] text-dim">
+      <Info
+        className="mt-px flex-none text-brand-bright"
+        size={14}
+        aria-hidden
+      />
+      {children}
+    </p>
+  );
+}
+
+function EmptyList({
+  children,
+  icon = false,
+}: {
+  children: ReactNode;
+  icon?: boolean;
+}) {
+  return (
+    <p className="m-0 flex items-center gap-2 rounded-9 bg-inset p-4 text-11 text-muted">
+      {icon && <LockKeyhole className="flex-none" size={16} aria-hidden />}
+      {children}
+    </p>
+  );
+}
+
+function NotConnected({
+  text,
+  action,
+  lang,
+}: {
+  text: string;
+  action: string;
+  lang: UiLang;
+}) {
+  return (
+    <div className={cn(settingsRowClass, "max-sm:flex-wrap")}>
+      <span className="min-w-0 text-12 text-dim">{text}</span>
+      <ShallowLink
+        href={`/${lang}/settings?tab=connections`}
+        className={settingsButtonClass}
+        data-ui
+      >
+        {action}
+      </ShallowLink>
+    </div>
+  );
+}
+
+/** A person in either list: their picture, name and handle, to their page. */
+function PersonLink({
+  person,
+  lang,
+  since,
+}: {
+  person: Person;
+  lang: UiLang;
+  since?: string;
+}) {
+  const name = person.display_name || `@${person.username}`;
+  return (
+    <Link
+      href={`/${lang}/u/${person.username}`}
+      className="flex min-w-0 flex-1 items-center gap-3 no-underline"
+      data-ui
+    >
+      <span
+        className="grid size-9.5 flex-none place-items-center overflow-hidden rounded-full bg-inset text-12 font-semibold text-fg"
+        aria-hidden
+      >
+        {person.avatar_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={getMediaUrl(person.avatar_url)}
+            alt=""
+            className="size-full object-cover"
+          />
+        ) : (
+          avatarInitial(person)
+        )}
+      </span>
+      <span className="grid min-w-0">
+        <strong className="truncate text-12 font-semibold text-fg">
+          {name}
+        </strong>
+        <small className="truncate text-11 text-muted">
+          @{person.username}
+          {since && (
+            <>
+              {" · "}
+              <span suppressHydrationWarning>{since}</span>
+            </>
+          )}
+        </small>
+      </span>
+    </Link>
   );
 }
 
@@ -935,7 +1585,7 @@ function PrivacyListSearch({
 }) {
   return (
     <form
-      className="privacy-list-search"
+      className="flex min-h-11 min-w-0 items-center gap-2 rounded-9 border border-control bg-inset py-1 pr-1 pl-3 text-muted focus-within:border-brand focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand"
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
@@ -949,8 +1599,10 @@ function PrivacyListSearch({
           <Search size={14} aria-hidden />
         )}
         <input
+          className="min-w-0 border-0 bg-transparent text-12 text-fg outline-0 placeholder:text-muted"
           value={value}
           maxLength={60}
+          enterKeyHint="search"
           placeholder={placeholder}
           aria-label={placeholder}
           onChange={(event) => onChange(event.target.value)}
@@ -974,7 +1626,8 @@ function PrivacyLoadMore({
   return (
     <button
       type="button"
-      className="privacy-load-more"
+      className={cn(settingsQuietButtonClass, "w-full")}
+      data-ui
       disabled={busy}
       onClick={onClick}
     >

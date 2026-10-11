@@ -189,7 +189,7 @@ test("signed out, creating waits for an account", async ({
 }, testInfo) => {
   await openSearch(page);
   if (testInfo.project.name.startsWith("mobile")) {
-    // On a phone the floating button stays, locked.
+    // On a phone the create button in the top bar stays, locked.
     const trigger = page.locator(".quick-create-mobile button");
     await expect(trigger).toBeVisible();
     await expect(trigger).toBeDisabled();

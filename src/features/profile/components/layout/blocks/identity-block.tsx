@@ -8,6 +8,7 @@ import { ProfileAvatarViewer } from "@/features/profile/components/profile-avata
 import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { RelativeTime } from "@/components/shared/relative-time";
+import { statusPillClass } from "@/components/ui/status-pill";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { withEmoji } from "@/shared/text/emoji";
 import { cn } from "@/shared/utils/utils";
@@ -87,6 +88,28 @@ function NameRow({
       {standing && <ProfileLevelBadge lang={lang} standing={standing} />}
       {profile.verified && <VerifiedBadge lang={lang} profileId={profile.id} />}
     </div>
+  );
+}
+
+/**
+ * "Segue você", beside the handle, when this account follows whoever is
+ * reading: the same words a followers list uses for the same fact. Never on
+ * your own profile, where it could only be about yourself.
+ */
+export function FollowsYou({
+  bundle,
+  lang,
+  className,
+}: {
+  bundle: ProfileBundle;
+  lang: UiLang;
+  className?: string;
+}) {
+  if (bundle.isOwner || !bundle.summary.follows_viewer) return null;
+  return (
+    <span className={statusPillClass({ className })}>
+      {tri(lang, "Segue você", "Follows you", "Te sigue")}
+    </span>
   );
 }
 
@@ -254,9 +277,12 @@ function IdentityHero({
             <div>
               <NameRow bundle={bundle} lang={lang} />
               <div className="profile-meta-row">
+                {/* Inside the handle's line, so it stays beside it when the
+                    phone stacks this row one item per line. */}
                 <p className="profile-handle">
                   @{profile.username}
                   {profile.pronouns ? ` · ${profile.pronouns}` : ""}
+                  <FollowsYou bundle={bundle} lang={lang} className="ml-2" />
                 </p>
                 <Joined bundle={bundle} lang={lang} />
                 {live.steam}
@@ -362,10 +388,20 @@ function IdentityCompact({
         </span>
         <div className="flex min-w-0 max-w-full flex-col gap-1">
           <NameRow bundle={bundle} lang={lang} compact={{ centered }} />
-          <p className="truncate text-11 text-muted">
-            @{profile.username}
-            {profile.pronouns ? ` · ${profile.pronouns}` : ""}
-          </p>
+          {/* The handle gives way to the chip: a long one is cut short
+              rather than pushing "Segue você" out of the card. */}
+          <div
+            className={cn(
+              "flex min-w-0 items-center gap-2",
+              centered && "justify-center",
+            )}
+          >
+            <p className="min-w-0 truncate text-11 text-muted">
+              @{profile.username}
+              {profile.pronouns ? ` · ${profile.pronouns}` : ""}
+            </p>
+            <FollowsYou bundle={bundle} lang={lang} />
+          </div>
           <div
             className={cn(
               "flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1",

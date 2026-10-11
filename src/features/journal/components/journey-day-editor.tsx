@@ -1,11 +1,13 @@
 "use client";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tooltip } from "@/components/ui/tooltip";
 import { splitPlaytime } from "@/features/play/playtime";
 import { calendarDate } from "@/shared/utils/dates";
-import * as Dialog from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/features/library/components/confirm-dialog";
 import {
-  ArrowLeft,
+  Calendar1,
+  CalendarDays,
   Clock3,
   Flag,
   LoaderCircle,
@@ -15,7 +17,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import {
   entryTimeInputValue,
@@ -39,6 +41,76 @@ import type {
   SaveOutcome,
   Visibility,
 } from "@/features/journal/types/journey-types";
+
+/**
+ * Where a step of the diary composer leads, named for it. The site has no
+ * back buttons: a control that walks out of a step says the step it opens,
+ * the calendar or the day, with that step's icon, so it reads the same in the
+ * heading (an icon, with its name as the label and the tooltip) and in the
+ * footer (the icon and the name).
+ */
+const STEPS = {
+  calendar: {
+    icon: CalendarDays,
+    label: (lang: UiLang) => tri(lang, "Calendário", "Calendar", "Calendario"),
+  },
+  day: {
+    icon: Calendar1,
+    label: (lang: UiLang) =>
+      tri(lang, "Registros do dia", "Day's entries", "Registros del día"),
+  },
+} as const;
+
+type Step = keyof typeof STEPS;
+
+/** The heading's way out of a step: an icon button named for where it goes. */
+function StepHeadingButton({
+  to,
+  lang,
+  disabled,
+  onClick,
+}: {
+  to: Step;
+  lang: UiLang;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const { icon: Icon, label } = STEPS[to];
+  return (
+    <Tooltip label={label(lang)}>
+      <button
+        type="button"
+        data-motion="none"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={label(lang)}
+      >
+        <Icon size={15} aria-hidden />
+      </button>
+    </Tooltip>
+  );
+}
+
+/** The footer's way out of a step, with the same icon and name. */
+function StepFooterButton({
+  to,
+  lang,
+  disabled,
+  onClick,
+}: {
+  to: Step;
+  lang: UiLang;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const { icon: Icon, label } = STEPS[to];
+  return (
+    <button type="button" onClick={onClick} disabled={disabled}>
+      <Icon size={14} aria-hidden />
+      {label(lang)}
+    </button>
+  );
+}
 
 /**
  * One day of the journal. A day can hold several entries, a morning run and a
@@ -100,20 +172,12 @@ export function JourneyDaySheet({
   return (
     <div className="social-editor-form journey-day-sheet">
       <div className="journey-day-heading">
-        <button
-          type="button"
-          data-motion="none"
-          onClick={onBack}
+        <StepHeadingButton
+          to="calendar"
+          lang={lang}
           disabled={pending}
-          aria-label={tri(
-            lang,
-            "Voltar ao calendário",
-            "Back to calendar",
-            "Volver al calendario",
-          )}
-        >
-          <ArrowLeft size={15} />
-        </button>
+          onClick={onBack}
+        />
         <div>
           <span>{journeyTitle.toUpperCase()}</span>
           <strong>{dayLabel}</strong>
@@ -209,9 +273,12 @@ export function JourneyDaySheet({
               : tri(lang, "Excluir o dia", "Delete the day", "Eliminar el día")}
           </button>
         )}
-        <button type="button" onClick={onBack} disabled={pending}>
-          {t.back}
-        </button>
+        <StepFooterButton
+          to="calendar"
+          lang={lang}
+          disabled={pending}
+          onClick={onBack}
+        />
         <button
           type="button"
           onClick={onCreate}
@@ -236,53 +303,30 @@ export function JourneyDaySheet({
       </footer>
 
       {/* Same shape as the journey bin's: name what is going, count it, and
-          say it is final. Its own veil, because the drawer's sits under the
-          composer this sheet is inside. */}
-      <Dialog.Root
+          say it is final. */}
+      <ConfirmDialog
         open={confirming}
         onOpenChange={(next) => {
-          if (!next && !dayRemoving) setConfirming(false);
+          if (!next) setConfirming(false);
         }}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay className="journey-delete-backdrop" />
-          <Dialog.Content
-            className="journey-delete-dialog"
-            aria-describedby={undefined}
-          >
-            <Dialog.Title>
-              {tri(
-                lang,
-                "Excluir esse dia?",
-                "Delete this day?",
-                "¿Eliminar este día?",
-              )}
-            </Dialog.Title>
-            <p>
-              {tri(
-                lang,
-                `${sessions.length} ${sessions.length === 1 ? "registro" : "registros"} de ${dayLabel} saem junto. Isso não pode ser desfeito.`,
-                `${sessions.length} ${sessions.length === 1 ? "entry" : "entries"} from ${dayLabel} go with it. This cannot be undone.`,
-                `${sessions.length} ${sessions.length === 1 ? "registro" : "registros"} de ${dayLabel} se van con él. Esto no se puede deshacer.`,
-              )}
-            </p>
-            <footer>
-              <Dialog.Close disabled={dayRemoving}>{t.cancel}</Dialog.Close>
-              <button
-                type="button"
-                data-danger
-                disabled={dayRemoving}
-                onClick={() => void removeDay()}
-              >
-                {dayRemoving && (
-                  <LoaderCircle className="spin" size={14} aria-hidden />
-                )}
-                {dayRemoving ? t.deleting : t.delete}
-              </button>
-            </footer>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+        lang={lang}
+        icon={<Trash2 size={20} />}
+        title={tri(
+          lang,
+          "Excluir esse dia?",
+          "Delete this day?",
+          "¿Eliminar este día?",
+        )}
+        description={tri(
+          lang,
+          `${sessions.length} ${sessions.length === 1 ? "registro" : "registros"} de ${dayLabel} saem junto, com as fotos, as curtidas e os comentários. Isso não pode ser desfeito.`,
+          `${sessions.length} ${sessions.length === 1 ? "entry" : "entries"} from ${dayLabel} go with it, with their pictures, likes and comments. This cannot be undone.`,
+          `${sessions.length} ${sessions.length === 1 ? "registro" : "registros"} de ${dayLabel} se van con él, con sus fotos, los me gusta y los comentarios. Esto no se puede deshacer.`,
+        )}
+        confirmLabel={dayRemoving ? t.deleting : t.delete}
+        busy={dayRemoving}
+        onConfirm={() => void removeDay()}
+      />
     </div>
   );
 }
@@ -307,11 +351,13 @@ export function JourneyEntryEditor({
   lang,
   pending,
   onBack,
+  backTo = "day",
   onSave,
   onRemove,
   draftGame,
   journeyId = null,
   draft = null,
+  onDirtyChange,
 }: {
   day: string;
   session: JourneySession | null;
@@ -319,6 +365,12 @@ export function JourneyEntryEditor({
   lang: UiLang;
   pending: boolean;
   onBack: () => void;
+  /**
+   * The step `onBack` opens, which names the way out: the day's entries when
+   * the session was opened from its day, the calendar when it was resumed from
+   * a draft with no day open behind it.
+   */
+  backTo?: Step;
   onSave: (
     payload: DayPayload,
     commitImages: (entryId: string) => Promise<boolean>,
@@ -328,6 +380,12 @@ export function JourneyEntryEditor({
   draftGame?: { id: number; slug: string };
   journeyId?: string | null;
   draft?: ComposerDraft<SessionDraftPayload> | null;
+  /**
+   * Told whenever the form starts or stops holding something unsaved, so the
+   * composer around it can ask before Escape, the backdrop or the way out to
+   * the day or the calendar throw a half-written session away.
+   */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = uiText(lang);
   const images = useJournalImages(session?.id ?? null);
@@ -360,36 +418,54 @@ export function JourneyEntryEditor({
     game: draftGame ?? { id: 0, slug: "" },
     initial: draft,
   });
+  // The form as one value, to tell an untouched session from an edited one:
+  // what it opened with, and what was last kept as a draft.
+  const snapshot = JSON.stringify([
+    time,
+    hours,
+    minutes,
+    note,
+    marksStart,
+    marksFinish,
+    spoilers,
+    visibility,
+    commentsScope,
+  ]);
+  const [openedWith] = useState(snapshot);
+  const [draftedAs, setDraftedAs] = useState<string | null>(null);
+  const dirty =
+    (snapshot !== openedWith && snapshot !== draftedAs) || images.changed;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   function saveDraft() {
-    void drafts.save(note.trim().slice(0, 80) || journeyTitle, {
-      day,
-      journeyId,
-      hours,
-      minutes,
-      time,
-      note,
-      marksStart,
-      marksFinish,
-      spoilers,
-      visibility,
-      commentsScope,
-    });
+    const keeping = snapshot;
+    void drafts
+      .save(note.trim().slice(0, 80) || journeyTitle, {
+        day,
+        journeyId,
+        hours,
+        minutes,
+        time,
+        note,
+        marksStart,
+        marksFinish,
+        spoilers,
+        visibility,
+        commentsScope,
+      })
+      .then((saved) => {
+        if (saved) setDraftedAs(keeping);
+      });
   }
   const [failure, setFailure] = useState<"save" | "remove" | null>(null);
   // Owned here rather than read from the parent's `pending`: the form action
   // runs inside a transition, so the parent's flag is a low-priority update and
   // the button could sit there looking idle through a multi-image upload.
   const [saving, setSaving] = useState(false);
-  const [removeArmed, setRemoveArmed] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [removePending, setRemovePending] = useState(false);
-  const removeDisarmTimer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (removeDisarmTimer.current)
-        window.clearTimeout(removeDisarmTimer.current);
-    },
-    [],
-  );
 
   const rangeLabel = calendarDate(session?.start ?? day, lang, "withWeekday");
 
@@ -421,21 +497,14 @@ export function JourneyEntryEditor({
     if (saved !== "saved") setSaving(false);
   }
 
+  /**
+   * Deletes the session once its dialog is answered. It was a bin that armed
+   * itself on the first press and went on a second within four seconds, the
+   * pattern the day and the journey bins had already left behind. On success
+   * the composer closes this editor; on failure the dialog stays and says so.
+   */
   async function remove() {
     if (!onRemove || pending || removePending) return;
-    if (!removeArmed) {
-      setRemoveArmed(true);
-      if (removeDisarmTimer.current)
-        window.clearTimeout(removeDisarmTimer.current);
-      removeDisarmTimer.current = window.setTimeout(
-        () => setRemoveArmed(false),
-        4000,
-      );
-      return;
-    }
-    if (removeDisarmTimer.current)
-      window.clearTimeout(removeDisarmTimer.current);
-    setRemoveArmed(false);
     setRemovePending(true);
     setFailure(null);
     const removed = await onRemove();
@@ -457,20 +526,12 @@ export function JourneyEntryEditor({
       }}
     >
       <div className="journey-day-heading">
-        <button
-          type="button"
-          data-motion="none"
-          onClick={onBack}
+        <StepHeadingButton
+          to={backTo}
+          lang={lang}
           disabled={pending}
-          aria-label={tri(
-            lang,
-            "Voltar ao calendário",
-            "Back to calendar",
-            "Volver al calendario",
-          )}
-        >
-          <ArrowLeft size={15} />
-        </button>
+          onClick={onBack}
+        />
         <div>
           <span>{journeyTitle.toUpperCase()}</span>
           <strong>{rangeLabel}</strong>
@@ -632,31 +693,59 @@ export function JourneyEntryEditor({
           <span>{t.containsSpoilers}</span>
         </label>
       </div>
-      {failure && (
+      {failure === "save" && (
         <p className="social-form-error" role="alert">
-          {failure === "remove"
-            ? tri(
-                lang,
-                "Não foi possível excluir a sessão.",
-                "Could not delete the session.",
-                "No se pudo eliminar la sesión.",
-              )
-            : tri(
-                lang,
-                "Não foi possível salvar a sessão.",
-                "Could not save the session.",
-                "No se pudo guardar la sesión.",
-              )}
+          {tri(
+            lang,
+            "Não foi possível salvar a sessão.",
+            "Could not save the session.",
+            "No se pudo guardar la sesión.",
+          )}
         </p>
+      )}
+      {onRemove && (
+        <ConfirmDialog
+          open={confirmRemove}
+          onOpenChange={(next) => {
+            setConfirmRemove(next);
+            if (!next && failure === "remove") setFailure(null);
+          }}
+          lang={lang}
+          icon={<Trash2 size={20} />}
+          title={tri(
+            lang,
+            "Excluir esta sessão?",
+            "Delete this session?",
+            "¿Eliminar esta sesión?",
+          )}
+          description={tri(
+            lang,
+            `A sessão de ${rangeLabel} sai do diário com a anotação, o tempo e as fotos, e as curtidas e os comentários dela vão junto. Isso não pode ser desfeito.`,
+            `The session from ${rangeLabel} leaves the diary with its note, time and pictures, and its likes and comments go with it. This cannot be undone.`,
+            `La sesión del ${rangeLabel} sale del diario con su nota, su tiempo y sus fotos, y sus me gusta y comentarios se van con ella. Esto no se puede deshacer.`,
+          )}
+          confirmLabel={removePending ? t.deleting : t.delete}
+          busy={removePending}
+          error={
+            failure === "remove"
+              ? tri(
+                  lang,
+                  "Não foi possível excluir a sessão.",
+                  "Could not delete the session.",
+                  "No se pudo eliminar la sesión.",
+                )
+              : null
+          }
+          onConfirm={() => void remove()}
+        />
       )}
       <footer className="journey-day-actions">
         {onRemove && (
           <button
             type="button"
             className="journey-day-remove"
-            onClick={() => void remove()}
+            onClick={() => setConfirmRemove(true)}
             disabled={pending || removePending}
-            data-armed={removeArmed || undefined}
             aria-busy={removePending}
           >
             {removePending ? (
@@ -664,21 +753,15 @@ export function JourneyEntryEditor({
             ) : (
               <Trash2 size={14} />
             )}{" "}
-            {removePending
-              ? t.deleting
-              : removeArmed
-                ? tri(
-                    lang,
-                    "Excluir mesmo?",
-                    "Really delete?",
-                    "¿Eliminar de verdad?",
-                  )
-                : t.remove}
+            {removePending ? t.deleting : t.delete}
           </button>
         )}
-        <button type="button" onClick={onBack} disabled={pending || saving}>
-          {t.back}
-        </button>
+        <StepFooterButton
+          to={backTo}
+          lang={lang}
+          disabled={pending || saving}
+          onClick={onBack}
+        />
         {draftGame && (
           <SaveDraftButton
             lang={lang}

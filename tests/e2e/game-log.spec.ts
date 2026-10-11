@@ -25,7 +25,7 @@ test.describe("game log composer", () => {
   const accounts: TestAccount[] = [];
 
   test.afterAll(async () => {
-    await Promise.all(accounts.map((account) => destroyAccount(account)));
+    for (const account of accounts) await destroyAccount(account);
     accounts.length = 0;
   });
 
@@ -175,10 +175,16 @@ test.describe("game log composer", () => {
     const sheet = page.locator(".journey-day-sheet");
     await expect(sheet).toContainText(note, { timeout: 20_000 });
 
-    // And the journey counts it.
-    // Two controls say "voltar": the arrow, whose label is "Voltar ao
-    // calendário", and the footer button.
-    await sheet.getByRole("button", { name: "Voltar", exact: true }).click();
+    // And the journey counts it. No control says "voltar": the way out of
+    // the day is named for where it goes, as an icon in the heading and as
+    // the footer button, which is the one pressed here.
+    await expect(
+      sheet.getByRole("button", { name: "Calendário", exact: true }),
+    ).toHaveCount(2);
+    await sheet
+      .locator(".journey-day-actions")
+      .getByRole("button", { name: "Calendário", exact: true })
+      .click();
     await expect(overview.locator("dd").first()).toHaveText("2", {
       timeout: 20_000,
     });
@@ -189,7 +195,7 @@ test.describe("game log composer", () => {
     await calendar.locator(`[data-day="${day}"]`).click();
     await expect(sheet).toContainText(note);
     await sheet.locator(".journey-day-remove").click();
-    const confirm = page.locator(".journey-delete-dialog");
+    const confirm = page.getByRole("dialog", { name: /excluir esse dia/i });
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText("1 registro");
     await confirm.getByRole("button", { name: /^excluir$/i }).click();

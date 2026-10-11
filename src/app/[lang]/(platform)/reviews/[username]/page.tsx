@@ -67,12 +67,15 @@ export default async function ReviewsByUsernamePage({ params }: Props) {
     <main className="social-page workspace-layout-page reviews-page">
       <WorkspaceHero
         profile={profile}
-        title={tri(
-          lang,
-          `Avaliações de ${name}`,
-          `${name}'s reviews`,
-          `Reseñas de ${name}`,
-        )}
+        title={{
+          name,
+          template: tri(
+            lang,
+            "Avaliações de {name}",
+            "{name}'s reviews",
+            "Reseñas de {name}",
+          ),
+        }}
         description={tri(
           lang,
           `O arquivo público de críticas e jornadas de @${profile.username}.`,

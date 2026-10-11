@@ -7,12 +7,6 @@
   padding-top: 108px;
   padding-bottom: 28px;
 }
-.reviews-page
-  .workspace-hero-skeleton
-  .workspace-hero-content
-  > span:last-child {
-  width: 360px;
-}
 .reviews-workspace {
   width: 100%;
   max-width: var(--page-max);
@@ -234,71 +228,7 @@
   padding-right: 120px;
 }
 
-/* Reviews loading state mirrors tabs, workbench, result heading, and cards. */
-.reviews-loading {
-  display: grid;
-  gap: 14px;
-}
-.reviews-loading-tabs {
-  display: flex;
-  gap: 6px;
-  min-height: 53px;
-  padding: 4px 4px 10px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.reviews-loading-tabs > span {
-  width: 112px;
-  height: 38px;
-}
-.reviews-loading-workbench {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--surface-border);
-  border-radius: 12px;
-  background: var(--console-panel);
-}
-.reviews-loading-workbench > span {
-  width: 100%;
-  height: 44px;
-}
-.reviews-loading-workbench > div {
-  display: flex;
-  gap: 7px;
-}
-.reviews-loading-workbench > div span {
-  width: 124px;
-  height: 40px;
-}
-.reviews-loading-workbench > div span:nth-child(3) {
-  width: 150px;
-}
-.reviews-loading-workbench > div span:last-child {
-  width: 84px;
-  margin-left: auto;
-}
-.reviews-loading-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  margin-top: 14px;
-}
-.reviews-loading-heading > div {
-  display: grid;
-  gap: 7px;
-}
-.reviews-loading-heading > div span:first-child {
-  width: 92px;
-  height: 9px;
-}
-.reviews-loading-heading > div span:last-child {
-  width: 184px;
-  height: 20px;
-}
-.reviews-loading-heading > span {
-  width: 300px;
-  height: 11px;
-}
+/* The archive stream's placeholder cards (ArchiveStreamSkeleton). */
 .reviews-loading-stream {
   display: grid;
   gap: 14px;
@@ -396,12 +326,6 @@
   .reviews-page .workspace-hero-content {
     padding-top: 88px;
   }
-  .reviews-page
-    .workspace-hero-skeleton
-    .workspace-hero-content
-    > span:last-child {
-    width: 100%;
-  }
   .reviews-filter-trigger {
     flex: 1 1 180px;
     justify-content: flex-start;
@@ -417,16 +341,6 @@
   }
   .reviews-results-heading > p {
     display: none;
-  }
-  .reviews-loading-workbench > div {
-    flex-wrap: wrap;
-  }
-  .reviews-loading-workbench > div span {
-    flex: 1 1 150px;
-  }
-  .reviews-loading-workbench > div span:last-child {
-    flex: 0 0 84px;
-    margin-left: 0;
   }
 }
 @media (max-width: 620px) {
@@ -449,12 +363,6 @@
   }
   .reviews-page .workspace-hero-stats > div:first-child {
     border-left: 0;
-  }
-  .reviews-page
-    .workspace-hero-skeleton
-    .workspace-hero-content
-    > span:last-child {
-    height: 58px;
   }
   .reviews-workbench {
     padding: 9px;
@@ -487,9 +395,6 @@
   }
   .activity-stream[data-display="archive"] .activity-body > header {
     justify-content: flex-start;
-  }
-  .reviews-loading-heading > span {
-    display: none;
   }
   .reviews-loading-entry {
     grid-template-columns: 60px minmax(0, 1fr);

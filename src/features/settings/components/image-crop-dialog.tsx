@@ -1,6 +1,16 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogCloseClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogHeaderClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
 import "react-image-crop/dist/ReactCrop.css";
 import { profileImageError } from "@/features/media/profile-image-error";
 import { AlertTriangle, Check, LoaderCircle, X } from "lucide-react";
@@ -16,6 +26,8 @@ import {
   type ImageUploadState,
 } from "./image-upload-progress";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
+import { settingsErrorClass } from "./settings-card";
 import ReactCrop, {
   centerCrop,
   makeAspectCrop,
@@ -41,7 +53,6 @@ export function ImageCropDialog({
   const t = uiText(lang);
   const aspect = PROFILE_IMAGE_ASPECT[kind];
   const imageRef = useRef<HTMLImageElement>(null);
-  const closeTimer = useRef<number | null>(null);
   const [open, setOpen] = useState(true);
   const [crop, setCrop] = useState<Crop>();
   // The selection in percent of the image: the canonical crop. A pixel crop
@@ -62,19 +73,17 @@ export function ImageCropDialog({
     live.current = true;
     return () => {
       live.current = false;
-      if (closeTimer.current) window.clearTimeout(closeTimer.current);
       abort.current?.abort();
     };
   }, []);
 
+  // Closing only starts the exit; the parent unmounts the dialog once Base UI
+  // says the exit has finished (onOpenChangeComplete). A timer used to guess
+  // that length, and it was the old stylesheet's, shorter than the skin's.
   function close() {
     if (!open || saving.current || closing.current) return;
     closing.current = true;
     setOpen(false);
-    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? 0
-      : 150;
-    closeTimer.current = window.setTimeout(onClose, delay);
   }
 
   const load = useCallback(
@@ -150,6 +159,8 @@ export function ImageCropDialog({
       close();
     } catch (reason) {
       if (!live.current) return;
+      // Stopped by the person, not failed: back to the crop, nothing to say.
+      if (reason instanceof Error && reason.message === "cancelled") return;
       setError(
         profileImageError(
           lang,
@@ -164,14 +175,37 @@ export function ImageCropDialog({
     }
   }
 
+  // Only while the bytes are still travelling. Once the server has the whole
+  // file it carries on checking and saving it whether or not this page is
+  // listening, so a cancel then would say "nothing changed" about a picture
+  // that is about to.
+  const cancellable = progress?.phase === "sending";
+
+  function cancelUpload() {
+    if (cancellable) abort.current?.abort();
+  }
+
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && close()}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => !next && close()}
+      onOpenChangeComplete={(next) => !next && onClose()}
+    >
       <Dialog.Portal>
-        <Dialog.Overlay className="profile-crop-backdrop" />
-        <Dialog.Content className="profile-crop-modal">
-          <header>
-            <div>
-              <Dialog.Title>
+        <Dialog.Overlay className={dialogBackdropClass()} />
+        {/* A definite height, not only a maximum: the stage below is a size
+            container (the cropper is held to 100cqw x 100cqh of it), and a
+            size container in a column that only grows to fit has no height of
+            its own to measure. */}
+        <Dialog.Content
+          className={dialogPopupClass({
+            size: "lg",
+            className: "h-[calc(100dvh-20px)] sm:h-[min(88dvh,760px)]",
+          })}
+        >
+          <header className={dialogHeaderClass}>
+            <div className="min-w-0">
+              <Dialog.Title className={dialogTitleClass}>
                 {kind === "avatar"
                   ? tri(
                       lang,
@@ -186,7 +220,7 @@ export function ImageCropDialog({
                       "Recortar banner",
                     )}
               </Dialog.Title>
-              <Dialog.Description>
+              <Dialog.Description className={dialogDescriptionClass}>
                 {tri(
                   lang,
                   "Arraste e redimensione a área que será exibida.",
@@ -195,11 +229,18 @@ export function ImageCropDialog({
                 )}
               </Dialog.Description>
             </div>
-            <Dialog.Close aria-label={t.close} disabled={pending}>
+            <Dialog.Close
+              className={dialogCloseClass}
+              aria-label={t.close}
+              disabled={pending}
+              data-ui
+            >
               <X size={18} />
             </Dialog.Close>
           </header>
-          <div className={`profile-crop-stage crop-${kind}`}>
+          {/* The class is the cropper's container: profile.css holds the two
+              rules that size react-image-crop's own elements against it. */}
+          <div className="profile-crop-stage grid min-h-0 flex-auto place-items-center overflow-hidden rounded-12 bg-inset p-3 @container-size sm:p-5">
             <ReactCrop
               crop={crop}
               onChange={(_, percent) => setCrop(percent)}
@@ -216,29 +257,60 @@ export function ImageCropDialog({
             </ReactCrop>
           </div>
           {progress && (
-            <div className="profile-crop-progress">
+            <div className="profile-crop-progress relative h-18 flex-none overflow-hidden rounded-10 border border-edge">
               <ImageUploadProgress state={progress} lang={lang} />
             </div>
           )}
           {error && (
-            <p className="profile-crop-error" role="alert">
-              <AlertTriangle size={18} aria-hidden />
+            <p className={cn(settingsErrorClass, "flex-none")} role="alert">
+              <AlertTriangle
+                size={15}
+                className="mt-px flex-none"
+                aria-hidden
+              />
               {error}
             </p>
           )}
-          <footer>
-            <button type="button" onClick={close} disabled={pending}>
-              {t.cancel}
-            </button>
+          <footer className={cn(dialogFooterClass, "flex-none")}>
+            {pending ? (
+              <button
+                type="button"
+                className={dialogActionClass()}
+                onClick={cancelUpload}
+                disabled={!cancellable}
+                data-ui
+              >
+                {cancellable
+                  ? tri(
+                      lang,
+                      "Cancelar envio",
+                      "Cancel upload",
+                      "Cancelar subida",
+                    )
+                  : tri(lang, "Processando…", "Processing…", "Procesando…")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={dialogActionClass()}
+                onClick={close}
+                data-ui
+              >
+                {t.cancel}
+              </button>
+            )}
             <button
               type="button"
+              className={dialogActionClass({ tone: "primary" })}
               onClick={save}
               disabled={!completed || pending}
+              aria-busy={pending || undefined}
+              data-ui
             >
               {pending ? (
-                <LoaderCircle className="spin" size={15} />
+                <LoaderCircle className="spin" size={15} aria-hidden />
               ) : (
-                <Check size={15} />
+                <Check size={15} aria-hidden />
               )}
               {tri(lang, "Salvar imagem", "Save image", "Guardar imagen")}
             </button>

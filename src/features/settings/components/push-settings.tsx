@@ -2,10 +2,18 @@
 
 import { api, settle, isReadAccessFailure } from "@/shared/api/api-client";
 import { LoadError } from "@/components/ui/load-error";
+import { statusPillClass } from "@/components/ui/status-pill";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { BellRing, LoaderCircle, Trash2 } from "lucide-react";
+import { BellRing, LoaderCircle, RotateCcw, Trash2 } from "lucide-react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import {
+  SettingsCard,
+  settingsButtonClass,
+  settingsErrorClass,
+  settingsRowClass,
+} from "./settings-card";
+import { settingsIconButtonClass, settingsNoticeClass } from "./settings-parts";
 
 /**
  * Turns push notifications on for this device, and lists the others.
@@ -64,6 +72,41 @@ function deviceLabel() {
   return [platform, browser].filter(Boolean).join(" · ").slice(0, 40) || null;
 }
 
+/**
+ * The service worker that receives pushes, or null when there is none.
+ *
+ * `navigator.serviceWorker.ready` never settles when nothing registers one (a
+ * development build, a registration that failed quietly), and the card used
+ * to wait on it forever: no devices listed, and the enable button spinning
+ * after permission was granted. A registration that is still installing gets
+ * a few seconds to become active.
+ */
+export async function pushWorker(timeoutMs = 6000) {
+  const existing = await navigator.serviceWorker.getRegistration();
+  if (existing?.active) return existing;
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<null>((resolve) =>
+      window.setTimeout(() => resolve(null), timeoutMs),
+    ),
+  ]);
+}
+
+/**
+ * Whether this device is on, by the server's list rather than the browser's
+ * word. A browser keeps its subscription after a sign-out, so on a shared
+ * browser, or after the server dropped the row, "subscribed here" hid the
+ * enable button from an account that was not subscribed at all.
+ */
+export function enabledHere(
+  devices: { endpoint: string }[],
+  endpoint: string | null,
+) {
+  return (
+    Boolean(endpoint) && devices.some((device) => device.endpoint === endpoint)
+  );
+}
+
 export function PushSettings({
   lang,
   vapidPublicKey,
@@ -85,7 +128,11 @@ export function PushSettings({
   );
   const [devices, setDevices] = useState<Device[]>([]);
   const [thisEndpoint, setThisEndpoint] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [worker, setWorker] = useState<"checking" | "ready" | "missing">(
+    "checking",
+  );
+  const [attempt, setAttempt] = useState(0);
+  const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [readError, setReadError] = useState(false);
 
@@ -106,7 +153,13 @@ export function PushSettings({
     if (!supported) return;
     let cancelled = false;
     void (async () => {
-      const registration = await navigator.serviceWorker.ready;
+      const registration = await pushWorker();
+      if (cancelled) return;
+      if (!registration) {
+        setWorker("missing");
+        return;
+      }
+      setWorker("ready");
       const existing = await registration.pushManager.getSubscription();
       if (cancelled) return;
       setThisEndpoint(existing?.endpoint ?? null);
@@ -117,10 +170,10 @@ export function PushSettings({
     return () => {
       cancelled = true;
     };
-  }, [load, supported]);
+  }, [load, supported, attempt]);
 
   async function enable() {
-    setPending(true);
+    setPending("enable");
     setError(null);
     try {
       const permission = await Notification.requestPermission();
@@ -135,13 +188,22 @@ export function PushSettings({
         );
         return;
       }
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.subscribe({
-        // Required by every browser that implements push: a subscription that
-        // could deliver silently is not allowed.
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
-      });
+      const registration = await pushWorker();
+      if (!registration) {
+        setWorker("missing");
+        return;
+      }
+      // A subscription this browser already holds is sent again rather than
+      // replaced: it is the one the server lost, or another account's on a
+      // shared browser, and either way this account needs it on its list.
+      const subscription =
+        (await registration.pushManager.getSubscription()) ??
+        (await registration.pushManager.subscribe({
+          // Required by every browser that implements push: a subscription
+          // that could deliver silently is not allowed.
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+        }));
       const raw = subscription.toJSON();
       await api.post<{ data: unknown }>("/notifications/devices", {
         endpoint: subscription.endpoint,
@@ -161,12 +223,12 @@ export function PushSettings({
         ),
       );
     } finally {
-      setPending(false);
+      setPending(null);
     }
   }
 
   async function remove(device: Device) {
-    setPending(true);
+    setPending(device.id);
     setError(null);
     try {
       await api.delete<{ data: unknown }>(
@@ -175,8 +237,8 @@ export function PushSettings({
       // Only unsubscribe the browser when removing the device being used, since
       // the others belong to browsers this code cannot reach.
       if (device.endpoint === thisEndpoint) {
-        const registration = await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.getSubscription();
+        const registration = await pushWorker();
+        const subscription = await registration?.pushManager.getSubscription();
         await subscription?.unsubscribe();
         setThisEndpoint(null);
       }
@@ -191,7 +253,7 @@ export function PushSettings({
         ),
       );
     } finally {
-      setPending(false);
+      setPending(null);
     }
   }
 
@@ -199,112 +261,155 @@ export function PushSettings({
   // not appear and then contradict itself a frame later.
   if (supported === null) return null;
 
-  const enabledHere = Boolean(thisEndpoint);
+  const on = enabledHere(devices, thisEndpoint);
 
   return (
-    <section className="push-settings">
-      <header>
-        <span>
-          <BellRing size={20} />
-        </span>
-        <div>
-          <h2>
-            {tri(
+    <SettingsCard
+      id="push-title"
+      icon={BellRing}
+      title={tri(
+        lang,
+        "Notificações push",
+        "Push notifications",
+        "Notificaciones push",
+      )}
+      description={
+        supported
+          ? tri(
               lang,
-              "Notificações push",
-              "Push notifications",
-              "Notificaciones push",
-            )}
-          </h2>
-          <p>
-            {supported
-              ? tri(
-                  lang,
-                  "Receba um aviso quando alguém curtir, comentar ou seguir você, mesmo com o uloggd fechado. Vale por aparelho, e o que você recebe continua sendo escolhido em Notificações.",
-                  "Get a heads-up when someone likes, comments or follows you, even with uloggd closed. Per device, and what you receive is still chosen under Notifications.",
-                  "Recibe un aviso cuando alguien te dé me gusta, comente o te siga, incluso con uloggd cerrado. Por dispositivo, y lo que recibes se sigue eligiendo en Notificaciones.",
-                )
-              : tri(
-                  lang,
-                  "Este navegador não oferece notificações push. No iPhone, é preciso instalar o uloggd na tela de início primeiro.",
-                  "This browser does not support push notifications. On iPhone, uloggd has to be installed to the home screen first.",
-                  "Este navegador no admite notificaciones push. En iPhone, hay que instalar uloggd en la pantalla de inicio primero.",
-                )}
-          </p>
-        </div>
-      </header>
-
-      {supported && (
-        <div className="push-settings-body">
-          {!enabledHere && (
-            <button
-              type="button"
-              className="push-settings-enable"
-              onClick={enable}
-              disabled={pending}
-            >
-              {pending ? (
-                <LoaderCircle className="spin" size={15} />
-              ) : (
-                <BellRing size={15} />
-              )}
+              "Receba um aviso quando alguém curtir, comentar ou seguir você, mesmo com o uloggd fechado. Vale por aparelho; os tipos de aviso são escolhidos no sino de notificações, em Preferências.",
+              "Get a heads-up when someone likes, comments or follows you, even with uloggd closed. Per device; which kinds arrive is chosen in the notification bell, under Preferences.",
+              "Recibe un aviso cuando alguien te dé me gusta, comente o te siga, incluso con uloggd cerrado. Por dispositivo; los tipos de aviso se eligen en la campana de notificaciones, en Preferencias.",
+            )
+          : tri(
+              lang,
+              "Este navegador não oferece notificações push. No iPhone, é preciso instalar o uloggd na tela de início primeiro.",
+              "This browser does not support push notifications. On iPhone, uloggd has to be installed to the home screen first.",
+              "Este navegador no admite notificaciones push. En iPhone, hay que instalar uloggd en la pantalla de inicio primero.",
+            )
+      }
+    >
+      {supported &&
+        (worker === "missing" ? (
+          <div className={settingsNoticeClass({ tone: "warning" })}>
+            <span className="min-w-0 flex-1">
               {tri(
                 lang,
-                "Ativar neste aparelho",
-                "Turn on for this device",
-                "Activar en este dispositivo",
+                "O uloggd ainda não está pronto para receber avisos neste navegador. Recarregue a página e tente de novo.",
+                "uloggd is not ready to receive notices in this browser yet. Reload the page and try again.",
+                "uloggd todavía no está listo para recibir avisos en este navegador. Recarga la página e inténtalo de nuevo.",
               )}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setWorker("checking");
+                setAttempt((value) => value + 1);
+              }}
+              className={settingsButtonClass}
+              data-ui
+            >
+              <RotateCcw size={14} aria-hidden />
+              {tri(lang, "Tentar de novo", "Try again", "Intentar de nuevo")}
             </button>
-          )}
+          </div>
+        ) : (
+          <>
+            {!on && (
+              <div>
+                <button
+                  type="button"
+                  className={settingsButtonClass}
+                  onClick={enable}
+                  disabled={pending !== null || worker === "checking"}
+                  data-ui
+                >
+                  {pending === "enable" ? (
+                    <LoaderCircle className="spin" size={15} aria-hidden />
+                  ) : (
+                    <BellRing size={15} aria-hidden />
+                  )}
+                  {tri(
+                    lang,
+                    "Ativar neste aparelho",
+                    "Turn on for this device",
+                    "Activar en este dispositivo",
+                  )}
+                </button>
+              </div>
+            )}
 
-          {readError && (
-            <LoadError
-              lang={lang}
-              onRetry={() => void load()}
-              what={tri(
-                lang,
-                "os dispositivos",
-                "the devices",
-                "los dispositivos",
-              )}
-            />
-          )}
-          {devices.length > 0 && (
-            <ul className="push-device-list">
-              {devices.map((device) => (
-                <li key={device.id}>
-                  <span>
-                    <strong>
-                      {device.device_label ||
-                        tri(lang, "Aparelho", "Device", "Dispositivo")}
-                    </strong>
-                    {device.endpoint === thisEndpoint && (
-                      <b>
-                        {tri(
-                          lang,
-                          "Este aparelho",
-                          "This device",
-                          "Este dispositivo",
+            {readError && (
+              <LoadError
+                lang={lang}
+                onRetry={() => void load()}
+                what={tri(
+                  lang,
+                  "os dispositivos",
+                  "the devices",
+                  "los dispositivos",
+                )}
+              />
+            )}
+            {devices.length > 0 && (
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                {devices.map((device) => {
+                  const label =
+                    device.device_label ||
+                    tri(lang, "Aparelho", "Device", "Dispositivo");
+                  return (
+                    <li key={device.id} className={settingsRowClass}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <strong className="truncate text-12 font-[620] text-fg">
+                          {label}
+                        </strong>
+                        {device.endpoint === thisEndpoint && (
+                          <span className={statusPillClass({ tone: "brand" })}>
+                            {tri(
+                              lang,
+                              "este aparelho",
+                              "this device",
+                              "este dispositivo",
+                            )}
+                          </span>
                         )}
-                      </b>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => remove(device)}
-                    disabled={pending}
-                    aria-label={tri(lang, "Remover", "Remove", "Eliminar")}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void remove(device)}
+                        disabled={pending !== null}
+                        aria-label={tri(
+                          lang,
+                          `Remover ${label}`,
+                          `Remove ${label}`,
+                          `Eliminar ${label}`,
+                        )}
+                        className={settingsIconButtonClass({ tone: "danger" })}
+                        data-ui
+                      >
+                        {pending === device.id ? (
+                          <LoaderCircle
+                            className="spin"
+                            size={14}
+                            aria-hidden
+                          />
+                        ) : (
+                          <Trash2 size={14} aria-hidden />
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
-          {error && <p className="push-settings-error">{error}</p>}
-        </div>
-      )}
-    </section>
+            {error && (
+              <p className={settingsErrorClass} role="alert">
+                {error}
+              </p>
+            )}
+          </>
+        ))}
+    </SettingsCard>
   );
 }

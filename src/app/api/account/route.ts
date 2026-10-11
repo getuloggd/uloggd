@@ -8,6 +8,8 @@ import { settleDatabase } from "@/server/db/settle-database";
 import { scheduleMediaCleanup } from "@/server/media/media-cleanup";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { sameOrigin } from "@/server/api/same-origin";
+import { provePresence } from "@/server/api/presence";
+import { readPresenceProof } from "@/server/api/presence-rules";
 
 export const runtime = "nodejs";
 
@@ -18,9 +20,9 @@ export async function DELETE(request: Request) {
   const user = current?.user;
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
-  let body: { confirmation?: unknown };
+  let body: { confirmation?: unknown; password?: unknown; code?: unknown };
   try {
-    body = (await request.json()) as { confirmation?: unknown };
+    body = (await request.json()) as typeof body;
   } catch {
     return Response.json({ error: "invalid_request" }, { status: 400 });
   }
@@ -38,6 +40,23 @@ export async function DELETE(request: Request) {
   const challenge = mfaChallengeRequired(current);
   if (challenge) {
     return Response.json({ error: "mfa_required" }, { status: 403 });
+  }
+
+  // The handle typed out says the person means it; this says it is the owner
+  // and not whoever found the session open. The password, or for an account
+  // without one a recent sign-in or a second-factor code.
+  const { data: refusal, error: proofError } = await settleDatabase(
+    provePresence(request.headers, readPresenceProof(body)),
+  );
+  if (proofError) {
+    return Response.json({ error: "delete_failed" }, { status: 500 });
+  }
+  if (refusal) {
+    const { reason, ...rest } = refusal;
+    return Response.json(
+      { error: reason, ...rest },
+      { status: reason === "too_many_attempts" ? 429 : 403 },
+    );
   }
 
   const { error } = await settleDatabase(deleteOwnAccount(user));

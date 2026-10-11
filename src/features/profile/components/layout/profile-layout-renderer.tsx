@@ -20,6 +20,7 @@ import {
 import { BlockSkeleton } from "./block-skeletons";
 import type { BlockPlacement, BlockSlots } from "./block-types";
 import { BlockView } from "./block-views";
+import { LayoutLoadingStatus } from "./layout-loading-status";
 import {
   LayoutBlockFrame,
   LayoutColumn,
@@ -36,6 +37,10 @@ import {
  * and nothing else. Blocks that read nothing (the header, the shortcuts, a
  * heading) draw in the first pass. A block whose data turns out to be empty
  * is left out entirely, frame included, so it leaves no gap behind.
+ *
+ * A waiting block's frame is marked busy and its placeholder says nothing;
+ * the layout announces once that it is loading (`LayoutLoadingStatus`), not
+ * once per block.
  */
 
 type Shared = {
@@ -151,6 +156,7 @@ export function ProfileLayoutRenderer({
   const shown = blocked ? blockedLayout(layout) : layout;
   return (
     <LayoutPage page={layout.page}>
+      <LayoutLoadingStatus lang={shared.lang} />
       {shown.sections.map((section) => {
         const placements = resolveSectionGrid(section);
         return (

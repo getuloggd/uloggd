@@ -30,6 +30,13 @@ import { api, settle } from "@/shared/api/api-client";
 import Link from "next/link";
 import { useState } from "react";
 import { compareEntriesWithinDay } from "@/features/journal/journal-entry";
+import { defaultJourneyId } from "@/features/journal/default-journey";
+import { journeyStartFinish } from "@/features/journal/journey-dates";
+import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
+import {
+  ConfirmDialog,
+  DiscardChangesDialog,
+} from "@/features/library/components/confirm-dialog";
 import { useLocalToday } from "@/shared/hooks/use-local-today";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
@@ -139,7 +146,7 @@ export function GameLogActions({
       )?.id) ||
       (initialJourneyId &&
         journeyOptions.find((option) => option.id === initialJourneyId)?.id) ||
-      journeyOptions[0]?.id ||
+      defaultJourneyId(journeyOptions, journeys) ||
       (hasLoose ? "loose" : null),
   );
   const [namingTitle, setNamingTitle] = useState("");
@@ -169,6 +176,15 @@ export function GameLogActions({
   );
   const [openDayValue, setOpenDayValue] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // A session being written that has not been saved. Closing the composer or
+  // walking back to the calendar asks first, rather than throwing it away on
+  // Escape or a stray click on the backdrop.
+  const [entryDirty, setEntryDirty] = useState(false);
+  const [discard, setDiscard] = useState<{ proceed: () => void } | null>(null);
+  function guardEntry(proceed: () => void) {
+    if (dayEditor && entryDirty) setDiscard({ proceed });
+    else proceed();
+  }
 
   const activeJourney =
     typeof selectedJourney === "string" && selectedJourney !== "loose"
@@ -182,7 +198,9 @@ export function GameLogActions({
     selectedJourney !== "loose" &&
     !activeJourney;
   if (missingSelection)
-    setSelectedJourney(journeyList[0]?.id ?? (hasLoose ? "loose" : null));
+    setSelectedJourney(
+      defaultJourneyId(journeyList, sessions) ?? (hasLoose ? "loose" : null),
+    );
   const entryJourney = activeJourney?.id ?? null;
   const currentSessions = sessions.filter((session) =>
     selectedJourney === "loose"
@@ -325,8 +343,10 @@ export function GameLogActions({
     requestXpRefresh(false);
     if (selectedJourney === target.id) {
       const fallback =
-        journeyList.find((journey) => journey.id !== target.id)?.id ??
-        (hasLoose ? "loose" : null);
+        defaultJourneyId(
+          journeyList.filter((journey) => journey.id !== target.id),
+          sessions.filter((session) => session.journeyId !== target.id),
+        ) ?? (hasLoose ? "loose" : null);
       setSelectedJourney(fallback);
       setStep("choose");
     }
@@ -573,16 +593,10 @@ export function GameLogActions({
   );
   const journeyDays = new Set(currentSessions.map((session) => session.start))
     .size;
-  const sortedJourneySessions = [...currentSessions].sort((a, b) =>
-    a.start.localeCompare(b.start),
-  );
-  const journeyStarted =
-    sortedJourneySessions.find((session) => session.marksStart)?.start ??
-    sortedJourneySessions[0]?.start ??
-    null;
-  const journeyFinished =
-    [...sortedJourneySessions].reverse().find((session) => session.marksFinish)
-      ?.start ?? null;
+  // The rule the run's own page follows too: a date written on the run first,
+  // then the sessions marked as its start and finish.
+  const { started: journeyStarted, finished: journeyFinished } =
+    journeyStartFinish(activeJourney ?? {}, currentSessions);
   /**
    * A start or finish date, in a tile a fifth of the row wide.
    *
@@ -655,10 +669,13 @@ export function GameLogActions({
           }
         />
       </div>
+      <UnsavedChangesGuard dirty={open && entryDirty} lang={lang} />
       <Dialog.Root
         open={open}
         onOpenChange={(next) => {
-          if (!pending) setOpen(next);
+          if (pending) return;
+          if (next) setOpen(true);
+          else guardEntry(() => setOpen(false));
         }}
       >
         <Dialog.Portal>
@@ -1307,7 +1324,11 @@ export function GameLogActions({
                 journeyTitle={journeyLabel}
                 lang={lang}
                 pending={pending}
-                onBack={() => setDayEditor(null)}
+                // A session resumed from a saved draft has no day open behind
+                // it, so leaving it lands on the calendar.
+                backTo={openDay ? "day" : "calendar"}
+                onBack={() => guardEntry(() => setDayEditor(null))}
+                onDirtyChange={setEntryDirty}
                 onSave={saveDay}
                 onRemove={dayEditor.session ? removeDay : undefined}
                 draftGame={
@@ -1328,38 +1349,39 @@ export function GameLogActions({
                 }
               />
             )}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-
-      {/* Deleting a journey takes its sessions with it: the foreign key
-          cascades. That is worth a sentence and a second look, not a bin that
-          arms itself for four seconds and disarms without saying so. */}
-      <Dialog.Root
-        open={Boolean(deleteTarget)}
-        onOpenChange={(next) => {
-          if (!next && !pending) setDeleteTarget(null);
-        }}
-      >
-        <Dialog.Portal>
-          {/* Its own veil, not the drawer's: that one sits at z-index 60,
-              under the composer at 90, so it dimmed the page and left the
-              dialog it was asking about at full brightness. */}
-          <Dialog.Overlay className="journey-delete-backdrop" />
-          <Dialog.Content
-            className="journey-delete-dialog"
-            aria-describedby={undefined}
-          >
-            <Dialog.Title>
-              {tri(
+            {/* Inside the composer, so they are its children: Escape closes
+                the question, not the composer under it. */}
+            <DiscardChangesDialog
+              open={discard !== null}
+              onOpenChange={(next) => {
+                if (!next) setDiscard(null);
+              }}
+              lang={lang}
+              onDiscard={() => {
+                const proceed = discard?.proceed;
+                setDiscard(null);
+                setEntryDirty(false);
+                proceed?.();
+              }}
+            />
+            {/* Deleting a journey takes its sessions with it: the foreign
+                key cascades. That is worth a sentence and a second look, not
+                a bin that arms itself for four seconds and disarms without
+                saying so. */}
+            <ConfirmDialog
+              open={Boolean(deleteTarget)}
+              onOpenChange={(next) => {
+                if (!next && !pending) setDeleteTarget(null);
+              }}
+              lang={lang}
+              icon={<Trash2 size={20} />}
+              title={tri(
                 lang,
                 "Excluir esta jornada?",
                 "Delete this journey?",
                 "¿Eliminar este recorrido?",
               )}
-            </Dialog.Title>
-            <p>
-              {(() => {
+              description={(() => {
                 const count = deleteTarget
                   ? sessions.filter(
                       (session) => session.journeyId === deleteTarget.id,
@@ -1375,28 +1397,17 @@ export function GameLogActions({
                     )
                   : tri(
                       lang,
-                      `“${title}” e ${count} ${count === 1 ? "registro" : "registros"} vão junto. Isso não pode ser desfeito.`,
-                      `“${title}” and ${count} ${count === 1 ? "entry" : "entries"} go with it. This cannot be undone.`,
-                      `“${title}” y ${count} ${count === 1 ? "registro" : "registros"} se van con él. Esto no se puede deshacer.`,
+                      `“${title}” e ${count} ${count === 1 ? "registro" : "registros"} vão junto, com as fotos, as curtidas e os comentários. Isso não pode ser desfeito.`,
+                      `“${title}” and ${count} ${count === 1 ? "entry" : "entries"} go with it, with their pictures, likes and comments. This cannot be undone.`,
+                      `“${title}” y ${count} ${count === 1 ? "registro" : "registros"} se van con él, con sus fotos, los me gusta y los comentarios. Esto no se puede deshacer.`,
                     );
               })()}
-            </p>
-            <footer>
-              <Dialog.Close disabled={pending}>{t.cancel}</Dialog.Close>
-              <button
-                type="button"
-                data-danger
-                disabled={pending}
-                onClick={() => {
-                  if (deleteTarget) void deleteJourney(deleteTarget);
-                }}
-              >
-                {journeyDeleting && (
-                  <LoaderCircle className="spin" size={14} aria-hidden />
-                )}
-                {journeyDeleting ? t.removing : t.delete}
-              </button>
-            </footer>
+              confirmLabel={journeyDeleting ? t.removing : t.delete}
+              busy={journeyDeleting}
+              onConfirm={() => {
+                if (deleteTarget) void deleteJourney(deleteTarget);
+              }}
+            />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

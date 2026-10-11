@@ -16,7 +16,7 @@ test.describe("release recovery", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
-    await Promise.all(accounts.map(destroyAccount));
+    for (const account of accounts) await destroyAccount(account);
   });
 
   test("sensitive session actions reject a different origin", async ({

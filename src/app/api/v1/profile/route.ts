@@ -56,15 +56,47 @@ export const GET = apiRoute({
   },
 });
 
+/**
+ * Each display field and the longest it may be. Never longer than what
+ * update_profile_settings accepts: a value between the two used to pass here
+ * and come back from the database as a bare "not allowed", which the form
+ * could only report as "try again". The settings form reads the same numbers
+ * (PROFILE_TEXT_LIMITS), and tests/unit/features/settings/profile-limits
+ * holds the three together.
+ */
 const WRITABLE = [
   ["display_name", 60],
   ["bio", 500],
-  ["pronouns", 40],
-  ["thought", 140],
+  ["pronouns", 30],
+  ["thought", 100],
   ["youtube_username", 60],
-  ["instagram_username", 60],
-  ["twitter_username", 60],
+  ["instagram_username", 30],
+  ["twitter_username", 15],
 ] as const;
+
+/**
+ * A display field as the database measures it, so the limit above refuses
+ * exactly what the database would and nothing it would take: text without
+ * the spaces around it, a handle without its leading "@", counted in
+ * characters (char_length) rather than UTF-16 units, where an emoji is two.
+ */
+function writableText(
+  body: Record<string, unknown>,
+  field: string,
+  max: number,
+) {
+  const value = optionalText(body, field, 10_000);
+  if (value === null) return null;
+  const measured = field.endsWith("_username")
+    ? value.replace(/^@+/, "")
+    : value.trim();
+  if ([...measured].length > max)
+    throw new ApiFailure(
+      "invalid_request",
+      `${field} must be text of at most ${max} characters.`,
+    );
+  return value;
+}
 
 const SWITCHES: Switch[] = [
   {
@@ -125,7 +157,7 @@ export const PATCH = apiRoute({
   handle: async ({ request, identity, db }) => {
     const body = await jsonBody(request);
     const changes = WRITABLE.map(
-      ([field, max]) => [field, optionalText(body, field, max)] as const,
+      ([field, max]) => [field, writableText(body, field, max)] as const,
     ).filter(([, value]) => value !== null);
     // Not update_profile_settings' arguments: each is a column of its own with
     // a function of its own, so they are applied beside it.

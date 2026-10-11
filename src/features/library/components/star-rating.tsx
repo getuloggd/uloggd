@@ -20,7 +20,6 @@ export function StarRating({
   const selected = value ? value / 10 : 0;
   const [preview, setPreview] = useState<number | null>(null);
   const visibleValue = preview ?? selected;
-  const pt = lang === "pt-BR";
   const formatRating = (halfSteps: number) =>
     (halfSteps / 2).toLocaleString(lang, {
       minimumFractionDigits: halfSteps % 2,
@@ -75,12 +74,18 @@ export function StarRating({
                     }}
                     aria-label={
                       removesRating
-                        ? pt
-                          ? `Remover avaliação de ${label} ${label === "1" ? "estrela" : "estrelas"}`
-                          : `Remove ${label} ${label === "1" ? "star" : "stars"} rating`
-                        : pt
-                          ? `Avaliar com ${label} ${label === "1" ? "estrela" : "estrelas"}`
-                          : `Rate ${label} ${label === "1" ? "star" : "stars"}`
+                        ? tri(
+                            lang,
+                            `Remover avaliação de ${label} ${label === "1" ? "estrela" : "estrelas"}`,
+                            `Remove ${label} ${label === "1" ? "star" : "stars"} rating`,
+                            `Quitar la nota de ${label} ${label === "1" ? "estrella" : "estrellas"}`,
+                          )
+                        : tri(
+                            lang,
+                            `Avaliar com ${label} ${label === "1" ? "estrela" : "estrelas"}`,
+                            `Rate ${label} ${label === "1" ? "star" : "stars"}`,
+                            `Valorar con ${label} ${label === "1" ? "estrella" : "estrellas"}`,
+                          )
                     }
                     aria-pressed={selected === halfSteps}
                   />

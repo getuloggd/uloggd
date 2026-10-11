@@ -125,6 +125,57 @@ function metric(
         value: counts.following,
         href: `/${lang}/u/${user}/connections?tab=following`,
       };
+    // The library's shelves, each to its own filter there.
+    case "played":
+    case "playing":
+    case "backlog":
+    case "wishlist":
+      return libraryShelf(item, bundle, lang);
+  }
+}
+
+/**
+ * A library shelf as a count and a way in: the label the library's own chip
+ * uses and the filter that opens it. Shared by the numbers and the shortcuts,
+ * so the two cannot name or link a shelf differently.
+ *
+ * "Jogados" is the summary's played count, the COMPLETED status, which is
+ * exactly what the library's chip of that name holds, so the number and the
+ * shelf it opens agree.
+ */
+export function libraryShelf(
+  shelf: "played" | "playing" | "backlog" | "wishlist",
+  bundle: ProfileBundle,
+  lang: UiLang,
+): { label: string; value: number; href: string } {
+  const t = uiText(lang);
+  const base = `/${lang}/library/${bundle.profile.username}`;
+  const counts = bundle.summary;
+  switch (shelf) {
+    case "played":
+      return {
+        label: tri(lang, "Jogados", "Played", "Jugados"),
+        value: counts.played ?? 0,
+        href: `${base}?filter=completed`,
+      };
+    case "playing":
+      return {
+        label: t.playing,
+        value: counts.playing ?? 0,
+        href: `${base}?filter=playing`,
+      };
+    case "backlog":
+      return {
+        label: "Backlog",
+        value: counts.backlog ?? 0,
+        href: `${base}?filter=backlog`,
+      };
+    case "wishlist":
+      return {
+        label: t.wishlist,
+        value: counts.wishlist ?? 0,
+        href: `${base}?filter=wishlist`,
+      };
   }
 }
 

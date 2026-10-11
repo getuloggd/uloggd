@@ -42,6 +42,9 @@ export type JournalImageDraft = ReturnType<typeof useJournalImages>;
 export function useJournalImages(entryId: string | null) {
   const [items, setItems] = useState<Draft[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
+  // Whether the order was changed by hand, for telling an untouched gallery
+  // from one with something to save. Removals and new picks say so already.
+  const [moved, setMoved] = useState(false);
   const [loading, setLoading] = useState(Boolean(entryId));
   const [error, setError] = useState<
     "load" | "size" | "upload" | "busy" | "screening" | "invalid" | null
@@ -152,6 +155,7 @@ export function useJournalImages(entryId: string | null) {
   }
 
   function move(key: string, delta: -1 | 1) {
+    setMoved(true);
     setItems((current) => {
       const index = current.findIndex((item) => item.key === key);
       const next = index + delta;
@@ -278,6 +282,11 @@ export function useJournalImages(entryId: string | null) {
     items,
     loading,
     error,
+    /** Something here that the entry does not have yet. */
+    changed:
+      moved ||
+      removed.length > 0 ||
+      items.some((item) => item.kind === "pending"),
     retry: () => {
       setLoading(true);
       setReadAttempt((attempt) => attempt + 1);

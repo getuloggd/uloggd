@@ -115,6 +115,13 @@ page it summarises; a block whose data is empty draws nothing for visitors.
 
 A config change that older documents cannot satisfy bumps `LAYOUT_SCHEMA` and
 adds an upgrade step in `readStoredLayout`, so stored layouts keep reading.
+A value added at the end of an option list (a metric, a shortcut) needs
+neither: every stored document still parses, a replica that predates the
+value drops only the block that uses it, and the table's checks (0115) look
+at the document's outline only, so no migration either. A new value joins
+the defaults only on purpose: the shortcut row a new profile gets keeps its
+eight items, and the library's shelves (played, playing, backlog, wishlist)
+are there to pick.
 
 ## Validation and safety
 
@@ -193,8 +200,8 @@ real phone or tablet layout, not an imitation.
 
 The editor is full screen. Its route sits in its own group,
 `src/app/[lang]/(editor)/`, outside the site's shell (the precedent is the
-developer docs and portal): no sidebar, header, footer, floating create
-button or play-session bar, and the editor's top bar is the only chrome. The
+developer docs and portal): no sidebar, header (with its create button),
+footer or play-session bar, and the editor's top bar is the only chrome. The
 frame is exactly the window, without the scrollbar gutter, and the panels and
 canvas scroll inside it; while the cookie notice is up the frame lifts the
 editor above it. The way out is "Sair do editor" at the start of the bar (an

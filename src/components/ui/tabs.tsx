@@ -80,26 +80,39 @@ export function tabCountClass({ className }: Extra = {}) {
   return cn(tabCountVariants(), className);
 }
 
-/** A row of tabs while they load: the same frame, with bars for the labels. */
+/**
+ * A row of tabs while they load, and the only drawing of one: every loading
+ * state with a tab row uses this, passing the real row's count and the same
+ * margin classes it passes to `tabBarClass`, so the placeholder follows the
+ * control when either changes. Each slot is a tab's own box (42px tall, its
+ * padding) holding a bar for the label, so the row lands at the real height,
+ * divider included, with the first label where the first tab's will be.
+ * `wrap` mirrors the bar's own variant for the rows that wrap.
+ */
 export function TabBarSkeleton({
   count,
+  wrap,
   className,
 }: {
   count: number;
+  wrap?: boolean;
   className?: string;
 }) {
   return (
     <div
       aria-hidden
       className={tabBarClass({
-        className: cn(
-          "min-h-10 items-center gap-3.5 overflow-hidden",
-          className,
-        ),
+        wrap,
+        className: cn("overflow-hidden", className),
       })}
     >
       {Array.from({ length: count }, (_, index) => (
-        <span className="skeleton-block h-3.5 flex-[0_0_76px]" key={index} />
+        <span
+          className="flex min-h-10.5 flex-none items-center px-3.5"
+          key={index}
+        >
+          <span className="skeleton-block h-3.5 w-16" />
+        </span>
       ))}
     </div>
   );

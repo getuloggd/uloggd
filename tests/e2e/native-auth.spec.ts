@@ -42,7 +42,7 @@ test.describe("native account security", () => {
       await signIn(context, account);
       await page.goto("/pt-BR/settings?tab=security");
       const register = page.getByRole("button", {
-        name: "Cadastrar passkey",
+        name: "Cadastrar chave de acesso",
         exact: true,
       });
       await expect(register).toBeEnabled();
@@ -51,18 +51,43 @@ test.describe("native account security", () => {
       );
       await register.click();
       expect((await registered).ok()).toBe(true);
-      await expect(page.locator(".settings-passkey-list article")).toHaveCount(
-        1,
-      );
+      const keys = page.getByRole("list", {
+        name: "Chaves de acesso cadastradas",
+      });
+      await expect(keys.getByRole("listitem")).toHaveCount(1);
+      // Named after the browser that made it, not "sem nome".
+      await expect(keys).toContainText("Chrome");
       const credentials = await cdp.send("WebAuthn.getCredentials", {
         authenticatorId,
       });
       expect(credentials.credentials).toHaveLength(1);
-      await page.locator(".settings-passkey-list button").click();
-      await expect(page.locator(".settings-passkey-list article")).toHaveCount(
-        0,
-      );
+      // Removing asks once, in the row, before anything is deleted, and the
+      // keyboard stays in the row: on the safe answer after arming, back on
+      // the trash button after cancelling.
+      const trash = keys.getByRole("button", { name: /^Remover / });
+      await trash.click();
+      await expect(keys.getByRole("listitem")).toHaveCount(1);
+      const keep = keys.getByRole("button", {
+        name: /^Cancelar a remoção de /,
+      });
+      await expect(keep).toBeFocused();
+      await keep.click();
+      await expect(trash).toBeFocused();
+      await trash.click();
+      await keys
+        .getByRole("button", { name: "Confirmar remoção", exact: true })
+        .click();
+      await expect(keys).toBeHidden();
+      // Said once, by the card's status line (it had a hidden twin), and
+      // with the last key gone the keyboard lands on "Cadastrar".
+      await expect(
+        page
+          .getByRole("status")
+          .filter({ hasText: "Chave de acesso removida." }),
+      ).toBeVisible();
+      await expect(page.getByText("Chave de acesso removida.")).toHaveCount(1);
       await expect(register).toBeEnabled();
+      await expect(register).toBeFocused();
     } finally {
       await cdp.send("WebAuthn.removeVirtualAuthenticator", {
         authenticatorId,
@@ -83,12 +108,10 @@ test.describe("native account security", () => {
         .click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
-      const secret = await dialog.locator(".mfa-secret code").textContent();
+      const secret = await dialog.locator("code").textContent();
       expect(secret).toBeTruthy();
       const decoded = new TextDecoder().decode(base32.decode(secret!));
-      const initial = await dialog
-        .locator(".settings-mfa-recovery pre")
-        .textContent();
+      const initial = await dialog.locator("pre").textContent();
       await dialog.getByRole("checkbox").check();
       await dialog
         .locator('input[inputmode="numeric"]')
@@ -98,13 +121,21 @@ test.describe("native account security", () => {
         .click();
       await expect(dialog).toBeHidden();
       await expect(
-        page.locator(".settings-mfa-card").getByText("ATIVA", { exact: true }),
+        page
+          .getByRole("heading", { name: /Verificação em duas etapas/ })
+          .getByText("Ativa", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByRole("status")
+          .filter({ hasText: "Verificação em duas etapas ativada." }),
       ).toBeVisible();
       await page
         .getByRole("button", { name: "Gerar novos códigos", exact: true })
         .click();
+      // The field takes the app's six digits or a recovery code.
       await dialog
-        .locator('input[inputmode="numeric"]')
+        .getByLabel("Código do app ou de recuperação")
         .fill(await currentTotp(decoded));
       const regeneration = page.waitForResponse((response) =>
         response.url().includes("/two-factor/generate-backup-codes"),
@@ -113,12 +144,12 @@ test.describe("native account security", () => {
         .getByRole("button", { name: "Gerar novos códigos", exact: true })
         .click();
       expect((await regeneration).status()).toBe(200);
-      await expect(dialog.locator(".settings-mfa-recovery pre")).toBeVisible();
-      expect(
-        await dialog.locator(".settings-mfa-recovery pre").textContent(),
-      ).not.toEqual(initial);
+      await expect(dialog.locator("pre")).toBeVisible();
+      expect(await dialog.locator("pre").textContent()).not.toEqual(initial);
       await dialog.getByRole("checkbox").check();
-      await dialog.getByRole("button", { name: "Fechar", exact: true }).click();
+      await dialog
+        .getByRole("button", { name: "Concluído", exact: true })
+        .click();
       await expect(dialog).toBeHidden();
       expect(
         await page.evaluate(

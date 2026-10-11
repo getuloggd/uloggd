@@ -205,6 +205,15 @@ export function PlatformNavigation({
         />
 
         <div className="mobile-header-actions">
+          {/* First, as in the desktop header: the page's main action, then
+              the wallet and the bell. */}
+          <QuickCreateAction
+            lang={lang}
+            enabled={isAuthenticated && !pending}
+            placement="bar"
+            requiresSignIn={d.actions.requiresSignIn}
+            listsHref={listsHref}
+          />
           {viewerId && (
             <>
               {/* Beside the bell: the two things someone checks on arrival are
@@ -222,14 +231,6 @@ export function PlatformNavigation({
           />
         </div>
       </SmartHeader>
-
-      <QuickCreateAction
-        lang={lang}
-        enabled={isAuthenticated && !pending}
-        placement="fab"
-        requiresSignIn={d.actions.requiresSignIn}
-        listsHref={listsHref}
-      />
     </XpFeedbackProvider>
   );
 }

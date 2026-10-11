@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { publicGame } from "@/server/api/shapes";
+import type { Game } from "@/integrations/igdb/igdb";
+
+/**
+ * What the game page and the public shape make of a catalogue document.
+ *
+ * A DLC, an expansion or an edition used to have a page that read exactly
+ * like the game it belongs to: nothing said what it was or led back to the
+ * base game, and a search card could not tell them apart either. The catalogue
+ * holds both facts (`game_type`, `parent_game`, `version_parent`); these check
+ * that they reach the page and the public shape.
+ */
+
+type Probe = {
+  types: Record<string, number | null>;
+  parents: Record<string, { name: string; slug: string } | null>;
+  fixture: {
+    expansion: { type: number | null; parent: unknown } | null;
+    main: { type: number | null; parent: unknown } | null;
+    expansionsFound: string[];
+  };
+};
+
+let probe: Probe | undefined;
+function runProbe(): Probe {
+  if (probe) return probe;
+  const environment: NodeJS.ProcessEnv = {
+    ...process.env,
+    // The readers only answer with a catalogue configured; the probe replaces
+    // the lookup, so this address is never dialled.
+    CATALOG_DATABASE_URL: "postgres://catalog.invalid/none",
+  };
+  delete environment.ULOGGD_E2E;
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--conditions=react-server",
+      "--import",
+      "tsx",
+      "tests/unit/fixtures/igdb-lineage-probe.mts",
+    ],
+    { encoding: "utf8", timeout: 30_000, env: environment },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  probe = JSON.parse(result.stdout.trim().split("\n").at(-1)!) as Probe;
+  return probe;
+}
+
+test("a game's type comes from the catalogue document, id or expanded", () => {
+  assert.deepEqual(runProbe().types, {
+    main: 0,
+    "add-on": 1,
+    expanded: 10,
+    untyped: null,
+  });
+});
+
+test("the base game is parent_game first, then version_parent, never a guess", () => {
+  const { parents } = runProbe();
+  assert.deepEqual(parents.dlc, { name: "Base", slug: "base" });
+  assert.deepEqual(parents.edition, { name: "Original", slug: "original" });
+  // A DLC's own edition: the game it belongs to wins over the entry it is a
+  // version of.
+  assert.deepEqual(parents.both, { name: "Base", slug: "base" });
+  // The base game is not in the catalogue: no row, rather than the other
+  // relation passed off as the base game.
+  assert.equal(parents.missingParent, null);
+  assert.equal(parents.main, null);
+});
+
+test("the browser fixtures carry one expansion with its base game", () => {
+  const { fixture } = runProbe();
+  assert.deepEqual(fixture.expansion, {
+    type: 2,
+    parent: { name: "E2E Game 01", slug: "e2e-game-1" },
+  });
+  assert.deepEqual(fixture.main, { type: 0, parent: null });
+  // The category row links to the catalogue filtered by type; under the
+  // harness that filter finds the expansion alone.
+  assert.deepEqual(fixture.expansionsFound, ["e2e-game-45"]);
+});
+
+test("the game page reads the base game's card and draws the lineage rows first", async () => {
+  const igdb = await readFile("src/integrations/igdb/igdb.ts", "utf8");
+  assert.match(
+    igdb,
+    /\.\.\.\(raw\.parent_game \? \[raw\.parent_game\] : \[\]\)/,
+  );
+  assert.match(igdb, /parent: baseGameOf\(raw, byId\)/);
+  const page = await readFile(
+    "src/app/[lang]/(platform)/game/[slug]/page.tsx",
+    "utf8",
+  );
+  assert.match(
+    page,
+    /<dl className="game-details">\s*<GameLineageRows\s+type=\{game\.type\}\s+parent=\{game\.parent\}/,
+  );
+});
+
+/**
+ * IGDB lists a game's videos in the order they were added, and the viewer
+ * shows the last one received first. The page kept the first six, so a game
+ * with more (953 in the catalogue snapshot of October 2026) lost its newest:
+ * Hades II's console and accolades trailers, Cyberpunk 2077's launch and
+ * next-gen update trailers.
+ */
+test("the game page keeps a game's six most recently added videos", async () => {
+  const igdb = await readFile("src/integrations/igdb/igdb.ts", "utf8");
+  const videos = igdb.slice(igdb.indexOf("videos: (raw.videos ?? [])"));
+  assert.match(videos.slice(0, 200), /\.slice\(-6\)/);
+});
+
+const game: Game = {
+  id: 7,
+  name: "Expansion",
+  slug: "expansion",
+  summary: "",
+  releaseYear: 2024,
+  releaseTimestamp: null,
+  coverUrl: "https://images.igdb.com/igdb/image/upload/t_cover_big/x.jpg",
+  heroUrl: null,
+  genres: [],
+  platforms: [],
+  platformList: [],
+  developers: [],
+  publishers: [],
+  companySlugs: [],
+  companies: [],
+  primaryCompany: null,
+  steamAppId: null,
+  type: 2,
+};
+
+test("the public game shape says what the entry is", () => {
+  assert.equal(publicGame(game).type, 2);
+  assert.equal(publicGame({ ...game, type: 0 }).type, 0);
+  assert.equal(publicGame({ ...game, type: null }).type, null);
+  // A game assembled without it still answers the field, as null.
+  const untyped: Partial<Game> = { ...game };
+  delete untyped.type;
+  assert.equal(publicGame(untyped as Game).type, null);
+  assert.ok("type" in publicGame(untyped as Game));
+});

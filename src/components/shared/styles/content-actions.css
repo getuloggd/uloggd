@@ -220,3 +220,238 @@ button.content-like:hover:not(:disabled) {
 .activity-review-title a {
   color: inherit;
 }
+
+/* The share dialog (share-button.tsx) and the list members dialog that
+   borrows its frame. It lived among the workspace skeletons. */
+.share-dialog {
+  position: fixed;
+  z-index: 102;
+  top: 50%;
+  left: 50%;
+  width: min(460px, calc(100vw - 28px));
+  padding: 18px;
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--console-raised);
+  box-shadow: 0 24px 70px var(--shadow-modal);
+  transform: translate(-50%, -50%);
+  animation: modal-center-in var(--motion-normal) var(--ease-out);
+}
+.share-dialog[data-closed] {
+  pointer-events: none;
+}
+@media (max-width: 620px) {
+  .share-dialog {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+    border-radius: 14px 14px 0 0;
+    transform: none;
+    animation-name: sheet-rise-in;
+  }
+  .share-dialog[data-closed] {
+    animation-name: modal-sheet-out;
+  }
+}
+.share-dialog > header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.share-dialog header > div {
+  min-width: 0;
+}
+.share-dialog header span {
+  color: var(--brand-blurple-bright);
+  font-size: 0.625rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+}
+.share-dialog h2 {
+  margin: 5px 0 0;
+  overflow: hidden;
+  color: var(--screen-white);
+  font-size: 1.125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.share-dialog header p {
+  margin: 5px 0 0;
+  color: var(--screen-muted);
+  font-size: 0.6875rem;
+}
+.share-dialog header button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--screen-muted);
+  cursor: pointer;
+}
+.share-dialog header button:hover {
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.share-dialog-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.share-dialog-actions > button {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  min-height: 126px;
+  padding: 14px;
+  border: 1px solid var(--surface-border);
+  border-radius: 9px;
+  background: var(--console-inset);
+  color: var(--screen-muted);
+  text-align: left;
+  cursor: pointer;
+}
+.share-dialog-actions > button:hover {
+  border-color: var(--shell-line-strong);
+  background: var(--console-hover);
+}
+.share-dialog-actions > button > span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 5px;
+  border-radius: 8px;
+  background: var(--brand-blurple-wash);
+  color: var(--brand-blurple-bright);
+}
+.share-dialog-actions > button[data-success] > span {
+  background: rgb(73 174 122 / 16%);
+  color: var(--safe-green);
+}
+.share-dialog-actions strong {
+  color: var(--screen-white);
+  font-size: 0.6875rem;
+}
+.share-dialog-actions small {
+  color: var(--screen-muted);
+  font-size: 0.625rem;
+}
+
+@media (max-width: 620px) {
+  .share-dialog {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    border-radius: 14px 14px 0 0;
+    transform: none;
+  }
+  .share-dialog-actions {
+    grid-template-columns: 1fr;
+  }
+  .share-dialog-actions > button {
+    grid-template-columns: 34px minmax(0, 1fr);
+    align-items: center;
+    min-height: 72px;
+  }
+  .share-dialog-actions > button > span {
+    grid-row: 1 / 3;
+    margin: 0;
+  }
+  .share-dialog-actions strong,
+  .share-dialog-actions small {
+    grid-column: 2;
+  }
+}
+
+/* Tactile sharing feedback, after the dialog's own rules on purpose: the
+   copied state has to outrank the hover, because the pointer is still on the
+   button that was just pressed. These lived in account.css, which loaded
+   after the dialog's base while it sat among the workspace skeletons; moved
+   here, the base came last and its hover painted over the green. */
+.share-dialog[data-open] {
+  animation: share-dialog-in var(--motion-normal) var(--ease-out) both;
+}
+.share-dialog[data-closed] {
+  animation: share-dialog-out var(--motion-instant) var(--ease-in) both;
+}
+.share-dialog-actions > button {
+  transition:
+    transform var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    box-shadow var(--motion-quick) var(--ease-out);
+}
+.share-dialog-actions > button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.share-dialog-actions > button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+.share-dialog-actions > button[data-success] {
+  border-color: rgb(73 174 122 / 40%);
+  background: rgb(73 174 122 / 8%);
+  animation: mfa-copy-confirm 320ms var(--ease-out);
+}
+/* The site's hover outline (controls.css) is drawn over the border, 1px in
+   the accent, so with the pointer still on the button it painted the green
+   edge blue. While copied it is drawn in the border's own green: the hover
+   still reads, as a slightly stronger edge, and the state keeps its colour. */
+.share-dialog-actions > button[data-success]:hover {
+  outline-color: rgb(73 174 122 / 40%);
+}
+.share-dialog-actions > button[data-success] > span svg {
+  animation: share-check-pop var(--motion-normal) var(--ease-out);
+}
+.share-dialog header button {
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out),
+    transform var(--motion-instant) var(--ease-out);
+}
+.share-dialog header button:active {
+  transform: scale(0.94);
+}
+@keyframes share-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px)) scale(0.98);
+  }
+}
+@keyframes share-dialog-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 5px)) scale(0.985);
+  }
+}
+@keyframes share-check-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7) rotate(-12deg);
+  }
+}
+@media (max-width: 620px) {
+  .share-dialog[data-open] {
+    animation-name: sheet-in;
+  }
+  .share-dialog[data-closed] {
+    animation-name: sheet-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-dialog[data-state],
+  .share-dialog-actions > button,
+  .share-dialog-actions > button[data-success],
+  .share-dialog-actions > button[data-success] > span svg {
+    animation: none;
+    transition-duration: 0.01ms;
+  }
+}

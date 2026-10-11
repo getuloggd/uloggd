@@ -1,4 +1,5 @@
 import { TabBarSkeleton } from "@/components/ui/tabs";
+import { CoverCaptionSkeleton } from "@/components/shared/cover-card-skeleton";
 import { LibrarySeriesRowSkeleton } from "./library-series-row-skeleton";
 import { Layers } from "lucide-react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
@@ -16,9 +17,16 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
 export function LibraryCollectionSkeleton({
   view = "grid",
   copies = false,
+  views = true,
 }: {
   view?: "grid" | "list";
   copies?: boolean;
+  /**
+   * The Games / Copies / Series tabs, which only the owner has: a visitor's
+   * collection starts at the shelves, and a skeleton drawing the row anyway
+   * waited about 43px taller than the page.
+   */
+  views?: boolean;
 }) {
   return (
     <div
@@ -27,11 +35,21 @@ export function LibraryCollectionSkeleton({
       aria-hidden
       data-shelf-skeleton="library"
     >
-      <TabBarSkeleton
-        count={3}
-        className="library-views min-h-10.5 w-fit justify-self-start"
-      />
-      {!copies && <TabBarSkeleton count={8} className="mb-4 gap-1" />}
+      {views && (
+        <TabBarSkeleton
+          count={3}
+          className="library-views w-fit justify-self-start"
+        />
+      )}
+      {/* All, then the nine shelves the collection filters by. The shelves
+          are shorter tabs than the default (min-h-9.5 in LibraryCollection),
+          so the slots are too, or the toolbar and covers waited 4px low. */}
+      {!copies && (
+        <TabBarSkeleton
+          count={10}
+          className="mb-4 gap-1 max-sm:-mx-0.5 max-sm:px-0.5 [&>span]:min-h-9.5"
+        />
+      )}
       <div className="library-toolbar library-loading-controls">
         <span className="skeleton-block" />
         <span className="skeleton-block" />
@@ -40,14 +58,14 @@ export function LibraryCollectionSkeleton({
       <div className="library-results-meta">
         <span className="skeleton-block" />
       </div>
+      {/* The cover (`.library-loading-card > i`, which the list view
+          shrinks to its thumbnail) and the card's own caption, so a row of
+          placeholders is as tall as a row of cards. */}
       <section className="library-results" data-view={view}>
         {Array.from({ length: 12 }, (_, index) => (
           <div className="library-loading-card" key={index}>
             <i className="skeleton-block" />
-            <div>
-              <b className="skeleton-block" />
-              <em className="skeleton-block" />
-            </div>
+            <CoverCaptionSkeleton />
           </div>
         ))}
       </section>
@@ -59,10 +77,13 @@ export function LibrarySkeleton({
   series = false,
   copies = false,
   view = "grid",
+  owner = false,
 }: {
   series?: boolean;
   copies?: boolean;
   view?: "grid" | "list";
+  /** The viewer's own library, which shows who can see it above the numbers. */
+  owner?: boolean;
 }) {
   return (
     <main
@@ -73,25 +94,31 @@ export function LibrarySkeleton({
     >
       <header className="library-hero">
         <div className="library-hero-content library-loading-hero">
-          <span />
+          {/* The avatar's three sizes, from library/styles/workspace.css. */}
+          <span className="skeleton-block size-16 rounded-12 max-[960px]:size-14 max-sm:size-12 max-sm:rounded-9" />
           <div>
-            <i />
-            <i />
-            <i />
+            <i className="skeleton-block" />
+            <i className="skeleton-block" />
+            <i className="skeleton-block" />
           </div>
-          {!series && <LibraryStatsSkeleton />}
+          {/* The page's own column: who can see the library (its owner only),
+              then the numbers. */}
+          {(owner || !series) && (
+            <div className="library-hero-side">
+              {owner && (
+                <span className="skeleton-block h-13 w-65 max-w-full rounded-10 max-sm:w-full" />
+              )}
+              {!series && <LibraryStatsSkeleton />}
+            </div>
+          )}
         </div>
       </header>
       <div className="library-page-body">
-        <div className="library-context-bar library-loading-context">
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
-        </div>
         {series ? (
           <div className="library-workspace">
             <TabBarSkeleton
               count={3}
-              className="library-views min-h-10.5 w-fit justify-self-start"
+              className="library-views w-fit justify-self-start"
             />
             <section className="series-workspace">
               <header className="skeleton-series-header">
@@ -111,7 +138,11 @@ export function LibrarySkeleton({
             </section>
           </div>
         ) : (
-          <LibraryCollectionSkeleton view={view} copies={copies} />
+          <LibraryCollectionSkeleton
+            view={view}
+            copies={copies}
+            views={owner}
+          />
         )}
       </div>
     </main>

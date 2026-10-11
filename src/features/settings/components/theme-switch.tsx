@@ -9,6 +9,7 @@ import {
 import { THEME_CHANGE_EVENT, saveThemePreference } from "./theme-manager";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 function readPreference(): ThemePreference | null {
   try {
@@ -33,6 +34,11 @@ function subscribe(changed: () => void) {
  * have no settings of their own (the developer docs and portal). It saves
  * the same preference Configurações → Aparência does; a gray or onyx theme
  * chosen there simply shows no icon lit here.
+ *
+ * Built on the shared radio group, so it is one tab stop that the arrow keys
+ * move within, as a radio group is everywhere else. The buttons it replaced
+ * wore the radio roles without the behaviour: three tab stops, and arrows
+ * that did nothing. Each option is 32px, and 40px on a touch screen.
  */
 export function ThemeSwitch({
   lang,
@@ -52,36 +58,30 @@ export function ThemeSwitch({
     { value: "dark", icon: Moon, label: tri(lang, "Escuro", "Dark", "Oscuro") },
   ] as const;
   return (
-    <div
+    <RadioGroup
       className={cn(
         "inline-flex items-center gap-0.5 rounded-full border border-line bg-panel p-0.5",
         className,
       )}
-      role="radiogroup"
+      value={current}
+      onValueChange={(value) => saveThemePreference(value as ThemePreference)}
       aria-label={tri(lang, "Tema", "Theme", "Tema")}
     >
       {options.map(({ value, icon: Icon, label }) => (
-        <button
+        <RadioGroupItem
           key={value}
-          type="button"
-          role="radio"
-          aria-checked={current === value}
+          value={value}
           aria-label={label}
-
-          className={cn(
-            "grid size-7 cursor-pointer place-items-center rounded-full transition-colors duration-(--motion-quick) focus-visible:outline-2 focus-visible:outline-brand-bright",
-            current === value ? "bg-hover text-fg" : "text-muted hover:text-fg",
-          )}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            saveThemePreference(value);
-          }}
-          data-ui
+          className="group grid size-8 place-items-center rounded-full pointer-coarse:size-10"
+          // Inside the portal's account menu: a click here chooses a theme,
+          // it is not a click on the menu.
+          onClick={(event) => event.stopPropagation()}
         >
-          <Icon size={15} aria-hidden />
-        </button>
+          <span className="grid size-7 place-items-center rounded-full text-muted transition-colors duration-(--motion-quick) group-hover:text-fg group-data-checked:bg-hover group-data-checked:text-fg pointer-coarse:size-9">
+            <Icon size={15} aria-hidden />
+          </span>
+        </RadioGroupItem>
       ))}
-    </div>
+    </RadioGroup>
   );
 }

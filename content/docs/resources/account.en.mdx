@@ -13,3 +13,64 @@ makes this safe, so there is none: session only.
 A key that tries answers `403 forbidden`.
 
 <Resource slug="account" />
+
+## Proving it is you
+
+Clearing data (`DELETE /api/v1/account/data`) cannot be taken back, so a
+session alone is not enough for it: somebody who finds a laptop left signed in
+has a session. The request carries a JSON body with proof that the owner is
+the one asking now:
+
+- An account with a password sends it as `password`, every time.
+- An account without one (it signs in with Google, Discord, Twitch or a
+  passkey) needs nothing more if its session started in the last 15 minutes.
+  After that it signs in again, or, with two-factor on, sends `code`: six
+  digits from the authenticator app or a recovery code.
+
+A refusal is `403 forbidden` with a `reason` to act on:
+
+```json
+{
+  "error": {
+    "code": "forbidden",
+    "message": "Sign in again to do this: the session has to have started in the last 15 minutes.",
+    "reason": "reauthentication_required",
+    "second_factor": true
+  }
+}
+```
+
+`reason` is one of `password_required`, `password_incorrect`,
+`reauthentication_required` (with `second_factor`, whether a `code` would do)
+and `code_incorrect`. Each account gets 10 tries at a password or a code every
+15 minutes; past that the answer is `429 rate_limited` with `reason`
+`too_many_attempts` and `retry_after` in seconds.
+
+Before any of that, a session that still owes its second factor (the account
+has two-factor on and the code was not entered at sign-in) gets
+`403 forbidden` with `reason` `mfa_required`, whatever the body carries. The
+way through is finishing the two-factor step of signing in; a `code` in the
+body does not stand in for it.
+
+An old session cannot make itself new to get past this. For an account
+without a password, the sign-in endpoints that would hand it a fresh session,
+a second factor or a passkey (turning two-factor on or off, finishing its
+setup, reading the authenticator secret, making recovery codes, registering a
+passkey) refuse once the session is older than those 15 minutes, and the way
+through is the same: sign in again. They live under `/api/auth`, the site's
+sign-in service, and answer `403` in its shape:
+
+```json
+{
+  "code": "RECENT_SIGN_IN_REQUIRED",
+  "message": "Sign in again to do this: the session has to have started in the last 15 minutes."
+}
+```
+
+Setting a first password (`POST /api/account/password`, the site's route for
+it) follows the same rule, because a password is also a proof that outlives
+the session: past those 15 minutes the answer is `403` with
+`{ "error": "reauthentication_required", "second_factor": false }`.
+
+An account with a password is unaffected: its proof is the password, and no
+new session stands in for it.

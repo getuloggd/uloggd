@@ -1,9 +1,4 @@
 /* Single-title workspaces and curated list management. */
-.account-settings-page {
-  max-width: none;
-  padding: 0;
-}
-
 .lists-page {
   display: grid;
   gap: 28px;

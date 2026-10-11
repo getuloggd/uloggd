@@ -26,6 +26,7 @@ import { RelativeTime } from "@/components/shared/relative-time";
 import { JournalGallery } from "@/features/journal/components/journal-gallery";
 import { ActivityEntryActions } from "./activity-entry-actions";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
+import { ReportAction } from "@/features/moderation/components/report-action";
 import { LikeButton } from "@/components/shared/like-button";
 import { ReviewMarkdownPreview } from "@/features/reviews/components/review-markdown-preview";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
@@ -280,7 +281,7 @@ export function ActivityStream({
                   {entry.mastered && (
                     <span>
                       <Trophy size={13} />{" "}
-                      {tri(lang, "Dominado", "Mastered", "Dominado")}
+                      {tri(lang, "Platinado", "Mastered", "Platinado")}
                     </span>
                   )}
                   {entry.replay && <span>{t.replay}</span>}
@@ -456,6 +457,19 @@ export function ActivityStream({
                 {tri(lang, "Ver sessão", "View session", "Ver sesión")}
               </Link>
             )}
+            {/* Somebody else's review or session, reported from the card
+                that shows it rather than only from its own page. */}
+            {(entry.kind === "review" || entry.kind === "diary") &&
+              entry.profile.username && (
+                <ReportAction
+                  kind={entry.kind === "review" ? "REVIEW" : "DIARY"}
+                  id={entry.id}
+                  username={entry.profile.username}
+                  authorId={entry.profileId}
+                  lang={lang}
+                  compact
+                />
+              )}
             {/* Your own post, wherever it is shown. A screenshot used to be
                   the exception here, so the only way to take one down was to
                   open its page and find the menu; everything of yours now

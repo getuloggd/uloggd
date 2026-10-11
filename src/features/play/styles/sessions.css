@@ -143,8 +143,11 @@
    is one line until it is asked for: game, clock, the last thing noted, and
    the two buttons that matter. It lives in the shell, so it does not restart
    when somebody walks to another page. On a phone it is a strip along the
-   bottom that leaves the create button clear, because the create button is
-   still where everything else on the site begins. */
+   bottom, edge to edge: the create button lives in the top bar now, so the
+   corner it used to float in is free. The site footer keeps room for the
+   closed bar while there is one (platform-footer.tsx), so its last row can
+   be scrolled clear: change the bar's height or offset and that room with
+   it. */
 .play-bar {
   position: fixed;
   z-index: 30;
@@ -440,15 +443,13 @@
   color: var(--screen-white);
 }
 @media (max-width: 900px) {
-  /* The create button owns the bottom right corner, so the strip stops short
-     of it and stays one line tall until it is opened. */
+  /* Edge to edge, one line tall until it is opened. It used to stop 86px
+     short of the right edge for the floating create button, which is in the
+     top bar now. */
   .play-bar {
-    right: 86px;
+    right: 12px;
     left: 12px;
     width: auto;
-  }
-  .play-bar[data-open] {
-    right: 12px;
   }
   .play-bar-stop {
     width: 34px;

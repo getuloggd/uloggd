@@ -16,6 +16,8 @@ export type AuthSession = {
   twoFactorEnabled: boolean;
   legacyMfaReenrollment: boolean;
   legacyPasskeyReenrollment: boolean;
+  /** When this session started: a recent sign-in is a proof of presence. */
+  signedInAt: Date;
 };
 
 export async function sessionFromHeaders(
@@ -34,6 +36,7 @@ export async function sessionFromHeaders(
     twoFactorEnabled: current.user.twoFactorEnabled === true,
     legacyMfaReenrollment: current.user.legacyMfaReenrollment === true,
     legacyPasskeyReenrollment: current.user.legacyPasskeyReenrollment === true,
+    signedInAt: new Date(current.session.createdAt),
   };
 }
 

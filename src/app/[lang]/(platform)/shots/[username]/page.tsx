@@ -75,12 +75,15 @@ export default async function ScreenshotsGalleryPage({ params }: Props) {
     <main className="social-page workspace-layout-page reviews-page">
       <WorkspaceHero
         profile={profile}
-        title={tri(
-          lang,
-          `Capturas de ${name}`,
-          `${name}'s screenshots`,
-          `Capturas de ${name}`,
-        )}
+        title={{
+          name,
+          template: tri(
+            lang,
+            "Capturas de {name}",
+            "{name}'s screenshots",
+            "Capturas de {name}",
+          ),
+        }}
         description={tri(
           lang,
           `A galeria pública de momentos que @${profile.username} guardou.`,

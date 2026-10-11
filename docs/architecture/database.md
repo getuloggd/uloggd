@@ -95,9 +95,264 @@ them.
 Every action goes through a `security definer` function that checks the caller
 with `private.is_moderator()` and refuses a target the caller may not act on: a
 moderator cannot touch staff, an admin cannot touch another admin, and nobody
-can moderate themselves. Each one writes the audit line and the notice to the
-person in the same transaction as the change, so a removal that happened and a
-person who was never told cannot come apart.
+can moderate themselves. Deciding a report follows the same rule with one
+difference: an admin may decide a report about another admin, since somebody
+has to and nobody outranks an admin. So nobody decides a report about
+themselves (22023), a moderator decides reports about ordinary accounts only
+(42501), and an admin any other report; the console's bulk decision calls
+`moderate_report` once per report, so the rule holds there too. Each one
+writes the audit line and the notice to the person in the same transaction as
+the change, so a removal that happened and a person who was never told cannot
+come apart.
+
+A report decision is taken against the state the moderator saw.
+`moderate_report(target_report, next_status, note, expected_status)` locks the
+report, and when `expected_status` is given and no longer matches it refuses
+with 55006 and the current status in HINT. The allowed moves are: OPEN to
+REVIEWING, RESOLVED or DISMISSED; REVIEWING to RESOLVED, DISMISSED or back to
+OPEN (released); a closed report reopens to REVIEWING (an undo) only when the
+caller names the closed status it is undoing, and taking over somebody else's
+REVIEWING report also needs `expected_status`. Anything else is 55006 too, even
+without `expected_status`, so a stale console can no longer turn a resolved
+report into a dismissed one. An undo is also refused with 55006 when the
+reporter has filed a newer report about the same item since this one closed
+(a person keeps one open report per item, below); HINT then carries that newer
+report's status. `reviewed_by` is who took the report (kept when
+somebody else decides it), `decided_by` is who resolved or dismissed it, set
+by a trigger on every path that closes a report, removals included. Each move
+writes one audit line (`REPORT_REVIEWING`, `REPORT_RELEASED`,
+`REPORT_RESOLVED`, `REPORT_DISMISSED`, `REPORT_REOPENED`) with `from` and `to`
+in its metadata. A note given with a move replaces the report's note; a move
+without one keeps it.
+
+The audit trail outlives the people in it. `moderation_actions.moderator_id`
+and `profile_moderation_state.moderated_by` are `ON DELETE SET NULL`, so a
+moderator's account can be deleted, their entries stay, and the suspensions
+they imposed stay in force; the readers say `moderator_deleted` rather than
+keep a name the person took with them.
+
+Spoilers are fixed rather than deleted: `SPOILER` is a report reason for
+reviews, sessions, lists, screenshots and both kinds of comment (a check
+refuses it on a profile report), comments carry `contains_spoilers` like posts
+do, and `moderate_spoiler(post_kind, target_post, spoilers, reason,
+target_report)` sets the flag on a review, session, screenshot or comment
+under the usual hierarchy, logs `SPOILER_MARKED` or `SPOILER_UNMARKED`, and
+resolves a report named with it. Editing a review or a session saves the
+author's own choice of flag, so an author can still turn it off again.
+
+A removal or a mark that changes nothing (the comment or the screenshot was
+already removed, the flag already set) still answers the open report it names:
+`moderate_spoiler`, `moderate_content_comment`, `moderate_profile_comment` and
+`moderate_screenshot` resolve it under the caller's name with a
+`REPORT_RESOLVED` audit line (`content_unchanged` in its metadata) and still
+return false, so the caller knows the content itself did not change.
+
+The console's route (`/api/moderation`) answers a removal or a spoiler mark
+with `{changed, report}`: the function's boolean and the named report's
+status, read in the same transaction, so the console calls the content removed
+and the report resolved only when they are. A bulk decision answers per report
+for a report that no longer exists (P0002), that somebody else decided first
+(55006) or that is outside the caller's reach (22023, 42501), because the
+reports before it have already committed; a request refused on every report
+is refused as a whole. A 23505 is answered as a 409 conflict. The console
+offers no decision, removal or bulk selection on a report outside the reader's
+reach, by the same rule as `moderate_report` (`mayDecideReport` in
+`src/features/moderation/queue-filters.ts`).
+
+The console reads through staff-only definer functions that answer nobody
+else with an empty result: `moderation_reports` (the queue, filtered by status,
+reason and target kind, oldest first with CHILD_SAFETY, SELF_HARM and VIOLENCE
+on top for the active statuses, every row carrying a preview of its target,
+the people involved and how many other open reports name the same item and the
+same account), `moderation_report_counts`, `moderation_account_record` (age,
+suspension, warnings, bans and removals with dates and reasons, reports
+received, open and filed), `moderation_audit_log` (filterable by moderator,
+action and target handle) and `moderation_staff`. Game titles are not in this
+database; previews carry `igdb_id` and `game_slug` for the catalogue to name.
+
+The queue has a "taken by me" view: `moderation_reports(taken_by_me => true)`
+reads the REVIEWING reports whose `reviewed_by` is the caller, whatever
+`report_status` says, and `moderation_report_counts` returns that number as
+`mine` on its REVIEWING row (0 on the others). `report_ids` reads named reports
+(at most 100) in any status, which is how an audit line opens its report.
+Each audit line carries `content`, what it acted on in the shape the console's
+links read (`kind`, `id`, `exists`, `public_id`, `deleted`, `username`, and
+`posted_on` for a comment): taken from the line's metadata, or from the report
+it names, and null for a decision about an account. A removed review, session
+or list answers `exists: false`, since the row is gone.
+
+A person has at most one open (OPEN or REVIEWING) report per item, for every
+kind: unique partial indexes on `reports` hold it, so two requests racing past
+the API's own check meet a 23505 that the API answers as 409. Migration 0117
+dismissed the duplicates already filed, keeping the oldest and naming it in the
+note of each one closed.
+
+A removed comment stays in its thread as an empty tombstone, and
+`removed_by_staff` says whether a moderator took it down
+(`moderate_content_comment`, `moderate_profile_comment`) rather than its
+author or the owner of the post or wall deleting it. Only those functions set
+it, a check keeps it on removed rows only, and the removals made before it
+existed were marked from their COMMENT_REMOVED audit lines.
+
+## What a reader may not see
+
+`author_hidden_from_viewer(author)` is the one question every read asks about
+whoever wrote a row: is there a block between the reader and them, or is the
+author suspended and the reader neither the author nor staff. The read
+policies of reviews, sessions, lists, screenshots, runs and both comment tables
+use it in place of `viewer_blocked_with`, at one call per row as before, and
+so do the definer readers that bypass those policies (`content_comments_visible`,
+`diary_entry_visible`, `folder_has_visible_list`, `journey_overview`,
+`tierlist_live_ids`, `get_content_comments`, `get_content_comment_counts`).
+List items, tiers and folder entries read their list through its policy, so
+they follow. A suspension therefore hides an account's content on every
+surface, the home feed and other people's threads included, until it ends; the
+profile page's notice is a presentation of the same rule. A comment is hidden
+when its own author is hidden from the reader, not only when the post's owner
+is, and replying to a comment across a block is refused.
+
+Profiles themselves stay readable. A list of people leaves suspended accounts
+out with `hidden_suspended_profiles()`, the set of accounts that rule hides
+for being suspended (every active suspension but the caller's own, and none
+for staff), read once per query as an anti-join. Calling
+`profile_suspension(id)` for every row instead costs one definer call per
+matching profile, which with an empty search is every profile: on 20,000
+synthetic profiles that made the people search about seven times slower,
+where the anti-join added a few milliseconds.
+
+The home feed walks `(created_at desc, id desc)` indexes on reviews, sessions
+and screenshots and stops once a page is full; before them every home page
+scanned each table and ran the visibility check on every row.
+
+## Things that go with what they point at
+
+Notifications are found by `target_id` (indexed). Removing a comment, by its
+author or by a moderator, deletes the notifications quoting it. A removed
+comment keeps its likes on the tombstone until the row itself is deleted,
+except where the removal deletes them itself (a moderator's removal, a profile
+comment's delete); deleting a review, session, list, screenshot or award
+deletes its likes, its comments and, through each comment's own trigger, their
+likes and notifications. Moderation notices point at the removed item too and
+are never touched by this cleanup.
+
+`require_mfa_for_mutation` refuses a mutation from a suspended account or from
+a session missing its second factor, and it guards `content_likes`. A like
+deleted by a trigger is exempt (`pg_trigger_depth() > 1`): it is the cleanup
+after a deletion that was already allowed, and holding it to the caller's
+second factor made deleting a comment or a screenshot fail only when somebody
+had liked it (every API key of a two-factor account, every suspended author).
+No caller can reach that exemption: `content_likes` has no delete policy, and
+`toggle_content_like`, the only way to remove one's own like, deletes at depth
+one, where both checks apply.
+
+A comment that an open report (OPEN or REVIEWING) is about outlives the post it
+was on: deleting the post keeps it and the comments it answers (a reply is read
+against what it replied to, and `parent_id` cascades), and deletes the rest
+(`private.forget_post_comments`). Readers cannot reach what stays, since a
+comment is only as visible as its post; the console still shows it. When the
+last open report about it closes, or goes with its reporter's account, a
+trigger on `reports` runs the same rule again and the kept thread goes. An undo
+after that reopens a report whose comment no longer exists. Comments left on
+posts deleted before these triggers were removed once, by 0118, under the same
+rule.
+
+Deleting an account runs every cascade from its profile first, one
+referencing table at a time in the order of the cascade triggers' names
+(`RI_ConstraintTrigger_a_<oid>`, so whatever order the database created them
+in), and only then the cleanups those cascades queued. Because these cleanups
+delete other people's likes and comments, two accounts that touched each other
+used to lock the same rows in opposite orders: deleting an author and somebody
+who liked their review at the same moment deadlocked on the like's
+notification. Four rules, all in 0118, keep that from happening:
+
+- Account deletions take their turn. A `BEFORE DELETE ... FOR EACH STATEMENT`
+  trigger on `profiles` (`private.serialize_account_deletion`) takes one
+  transaction-level advisory lock before the first profile row is touched, so
+  a second deletion waits for the first to commit. Before that point a
+  deletion holds only its own user's auth rows, which no other deletion
+  reaches, so the wait cannot close a cycle. It also covers the older cases
+  with the same shape (two accounts that liked or notified each other, a
+  report and its audit lines naming both). A deletion that waits longer than
+  the request's `lock_timeout` fails with 55P03 and can be retried.
+- The comments and likes a deletion removes go first. A `BEFORE DELETE` row
+  trigger on `profiles` (`private.forget_account_social`) deletes, before any
+  cascade, the account's own comments, every comment on its wall and the
+  comments under its posts (by `forget_post_comments`, so a comment an open
+  report is about stays exactly as the posts' own cleanups would leave it),
+  then its own likes and the likes on its posts, each followed at once by what
+  its rows' own triggers clear (the likes on a comment, the notifications of a
+  comment or a like). The cascades and the posts' cleanups would delete the
+  same rows later; taking them here makes the order comments, likes,
+  notifications on every database, whatever the trigger names say. Before
+  this, an account that had liked a comment under its own review or on its
+  own wall took that like first and reached the comment only through a later
+  cascade, and somebody taking back a like on one of its posts met its
+  notification cascade before the post's cleanup reached the like.
+- The cleanups of a deleted post or comment (`forget_post_social`,
+  `forget_award_social`, `cleanup_screenshot_notifications`,
+  `forget_comment_social`) take comments, then likes, then notifications, the
+  same order, so deleting a liked post or comment while the liker deletes
+  their account waits instead of deadlocking. The removals that delete a
+  comment's likes themselves (`moderate_content_comment`,
+  `moderate_profile_comment`, `delete_profile_comment`) delete them before the
+  update that empties the comment, because that update's trigger clears the
+  comment's notifications. None of these take the account lock: posts are
+  deleted far more often than accounts.
+- A moderator's removal of a comment or a screenshot
+  (`moderate_content_comment`, `moderate_profile_comment`,
+  `moderate_screenshot`) takes the author's profile row, shared
+  (`FOR KEY SHARE`), before the content. It used to lock
+  the content first and reach that row only when its audit line and notice
+  checked their foreign keys, while the author's own account deletion holds
+  the row from its first step and reaches the content after. Now one waits for
+  the other; a removal that waited for the deletion finds the content gone and
+  answers P0002, as it does for anything already deleted.
+
+`tests/db/concurrent-deletions.test.mts` replays each case with a forced
+interleaving. What remains is two rows of one kind reached through different
+indexes in different orders (somebody deleting two posts at once that the same
+person liked, in the same instant that person deletes their account), and the
+moderator's other actions on a person's content or reports (removing a review,
+session or list, marking a spoiler, deciding a report), which still lock the
+content or the report before that person's profile row and so can meet the
+person's own account deletion halfway. Both are much rarer, fail with 40P01,
+and can be retried.
+
+`game_list_items` refuses rows for a tier list, whose board reads
+`tierlist_items`, and a statement trigger moves a list's `updated_at` whenever
+its items are added, removed, reordered or annotated.
+
+A review writes the game's own rating (`user_games.quick_rating`, in steps of
+ten) only when it carries a rating and no newer review of the game carries
+one, and an edit only when that rating changed; text-only and recommendation
+reviews leave it alone, and do not count as newer either. `create_review`,
+`update_review` and `delete_review` share that source rule. Deleting a review (`delete_review`) or removing it
+(`moderate_post`) touches the rating only when that review was its source: it
+carried a score, no newer review of the game carries one, and the card still
+shows its score as `create_review` rounds it. The rating then falls back to the
+newest remaining rated review, or to none. Stars set by hand afterwards, and
+any review that never set the rating, are left alone.
+
+## Follow requests
+
+A private account's followers arrive as requests. `review_follow_request`
+answers one, `review_all_follow_requests(approve)` answers every request
+waiting on the caller in one statement and returns how many, and
+`set_profile_privacy(false)` approves them all when the account opens. The
+follow limit (30 in five minutes, a trigger on `follows` and
+`follow_requests`) charges the person who files a request or follows. A follow
+written by an approval, whose followed account is the caller, is not charged
+to the approver: the requester paid when the request was filed, and opening an
+account with more than 30 people waiting used to fail with 53400.
+
+`update_journey_details` clears a run's details named in `clear_fields`
+(`status`, `started_on`, `finished_on`, `difficulty`, `progress`, `replay`,
+`mastered`, `library_entry_id`); setting and clearing one detail at once, or a
+finish before the start, is refused with 22023.
+
+The account export carries each list's items, a tier list's tiers and placed
+games, copies, awards, likes, folders, ignored games, drafts and the profile
+layout; clearing the library clears its copies.
 
 ## Commands
 

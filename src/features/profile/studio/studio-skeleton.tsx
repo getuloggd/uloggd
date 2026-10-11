@@ -1,10 +1,45 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { cn } from "@/shared/utils/utils";
+import {
+  parsePanelPrefs,
+  readPanelPrefs,
+  subscribePanelPrefs,
+  type PanelSide,
+} from "./studio-panels";
+
+/**
+ * Where a side panel is drawn while the studio loads, as the workspace will
+ * draw it: the owner's stored choice from lg up when there is one, otherwise
+ * the defaults (open from xl, folded to its rail between lg and xl; nothing
+ * is selected yet, so the properties fold too).
+ */
+function panelClasses(chosen: boolean | undefined) {
+  if (chosen === true) return { rail: "hidden", panel: "hidden lg:flex" };
+  if (chosen === false) return { rail: "hidden lg:flex", panel: "hidden" };
+  return { rail: "hidden lg:flex xl:hidden", panel: "hidden xl:flex" };
+}
+
 /**
  * The studio while it loads: the same full-screen bar, panels and canvas the
  * workspace draws, at the same sizes, so nothing jumps when it arrives. Three
  * panels from xl up, the side panels folded to their rails between lg and xl
  * (the workspace's defaults); the canvas and the bottom toolbar below lg.
+ *
+ * A client component so it can read the panels the owner folded or opened on
+ * this device (studio-panels.ts): drawn from the defaults, a returning editor
+ * who had folded the palette saw it open and then collapse into its rail, and
+ * the canvas changed width. On the server, and before hydration, there is no
+ * stored choice to read, so the defaults are drawn.
  */
 export function StudioSkeleton() {
+  const prefs = parsePanelPrefs(
+    useSyncExternalStore(subscribePanelPrefs, readPanelPrefs, () => null),
+  );
+  const side = (name: PanelSide) => panelClasses(prefs[name]);
+  const insert = side("insert");
+  const properties = side("properties");
   return (
     <main
       aria-busy="true"
@@ -31,12 +66,22 @@ export function StudioSkeleton() {
         <span className="skeleton-block h-9 w-24 rounded-8 pointer-coarse:h-11" />
       </div>
       <div className="flex min-h-0 flex-1">
-        <div className="hidden w-12 flex-none flex-col items-center gap-2 border-r border-line bg-panel py-2.5 lg:flex xl:hidden">
+        <div
+          className={cn(
+            "w-12 flex-none flex-col items-center gap-2 border-r border-line bg-panel py-2.5",
+            insert.rail,
+          )}
+        >
           {Array.from({ length: 3 }, (_, index) => (
             <span key={index} className="skeleton-block size-8 rounded-8" />
           ))}
         </div>
-        <div className="hidden w-68 flex-none flex-col gap-4 border-r border-line bg-panel p-3 xl:flex">
+        <div
+          className={cn(
+            "w-68 flex-none flex-col gap-4 border-r border-line bg-panel p-3",
+            insert.panel,
+          )}
+        >
           <span className="skeleton-block h-8 w-full rounded-8" />
           <span className="skeleton-block h-9.5 w-full rounded-8" />
           {Array.from({ length: 5 }, (_, index) => (
@@ -64,12 +109,22 @@ export function StudioSkeleton() {
             </div>
           </div>
         </div>
-        <div className="hidden w-12 flex-none flex-col items-center gap-2 border-l border-line bg-panel py-2.5 lg:flex xl:hidden">
+        <div
+          className={cn(
+            "w-12 flex-none flex-col items-center gap-2 border-l border-line bg-panel py-2.5",
+            properties.rail,
+          )}
+        >
           {Array.from({ length: 2 }, (_, index) => (
             <span key={index} className="skeleton-block size-8 rounded-8" />
           ))}
         </div>
-        <div className="hidden w-80 flex-none flex-col gap-4 border-l border-line bg-panel p-4 xl:flex">
+        <div
+          className={cn(
+            "w-80 flex-none flex-col gap-4 border-l border-line bg-panel p-4",
+            properties.panel,
+          )}
+        >
           <span className="skeleton-block h-4 w-28 rounded-6" />
           <span className="skeleton-block h-3 w-full rounded-5" />
           {Array.from({ length: 4 }, (_, index) => (

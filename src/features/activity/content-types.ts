@@ -69,7 +69,13 @@ export type JourneyRecord = Pick<
   | "created_at"
   | "updated_at"
   | "profiles"
-> & { title: string };
+> & {
+  title: string;
+  /** Read by the owner's run list (`GET /journal/journeys`). */
+  status?: string | null;
+  started_on?: string | null;
+  finished_on?: string | null;
+};
 export type ListItem = {
   id: string;
   igdb_id: number;

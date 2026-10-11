@@ -1,11 +1,15 @@
 "use client";
-import type { Profile } from "@/features/settings/profile-types";
+import {
+  PROFILE_TEXT_LIMITS,
+  type Profile,
+} from "@/features/settings/profile-types";
 
 import { getMediaUrl } from "@/features/media/media-url";
 
 import { ShallowLink } from "@/components/shared/shallow-link";
 import { avatarInitial } from "@/features/profile/avatar";
-import { api, settle } from "@/shared/api/api-client";
+import { api, ApiError, settle } from "@/shared/api/api-client";
+import { useApi } from "@/shared/hooks/use-api";
 
 /* eslint-disable @next/next/no-img-element */
 
@@ -32,7 +36,12 @@ import {
 } from "@/components/shared/page-sections";
 import dynamic from "next/dynamic";
 import { MarkdownEditor } from "@/components/shared/markdown/lazy-markdown-editor";
-import { ProfileImageHistory } from "./profile-image-history";
+import {
+  ProfileImageHistory,
+  type ImageHistorySlot,
+} from "./profile-image-history";
+import { settingsQuietButtonClass } from "./settings-card";
+import { useSettingsTabDirty } from "./settings-tab-state";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 const ImageCropDialog = dynamic(
@@ -42,6 +51,8 @@ const ImageCropDialog = dynamic(
     ),
   { ssr: false },
 );
+
+type ImageKind = "avatar" | "banner";
 
 // People paste the whole profile URL ("instagram.com/foo",
 // "https://youtube.com/@chan") or an @handle; the RPC only accepts the bare
@@ -71,8 +82,8 @@ function ImageError({
   error,
   kind,
 }: {
-  error: { kind: "avatar" | "banner"; text: string } | null;
-  kind: "avatar" | "banner";
+  error: { kind: ImageKind; text: string } | null;
+  kind: ImageKind;
 }) {
   if (!error || error.kind !== kind) return null;
   return (
@@ -83,11 +94,121 @@ function ImageError({
   );
 }
 
+/**
+ * What just happened to a picture, in its card: the crop dialog closes on
+ * success, and a picture that changed with nothing said about it read as
+ * maybe having changed.
+ */
+function ImageNotice({
+  notice,
+  kind,
+}: {
+  notice: { kind: ImageKind; text: string } | null;
+  kind: ImageKind;
+}) {
+  return (
+    <p
+      className={cn(
+        "m-0 flex items-center gap-2 px-4 text-11 text-success sm:px-5",
+        notice?.kind === kind ? "pb-4" : "sr-only",
+      )}
+      role="status"
+    >
+      {notice?.kind === kind && (
+        <>
+          <CheckCircle2 className="flex-none" size={14} aria-hidden />
+          {notice.text}
+        </>
+      )}
+    </p>
+  );
+}
+
+const L = PROFILE_TEXT_LIMITS;
+
 const SOCIAL_RULES = {
-  youtube: /^[A-Za-z0-9._-]{1,100}$/,
-  instagram: /^[A-Za-z0-9._]{1,30}$/,
-  twitter: /^[A-Za-z0-9_]{1,15}$/,
+  youtube: new RegExp(`^[A-Za-z0-9._-]{1,${L.youtube_username}}$`),
+  instagram: new RegExp(`^[A-Za-z0-9._]{1,${L.instagram_username}}$`),
+  twitter: new RegExp(`^[A-Za-z0-9_]{1,${L.twitter_username}}$`),
 } as const;
+
+/**
+ * How many characters a field holds out of how many it can. Hidden from the
+ * field's name (the label would otherwise read "Nome de exibição 12/60") and
+ * attached as its description instead, so it is read once, after the name.
+ */
+function FieldCounter({
+  id,
+  value,
+  max,
+}: {
+  id: string;
+  value: number;
+  max: number;
+}) {
+  return (
+    <small id={id} aria-hidden>
+      {value}/{max}
+    </small>
+  );
+}
+
+/** The field a refused save was about, named the way the form names it. */
+function fieldLabel(field: keyof typeof L, lang: UiLang) {
+  switch (field) {
+    case "display_name":
+      return tri(lang, "Nome de exibição", "Display name", "Nombre visible");
+    case "pronouns":
+      return tri(lang, "Pronomes", "Pronouns", "Pronombres");
+    case "bio":
+      return "Bio";
+    case "thought":
+      return tri(
+        lang,
+        "Pensamento atual",
+        "Current thought",
+        "Pensamiento actual",
+      );
+    case "youtube_username":
+      return "YouTube";
+    case "instagram_username":
+      return "Instagram";
+    case "twitter_username":
+      return "X";
+  }
+}
+
+/**
+ * The reason a save was refused, by field when the API says which. Every
+ * refusal used to read "Nada foi alterado, tente de novo", which for a field
+ * over its limit was advice that could never work.
+ */
+function saveErrorText(error: unknown, lang: UiLang) {
+  if (error instanceof ApiError && error.code === "invalid_request") {
+    const field = (Object.keys(L) as Array<keyof typeof L>).find((name) =>
+      error.message.startsWith(`${name} `),
+    );
+    if (field)
+      return tri(
+        lang,
+        `${fieldLabel(field, lang)}: passou do limite de ${L[field]} caracteres.`,
+        `${fieldLabel(field, lang)}: over the ${L[field]}-character limit.`,
+        `${fieldLabel(field, lang)}: supera el límite de ${L[field]} caracteres.`,
+      );
+    return tri(
+      lang,
+      "Algum campo não foi aceito. Confira os limites e os nomes de usuário.",
+      "A field was not accepted. Check the limits and the usernames.",
+      "Algún campo no fue aceptado. Revisa los límites y los nombres de usuario.",
+    );
+  }
+  return tri(
+    lang,
+    "Não foi possível salvar. Nada foi alterado, tente de novo.",
+    "Could not save. Nothing changed, try again.",
+    "No se pudo guardar. Nada cambió, inténtalo de nuevo.",
+  );
+}
 
 export function ProfileSettingsPanel({
   initial,
@@ -102,6 +223,14 @@ export function ProfileSettingsPanel({
   const [detailsDirty, setDetailsDirty] = useState(false);
   const [profile, setProfile] = useState(initial);
   const [thought, setThought] = useState(initial.thought ?? "");
+  // What the fields hold right now, for their counters and for the preview in
+  // the avatar card. The inputs stay uncontrolled so the form's native reset
+  // still means "as it was saved".
+  const [draft, setDraft] = useState({
+    displayName: initial.display_name ?? "",
+    pronouns: initial.pronouns ?? "",
+    bio: initial.bio ?? "",
+  });
   const [drawer, setDrawer] = useState(initial.drawer ?? "");
   const [savedDrawer, setSavedDrawer] = useState(initial.drawer ?? "");
   const [drawerMessage, setDrawerMessage] = useState<string | null>(null);
@@ -109,7 +238,7 @@ export function ProfileSettingsPanel({
   const [crop, setCrop] = useState<{
     source: string;
     file: File;
-    kind: "avatar" | "banner";
+    kind: ImageKind;
   } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -119,9 +248,23 @@ export function ProfileSettingsPanel({
   // "Save profile" button, where it read as the form having failed and left
   // the picture that actually failed saying nothing.
   const [imageError, setImageError] = useState<{
-    kind: "avatar" | "banner";
+    kind: ImageKind;
     text: string;
   } | null>(null);
+  const [imageNotice, setImageNotice] = useState<{
+    kind: ImageKind;
+    text: string;
+  } | null>(null);
+  // Read here rather than inside each strip, so a change made in this panel
+  // can ask again at once: an upload moves the previous picture into history.
+  const avatarHistory = useApi<{ data: ImageHistorySlot[] }>(
+    "/profile/images?kind=AVATAR",
+    { keepPrevious: true },
+  );
+  const bannerHistory = useApi<{ data: ImageHistorySlot[] }>(
+    "/profile/images?kind=BANNER",
+    { keepPrevious: true },
+  );
   useEffect(
     () => () => {
       if (crop) URL.revokeObjectURL(crop.source);
@@ -130,11 +273,21 @@ export function ProfileSettingsPanel({
   );
   const avatarInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
+  const drawerDirty = drawer.trim() !== savedDrawer.trim();
+  // The dot on the Perfil tab, so a draft left here is visible from the others.
+  useSettingsTabDirty(detailsDirty || drawerDirty);
 
-  async function chooseImage(
-    file: File | undefined,
-    kind: "avatar" | "banner",
-  ) {
+  function imageChanged(kind: ImageKind, url: string | null, text: string) {
+    setProfile((current) => ({
+      ...current,
+      [kind === "avatar" ? "avatar_url" : "banner_url"]: url,
+    }));
+    setImageNotice({ kind, text });
+    (kind === "avatar" ? avatarHistory : bannerHistory).reload();
+    router.refresh();
+  }
+
+  function chooseImage(file: File | undefined, kind: ImageKind) {
     if (!file || pending) return;
     if (
       !file.type.match(/^image\/(jpeg|png|webp|gif|avif)$/) ||
@@ -152,8 +305,16 @@ export function ProfileSettingsPanel({
       return;
     }
     setImageError(null);
-
+    setImageNotice(null);
     setCrop({ source: URL.createObjectURL(file), file, kind });
+  }
+
+  function onFile(event: React.ChangeEvent<HTMLInputElement>, kind: ImageKind) {
+    const file = event.target.files?.[0];
+    // Emptied right away, so choosing the same file again after cancelling
+    // the crop is still a change the input reports.
+    event.target.value = "";
+    chooseImage(file, kind);
   }
 
   async function saveDetails(event: React.FormEvent<HTMLFormElement>) {
@@ -168,18 +329,18 @@ export function ProfileSettingsPanel({
     const instagram = socialHandle(String(values.get("instagram") ?? ""));
     const twitter = socialHandle(String(values.get("twitter") ?? ""));
     if (
-      displayName.length > 80 ||
-      pronouns.length > 30 ||
-      bio.length > 500 ||
-      currentThought.length > 100 ||
+      displayName.length > L.display_name ||
+      pronouns.length > L.pronouns ||
+      bio.length > L.bio ||
+      currentThought.length > L.thought ||
       /[\r\n]/.test(currentThought)
     ) {
       setError(
         tri(
           lang,
-          "Algum campo passou do limite de caracteres. O contador embaixo dele mostra qual.",
-          "A field is over its character limit. The counter under it shows which.",
-          "Algún campo supera su límite de caracteres. El contador debajo muestra cuál.",
+          "Algum campo passou do limite de caracteres. O contador ao lado do nome de cada campo mostra qual.",
+          "A field is over its character limit. The counter beside each field's name shows which.",
+          "Algún campo supera su límite de caracteres. El contador junto al nombre de cada campo muestra cuál.",
         ),
       );
       return;
@@ -218,15 +379,7 @@ export function ProfileSettingsPanel({
         twitter_username: twitter,
       }),
     );
-    if (actionError || !data)
-      setError(
-        tri(
-          lang,
-          "Não foi possível salvar. Nada foi alterado, tente de novo.",
-          "Could not save. Nothing changed, try again.",
-          "No se pudo guardar. Nada cambió, inténtalo de nuevo.",
-        ),
-      );
+    if (actionError || !data) setError(saveErrorText(actionError, lang));
     else {
       setProfile((current) => ({
         ...current,
@@ -294,7 +447,7 @@ export function ProfileSettingsPanel({
           lang,
           "Vitrine salva e já visível no seu perfil.",
           "Showcase saved and already live on your profile.",
-          "Drawer actualizado.",
+          "Vitrina guardada y ya visible en tu perfil.",
         ),
       );
       router.refresh();
@@ -307,42 +460,66 @@ export function ProfileSettingsPanel({
    * as an upload with a `reuse` flag rather than writing the column directly,
    * so the history and the profile stay written by one place.
    */
-  async function reuseImage(kind: "avatar" | "banner", url: string) {
+  async function reuseImage(kind: ImageKind, url: string) {
     if (pending) return;
     setPending(kind);
     setImageError(null);
-    const response = await fetch("/api/profile/image", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, url }),
-    });
-    if (response.status === 429) {
-      // Reusing an old picture is still a change everybody else sees, so it
-      // shares the same allowance and needs the same message.
-      const { retryAfter } = (await response.json()) as {
-        retryAfter?: number;
-      };
-      const minutes = Math.max(1, Math.ceil((retryAfter ?? 60) / 60));
-      setImageError({
-        kind,
-        text: tri(
-          lang,
-          `Você trocou de imagem muitas vezes seguidas. Tente de novo em ${minutes} ${minutes === 1 ? "minuto" : "minutos"}.`,
-          `You changed images too many times in a row. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
-          `Cambiaste de imagen demasiadas veces seguidas. Inténtalo en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}.`,
-        ),
+    setImageNotice(null);
+    try {
+      const response = await fetch("/api/profile/image", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, url }),
       });
-    } else if (response.status === 422)
-      setImageError({
-        kind,
-        text: tri(
-          lang,
-          "Esta imagem antiga foi recusada pela verificação de conteúdo do servidor.",
-          "The server content check refused this previous image.",
-          "La verificación de contenido del servidor rechazó esta imagen anterior.",
-        ),
-      });
-    else if (!response.ok)
+      if (response.status === 429) {
+        // Reusing an old picture is still a change everybody else sees, so it
+        // shares the same allowance and needs the same message. A 429 from a
+        // proxy has no JSON body, so the wait falls back to a minute.
+        const { retryAfter } = (await response.json().catch(() => ({}))) as {
+          retryAfter?: number;
+        };
+        const minutes = Math.max(1, Math.ceil((retryAfter ?? 60) / 60));
+        setImageError({
+          kind,
+          text: tri(
+            lang,
+            `Você trocou de imagem muitas vezes seguidas. Tente de novo em ${minutes} ${minutes === 1 ? "minuto" : "minutos"}.`,
+            `You changed images too many times in a row. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
+            `Cambiaste de imagen demasiadas veces seguidas. Inténtalo en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}.`,
+          ),
+        });
+      } else if (response.status === 422)
+        setImageError({
+          kind,
+          text: tri(
+            lang,
+            "Esta imagem antiga foi recusada pela verificação de conteúdo do servidor.",
+            "The server content check refused this previous image.",
+            "La verificación de contenido del servidor rechazó esta imagen anterior.",
+          ),
+        });
+      else if (!response.ok) throw new Error("reuse_failed");
+      else
+        imageChanged(
+          kind,
+          url,
+          kind === "avatar"
+            ? tri(
+                lang,
+                "Avatar anterior de volta no perfil.",
+                "Previous avatar back on your profile.",
+                "Avatar anterior de vuelta en tu perfil.",
+              )
+            : tri(
+                lang,
+                "Banner anterior de volta no perfil.",
+                "Previous banner back on your profile.",
+                "Banner anterior de vuelta en tu perfil.",
+              ),
+        );
+    } catch {
+      // A dropped connection used to leave `pending` set, which disabled
+      // every picture button and "Salvar perfil" until a reload.
       setImageError({
         kind,
         text: tri(
@@ -352,24 +529,39 @@ export function ProfileSettingsPanel({
           "No se pudo usar esta imagen.",
         ),
       });
-    else {
-      setProfile((current) => ({
-        ...current,
-        [kind === "avatar" ? "avatar_url" : "banner_url"]: url,
-      }));
-      router.refresh();
+    } finally {
+      setPending(null);
     }
-    setPending(null);
   }
 
-  async function removeImage(kind: "avatar" | "banner") {
+  async function removeImage(kind: ImageKind) {
     if (pending) return;
     setPending(kind);
     setImageError(null);
-    const response = await fetch(`/api/profile/image?kind=${kind}`, {
-      method: "DELETE",
-    });
-    if (!response.ok)
+    setImageNotice(null);
+    try {
+      const response = await fetch(`/api/profile/image?kind=${kind}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error("remove_failed");
+      imageChanged(
+        kind,
+        null,
+        kind === "avatar"
+          ? tri(
+              lang,
+              "Avatar removido. Ele continua em Usadas antes.",
+              "Avatar removed. It stays under Used before.",
+              "Avatar quitado. Sigue en Usadas antes.",
+            )
+          : tri(
+              lang,
+              "Banner removido. Ele continua em Usadas antes.",
+              "Banner removed. It stays under Used before.",
+              "Banner quitado. Sigue en Usadas antes.",
+            ),
+      );
+    } catch {
       setImageError({
         kind,
         text: tri(
@@ -379,27 +571,34 @@ export function ProfileSettingsPanel({
           "No se pudo quitar la imagen.",
         ),
       });
-    else {
-      setProfile((current) => ({
-        ...current,
-        [kind === "avatar" ? "avatar_url" : "banner_url"]: null,
-      }));
-      router.refresh();
+    } finally {
+      setPending(null);
     }
-    setPending(null);
   }
+
+  const imageButtonClass = cn(
+    settingsQuietButtonClass,
+    "hover:not-disabled:border-brand",
+  );
+  const previewName = draft.displayName.trim() || `@${profile.username}`;
+  const previewPronouns = draft.pronouns.trim();
+  const previewThought = thought.trim();
+  const previewBio = draft.bio.trim();
 
   return (
     <div className="profile-settings-content">
-      <UnsavedChangesGuard
-        lang={lang}
-        dirty={detailsDirty || drawer.trim() !== savedDrawer.trim()}
-      />
+      <UnsavedChangesGuard lang={lang} dirty={detailsDirty || drawerDirty} />
       {/* Where the page's arrangement is changed, next to what is on it. */}
-      <section className="col-span-full flex min-w-0 flex-col gap-3 rounded-11 border border-edge bg-panel p-4 sm:flex-row sm:items-center sm:gap-4">
+      <section
+        aria-labelledby="profile-layout-title"
+        className="col-span-full flex min-w-0 flex-col gap-3 rounded-11 border border-edge bg-panel p-4 sm:flex-row sm:items-center sm:gap-4"
+      >
         <IconTile icon={LayoutDashboard} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="text-14 font-semibold text-fg">
+          <h2
+            id="profile-layout-title"
+            className="text-14 font-semibold text-fg"
+          >
             {tri(
               lang,
               "Layout do perfil",
@@ -428,13 +627,20 @@ export function ProfileSettingsPanel({
         </Link>
       </section>
       <form
-        className="profile-details-form"
+        className="profile-details-form max-sm:overflow-visible!"
+        aria-labelledby="profile-details-title"
         ref={detailsRef}
         onSubmit={saveDetails}
-        onInput={() => setDetailsDirty(true)}
+        onInput={() => {
+          // Typing after a save is a new change: the "saved" line goes, or it
+          // would keep saying so over edits that are not.
+          setDetailsDirty(true);
+          setMessage(null);
+          setError(null);
+        }}
       >
         <header>
-          <h2>
+          <h2 id="profile-details-title">
             {tri(
               lang,
               "Informações públicas",
@@ -452,11 +658,27 @@ export function ProfileSettingsPanel({
           </p>
         </header>
         <label>
-          {tri(lang, "Nome de exibição", "Display name", "Nombre visible")}
+          <span className="profile-field-label">
+            <span>
+              {tri(lang, "Nome de exibição", "Display name", "Nombre visible")}
+            </span>
+            <FieldCounter
+              id="profile-display-name-count"
+              value={draft.displayName.length}
+              max={L.display_name}
+            />
+          </span>
           <input
             name="displayName"
             defaultValue={profile.display_name ?? ""}
-            maxLength={80}
+            maxLength={L.display_name}
+            aria-describedby="profile-display-name-count"
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                displayName: event.target.value,
+              }))
+            }
             placeholder={tri(
               lang,
               "Como você quer ser chamado",
@@ -466,11 +688,25 @@ export function ProfileSettingsPanel({
           />
         </label>
         <label>
-          {tri(lang, "Pronomes", "Pronouns", "Pronombres")}
+          <span className="profile-field-label">
+            <span>{tri(lang, "Pronomes", "Pronouns", "Pronombres")}</span>
+            <FieldCounter
+              id="profile-pronouns-count"
+              value={draft.pronouns.length}
+              max={L.pronouns}
+            />
+          </span>
           <input
             name="pronouns"
             defaultValue={profile.pronouns ?? ""}
-            maxLength={30}
+            maxLength={L.pronouns}
+            aria-describedby="profile-pronouns-count"
+            onChange={(event) =>
+              setDraft((current) => ({
+                ...current,
+                pronouns: event.target.value,
+              }))
+            }
             placeholder={tri(
               lang,
               "Ex.: ele/dele, ela/dela, elu/delu",
@@ -489,13 +725,18 @@ export function ProfileSettingsPanel({
                 "Pensamiento actual",
               )}
             </span>
-            <small>{thought.length}/100</small>
+            <FieldCounter
+              id="profile-thought-count"
+              value={thought.length}
+              max={L.thought}
+            />
           </span>
           <input
             name="thought"
             value={thought}
             onChange={(event) => setThought(event.target.value)}
-            maxLength={100}
+            maxLength={L.thought}
+            aria-describedby="profile-thought-count profile-thought-hint"
             placeholder={tri(
               lang,
               "O que está passando pela sua cabeça?",
@@ -503,7 +744,7 @@ export function ProfileSettingsPanel({
               "¿Qué estás pensando?",
             )}
           />
-          <small>
+          <small id="profile-thought-hint" aria-hidden>
             {tri(
               lang,
               "Aparece em um balão sobre seu avatar.",
@@ -513,12 +754,23 @@ export function ProfileSettingsPanel({
           </small>
         </label>
         <label>
-          {tri(lang, "Bio", "Bio", "Bio")}
+          <span className="profile-field-label">
+            <span>Bio</span>
+            <FieldCounter
+              id="profile-bio-count"
+              value={draft.bio.length}
+              max={L.bio}
+            />
+          </span>
           <textarea
             name="bio"
             defaultValue={profile.bio ?? ""}
-            maxLength={500}
+            maxLength={L.bio}
             rows={5}
+            aria-describedby="profile-bio-count"
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, bio: event.target.value }))
+            }
             placeholder={tri(
               lang,
               "Conte um pouco sobre você e os jogos que gosta.",
@@ -527,11 +779,15 @@ export function ProfileSettingsPanel({
             )}
           />
         </label>
-        <fieldset className="profile-social-fields">
-          <legend>
+        {/* Flush with the fields above it: the box used to sit 20px further
+            in than every other field of the form. Six tracks so five fields
+            make two full rows: the three you type into span two each, the
+            two filled in from Conexões span three each. */}
+        <fieldset className="m-0 mt-1 grid min-w-0 grid-cols-1 gap-2.5 rounded-9 border border-edge p-4 sm:grid-cols-6">
+          <legend className="px-1.5 text-11 font-[620] text-fg">
             {tri(lang, "Redes sociais", "Social networks", "Redes sociales")}
           </legend>
-          <p>
+          <p className="col-span-full m-0 mb-1 text-11 text-muted">
             {tri(
               lang,
               "Informe apenas o nome de usuário. Os links são montados automaticamente.",
@@ -544,9 +800,10 @@ export function ProfileSettingsPanel({
               leaving the rows out entirely made it look like they were not
               supported, while a locked field says plainly that it is filled
               in elsewhere and shows the account once it is. */}
-          <label className="profile-social-locked">
-            <SiTwitch size={14} /> Twitch
+          <label className="profile-social-locked grid-cols-[16px_1fr] items-center sm:col-span-3">
+            <SiTwitch className="flex-none" size={14} aria-hidden /> Twitch
             <input
+              className="col-span-full"
               name="twitch"
               value={profile.twitch_username ?? ""}
               disabled
@@ -559,9 +816,10 @@ export function ProfileSettingsPanel({
               )}
             />
           </label>
-          <label className="profile-social-locked">
-            <SiSteam size={14} /> Steam
+          <label className="profile-social-locked grid-cols-[16px_1fr] items-center sm:col-span-3">
+            <SiSteam className="flex-none" size={14} aria-hidden /> Steam
             <input
+              className="col-span-full"
               name="steam"
               // The display name when there is one, the numeric id otherwise:
               // without a Steam API key there is no nickname to show, and an
@@ -577,7 +835,7 @@ export function ProfileSettingsPanel({
               )}
             />
           </label>
-          <p className="profile-social-elsewhere">
+          <p className="profile-social-elsewhere col-span-full m-0 text-11">
             <ShallowLink href={`/${lang}/settings?tab=connections`}>
               {tri(
                 lang,
@@ -594,35 +852,49 @@ export function ProfileSettingsPanel({
               "Twitch y Steam las verifican esos servicios, por eso no se escriben aquí.",
             )}
           </p>
-          <label>
-            <FaYoutube size={15} /> YouTube
+          <label className="grid-cols-[16px_1fr] items-center sm:col-span-2">
+            <FaYoutube className="flex-none" size={15} aria-hidden /> YouTube
             <input
+              className="col-span-full"
               name="youtube"
               defaultValue={profile.youtube_username ?? ""}
-              maxLength={100}
-              placeholder="seucanal"
+              maxLength={L.youtube_username}
+              placeholder={tri(lang, "seucanal", "yourchannel", "tucanal")}
             />
           </label>
-          <label>
-            <FaInstagram size={15} /> Instagram
+          <label className="grid-cols-[16px_1fr] items-center sm:col-span-2">
+            <FaInstagram className="flex-none" size={15} aria-hidden />{" "}
+            Instagram
             <input
+              className="col-span-full"
               name="instagram"
               defaultValue={profile.instagram_username ?? ""}
-              maxLength={30}
-              placeholder="seuusuario"
+              maxLength={L.instagram_username}
+              placeholder={tri(lang, "seuusuario", "yourhandle", "tuusuario")}
             />
           </label>
-          <label>
-            <FaXTwitter size={14} /> Twitter / X
+          <label className="grid-cols-[16px_1fr] items-center sm:col-span-2">
+            <FaXTwitter className="flex-none" size={14} aria-hidden /> Twitter /
+            X
             <input
+              className="col-span-full"
               name="twitter"
               defaultValue={profile.twitter_username ?? ""}
-              maxLength={15}
-              placeholder="seuusuario"
+              maxLength={L.twitter_username}
+              placeholder={tri(lang, "seuusuario", "yourhandle", "tuusuario")}
             />
           </label>
         </fieldset>
-        <div className="profile-form-footer">
+        {/* On a phone the form runs several screens long, so once there is
+            something to save its row stays at the bottom of the screen
+            rather than waiting below the last field. */}
+        <div
+          className={cn(
+            "profile-form-footer",
+            (detailsDirty || pending === "details" || error) &&
+              "max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-4 max-sm:border-t max-sm:border-line max-sm:bg-panel max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(12px,env(safe-area-inset-bottom))]",
+          )}
+        >
           {/* Beside the button that caused it. The save error used to render
               down in the image section, so pressing Save at the top of the
               form put the reason for the failure off screen. */}
@@ -670,6 +942,11 @@ export function ProfileSettingsPanel({
                   // rendered, which is exactly "how it was".
                   detailsRef.current?.reset();
                   setThought(profile.thought ?? "");
+                  setDraft({
+                    displayName: profile.display_name ?? "",
+                    pronouns: profile.pronouns ?? "",
+                    bio: profile.bio ?? "",
+                  });
                   setDetailsDirty(false);
                   setMessage(null);
                   setError(null);
@@ -691,10 +968,13 @@ export function ProfileSettingsPanel({
       </form>
 
       <div className="profile-settings-side">
-        <section className="profile-image-setting avatar-setting">
+        <section
+          className="profile-image-setting avatar-setting"
+          aria-labelledby="profile-avatar-title"
+        >
           <header>
             <div>
-              <h2>
+              <h2 id="profile-avatar-title">
                 {tri(
                   lang,
                   "Avatar do perfil",
@@ -720,20 +1000,42 @@ export function ProfileSettingsPanel({
                 <span>{avatarInitial(profile)}</span>
               )}
             </div>
-            <div>
-              <strong>{profile.display_name || `@${profile.username}`}</strong>
-              {profile.display_name && (
-                <span className="profile-settings-handle">
-                  @{profile.username}
+            {/* The identity as it will read, from what the form holds right
+                now: people used to save just to see how it looked. */}
+            <div className="min-w-0">
+              {detailsDirty && (
+                <span className="mb-1 block text-10 font-semibold tracking-[0.06em] text-brand-bright uppercase">
+                  {tri(lang, "Prévia", "Preview", "Vista previa")}
                 </span>
               )}
-              <div className="profile-image-actions">
+              <strong className="truncate">{previewName}</strong>
+              <span className="profile-settings-handle truncate">
+                @{profile.username}
+                {previewPronouns && ` · ${previewPronouns}`}
+              </span>
+              {previewThought && (
+                <span className="mt-2 block w-fit max-w-full truncate rounded-full border border-edge bg-raised px-2.5 py-1 text-11 text-dim">
+                  {previewThought}
+                </span>
+              )}
+              {previewBio && (
+                <p className="mt-2 mb-0 line-clamp-3 text-11 leading-normal break-words whitespace-pre-line text-muted">
+                  {previewBio}
+                </p>
+              )}
+              <div className="mt-2.75 flex flex-wrap gap-1.5">
                 <button
                   type="button"
+                  className={imageButtonClass}
+                  data-ui
                   onClick={() => avatarInput.current?.click()}
                   disabled={Boolean(pending)}
                 >
-                  <Upload size={14} />
+                  {pending === "avatar" ? (
+                    <LoaderCircle className="spin" size={14} aria-hidden />
+                  ) : (
+                    <Upload size={14} aria-hidden />
+                  )}
                   {profile.avatar_url
                     ? tri(
                         lang,
@@ -751,10 +1053,12 @@ export function ProfileSettingsPanel({
                 {profile.avatar_url && (
                   <button
                     type="button"
-                    onClick={() => removeImage("avatar")}
+                    className={imageButtonClass}
+                    data-ui
+                    onClick={() => void removeImage("avatar")}
                     disabled={Boolean(pending)}
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={14} aria-hidden />
                     {t.remove}
                   </button>
                 )}
@@ -767,6 +1071,7 @@ export function ProfileSettingsPanel({
               width of the card. */}
           <ProfileImageHistory
             kind="AVATAR"
+            read={avatarHistory}
             current={getMediaUrl(profile.avatar_url)}
             onSelect={(url) => reuseImage("avatar", url)}
             lang={lang}
@@ -779,13 +1084,17 @@ export function ProfileSettingsPanel({
               "Recomendado: 512×512px · Máx. 15 MB · JPG, PNG, WebP, GIF o AVIF",
             )}
           </small>
+          <ImageNotice notice={imageNotice} kind="avatar" />
           <ImageError error={imageError} kind="avatar" />
         </section>
 
-        <section className="profile-image-setting banner-setting">
+        <section
+          className="profile-image-setting banner-setting"
+          aria-labelledby="profile-banner-title"
+        >
           <header>
             <div>
-              <h2>
+              <h2 id="profile-banner-title">
                 {tri(
                   lang,
                   "Banner do perfil",
@@ -812,17 +1121,24 @@ export function ProfileSettingsPanel({
           </div>
           <ProfileImageHistory
             kind="BANNER"
+            read={bannerHistory}
             current={getMediaUrl(profile.banner_url)}
             onSelect={(url) => reuseImage("banner", url)}
             lang={lang}
           />
-          <div className="profile-banner-actions">
+          <div className="flex flex-wrap items-center gap-1.75 px-3.5 pt-3 pb-4 max-sm:items-stretch sm:px-5 sm:pt-3.5 sm:pb-5">
             <button
               type="button"
+              className={cn(imageButtonClass, "max-sm:flex-1")}
+              data-ui
               onClick={() => bannerInput.current?.click()}
               disabled={Boolean(pending)}
             >
-              <Upload size={15} />
+              {pending === "banner" ? (
+                <LoaderCircle className="spin" size={15} aria-hidden />
+              ) : (
+                <Upload size={15} aria-hidden />
+              )}
               {profile.banner_url
                 ? tri(lang, "Trocar banner", "Change banner", "Cambiar banner")
                 : tri(lang, "Enviar banner", "Upload banner", "Subir banner")}
@@ -830,14 +1146,16 @@ export function ProfileSettingsPanel({
             {profile.banner_url && (
               <button
                 type="button"
-                onClick={() => removeImage("banner")}
+                className={cn(imageButtonClass, "max-sm:flex-1")}
+                data-ui
+                onClick={() => void removeImage("banner")}
                 disabled={Boolean(pending)}
               >
-                <Trash2 size={14} />
+                <Trash2 size={14} aria-hidden />
                 {tri(lang, "Remover banner", "Remove banner", "Quitar banner")}
               </button>
             )}
-            <small>
+            <small className="flex-[1_1_240px] text-11 leading-normal text-muted max-sm:basis-full">
               {tri(
                 lang,
                 "Recomendado: 1600×600px · Máx. 15 MB · JPG, PNG, WebP, GIF ou AVIF",
@@ -846,31 +1164,33 @@ export function ProfileSettingsPanel({
               )}
             </small>
           </div>
+          <ImageNotice notice={imageNotice} kind="banner" />
           <ImageError error={imageError} kind="banner" />
           <input
             ref={avatarInput}
             hidden
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-            onChange={(event) =>
-              void chooseImage(event.target.files?.[0], "avatar")
-            }
+            onChange={(event) => onFile(event, "avatar")}
           />
           <input
             ref={bannerInput}
             hidden
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-            onChange={(event) =>
-              void chooseImage(event.target.files?.[0], "banner")
-            }
+            onChange={(event) => onFile(event, "banner")}
           />
         </section>
       </div>
-      <section className="profile-drawer-setting">
+      <section
+        className="profile-drawer-setting"
+        aria-labelledby="profile-showcase-title"
+      >
         <header>
           <div>
-            <h2>{tri(lang, "Vitrine", "Showcase", "Vitrina")}</h2>
+            <h2 id="profile-showcase-title">
+              {tri(lang, "Vitrine", "Showcase", "Vitrina")}
+            </h2>
             <p>
               {tri(
                 lang,
@@ -881,33 +1201,67 @@ export function ProfileSettingsPanel({
             </p>
           </div>
         </header>
+        {/* One line of placeholder. The editor draws a placeholder inline on
+            the first line, and the two-paragraph one it had wrapped onto a
+            line of its own, set off to the right of where the cursor waits. */}
         <MarkdownEditor
           value={drawer}
-          onChange={setDrawer}
+          onChange={(next) => {
+            setDrawer(next);
+            setDrawerMessage(null);
+            setDrawerError(null);
+          }}
           maxLength={10000}
           rows={10}
           lang={lang}
+          labelledBy="profile-showcase-title"
           placeholder={tri(
             lang,
-            "## Bem-vindo ao meu perfil\n\nUse a barra de ferramentas ou escreva Markdown direto.",
-            "## Welcome to my profile\n\nUse the toolbar or write Markdown directly.",
-            "## Bienvenido a mi perfil\n\nUsa la barra de herramientas o escribe Markdown directamente.",
+            "Escreva em Markdown ou use a barra de ferramentas acima.",
+            "Write in Markdown or use the toolbar above.",
+            "Escribe en Markdown o usa la barra de herramientas de arriba.",
           )}
         />
         <footer className="profile-form-footer">
-          <span>
-            {drawerError ? (
-              <span className="social-form-error" role="alert">
+          {/* The same status as the details form: coloured by what happened,
+              and read out when it changes. It used to inherit the success
+              green, so "Alterações não salvas" showed in green. */}
+          <span
+            className="settings-save-status"
+            data-state={
+              pending === "drawer"
+                ? "saving"
+                : drawerError
+                  ? "error"
+                  : drawerDirty
+                    ? "dirty"
+                    : drawerMessage
+                      ? "saved"
+                      : undefined
+            }
+            role={drawerError ? "alert" : "status"}
+          >
+            {pending === "drawer" ? (
+              <>
+                <LoaderCircle className="spin" size={13} aria-hidden />
+                {t.saving}
+              </>
+            ) : drawerError ? (
+              <>
+                <AlertTriangle size={18} aria-hidden />
                 {drawerError}
-              </span>
-            ) : drawer.trim() !== savedDrawer.trim() ? (
+              </>
+            ) : drawerDirty ? (
               t.unsavedChanges
-            ) : (
-              drawerMessage
-            )}
+            ) : drawerMessage ? (
+              <>
+                <CheckCircle2 size={13} aria-hidden />
+                {drawerMessage}
+              </>
+            ) : null}
           </span>
           <div className="profile-form-actions">
-            {drawer.trim() !== savedDrawer.trim() && (
+            {drawerDirty && (
               <button
                 type="button"
                 className="settings-revert"
@@ -952,13 +1306,25 @@ export function ProfileSettingsPanel({
           onClose={() => {
             setCrop(null);
           }}
-          onSaved={(url) => {
-            setProfile((current) => ({
-              ...current,
-              [crop.kind === "avatar" ? "avatar_url" : "banner_url"]: url,
-            }));
-            router.refresh();
-          }}
+          onSaved={(url) =>
+            imageChanged(
+              crop.kind,
+              url,
+              crop.kind === "avatar"
+                ? tri(
+                    lang,
+                    "Avatar atualizado e já visível no seu perfil.",
+                    "Avatar updated and already live on your profile.",
+                    "Avatar actualizado y ya visible en tu perfil.",
+                  )
+                : tri(
+                    lang,
+                    "Banner atualizado e já visível no seu perfil.",
+                    "Banner updated and already live on your profile.",
+                    "Banner actualizado y ya visible en tu perfil.",
+                  ),
+            )
+          }
         />
       )}
     </div>

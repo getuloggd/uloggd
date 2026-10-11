@@ -82,15 +82,31 @@ export async function readListPreviews(
     where.push(
       `name ilike ${arg(`%${options.query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`)}`,
     );
+  // A filter on the last change, which is a cursor only for the recent order
+  // it shares a key with. Every order pages correctly by offset.
   if (options.before)
     where.push(`updated_at < ${arg(options.before)}::timestamptz`);
   const filter = where.join(" and ");
+  // "Most games" counts what each card says it holds: the games on a
+  // collection, and on a tier list the ranked games its board still draws
+  // (tierlist_live_ids, the reconciliation getTierlistPreviews counts with).
+  // It was sorted page by page after the read, so the first page was the
+  // lists changed most recently, in size order, rather than the biggest ones.
+  const size =
+    options.sort === "size"
+      ? `case when kind = 'TIERLIST'
+           then (select count(*) from public.tierlist_live_ids(target_list => game_lists.id))
+           else (select count(*) from public.game_list_items item where item.list_id = game_lists.id)
+         end`
+      : "null::bigint";
   const order =
     options.sort === "name"
       ? "name asc"
       : options.sort === "likes"
         ? "(select count(*) from public.content_likes liked where liked.content_type='list' and liked.content_id=filtered.id) desc, updated_at desc"
-        : `updated_at ${options.sort === "oldest" ? "asc" : "desc"}`;
+        : options.sort === "size"
+          ? "size desc, updated_at desc"
+          : `updated_at ${options.sort === "oldest" ? "asc" : "desc"}`;
   // The page, how many match, and the owner's totals, in one round trip. They
   // were three queries in a row, and with the database a round trip away
   // (55ms from Brazil to its region) every listing of lists paid for each.
@@ -131,7 +147,8 @@ export async function readListPreviews(
                    'verified',owner.verified)
                   from public.profiles owner where owner.id = game_lists.profile_id)`
               : "null::jsonb"
-          } as owner
+          } as owner,
+          ${size} as size
         from public.game_lists where ${filter}
       ),
       page as (
@@ -140,7 +157,7 @@ export async function readListPreviews(
         limit $${args.length + 1} offset $${args.length + 2}
       )
       select
-        coalesce((select jsonb_agg(to_jsonb(page) - 'position' order by position) from page), '[]'::jsonb) as rows,
+        coalesce((select jsonb_agg(to_jsonb(page) - 'position' - 'size' order by position) from page), '[]'::jsonb) as rows,
         (select count(*)::int from filtered) as matching,
         (select count(*)::int from public.game_lists where profile_id=$1) as total,
         (select count(*)::int from public.game_lists where profile_id=$1 and visibility='PUBLIC') as public,
@@ -246,6 +263,5 @@ export async function readListPreviews(
       updatedAt: new Date(list.updated_at).toISOString(),
     };
   });
-  if (options.sort === "size") data.sort((a, b) => b.count - a.count);
   return { data, ...base };
 }

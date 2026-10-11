@@ -7,4 +7,10 @@ full: true
 
 This scope says who, never what those accounts hold.
 
+Requests to follow a private account are answered one at a time at
+`/api/v1/social/follow-requests/{username}`, or all at once:
+`PUT /api/v1/social/follow-requests` with `{"all": true}` accepts, and
+`DELETE /api/v1/social/follow-requests?all=true` declines. `all` is
+required on both, because an emptied queue does not come back.
+
 <Resource slug="social" />

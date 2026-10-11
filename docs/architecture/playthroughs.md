@@ -125,6 +125,34 @@ now:
   records one. Somebody else's copies are never read through these;
   they are read through the run that points at them, by the rule the owner's
   library visibility sets.
+- **Emptying a box clears it.** The dialog sends a field that held something
+  and is now empty in `clear` (the API's name for `update_journey_details`'s
+  `clear_fields`, migration 0116), never alongside a value for the same field.
+  "Sem definir" is a state that can be chosen, so a state set by mistake comes
+  off again. A finish before the start is stopped in the form and refused by
+  the database. The body is worked out in `journal/journey-details-patch.ts`.
+- **A run's dates follow one rule.** The date written on the run first, then
+  the session marked "started here" or the last one marked "finished here",
+  and for the start only, the first session; a finish is never guessed
+  (`journal/journey-dates.ts`). The diary summary on the game page reads the
+  run's written dates through `JourneyOption.startedOn` and `finishedOn` once
+  the page passes them.
+- **Taking something away asks first.** Deleting a copy, a session, a day or a
+  run, and removing a game from the library, open one confirmation
+  (`library/components/confirm-dialog.tsx`) that says what goes and what
+  stays. Removing a game from the library deletes only its `user_games` row:
+  copies, runs, sessions and reviews stay. The run, copy and session editors
+  ask before Escape, the backdrop or Cancel discard changes nobody saved.
+- **The game page opens on the run being played.** "Jogando agora" and the
+  diary start on `defaultJourneyId` (`journal/default-journey.ts`): a run its
+  player marked PLAYING ("Em andamento"; among several, the one written to
+  most recently), else the newest run while it has no sessions yet, else the
+  run still going (sessions, none marking the finish) written to most
+  recently, else the run written to most recently. It used to be the oldest,
+  so a replay's sessions landed in the first playthrough. The status comes
+  from `GET /journal/journeys`; a caller whose runs carry none gets the rest
+  of the order. A draft's run or the one in the address still wins, and the
+  list of runs keeps its oldest-first order.
 
 ## The aggregate is the read
 

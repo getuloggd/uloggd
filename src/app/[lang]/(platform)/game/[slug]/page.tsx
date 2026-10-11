@@ -25,9 +25,13 @@ import { Clock3, Gauge, Play, ShieldCheck, Star, Trophy } from "lucide-react";
 import { GameExtendedContent } from "@/features/games/components/game-extended-content";
 import { RecordView } from "@/features/games/components/record-view";
 import { GameAgeGate } from "@/features/games/components/game-age-gate";
-import { GameMediaGallery } from "@/features/games/components/game-media-gallery";
+import {
+  GameMediaGallery,
+  GameMediaPreview,
+} from "@/features/games/components/game-media-gallery";
 import { GamePageTabs } from "@/features/games/components/game-page-tabs";
 import { GameLanguageTable } from "@/features/games/components/game-language-table";
+import { GameLineageRows } from "@/features/games/components/game-lineage";
 import { GameTabTrigger } from "@/features/games/components/game-tab-trigger";
 import { SpawndGamePanel } from "@/features/games/components/spawnd-game-panel";
 import { CoverSelector } from "@/features/library/components/cover-selector";
@@ -293,12 +297,17 @@ export default async function GamePage({ params, searchParams }: Props) {
       journeyId: entry.journey_id,
     }),
   );
+  // Oldest first, the order the runs are listed and numbered in. Which one
+  // the editor opens on is `defaultJourneyId`'s choice, not this order's.
   const ownJourneyOptions = (journeyResult.data ?? [])
     .toReversed()
     .map((journey) => ({
       id: journey.id,
       title: journey.title,
       publicId: journey.public_id,
+      startedOn: journey.started_on ?? null,
+      finishedOn: journey.finished_on ?? null,
+      status: journey.status ?? null,
     }));
   const ownReviews = (reviewResult.data ?? []).map((review) => {
     const linkedJourney = Array.isArray(review.journeys)
@@ -501,7 +510,21 @@ export default async function GamePage({ params, searchParams }: Props) {
               </div>
               <p>
                 {communityRating
-                  ? `${communityRating.count.toLocaleString(lang)} ${tri(lang, "avaliações no uloggd", "ratings on uloggd", "valoraciones en uloggd")}`
+                  ? `${communityRating.count.toLocaleString(lang)} ${
+                      communityRating.count === 1
+                        ? tri(
+                            lang,
+                            "avaliação no uloggd",
+                            "rating on uloggd",
+                            "valoración en uloggd",
+                          )
+                        : tri(
+                            lang,
+                            "avaliações no uloggd",
+                            "ratings on uloggd",
+                            "valoraciones en uloggd",
+                          )
+                    }`
                   : tri(
                       lang,
                       "Ainda sem notas da comunidade",
@@ -510,19 +533,37 @@ export default async function GamePage({ params, searchParams }: Props) {
                     )}
               </p>
               {/* What people here do with the game, beside what they think of
-                  it. Both are uloggd's own; no outside score is shown. */}
-              {activity && activity.libraryCount > 0 && (
-                <div className="game-external-score">
-                  <span>uloggd</span>
-                  <strong>{activity.libraryCount.toLocaleString(lang)}</strong>
-                  <small>
-                    {tri(lang, "jogadores", "players", "jugadores")}
-                    {activity.completedCount > 0
-                      ? ` · ${activity.completedCount.toLocaleString(lang)} ${tri(lang, "terminaram", "finished", "terminaron")}`
-                      : ""}
-                  </small>
-                </div>
-              )}
+                  it. Both are uloggd's own; no outside score is shown. The
+                  row is there for every game: without it the card was 42px
+                  shorter (46px on a phone) for those with no count, and the
+                  page's tabs moved by that much from where its loading
+                  state, which cannot know the count, had drawn them. With no
+                  count it shows "-", as the score above does: the counts are
+                  rebuilt every few minutes and their read can fail, so a game
+                  without one is not a game nobody here has (it said so to
+                  the first person to shelve it, beside their own status). */}
+              <div className="game-external-score">
+                <span>uloggd</span>
+                <strong>
+                  {activity && activity.libraryCount > 0
+                    ? activity.libraryCount.toLocaleString(lang)
+                    : "-"}
+                </strong>
+                <small>
+                  {/* One player is one "jogador"; "-" (no count) reads with
+                      the plural, as a column heading would. */}
+                  {activity?.libraryCount === 1
+                    ? tri(lang, "jogador", "player", "jugador")
+                    : tri(lang, "jogadores", "players", "jugadores")}
+                  {activity && activity.completedCount > 0
+                    ? ` · ${activity.completedCount.toLocaleString(lang)} ${
+                        activity.completedCount === 1
+                          ? tri(lang, "terminou", "finished", "terminó")
+                          : tri(lang, "terminaram", "finished", "terminaron")
+                      }`
+                    : ""}
+                </small>
+              </div>
             </div>
           </aside>
         </div>
@@ -553,11 +594,29 @@ export default async function GamePage({ params, searchParams }: Props) {
                     )}
                 </p>
               </section>
+              {/* The newest trailer and a few pictures, so the overview shows
+                  what the game looks like; the tab holds the rest. */}
+              <GameMediaPreview
+                gallery={game.gallery}
+                videos={game.videos}
+                lang={lang}
+              />
               <section className="game-details-panel game-surface">
                 <header className="game-panel-heading">
                   <h2>{tri(lang, "Detalhes", "Details", "Detalles")}</h2>
                 </header>
+                {/* Release, genres and platforms always have a row, with
+                    "-" when the catalogue has nothing; the rest only appear
+                    with something in them. Each row asks the list it draws:
+                    Temas and Modos asked the names and drew the linked
+                    entries, so a game with names but no entries got a label
+                    with nothing beside it. */}
                 <dl className="game-details">
+                  <GameLineageRows
+                    type={game.type}
+                    parent={game.parent}
+                    lang={lang}
+                  />
                   <div>
                     <dt>
                       {tri(lang, "Lançamento", "Released", "Lanzamiento")}
@@ -596,7 +655,7 @@ export default async function GamePage({ params, searchParams }: Props) {
                         : "-"}
                     </dd>
                   </div>
-                  {game.developers.length > 0 && (
+                  {game.searchFilters.developers.length > 0 && (
                     <div>
                       <dt>
                         {tri(
@@ -623,7 +682,7 @@ export default async function GamePage({ params, searchParams }: Props) {
                       </dd>
                     </div>
                   )}
-                  {game.publishers.length > 0 && (
+                  {game.searchFilters.publishers.length > 0 && (
                     <div>
                       <dt>
                         {tri(lang, "Publicação", "Published by", "Publicación")}
@@ -648,7 +707,7 @@ export default async function GamePage({ params, searchParams }: Props) {
                       </dd>
                     </div>
                   )}
-                  {game.themes.length > 0 && (
+                  {game.searchFilters.themes.length > 0 && (
                     <div>
                       <dt>{tri(lang, "Temas", "Themes", "Temas")}</dt>
                       <dd>
@@ -662,7 +721,7 @@ export default async function GamePage({ params, searchParams }: Props) {
                       </dd>
                     </div>
                   )}
-                  {game.modes.length > 0 && (
+                  {game.searchFilters.modes.length > 0 && (
                     <div>
                       <dt>{tri(lang, "Modos", "Modes", "Modos")}</dt>
                       <dd>
@@ -676,7 +735,7 @@ export default async function GamePage({ params, searchParams }: Props) {
                       </dd>
                     </div>
                   )}
-                  {game.engines.length > 0 && (
+                  {game.searchFilters.engines.length > 0 && (
                     <div>
                       <dt>{tri(lang, "Engine", "Engine", "Motor")}</dt>
                       <dd>
@@ -887,15 +946,10 @@ export default async function GamePage({ params, searchParams }: Props) {
         media={
           game.gallery.length > 0 || game.videos.length > 0 ? (
             <div className="game-tab-stack">
-              <GameMediaGallery items={game.gallery} lang={lang} />
-              <GameExtendedContent
-                game={game}
-                groups={[]}
-                saved={{}}
+              <GameMediaGallery
+                gallery={game.gallery}
+                videos={game.videos}
                 lang={lang}
-                enabled={Boolean(user)}
-                sections={["videos"]}
-                showRelated={false}
               />
             </div>
           ) : undefined
@@ -967,11 +1021,30 @@ export default async function GamePage({ params, searchParams }: Props) {
                 <h2>{t.community}</h2>
               </div>
             </div>
+            {/* Cards in the shape the stream lands in (cover, then the author,
+                the verb and a line of meta), two to a row where the stream
+                puts two, so the section keeps its shape when it arrives. */}
             <Suspense
               fallback={
-                <div className="skeleton-stream" aria-hidden>
-                  <div className="skeleton-block skeleton-title" />
-                  <div className="skeleton-block skeleton-subtitle" />
+                <div
+                  className="grid gap-4 lg:grid-cols-2"
+                  role="status"
+                  aria-busy="true"
+                  aria-label={t.loading}
+                >
+                  {Array.from({ length: 4 }, (_, index) => (
+                    <div
+                      key={index}
+                      className="grid grid-cols-[72px_minmax(0,1fr)] gap-4 rounded-11 border border-edge bg-panel p-4.5"
+                    >
+                      <span className="skeleton-block aspect-3/4 w-18" />
+                      <div className="grid content-start gap-3">
+                        <span className="skeleton-block h-3 w-2/5" />
+                        <span className="skeleton-block h-3.5 w-3/5" />
+                        <span className="skeleton-block h-3 w-4/5" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               }
             >

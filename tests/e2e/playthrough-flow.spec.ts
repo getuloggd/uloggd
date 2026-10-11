@@ -28,7 +28,7 @@ test.describe("a playthrough, end to end", () => {
   const accounts: TestAccount[] = [];
 
   test.afterAll(async () => {
-    await Promise.all(accounts.map((account) => destroyAccount(account)));
+    for (const account of accounts) await destroyAccount(account);
     accounts.length = 0;
   });
 
@@ -167,7 +167,13 @@ test.describe("a playthrough, end to end", () => {
 
     // 8. And the numbers know about all of it.
     await page.goto(`/pt-BR/u/${owner.username}/stats`);
-    const grid = page.locator(".year-stat-grid");
+    // The page's own figures. Right after the navigation the route's skeleton
+    // (a busy main with a grid of the same class) is still on screen and the
+    // page waits in a hidden streamed fragment, so an unscoped locator found
+    // two grids.
+    const grid = page
+      .locator('main:not([aria-busy="true"]) .year-stat-grid')
+      .first();
     await expect(grid).toBeVisible({ timeout: 25_000 });
     await expect(grid).toContainText("1h");
     await expect(page.locator(".year-top-game").first()).toContainText(

@@ -41,6 +41,17 @@ Relations between games are id arrays on the game (`dlcs`, `remakes`, `ports`,
 `collection_ids`, `franchise_ids`). There is no generic relation table: every
 read that needs one starts from a game and already has the ids.
 
+Two of these facts are shown, so an add-on never passes for the game itself.
+What an entry is (`game_type`) is `Game.type` and `type` in the public game
+shape; the game page shows it as the "Category" row, and search cards tag
+anything that is not a main game. The game it belongs to is `parent_game`,
+else `version_parent` (`baseGameOf` in `src/integrations/igdb/igdb.ts`), read
+with the page's related cards and shown as the "Base game" row; with neither
+in the catalogue there is no row.
+
+A document keeps IGDB's order for its videos, which is the order they were
+added. The game page takes the last six and shows the newest first.
+
 Images are IGDB `image_id`s only; the bytes stay on IGDB's CDN.
 
 Deletion is a **tombstone** (`deleted_at`), never a `DELETE`. A deleted game

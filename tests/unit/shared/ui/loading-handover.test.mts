@@ -1,0 +1,287 @@
+import { readProjectCss } from "../../../helpers/project-css";
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { LayoutLoadingStatus } from "@/features/profile/components/layout/layout-loading-status.tsx";
+
+/**
+ * The moment a placeholder gives way to the page.
+ *
+ * Each check here is a defect the loading audit found in the browser or in
+ * the code: content re-fading in after its skeleton, server HTML arriving
+ * transparent, tab rows drawn six different ways, skeletons for controls a
+ * page no longer has, English landmark names on every locale.
+ */
+
+const ROOT = process.cwd();
+const APP = "src/app/[lang]/(platform)";
+const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
+const globals = () => readProjectCss(path.join(ROOT, "src/styles/globals.css"));
+
+test("only the route's wait state runs the entrance, never the page replacing it", async () => {
+  const css = await globals();
+  // The page that replaces a loading `main` is a new element; an entrance on
+  // every `main` started it again from transparent.
+  assert.doesNotMatch(css, /\.platform-content > main,/);
+  assert.doesNotMatch(
+    css,
+    /\.platform-content > \.home-shell \{\r?\n {2}animation/,
+  );
+  assert.match(
+    css,
+    /\.platform-content > \[aria-busy="true"\] \{\r?\n {2}animation: game-tab-in/,
+  );
+  // Every route skeleton marks its root busy, so the entrance still finds it.
+  for (const file of [
+    "src/components/shared/page-skeleton.tsx",
+    "src/features/home/components/home-page-skeleton.tsx",
+    "src/features/profile/components/profile-skeleton.tsx",
+    "src/features/library/components/library-skeleton.tsx",
+  ])
+    assert.match(await read(file), /aria-busy="true"/, file);
+});
+
+test("a game card rendered on the server is not sent transparent", async () => {
+  const card = await read(
+    "src/features/library/components/quick-game-card.tsx",
+  );
+  // Motion writes `initial` into the server's HTML. Only a card joining a
+  // presence list after its first render may start from opacity 0.
+  assert.match(card, /useContext\(PresenceContext\) !== null/);
+  assert.match(card, /initial=\{still \|\| !joining \? false :/);
+});
+
+test("handles and identifiers keep their letters (no contextual alternates)", async () => {
+  const base = await read("src/styles/base.css");
+  // Inter's alternates drew @33x0caa0b as 33×0caa0b.
+  assert.match(base, /"calt" 0/);
+  assert.doesNotMatch(base, /"calt" 1/);
+});
+
+test("every tab row waits as the shared placeholder, at the tab's height", async () => {
+  const tabs = await read("src/components/ui/tabs.tsx");
+  // A slot is a tab's own box, so the row lands at 42px plus its divider.
+  assert.match(
+    tabs,
+    /export function TabBarSkeleton[\s\S]*min-h-10\.5[\s\S]*px-3\.5/,
+  );
+  for (const [file, row] of [
+    [
+      `${APP}/reviews/loading.tsx`,
+      /<TabBarSkeleton count=\{4\} className="mb-3\.5"/,
+    ],
+    [
+      `${APP}/search/loading.tsx`,
+      /<TabBarSkeleton\s+count=\{SEARCH_SCOPES\.length\}/,
+    ],
+    [
+      `${APP}/lists/loading.tsx`,
+      /<TabBarSkeleton count=\{2\} className="mt-4\.5 mb-4"/,
+    ],
+    [`${APP}/game/[slug]/loading.tsx`, /<TabBarSkeleton count=\{5\}/],
+    [
+      "src/components/shared/workspace-body-skeletons.tsx",
+      /<TabBarSkeleton count=\{3\} className="mb-3\.5"/,
+    ],
+    [
+      "src/features/drafts/components/drafts-skeleton.tsx",
+      /className="mt-3\.5 mb-5 max-sm:-mx-0\.5"/,
+    ],
+    [
+      "src/features/profile/components/profile-subpage-skeleton.tsx",
+      /<TabBarSkeleton count=\{2\}/,
+    ],
+    ["src/features/library/components/library-skeleton.tsx", /count=\{10\}/],
+  ] as const)
+    assert.match(await read(file), row, file);
+  // The search page offers seven scopes, awards included.
+  const search = await read(`${APP}/search/loading.tsx`);
+  for (const scope of [
+    "games",
+    "reviews",
+    "lists",
+    "tierlists",
+    "awards",
+    "people",
+    "companies",
+  ])
+    assert.match(search, new RegExp(`"${scope}"`), scope);
+  // The per-feature pill rows and their copies are gone.
+  const css = await globals();
+  for (const selector of [
+    ".skeleton-tab-row",
+    ".catalog-search-scope-loading",
+    ".reviews-loading-tabs",
+    ".lists-loading-tabs",
+    ".profile-loading-tabs",
+  ])
+    assert.ok(!css.includes(selector), `${selector} is still styled`);
+});
+
+test("skeletons draw only what their page draws", async () => {
+  // The archive has a tab row and the stream: no workbench, no heading.
+  const reviews = await read(`${APP}/reviews/loading.tsx`);
+  assert.doesNotMatch(
+    reviews,
+    /className="[^"]*(workbench|reviews-loading-heading)/,
+  );
+  // The screenshot gallery does have the workbench, between tabs and heading.
+  const shots = await read(
+    "src/components/shared/workspace-body-skeletons.tsx",
+  );
+  assert.match(
+    shots,
+    /<TabBarSkeleton[\s\S]*rounded-12 border border-edge bg-panel[\s\S]*screenshot-gallery-grid/,
+  );
+  // A screenshot waits in the screenshot page's frame, not the review card.
+  const detail = await read(
+    "src/components/shared/content-detail-skeleton.tsx",
+  );
+  assert.match(detail, /className="screenshot-layout"/);
+  assert.doesNotMatch(detail, /skeleton-review-card/);
+  // The lists collection: the controls, then the tabs, no heading.
+  const lists = await read(`${APP}/lists/loading.tsx`);
+  assert.doesNotMatch(lists, /lists-loading-heading/);
+  assert.ok(
+    lists.indexOf("lists-toolbar-controls") < lists.indexOf("<TabBarSkeleton"),
+    "the lists controls come before the tabs",
+  );
+  // The game stage has its rail, as the page does at every width.
+  const game = await read(`${APP}/game/[slug]/loading.tsx`);
+  assert.match(game, /className="game-stage-rail"/);
+  // The library no longer draws the bar it moved into the hero.
+  const library = await read(
+    "src/features/library/components/library-skeleton.tsx",
+  );
+  assert.doesNotMatch(library, /library-context-bar/);
+  assert.match(library, /library-hero-side/);
+  // Home: the highlights grid with its two sections, then the reviews.
+  const home = await read(
+    "src/features/home/components/home-page-skeleton.tsx",
+  );
+  assert.match(
+    home,
+    /home-community-highlights[\s\S]*home-highlight-lists[\s\S]*home-highlight-shots[\s\S]*home-reviews-section/,
+  );
+  assert.doesNotMatch(home, /home-playing-section/);
+  // The profile route draws the default layout with the blocks' own
+  // placeholders, not a drawing of its own.
+  const profile = await read(
+    "src/features/profile/components/profile-skeleton.tsx",
+  );
+  assert.match(profile, /defaultLayout\(\)/);
+  assert.match(profile, /<BlockSkeleton block=\{block\} \/>/);
+  assert.match(
+    await read(`${APP}/u/[username]/loading.tsx`),
+    /<ProfileSkeleton \/>/,
+  );
+});
+
+test("auth wait states use the single-column frame of the page they wait for", async () => {
+  for (const route of ["auth/reset-password", "onboarding/username"])
+    assert.match(
+      await read(`${APP}/${route}/loading.tsx`),
+      /className="login-shell auth-single"/,
+      route,
+    );
+  assert.match(
+    await read(`${APP}/auth/mfa/loading.tsx`),
+    /className="mfa-challenge-page"/,
+  );
+  // forgot-password only redirects, so it has nothing to wait for.
+  const entries = await readdir(path.join(ROOT, APP, "auth/forgot-password"));
+  assert.ok(!entries.includes("loading.tsx"));
+});
+
+test("loading files that can never render are gone", async () => {
+  // The proxy 308s these legacy profile paths before anything renders.
+  for (const route of ["activity", "lists", "library"]) {
+    const entries = await readdir(path.join(ROOT, APP, "u/[username]", route));
+    assert.ok(!entries.includes("loading.tsx"), route);
+  }
+  const profile = await readdir(path.join(ROOT, APP, "u/[username]"));
+  assert.ok(!profile.includes("shots"));
+});
+
+test("no wait state is named in English on every locale", async () => {
+  for (const file of [
+    "src/components/shared/content-detail-skeleton.tsx",
+    "src/features/activity/components/social-page-skeleton.tsx",
+    "src/features/profile/components/profile-subpage-skeleton.tsx",
+  ])
+    assert.doesNotMatch(await read(file), /aria-label="Loading/, file);
+  const editor = await read(
+    "src/components/shared/markdown/lazy-markdown-editor.tsx",
+  );
+  assert.match(editor, /"Loading the Markdown editor…"/);
+  assert.match(editor, /"Cargando el editor de Markdown…"/);
+});
+
+test("placeholders share one fill and one pulse", async () => {
+  const css = await globals();
+  // The notification rows and the editor had their own fills and pulses.
+  assert.doesNotMatch(css, /\.notification-skeleton/);
+  assert.doesNotMatch(css, /md-editor-loading-pulse/);
+  const inbox = await read(
+    "src/features/notifications/components/notification-center.tsx",
+  );
+  assert.match(inbox, /function NotificationSkeleton[\s\S]*skeleton-block/);
+  // Opening the inbox is not silent while it loads.
+  assert.match(inbox, /aria-busy=\{status === "loading"\}/);
+  assert.match(inbox, /role="status"/);
+});
+
+test("a profile mounts no live region per placeholder", async () => {
+  const blocks = await read(
+    "src/features/profile/components/layout/block-skeletons.tsx",
+  );
+  assert.doesNotMatch(blocks, /^\s+role="status"/m);
+});
+
+test("a profile says it is loading once, for the whole layout", async () => {
+  const renderer = await read(
+    "src/features/profile/components/layout/profile-layout-renderer.tsx",
+  );
+  // One status inside the layout root, before the sections, and the waiting
+  // block's frame marked busy for it to find.
+  assert.match(
+    renderer,
+    /<LayoutPage page=\{layout\.page\}>\s*<LayoutLoadingStatus lang=\{shared\.lang\} \/>/,
+  );
+  assert.match(renderer, /<LayoutBlockFrame block=\{block\} aria-busy="true">/);
+  assert.equal(renderer.match(/<LayoutLoadingStatus /g)?.length, 1);
+  const status = await read(
+    "src/features/profile/components/layout/layout-loading-status.tsx",
+  );
+  assert.match(status, /^"use client";/);
+  assert.match(status, /'\[data-layout-block\]\[aria-busy="true"\]'/);
+  assert.match(status, /closest\("\[data-profile-layout\]"\)/);
+  assert.match(status, /new MutationObserver\(read\)/);
+  // Empty on the server, so the region exists before its text does and the
+  // first client render matches the HTML.
+  for (const lang of ["pt-BR", "en", "es"] as const)
+    assert.equal(
+      renderToStaticMarkup(createElement(LayoutLoadingStatus, { lang })),
+      '<p role="status" class="sr-only"></p>',
+    );
+});
+
+test("the phone's create button sits in the top bar, over nothing", async () => {
+  const action = await read("src/components/layout/quick-create-action.tsx");
+  // It floated over the bottom-right corner, which always held something.
+  assert.doesNotMatch(action, /fixed right-4 bottom-/);
+  const navigation = await read(
+    "src/components/layout/platform-navigation.tsx",
+  );
+  assert.match(
+    navigation,
+    /<div className="mobile-header-actions">[\s\S]*<QuickCreateAction[\s\S]*placement="bar"/,
+  );
+  // The bar's legacy panel treatment leaves migrated controls alone, or the
+  // filled button would be painted over.
+  const css = await globals();
+  assert.match(css, /\.mobile-header button:where\(:not\(\[data-ui\]\)\),/);
+});

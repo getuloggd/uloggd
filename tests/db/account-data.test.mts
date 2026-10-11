@@ -217,3 +217,158 @@ test(
     });
   },
 );
+
+/**
+ * Lists used to arrive without their games, and copies, tier lists, awards
+ * and likes not at all. Each is seeded for both accounts so the export has to
+ * pick the caller's out, not merely include something.
+ */
+async function seedEverything(
+  tx: Parameters<Parameters<typeof withRollback>[0]>[0],
+  id: string,
+) {
+  await tx.query(
+    `insert into public.library_entries
+       (profile_id, igdb_id, game_slug, platform_id, platform_name, ownership)
+     values ($1, 1, 'g-1', 6, 'PC', 'OWNED')`,
+    [id],
+  );
+  const [list] = await tx.query<{ id: string }>(
+    `insert into public.game_lists (profile_id, name) values ($1, 'Favourites') returning id`,
+    [id],
+  );
+  await tx.query(
+    `insert into public.game_list_items (list_id, igdb_id, game_slug, position)
+     values ($1, 2, 'g-2', 1), ($1, 1, 'g-1', 0)`,
+    [list.id],
+  );
+  const [board] = await tx.query<{ id: string }>(
+    `insert into public.game_lists (profile_id, name, kind) values ($1, 'Tiers', 'TIERLIST') returning id`,
+    [id],
+  );
+  const [tier] = await tx.query<{ id: string }>(
+    `insert into public.tierlist_tiers (list_id, label, color, position)
+     values ($1, 'S', '#ff0000', 0) returning id`,
+    [board.id],
+  );
+  await tx.query(
+    `insert into public.tierlist_items (list_id, tier_id, igdb_id, game_slug, position)
+     values ($1, $2, 3, 'g-3', 0)`,
+    [board.id, tier.id],
+  );
+  await tx.query(
+    `insert into public.game_awards (profile_id, name, year, mode, categories)
+     values ($1, 'Awards', 2026, 'PERSONAL', $2)`,
+    [
+      id,
+      JSON.stringify([
+        {
+          id: "00000000-0000-4000-8000-0000000000c1",
+          name: "Game of the year",
+          description: "",
+          max_nominees: 5,
+          nominees: [1],
+          winner: 1,
+        },
+      ]),
+    ],
+  );
+  return list.id;
+}
+
+test(
+  "the export carries list items, tier lists, copies, awards and likes",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const mineId = await seed(tx, "exportfull");
+      const yoursId = await seed(tx, "exportfullother");
+      await seedEverything(tx, mineId);
+      const theirList = await seedEverything(tx, yoursId);
+      await tx.become("authenticated", mineId);
+      await tx.query(`select public.toggle_content_like('list', $1)`, [
+        theirList,
+      ]);
+
+      const [row] = await tx.query<{
+        export_account_data: Record<string, unknown>;
+      }>(`select public.export_account_data()`);
+      await tx.query("reset role");
+      const payload = row.export_account_data as {
+        lists: {
+          name: string;
+          profile_id: string;
+          items: { igdb_id: number }[];
+          tiers: { label: string }[];
+          tier_items: { igdb_id: number }[];
+        }[];
+        copies: { profile_id: string }[];
+        awards: { profile_id: string }[];
+        likes: { profile_id: string; content_id: string }[];
+      };
+      const favourites = payload.lists.find(
+        (list) => list.name === "Favourites",
+      );
+      assert.ok(favourites, "the list is missing");
+      assert.deepEqual(
+        favourites.items.map((item) => item.igdb_id),
+        [1, 2],
+        "the list arrived without its games, or out of order",
+      );
+      const tiers = payload.lists.find((list) => list.name === "Tiers")!;
+      assert.deepEqual(
+        tiers.tiers.map((t) => t.label),
+        ["S"],
+      );
+      assert.deepEqual(
+        tiers.tier_items.map((t) => t.igdb_id),
+        [3],
+      );
+      assert.equal(payload.copies.length, 1);
+      assert.equal(payload.awards.length, 1);
+      assert.deepEqual(
+        payload.likes.map((like) => like.content_id),
+        [theirList],
+      );
+      for (const item of [
+        ...payload.lists,
+        ...payload.copies,
+        ...payload.awards,
+        ...payload.likes,
+      ])
+        assert.equal(
+          item.profile_id,
+          mineId,
+          "the export contains another account's rows",
+        );
+    });
+  },
+);
+
+test("clearing the library clears its copies too", { skip }, async () => {
+  await withRollback(async (tx) => {
+    const mineId = await seed(tx, "erasecopies");
+    const yoursId = await seed(tx, "erasecopiesother");
+    await seedEverything(tx, mineId);
+    await seedEverything(tx, yoursId);
+    await tx.become("authenticated", mineId);
+    const [removed] = await tx.query<{ erase_account_data: string }>(
+      `select public.erase_account_data('library')`,
+    );
+    await tx.query("reset role");
+    const copies = await tx.query<{ profile_id: string }>(
+      `select profile_id from public.library_entries where profile_id = any($1::uuid[])`,
+      [[mineId, yoursId]],
+    );
+    assert.deepEqual(
+      copies.map((copy) => copy.profile_id),
+      [yoursId],
+      "the copies outlived the library, or somebody else's went with it",
+    );
+    assert.equal(
+      Number(removed.erase_account_data),
+      4,
+      "three games and one copy",
+    );
+  });
+});

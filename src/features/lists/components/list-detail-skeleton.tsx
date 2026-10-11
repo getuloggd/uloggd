@@ -3,24 +3,64 @@
  * body left to the page's own skeleton (the route cannot tell the two kinds
  * apart, and a grid then tiers read as two skeletons in a row). Space is
  * reserved so nothing below jumps.
+ *
+ * The header is drawn in the page's own elements and classes
+ * (`list-detail-header` and its title, author, description, meta and social
+ * rows), with bars where the words go, so each row lands at the page's line
+ * heights and margins at every width. It used to be a grid of bars of its own
+ * that had no author row, and once a signed-in reader got "Você jogou X de Y"
+ * over the list it had no room for that either: the social row and the games
+ * dropped by more than a hundred pixels when the page arrived.
+ *
+ * `signedIn` draws what a signed-in reader gets on somebody else's list: the
+ * progress panel (with its row of shelves, the common case for somebody with
+ * a library) and the report button. The route can tell who is signed in but
+ * not whose list it is, so the owner's own controls are left to the page.
  */
-export function ListDetailSkeleton() {
+export function ListDetailSkeleton({
+  signedIn = false,
+}: {
+  signedIn?: boolean;
+}) {
   return (
     <main
       className="social-page social-skeleton list-detail-loading"
       aria-busy="true"
     >
-      <header className="list-detail-loading-header" aria-hidden="true">
-        <span className="skeleton-block" />
-        <span className="skeleton-block" />
-        <div>
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
+      <header className="list-detail-header" aria-hidden="true">
+        <h1>
+          <span className="skeleton-block inline-block h-[0.9em] w-[min(420px,72%)] rounded-8 align-[-0.1em]" />
+        </h1>
+        <span className="list-detail-author">
+          <span className="skeleton-block size-7 rounded-full" />
+          <span className="skeleton-block h-2.75 w-24 rounded-4" />
+        </span>
+        <p>
+          <span className="skeleton-block inline-block h-[0.9em] w-[min(600px,92%)] rounded-4 align-[-0.1em]" />
+        </p>
+        <div className="list-detail-meta">
+          <span className="skeleton-block h-5.25 w-23 rounded-full" />
+          <span className="skeleton-block h-2.75 w-14 rounded-4" />
+          <span className="skeleton-block h-2.75 w-24 rounded-4" />
         </div>
-        <div>
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
+        {signedIn && (
+          // ListPlayedStats' own frame: the sentence's line, the bar, and
+          // the row of shelf chips.
+          <div className="mt-4 grid w-full max-w-140 min-w-0 gap-2.5 rounded-10 border border-line bg-panel px-3.5 py-3">
+            <div className="text-13">
+              <span className="skeleton-block inline-block h-[0.9em] w-40 max-w-full rounded-4 align-[-0.1em]" />
+            </div>
+            <span className="skeleton-block h-1.5 rounded-full" />
+            <div className="flex min-w-0 flex-wrap gap-1.5">
+              <span className="skeleton-block h-4.75 w-20 rounded-full" />
+              <span className="skeleton-block h-4.75 w-16 rounded-full" />
+            </div>
+          </div>
+        )}
+        <div className="list-detail-social">
+          <span className="skeleton-block h-8 w-14 rounded-8" />
+          <span className="skeleton-block h-8 w-28 rounded-8" />
+          {signedIn && <span className="skeleton-block h-8 w-23.5 rounded-8" />}
         </div>
       </header>
       <div className="list-detail-loading-body" aria-hidden="true" />

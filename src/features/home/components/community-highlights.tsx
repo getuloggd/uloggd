@@ -12,6 +12,12 @@ import type { ListPreview } from "@/features/lists/lists-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useApi } from "@/shared/hooks/use-api";
 import { slugTitle } from "@/shared/utils/slug-title";
+import { cn } from "@/shared/utils/utils";
+import {
+  HIGHLIGHT_LIST_ROW,
+  HighlightListsSkeleton,
+} from "./highlight-lists-skeleton";
+import { HighlightShotsSkeleton } from "./highlight-shots-skeleton";
 
 export function CommunityHighlights({ lang }: { lang: UiLang }) {
   const t = uiText(lang);
@@ -80,18 +86,21 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
             </nav>
           </div>
           {popular.loading ? (
-            <div className="home-highlight-list-grid" aria-hidden="true">
-              {Array.from({ length: 3 }, (_, index) => (
-                <span
-                  className="skeleton-block home-highlight-list-loading"
-                  key={index}
-                />
-              ))}
-            </div>
+            <HighlightListsSkeleton />
           ) : popular.error ? (
             <LoadError lang={lang} onRetry={popular.reload} />
           ) : (
-            <div className="home-highlight-list-grid">
+            // As tall as the tallest card whatever the lists are, so the
+            // screenshots and the reviews under it land where they waited.
+            // Each card is as tall as its own content, at the top of the row:
+            // stretched to the row, the room under a short card was part of
+            // its link (the link's layer covers the whole card).
+            <div
+              className={cn(
+                "home-highlight-list-grid *:self-start",
+                HIGHLIGHT_LIST_ROW,
+              )}
+            >
               {lists.map((list) => (
                 <ListPreviewCard
                   key={list.id}
@@ -125,14 +134,7 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
             </h2>
           </div>
           {gallery.loading ? (
-            <div className="home-highlight-photo-grid" aria-hidden="true">
-              {Array.from({ length: 4 }, (_, index) => (
-                <span
-                  className="skeleton-block home-highlight-photo-loading"
-                  key={index}
-                />
-              ))}
-            </div>
+            <HighlightShotsSkeleton />
           ) : gallery.error ? (
             <LoadError lang={lang} onRetry={gallery.reload} />
           ) : (

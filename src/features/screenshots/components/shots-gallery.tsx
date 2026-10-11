@@ -410,15 +410,14 @@ export function ShotsGallery({
                     onGone={() => gallery.reload()}
                   />
                 ) : (
-                  <span className="screenshot-gallery-staff">
-                    <StaffRemove
-                      kind="SCREENSHOT"
-                      id={shot.id}
-                      lang={lang}
-                      onRemoved={() => gallery.reload()}
-                      compact
-                    />
-                  </span>
+                  <StaffRemove
+                    kind="SCREENSHOT"
+                    id={shot.id}
+                    lang={lang}
+                    onRemoved={() => gallery.reload()}
+                    compact
+                    overlay="always"
+                  />
                 )}
                 <div className="screenshot-gallery-card">
                   <Link

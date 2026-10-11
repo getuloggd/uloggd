@@ -2,13 +2,14 @@
 
 import { api, settle } from "@/shared/api/api-client";
 
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useStill } from "@/shared/hooks/use-still";
 import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
 import {
   AlertTriangle,
   CheckCircle2,
   ExternalLink,
+  Info,
   Link2,
   LoaderCircle,
   Unlink,
@@ -16,22 +17,45 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { SiSteam, SiTwitch } from "react-icons/si";
+import * as Dialog from "@/components/ui/dialog";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogMarkClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
+import {
+  SettingsCard,
+  settingsButtonClass,
+  settingsRowClass,
+} from "./settings-card";
 
-type Notice = { tone: "ok" | "error"; text: string };
+/**
+ * How a result reads. A cancel that the person chose is information, not a
+ * failure, so it is neutral rather than drawn in the error colour.
+ */
+type Notice = { tone: "ok" | "info" | "error"; text: string };
 type ServiceId = "twitch" | "steam";
 
 /**
  * One service's worth of wiring, so adding the next one is a table entry
- * rather than another copy of the same card.
+ * rather than another copy of the same row.
  */
 type Service = {
   id: ServiceId;
   label: string;
   Icon: React.ComponentType<{ size?: number }>;
+  /** The service's own colour, for its mark and its connect button. */
+  brand: string;
   /** Where the linked account lives, for the outbound link on the handle. */
   profileUrl: (address: string) => string;
-  /** The RPC that clears it. Every service unlinks from the browser. */
+  /** What the connection shows on the profile, which is what leaving it removes. */
+  powers: (lang: UiLang) => string[];
 };
 
 const SERVICES: Service[] = [
@@ -39,15 +63,45 @@ const SERVICES: Service[] = [
     id: "twitch",
     label: "Twitch",
     Icon: SiTwitch,
+    brand: "bg-[#9146ff]",
     profileUrl: (handle) => `https://twitch.tv/${handle}`,
+    powers: (lang) => [
+      tri(
+        lang,
+        "O link do canal nas suas redes do perfil.",
+        "The channel link among your profile's social networks.",
+        "El enlace del canal en las redes de tu perfil.",
+      ),
+      tri(
+        lang,
+        "O card que avisa quando você está ao vivo.",
+        "The card that says when you are live.",
+        "La tarjeta que avisa cuando estás en directo.",
+      ),
+    ],
   },
   {
     id: "steam",
     label: "Steam",
     Icon: SiSteam,
+    brand: "bg-[#1b2838]",
     // By id rather than by name: a Steam display name is not addressable and
     // changes whenever its owner feels like it.
     profileUrl: (id) => `https://steamcommunity.com/profiles/${id}`,
+    powers: (lang) => [
+      tri(
+        lang,
+        "O link do perfil da Steam nas suas redes do perfil.",
+        "The Steam profile link among your profile's social networks.",
+        "El enlace del perfil de Steam en las redes de tu perfil.",
+      ),
+      tri(
+        lang,
+        "O que você está jogando agora, mostrado no seu perfil.",
+        "What you are playing right now, shown on your profile.",
+        "Lo que estás jugando ahora, mostrado en tu perfil.",
+      ),
+    ],
   },
 ];
 
@@ -93,6 +147,9 @@ export function ConnectionSettings({
   const still = useStill();
   const [pending, setPending] = useState<ServiceId | null>(null);
   const [actionNotice, setActionNotice] = useState<Notice | null>(null);
+  // The service whose disconnect is being confirmed. Reconnecting is another
+  // round trip through that site's sign-in, so one click is not enough.
+  const [leaving, setLeaving] = useState<Service | null>(null);
 
   // The connect flow leaves the site and comes back, so its result arrives in
   // the URL rather than from a promise. Read straight from the parameter
@@ -111,6 +168,7 @@ export function ConnectionSettings({
 
   async function disconnect(service: Service) {
     if (pending) return;
+    setLeaving(null);
     setPending(service.id);
     setActionNotice(null);
     const { error } = await settle(
@@ -143,84 +201,102 @@ export function ConnectionSettings({
   }
 
   return (
-    <div className="settings-connection-stack">
-      <section className="settings-security-card">
-        <header>
-          <span>
-            <Link2 size={20} />
-          </span>
-          <div>
-            <h2>{t.connections}</h2>
-            <p>
-              {tri(
-                lang,
-                "Contas de outros serviços que você provou ser suas. A conexão passa pelo site do serviço, então o uloggd só mostra o que ele confirmou.",
-                "Accounts on other services that you have proved are yours. The connection goes through the service itself, so uloggd only shows what it confirmed.",
-                "Cuentas de otros servicios que has probado que son tuyas. La conexión pasa por el sitio del servicio, así que uloggd solo muestra lo que confirmó.",
-              )}
-            </p>
-          </div>
-        </header>
-
-        {notice && (
-          <motion.p
-            className="settings-connection-notice"
-            data-tone={notice.tone}
-            role={notice.tone === "error" ? "alert" : "status"}
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={
-              still
-                ? { duration: 0 }
-                : { duration: MOTION_MS.normal / 1000, ease: EASE_OUT }
-            }
-          >
-            {notice.tone === "error" ? (
-              <AlertTriangle size={14} aria-hidden />
-            ) : (
-              <CheckCircle2 size={14} aria-hidden />
-            )}
-            {notice.text}
-          </motion.p>
+    <div className="grid min-w-0 gap-3">
+      <SettingsCard
+        id="connections-title"
+        icon={Link2}
+        title={t.connections}
+        description={tri(
+          lang,
+          "Contas de outros serviços que você provou ser suas. A conexão passa pelo site do serviço, então o uloggd só mostra o que ele confirmou.",
+          "Accounts on other services that you have proved are yours. The connection goes through the service itself, so uloggd only shows what it confirmed.",
+          "Cuentas de otros servicios que has probado que son tuyas. La conexión pasa por el sitio del servicio, así que uloggd solo muestra lo que confirmó.",
         )}
-
-        {SERVICES.map((service, index) => {
-          const link = connected[service.id];
-          return (
-            <motion.article
-              key={service.id}
-              className="settings-connection"
-              data-service={service.id}
-              data-connected={link ? "true" : "false"}
-              initial={{ opacity: 0, y: 6 }}
+      >
+        {/* The notice enters only when an action brings it. The one that is
+            there from the start (the return from Twitch or Steam, often the
+            first tab drawn) was server-rendered at opacity 0 and stayed
+            invisible until hydration; the section's own entrance covers it
+            when the tab opens later. */}
+        <AnimatePresence initial={false}>
+          {notice && (
+            <motion.p
+              key="notice"
+              className={cn(
+                "m-0 flex items-start gap-2 rounded-8 border bg-inset px-3 py-2.5 text-11 leading-[1.45]",
+                notice.tone === "error"
+                  ? "border-danger/35 text-danger"
+                  : notice.tone === "ok"
+                    ? "border-success/35 text-success"
+                    : "border-edge text-dim",
+              )}
+              role={notice.tone === "error" ? "alert" : "status"}
+              initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={
                 still
                   ? { duration: 0 }
-                  : {
-                      duration: MOTION_MS.normal / 1000,
-                      delay: index * 0.05,
-                      ease: EASE_OUT,
-                    }
+                  : { duration: MOTION_MS.normal / 1000, ease: EASE_OUT }
               }
             >
-              <span className="settings-connection-mark">
+              {notice.tone === "error" ? (
+                <AlertTriangle
+                  className="mt-px flex-none"
+                  size={14}
+                  aria-hidden
+                />
+              ) : notice.tone === "ok" ? (
+                <CheckCircle2
+                  className="mt-px flex-none"
+                  size={14}
+                  aria-hidden
+                />
+              ) : (
+                <Info className="mt-px flex-none" size={14} aria-hidden />
+              )}
+              {notice.text}
+            </motion.p>
+          )}
+        </AnimatePresence>
+
+        {SERVICES.map((service) => {
+          const link = connected[service.id];
+          return (
+            // No entrance of their own: the panel already rises in as one
+            // section, and these were server-rendered at opacity 0, hidden
+            // until hydration on the return from a connect flow.
+            <article
+              key={service.id}
+              className={cn(settingsRowClass, "flex-wrap")}
+              data-service={service.id}
+              data-connected={link ? "true" : "false"}
+            >
+              <span
+                className={cn(
+                  "grid size-10 flex-none place-items-center rounded-10 text-white",
+                  service.brand,
+                )}
+                aria-hidden
+              >
                 <service.Icon size={20} />
               </span>
-              <div className="settings-connection-body">
-                <strong>{service.label}</strong>
+              <div className="grid min-w-0 flex-[1_1_190px] gap-0.5">
+                <strong className="text-13 font-[620] text-fg">
+                  {service.label}
+                </strong>
                 {link ? (
                   <a
-                    className="settings-connection-handle"
+                    className="inline-flex w-fit max-w-full min-w-0 items-center gap-1.5 text-11 text-dim no-underline hover:text-fg"
                     href={service.profileUrl(link.address)}
                     target="_blank"
                     rel="noreferrer"
+                    data-ui
                   >
-                    {link.handle}
-                    <ExternalLink size={12} aria-hidden />
+                    <span className="truncate">{link.handle}</span>
+                    <ExternalLink className="flex-none" size={12} aria-hidden />
                   </a>
                 ) : (
-                  <small>
+                  <small className="text-11 leading-[1.45] text-muted">
                     {service.id === "twitch"
                       ? tri(
                           lang,
@@ -240,8 +316,12 @@ export function ConnectionSettings({
               {link ? (
                 <button
                   type="button"
-                  className="settings-connection-remove"
-                  onClick={() => void disconnect(service)}
+                  className={cn(
+                    settingsButtonClass,
+                    "hover:not-disabled:border-danger/40 hover:not-disabled:text-danger",
+                  )}
+                  data-ui
+                  onClick={() => setLeaving(service)}
                   disabled={Boolean(pending)}
                 >
                   {pending === service.id ? (
@@ -256,18 +336,22 @@ export function ConnectionSettings({
                 // other site and back, and a button that quietly navigates
                 // would be a button that lies about what it does.
                 <a
-                  className="settings-connection-add"
+                  className={cn(
+                    "inline-flex min-h-10 flex-none items-center justify-center gap-1.5 rounded-8 px-3.5 text-11 font-semibold text-white no-underline transition-[filter] duration-(--motion-quick) hover:text-white hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+                    service.brand,
+                  )}
                   href={`/api/${service.id}/connect?lang=${lang}`}
+                  data-ui
                 >
                   <service.Icon size={14} />
                   {tri(lang, "Conectar", "Connect", "Conectar")}
                 </a>
               )}
-            </motion.article>
+            </article>
           );
         })}
 
-        <p className="settings-connection-footnote">
+        <p className="m-0 text-10 leading-[1.55] text-muted">
           {tri(
             lang,
             "Se você entrou no uloggd com a Twitch, sua conta já aparece conectada aqui. Desconectar não remove o método de login.",
@@ -275,7 +359,74 @@ export function ConnectionSettings({
             "Si entraste a uloggd con Twitch, tu cuenta ya aparece conectada aquí. Desconectar no elimina el método de inicio de sesión.",
           )}
         </p>
-      </section>
+      </SettingsCard>
+
+      <Dialog.Root
+        open={leaving !== null}
+        onOpenChange={(open) => {
+          if (!open) setLeaving(null);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className={dialogBackdropClass()} />
+          <Dialog.Content
+            className={dialogPopupClass({ size: "sm", tone: "danger" })}
+          >
+            <span className={dialogMarkClass({ tone: "danger" })} aria-hidden>
+              <Unlink size={20} />
+            </span>
+            <div>
+              <Dialog.Title className={dialogTitleClass}>
+                {leaving &&
+                  tri(
+                    lang,
+                    `Desconectar a ${leaving.label}?`,
+                    `Disconnect ${leaving.label}?`,
+                    `¿Desconectar ${leaving.label}?`,
+                  )}
+              </Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
+                {tri(
+                  lang,
+                  "Seu perfil deixa de mostrar:",
+                  "Your profile stops showing:",
+                  "Tu perfil deja de mostrar:",
+                )}
+              </Dialog.Description>
+              {leaving && (
+                <ul className="mt-2 mb-0 grid list-disc gap-1 pl-5 text-12 leading-relaxed text-dim">
+                  {leaving.powers(lang).map((power) => (
+                    <li key={power}>{power}</li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-3 mb-0 text-12 leading-relaxed text-pretty text-muted">
+                {leaving &&
+                  tri(
+                    lang,
+                    `Para conectar de novo, você passa outra vez pelo site da ${leaving.label}. Se você entra no uloggd com essa conta, o login continua funcionando.`,
+                    `To connect again, you go through the ${leaving.label} site once more. If you sign in to uloggd with that account, signing in keeps working.`,
+                    `Para conectar de nuevo, pasas otra vez por el sitio de ${leaving.label}. Si entras a uloggd con esa cuenta, el inicio de sesión sigue funcionando.`,
+                  )}
+              </p>
+            </div>
+            <footer className={dialogFooterClass}>
+              <Dialog.Close className={dialogActionClass()} data-ui>
+                {t.cancel}
+              </Dialog.Close>
+              <button
+                type="button"
+                className={dialogActionClass({ tone: "danger" })}
+                data-ui
+                onClick={() => leaving && void disconnect(leaving)}
+              >
+                <Unlink size={15} aria-hidden />
+                {tri(lang, "Desconectar", "Disconnect", "Desconectar")}
+              </button>
+            </footer>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   );
 }
@@ -294,7 +445,7 @@ function noticeFor(label: string, result: string, lang: UiLang): Notice {
     };
   if (result === "cancelled")
     return {
-      tone: "error",
+      tone: "info",
       text: tri(
         lang,
         "Conexão cancelada. Nada foi alterado.",

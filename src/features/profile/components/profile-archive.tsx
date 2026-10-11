@@ -14,6 +14,7 @@ import { LoadMoreActivity } from "@/features/activity/components/load-more-activ
 import { ArchiveStreamSkeleton } from "@/components/shared/workspace-body-skeletons";
 import { ProfileJourneys } from "@/features/journal/components/profile-journeys";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 const PAGE = 40;
 
@@ -67,6 +68,7 @@ export function ProfileArchive({
     { keepPrevious: true },
   );
   const entries = archive.payload?.data ?? [];
+  const empty = entries.length === 0 && !archive.error && !archive.loading;
 
   const count = (value: number) => (!summary.payload ? "..." : value);
 
@@ -153,7 +155,20 @@ export function ProfileArchive({
         // until the new one arrives.
         <ArchiveStreamSkeleton />
       ) : (
-        <div className="pending-region" data-stale={archive.stale || undefined}>
+        <div
+          className={cn(
+            "pending-region",
+            // An archive with nothing in it keeps the room of the three
+            // cards its placeholder drew (ArchiveStreamSkeleton: 222px each
+            // on a phone, 230px from 621px, 14px apart), with the empty box
+            // at the top of it. Shorter, it pulled the footer up into the
+            // window the moment the archive answered, a layout shift of
+            // 0.145 on a phone; an archive with entries, the common case,
+            // fills that room anyway.
+            empty && "min-h-173.5 content-start sm:min-h-179.5",
+          )}
+          data-stale={archive.stale || undefined}
+        >
           {(entries.length > 0 || (!archive.error && !archive.loading)) && (
             <ActivityStream entries={entries} lang={lang} viewerId={viewerId} />
           )}

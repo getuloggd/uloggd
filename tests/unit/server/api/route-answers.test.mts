@@ -1,0 +1,298 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import test from "node:test";
+import { promisify } from "node:util";
+import {
+  REPORT_DETAILS_MAX,
+  REPORT_OTHER_MIN,
+} from "@/features/moderation/report-reasons";
+
+/**
+ * What a handful of /api/v1 routes answer, and what they ask the database.
+ *
+ * The handlers run for real in a child process (see the probe), with only
+ * identity, the rate counter, the transaction and the catalogue replaced, so
+ * the refusals, the envelopes and the statements here are the ones a request
+ * meets. What the statements then do with real rows is tested in tests/db.
+ */
+const run = promisify(execFile);
+const PROBE = path.join(
+  process.cwd(),
+  "tests/unit/fixtures/api-route-probe.mts",
+);
+
+type Answer = {
+  status: number;
+  body: {
+    data?: unknown;
+    error?: { code: string; message: string };
+    [key: string]: unknown;
+  };
+  calls: { sql: string; values: unknown[] }[];
+};
+
+let probed: Promise<{
+  viewer: string;
+  owner: string;
+  answers: Record<string, Answer>;
+}>;
+function probe() {
+  probed ??= run(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--conditions=react-server",
+      "--experimental-test-module-mocks",
+      "--no-warnings",
+      PROBE,
+    ],
+    { env: { ...process.env, NODE_ENV: "test" }, timeout: 90_000 },
+  ).then(({ stdout }) => JSON.parse(stdout.trim().split("\n").pop()!));
+  return probed;
+}
+const answer = async (name: string) => {
+  const found = (await probe()).answers[name];
+  assert.ok(found, `the probe did not run ${name}`);
+  return found;
+};
+
+function refused(found: Answer, status: number, code: string) {
+  assert.equal(found.status, status, JSON.stringify(found.body));
+  assert.equal(found.body.error?.code, code);
+}
+
+test("accepting every follow request needs all: true in the body, and nothing else will do", async () => {
+  for (const name of [
+    "acceptBare",
+    "acceptFalse",
+    "acceptText",
+    "acceptInQuery",
+  ]) {
+    const found = await answer(name);
+    refused(found, 400, "invalid_request");
+    assert.equal(found.calls.length, 0, `${name} reached the database`);
+  }
+});
+
+test("accepting every follow request is one call, and says how many it accepted", async () => {
+  const found = await answer("accept");
+  assert.equal(found.status, 200);
+  assert.deepEqual(found.body, { data: { approved: 3 } });
+  assert.equal(found.calls.length, 1);
+  assert.match(
+    found.calls[0].sql,
+    /^select public\.review_all_follow_requests\(approve => \$1::boolean\) as answered$/,
+  );
+  assert.deepEqual(found.calls[0].values, [true]);
+});
+
+test("declining every follow request needs ?all=true, and says how many it declined", async () => {
+  for (const name of ["declineBare", "declineOne"]) {
+    const found = await answer(name);
+    refused(found, 400, "invalid_request");
+    assert.equal(found.calls.length, 0, `${name} reached the database`);
+  }
+  const declined = await answer("decline");
+  assert.deepEqual(declined.body, { data: { declined: 2 } });
+  assert.deepEqual(declined.calls[0].values, [false]);
+  // An empty queue is an answer, not a failure.
+  const none = await answer("declineNone");
+  assert.equal(none.status, 200);
+  assert.deepEqual(none.body, { data: { declined: 0 } });
+});
+
+test("the bulk answers take social.write, and the database's refusal comes back as one", async () => {
+  assert.deepEqual((await answer("acceptWithKey")).body, {
+    data: { approved: 1 },
+  });
+  const readOnly = await answer("acceptReadKey");
+  refused(readOnly, 403, "insufficient_scope");
+  assert.equal(readOnly.calls.length, 0);
+  // The approvals go through the follow triggers, which ask for the second
+  // factor; the route does not answer for them.
+  refused(await answer("acceptSecondFactor"), 403, "forbidden");
+  // The queue itself still reads as before.
+  const queue = await answer("queue");
+  assert.equal(queue.status, 200);
+  assert.ok(Array.isArray(queue.body.data));
+});
+
+test("a report filed as OTHER has to say what is wrong, as the dialog asks", async () => {
+  for (const name of ["otherBare", "otherPadded"]) {
+    const found = await answer(name);
+    refused(found, 400, "invalid_request");
+    assert.match(found.body.error!.message, /OTHER needs details/);
+    assert.equal(found.calls.length, 0, `${name} reached the database`);
+  }
+  const enough = await answer("otherEnough");
+  assert.equal(enough.status, 201, JSON.stringify(enough.body));
+  const insert = enough.calls.find((call) =>
+    call.sql.startsWith("insert into public.reports"),
+  );
+  assert.equal(insert?.values[5], "ten chars!");
+  // Every other reason still goes without a word.
+  assert.equal((await answer("spamBare")).status, 201);
+});
+
+test("two reports racing past the read meet the unique index and get the same 409", async () => {
+  const found = await answer("reportRace");
+  refused(found, 409, "conflict");
+  assert.match(found.body.error!.message, /already reported this/);
+});
+
+test("the route's report limits are the dialog's", async () => {
+  const route = await readFile("src/app/api/v1/reports/route.ts", "utf8");
+  assert.equal(
+    Number(/const OTHER_MIN = (\d+);/.exec(route)?.[1]),
+    REPORT_OTHER_MIN,
+  );
+  assert.equal(
+    Number(/const DETAILS_MAX = (\d+);/.exec(route)?.[1]),
+    REPORT_DETAILS_MAX,
+  );
+  // And what the reference promises.
+  const reference = await readFile(
+    "src/features/docs/api-reference.ts",
+    "utf8",
+  );
+  const details = reference.slice(
+    reference.indexOf(
+      'name: "details"',
+      reference.indexOf('path: "/api/v1/reports"'),
+    ),
+  );
+  const note = details.split("\n").slice(0, 7).join("\n");
+  assert.equal(
+    note.match(new RegExp(`\\b${REPORT_OTHER_MIN}\\b`, "g"))?.length,
+    3,
+    "the details note gives the minimum in every language",
+  );
+  assert.equal(
+    note.match(new RegExp(`\\b${REPORT_DETAILS_MAX}\\b`, "g"))?.length,
+    3,
+  );
+});
+
+/** The columns the newest definition of a function returns. */
+async function returnedColumns(name: string) {
+  const files = (await readdir("db/migrations"))
+    .filter((file) => file.endsWith(".sql"))
+    .sort();
+  let latest: string | null = null;
+  for (const file of files) {
+    const sql = await readFile(path.join("db/migrations", file), "utf8");
+    const pattern = new RegExp(
+      `CREATE (?:OR REPLACE )?FUNCTION public\\.${name}\\([^)]*\\)\\s*RETURNS TABLE\\(([^]*?)\\)\\s*\\n`,
+      "g",
+    );
+    for (const match of sql.matchAll(pattern)) latest = match[1];
+  }
+  assert.ok(latest, `no migration defines public.${name}`);
+  return new Set(
+    latest.split(",").map((column) => column.trim().split(/\s+/)[0]),
+  );
+}
+
+test("a comment thread carries the spoiler mark and who removed a reply, on both tables", async () => {
+  const onReview = await answer("commentsOnReview");
+  assert.equal(onReview.status, 200);
+  const [row] = onReview.body.data as Record<string, unknown>[];
+  assert.equal(row.contains_spoilers, true);
+  assert.equal(row.removed_by_staff, true);
+  const read = onReview.calls.at(-1)!.sql;
+  assert.match(read, /from public\.get_content_comments\(/);
+  // Every column the route names is one the function returns, so the read
+  // cannot ask for something the database does not have.
+  const returned = await returnedColumns("get_content_comments");
+  const named = read
+    .slice("select ".length, read.indexOf(" from public.get_content_comments"))
+    .replace(/case when .*? end as /, "")
+    .split(",")
+    .map((column) => column.trim());
+  for (const column of named)
+    assert.ok(returned.has(column), `get_content_comments has no ${column}`);
+  assert.ok(named.includes("contains_spoilers"));
+  assert.ok(named.includes("removed_by_staff"));
+
+  const onProfile = await answer("commentsOnProfile");
+  assert.equal(onProfile.status, 200);
+  const wall = onProfile.calls.at(-1)!.sql;
+  assert.match(wall, /from public\.profile_comments comment/);
+  assert.match(wall, /comment\.contains_spoilers, comment\.removed_by_staff/);
+});
+
+test("people search leaves suspended accounts out of the page and of the total", async () => {
+  const found = await answer("people");
+  assert.equal(found.status, 200);
+  const sql = found.calls[0].sql;
+  const matching = sql.slice(0, sql.indexOf("), selected"));
+  // Inside the set both the page and the count are taken from.
+  assert.match(
+    matching,
+    /and not exists\(select 1 from public\.hidden_suspended_profiles\(\) hidden\(id\) where hidden\.id = profiles\.id\)/,
+  );
+  assert.match(sql, /\(select count\(\*\)::int from matching\) as total/);
+});
+
+test("the account's own state carries its record, newest first", async () => {
+  const { viewer } = await probe();
+  const found = await answer("accountState");
+  assert.equal(found.status, 200);
+  const data = found.body.data as { infraction_history: { id: string }[] };
+  assert.deepEqual(
+    data.infraction_history.map((entry) => entry.id),
+    ["i2", "i1"],
+  );
+  const sql = found.calls[0].sql;
+  assert.match(
+    sql,
+    /jsonb_agg\(jsonb_build_object\('id',id,'reason',reason,'details',details,'expires_at',expires_at,'created_at',created_at\) order by created_at desc, id desc\) from public\.profile_infractions where profile_id=\$1\), '\[\]'::jsonb\) as infraction_history/,
+  );
+  assert.deepEqual(found.calls[0].values, [viewer]);
+});
+
+test("a profile summary says whether the profile follows the reader, and counts the shelves", async () => {
+  const found = await answer("summary");
+  assert.equal(found.status, 200);
+  const sql = found.calls[0].sql;
+  for (const field of ["played", "playing", "backlog", "wishlist"])
+    assert.match(sql, new RegExp(`shelves\\.${field}\\b`));
+  // Played is what the "Jogados" shelf the profile links to holds
+  // (?filter=completed), so paused and dropped games are not in it.
+  assert.match(
+    sql,
+    /\(count\(\*\) filter \(where status = 'COMPLETED'\)\)::int as played\b/,
+  );
+  assert.doesNotMatch(sql, /ON_HOLD|DROPPED/);
+  assert.match(
+    sql,
+    /exists\(select 1 from public\.follows where follower_id = target\.id and following_id = private\.current_profile_id\(\)\) as follows_viewer/,
+  );
+});
+
+test("lists sorted by size come back in the database's order, not re-sorted page by page", async () => {
+  const found = await answer("listsBySize");
+  assert.equal(found.status, 200, JSON.stringify(found.body));
+  assert.deepEqual(
+    (found.body.data as { id: string }[]).map((list) => list.id),
+    ["big", "small"],
+  );
+  const page = found.calls.find((call) =>
+    call.sql.startsWith("with filtered as"),
+  )!;
+  assert.match(page.sql, /order by size desc, updated_at desc,id desc/);
+  assert.match(
+    page.sql,
+    /public\.tierlist_live_ids\(target_list => game_lists\.id\)/,
+  );
+  assert.match(page.sql, /- 'position' - 'size'/);
+  // The other orders do not pay for counting.
+  const recent = (await answer("listsRecent")).calls.find((call) =>
+    call.sql.startsWith("with filtered as"),
+  )!;
+  assert.match(recent.sql, /null::bigint as size/);
+  assert.match(recent.sql, /order by updated_at desc,id desc/);
+});

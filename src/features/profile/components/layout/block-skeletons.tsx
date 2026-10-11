@@ -5,26 +5,27 @@ import { BlockTitle, titleOr } from "./blocks/block-parts";
 import { activityTitle, reviewsTitle } from "./blocks/feed-blocks";
 import { GAMES_GRID, SHELF_FIT, gamesTitle } from "./blocks/games-block";
 import { cn } from "@/shared/utils/utils";
+import { CoverCardSkeleton } from "@/components/shared/cover-card-skeleton";
 
 /**
  * What a block that reads data shows while it does, in the shape it will
  * take: the recent games row, the activity cards and the list row are the
  * placeholders the profile always had. Blocks with nothing to read draw at
  * once and have none.
+ *
+ * The drawings are hidden from assistive technology and none of them is a
+ * live region: a default profile mounted three or four `role="status"`
+ * placeholders at once, each announcing "Carregando". The block's frame says
+ * it is busy (`aria-busy`), and the title above each placeholder stays
+ * readable, so what is coming is still said once, by its name.
+ *
+ * Without `lang` (the route's own loading state, which is not given the
+ * locale) a title is a bar at the title's height instead of its words.
  */
 
-function StreamSkeleton({ lang }: { lang: UiLang }) {
+function StreamSkeleton() {
   return (
-    <div
-      className="skeleton-stream"
-      // A bare div may not carry an accessible name, so the label was being
-      // dropped by every screen reader while still failing the audit.
-      // `status` is what this is: a live region saying the content is on
-      // its way.
-      role="status"
-      aria-busy="true"
-      aria-label={uiText(lang).loading}
-    >
+    <div className="skeleton-stream" aria-busy="true" aria-hidden>
       {Array.from({ length: 3 }, (_, index) => (
         <div className="skeleton-entry" key={index}>
           <span className="skeleton-block" />
@@ -39,12 +40,28 @@ function StreamSkeleton({ lang }: { lang: UiLang }) {
   );
 }
 
-function Busy({ lang, children }: { lang: UiLang; children: ReactNode }) {
+function Title({
+  title,
+  lang,
+}: {
+  title: (lang: UiLang) => string;
+  lang?: UiLang;
+}) {
+  if (lang) return <BlockTitle title={title(lang)} />;
+  // The heading's own box, so the line height is the real one.
   return (
-    <div role="status" aria-busy="true" aria-label={uiText(lang).loading}>
-      {children}
+    <div className="social-section-title" aria-hidden>
+      <div className="min-w-0">
+        <h2>
+          <span className="skeleton-block inline-block h-[0.9em] w-40 max-w-full rounded-6 align-[-0.1em]" />
+        </h2>
+      </div>
     </div>
   );
+}
+
+function Busy({ children }: { children: ReactNode }) {
+  return <div aria-busy="true">{children}</div>;
 }
 
 export function BlockSkeleton({
@@ -52,43 +69,40 @@ export function BlockSkeleton({
   lang,
 }: {
   block: ProfileBlock;
-  lang: UiLang;
+  lang?: UiLang;
 }) {
-  const t = uiText(lang);
   switch (block.type) {
+    // Whole cards, cover and caption, in the column the page's cards take:
+    // the shelf's 1fr columns from 621px (they were fixed 144px covers in
+    // 150px columns, with no caption, so the row was 60px short), the
+    // phone's 104px slider, and the grid's columns.
     case "games":
       return block.config.variant === "shelf" ? (
-        <section
-          className="profile-shelf"
-          aria-busy="true"
-          aria-label={t.loading}
-        >
-          <BlockTitle title={gamesTitle(block.config, lang)} />
-          <div className={cn("cover-shelf", SHELF_FIT)}>
+        <section className="profile-shelf" aria-busy="true">
+          <Title lang={lang} title={(l) => gamesTitle(block.config, l)} />
+          <div className={cn("cover-shelf", SHELF_FIT)} aria-hidden>
             {Array.from({ length: block.config.count }, (_, index) => (
-              <span
-                className="skeleton-block shelf-cover-skeleton"
+              <CoverCardSkeleton
+                className="max-sm:w-26 max-sm:flex-[0_0_104px] @max-[30rem]/block:w-26 @max-[30rem]/block:flex-[0_0_104px]"
                 key={index}
               />
             ))}
           </div>
         </section>
       ) : (
-        <Busy lang={lang}>
-          <BlockTitle title={gamesTitle(block.config, lang)} />
+        <Busy>
+          <Title lang={lang} title={(l) => gamesTitle(block.config, l)} />
           <div
             className={cn(
               "grid gap-x-3 gap-y-5",
               GAMES_GRID[block.config.size],
             )}
+            aria-hidden
           >
             {Array.from(
               { length: Math.min(block.config.count, 8) },
               (_, index) => (
-                <span
-                  className="skeleton-block aspect-3/4 rounded-10"
-                  key={index}
-                />
+                <CoverCardSkeleton key={index} />
               ),
             )}
           </div>
@@ -97,26 +111,28 @@ export function BlockSkeleton({
     case "activity":
       return (
         <section>
-          <BlockTitle title={activityTitle(block.config, lang)} />
-          <StreamSkeleton lang={lang} />
+          <Title lang={lang} title={(l) => activityTitle(block.config, l)} />
+          <StreamSkeleton />
         </section>
       );
     case "reviews":
       return (
         <section>
-          <BlockTitle title={reviewsTitle(block.config, lang)} />
-          <StreamSkeleton lang={lang} />
+          <Title lang={lang} title={(l) => reviewsTitle(block.config, l)} />
+          <StreamSkeleton />
         </section>
       );
     case "lists":
       return (
         <section>
-          <BlockTitle title={titleOr(block.config.title, t.lists)} />
+          <Title
+            lang={lang}
+            title={(l) => titleOr(block.config.title, uiText(l).lists)}
+          />
           <div
             className="lists-row profile-lists-row"
-            role="status"
             aria-busy="true"
-            aria-label={t.loading}
+            aria-hidden
           >
             {Array.from({ length: block.config.count }, (_, index) => (
               <span
@@ -129,9 +145,15 @@ export function BlockSkeleton({
       );
     case "screenshots":
       return (
-        <Busy lang={lang}>
-          <BlockTitle title={titleOr(block.config.title, t.screenshots)} />
-          <div className="grid grid-cols-2 gap-3 @xl/block:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]">
+        <Busy>
+          <Title
+            lang={lang}
+            title={(l) => titleOr(block.config.title, uiText(l).screenshots)}
+          />
+          <div
+            className="grid grid-cols-2 gap-3 @xl/block:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]"
+            aria-hidden
+          >
             {Array.from(
               { length: Math.min(block.config.count, 4) },
               (_, index) => (
@@ -146,9 +168,11 @@ export function BlockSkeleton({
       );
     case "image":
       return (
-        <Busy lang={lang}>
-          <span className="skeleton-block block aspect-video rounded-12" />
-        </Busy>
+        <span
+          className="skeleton-block block aspect-video rounded-12"
+          aria-busy="true"
+          aria-hidden
+        />
       );
     default:
       return null;

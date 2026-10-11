@@ -1,0 +1,113 @@
+import { readProjectCss } from "../../../helpers/project-css";
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+/**
+ * Dialogs moved onto the shared skin (`components/ui/dialog-skin.ts`), held
+ * there. Once a dialog wears the skin, an unlayered rule left behind for its
+ * old class would beat every utility it now has, so the old rules have to be
+ * gone too.
+ */
+
+const ROOT = process.cwd();
+const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
+// The global cascade, and the profile stylesheet the settings, profile and
+// Studio routes add to it.
+const globals = async () =>
+  (await readProjectCss(path.join(ROOT, "src/styles/globals.css"))) +
+  (await read("src/features/profile/styles/profile.css"));
+
+test("the image crop dialog wears the skin, with a definite height for its stage", async () => {
+  const source = await read(
+    "src/features/settings/components/image-crop-dialog.tsx",
+  );
+  assert.match(
+    source,
+    /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\} \/>/,
+  );
+  // A height, not only the skin's maximum: the stage is a size container.
+  assert.match(
+    source,
+    /dialogPopupClass\(\{\s*size: "lg",\s*className: "h-\[calc\(100dvh-20px\)\] sm:h-\[min\(88dvh,760px\)\]",\s*\}\)/,
+  );
+  assert.match(source, /<header className=\{dialogHeaderClass\}>/);
+  assert.match(source, /className=\{dialogCloseClass\}/);
+  assert.match(
+    source,
+    /<footer className=\{cn\(dialogFooterClass, "flex-none"\)\}>/,
+  );
+  assert.match(source, /dialogActionClass\(\{ tone: "primary" \}\)/);
+  // The stage keeps its class (the e2e locator, and the cropper's rules)
+  // and fills what the header and footer leave.
+  const stage = source.match(/className="(profile-crop-stage [^"]+)"/)?.[1];
+  assert.ok(stage, "the stage keeps profile-crop-stage");
+  for (const utility of ["@container-size", "min-h-0", "flex-auto"])
+    assert.ok(stage.split(" ").includes(utility), `the stage has ${utility}`);
+  assert.doesNotMatch(source, /profile-crop-(modal|backdrop|error)/);
+  // Unmounted once the exit has finished, not after a guessed delay.
+  assert.match(
+    source,
+    /onOpenChangeComplete=\{\(next\) => !next && onClose\(\)\}/,
+  );
+  assert.doesNotMatch(source, /setTimeout\(onClose/);
+
+  const css = await globals();
+  assert.doesNotMatch(css, /\.profile-crop-(modal|backdrop|error)\b/);
+  assert.doesNotMatch(css, /\.profile-crop-stage \{/);
+  assert.doesNotMatch(css, /\.profile-crop-progress \{/);
+  // What stays sizes react-image-crop's own elements against the stage.
+  assert.match(
+    css,
+    /\.profile-crop-stage > \.ReactCrop \{\s*max-width: 100cqw;\s*max-height: 100cqh;/,
+  );
+});
+
+test("leaving with unsaved edits asks on the skin, not in the unfollow dialog's classes", async () => {
+  const source = await read("src/components/ui/unsaved-changes.tsx");
+  assert.doesNotMatch(source, /recent-unfollow/);
+  assert.match(
+    source,
+    /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\} \/>/,
+  );
+  assert.match(source, /dialogPopupClass\(\{ size: "sm", tone: "danger" \}\)/);
+  assert.match(source, /dialogMarkClass\(\{ tone: "danger" \}\)/);
+  assert.match(
+    source,
+    /<Dialog\.Close className=\{dialogActionClass\(\)\} data-ui>/,
+  );
+  assert.match(
+    source,
+    /className=\{dialogActionClass\(\{ tone: "danger" \}\)\}/,
+  );
+  // The names the e2e spec finds it by, in every language.
+  assert.match(
+    source,
+    /"Sair sem salvar\?",\s*"Leave without saving\?",\s*"¿Salir sin guardar\?"/,
+  );
+  assert.match(
+    source,
+    /"Sair mesmo assim",\s*"Leave anyway",\s*"Salir de todos modos"/,
+  );
+});
+
+test("undoing a recent mutual follow asks on the skin, in all three languages", async () => {
+  const source = await read(
+    "src/features/connections/components/follow-button.tsx",
+  );
+  assert.doesNotMatch(source, /recent-unfollow/);
+  assert.match(
+    source,
+    /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\} \/>/,
+  );
+  assert.match(source, /dialogPopupClass\(\{ size: "sm", tone: "danger" \}\)/);
+  assert.match(source, /dialogActionClass\(\{ tone: "danger" \}\)/);
+  // The sentence used to switch on `pt ? ... : ...`, so Spanish read English.
+  assert.doesNotMatch(source, /\bpt \?/);
+  assert.match(source, /`Tú y \$\{profileName \?\? "esta persona"\}/);
+
+  // Nothing is left wearing the old classes, so their rules are gone.
+  const css = await globals();
+  assert.doesNotMatch(css, /\.recent-unfollow-/);
+});

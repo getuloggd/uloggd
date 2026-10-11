@@ -73,6 +73,9 @@
   --layer-context-menu: 1200;
   /* The splash covers everything, the context menu included, until it goes. */
   --layer-splash: 2000;
+  /* The suspension screen is a takeover, not a page: a suspended account must
+     never see a navigable app behind it, the splash included. */
+  --layer-takeover: 2100;
   /* Elevation scale. Every shadow should come from here: a literal black
      stays black in the light theme, which is what made light mode look
      bruised around cards and dialogs. */

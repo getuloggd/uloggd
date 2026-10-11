@@ -1,5 +1,6 @@
 import { FilePen } from "lucide-react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { TabBarSkeleton } from "@/components/ui/tabs";
 
 /**
  * The top of `/drafts`. Its own component because the route's `loading.tsx`
@@ -46,16 +47,13 @@ export function DraftsListSkeleton({ count = 5 }: { count?: number }) {
   );
 }
 
-/** The kind tabs, waiting. One more than there are kinds, for "All". */
+/**
+ * The kind tabs, waiting. One more than there are kinds, for "All". The
+ * shared row, with the page's own margins (it had no top margin, so the list
+ * moved 14px when the page arrived, and another border colour).
+ */
 export function DraftsTabsSkeleton({ count }: { count: number }) {
   return (
-    <div
-      className="mb-5 flex h-10.75 items-center gap-7 overflow-x-auto border-b border-edge"
-      aria-hidden
-    >
-      {Array.from({ length: count }, (_, index) => (
-        <span className="skeleton-block h-3.5 w-21 flex-none" key={index} />
-      ))}
-    </div>
+    <TabBarSkeleton count={count} className="mt-3.5 mb-5 max-sm:-mx-0.5" />
   );
 }

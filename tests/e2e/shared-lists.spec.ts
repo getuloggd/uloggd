@@ -18,7 +18,7 @@ test.describe("shared lists", () => {
   test.describe.configure({ mode: "serial" });
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
-    await Promise.all(accounts.map((account) => destroyAccount(account)));
+    for (const account of accounts) await destroyAccount(account);
   });
 
   test("an invited friend adds a game, credited to them", async ({

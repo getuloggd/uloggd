@@ -29,6 +29,10 @@ import {
 } from "@/features/profile/components/profile-level-badge";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useXpStanding } from "@/features/profile/components/xp-feedback-provider";
+import {
+  OpenReportsBadge,
+  useOpenReportCount,
+} from "@/features/moderation/components/open-reports";
 
 export type NavigationAccount = {
   id: string;
@@ -106,6 +110,10 @@ export function AccountMenu({
     ? `/${lang}/u/${account.username}`
     : `/${lang}/onboarding/username`;
   const standing = useXpStanding();
+  // Staff learn that reports are waiting from here, without the console
+  // open: the same polled count the console's title uses.
+  const staff = account.role === "ADMIN" || account.role === "MODERATOR";
+  const openReports = useOpenReportCount(staff);
 
   const { signingOut, signOut } = useSignOut(lang);
 
@@ -116,12 +124,22 @@ export function AccountMenu({
         data-ui
         data-account
       >
-        <span className={ACCOUNT_INITIAL}>
-          {account.avatarUrl ? (
-            <img src={getMediaUrl(account.avatarUrl)} alt="" />
-          ) : (
-            initial
-          )}
+        <span className="relative flex-none">
+          <span className={ACCOUNT_INITIAL}>
+            {account.avatarUrl ? (
+              <img src={getMediaUrl(account.avatarUrl)} alt="" />
+            ) : (
+              initial
+            )}
+          </span>
+          {/* A dot on the row that opens the menu, since the count itself is
+              inside it. */}
+          {staff && openReports ? (
+            <span
+              className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-panel bg-alert"
+              aria-hidden
+            />
+          ) : null}
         </span>
         <span className={cn("min-w-0", variant === "sidebar" && RAIL_LABEL)}>
           <strong className="flex min-w-0 items-center gap-1.5 text-12 text-fg">
@@ -183,11 +201,12 @@ export function AccountMenu({
               {tri(lang, "Rascunhos", "Drafts", "Borradores")}
             </Link>
           </DropdownMenu.Item>
-          {(account.role === "ADMIN" || account.role === "MODERATOR") && (
+          {staff && (
             <DropdownMenu.Item asChild>
               <Link href={`/${lang}/moderation`} onClick={onNavigate}>
                 <ShieldCheck size={16} />
                 {tri(lang, "Moderação", "Moderation", "Moderación")}
+                <OpenReportsBadge count={openReports} lang={lang} />
               </Link>
             </DropdownMenu.Item>
           )}

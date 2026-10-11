@@ -827,14 +827,16 @@ test.describe("profile studio", () => {
       await expect(help).toHaveCount(0);
 
       // At 1024 the palette starts folded; it opens and folds again, the
-      // canvas's zoom following, and the choice is kept.
+      // canvas's zoom following, and the choice is kept. The reload below
+      // brings back React's hidden holding copy for a moment (see
+      // publishButton), so each of these is the copy on screen.
       await page.setViewportSize({ width: 1024, height: 768 });
-      const palette = page.locator('[data-studio-panel="insert"]');
+      const palette = page.locator('[data-studio-panel="insert"]:visible');
       await expect(palette).toHaveAttribute("data-state", "closed");
       await expect(
-        page.locator('[data-studio-panel="properties"]'),
+        page.locator('[data-studio-panel="properties"]:visible'),
       ).toHaveAttribute("data-state", "closed");
-      const zoom = page.locator("[data-studio-zoom]");
+      const zoom = page.locator("[data-studio-zoom]:visible");
       const percent = async () =>
         Number((await zoom.textContent())!.replace("%", ""));
       const folded = await percent();

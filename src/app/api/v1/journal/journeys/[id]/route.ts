@@ -15,6 +15,18 @@ import { ApiFailure, apiRoute } from "@/server/api/route";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** The details `update_journey_details` can empty, by their column names. */
+const CLEARABLE = [
+  "status",
+  "started_on",
+  "finished_on",
+  "difficulty",
+  "progress",
+  "replay",
+  "mastered",
+  "library_entry_id",
+] as const;
+
 /**
  * Renames a run, or says what kind of run it was.
  *
@@ -44,12 +56,18 @@ export const PATCH = apiRoute({
     // Every other field is coalesced so that saving one leaves the rest
     // alone, which means null cannot also mean "clear it".
     const clearCopy = optionalBool(body, "clear_copy") ?? false;
+    // The same for any detail: emptying a box in the run's dialog sends its
+    // name here. Setting and clearing one field at once is refused by the
+    // database (22023), which says so.
+    const clear = clearList(body.clear);
     const touched =
-      clearCopy || Object.values(details).some((value) => value !== null);
+      clearCopy ||
+      clear.length > 0 ||
+      Object.values(details).some((value) => value !== null);
     if (!title && !touched)
       throw new ApiFailure(
         "invalid_request",
-        "Send a title, or at least one of status, started_on, finished_on, library_entry_id, replay, mastered, difficulty or progress.",
+        "Send a title, or at least one of status, started_on, finished_on, library_entry_id, replay, mastered, difficulty, progress or clear.",
       );
 
     return await db(async (client) => {
@@ -64,7 +82,7 @@ export const PATCH = apiRoute({
              target_journey => $1, journey_status => $2, started => $3,
              finished => $4, copy => $5, is_replay => $6, is_mastered => $7,
              journey_difficulty => $8, journey_progress => $9,
-             clear_copy => $10)`,
+             clear_copy => $10, clear_fields => $11::text[])`,
           [
             id,
             details.status,
@@ -76,6 +94,7 @@ export const PATCH = apiRoute({
             details.difficulty,
             details.progress,
             clearCopy,
+            clear.length ? clear : null,
           ],
         );
 
@@ -92,6 +111,23 @@ export const PATCH = apiRoute({
     });
   },
 });
+
+function clearList(value: unknown): string[] {
+  if (value === undefined || value === null) return [];
+  if (
+    !Array.isArray(value) ||
+    value.some(
+      (name) =>
+        typeof name !== "string" ||
+        !(CLEARABLE as readonly string[]).includes(name),
+    )
+  )
+    throw new ApiFailure(
+      "invalid_request",
+      `clear must be a list of ${CLEARABLE.join(", ")}.`,
+    );
+  return [...new Set(value as string[])];
+}
 
 export const DELETE = apiRoute({
   scope: "journal.write",

@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
+import bcrypt from "bcrypt";
 import {
   canSignIn,
   createAccount,
   destroyAccount,
+  fixtureQuery,
   giveLibrary,
+  giveScreenshot,
   issueApiKey,
   makePrivate,
   revokeApiKey,
@@ -36,7 +39,7 @@ test.describe("api v1", () => {
   const accounts: TestAccount[] = [];
 
   test.afterAll(async () => {
-    await Promise.all(accounts.map((account) => destroyAccount(account)));
+    for (const account of accounts) await destroyAccount(account);
     accounts.length = 0;
   });
 
@@ -782,6 +785,41 @@ test.describe("api v1", () => {
     );
     expect((await renamed.json()).data.title).toBe("Second run");
 
+    // A date and a state set, listed with the run, then emptied through
+    // `clear`; one field cannot be set and cleared at once.
+    const dated = await request.patch(
+      `/api/v1/journal/journeys/${journey.id}`,
+      {
+        headers: bearer(key.token),
+        data: { started_on: "2026-01-02", status: "PLAYING" },
+      },
+    );
+    expect((await dated.json()).data.started_on).toBe("2026-01-02");
+    const relisted = await request.get("/api/v1/journal/journeys", {
+      headers: bearer(key.token),
+    });
+    expect((await relisted.json()).data[0].started_on).toBe("2026-01-02");
+    const cleared = await request.patch(
+      `/api/v1/journal/journeys/${journey.id}`,
+      {
+        headers: bearer(key.token),
+        data: { clear: ["started_on", "status"] },
+      },
+    );
+    const clearedRun = (await cleared.json()).data;
+    expect(clearedRun.started_on).toBeNull();
+    expect(clearedRun.status).toBeNull();
+    const both = await request.patch(`/api/v1/journal/journeys/${journey.id}`, {
+      headers: bearer(key.token),
+      data: { started_on: "2026-01-02", clear: ["started_on"] },
+    });
+    expect(both.status()).toBe(400);
+    const unknown = await request.patch(
+      `/api/v1/journal/journeys/${journey.id}`,
+      { headers: bearer(key.token), data: { clear: ["title"] } },
+    );
+    expect(unknown.status()).toBe(400);
+
     const removed = await request.delete(
       `/api/v1/journal/journeys/${journey.id}`,
       { headers: bearer(key.token) },
@@ -890,10 +928,17 @@ test.describe("api v1", () => {
       id: string;
       body: string;
       parent_id: string | null;
+      contains_spoilers: boolean;
+      removed_by_staff: boolean;
     }[];
     expect(rows).toHaveLength(2);
     expect(rows[0].body).toBe("First.");
     expect(rows[1].parent_id).toBe(commentId);
+    // Neither flag is set until moderation sets it.
+    expect(rows[0]).toMatchObject({
+      contains_spoilers: false,
+      removed_by_staff: false,
+    });
 
     // The id alone is enough: the route finds which of the two tables it is in.
     const edited = await request.patch(`/api/v1/comments/${commentId}`, {
@@ -935,7 +980,12 @@ test.describe("api v1", () => {
       `/api/v1/comments?on=profile&id=${owner.username}`,
       { headers: bearer(key.token) },
     );
-    expect((await wall.json()).data).toHaveLength(1);
+    const onWall = (await wall.json()).data;
+    expect(onWall).toHaveLength(1);
+    expect(onWall[0]).toMatchObject({
+      contains_spoilers: false,
+      removed_by_staff: false,
+    });
 
     const goneWall = await request.delete(`/api/v1/comments/${wallId}`, {
       headers: bearer(key.token),
@@ -945,6 +995,23 @@ test.describe("api v1", () => {
       headers: bearer(key.token),
     });
     expect(gone.status()).toBe(200);
+
+    // A comment with a reply stays as a tombstone, and its author deleting
+    // it is not moderation removing it.
+    const afterDelete = await request.get(
+      `/api/v1/comments?on=review&id=${reviewId}`,
+      { headers: bearer(key.token) },
+    );
+    const tombstone = (
+      (await afterDelete.json()).data as {
+        id: string;
+        body: string;
+        deleted_at: string | null;
+        removed_by_staff: boolean;
+      }[]
+    ).find((row) => row.id === commentId);
+    expect(tombstone).toMatchObject({ body: "", removed_by_staff: false });
+    expect(tombstone?.deleted_at).toBeTruthy();
 
     const missing = await request.delete(`/api/v1/comments/${commentId}`, {
       headers: bearer(key.token),
@@ -971,6 +1038,87 @@ test.describe("api v1", () => {
     });
     expect(sent.status(), await sent.text()).toBe(201);
     expect((await sent.json()).data.received).toBe(true);
+
+    // One open report per person per thing: the second is a conflict, not a
+    // failure, and not a second card in the queue.
+    const again = await request.post("/api/v1/reports", {
+      headers: bearer(key.token),
+      data: { on: "PROFILE", username: subject.username, reason: "HARASSMENT" },
+    });
+    expect(again.status(), await again.text()).toBe(409);
+    expect((await again.json()).error.code).toBe("conflict");
+
+    // A spoiler is something posted; an account is not one.
+    const spoiledAccount = await request.post("/api/v1/reports", {
+      headers: bearer(key.token),
+      data: { on: "PROFILE", username: subject.username, reason: "SPOILER" },
+    });
+    expect(spoiledAccount.status()).toBe(400);
+
+    // On a post it is accepted, and the same holds for content: a second
+    // report on the same list while the first is open is a conflict.
+    const subjectKey = await issueApiKey(subject, ["lists.write"]);
+    const made = await request.post("/api/v1/lists", {
+      headers: bearer(subjectKey.token),
+      data: { name: "Ending revealed" },
+    });
+    expect(made.status(), await made.text()).toBe(201);
+    const list = (await made.json()).data;
+    const spoiler = await request.post("/api/v1/reports", {
+      headers: bearer(key.token),
+      data: {
+        on: "LIST",
+        id: list.id,
+        username: subject.username,
+        reason: "SPOILER",
+      },
+    });
+    expect(spoiler.status(), await spoiler.text()).toBe(201);
+    const spoilerAgain = await request.post("/api/v1/reports", {
+      headers: bearer(key.token),
+      data: {
+        on: "LIST",
+        id: list.id,
+        username: subject.username,
+        reason: "VIOLENCE",
+      },
+    });
+    expect(spoilerAgain.status()).toBe(409);
+
+    // OTHER names no rule, so it has to say what is wrong, in at least ten
+    // characters. That is checked before the open report above is, so the
+    // answer names what is missing rather than the duplicate.
+    for (const details of [undefined, "   too short   "]) {
+      const vagueOther = await request.post("/api/v1/reports", {
+        headers: bearer(key.token),
+        data: {
+          on: "PROFILE",
+          username: subject.username,
+          reason: "OTHER",
+          ...(details === undefined ? {} : { details }),
+        },
+      });
+      expect(vagueOther.status()).toBe(400);
+      expect((await vagueOther.json()).error.message).toMatch(
+        /OTHER needs details/,
+      );
+    }
+    const second = await request.post("/api/v1/lists", {
+      headers: bearer(subjectKey.token),
+      data: { name: "Something else" },
+    });
+    expect(second.status(), await second.text()).toBe(201);
+    const said = await request.post("/api/v1/reports", {
+      headers: bearer(key.token),
+      data: {
+        on: "LIST",
+        id: (await second.json()).data.id,
+        username: subject.username,
+        reason: "OTHER",
+        details: "The description links to a scam site.",
+      },
+    });
+    expect(said.status(), await said.text()).toBe(201);
 
     // Anything that is not a profile has to say what it is about.
     const vague = await request.post("/api/v1/reports", {
@@ -1200,6 +1348,85 @@ test.describe("api v1", () => {
       (one) => one.username,
     );
     expect(names).toContain(asker.username);
+
+    // Every waiting request at once: PUT with {"all": true} accepts, DELETE
+    // with ?all=true declines, and each says how many. Without `all` both are
+    // refused before anything is answered.
+    const second = await account("apiaskb");
+    const third = await account("apiaskc");
+    for (const person of [second, third]) {
+      const theirKey = await issueApiKey(person, ["social.write"]);
+      const sent = await request.put(
+        `/api/v1/social/following/${guarded.username}`,
+        { headers: bearer(theirKey.token) },
+      );
+      expect((await sent.json()).data.requested).toBe(true);
+    }
+    const bare = await request.put("/api/v1/social/follow-requests", {
+      headers: bearer(theirs.token),
+      data: {},
+    });
+    expect(bare.status()).toBe(400);
+    const bareDecline = await request.delete("/api/v1/social/follow-requests", {
+      headers: bearer(theirs.token),
+    });
+    expect(bareDecline.status()).toBe(400);
+    const readOnly = await issueApiKey(guarded, ["social.read"]);
+    const unscoped = await request.put("/api/v1/social/follow-requests", {
+      headers: bearer(readOnly.token),
+      data: { all: true },
+    });
+    expect(unscoped.status()).toBe(403);
+    expect(
+      (
+        (
+          await (
+            await request.get("/api/v1/social/follow-requests", {
+              headers: bearer(theirs.token),
+            })
+          ).json()
+        ).data as unknown[]
+      ).length,
+    ).toBe(2);
+
+    const all = await request.put("/api/v1/social/follow-requests", {
+      headers: bearer(theirs.token),
+      data: { all: true },
+    });
+    expect(all.status(), await all.text()).toBe(200);
+    expect((await all.json()).data).toEqual({ approved: 2 });
+
+    const latecomer = await account("apiaskd");
+    const lateKey = await issueApiKey(latecomer, ["social.write"]);
+    await request.put(`/api/v1/social/following/${guarded.username}`, {
+      headers: bearer(lateKey.token),
+    });
+    const declined = await request.delete(
+      "/api/v1/social/follow-requests?all=true",
+      { headers: bearer(theirs.token) },
+    );
+    expect(declined.status(), await declined.text()).toBe(200);
+    expect((await declined.json()).data).toEqual({ declined: 1 });
+    // An empty queue answers 0, not a failure.
+    const none = await request.delete(
+      "/api/v1/social/follow-requests?all=true",
+      { headers: bearer(theirs.token) },
+    );
+    expect((await none.json()).data).toEqual({ declined: 0 });
+
+    const everyone = (
+      (
+        await (
+          await request.get("/api/v1/social/followers", {
+            headers: bearer(theirs.token),
+          })
+        ).json()
+      ).data as { username: string }[]
+    ).map((one) => one.username);
+    expect(everyone).toEqual(
+      expect.arrayContaining([asker.username, second.username, third.username]),
+    );
+    expect(everyone).not.toContain(latecomer.username);
   });
 
   test("a tierlist is born with rows, and saved whole", async ({
@@ -1463,6 +1690,37 @@ test.describe("api v1", () => {
     const identities = await web.get("/api/v1/account/identities");
     expect(identities.status()).toBe(200);
 
+    // The record behind the infraction count, newest first, so the settings
+    // card can say what each entry was.
+    const clean = await web.get("/api/v1/account/state");
+    expect(clean.status(), await clean.text()).toBe(200);
+    expect((await clean.json()).data).toMatchObject({
+      infractions: 0,
+      infraction_history: [],
+    });
+    await fixtureQuery(
+      owner,
+      `insert into public.profile_infractions (profile_id, reason, details, created_at)
+       values ($1, 'Aviso', 'An older warning.', now() - interval '2 days'),
+              ($1, 'Aviso', null, now())`,
+      [owner.id],
+    );
+    const recorded = (await (await web.get("/api/v1/account/state")).json())
+      .data;
+    expect(recorded.infractions).toBe(2);
+    expect(
+      (recorded.infraction_history as { details: string | null }[]).map(
+        (entry) => entry.details,
+      ),
+    ).toEqual([null, "An older warning."]);
+    expect(Object.keys(recorded.infraction_history[0]).sort()).toEqual([
+      "created_at",
+      "details",
+      "expires_at",
+      "id",
+      "reason",
+    ]);
+
     const everything = await web.get("/api/v1/account/export");
     expect(everything.status(), await everything.text()).toBe(200);
     expect((await everything.json()).data).toHaveProperty("exported_at");
@@ -1476,12 +1734,33 @@ test.describe("api v1", () => {
     expect((await emptied.json()).data.category).toBe("views");
 
     // A key made here, and revoked here, both only because there is a session.
+    // A key belongs to an app and holds the app's permissions, so the app
+    // comes first; a key asked for without one is refused, not guessed.
+    const orphan = await web.post("/api/v1/account/keys", {
+      data: { name: "from the site" },
+    });
+    expect(orphan.status()).toBe(400);
+    expect((await orphan.json()).error.code).toBe("invalid_request");
+    const app = await web.post("/api/v1/account/apps", {
+      data: { name: "From the site" },
+    });
+    expect(app.status(), await app.text()).toBe(201);
+    const appId = (await app.json()).data.id;
+    const scoped = await web.patch(`/api/v1/account/apps/${appId}`, {
+      data: { scopes: ["catalog.read"] },
+    });
+    expect(scoped.status(), await scoped.text()).toBe(200);
     const issued = await web.post("/api/v1/account/keys", {
-      data: { name: "from the site", scopes: ["catalog.read"] },
+      data: { app_id: appId, name: "from the site" },
     });
     expect(issued.status(), await issued.text()).toBe(201);
     const made = (await issued.json()).data;
     expect(made.token).toMatch(/^ulg_live_[0-9a-f]{32}$/);
+    const holding = await web.get("/api/v1/me", {
+      headers: { Authorization: `Bearer ${made.token}` },
+    });
+    expect(holding.status(), await holding.text()).toBe(200);
+    expect((await holding.json()).key.scopes).toEqual(["catalog.read"]);
 
     const revoked = await web.delete(`/api/v1/account/keys/${made.id}`);
     expect(revoked.status()).toBe(200);
@@ -1491,6 +1770,165 @@ test.describe("api v1", () => {
       headers: { Authorization: `Bearer ${made.token}` },
     });
     expect(dead.status()).toBe(401);
+
+    await context.close();
+  });
+
+  test("clearing data and deleting the account ask the owner to be present", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await account("apiproof");
+    const context = await browser.newContext();
+    await signIn(context, owner);
+    const web = context.request;
+
+    // No password and a session that just started: that is the proof.
+    const fresh = await web.delete("/api/v1/account/data?category=views");
+    expect(fresh.status(), await fresh.text()).toBe(200);
+    // Better Auth checks the origin of a signed-in write, as a browser sends it.
+    const auth = {
+      headers: { origin: new URL(testInfo.project.use.baseURL!).origin },
+    };
+    const passkeyOptions = "/api/auth/passkey/generate-register-options";
+    expect((await web.get(passkeyOptions)).status()).toBe(200);
+
+    // The same session an hour later is somebody who may have walked away.
+    await fixtureQuery(
+      owner,
+      "update uloggd_auth.session set created_at = now() - interval '1 hour' where user_id = $1",
+      [owner.id],
+    );
+    const stale = await web.delete("/api/v1/account/data?category=views");
+    expect(stale.status(), await stale.text()).toBe(403);
+    const staleError = (await stale.json()).error;
+    expect(staleError.code).toBe("forbidden");
+    expect(staleError.reason).toBe("reauthentication_required");
+    expect(staleError.second_factor).toBe(false);
+    const staleDelete = await web.delete("/api/account", {
+      data: { confirmation: `@${owner.username}` },
+    });
+    expect(staleDelete.status()).toBe(403);
+    expect((await staleDelete.json()).error).toBe("reauthentication_required");
+
+    // Nor can that session make itself recent: whatever would hand it a fresh
+    // session, a second factor or a passkey asks for a new sign-in as well.
+    for (const path of [
+      "/api/auth/two-factor/enable",
+      "/api/auth/two-factor/disable",
+      "/api/auth/two-factor/generate-backup-codes",
+      "/api/auth/two-factor/get-totp-uri",
+      "/api/auth/passkey/verify-registration",
+    ]) {
+      const refused = await web.post(path, { ...auth, data: {} });
+      expect(refused.status(), path).toBe(403);
+      expect((await refused.json()).code, path).toBe("RECENT_SIGN_IN_REQUIRED");
+    }
+    const staleOptions = await web.get(passkeyOptions);
+    expect(staleOptions.status()).toBe(403);
+    expect((await staleOptions.json()).code).toBe("RECENT_SIGN_IN_REQUIRED");
+    // Refused before anything ran: the session is the same old one.
+    const unchanged = await web.delete("/api/v1/account/data?category=views");
+    expect((await unchanged.json()).error.reason).toBe(
+      "reauthentication_required",
+    );
+
+    // With a password, the password is the proof, however fresh the session.
+    const password = "present-and-correct-1";
+    await fixtureQuery(
+      owner,
+      `insert into uloggd_auth.account (account_id, provider_id, user_id, password, updated_at)
+       values ($1::text, 'credential', $1::text::uuid, $2, now())`,
+      [owner.id, await bcrypt.hash(password, 10)],
+    );
+    const asked = await web.delete("/api/v1/account/data?category=views");
+    expect(asked.status()).toBe(403);
+    expect((await asked.json()).error.reason).toBe("password_required");
+    // The same old session, now with a password, meets the endpoints' own
+    // rules again: two-factor asks for the password, a passkey does not.
+    const enable = await web.post("/api/auth/two-factor/enable", {
+      ...auth,
+      data: {},
+    });
+    expect(enable.status()).toBe(400);
+    expect((await enable.json()).code).toBe("INVALID_PASSWORD");
+    expect((await web.get(passkeyOptions)).status()).toBe(200);
+    const wrong = await web.delete("/api/v1/account/data?category=views", {
+      data: { password: "not-the-password-1" },
+    });
+    expect(wrong.status()).toBe(403);
+    expect((await wrong.json()).error.reason).toBe("password_incorrect");
+    const right = await web.delete("/api/v1/account/data?category=views", {
+      data: { password },
+    });
+    expect(right.status(), await right.text()).toBe(200);
+    expect((await right.json()).data.category).toBe("views");
+
+    const wrongDelete = await web.delete("/api/account", {
+      data: { confirmation: `@${owner.username}`, password: "nope-nope-1" },
+    });
+    expect(wrongDelete.status()).toBe(403);
+    expect((await wrongDelete.json()).error).toBe("password_incorrect");
+    const deleted = await web.delete("/api/account", {
+      data: { confirmation: `@${owner.username}`, password },
+    });
+    expect(deleted.status(), await deleted.text()).toBe(200);
+    expect((await deleted.json()).deleted).toBe(true);
+
+    await context.close();
+  });
+
+  test("clearing data waits for a second factor the session still owes", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await account("apimfa");
+    await giveScreenshot(owner, { game: 1, description: "Kept for the code" });
+    // Two-factor on, and a session that has not typed the code: an OAuth
+    // sign-in by somebody who holds the provider account and not the
+    // authenticator. No password and a fresh session, so the presence check
+    // alone asks for nothing, and screenshots carry no two-factor trigger of
+    // their own in the database.
+    await fixtureQuery(
+      owner,
+      'update uloggd_auth."user" set two_factor_enabled = true where id = $1',
+      [owner.id],
+    );
+    const context = await browser.newContext();
+    await signIn(context, owner);
+    const web = context.request;
+    const screenshots = async () =>
+      (
+        await fixtureQuery<{ count: number }>(
+          owner,
+          "select count(*)::int as count from public.screenshots where profile_id = $1",
+          [owner.id],
+        )
+      )[0].count;
+
+    const owed = await web.delete("/api/v1/account/data?category=screenshots");
+    expect(owed.status(), await owed.text()).toBe(403);
+    expect((await owed.json()).error).toMatchObject({
+      code: "forbidden",
+      reason: "mfa_required",
+    });
+    expect(await screenshots()).toBe(1);
+
+    // The code typed in: the same session clears as it always did.
+    await fixtureQuery(
+      owner,
+      "update uloggd_auth.session set mfa_verified = true where user_id = $1",
+      [owner.id],
+    );
+    const cleared = await web.delete(
+      "/api/v1/account/data?category=screenshots",
+    );
+    expect(cleared.status(), await cleared.text()).toBe(200);
+    expect((await cleared.json()).data).toEqual({
+      category: "screenshots",
+      removed: 1,
+    });
+    expect(await screenshots()).toBe(0);
 
     await context.close();
   });
@@ -1766,7 +2204,9 @@ test.describe("a feed read by a signed-in viewer", () => {
   test.skip(!canSignIn, "needs a database fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
-    await Promise.all(accounts.map((account) => destroyAccount(account)));
+    // One at a time, as every spec deletes its accounts: the suite's rule,
+    // which tests/unit/shared/architecture/e2e-teardown.test.mts holds it to.
+    for (const account of accounts) await destroyAccount(account);
     accounts.length = 0;
   });
   const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });

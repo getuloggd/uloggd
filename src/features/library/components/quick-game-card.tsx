@@ -3,12 +3,12 @@
 import { api, settle } from "@/shared/api/api-client";
 import { formatRating } from "@/features/reviews/review-rating";
 
-import { motion } from "motion/react";
+import { motion, PresenceContext } from "motion/react";
 import { useStill } from "@/shared/hooks/use-still";
 import { EASE_OUT, MOTION_MS, SPRING } from "@/shared/constants/motion";
 import Link from "next/link";
 import { Check, Clock3, Gift, Heart, LoaderCircle, Star } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { GameMetaLine } from "@/features/games/components/game-meta-line";
 import { SafeImage } from "@/features/media/components/safe-image";
@@ -248,6 +248,13 @@ export function QuickGameCard({
   // Above the `removed` early return: hooks have to run in the same order on
   // every render, and this one sat below it.
   const still = useStill();
+  // Only a card that joins a list already on screen fades in: one added by a
+  // filter or a sort inside an AnimatePresence, which itself skips the cards
+  // of its first render. Anywhere else the entrance ran as the card mounted,
+  // and Motion writes `initial` into the server's HTML, so every shelf rendered
+  // on the server arrived at opacity 0 and stayed blank, after its skeleton had
+  // gone, until the scripts ran. Outside a presence list there is no context.
+  const joining = useContext(PresenceContext) !== null;
   const played = state?.status === "COMPLETED";
   const image = resolveGameCover(game.coverUrl, state?.custom_cover_url);
 
@@ -266,7 +273,7 @@ export function QuickGameCard({
       data-removing={removing || undefined}
       style={{ viewTransitionName: `library-game-${game.id}` }}
       layout={still ? false : "position"}
-      initial={still ? false : { opacity: 0, scale: 0.97 }}
+      initial={still || !joining ? false : { opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={still ? undefined : { opacity: 0, scale: 0.97 }}
       transition={

@@ -1,6 +1,14 @@
-/* Product-wide motion: quiet feedback without moving the layout. */
-.platform-content > main,
-.platform-content > .home-shell {
+/* Product-wide motion: quiet feedback without moving the layout.
+
+   The entrance belongs to the route's wait state, not to the page. Next swaps
+   the loading placeholder for a new element when the page arrives, so an
+   entrance on every `main` started the real page again from transparent: the
+   skeleton went, the area went blank, and the content rose into place, which
+   undid what the skeleton was there for. Every loading root marks itself
+   `aria-busy`, so the placeholder fades in as a navigation starts and the page
+   replaces it where it stands. A page served from the router's cache has no
+   placeholder and simply appears. The reduced-motion reset covers this too. */
+.platform-content > [aria-busy="true"] {
   animation: game-tab-in 280ms var(--ease-out) both;
 }
 

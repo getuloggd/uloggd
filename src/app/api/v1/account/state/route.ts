@@ -4,6 +4,9 @@ export const dynamic = "force-dynamic";
 export const GET = apiRoute({
   sessionOnly: true,
   bucket: "read",
+  // infraction_history is the record behind the count, for the settings card:
+  // a count alone told somebody they had a record and nothing about it. Read
+  // as the caller, whose own rows are the only ones their policy shows.
   handle: async ({ identity, db }) =>
     db(async (client) => {
       const { rows } = await client.query(
@@ -11,6 +14,7 @@ export const GET = apiRoute({
   exists(select 1 from public.profile_suspension(target => $1)) as suspended,
   (select jsonb_build_object('banned_at',banned_at,'banned_until',banned_until,'reason',reason) from public.profile_moderation_state where profile_id=$1) as state,
   (select count(*)::int from public.profile_infractions where profile_id=$1) as infractions,
+  coalesce((select jsonb_agg(jsonb_build_object('id',id,'reason',reason,'details',details,'expires_at',expires_at,'created_at',created_at) order by created_at desc, id desc) from public.profile_infractions where profile_id=$1), '[]'::jsonb) as infraction_history,
   (select username from public.profiles where id=$1) as username`,
         [identity.profileId],
       );

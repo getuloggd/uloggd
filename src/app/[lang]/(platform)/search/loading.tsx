@@ -5,18 +5,23 @@ import "@/features/catalog/styles/catalog.css";
 import { CatalogResultsGridSkeleton } from "@/features/catalog/components/catalog-results-skeleton";
 import { EntityResultsSkeleton } from "@/features/catalog/components/entity-results-skeleton";
 import { ArchiveStreamSkeleton } from "@/components/shared/workspace-body-skeletons";
+import { TabBarSkeleton } from "@/components/ui/tabs";
+
+// The scopes `SearchScopeTabs` offers, in its order.
+const SEARCH_SCOPES = [
+  "games",
+  "reviews",
+  "lists",
+  "tierlists",
+  "awards",
+  "people",
+  "companies",
+];
 
 export default function SearchLoading() {
   const params = useSearchParams();
   const scope = params.get("scope") ?? "games";
-  const entity = [
-    "reviews",
-    "lists",
-    "tierlists",
-    "awards",
-    "people",
-    "companies",
-  ].includes(scope);
+  const entity = scope !== "games" && SEARCH_SCOPES.includes(scope);
   return (
     <main
       className={`catalog-search-page catalog-search-loading${entity ? " entity-search-page" : ""}`}
@@ -26,16 +31,25 @@ export default function SearchLoading() {
     >
       <header className="catalog-search-hero catalog-search-hero-loading">
         <div className="catalog-search-hero-copy">
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
+          {/* The heading and the line under it take two lines each on a
+              phone, as the real ones wrap there. */}
+          <span className="grid gap-1">
+            <span className="skeleton-block h-7.5 w-[min(360px,82%)] max-[700px]:h-6.5 max-[700px]:w-[90%]" />
+            <span className="skeleton-block h-6 w-[55%] sm:hidden" />
+          </span>
+          <span className="grid gap-2">
+            <span className="skeleton-block h-2.5 w-[min(420px,94%)] max-[700px]:w-full" />
+            <span className="skeleton-block h-2.5 w-[70%] sm:hidden" />
+          </span>
         </div>
         <div className="catalog-search-form-loading skeleton-block" />
       </header>
-      <div className="catalog-search-scope-loading">
-        {Array.from({ length: 6 }, (_, index) => (
-          <span className="skeleton-block" key={index} />
-        ))}
-      </div>
+      {/* The scope tabs: games and the six other kinds, with the row's own
+          classes so it scrolls the way the real one does. */}
+      <TabBarSkeleton
+        count={SEARCH_SCOPES.length}
+        className="mt-3.5 max-md:-mx-0.5 max-md:px-0.5"
+      />
       <div
         className={`catalog-search-workspace${entity ? " entity-search-workspace" : ""}`}
       >

@@ -2,6 +2,7 @@ import { getMediaUrl } from "@/features/media/media-url";
 import Image from "next/image";
 import { avatarInitial } from "@/features/profile/avatar";
 import type { ReactNode } from "react";
+import { cn } from "@/shared/utils/utils";
 
 export type WorkspaceProfile = {
   username: string;
@@ -9,6 +10,23 @@ export type WorkspaceProfile = {
   avatar_url: string | null;
   banner_url: string | null;
 };
+
+/**
+ * A title that names somebody, written with `{name}` where the name goes
+ * ("Avaliações de {name}", "{name}'s reviews"), so each language keeps its
+ * own order.
+ */
+export type NamedTitle = { template: string; name: string };
+
+/**
+ * One line of a named title on a phone. A single line cut with an ellipsis
+ * can take room above and below inside its box (the title's lines are as
+ * tall as its type, so accents and the tails of g, p and q reach past them)
+ * with no next line for that room to uncover, which a clamp to two lines
+ * could not: its padding showed the top of the third. The margins take the
+ * room back, so each line is still 30px.
+ */
+const NAMED_LINE = "-my-[0.15em] truncate py-[0.15em]";
 
 /**
  * Personal-workspace hero shared by /lists and /reviews, following the
@@ -24,7 +42,19 @@ export function WorkspaceHero({
   children,
 }: {
   profile: WorkspaceProfile;
-  title: string;
+  /**
+   * The title, or one that names somebody, which the page's loading state
+   * draws on two lines on a phone (`WorkspaceHeroSkeleton named`). There it
+   * is always those two lines: the title's own words on one, the name on the
+   * other, cut with an ellipsis when it is long (a display name can be 80
+   * characters, three or four lines at 30px) and on its own line when it is
+   * short, so the archive under the hero lands where it waited either way.
+   * The h1 still holds the whole title, which is what a screen reader reads,
+   * and the whole name is on the profile. From 621px it is one title again
+   * and nothing is cut: there the hero's minimum height (304px and up on a
+   * computer) holds the extra lines.
+   */
+  title: string | NamedTitle;
   description: string;
   stats: Array<{ icon: ReactNode; label: string; value: ReactNode }>;
   children?: ReactNode;
@@ -57,7 +87,11 @@ export function WorkspaceHero({
           )}
         </div>
         <div className="workspace-hero-copy">
-          <h1>{title}</h1>
+          {typeof title === "string" ? (
+            <h1>{title}</h1>
+          ) : (
+            <NamedHeading title={title} />
+          )}
           <p>{description}</p>
           {children}
         </div>
@@ -73,5 +107,40 @@ export function WorkspaceHero({
         </dl>
       </div>
     </header>
+  );
+}
+
+/**
+ * A named title: the whole title as one line of text from 621px; on a phone,
+ * a grid of its two lines in the order its language puts them. Grid items
+ * keep their own margins (two blocks would merge the lines' negative ones).
+ * The lines are hidden from screen readers, which read the whole title from
+ * the text beside them as one sentence, whatever boxes the lines are drawn
+ * in (the name and its "'s" are two).
+ */
+function NamedHeading({ title }: { title: NamedTitle }) {
+  const [before, after = ""] = title.template.split("{name}");
+  // What touches the name with no space ("'s") stays on its line, after it.
+  const glued = /^\S*/.exec(after)?.[0] ?? "";
+  const wordsFirst = before.trim() !== "";
+  const words = (
+    <span className={NAMED_LINE}>
+      {wordsFirst ? before.trim() : after.slice(glued.length).trim()}
+    </span>
+  );
+  const name = (
+    <span className="flex">
+      <span className={cn(NAMED_LINE, "min-w-0")}>{title.name}</span>
+      {glued}
+    </span>
+  );
+  return (
+    <h1>
+      <span className="max-sm:sr-only">{`${before}${title.name}${after}`}</span>
+      <span className="hidden grid-cols-1 max-sm:grid" aria-hidden="true">
+        {wordsFirst ? words : name}
+        {wordsFirst ? name : words}
+      </span>
+    </h1>
   );
 }

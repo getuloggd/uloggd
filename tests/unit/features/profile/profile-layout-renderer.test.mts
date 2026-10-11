@@ -73,6 +73,10 @@ function bundle(overrides: Partial<ProfileBundle> = {}): ProfileBundle {
     },
     summary: {
       library: 3,
+      played: 1,
+      playing: 1,
+      backlog: 1,
+      wishlist: 0,
       lists: 1,
       reviews: 2,
       diary: 0,
@@ -83,6 +87,7 @@ function bundle(overrides: Partial<ProfileBundle> = {}): ProfileBundle {
       followers: 0,
       following: 0,
       viewer_follows: false,
+      follows_viewer: false,
     },
     social: {
       recent_mutual: false,

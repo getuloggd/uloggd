@@ -3,31 +3,16 @@
 import { useParams } from "next/navigation";
 import { contentKey } from "@/shared/utils/public-id";
 import ShelfLoading from "@/app/[lang]/(platform)/lists/loading";
-import { AwardCategoriesSkeleton } from "@/features/awards/components/award-skeleton";
+import { AwardDetailSkeleton } from "@/features/awards/components/award-skeleton";
 
-/** A username is a shelf; a public id is an edition. Each waits in its shape. */
+/**
+ * A username is a shelf; a public id is an edition. Each waits in its shape
+ * (`AwardDetailSkeleton` says what an edition's draws). Coming from outside
+ * /awards, the awards segment's boundary shows first, and it draws the same
+ * edition for a public id, so the hand-over between the two cannot be seen.
+ */
 export default function Loading() {
   const { id } = useParams<{ id: string }>();
   if (!contentKey(id)) return <ShelfLoading />;
-  return (
-    <main
-      className="social-page social-skeleton list-detail-loading awards-page"
-      aria-busy="true"
-    >
-      <header className="list-detail-loading-header" aria-hidden="true">
-        <span className="skeleton-block" />
-        <span className="skeleton-block" />
-        <div>
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
-        </div>
-        <div>
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
-        </div>
-      </header>
-      <AwardCategoriesSkeleton />
-    </main>
-  );
+  return <AwardDetailSkeleton />;
 }

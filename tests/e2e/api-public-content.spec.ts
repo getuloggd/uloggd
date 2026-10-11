@@ -14,7 +14,7 @@ test.describe("public content API", () => {
   test.skip(!canSignIn, "needs a database fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
-    await Promise.all(accounts.map(destroyAccount));
+    for (const account of accounts) await destroyAccount(account);
   });
   test("details preserve public visibility, galleries and owner editors", async ({
     context,
@@ -182,7 +182,7 @@ test.describe("public reads may be reused by the browser", () => {
   test.skip(!canSignIn, "needs a database fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
-    await Promise.all(accounts.map(destroyAccount));
+    for (const account of accounts) await destroyAccount(account);
   });
 
   test("anonymous reads say so, and nothing else does", async ({

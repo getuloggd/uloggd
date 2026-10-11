@@ -16,6 +16,10 @@ export const GET = apiRoute({
         : input.sort === "newest"
           ? "created_at desc,id"
           : "verified desc,created_at desc,id";
+    // A suspended account is not offered to anyone but staff and itself, the
+    // same rule its posts follow. hidden_suspended_profiles() is the short list
+    // of who that is for this reader, read once per query: asking per profile
+    // meant one function call for every account when there is no query.
     return db(
       async (client) =>
         (
@@ -23,6 +27,7 @@ export const GET = apiRoute({
             `with matching as materialized (
    select id,username,display_name,avatar_url,bio,verified,created_at from public.profiles
    where username is not null and (not $2::boolean or verified) and ($1::text is null or username ilike $1 or display_name ilike $1)
+     and not exists(select 1 from public.hidden_suspended_profiles() hidden(id) where hidden.id = profiles.id)
  ), selected as materialized (select *,exists(select 1 from public.follows where follower_id=$4 and following_id=matching.id) as viewer_follows,
    exists(select 1 from public.follows where following_id=$4 and follower_id=matching.id) as follows_viewer
    from matching order by ${order} limit 24 offset $3)

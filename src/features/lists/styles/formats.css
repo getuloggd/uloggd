@@ -717,13 +717,17 @@
 .list-detail-meta .list-preview-mode[data-mode="tierlist"] {
   text-transform: none;
 }
+/* In the row of the like and share buttons (.content-like and the share
+   button, on every kind of list), so at their height, padding and border: at
+   34px with the controls' darker border it stood a pixel above them and read
+   as a different kind of button. */
 .list-report-trigger {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--control-border);
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--surface-border);
   border-radius: 8px;
   color: var(--screen-muted);
   font-size: 0.6875rem;
@@ -732,26 +736,6 @@
 .list-report-trigger:hover {
   border-color: color-mix(in srgb, var(--danger-text) 40%, transparent);
   color: var(--danger-text);
-}
-.list-report-done {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  padding: 20px 8px 6px;
-  color: var(--screen-dim);
-  text-align: center;
-}
-.list-report-done svg {
-  color: var(--brand-blurple-bright);
-}
-.list-report-done-close {
-  margin-top: 4px;
-  padding: 8px 16px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 600;
 }
 /* Un-ranked collections don't paint the numbered rank badge, so remove the
    space that badge would have reserved. */

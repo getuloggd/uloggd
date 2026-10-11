@@ -230,7 +230,6 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
     .profile-connections-summary a,
     .publisher-meta a,
     .publisher-facts dd a,
-    .suspension-countdown a,
     .quick-game-card h3 a,
     .comment-identity a,
     .home-highlight-shot-game,

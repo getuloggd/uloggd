@@ -299,9 +299,8 @@ already did, rather than through a context threaded past the layout boundary.
 
 ### On a phone
 
-The bar is a strip along the bottom that stops short of the create button,
-because the create button is still where everything else on the site begins.
-It opens to full width, the finish button loses its word and keeps its icon,
+The bar is a strip along the bottom, edge to edge: the create button lives in
+the phone's top bar, so the corner it used to float in is free. It opens to full width, the finish button loses its word and keeps its icon,
 and the add field takes the line it needs. Both e2e specs run on Pixel 5 as
 well as on a desktop, and the flow is the same.
 

@@ -227,7 +227,9 @@ export async function proxy(request: NextRequest) {
       privateGameLogs
     ) {
       const url = new URL(`/${lang}/login`, request.url);
-      url.searchParams.set("next", pathname);
+      // The query too: `/settings?tab=security` has to come back to the
+      // security tab after signing in, not to the first tab.
+      url.searchParams.set("next", pathname + request.nextUrl.search);
       return NextResponse.redirect(url);
     }
     return response;
@@ -245,7 +247,9 @@ export async function proxy(request: NextRequest) {
       privateGameLogs
     ) {
       const url = new URL(`/${lang}/login`, request.url);
-      url.searchParams.set("next", pathname);
+      // The query too: `/settings?tab=security` has to come back to the
+      // security tab after signing in, not to the first tab.
+      url.searchParams.set("next", pathname + request.nextUrl.search);
       return NextResponse.redirect(url);
     }
     return response;

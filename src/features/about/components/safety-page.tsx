@@ -29,6 +29,17 @@ import {
   secondaryActionClass,
 } from "@/components/shared/page-sections";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { getSiteConfig } from "@/shared/constants/site-config";
+import { cn } from "@/shared/utils/utils";
+import {
+  ENFORCEMENT_ID,
+  GUIDELINES_ID,
+  guidelineAnchor,
+} from "@/features/moderation/guidelines";
+import {
+  reportReasonIcon,
+  reportReasonLabel,
+} from "@/features/moderation/report-reasons";
 
 type Item = { icon: LucideIcon; title: string; body: string };
 
@@ -180,9 +191,9 @@ export function SafetyPage({
       icon: Flag,
       title: t("Denúncias", "Reports", "Denuncias"),
       body: t(
-        "Listas, capturas e comentários podem ser denunciados direto onde aparecem. Toda denúncia vai para a moderação.",
-        "Lists, screenshots and comments can be reported right where they appear. Every report goes to moderation.",
-        "Listas, capturas y comentarios se pueden denunciar justo donde aparecen. Toda denuncia va a moderación.",
+        "Perfis, avaliações, sessões, listas, capturas e comentários podem ser denunciados direto onde aparecem. Toda denúncia vai para a moderação.",
+        "Profiles, reviews, sessions, lists, screenshots and comments can be reported right where they appear. Every report goes to moderation.",
+        "Perfiles, reseñas, sesiones, listas, capturas y comentarios se pueden denunciar justo donde aparecen. Toda denuncia va a moderación.",
       ),
     },
     {
@@ -267,6 +278,14 @@ export function SafetyPage({
 
   const policies = [
     {
+      label: t(
+        "Diretrizes da comunidade",
+        "Community guidelines",
+        "Normas de la comunidad",
+      ),
+      href: `#${GUIDELINES_ID}`,
+    },
+    {
       label: t("Segurança Infantil", "Child Safety", "Seguridad Infantil"),
       href: `/${lang}/legal/child-safety`,
     },
@@ -297,7 +316,11 @@ export function SafetyPage({
   )}`;
 
   return (
-    <main className={pageColumnClass}>
+    // Every section and rule here is an anchor that other pages link to
+    // (`guidelinesHref`), so each one lands below the sticky site header with
+    // the same room the paginated lists leave, instead of flush against the
+    // top of the window.
+    <main className={cn(pageColumnClass, "[&_[id]]:scroll-mt-24")}>
       {/* Hero */}
       <section
         className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16"
@@ -412,6 +435,8 @@ export function SafetyPage({
         items={data}
       />
 
+      <Guidelines lang={lang} supportEmail={getSiteConfig().supportEmail} />
+
       {/* Children */}
       <section
         className="flex flex-col gap-8 rounded-16 border border-line bg-panel p-6 sm:p-10"
@@ -509,5 +534,232 @@ export function SafetyPage({
         </ul>
       </section>
     </main>
+  );
+}
+
+type Rule = { reason: string; title?: string; body: string };
+
+/**
+ * The community guidelines: what each report reason means, and what
+ * moderation does about it.
+ *
+ * The rules were four bullets in the Terms and nothing a report dialog could
+ * point at. Each rule has its own anchor (`guidelineAnchor`), and every
+ * report dialog, the suspension screen and the infractions card in settings
+ * link to them. Only rules the site enforces, with the tools it has: a
+ * report, a removal, a spoiler mark, a warning, a suspension.
+ */
+function Guidelines({
+  lang,
+  supportEmail,
+}: {
+  lang: UiLang;
+  supportEmail: string;
+}) {
+  const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
+  const rules: Rule[] = [
+    {
+      reason: "HARASSMENT",
+      body: t(
+        "Discorde da opinião, não da pessoa. Ataques pessoais, perseguição, ameaças e mensagens insistentes para quem não quer recebê-las são assédio.",
+        "Disagree with the opinion, not the person. Personal attacks, stalking, threats and insistent messages to someone who does not want them are harassment.",
+        "Discrepa de la opinión, no de la persona. Los ataques personales, la persecución, las amenazas y los mensajes insistentes a quien no los quiere son acoso.",
+      ),
+    },
+    {
+      reason: "HATE_SPEECH",
+      body: t(
+        "Nada que ataque pessoas pela raça, etnia, religião, gênero, orientação sexual, deficiência ou origem, nem em tom de piada.",
+        "Nothing that attacks people for their race, ethnicity, religion, gender, sexual orientation, disability or origin, not even as a joke.",
+        "Nada que ataque a personas por su raza, etnia, religión, género, orientación sexual, discapacidad u origen, ni en broma.",
+      ),
+    },
+    {
+      reason: "SPOILER",
+      title: "Spoilers",
+      body: t(
+        "Avaliações, sessões e capturas que revelam a história levam a marcação de spoiler. Sem ela, a moderação pode marcar por você em vez de remover. Em comentários, avise antes de contar.",
+        "Reviews, sessions and screenshots that give the story away carry the spoiler mark. Without it, moderation can mark it for you instead of removing it. In comments, warn before telling.",
+        "Las reseñas, sesiones y capturas que revelan la historia llevan la marca de spoiler. Sin ella, moderación puede marcarla por ti en lugar de quitarla. En los comentarios, avisa antes de contar.",
+      ),
+    },
+    {
+      reason: "SEXUAL_CONTENT",
+      body: t(
+        "Nada de conteúdo sexual explícito, em texto ou imagem. As imagens enviadas passam por uma checagem de conteúdo adulto.",
+        "No explicit sexual content, in text or images. Uploaded images go through a check for adult content.",
+        "Nada de contenido sexual explícito, en texto o imagen. Las imágenes subidas pasan por una revisión de contenido adulto.",
+      ),
+    },
+    {
+      reason: "CHILD_SAFETY",
+      body: t(
+        "Tolerância zero com qualquer conteúdo que coloque crianças e adolescentes em risco. A conta é suspensa, e as informações são preservadas como a lei exige.",
+        "Zero tolerance for any content that puts children and teenagers at risk. The account is suspended, and information is preserved as the law requires.",
+        "Tolerancia cero con cualquier contenido que ponga en riesgo a niños y adolescentes. La cuenta se suspende, y la información se conserva como exige la ley.",
+      ),
+    },
+    {
+      reason: "VIOLENCE",
+      title: t(
+        "Violência e automutilação",
+        "Violence and self-harm",
+        "Violencia y autolesión",
+      ),
+      body: t(
+        "Nada que incentive violência contra alguém ou automutilação, nem imagens de violência real. Se alguém parece em perigo, denuncie; em perigo imediato, procure as autoridades.",
+        "Nothing that encourages violence against someone or self-harm, and no images of real violence. If someone seems to be in danger, report it; in immediate danger, contact the authorities.",
+        "Nada que incite a la violencia contra alguien o a la autolesión, ni imágenes de violencia real. Si alguien parece en peligro, denúncialo; en peligro inmediato, acude a las autoridades.",
+      ),
+    },
+    {
+      reason: "IMPERSONATION",
+      body: t(
+        "Não se passe por outra pessoa, criador, marca ou estúdio. O selo de verificação confirma de quem uma conta é.",
+        "Do not pretend to be another person, creator, brand or studio. The verification badge confirms whose account it is.",
+        "No te hagas pasar por otra persona, creador, marca o estudio. La insignia de verificación confirma de quién es una cuenta.",
+      ),
+    },
+    {
+      reason: "PRIVACY",
+      body: t(
+        "Não exponha dados pessoais de ninguém: endereço, telefone, documentos, conversas ou fotos privadas.",
+        "Do not expose anyone's personal information: address, phone, documents, private conversations or photos.",
+        "No expongas datos personales de nadie: dirección, teléfono, documentos, conversaciones o fotos privadas.",
+      ),
+    },
+    {
+      reason: "SPAM",
+      body: t(
+        "Nada de divulgação repetida, links em massa ou o mesmo texto colado em vários lugares.",
+        "No repeated self-promotion, mass links or the same text pasted in many places.",
+        "Nada de promoción repetida, enlaces masivos o el mismo texto pegado en muchos lugares.",
+      ),
+    },
+  ];
+
+  const steps = [
+    {
+      title: t("Denúncia", "Report", "Denuncia"),
+      body: t(
+        "Uma pessoa da equipe lê cada denúncia. Quem foi denunciado não fica sabendo quem denunciou, e quem denunciou não recebe o resultado.",
+        "A person on the team reads every report. Whoever is reported is not told who reported them, and the reporter is not told the outcome.",
+        "Una persona del equipo lee cada denuncia. Quien es denunciado no sabe quién lo denunció, y quien denuncia no recibe el resultado.",
+      ),
+    },
+    {
+      title: t("Remoção", "Removal", "Eliminación"),
+      body: t(
+        "O que viola estas diretrizes sai do ar, e o autor é avisado com o motivo. Um spoiler sem aviso pode só ganhar a marcação.",
+        "What breaks these guidelines comes down, and the author is notified with the reason. An unmarked spoiler may just get the mark.",
+        "Lo que incumple estas normas se quita, y se avisa al autor con el motivo. Un spoiler sin aviso puede solo recibir la marca.",
+      ),
+    },
+    {
+      title: t("Aviso", "Warning", "Aviso"),
+      body: t(
+        "Um aviso chega na caixa de notificações e fica registrado no card Infrações, em Configurações. A conta continua funcionando.",
+        "A warning arrives in your notifications and is recorded in the Infractions card, in Settings. The account keeps working.",
+        "Un aviso llega a tus notificaciones y queda registrado en la tarjeta Infracciones, en Ajustes. La cuenta sigue funcionando.",
+      ),
+    },
+    {
+      title: t("Suspensão", "Suspension", "Suspensión"),
+      body: t(
+        "Por 1, 7 ou 30 dias, ou permanente nos casos graves. A conta não publica nem interage, e o que ela publicou deixa de aparecer até o fim. Nada é apagado.",
+        "For 1, 7 or 30 days, or permanent in serious cases. The account cannot post or interact, and what it posted stops showing until the end. Nothing is deleted.",
+        "Por 1, 7 o 30 días, o permanente en los casos graves. La cuenta no publica ni interactúa, y lo que publicó deja de mostrarse hasta el final. No se borra nada.",
+      ),
+    },
+  ];
+
+  const appealHref = `mailto:${supportEmail}?subject=${encodeURIComponent(
+    t("Contestação", "Appeal", "Apelación"),
+  )}`;
+
+  return (
+    <section className="flex flex-col gap-10" aria-labelledby={GUIDELINES_ID}>
+      <SectionHeading
+        id={GUIDELINES_ID}
+        eyebrow={t("Diretrizes", "Guidelines", "Normas")}
+        title={t(
+          "Diretrizes da comunidade",
+          "Community guidelines",
+          "Normas de la comunidad",
+        )}
+        lead={t(
+          "O que não cabe no uloggd, o que cada motivo de denúncia quer dizer, e o que a moderação faz quando uma regra é quebrada.",
+          "What does not belong on uloggd, what each report reason means, and what moderation does when a rule is broken.",
+          "Lo que no tiene cabida en uloggd, qué significa cada motivo de denuncia, y qué hace moderación cuando se rompe una regla.",
+        )}
+      />
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {rules.map((rule) => {
+          const Icon = reportReasonIcon(rule.reason);
+          return (
+            <li
+              key={rule.reason}
+              id={guidelineAnchor(rule.reason)}
+              className="flex flex-col gap-3 rounded-14 border border-line bg-panel p-5 target:border-brand/60"
+            >
+              <span className="flex items-center gap-3">
+                <span
+                  className="grid size-9 flex-none place-items-center rounded-10 border border-brand/25 bg-brand-wash text-brand-bright"
+                  aria-hidden
+                >
+                  <Icon size={17} />
+                </span>
+                <h3 className="text-15 font-semibold text-fg">
+                  {rule.title ?? reportReasonLabel(rule.reason, lang)}
+                </h3>
+              </span>
+              <p className="text-13 leading-relaxed text-dim">{rule.body}</p>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div
+        id={ENFORCEMENT_ID}
+        className="flex flex-col gap-5 rounded-16 border border-line bg-panel p-6 sm:p-8"
+      >
+        <h3 className="text-[clamp(1.25rem,2.4vw,1.5rem)] leading-tight font-[700] tracking-[-0.03em] text-fg">
+          {t(
+            "Como a moderação age",
+            "How moderation acts",
+            "Cómo actúa moderación",
+          )}
+        </h3>
+        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {steps.map((step, index) => (
+            <li key={step.title} className="flex flex-col gap-1.5">
+              <span className="text-12 font-semibold text-brand-bright tabular-nums">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <h4 className="text-14 font-semibold text-fg">{step.title}</h4>
+              <p className="text-13 leading-relaxed text-dim">{step.body}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="text-13 leading-relaxed text-dim">
+          {t(
+            "Toda decisão pode ser contestada: escreva para o suporte com o seu @ e o que aconteceu. Uma pessoa lê cada contestação, e a decisão pode ser revertida. ",
+            "Every decision can be appealed: write to support with your handle and what happened. A person reads every appeal, and a decision can be reversed. ",
+            "Toda decisión se puede apelar: escribe a soporte con tu @ y lo que pasó. Una persona lee cada apelación, y la decisión puede revertirse. ",
+          )}
+          <a
+            className="font-semibold text-brand-bright underline decoration-(--underline-quiet) underline-offset-3 hover:decoration-current"
+            href={appealHref}
+            data-ui
+          >
+            {t(
+              "Contestar uma decisão",
+              "Appeal a decision",
+              "Apelar una decisión",
+            )}
+          </a>
+        </p>
+      </div>
+    </section>
   );
 }

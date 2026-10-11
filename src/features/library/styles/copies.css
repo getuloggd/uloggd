@@ -3,8 +3,11 @@
    question rather than a filter of the answer. */
 /* The panel a tab opens stands apart from the tabs, as on every other
    page; the workspace grid has no gap of its own. On Games the shelves'
-   own row of tabs follows instead, and keeps its place. */
-.library-views + :not(nav) {
+   own row of tabs follows instead, and keeps its place: the nav, and its
+   placeholder while the library loads (TabBarSkeleton, a hidden div). The
+   placeholder used to take the margin, so the skeleton's covers waited 18px
+   below where the real ones land. */
+.library-views + :not(nav, [aria-hidden="true"]) {
   margin-top: 18px;
 }
 /* A panel, not a run of controls loose on the page background. The shelf it

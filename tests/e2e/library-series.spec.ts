@@ -24,7 +24,7 @@ test.describe("the series a library is made of", () => {
   test.setTimeout(120_000);
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
-    await Promise.all(accounts.map(destroyAccount));
+    for (const account of accounts) await destroyAccount(account);
     accounts.length = 0;
   });
 

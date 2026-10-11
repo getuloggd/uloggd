@@ -53,6 +53,7 @@ export const reportReason = pgEnum("ReportReason", [
   "VIOLENCE",
   "PRIVACY",
   "OTHER",
+  "SPOILER",
 ]);
 export const reportStatus = pgEnum("ReportStatus", [
   "OPEN",
@@ -169,6 +170,12 @@ export const contentComments = pgTable("content_comments", {
     .notNull(),
   publicId: text("public_id")
     .default(sql`new_public_id()`)
+    .notNull(),
+  containsSpoilers: boolean("contains_spoilers")
+    .default(sql`false`)
+    .notNull(),
+  removedByStaff: boolean("removed_by_staff")
+    .default(sql`false`)
     .notNull(),
 });
 
@@ -500,7 +507,8 @@ export const mineralTransfers = pgTable("mineral_transfers", {
 
 export const moderationActions = pgTable("moderation_actions", {
   id: uuid("id").defaultRandom().primaryKey().notNull(),
-  moderatorId: uuid("moderator_id").notNull(),
+  // Null once the moderator's account is gone: the audit line outlives it.
+  moderatorId: uuid("moderator_id"),
   targetProfileId: uuid("target_profile_id"),
   reportId: uuid("report_id"),
   action: varchar({ length: 40 }).notNull(),
@@ -595,6 +603,12 @@ export const profileComments = pgTable("profile_comments", {
   publicId: text("public_id")
     .default(sql`new_public_id()`)
     .notNull(),
+  containsSpoilers: boolean("contains_spoilers")
+    .default(sql`false`)
+    .notNull(),
+  removedByStaff: boolean("removed_by_staff")
+    .default(sql`false`)
+    .notNull(),
 });
 
 export const profileImageChanges = pgTable("profile_image_changes", {
@@ -643,7 +657,7 @@ export const profileModerationState = pgTable("profile_moderation_state", {
     mode: "string",
   }),
   reason: varchar({ length: 500 }).notNull(),
-  moderatedBy: uuid("moderated_by").notNull(),
+  moderatedBy: uuid("moderated_by"),
   updatedAt: timestamp("updated_at", {
     precision: 6,
     withTimezone: true,
@@ -776,6 +790,7 @@ export const reports = pgTable("reports", {
     .defaultNow()
     .notNull(),
   reviewedBy: uuid("reviewed_by"),
+  decidedBy: uuid("decided_by"),
   moderatorNote: varchar("moderator_note", { length: 1000 }),
   reviewedAt: timestamp("reviewed_at", {
     precision: 6,

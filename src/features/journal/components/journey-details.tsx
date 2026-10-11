@@ -20,7 +20,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { api, settle } from "@/shared/api/api-client";
+import { ApiError, api, settle } from "@/shared/api/api-client";
 import type { JourneyOverview } from "@/features/activity/content-types";
 import {
   copyLabel,
@@ -35,6 +35,14 @@ import {
 } from "@/features/library/copies-event";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { journeyStatusLabel } from "@/features/games/game-status";
+import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
+import { DiscardChangesDialog } from "@/features/library/components/confirm-dialog";
+import {
+  finishedBeforeStarted,
+  journeyDetailsBody,
+  journeyDetailsChanged,
+  type JourneyDetailsFields,
+} from "@/features/journal/journey-details-patch";
 
 type Status = "PLANNED" | "PLAYING" | "COMPLETED" | "DROPPED" | "ON_HOLD";
 
@@ -49,6 +57,19 @@ const STATUSES: Status[] = [
 /** The run's own vocabulary, which lives beside the library's. */
 function statusLabel(status: Status, lang: UiLang) {
   return journeyStatusLabel(status, lang);
+}
+
+/** The dialog's fields as the run has them now, empty where it says nothing. */
+function fieldsOf(overview: JourneyOverview | null): JourneyDetailsFields {
+  return {
+    status: overview?.status ?? "",
+    startedOn: overview?.started_on ?? "",
+    finishedOn: overview?.finished_on ?? "",
+    difficulty: overview?.difficulty ?? "",
+    progress: overview?.progress ?? "",
+    replay: Boolean(overview?.replay),
+    mastered: Boolean(overview?.mastered),
+  };
 }
 
 /** The one select shape this file needs, so it is written once. */
@@ -132,18 +153,50 @@ export function JourneyDetails({
   const refreshSource = useRef(overview);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<Status | "">(overview?.status ?? "");
-  const [difficulty, setDifficulty] = useState(overview?.difficulty ?? "");
-  const [progress, setProgress] = useState(overview?.progress ?? "");
-  const [replay, setReplay] = useState(Boolean(overview?.replay));
-  const [mastered, setMastered] = useState(Boolean(overview?.mastered));
-  const [startedOn, setStartedOn] = useState(overview?.started_on ?? "");
-  const [finishedOn, setFinishedOn] = useState(overview?.finished_on ?? "");
+  const [fields, setFields] = useState(() => fieldsOf(overview));
   const [known, setKnown] = useState(copies);
   // "" is unspecified, NEW is "add one", anything else is a copy's id. A run
   // with no copy is the honest state of most runs and stays reachable.
   const [chosen, setChosen] = useState(overview?.copy_id ?? "");
   const [platform, setPlatform] = useState("");
+  const [askDiscard, setAskDiscard] = useState(false);
+  const set = <K extends keyof JourneyDetailsFields>(
+    key: K,
+    value: JourneyDetailsFields[K],
+  ) => setFields((was) => ({ ...was, [key]: value }));
+  // Unsaved: anything the form says that the run does not. Escape, the
+  // backdrop and Cancel all ask before throwing it away.
+  const dirty =
+    open &&
+    (journeyDetailsChanged(fieldsOf(overview), fields) ||
+      chosen !== (overview?.copy_id ?? "") ||
+      (chosen === "NEW" && platform !== ""));
+  const datesWrong = finishedBeforeStarted(fields);
+  const datesMessage = tri(
+    lang,
+    "O término não pode vir antes do começo.",
+    "The finish cannot come before the start.",
+    "El final no puede ir antes del comienzo.",
+  );
+
+  /**
+   * Opens on what the run says now. The form is filled again on every open,
+   * so a discarded edit does not come back, and neither does a value the
+   * page has refreshed since.
+   */
+  function openEditor() {
+    setFields(fieldsOf(overview));
+    setChosen(overview?.copy_id ?? "");
+    setPlatform("");
+    setError(null);
+    setOpen(true);
+  }
+
+  function requestClose() {
+    if (pending) return;
+    if (dirty) setAskDiscard(true);
+    else setOpen(false);
+  }
 
   useEffect(() => {
     if (!refreshPending) return;
@@ -218,6 +271,10 @@ export function JourneyDetails({
 
   async function save() {
     if (pending) return;
+    if (datesWrong) {
+      setError(datesMessage);
+      return;
+    }
     setPending(true);
     setError(null);
 
@@ -261,28 +318,28 @@ export function JourneyDetails({
       announceCopies(game.id, next);
     }
 
+    // An emptied box goes in `clear`, so a date, a state, a difficulty or
+    // how far it got can come off a run again. The copy keeps its own
+    // `clear_copy`, which the API has always had.
     const { error: failure } = await settle(
       api.patch<{ data: unknown }>(`/journal/journeys/${journeyId}`, {
-        ...(status ? { status } : {}),
-        ...(startedOn ? { started_on: startedOn } : {}),
-        ...(finishedOn ? { finished_on: finishedOn } : {}),
+        ...journeyDetailsBody(fieldsOf(overview), fields),
         ...(copyId ? { library_entry_id: copyId } : {}),
         ...(clearCopy ? { clear_copy: true } : {}),
-        ...(difficulty.trim() ? { difficulty: difficulty.trim() } : {}),
-        ...(progress.trim() ? { progress: progress.trim() } : {}),
-        replay,
-        mastered,
       }),
     );
     setPending(false);
     if (failure) {
       setError(
-        tri(
-          lang,
-          "Não deu para salvar agora.",
-          "That could not be saved right now.",
-          "No se pudo guardar ahora.",
-        ),
+        failure instanceof ApiError &&
+          failure.message === "finished before started"
+          ? datesMessage
+          : tri(
+              lang,
+              "Não deu para salvar agora.",
+              "That could not be saved right now.",
+              "No se pudo guardar ahora.",
+            ),
       );
       return;
     }
@@ -316,7 +373,7 @@ export function JourneyDetails({
           <button
             type="button"
             className="journey-fact journey-fact-edit"
-            onClick={() => setOpen(true)}
+            onClick={openEditor}
           >
             <Pencil size={12} aria-hidden />
             {facts.length
@@ -328,10 +385,12 @@ export function JourneyDetails({
                   "Detallar el recorrido",
                 )}
           </button>
+          <UnsavedChangesGuard dirty={dirty} lang={lang} />
           <Dialog.Root
             open={open}
             onOpenChange={(next) => {
-              if (!pending) setOpen(next);
+              if (next) setOpen(true);
+              else requestClose();
             }}
           >
             <Dialog.Portal>
@@ -366,19 +425,32 @@ export function JourneyDetails({
                 <div className="social-editor-form">
                   <label>
                     <span>{tri(lang, "Situação", "State", "Situación")}</span>
+                    {/* "Sem definir" is a choice, not only the placeholder:
+                        it is how a state set by mistake comes off again. */}
                     <Picker
-                      value={status}
-                      onChange={(next) => setStatus(next as Status)}
+                      value={fields.status}
+                      onChange={(next) => set("status", next as Status | "")}
                       placeholder={tri(
                         lang,
                         "Sem definir",
                         "Unset",
                         "Sin definir",
                       )}
-                      options={STATUSES.map((one) => ({
-                        value: one,
-                        label: statusLabel(one, lang),
-                      }))}
+                      options={[
+                        {
+                          value: "",
+                          label: tri(
+                            lang,
+                            "Sem definir",
+                            "Unset",
+                            "Sin definir",
+                          ),
+                        },
+                        ...STATUSES.map((one) => ({
+                          value: one,
+                          label: statusLabel(one, lang),
+                        })),
+                      ]}
                     />
                   </label>
                   <label>
@@ -477,8 +549,15 @@ export function JourneyDetails({
                       <span>{tri(lang, "Começou", "Started", "Empezó")}</span>
                       <input
                         type="date"
-                        value={startedOn}
-                        onChange={(change) => setStartedOn(change.target.value)}
+                        value={fields.startedOn}
+                        max={fields.finishedOn || undefined}
+                        aria-invalid={datesWrong || undefined}
+                        aria-describedby={
+                          datesWrong ? `${journeyId}-dates` : undefined
+                        }
+                        onChange={(change) =>
+                          set("startedOn", change.target.value)
+                        }
                       />
                     </label>
                     <label>
@@ -487,21 +566,37 @@ export function JourneyDetails({
                       </span>
                       <input
                         type="date"
-                        value={finishedOn}
+                        value={fields.finishedOn}
+                        min={fields.startedOn || undefined}
+                        aria-invalid={datesWrong || undefined}
+                        aria-describedby={
+                          datesWrong ? `${journeyId}-dates` : undefined
+                        }
                         onChange={(change) =>
-                          setFinishedOn(change.target.value)
+                          set("finishedOn", change.target.value)
                         }
                       />
                     </label>
                   </div>
+                  {datesWrong && (
+                    <p
+                      id={`${journeyId}-dates`}
+                      className="play-bar-error"
+                      role="alert"
+                    >
+                      {datesMessage}
+                    </p>
+                  )}
                   <label>
                     <span>
                       {tri(lang, "Dificuldade", "Difficulty", "Dificultad")}
                     </span>
                     <input
-                      value={difficulty}
+                      value={fields.difficulty}
                       maxLength={80}
-                      onChange={(change) => setDifficulty(change.target.value)}
+                      onChange={(change) =>
+                        set("difficulty", change.target.value)
+                      }
                       placeholder={tri(
                         lang,
                         "Difícil, Nightmare, Nível 3",
@@ -515,9 +610,11 @@ export function JourneyDetails({
                       {tri(lang, "Onde cheguei", "Progress", "Progreso")}
                     </span>
                     <input
-                      value={progress}
+                      value={fields.progress}
                       maxLength={160}
-                      onChange={(change) => setProgress(change.target.value)}
+                      onChange={(change) =>
+                        set("progress", change.target.value)
+                      }
                       placeholder={tri(
                         lang,
                         "Créditos, capítulo 7, 80%",
@@ -528,8 +625,8 @@ export function JourneyDetails({
                   </label>
                   <label className="journey-details-check">
                     <Checkbox
-                      checked={replay}
-                      onCheckedChange={(next) => setReplay(Boolean(next))}
+                      checked={fields.replay}
+                      onCheckedChange={(next) => set("replay", Boolean(next))}
                     />
                     <span>
                       <Repeat size={13} aria-hidden />
@@ -543,8 +640,8 @@ export function JourneyDetails({
                   </label>
                   <label className="journey-details-check">
                     <Checkbox
-                      checked={mastered}
-                      onCheckedChange={(next) => setMastered(Boolean(next))}
+                      checked={fields.mastered}
+                      onCheckedChange={(next) => set("mastered", Boolean(next))}
                     />
                     <span>
                       <Trophy size={13} aria-hidden />
@@ -556,7 +653,11 @@ export function JourneyDetails({
                       )}
                     </span>
                   </label>
-                  {error && <p className="play-bar-error">{error}</p>}
+                  {error && !(datesWrong && error === datesMessage) && (
+                    <p className="play-bar-error" role="alert">
+                      {error}
+                    </p>
+                  )}
                   <footer className="play-close-actions">
                     <Dialog.Close type="button" disabled={pending}>
                       {t.cancel}
@@ -565,7 +666,7 @@ export function JourneyDetails({
                       type="button"
                       className="play-close-confirm"
                       onClick={() => void save()}
-                      disabled={pending}
+                      disabled={pending || datesWrong}
                     >
                       {pending ? (
                         <LoaderCircle size={14} className="spin" aria-hidden />
@@ -576,6 +677,17 @@ export function JourneyDetails({
                     </button>
                   </footer>
                 </div>
+                {/* A child of the editor, so Escape answers the question
+                    rather than closing the editor under it. */}
+                <DiscardChangesDialog
+                  open={askDiscard}
+                  onOpenChange={setAskDiscard}
+                  lang={lang}
+                  onDiscard={() => {
+                    setAskDiscard(false);
+                    setOpen(false);
+                  }}
+                />
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>

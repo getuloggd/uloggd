@@ -31,12 +31,12 @@ export function ImageUploadProgress({
   /** The round avatar: the icon and the percentage, the rest read aloud. */
   compact?: boolean;
 }) {
-  const label =
+  const sending = tri(lang, "Enviando", "Uploading", "Subiendo");
+  // What is read aloud: the stage, without the percentage. A polite live
+  // region that changed with every percent would talk over everything else.
+  const stage =
     state.phase === "sending"
-      ? // No number until the browser reports one: a "0%" that does not move
-        // reads as stuck, which is the thing this exists to avoid.
-        tri(lang, "Enviando", "Uploading", "Subiendo") +
-        (state.progress > 0 ? ` ${state.progress}%` : "")
+      ? sending
       : state.phase !== "done"
         ? tri(
             lang,
@@ -66,6 +66,14 @@ export function ImageUploadProgress({
             }[state.phase],
           )
         : tri(lang, "Imagem atualizada", "Image updated", "Imagen actualizada");
+  // What is shown. No number until the browser reports one: a "0%" that does
+  // not move reads as stuck, which is the thing this exists to avoid.
+  const label =
+    state.phase === "sending" && state.progress > 0
+      ? `${sending} ${state.progress}%`
+      : stage;
+  // The stage is text inside the live region rather than its aria-label:
+  // screen readers announce what a live region says, not what it is called.
   return (
     <div
       className="image-upload-progress"
@@ -73,8 +81,8 @@ export function ImageUploadProgress({
       data-compact={compact || undefined}
       role="status"
       aria-live="polite"
-      aria-label={label}
     >
+      <span className="sr-only">{stage}</span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={state.preview} alt="" />
       <span className="image-upload-progress-badge">

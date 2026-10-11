@@ -13,4 +13,11 @@ porque as duas tabelas tiram os ids do mesmo gerador.
 Quem publicou decide quem pode responder, e a recusa é `403
 forbidden` com a razão na mensagem.
 
+Uma resposta removida não some da lista: fica no lugar, com `body`
+vazio e `deleted_at` preenchido, porque a conversa é uma árvore e as
+respostas a ela voltariam como raízes. `removed_by_staff` diz se foi a
+moderação que a removeu, e não o autor ou o dono do que ela comenta.
+`contains_spoilers` diz que a moderação marcou a resposta como spoiler:
+pergunte antes de mostrar.
+
 <Resource slug="comments" />

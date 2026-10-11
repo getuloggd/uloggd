@@ -46,10 +46,15 @@
     background: var(--console-black);
     color: var(--screen-white);
     font-family: var(--interface-font-family);
+    /* Contextual alternates off. Inter's turn an x between two digits into a
+       multiplication sign, so a handle like @33x0caa0b was drawn as 33×0caa0b:
+       usernames, slugs, keys and codes are shown everywhere on the site and
+       must read exactly as typed. Nothing here relies on the other
+       alternates (arrows from "->", raised colons between figures). */
     font-feature-settings:
       "kern" 1,
       "liga" 1,
-      "calt" 1;
+      "calt" 0;
     font-synthesis: none;
   }
   html[data-theme-changing="true"] body,
@@ -57,8 +62,7 @@
   html[data-theme-changing="true"] .sidebar,
   html[data-theme-changing="true"] .content-header,
   html[data-theme-changing="true"] .mobile-header,
-  html[data-theme-changing="true"] .platform-footer,
-  html[data-theme-changing="true"] .account-settings-panel {
+  html[data-theme-changing="true"] .platform-footer {
     transition:
       background-color var(--motion-normal) var(--ease-out),
       border-color var(--motion-enter) var(--ease-out),

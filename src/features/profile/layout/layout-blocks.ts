@@ -68,6 +68,13 @@ export const GAME_SLUG = /^[a-z0-9-]{1,80}$/;
 /** A list folder's or a screenshot's public id. */
 export const PUBLIC_REF = /^[0-9A-Za-z]{8,24}$/;
 
+/**
+ * Values are only ever added to these lists, at the end. A stored layout
+ * names the ones it uses, so every document saved before an addition still
+ * parses; a replica that predates one drops only the block that uses it
+ * (`readStoredLayout`), and the database checks no more than the document's
+ * outline, so neither needs a schema bump or a migration.
+ */
 export const SHORTCUTS = [
   "games",
   "reviews",
@@ -77,7 +84,27 @@ export const SHORTCUTS = [
   "wallet",
   "wrapped",
   "numbers",
+  // The library by shelf, counted from the profile summary.
+  "played",
+  "playing",
+  "backlog",
+  "wishlist",
 ] as const;
+
+/**
+ * The row a new profile starts with: the eight it always had. The shelves
+ * are there to pick, not added to every header that never asked for them.
+ */
+const DEFAULT_SHORTCUTS: (typeof SHORTCUTS)[number][] = [
+  "games",
+  "reviews",
+  "sessions",
+  "lists",
+  "shots",
+  "wallet",
+  "wrapped",
+  "numbers",
+];
 
 export const METRICS = [
   "library",
@@ -88,6 +115,10 @@ export const METRICS = [
   "screenshots",
   "followers",
   "following",
+  "played",
+  "playing",
+  "backlog",
+  "wishlist",
 ] as const;
 
 export const GAME_SOURCES = [
@@ -253,7 +284,7 @@ export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
     ],
     max: 1,
     required: false,
-    defaults: () => ({ items: [...SHORTCUTS], variant: "row" }),
+    defaults: () => ({ items: [...DEFAULT_SHORTCUTS], variant: "row" }),
     style: plain,
   },
   social: {

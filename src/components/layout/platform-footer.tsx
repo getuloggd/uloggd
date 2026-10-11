@@ -202,11 +202,15 @@ export function PlatformFooter({
   ];
 
   return (
-    // On a phone the floating create button sits over the bottom-right
-    // corner, so the footer ends with room for it: 56px of button, its 18px
-    // from the edge and a 12px gap, above the system inset. The last row can
-    // always scroll clear of it.
-    <footer className="platform-footer @container mt-auto overflow-hidden border-t border-line px-4 pt-10 pb-[calc(86px+env(safe-area-inset-bottom))] text-11 leading-normal text-muted sm:px-6 sm:pb-6 md:px-8 md:pt-12">
+    // On a phone the footer ends above the system inset (the home indicator),
+    // so its last row is never under it. It used to keep 86px for a create
+    // button floating over the corner; that button now lives in the top bar.
+    // While a play session is open its bar floats over the bottom edge at
+    // every width (54px tall, 18px up, sessions.css), so the footer keeps
+    // that much room and a 12px gap, and the copyright row and the status
+    // link can still be scrolled clear of it. Only then: without the bar
+    // the room would be an empty strip.
+    <footer className="platform-footer @container mt-auto overflow-hidden border-t border-line px-4 pt-10 pb-[calc(24px+env(safe-area-inset-bottom))] text-11 leading-normal text-muted sm:px-6 sm:pb-6 md:px-8 md:pt-12 [body:has(.play-bar)_&]:pb-[calc(84px+env(safe-area-inset-bottom))]">
       <div className="grid gap-10 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] lg:gap-16">
         <div className="flex max-w-[340px] flex-col gap-7">
           <div className="flex flex-col gap-3 text-fg">

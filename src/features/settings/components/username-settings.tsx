@@ -3,12 +3,37 @@
 import { api, ApiError, settle } from "@/shared/api/api-client";
 
 import * as Dialog from "@/components/ui/dialog";
-import { AtSign, Check, Clock3, LoaderCircle, Pencil, X } from "lucide-react";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogCloseClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogHeaderClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
+import {
+  AtSign,
+  Check,
+  Clock3,
+  LoaderCircle,
+  Pencil,
+  RotateCcw,
+  X,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { usernameSchema } from "@/features/auth/auth-validation";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { formatRelativeTime } from "@/shared/utils/relative-time";
+import { localDate } from "@/shared/utils/dates";
+import { cn } from "@/shared/utils/utils";
+import { settingsButtonClass } from "./settings-card";
+import {
+  SettingsFactCard,
+  factNoteClass,
+  factValueClass,
+} from "./settings-parts";
 
 const reserved = new Set([
   "admin",
@@ -32,6 +57,9 @@ const reserved = new Set([
   "www",
 ]);
 
+/** What the availability check last said about the handle being typed. */
+type Availability = "checking" | "available" | "taken" | "failed";
+
 export function UsernameSettings({
   initialUsername,
   changedAt,
@@ -41,14 +69,14 @@ export function UsernameSettings({
   changedAt: string | null;
   lang: UiLang;
 }) {
-  const pt = lang === "pt-BR";
   const t = uiText(lang);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [username, setUsername] = useState(initialUsername);
   const [lastChangedAt, setLastChangedAt] = useState(changedAt);
   const [value, setValue] = useState("");
-  const [available, setAvailable] = useState<boolean | null>(null);
+  const [availability, setAvailability] = useState<Availability>("checking");
+  const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [renderedAt] = useState(() => Date.now());
@@ -63,9 +91,6 @@ export function UsernameSettings({
   const coolingDown = Boolean(
     nextChangeAt && nextChangeAt.getTime() > renderedAt,
   );
-  const nextChangeLabel = nextChangeAt
-    ? formatRelativeTime(nextChangeAt, lang, renderedAt)
-    : null;
 
   useEffect(() => {
     if (!open || !valid) return;
@@ -77,25 +102,24 @@ export function UsernameSettings({
         ),
       );
       if (ignore) return;
-      if (checkError || !data) {
-        setAvailable(null);
-        return;
-      }
-      setAvailable(data.available);
+      // A failed check is said as a failure, with a way to ask again. It used
+      // to leave "Verificando disponibilidade…" spinning for good.
+      if (checkError || !data) setAvailability("failed");
+      else setAvailability(data.available ? "available" : "taken");
     }, 350);
     return () => {
       ignore = true;
       window.clearTimeout(timer);
     };
-  }, [normalized, open, valid]);
+  }, [normalized, open, valid, attempt]);
 
   const hint = useMemo(() => {
     if (!normalized)
       return tri(
         lang,
-        "3–32 caracteres: letras minúsculas, números e _.",
-        "3–32 characters: lowercase letters, numbers, and _.",
-        "3–32 caracteres: letras minúsculas, números y _.",
+        "De 3 a 32 caracteres: letras minúsculas, números e _.",
+        "3 to 32 characters: lowercase letters, numbers and _.",
+        "De 3 a 32 caracteres: letras minúsculas, números y _.",
       );
     if (reserved.has(normalized))
       return tri(
@@ -112,50 +136,49 @@ export function UsernameSettings({
         "Ese ya es tu @ actual.",
       );
     if (!valid) return t.invalidFormat;
-    if (valid && available === null)
+    if (availability === "checking")
       return tri(
         lang,
         "Verificando disponibilidade…",
         "Checking availability…",
         "Comprobando disponibilidad…",
       );
-    if (available === false)
+    if (availability === "failed")
+      return tri(
+        lang,
+        "Não foi possível verificar agora.",
+        "Could not check right now.",
+        "No se pudo comprobar ahora.",
+      );
+    if (availability === "taken")
       return tri(
         lang,
         "Esse @ já está em uso.",
         "That handle is already taken.",
         "Ese @ ya está en uso.",
       );
-    if (available === true)
-      return tri(
-        lang,
-        "Esse @ está disponível.",
-        "That handle is available.",
-        "Ese @ está disponible.",
-      );
-    return t.validFormat;
-  }, [
-    available,
-    normalized,
-    lang,
-    username,
-    valid,
-    t.invalidFormat,
-    t.validFormat,
-  ]);
+    return tri(
+      lang,
+      "Esse @ está disponível.",
+      "That handle is available.",
+      "Ese @ está disponible.",
+    );
+  }, [availability, normalized, lang, username, valid, t.invalidFormat]);
 
   function resetDialog(nextOpen: boolean) {
+    if (!nextOpen && pending) return;
     setOpen(nextOpen);
     if (!nextOpen) {
       setValue("");
-      setAvailable(null);
+      setAvailability("checking");
       setError(null);
     }
   }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!valid || available !== true || pending || coolingDown) return;
+    if (!valid || availability !== "available" || pending || coolingDown)
+      return;
     setPending(true);
     setError(null);
     const { data, error: actionError } = await settle(
@@ -206,175 +229,254 @@ export function UsernameSettings({
     setUsername(result?.username ?? normalized);
     setLastChangedAt(result?.changed_at ?? new Date().toISOString());
     setPending(false);
-    resetDialog(false);
+    setOpen(false);
+    setValue("");
+    setAvailability("checking");
     router.refresh();
   }
 
+  const checking = valid && availability === "checking";
+
   return (
-    <section className="settings-account-card settings-username-card">
-      <span>
-        <AtSign size={20} />
-      </span>
-      <div>
-        <small>
-          {tri(lang, "NOME DE USUÁRIO", "USERNAME", "NOMBRE DE USUARIO")}
-        </small>
-        <strong>@{username}</strong>
-        <p>
-          {coolingDown
-            ? pt
-              ? `Você poderá alterar novamente em ${nextChangeLabel}.`
-              : `You can change it again on ${nextChangeLabel}.`
-            : tri(
-                lang,
-                "Seu identificador único. Pode ser alterado a cada 30 dias.",
-                "Your unique identifier. It can be changed every 30 days.",
-                "Tu identificador único. Se puede cambiar cada 30 días.",
+    <SettingsFactCard
+      id="general-username-title"
+      icon={AtSign}
+      label={tri(lang, "Nome de usuário", "Username", "Nombre de usuario")}
+      action={
+        <Dialog.Root open={open} onOpenChange={resetDialog}>
+          <Dialog.Trigger asChild>
+            <button
+              type="button"
+              className={cn(settingsButtonClass, "w-full sm:w-auto")}
+              disabled={coolingDown}
+              data-ui
+            >
+              {coolingDown ? (
+                <Clock3 size={14} aria-hidden />
+              ) : (
+                <Pencil size={14} aria-hidden />
               )}
-        </p>
-      </div>
-      <Dialog.Root open={open} onOpenChange={resetDialog}>
-        <Dialog.Trigger asChild>
-          <button
-            type="button"
-            className="settings-username-trigger"
-            disabled={coolingDown}
-          >
-            {coolingDown ? <Clock3 size={14} /> : <Pencil size={14} />}
-            {coolingDown
-              ? tri(lang, "Em espera", "Waiting", "En espera")
-              : t.change}
-          </button>
-        </Dialog.Trigger>
-        <Dialog.Portal>
-          <Dialog.Overlay className="username-change-overlay" />
-          <Dialog.Content
-            className="username-change-dialog"
-            aria-describedby="username-change-description"
-          >
-            <header>
-              <div>
-                <Dialog.Title>
-                  {tri(
-                    lang,
-                    "Alterar nome de usuário",
-                    "Change username",
-                    "Cambiar nombre de usuario",
-                  )}
-                </Dialog.Title>
-              </div>
-              <Dialog.Close aria-label={t.close}>
-                <X size={17} />
-              </Dialog.Close>
-            </header>
-            <form onSubmit={submit}>
-              <Dialog.Description id="username-change-description">
-                {tri(
-                  lang,
-                  "Seu perfil passará a usar o novo endereço. O @ anterior ficará reservado e redirecionando para você por 30 dias.",
-                  "Your profile will use the new address. Your previous handle will remain reserved and redirect to you for 30 days.",
-                  "Tu perfil pasará a usar la nueva dirección. El @ anterior quedará reservado y redirigiendo a ti durante 30 días.",
-                )}
-              </Dialog.Description>
-              <label>
-                {tri(lang, "Novo @", "New handle", "Nuevo @")}
-                <span className="username-change-input">
-                  <AtSign size={15} />
-                  <input
-                    autoFocus
-                    value={value}
-                    onChange={(event) => {
-                      setValue(event.target.value);
-                      setAvailable(null);
-                      setError(null);
-                    }}
-                    maxLength={32}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    placeholder="seu_username"
-                  />
-                  {valid && available === null ? (
-                    <LoaderCircle className="spin" size={14} />
-                  ) : available === true ? (
-                    <Check size={14} />
-                  ) : null}
-                </span>
-              </label>
-              <small
-                className="username-change-hint"
-                data-valid={available === true || undefined}
-              >
-                {hint}
-              </small>
-              <div className="username-change-rules">
-                <p>
-                  <Clock3 size={15} />
-                  <span>
-                    <strong>
-                      {tri(
-                        lang,
-                        "Intervalo de 30 dias",
-                        "30-day interval",
-                        "Intervalo de 30 días",
-                      )}
-                    </strong>
+              {coolingDown
+                ? tri(lang, "Em espera", "Waiting", "En espera")
+                : t.change}
+            </button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className={dialogBackdropClass()} />
+            <Dialog.Content className={dialogPopupClass({ size: "md" })}>
+              <header className={dialogHeaderClass}>
+                <div className="min-w-0">
+                  <Dialog.Title className={dialogTitleClass}>
                     {tri(
                       lang,
-                      "Depois da mudança, não será possível escolher outro @ antes do prazo.",
-                      "After changing it, you cannot choose another handle before the deadline.",
-                      "Tras el cambio, no podrás elegir otro @ antes del plazo.",
+                      "Alterar nome de usuário",
+                      "Change username",
+                      "Cambiar nombre de usuario",
                     )}
-                  </span>
-                </p>
-                <p>
-                  <AtSign size={15} />
-                  <span>
-                    <strong>
-                      {tri(
-                        lang,
-                        "Proteção do @ anterior",
-                        "Old handle protection",
-                        "Protección del @ anterior",
-                      )}
-                    </strong>
+                  </Dialog.Title>
+                  <Dialog.Description className={dialogDescriptionClass}>
                     {tri(
                       lang,
-                      "Ele não poderá ser usado por outra pessoa durante o período.",
-                      "Nobody else can claim it during that period.",
-                      "Nadie más podrá usarlo durante ese periodo.",
+                      "Seu perfil passa a usar o novo endereço. O @ anterior fica reservado e redireciona para você por 30 dias.",
+                      "Your profile will use the new address. Your previous handle stays reserved and redirects to you for 30 days.",
+                      "Tu perfil pasará a usar la nueva dirección. El @ anterior queda reservado y redirige a ti durante 30 días.",
                     )}
-                  </span>
-                </p>
-              </div>
-              {error && <p className="username-change-error">{error}</p>}
-              <footer>
-                <Dialog.Close type="button" disabled={pending}>
-                  {t.cancel}
-                </Dialog.Close>
-                <button
-                  type="submit"
-                  disabled={
-                    !valid || available !== true || pending || coolingDown
-                  }
+                  </Dialog.Description>
+                </div>
+                <Dialog.Close
+                  className={dialogCloseClass}
+                  aria-label={t.close}
+                  disabled={pending}
+                  data-ui
                 >
-                  {pending && (
-                    <LoaderCircle className="spin" size={14} aria-hidden />
-                  )}
-                  {pending
-                    ? tri(lang, "Alterando…", "Changing…", "Cambiando…")
-                    : tri(
+                  <X size={18} />
+                </Dialog.Close>
+              </header>
+              <form className="flex flex-col gap-4" onSubmit={submit}>
+                <label className="flex flex-col gap-1.5 text-11 font-semibold text-dim">
+                  {tri(lang, "Novo @", "New handle", "Nuevo @")}
+                  <span className="flex min-h-11 min-w-0 items-center gap-2 rounded-8 border border-control bg-inset px-3 text-muted transition-colors duration-(--motion-quick) focus-within:border-brand has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand">
+                    <AtSign size={15} aria-hidden className="flex-none" />
+                    <input
+                      autoFocus
+                      value={value}
+                      onChange={(event) => {
+                        setValue(event.target.value);
+                        setAvailability("checking");
+                        setError(null);
+                      }}
+                      maxLength={32}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder={tri(
                         lang,
-                        "Confirmar alteração",
-                        "Confirm change",
-                        "Confirmar cambio",
+                        "seu_usuario",
+                        "your_username",
+                        "tu_usuario",
                       )}
-                </button>
-              </footer>
-            </form>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-    </section>
+                      aria-describedby="username-change-hint"
+                      aria-invalid={
+                        (normalized !== "" && !valid) ||
+                        availability === "taken" ||
+                        undefined
+                      }
+                      className="h-full min-w-0 flex-1 bg-transparent text-13 font-medium text-fg outline-none placeholder:text-muted"
+                    />
+                    {checking ? (
+                      <LoaderCircle
+                        className="spin flex-none"
+                        size={14}
+                        aria-hidden
+                      />
+                    ) : availability === "available" && valid ? (
+                      <Check
+                        size={14}
+                        aria-hidden
+                        className="flex-none text-success"
+                      />
+                    ) : null}
+                  </span>
+                </label>
+                {/* Live and tied to the field, so a screen reader hears
+                    "available" or "taken" while typing, not only sighted
+                    readers watching the line change colour. */}
+                <p
+                  id="username-change-hint"
+                  aria-live="polite"
+                  className={cn(
+                    "-mt-2 mb-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-11 text-muted",
+                    availability === "available" && valid && "text-success",
+                    availability === "failed" && valid && "text-danger",
+                  )}
+                >
+                  {hint}
+                  {availability === "failed" && valid && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAvailability("checking");
+                        setAttempt((count) => count + 1);
+                      }}
+                      className="inline-flex min-h-10 items-center gap-1 rounded-6 px-2 font-semibold text-brand-bright hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-11"
+                      data-ui
+                    >
+                      <RotateCcw size={12} aria-hidden />
+                      {tri(
+                        lang,
+                        "Tentar de novo",
+                        "Try again",
+                        "Intentar de nuevo",
+                      )}
+                    </button>
+                  )}
+                </p>
+                <div className="flex flex-col gap-2 rounded-9 border border-edge bg-inset p-3">
+                  <p className="m-0 grid grid-cols-[18px_minmax(0,1fr)] items-start gap-2 text-11 leading-normal text-muted">
+                    <Clock3 size={15} aria-hidden className="mt-px text-dim" />
+                    <span>
+                      <strong className="block font-semibold text-dim">
+                        {tri(
+                          lang,
+                          "Intervalo de 30 dias",
+                          "30-day interval",
+                          "Intervalo de 30 días",
+                        )}
+                      </strong>
+                      {tri(
+                        lang,
+                        "Depois da mudança, não será possível escolher outro @ antes do prazo.",
+                        "After changing it, you cannot choose another handle before the deadline.",
+                        "Tras el cambio, no podrás elegir otro @ antes del plazo.",
+                      )}
+                    </span>
+                  </p>
+                  <p className="m-0 grid grid-cols-[18px_minmax(0,1fr)] items-start gap-2 text-11 leading-normal text-muted">
+                    <AtSign size={15} aria-hidden className="mt-px text-dim" />
+                    <span>
+                      <strong className="block font-semibold text-dim">
+                        {tri(
+                          lang,
+                          "Proteção do @ anterior",
+                          "Old handle protection",
+                          "Protección del @ anterior",
+                        )}
+                      </strong>
+                      {tri(
+                        lang,
+                        "Ele não poderá ser usado por outra pessoa durante o período.",
+                        "Nobody else can claim it during that period.",
+                        "Nadie más podrá usarlo durante ese periodo.",
+                      )}
+                    </span>
+                  </p>
+                </div>
+                {error && (
+                  <p className="m-0 text-11 text-danger" role="alert">
+                    {error}
+                  </p>
+                )}
+                <footer className={dialogFooterClass}>
+                  <Dialog.Close
+                    type="button"
+                    disabled={pending}
+                    className={dialogActionClass({ tone: "neutral" })}
+                    data-ui
+                  >
+                    {t.cancel}
+                  </Dialog.Close>
+                  <button
+                    type="submit"
+                    disabled={
+                      !valid ||
+                      availability !== "available" ||
+                      pending ||
+                      coolingDown
+                    }
+                    className={dialogActionClass({ tone: "primary" })}
+                    data-ui
+                  >
+                    {pending && (
+                      <LoaderCircle className="spin" size={14} aria-hidden />
+                    )}
+                    {pending
+                      ? tri(lang, "Alterando…", "Changing…", "Cambiando…")
+                      : tri(
+                          lang,
+                          "Confirmar alteração",
+                          "Confirm change",
+                          "Confirmar cambio",
+                        )}
+                  </button>
+                </footer>
+              </form>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      }
+    >
+      <p className={factValueClass}>@{username}</p>
+      <p className={factNoteClass}>
+        {coolingDown && nextChangeAt ? (
+          // A moment, in the reader's zone; the server draws it in its own,
+          // and the two can fall on different days.
+          <span suppressHydrationWarning>
+            {tri(
+              lang,
+              `Você poderá alterar de novo em ${localDate(nextChangeAt, lang, "long")}.`,
+              `You can change it again on ${localDate(nextChangeAt, lang, "long")}.`,
+              `Podrás cambiarlo de nuevo el ${localDate(nextChangeAt, lang, "long")}.`,
+            )}
+          </span>
+        ) : (
+          tri(
+            lang,
+            "Seu identificador único. Pode ser alterado a cada 30 dias.",
+            "Your unique identifier. It can be changed every 30 days.",
+            "Tu identificador único. Se puede cambiar cada 30 días.",
+          )
+        )}
+      </p>
+    </SettingsFactCard>
   );
 }

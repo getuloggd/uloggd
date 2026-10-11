@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import {
   Check,
   CheckCircle2,
+  CloudDownload,
   DatabaseZap,
   Download,
   ExternalLink,
@@ -20,8 +21,28 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogMarkClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
+import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
+import { statusPillClass } from "@/components/ui/status-pill";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { localDate } from "@/shared/utils/dates";
+import { cn } from "@/shared/utils/utils";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { useSettingsTabDirty } from "./settings-tab-state";
+import {
+  SettingsCard,
+  settingsButtonClass,
+  settingsPrimaryButtonClass,
+} from "./settings-card";
+import { settingsLabelClass, settingsNoticeClass } from "./settings-parts";
 
 type ImportStatus = "WISHLIST" | "BACKLOG" | "PLAYING" | "COMPLETED";
 
@@ -79,39 +100,22 @@ class ImportRequestError extends Error {
   }
 }
 
-const BACKLOGGD_MARK_URL = "https://backloggd.com/apple-touch-icon.png";
-
-function BackloggdMark() {
-  const [failed, setFailed] = useState(false);
-  return (
-    <span className="backloggd-import-mark" aria-hidden>
-      {failed ? (
-        <span>B</span>
-      ) : (
-        <Image
-          src={BACKLOGGD_MARK_URL}
-          width={42}
-          height={42}
-          alt=""
-          unoptimized
-          onError={() => setFailed(true)}
-        />
-      )}
-    </span>
-  );
-}
-
 function BackloggdAvatar({ src, name }: { src: string | null; name: string }) {
   const [failedSource, setFailedSource] = useState<string | null>(null);
   return (
-    <span className="backloggd-preview-avatar" aria-hidden>
+    <span
+      className="grid size-12 flex-none place-items-center overflow-hidden rounded-full bg-raised text-15 font-[650] text-dim outline-1 -outline-offset-1 outline-line-strong"
+      aria-hidden
+    >
       {src && failedSource !== src ? (
+        // A size of its own: a picture from another site may not be square.
         <Image
           src={src}
           width={48}
           height={48}
           alt=""
           unoptimized
+          className="size-full object-cover"
           onError={() => setFailedSource(src)}
         />
       ) : (
@@ -334,6 +338,8 @@ export function BackloggdImportSettings({
   const [error, setError] = useState<ImportErrorState | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const profileIsUrl = /^https?:\/\//i.test(profile.trim());
+  // A check running or a preview not yet imported is work the tab holds.
+  useSettingsTabDirty(pending !== null || preview !== null);
 
   async function validateProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -405,36 +411,43 @@ export function BackloggdImportSettings({
   }
 
   return (
-    <section
-      className="backloggd-import"
-      aria-labelledby="backloggd-import-title"
+    // The card every other tab uses: the icon tile, the bold title, a divider
+    // and the controls below. This one was the last card on its own look,
+    // with no tile and black inset boxes.
+    <SettingsCard
+      id="backloggd-import-title"
+      icon={CloudDownload}
+      title={tri(
+        lang,
+        "Trazer jogos do Backloggd",
+        "Bring games from Backloggd",
+        "Traer juegos de Backloggd",
+      )}
+      description={tri(
+        lang,
+        "Confira uma coleção pública, valide os jogos no catálogo da IGDB e escolha quando adicionar os resultados.",
+        "Check a public collection, validate its games against the IGDB catalog, and choose when to add the results.",
+        "Comprueba una colección pública, valida sus juegos con el catálogo de IGDB y elige cuándo añadirlos.",
+      )}
     >
-      <header className="backloggd-import-header">
-        <BackloggdMark />
-        <div>
-          <h2 id="backloggd-import-title">
-            {tri(
-              lang,
-              "Trazer jogos do Backloggd",
-              "Bring games from Backloggd",
-              "Traer juegos de Backloggd",
-            )}
-          </h2>
-          <p>
-            {tri(
-              lang,
-              "Confira uma coleção pública, valide os jogos no catálogo da IGDB e escolha quando adicionar os resultados.",
-              "Check a public collection, validate its games against the IGDB catalog, and choose when to add the results.",
-              "Comprueba una colección pública, valida sus juegos con el catálogo de IGDB y elige cuándo añadirlos.",
-            )}
-          </p>
-        </div>
-      </header>
+      {/* A check can take a minute and the preview lives only here, so
+          leaving the page while one is running or waiting to be confirmed
+          asks first. */}
+      <UnsavedChangesGuard
+        lang={lang}
+        dirty={pending !== null || preview !== null}
+        message={tri(
+          lang,
+          "A conferência do Backloggd ainda não foi importada. Se sair agora, vai precisar validar o perfil de novo.",
+          "The Backloggd check has not been imported yet. If you leave now, you will need to validate the profile again.",
+          "La comprobación de Backloggd todavía no se importó. Si sales ahora, tendrás que validar el perfil de nuevo.",
+        )}
+      />
 
       {!preview && !result && (
         <>
-          <form className="backloggd-import-form" onSubmit={validateProfile}>
-            <label htmlFor="backloggd-profile">
+          <form className="grid min-w-0 gap-2" onSubmit={validateProfile}>
+            <label htmlFor="backloggd-profile" className={settingsLabelClass}>
               {tri(
                 lang,
                 "Usuário ou link público",
@@ -442,40 +455,52 @@ export function BackloggdImportSettings({
                 "Usuario o enlace público",
               )}
             </label>
-            <div
-              className="backloggd-import-control"
-              data-url={profileIsUrl || undefined}
-            >
-              {!profileIsUrl && <span aria-hidden>backloggd.com/u/</span>}
-              <input
-                id="backloggd-profile"
-                name="backloggd-profile"
-                type="text"
-                inputMode="text"
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={200}
-                value={profile}
-                onChange={(event) => {
-                  setProfile(event.target.value);
-                  setError(null);
-                }}
-                placeholder={tri(
-                  lang,
-                  "seu-usuario",
-                  "your-username",
-                  "tu-usuario",
+            {/* The field and its button side by side from 621px, the button
+                under the field on a phone, as two-factor setup lays out its
+                password and "Adicionar autenticador". */}
+            <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="flex h-11 min-w-0 items-center rounded-8 border border-control bg-inset px-3 transition-colors duration-(--motion-quick) hover:border-line-strong focus-within:border-brand has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand">
+                {!profileIsUrl && (
+                  <span
+                    className="flex-none text-13 text-muted max-[480px]:hidden"
+                    aria-hidden
+                  >
+                    backloggd.com/u/
+                  </span>
                 )}
-                disabled={pending !== null}
-              />
+                <input
+                  id="backloggd-profile"
+                  name="backloggd-profile"
+                  type="text"
+                  inputMode="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={200}
+                  value={profile}
+                  onChange={(event) => {
+                    setProfile(event.target.value);
+                    setError(null);
+                  }}
+                  placeholder={tri(
+                    lang,
+                    "seu-usuario",
+                    "your-username",
+                    "tu-usuario",
+                  )}
+                  disabled={pending !== null}
+                  className="h-full min-w-0 flex-1 border-0 bg-transparent text-13 text-fg outline-none placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-60"
+                />
+              </div>
               <button
                 type="submit"
+                className={cn(settingsPrimaryButtonClass, "min-h-11")}
+                data-ui
                 disabled={pending !== null || !profile.trim()}
               >
                 {pending === "preview" ? (
-                  <LoaderCircle className="spin" size={16} />
+                  <LoaderCircle className="spin" size={16} aria-hidden />
                 ) : (
-                  <SearchCheck size={16} />
+                  <SearchCheck size={16} aria-hidden />
                 )}
                 {pending === "preview"
                   ? tri(lang, "Conferindo…", "Checking…", "Comprobando…")
@@ -487,7 +512,7 @@ export function BackloggdImportSettings({
                     )}
               </button>
             </div>
-            <p>
+            <p className="m-0 text-11 leading-normal text-muted">
               {tri(
                 lang,
                 "Não informe senha nem cookie. A coleta usa somente a página pública de jogos.",
@@ -497,114 +522,144 @@ export function BackloggdImportSettings({
             </p>
           </form>
 
-          <div className="backloggd-import-guardrails">
-            <article>
-              <Gamepad2 size={17} />
-              <div>
-                <strong>
-                  {tri(lang, "Somente jogos", "Games only", "Solo juegos")}
-                </strong>
-                <span>
-                  {tri(
+          <ul className="m-0 grid list-none gap-2 p-0 md:grid-cols-3">
+            {(
+              [
+                [
+                  Gamepad2,
+                  tri(lang, "Somente jogos", "Games only", "Solo juegos"),
+                  tri(
                     lang,
-                    "Categorias e nota pessoal incluídas; sem reviews ou diário.",
-                    "Categories and personal rating included; no reviews or journal.",
-                    "Categorías y nota personal incluidas; sin reseñas ni diario.",
-                  )}
-                </span>
-              </div>
-            </article>
-            <article>
-              <DatabaseZap size={17} />
-              <div>
-                <strong>
-                  {tri(lang, "IGDB exata", "Exact IGDB", "IGDB exacta")}
-                </strong>
-                <span>
-                  {tri(
+                    "Categorias e nota pessoal vêm junto; avaliações e diário, não.",
+                    "Categories and personal rating come along; reviews and journal do not.",
+                    "Categorías y nota personal vienen incluidas; reseñas y diario, no.",
+                  ),
+                ],
+                [
+                  DatabaseZap,
+                  tri(
                     lang,
-                    "Slugs incertos são ignorados.",
-                    "Uncertain slugs are skipped.",
-                    "Los slugs inciertos se omiten.",
-                  )}
-                </span>
-              </div>
-            </article>
-            <article>
-              <ShieldCheck size={17} />
-              <div>
-                <strong>
-                  {tri(
+                    "Só correspondências exatas",
+                    "Exact matches only",
+                    "Solo coincidencias exactas",
+                  ),
+                  tri(
+                    lang,
+                    "Jogo que não bate com certeza no catálogo da IGDB fica de fora.",
+                    "A game that does not match the IGDB catalogue with certainty is left out.",
+                    "El juego que no coincide con certeza en el catálogo de IGDB queda fuera.",
+                  ),
+                ],
+                [
+                  ShieldCheck,
+                  tri(
                     lang,
                     "Prévia primeiro",
                     "Preview first",
                     "Vista previa primero",
-                  )}
-                </strong>
-                <span>
-                  {tri(
+                  ),
+                  tri(
                     lang,
                     "Nada é salvo sem confirmação.",
                     "Nothing is saved without confirmation.",
                     "Nada se guarda sin confirmación.",
-                  )}
+                  ),
+                ],
+              ] as const
+            ).map(([Icon, title, detail]) => (
+              <li
+                key={title}
+                className="flex min-w-0 items-start gap-3 rounded-9 border border-edge bg-raised px-3.5 py-3"
+              >
+                <Icon
+                  size={16}
+                  aria-hidden
+                  className="mt-px flex-none text-dim"
+                />
+                <span className="grid min-w-0 gap-0.5">
+                  <strong className="text-12 font-[620] text-fg">
+                    {title}
+                  </strong>
+                  <small className="text-11 leading-[1.45] text-muted">
+                    {detail}
+                  </small>
                 </span>
-              </div>
-            </article>
-          </div>
+              </li>
+            ))}
+          </ul>
         </>
       )}
 
       {pending === "preview" && (
-        <div
-          className="backloggd-import-loading"
-          aria-live="polite"
-          aria-busy="true"
+        <p
+          className="m-0 flex items-start gap-2 text-11 leading-normal text-dim"
+          role="status"
         >
-          <div className="backloggd-import-loading-profile">
-            <span className="skeleton-block" />
-            <div>
-              <span className="skeleton-block" />
-              <span className="skeleton-block" />
-            </div>
+          <LoaderCircle
+            className="spin mt-px flex-none"
+            size={14}
+            aria-hidden
+          />
+          {tri(
+            lang,
+            "Lendo as páginas do Backloggd e conferindo cada jogo na IGDB. Coleções grandes levam até um minuto.",
+            "Reading the Backloggd pages and checking each game against IGDB. Large collections take up to a minute.",
+            "Leyendo las páginas de Backloggd y comprobando cada juego en IGDB. Las colecciones grandes tardan hasta un minuto.",
+          )}
+        </p>
+      )}
+      {pending === "preview" && (
+        // The preview's own shapes: the profile, the four numbers, game rows.
+        <div className="grid min-w-0 gap-2 md:grid-cols-2" aria-hidden>
+          <div className="col-span-full grid grid-cols-[48px_minmax(0,1fr)] items-center gap-3 border-t border-line pt-4">
+            <span className="skeleton-block size-12 rounded-full" />
+            <span className="grid gap-1.75">
+              <span className="skeleton-block h-3.25 w-[min(190px,52%)]" />
+              <span className="skeleton-block h-2.25 w-[min(260px,72%)]" />
+            </span>
           </div>
-          <div className="backloggd-import-loading-stats">
+          <div className="col-span-full grid grid-cols-2 gap-px overflow-hidden rounded-9 border border-edge bg-line sm:grid-cols-4">
             {Array.from({ length: 4 }, (_, index) => (
-              <span className="skeleton-block" key={index} />
+              <span className="skeleton-block h-15 rounded-none" key={index} />
             ))}
           </div>
           {Array.from({ length: 4 }, (_, index) => (
-            <article key={index}>
-              <span className="skeleton-block" />
-              <div>
-                <span className="skeleton-block" />
-                <span className="skeleton-block" />
-              </div>
-            </article>
+            <span
+              key={index}
+              className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2.25 rounded-8 border border-edge bg-raised px-2 py-1.75"
+            >
+              <span className="skeleton-block h-14.75 w-11 rounded-6" />
+              <span className="grid gap-2">
+                <span className="skeleton-block h-2.75 w-[76%]" />
+                <span className="skeleton-block h-2.25 w-[34%]" />
+              </span>
+            </span>
           ))}
         </div>
       )}
 
       {preview && (
-        <div className="backloggd-import-preview">
-          <div className="backloggd-preview-heading">
-            <div className="backloggd-preview-profile">
+        <div className="grid min-w-0 gap-3">
+          <div className="flex min-w-0 flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+            <div className="grid min-w-0 grid-cols-[48px_minmax(0,1fr)] items-center gap-3">
               <BackloggdAvatar
                 key={preview.sourceAvatarUrl ?? preview.sourceUsername}
                 src={preview.sourceAvatarUrl}
                 name={preview.sourceDisplayName}
               />
-              <div>
-                <small>
+              <div className="min-w-0">
+                <small className="block text-10 font-[680] tracking-[0.09em] text-muted uppercase">
                   {tri(
                     lang,
-                    "PRÉVIA VALIDADA",
-                    "VALIDATED PREVIEW",
-                    "VISTA VALIDADA",
+                    "Prévia validada",
+                    "Validated preview",
+                    "Vista validada",
                   )}
                 </small>
-                <h3>{preview.sourceDisplayName}</h3>
-                <span className="backloggd-preview-handle">
+                <h3 className="m-0 mt-1 truncate text-16 font-[640] tracking-[-0.025em] text-fg">
+                  {preview.sourceDisplayName}
+                </h3>
+                <span className="mt-0.5 block truncate text-11 text-muted tabular-nums">
                   @{preview.sourceUsername} · {preview.sourcePageCount}{" "}
                   {tri(
                     lang,
@@ -619,7 +674,7 @@ export function BackloggdImportSettings({
                       : "páginas comprobadas",
                   )}
                 </span>
-                <p>
+                <p className="m-0 mt-1 max-w-140 text-11 leading-normal text-pretty text-muted">
                   {tri(
                     lang,
                     "Cada jogo novo mantém suas categorias e sua nota pessoal do Backloggd. O que já existe permanece intacto.",
@@ -633,69 +688,121 @@ export function BackloggdImportSettings({
               href={`https://backloggd.com/u/${encodeURIComponent(preview.sourceUsername)}/games/`}
               target="_blank"
               rel="noreferrer"
+              className={cn(settingsButtonClass, "self-start")}
+              data-ui
             >
-              Backloggd <ExternalLink size={13} />
+              Backloggd <ExternalLink size={13} aria-hidden />
             </a>
           </div>
 
-          <dl className="backloggd-preview-stats">
-            <div>
-              <dt>{tri(lang, "Encontrados", "Found", "Encontrados")}</dt>
-              <dd>{preview.discoveredCount}</dd>
-            </div>
-            <div data-valid>
-              <dt>{tri(lang, "Validados", "Validated", "Validados")}</dt>
-              <dd>{preview.validatedCount}</dd>
-            </div>
-            <div>
-              <dt>{tri(lang, "Já salvos", "Already saved", "Ya guardados")}</dt>
-              <dd>{preview.existingCount}</dd>
-            </div>
-            <div data-warning={preview.skippedCount > 0 || undefined}>
-              <dt>{tri(lang, "Ignorados", "Skipped", "Omitidos")}</dt>
-              <dd>{preview.skippedCount}</dd>
-            </div>
+          <dl className="m-0 grid grid-cols-2 gap-px overflow-hidden rounded-9 border border-edge bg-line sm:grid-cols-4">
+            {(
+              [
+                [
+                  tri(lang, "Encontrados", "Found", "Encontrados"),
+                  preview.discoveredCount,
+                  "text-fg",
+                ],
+                [
+                  tri(lang, "Validados", "Validated", "Validados"),
+                  preview.validatedCount,
+                  "text-success",
+                ],
+                [
+                  tri(lang, "Já salvos", "Already saved", "Ya guardados"),
+                  preview.existingCount,
+                  "text-fg",
+                ],
+                [
+                  tri(lang, "Ignorados", "Skipped", "Omitidos"),
+                  preview.skippedCount,
+                  preview.skippedCount > 0 ? "text-danger" : "text-fg",
+                ],
+              ] as const
+            ).map(([label, value, tone]) => (
+              <div key={label} className="min-w-0 bg-raised px-3 py-2.75">
+                <dt className="truncate text-10 text-muted">{label}</dt>
+                <dd
+                  className={cn(
+                    "m-0 mt-0.75 text-17 font-[650] tabular-nums",
+                    tone,
+                  )}
+                >
+                  {value}
+                </dd>
+              </div>
+            ))}
           </dl>
 
           {preview.games.length > 0 ? (
-            <div className="backloggd-preview-games">
+            <ul className="m-0 grid max-h-98 list-none gap-1.75 overflow-y-auto overscroll-contain p-0 pr-0.75 md:grid-cols-2">
               {preview.games.map((game) => (
-                <article
+                <li
                   key={game.id}
-                  data-existing={game.alreadySaved || undefined}
+                  className={cn(
+                    "grid min-h-18.5 min-w-0 grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2.25 gap-y-1 rounded-8 border border-edge px-2 py-1.75 min-[481px]:grid-cols-[44px_minmax(0,1fr)_auto]",
+                    game.alreadySaved ? "bg-panel" : "bg-raised",
+                  )}
                 >
-                  <span className="backloggd-preview-cover">
+                  <span className="relative block aspect-[3/4] w-11 overflow-hidden rounded-6 bg-inset outline-1 -outline-offset-1 outline-line-strong max-[480px]:row-span-2">
                     <Image
                       src={game.coverUrl}
                       alt=""
                       fill
                       sizes="44px"
                       draggable={false}
+                      className="object-cover"
                     />
                   </span>
-                  <div>
-                    <strong>{game.name}</strong>
-                    <small className="backloggd-preview-metadata">
-                      <span>
-                        {game.releaseYear ??
-                          tri(lang, "Sem ano", "No year", "Sin año")}
-                      </span>
-                      {gameCategories(lang, game).map((category) => (
-                        <span data-category key={category}>
-                          {category}
-                        </span>
-                      ))}
-                      {game.personalRating !== null && (
-                        <span data-rating>
-                          {personalRating(lang, game.personalRating)}
-                        </span>
+                  <div className="min-w-0">
+                    <strong className="block truncate text-12 font-semibold text-fg">
+                      {game.name}
+                    </strong>
+                    <small className="mt-0.75 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-10 text-muted tabular-nums">
+                      {[
+                        <span key="year">
+                          {game.releaseYear ??
+                            tri(lang, "Sem ano", "No year", "Sin año")}
+                        </span>,
+                        ...gameCategories(lang, game).map((category) => (
+                          <span key={category} className="text-dim">
+                            {category}
+                          </span>
+                        )),
+                        ...(game.personalRating !== null
+                          ? [
+                              <span key="rating" className="text-gold">
+                                {personalRating(lang, game.personalRating)}
+                              </span>,
+                            ]
+                          : []),
+                      ].flatMap((part, index) =>
+                        index === 0
+                          ? [part]
+                          : [
+                              <span
+                                key={`dot-${index}`}
+                                aria-hidden
+                                className="text-line-strong"
+                              >
+                                ·
+                              </span>,
+                              part,
+                            ],
                       )}
                     </small>
                   </div>
-                  <span>
+                  <span
+                    className={cn(
+                      statusPillClass({
+                        tone: game.alreadySaved ? "neutral" : "brand",
+                      }),
+                      "max-[480px]:col-start-2 max-[480px]:justify-self-start",
+                    )}
+                  >
                     {game.alreadySaved ? (
                       <>
-                        <Check size={13} />
+                        <Check size={12} aria-hidden />
                         {tri(
                           lang,
                           "Na biblioteca",
@@ -704,14 +811,14 @@ export function BackloggdImportSettings({
                         )}
                       </>
                     ) : (
-                      <>{tri(lang, "Novo", "New", "Nuevo")}</>
+                      tri(lang, "Novo", "New", "Nuevo")
                     )}
                   </span>
-                </article>
+                </li>
               ))}
-            </div>
+            </ul>
           ) : (
-            <p className="backloggd-preview-empty">
+            <p className="m-0 rounded-9 border border-edge bg-inset px-3.5 py-3 text-11 text-muted">
               {tri(
                 lang,
                 "Nenhum jogo pôde ser validado com segurança.",
@@ -721,8 +828,22 @@ export function BackloggdImportSettings({
             </p>
           )}
 
+          {/* The server keeps a preview for a while, not forever; saying
+              until when means the expiry is not first met at the last
+              click. */}
+          <p className="m-0 text-11 text-muted">
+            <span suppressHydrationWarning>
+              {tri(
+                lang,
+                `Prévia válida até ${localDate(preview.expiresAt, lang, "time")}.`,
+                `Preview valid until ${localDate(preview.expiresAt, lang, "time")}.`,
+                `Vista previa válida hasta las ${localDate(preview.expiresAt, lang, "time")}.`,
+              )}
+            </span>
+          </p>
+
           {preview.validatedCount > preview.previewedCount && (
-            <p className="backloggd-preview-more">
+            <p className="m-0 text-right text-11 text-muted">
               {tri(
                 lang,
                 `Mostrando ${preview.previewedCount} de ${preview.validatedCount} correspondências validadas.`,
@@ -732,17 +853,25 @@ export function BackloggdImportSettings({
             </p>
           )}
 
-          <footer className="backloggd-preview-actions">
-            <button type="button" onClick={reset} disabled={pending !== null}>
-              <RotateCcw size={15} />
+          <footer className="grid gap-2 border-t border-line pt-3.5 min-[481px]:grid-cols-[1fr_1.35fr]">
+            <button
+              type="button"
+              className={cn(settingsButtonClass, "min-h-11")}
+              data-ui
+              onClick={reset}
+              disabled={pending !== null}
+            >
+              <RotateCcw size={15} aria-hidden />
               {tri(lang, "Outro perfil", "Another profile", "Otro perfil")}
             </button>
             <button
               type="button"
+              className={cn(settingsPrimaryButtonClass, "min-h-11")}
+              data-ui
               onClick={() => setConfirmOpen(true)}
               disabled={pending !== null || preview.readyCount <= 0}
             >
-              <Download size={16} />
+              <Download size={16} aria-hidden />
               {preview.readyCount > 0
                 ? tri(
                     lang,
@@ -766,72 +895,83 @@ export function BackloggdImportSettings({
             }}
           >
             <Dialog.Portal>
-              <Dialog.Overlay className="backloggd-confirm-overlay" />
-              <Dialog.Content className="backloggd-confirm-dialog">
-                <span className="backloggd-confirm-mark" aria-hidden>
+              <Dialog.Overlay className={dialogBackdropClass()} />
+              <Dialog.Content className={dialogPopupClass({ size: "sm" })}>
+                <span className={dialogMarkClass()} aria-hidden>
                   <Download size={20} />
                 </span>
-                <Dialog.Title>
-                  {tri(
-                    lang,
-                    "Confirmar importação?",
-                    "Confirm import?",
-                    "¿Confirmar importación?",
-                  )}
-                </Dialog.Title>
-                <Dialog.Description>
-                  {tri(
-                    lang,
-                    `Você está prestes a adicionar ${gameCount(lang, preview.readyCount)} de @${preview.sourceUsername}.`,
-                    `You are about to add ${gameCount(lang, preview.readyCount)} from @${preview.sourceUsername}.`,
-                    `Estás a punto de añadir ${gameCount(lang, preview.readyCount)} de @${preview.sourceUsername}.`,
-                  )}
-                </Dialog.Description>
-                <dl className="backloggd-confirm-summary">
-                  <div>
-                    <dt>
+                <div>
+                  <Dialog.Title className={dialogTitleClass}>
+                    {tri(
+                      lang,
+                      "Confirmar importação?",
+                      "Confirm import?",
+                      "¿Confirmar importación?",
+                    )}
+                  </Dialog.Title>
+                  <Dialog.Description className={dialogDescriptionClass}>
+                    {tri(
+                      lang,
+                      `Você está prestes a adicionar ${gameCount(lang, preview.readyCount)} de @${preview.sourceUsername}.`,
+                      `You are about to add ${gameCount(lang, preview.readyCount)} from @${preview.sourceUsername}.`,
+                      `Estás a punto de añadir ${gameCount(lang, preview.readyCount)} de @${preview.sourceUsername}.`,
+                    )}
+                  </Dialog.Description>
+                </div>
+                {/* Two numbers, both real. A third, "Com categoria", repeated
+                    the count of new games: every imported game has one. */}
+                <dl className="m-0 grid grid-cols-2 gap-2">
+                  <div className="grid gap-1 rounded-10 border border-edge bg-inset p-3">
+                    <dt className="text-11 text-muted">
                       {tri(lang, "Jogos novos", "New games", "Juegos nuevos")}
                     </dt>
-                    <dd>{preview.readyCount}</dd>
+                    <dd className="m-0 text-20 font-semibold text-fg tabular-nums">
+                      {preview.readyCount}
+                    </dd>
                   </div>
-                  <div>
-                    <dt>
-                      {tri(
-                        lang,
-                        "Com categoria",
-                        "With category",
-                        "Con categoría",
-                      )}
+                  <div className="grid gap-1 rounded-10 border border-edge bg-inset p-3">
+                    <dt className="text-11 text-muted">
+                      {tri(lang, "Com nota", "With rating", "Con nota")}
                     </dt>
-                    <dd>{preview.readyCount}</dd>
-                  </div>
-                  <div>
-                    <dt>{tri(lang, "Com nota", "With rating", "Con nota")}</dt>
-                    <dd>{preview.readyRatedCount}</dd>
+                    <dd className="m-0 text-20 font-semibold text-fg tabular-nums">
+                      {preview.readyRatedCount}
+                    </dd>
                   </div>
                 </dl>
-                <p className="backloggd-confirm-note">
-                  <ShieldCheck size={14} />
-                  {tri(
-                    lang,
-                    `${gameCount(lang, preview.existingCount)} já salvos não serão alterados.`,
-                    `${gameCount(lang, preview.existingCount)} already saved will not be changed.`,
-                    `${gameCount(lang, preview.existingCount)} ya guardados no se modificarán.`,
-                  )}
-                </p>
-                <footer>
-                  <Dialog.Close type="button" disabled={pending === "commit"}>
+                {preview.existingCount > 0 && (
+                  <p className="m-0 flex items-start gap-2 text-12 leading-relaxed text-dim">
+                    <ShieldCheck
+                      className="mt-0.5 flex-none text-success"
+                      size={14}
+                      aria-hidden
+                    />
+                    {tri(
+                      lang,
+                      `${gameCount(lang, preview.existingCount)} já ${preview.existingCount === 1 ? "salvo não será alterado" : "salvos não serão alterados"}.`,
+                      `${gameCount(lang, preview.existingCount)} already saved will not be changed.`,
+                      `${gameCount(lang, preview.existingCount)} ya ${preview.existingCount === 1 ? "guardado no se modificará" : "guardados no se modificarán"}.`,
+                    )}
+                  </p>
+                )}
+                <footer className={dialogFooterClass}>
+                  <Dialog.Close
+                    className={dialogActionClass()}
+                    data-ui
+                    disabled={pending === "commit"}
+                  >
                     {t.cancel}
                   </Dialog.Close>
                   <button
                     type="button"
+                    className={dialogActionClass({ tone: "primary" })}
+                    data-ui
                     onClick={() => void commitImport()}
                     disabled={pending === "commit"}
                   >
                     {pending === "commit" ? (
-                      <LoaderCircle className="spin" size={16} />
+                      <LoaderCircle className="spin" size={16} aria-hidden />
                     ) : (
-                      <Download size={16} />
+                      <Download size={16} aria-hidden />
                     )}
                     {pending === "commit"
                       ? tri(lang, "Importando…", "Importing…", "Importando…")
@@ -850,18 +990,21 @@ export function BackloggdImportSettings({
       )}
 
       {result && (
-        <div className="backloggd-import-success" role="status">
-          <CheckCircle2 size={24} />
-          <div>
-            <small>
+        <div
+          className="grid grid-cols-[28px_minmax(0,1fr)] gap-3 rounded-10 border border-edge bg-raised p-4 text-success sm:p-4.5"
+          role="status"
+        >
+          <CheckCircle2 size={24} aria-hidden />
+          <div className="min-w-0">
+            <small className="block text-10 font-[680] tracking-[0.09em] text-muted uppercase">
               {tri(
                 lang,
-                "IMPORTAÇÃO CONCLUÍDA",
-                "IMPORT COMPLETE",
-                "IMPORTACIÓN LISTA",
+                "Importação concluída",
+                "Import complete",
+                "Importación lista",
               )}
             </small>
-            <h3>
+            <h3 className="m-0 mt-1 text-16 font-[640] tracking-[-0.025em] text-fg">
               {tri(
                 lang,
                 `${gameCount(lang, result.importedCount)} ${result.importedCount === 1 ? "adicionado" : "adicionados"}`,
@@ -869,7 +1012,7 @@ export function BackloggdImportSettings({
                 `${gameCount(lang, result.importedCount)} ${result.importedCount === 1 ? "añadido" : "añadidos"}`,
               )}
             </h3>
-            <p>
+            <p className="m-0 mt-1 max-w-140 text-11 leading-normal text-muted">
               {tri(
                 lang,
                 `${gameCount(lang, result.existingCount)} já ${result.existingCount === 1 ? "estava" : "estavam"} na biblioteca e não ${result.existingCount === 1 ? "foi alterado" : "foram alterados"}.`,
@@ -877,8 +1020,12 @@ export function BackloggdImportSettings({
                 `${gameCount(lang, result.existingCount)} ya ${result.existingCount === 1 ? "estaba" : "estaban"} en la biblioteca y no ${result.existingCount === 1 ? "se modificó" : "se modificaron"}.`,
               )}
             </p>
-            <div>
-              <Link href={`/${lang}/library/${username}`}>
+            <div className="mt-3.5 flex flex-col gap-2 min-[481px]:flex-row">
+              <Link
+                href={`/${lang}/library/${username}`}
+                className={settingsPrimaryButtonClass}
+                data-ui
+              >
                 {tri(
                   lang,
                   "Abrir biblioteca",
@@ -886,7 +1033,12 @@ export function BackloggdImportSettings({
                   "Abrir biblioteca",
                 )}
               </Link>
-              <button type="button" onClick={reset}>
+              <button
+                type="button"
+                className={settingsButtonClass}
+                data-ui
+                onClick={reset}
+              >
                 {tri(
                   lang,
                   "Nova importação",
@@ -900,13 +1052,13 @@ export function BackloggdImportSettings({
       )}
 
       {error && (
-        <div className="backloggd-import-error" role="alert">
-          <TriangleAlert size={15} />
-          <div>
-            <strong>{error.title}</strong>
+        <div className={settingsNoticeClass({ tone: "danger" })} role="alert">
+          <TriangleAlert size={15} aria-hidden />
+          <div className="grid min-w-0 gap-0.5">
+            <strong className="font-semibold text-fg">{error.title}</strong>
             <span>{error.message}</span>
             {error.reference && (
-              <small>
+              <small className="mt-0.5 text-10 text-muted tabular-nums wrap-anywhere">
                 {tri(lang, "Referência", "Reference", "Referencia")}:{" "}
                 {error.reference}
               </small>
@@ -914,6 +1066,6 @@ export function BackloggdImportSettings({
           </div>
         </div>
       )}
-    </section>
+    </SettingsCard>
   );
 }

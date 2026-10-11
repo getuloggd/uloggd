@@ -12,7 +12,7 @@ export function GameExtendedContent({
   saved,
   lang,
   enabled,
-  sections = ["videos", "updates", "links"],
+  sections = ["updates", "links"],
   showRelated = true,
 }: {
   game: GameDetail;
@@ -20,7 +20,8 @@ export function GameExtendedContent({
   saved: Record<number, SavedState>;
   lang: UiLang;
   enabled: boolean;
-  sections?: ("videos" | "updates" | "links")[];
+  /** Trailers are not here: they play in the media viewer, with the gallery. */
+  sections?: ("updates" | "links")[];
   showRelated?: boolean;
 }) {
   const eventDate = (timestamp: number | null) =>
@@ -28,35 +29,6 @@ export function GameExtendedContent({
 
   return (
     <div className="game-primary-sections">
-      {sections.includes("videos") && game.videos.length > 0 && (
-        <section className="game-section">
-          <header className="game-section-heading">
-            <div>
-              <h2>{tri(lang, "Vídeos", "Videos", "Vídeos")}</h2>
-            </div>
-            <small>{game.videos.length}</small>
-          </header>
-          <div className="game-video-grid">
-            {game.videos.map((video) => (
-              <article key={video.id}>
-                <div>
-                  <iframe
-                    src={`https://www.youtube-nocookie.com/embed/${video.id}`}
-                    title={video.name}
-                    loading="lazy"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                </div>
-                <h3>
-                  <Play size={12} fill="currentColor" />
-                  {video.name}
-                </h3>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
       {sections.includes("updates") && game.events.length > 0 && (
         <section className="game-section">
           <header className="game-section-heading">

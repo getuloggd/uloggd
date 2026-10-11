@@ -2,10 +2,14 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { getAuthUser } from "@/server/auth/session";
 import {
+  databaseRefusal,
   moderationRequestSchema as act,
   runModerationAction,
 } from "@/features/moderation/server/moderation-actions";
-import { readModerationStates } from "@/features/moderation/server/console-read";
+import {
+  readModerationStates,
+  readOpenReportCount,
+} from "@/features/moderation/server/console-read";
 import { settleDatabase } from "@/server/db/settle-database";
 import { sameOrigin } from "@/server/api/same-origin";
 
@@ -32,11 +36,51 @@ export async function POST(request: NextRequest) {
   if (!parsed.success)
     return Response.json({ error: "invalid_request" }, { status: 400 });
 
-  const { data, error } = await settleDatabase(
-    runModerationAction(user, parsed.data),
-  );
-  if (error) return Response.json({ error: "refused" }, { status: 403 });
-  return Response.json({ ok: true, data: data ?? null });
+  try {
+    const data = await runModerationAction(user, parsed.data);
+    return Response.json({ ok: true, data: data ?? null });
+  } catch (error) {
+    return refusal(error);
+  }
+}
+
+/**
+ * What the database said, as an answer the console can act on.
+ *
+ * Every failure used to be a 403 "refused", so a report another moderator
+ * had just decided read the same as having no permission at all. A decision
+ * against a state that has moved on is a conflict and carries the status it
+ * moved to, so the console can say who got there first and redraw that card.
+ */
+function refusal(error: unknown) {
+  const { code, hint } = databaseRefusal(error);
+  if (code === "55006")
+    return Response.json({ error: "conflict", current: hint }, { status: 409 });
+  // A unique index said no: reopening a report (an undo) while its reporter
+  // has filed a new open one about the same item. `moderate_report` is meant
+  // to catch that first and answer 55006; this is the net under it, so any
+  // path to the same index is a conflict the console redraws from, not a 500.
+  if (code === "23505")
+    return Response.json({ error: "conflict", current: null }, { status: 409 });
+  if (code === "22023" || code === "23514")
+    return Response.json({ error: "invalid_request" }, { status: 400 });
+  if (code === "P0002")
+    return Response.json({ error: "not_found" }, { status: 404 });
+  if (code === "42501")
+    return Response.json({ error: "refused" }, { status: 403 });
+  // A deadlock (40P01) or a lock that waited too long (55P03): the action met
+  // another one writing the same rows (a removal and the author's account
+  // going, two decisions on one report) and its transaction was rolled back
+  // whole (in a bulk decision, the one report's; those before it stand).
+  // Nothing is wrong with the request, and the same request a moment later
+  // is expected to go through, so it is answered as busy, not as a failure
+  // the console can only report.
+  if (code === "40P01" || code === "55P03")
+    return Response.json(
+      { error: "busy" },
+      { status: 503, headers: { "Retry-After": "1" } },
+    );
+  return Response.json({ error: "internal" }, { status: 500 });
 }
 
 const wanted = z.object({
@@ -49,6 +93,19 @@ const wanted = z.object({
 export async function GET(request: NextRequest) {
   const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+
+  // The open count, for the console's tab title, its "new reports" line and
+  // the badge beside Moderação in the account menu. One number, polled.
+  if (request.nextUrl.searchParams.get("counts") === "open") {
+    const { data, error } = await settleDatabase(readOpenReportCount(user));
+    if (error) return Response.json({ error: "refused" }, { status: 403 });
+    if (data === null)
+      return Response.json({ error: "refused" }, { status: 403 });
+    return Response.json(
+      { open: data },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
 
   const parsed = wanted.safeParse(
     Object.fromEntries(request.nextUrl.searchParams),

@@ -207,7 +207,7 @@ test.describe("shelves that read your own library", () => {
   const accounts: TestAccount[] = [];
 
   test.afterAll(async () => {
-    await Promise.all(accounts.map((account) => destroyAccount(account)));
+    for (const account of accounts) await destroyAccount(account);
     accounts.length = 0;
   });
 

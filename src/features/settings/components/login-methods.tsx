@@ -2,11 +2,19 @@
 
 import { useApi } from "@/shared/hooks/use-api";
 import { LoadError } from "@/components/ui/load-error";
+import { statusPillClass } from "@/components/ui/status-pill";
 import { localFormatter } from "@/shared/utils/dates";
 
-import { KeyRound, LoaderCircle, Mail, ShieldCheck } from "lucide-react";
+import { KeyRound, Mail, ShieldCheck } from "lucide-react";
 import { SiDiscord, SiGoogle, SiTwitch } from "react-icons/si";
-import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
+import { settingsRowClass } from "./settings-card";
+import {
+  SettingsFactCard,
+  SettingsListSkeleton,
+  factNoteClass,
+} from "./settings-parts";
 
 type Identity = {
   provider: string;
@@ -24,12 +32,18 @@ type Identity = {
  */
 const PROVIDERS: Record<
   string,
-  { label: string; Icon: React.ComponentType<{ size?: number }> }
+  {
+    label: (lang: UiLang) => string;
+    Icon: React.ComponentType<{ size?: number }>;
+  }
 > = {
-  email: { label: "E-mail", Icon: Mail },
-  google: { label: "Google", Icon: SiGoogle },
-  discord: { label: "Discord", Icon: SiDiscord },
-  twitch: { label: "Twitch", Icon: SiTwitch },
+  email: {
+    label: (lang) => tri(lang, "E-mail", "Email", "Correo"),
+    Icon: Mail,
+  },
+  google: { label: () => "Google", Icon: SiGoogle },
+  discord: { label: () => "Discord", Icon: SiDiscord },
+  twitch: { label: () => "Twitch", Icon: SiTwitch },
 };
 
 /**
@@ -37,10 +51,10 @@ const PROVIDERS: Record<
  *
  * Worth its own card because it answers a question nobody can answer for
  * themselves: somebody who signed up through Discord a year ago and returns to
- * a password prompt has no way to learn they never set one.
+ * a password prompt has no way to learn they never set one. Drawn like the
+ * other facts of the General tab, a small heading over the answer.
  */
 export function LoginMethods({ lang }: { lang: UiLang }) {
-  const t = uiText(lang);
   const answer = useApi<{ data: Identity[] }>("/account/identities", {
     keepPrevious: true,
   });
@@ -49,31 +63,16 @@ export function LoginMethods({ lang }: { lang: UiLang }) {
   const date = localFormatter(lang);
 
   return (
-    <section className="settings-security-card">
-      <header>
-        <span>
-          <KeyRound size={20} />
-        </span>
-        <div>
-          <h2>
-            {tri(
-              lang,
-              "Como você entra",
-              "How you sign in",
-              "Cómo inicias sesión",
-            )}
-          </h2>
-          <p>
-            {tri(
-              lang,
-              "Os métodos ligados a esta conta. Qualquer um deles entra na mesma conta.",
-              "The methods linked to this account. Any of them signs in to the same account.",
-              "Los métodos vinculados a esta cuenta. Cualquiera de ellos entra en la misma cuenta.",
-            )}
-          </p>
-        </div>
-      </header>
-
+    <SettingsFactCard
+      id="general-login-methods-title"
+      icon={KeyRound}
+      label={tri(
+        lang,
+        "Como você entra",
+        "How you sign in",
+        "Cómo inicias sesión",
+      )}
+    >
       {answer.error != null && (
         <LoadError
           lang={lang}
@@ -87,55 +86,66 @@ export function LoginMethods({ lang }: { lang: UiLang }) {
         />
       )}
       {identities === null && answer.error ? null : identities === null ? (
-        <p className="settings-passkey-loading">
-          <LoaderCircle className="spin" size={15} aria-hidden />
-          {t.loading}
-        </p>
-      ) : (
-        <ul className="login-methods">
+        <SettingsListSkeleton lang={lang} className="mt-1" />
+      ) : identities.length ? (
+        <ul className="m-0 mt-1 flex list-none flex-col gap-1.5 p-0">
           {identities.map((identity, index) => {
             const known = PROVIDERS[identity.provider];
             const Icon = known?.Icon ?? ShieldCheck;
             return (
-              <li key={identity.provider}>
-                <Icon size={17} />
-                <span>
-                  <strong>
-                    {known?.label ?? identity.provider}
+              <li
+                key={identity.provider}
+                className={cn(settingsRowClass, "justify-start")}
+              >
+                <span aria-hidden className="flex-none text-dim">
+                  <Icon size={16} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <strong className="text-12 font-semibold text-fg">
+                      {known?.label(lang) ?? identity.provider}
+                    </strong>
                     {/* The list is ordered by most recent sign-in, so the first
                         row is the one they actually used to get here. */}
-                    {index === 0 && (
-                      <em>
+                    {index === 0 && identities.length > 1 && (
+                      <span className={statusPillClass({ tone: "brand" })}>
                         {tri(
                           lang,
                           "usado por último",
                           "last used",
                           "usado por última vez",
                         )}
-                      </em>
+                      </span>
                     )}
-                  </strong>
-                  <small>
+                  </span>
+                  <small className="text-11 wrap-anywhere text-muted">
                     {identity.email ? `${identity.email} · ` : ""}
-                    {tri(lang, "ligado em", "linked", "vinculado")}{" "}
+                    {tri(lang, "ligado em", "linked on", "vinculado el")}{" "}
                     {date.format(new Date(identity.created_at))}
                   </small>
                 </span>
               </li>
             );
           })}
-          {!identities.length && (
-            <li className="login-methods-empty">
-              {tri(
-                lang,
-                "Nenhum método encontrado.",
-                "No methods found.",
-                "No se encontró ningún método.",
-              )}
-            </li>
-          )}
         </ul>
+      ) : (
+        <p className="m-0 text-12 text-dim">
+          {tri(
+            lang,
+            "Nenhum método encontrado.",
+            "No methods found.",
+            "No se encontró ningún método.",
+          )}
+        </p>
       )}
-    </section>
+      <p className={factNoteClass}>
+        {tri(
+          lang,
+          "Qualquer um deles entra nesta mesma conta.",
+          "Any of them signs in to this same account.",
+          "Cualquiera de ellos entra en esta misma cuenta.",
+        )}
+      </p>
+    </SettingsFactCard>
   );
 }

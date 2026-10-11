@@ -7,4 +7,10 @@ full: true
 
 Este escopo diz quem, nunca o que essas contas têm.
 
+Os pedidos para seguir uma conta privada são respondidos um a um em
+`/api/v1/social/follow-requests/{username}`, ou todos de uma vez:
+`PUT /api/v1/social/follow-requests` com `{"all": true}` aceita, e
+`DELETE /api/v1/social/follow-requests?all=true` recusa. O `all` é
+obrigatório nos dois, porque esvaziar a fila não tem volta.
+
 <Resource slug="social" />

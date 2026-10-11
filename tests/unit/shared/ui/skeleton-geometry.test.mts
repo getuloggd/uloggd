@@ -1,0 +1,743 @@
+import { readProjectCss } from "../../../helpers/project-css";
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { LibraryCollectionSkeleton } from "@/features/library/components/library-skeleton.tsx";
+import { HomePageSkeleton } from "@/features/home/components/home-page-skeleton.tsx";
+import { HighlightShotsSkeleton } from "@/features/home/components/highlight-shots-skeleton.tsx";
+import {
+  HIGHLIGHT_LIST_ROW,
+  HighlightListsSkeleton,
+} from "@/features/home/components/highlight-lists-skeleton.tsx";
+import { AwardDetailSkeleton } from "@/features/awards/components/award-skeleton.tsx";
+import { WorkspaceHeroSkeleton } from "@/components/shared/workspace-hero-skeleton.tsx";
+import { WorkspaceHero } from "@/components/shared/workspace-hero.tsx";
+import { CoverCaptionSkeleton } from "@/components/shared/cover-card-skeleton.tsx";
+
+/**
+ * Skeletons that landed a few pixels off their page, found by measuring the
+ * hand-over in the browser: the library's covers 22px low, the home band 12px
+ * tall on a phone, a legal document's article 40px high below 1280px.
+ */
+
+const ROOT = process.cwd();
+const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
+
+test("the library's shelf tabs wait where the shelf tabs land", async () => {
+  // The rule that spaces the panel a view tab opens skips the shelves' own
+  // row: the nav, and its placeholder, which is a hidden div.
+  const css = await readProjectCss(path.join(ROOT, "src/styles/globals.css"));
+  assert.match(
+    css,
+    /\.library-views \+ :not\(nav, \[aria-hidden="true"\]\) \{\r?\n {2}margin-top: 18px;/,
+  );
+  assert.doesNotMatch(css, /\.library-views \+ :not\(nav\) \{/);
+  const html = renderToStaticMarkup(createElement(LibraryCollectionSkeleton));
+  // What follows the views placeholder is the shelves placeholder, hidden.
+  const views = html.indexOf("library-views");
+  const next = html.slice(html.indexOf("</div>", views) + "</div>".length);
+  assert.match(
+    next,
+    /^<div aria-hidden="true" class="[^"]*\[&amp;&gt;span\]:min-h-9\.5/,
+  );
+  // At the shelf tabs' own height: 38px, not the 42px of a default tab.
+  const collection = await read(
+    "src/features/library/components/library-collection.tsx",
+  );
+  assert.match(collection, /"min-h-9\.5 snap-start px-3 /);
+});
+
+test("a visitor's library waits without the owner's view tabs", async () => {
+  // Games / Copies / Series are the owner's (LibraryCollection draws
+  // LibraryViews for the owner only), so a visitor's collection starts at
+  // the shelves, in the route's skeleton and the in-page one alike.
+  const visitor = renderToStaticMarkup(
+    createElement(LibraryCollectionSkeleton, { views: false }),
+  );
+  assert.doesNotMatch(visitor, /library-views/);
+  assert.match(
+    visitor,
+    /^<div class="library-workspace[^"]*"[^>]*><div aria-hidden="true" class="[^"]*\[&amp;&gt;span\]:min-h-9\.5/,
+  );
+  const collection = await read(
+    "src/features/library/components/library-collection.tsx",
+  );
+  assert.match(
+    collection,
+    /owner \? <LibraryViews here=\{here\} lang=\{lang\} \/> : null/,
+  );
+  // Both places pass who is reading, so the two skeletons still match.
+  const loader = await read(
+    "src/features/library/components/library-loader.tsx",
+  );
+  assert.match(loader, /<LibraryCollectionSkeleton[^>]*views=\{owner\}/);
+  const route = await read(
+    "src/features/library/components/library-skeleton.tsx",
+  );
+  assert.match(route, /<LibraryCollectionSkeleton[^>]*views=\{owner\}/);
+});
+
+test("home's band waits in the spotlight's own lines and the links' height", async () => {
+  const html = renderToStaticMarkup(createElement(HomePageSkeleton));
+  const band = html.slice(0, html.indexOf("home-community-highlights"));
+  assert.match(
+    band,
+    /<p class="home-spotlight"><span class="home-spotlight-kicker"><span class="skeleton-block[^"]*"><\/span><\/span><span class="home-spotlight-name"><span class="skeleton-block h-\[1\.1em\]/,
+  );
+  // The name's bar is its line: the spotlight sets line-height 1.1.
+  const css = await readProjectCss(path.join(ROOT, "src/styles/globals.css"));
+  assert.match(css, /\.home-spotlight-name \{[^}]*line-height: 1\.1;/);
+  // Two links at their 40px, not 48px blocks.
+  assert.match(css, /\.home-community-actions a \{[^}]*min-height: 40px;/);
+  const actions = band.slice(band.indexOf('class="home-community-actions"'));
+  assert.equal((actions.match(/skeleton-block h-10 /g) ?? []).length, 2);
+  assert.doesNotMatch(html, /home-route-skeleton-intro/);
+});
+
+test("a legal document waits with its 'On this page' row", async () => {
+  const loading = await read(
+    "src/app/[lang]/(platform)/legal/[document]/loading.tsx",
+  );
+  // fumadocs mounts the row only for an index with entries, or when asked.
+  assert.match(
+    loading,
+    /<DocsPage toc=\{\[\]\} tableOfContentPopover=\{\{ enabled: true \}\}>/,
+  );
+  const docs = await read(
+    "node_modules/fumadocs-ui/dist/layouts/docs/page/index.js",
+  );
+  assert.match(
+    docs,
+    /tocPopoverEnabled \?\?= Boolean\(toc\.length > 0 \|\| tocPopoverProps\.header \|\| tocPopoverProps\.footer\)/,
+  );
+  const page = await read(
+    "src/app/[lang]/(platform)/legal/[document]/page.tsx",
+  );
+  assert.match(page, /<DocsPage toc=\{toc\}>/);
+});
+
+/** Every declaration block written for exactly this selector, in order. */
+function blocks(css: string, selector: string) {
+  const found: string[] = [];
+  const opener = new RegExp(
+    `(^|\\n)\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{`,
+    "g",
+  );
+  for (const match of css.matchAll(opener)) {
+    const start = match.index! + match[0].length;
+    found.push(css.slice(start, css.indexOf("}", start)));
+  }
+  return found;
+}
+const px = (block: string, property: string) => {
+  const value = new RegExp(`(?:^|[;\\s])${property}: (-?[\\d.]+)px;`).exec(
+    block,
+  );
+  assert.ok(value, `${property} in ${block}`);
+  return Number(value[1]);
+};
+// With LF line ends whatever the checkout has, so a rule written over two
+// lines can be named as it is written.
+const globals = async () =>
+  (await readProjectCss(path.join(ROOT, "src/styles/globals.css"))).replace(
+    /\r\n/g,
+    "\n",
+  );
+const APP = "src/app/[lang]/(platform)";
+
+test("a named workspace title waits on two lines on a phone, every hero line at its own height", async () => {
+  const css = await globals();
+  // The title: line-height 1, 30px on a phone, 8px under the frame's top.
+  const [title, phoneTitle] = blocks(css, ".workspace-hero-copy h1");
+  assert.match(title, /margin: 8px 0 0;/);
+  assert.match(title, /line-height: 1;/);
+  assert.match(phoneTitle, /font-size: 1\.875rem;/);
+  // The description, 10px under it, 12px type on 1.65 lines; the counters'
+  // label at 10px and number at 19px, 7px apart, on the page's 1.5.
+  const [copy] = blocks(css, ".workspace-hero-copy p");
+  assert.match(copy, /margin: 10px 0 0;/);
+  assert.match(copy, /font-size: 0\.75rem;/);
+  assert.match(copy, /line-height: 1\.65;/);
+  assert.match(
+    blocks(css, ".workspace-hero-stats dt")[0],
+    /font-size: 0\.625rem;/,
+  );
+  const [number] = blocks(css, ".workspace-hero-stats dd");
+  assert.match(number, /margin: 7px 0 0;/);
+  assert.match(number, /font-size: 1\.1875rem;/);
+
+  const plain = renderToStaticMarkup(createElement(WorkspaceHeroSkeleton));
+  const named = renderToStaticMarkup(
+    createElement(WorkspaceHeroSkeleton, { named: true }),
+  );
+  for (const html of [plain, named]) {
+    assert.match(
+      html,
+      /<div class="mt-2\.5 text-12"><div class="flex h-\[1\.65em\] items-center">/,
+    );
+    assert.equal((html.match(/<dt class="h-\[1\.5em\]">/g) ?? []).length, 3);
+    assert.equal(
+      (html.match(/<dd class="flex h-\[1\.5em\] items-center">/g) ?? []).length,
+      3,
+    );
+  }
+  // One line of 30px for a title of one word; for a named one, two 27px
+  // bars 6px apart on a phone, the 60px its two lines take.
+  assert.doesNotMatch(plain, /h-6\.75/);
+  assert.match(
+    named,
+    /<div class="mt-2 grid gap-1\.5"><div class="skeleton-block h-\[clamp\(1\.875rem,4vw,2\.625rem\)\] w-\[min\(14rem,80%\)\] rounded-8 max-sm:h-6\.75"><\/div><div class="skeleton-block h-6\.75 [^"]*sm:hidden"><\/div><\/div>/,
+  );
+  assert.equal(27 * 2 + 6, 2 * 30);
+  // Who has a named title: the archive, the gallery and a visitor's lists.
+  assert.match(
+    await read(`${APP}/reviews/loading.tsx`),
+    /<WorkspaceHeroSkeleton named \/>/,
+  );
+  assert.match(
+    await read(`${APP}/shots/[username]/loading.tsx`),
+    /<WorkspaceHeroSkeleton named \/>/,
+  );
+  assert.match(await read(`${APP}/lists/loading.tsx`), /named=\{!owner\}/);
+  assert.match(
+    await read("src/features/lists/components/lists-by-username.tsx"),
+    /"Listas de \{name\}"/,
+  );
+  assert.match(
+    await read(`${APP}/reviews/[username]/page.tsx`),
+    /"Avaliações de \{name\}"/,
+  );
+});
+
+/** A named hero's h1, rendered, with no picture to draw. */
+function namedHeading(template: string, name: string) {
+  const html = renderToStaticMarkup(
+    createElement(WorkspaceHero, {
+      profile: {
+        username: "ana",
+        display_name: name,
+        avatar_url: null,
+        banner_url: null,
+      },
+      title: { template, name },
+      description: "",
+      stats: [],
+    }),
+  );
+  return html.slice(html.indexOf("<h1"), html.indexOf("</h1>") + 5);
+}
+const LINE = 'class="-my-\\[0\\.15em\\] truncate py-\\[0\\.15em\\]';
+const unescape = (html: string) => html.replace(/&#x27;/g, "'");
+
+test("a named workspace title is the two lines it waited in, whatever the name", async () => {
+  // A display name can be 80 characters: three or four lines at 30px on a
+  // phone, where the skeleton holds two; a short one fit beside the words
+  // on one line and landed 30px higher. On a phone the title is a grid of
+  // exactly two rows, the words and the name, each one line cut with an
+  // ellipsis. A clamp to two lines could not keep the accents and tails
+  // inside its box without its padding showing the top of the third line.
+  const long =
+    "Joãozinho Pêgo da Silva Gonçalves Pimentel Araújo Ávila Quiñones";
+  for (const [template, first, second, glued] of [
+    ["Avaliações de {name}", "Avaliações de", long, ""],
+    ["Reseñas de {name}", "Reseñas de", long, ""],
+    // English puts the name first, and "'s" stays with it, uncut.
+    ["{name}'s reviews", long, "reviews", "&#x27;s"],
+  ]) {
+    const h1 = namedHeading(template, long);
+    // The whole title, in its language's order, as one text: what 621px and
+    // up draws, and on a phone what a screen reader reads, the lines beside
+    // it hidden from it.
+    const [whole] = h1
+      .match(/^<h1><span class="max-sm:sr-only">([^<]*)<\/span>/)!
+      .slice(1);
+    assert.equal(unescape(whole), template.replace("{name}", long));
+    const words = `<span ${LINE}">${first === long ? second : first}</span>`;
+    const name = `<span class="flex"><span ${LINE} min-w-0">${long}</span>${glued}</span>`;
+    assert.match(
+      h1,
+      new RegExp(
+        `<span class="hidden grid-cols-1 max-sm:grid" aria-hidden="true">${first === long ? `${name}${words}` : `${words}${name}`}</span></h1>$`,
+      ),
+      template,
+    );
+  }
+  // A short name is still on its own line.
+  assert.match(
+    namedHeading("Listas de {name}", "Ana"),
+    new RegExp(`<span ${LINE}">Listas de</span><span class="flex">`),
+  );
+  // A title of one word is just the h1.
+  const plain = renderToStaticMarkup(
+    createElement(WorkspaceHero, {
+      profile: {
+        username: "ana",
+        display_name: null,
+        avatar_url: null,
+        banner_url: null,
+      },
+      title: "Listas",
+      description: "",
+      stats: [],
+    }),
+  );
+  assert.match(plain, /<h1>Listas<\/h1>/);
+  // Lines as tall as the type (line-height 1) would have the ellipsis's
+  // overflow cut accents and descenders; the padding gives them room and the
+  // margins of the same size take it back, so each line stays 30px.
+  const css = await globals();
+  assert.match(blocks(css, ".workspace-hero-copy h1")[0], /line-height: 1;/);
+  assert.doesNotMatch(css, /\.workspace-hero-copy h1 \{[^}]*display:/);
+  // Every page whose skeleton draws a named title gives its hero one, in
+  // three languages.
+  for (const file of [
+    `${APP}/reviews/[username]/page.tsx`,
+    `${APP}/shots/[username]/page.tsx`,
+    "src/features/lists/components/lists-by-username.tsx",
+  ])
+    assert.match(
+      await read(file),
+      /<WorkspaceHero\s+profile=\{profile\}\s+title=\{\{\s+name,\s+template: tri\(\s+lang,\s+"[^"]+ de \{name\}",\s+"\{name\}'s [^"]+",\s+"[^"]+ de \{name\}",\s+\),\s+\}\}/,
+      file,
+    );
+  // And no page that waits in a one-line title does.
+  for (const file of [
+    "src/features/lists/components/lists-owner-workspace.tsx",
+    "src/features/awards/components/awards-shelf.tsx",
+    `${APP}/wallet/[username]/page.tsx`,
+  ])
+    assert.doesNotMatch(await read(file), /template: tri\(/, file);
+});
+
+test("an empty archive keeps the room of the stream its placeholder drew", async () => {
+  const css = await globals();
+  // ArchiveStreamSkeleton's card, from its rules: the header's 30px face,
+  // the verb, the rating, three copy lines and the footer, 10px apart.
+  const height = (selector: string, property = "height") =>
+    px(blocks(css, selector)[0], property);
+  const inner =
+    height(".reviews-loading-entry > div > header > span:first-child") +
+    height(".reviews-loading-verb") +
+    height(".reviews-loading-rating") +
+    3 * height(".reviews-loading-copy span") +
+    2 * height(".reviews-loading-copy", "gap") +
+    height(".reviews-loading-entry footer", "padding-top") +
+    1 +
+    height(".reviews-loading-entry footer span") +
+    4 * height(".reviews-loading-entry > div", "gap");
+  const [desktop, phone] = blocks(css, ".reviews-loading-entry");
+  const gap = height(".reviews-loading-stream", "gap");
+  const stream = (card: string) =>
+    3 * (inner + 2 * px(card, "padding") + 2) + 2 * gap;
+  assert.equal(stream(phone), 173.5 * 4);
+  assert.equal(stream(desktop), 179.5 * 4);
+  const archive = await read(
+    "src/features/profile/components/profile-archive.tsx",
+  );
+  assert.match(
+    archive,
+    /const empty = entries\.length === 0 && !archive\.error && !archive\.loading;/,
+  );
+  assert.match(
+    archive,
+    /empty && "min-h-173\.5 content-start sm:min-h-179\.5"/,
+  );
+});
+
+test("the moderation console is a window tall in its placeholder and its page", async () => {
+  for (const file of [
+    `${APP}/moderation/loading.tsx`,
+    "src/features/moderation/components/moderation-console.tsx",
+  ])
+    assert.match(
+      await read(file),
+      /className="min-h-lvh w-full min-w-0 flex-1 px-3\.5 pt-7 pb-12 sm:px-8 sm:pt-10 sm:pb-18"/,
+      file,
+    );
+});
+
+test("home's screenshot tiles wait with the name, the byline and the counts", async () => {
+  const css = await globals();
+  assert.match(blocks(css, ".home-highlight-shot")[0], /gap: 5px;/);
+  // 12px and 10px type on the page's 1.5: lines of 18 and 15px.
+  assert.match(
+    blocks(css, ".home-highlight-shot-game")[0],
+    /font-size: 0\.75rem;/,
+  );
+  assert.match(
+    blocks(css, ".home-highlight-shot-meta")[0],
+    /font-size: 0\.625rem;/,
+  );
+  // The byline's 18px face, pulled 2px up: `.list-preview-owner` loads
+  // after the home sheet, so its -2px beats the tile's own 1px.
+  assert.equal(px(blocks(css, ".list-preview-owner")[0], "margin-top"), -2);
+  assert.equal(px(blocks(css, ".list-preview-owner-avatar")[0], "width"), 18);
+  assert.ok(
+    css.indexOf(".list-preview-owner {") >
+      css.indexOf(".home-highlight-shot-author {"),
+  );
+  const html = renderToStaticMarkup(createElement(HighlightShotsSkeleton));
+  const tiles = html.split('<div class="home-highlight-shot">').slice(1);
+  assert.equal(tiles.length, 4);
+  for (const tile of tiles)
+    assert.match(
+      tile,
+      /^<span class="skeleton-block home-highlight-photo-loading"><\/span><span class="flex h-4\.5 items-center">.*<span class="-mt-0\.5 flex h-4\.5 [^"]*">.*<span class="flex h-3\.75 items-center/,
+    );
+  // The route draws these tiles; the section's own first read is to draw
+  // the same ones (CommunityHighlights).
+  assert.match(
+    await read("src/features/home/components/home-page-skeleton.tsx"),
+    /<HighlightShotsSkeleton \/>/,
+  );
+  assert.match(
+    await read("src/features/home/components/community-highlights.tsx"),
+    /gallery\.loading \? \(\s*<HighlightShotsSkeleton \/>/,
+  );
+});
+
+test("home's popular lists hold the room of the tallest card, whatever the lists", async () => {
+  const css = await globals();
+  const rule = (selector: string) => {
+    const [block] = blocks(css, selector);
+    assert.ok(block, selector);
+    return block;
+  };
+  const rem = (block: string, property: string) => {
+    const value = new RegExp(`(?:^|[;\\s])${property}: ([\\d.]+)rem;`).exec(
+      block,
+    );
+    assert.ok(value, `${property} in ${block}`);
+    return Number(value[1]);
+  };
+  // The tallest picture a card draws is a tierlist's board of four tiers
+  // (getTierlistPreviews' default), 34px rows 4px apart in 5px of padding,
+  // with 7px under it. A collection's fan is 40% of the card's width, under
+  // 158px in every card this row has below 1101px.
+  assert.match(
+    await read("src/features/tierlists/server/api/tierlist-read.ts"),
+    /\{ maxTiers = 4, maxCoversPerTier = 6 \} = \{\}/,
+  );
+  const tiers = rule(".list-preview-tiers");
+  const board =
+    2 * px(tiers, "padding") +
+    4 * px(rule(".list-preview-tier-covers"), "height") +
+    3 * px(tiers, "gap");
+  assert.equal(board, 158);
+  // The gaps of the card and of its link, the byline pulled 2px up, the
+  // description 2px down.
+  const fixed =
+    board +
+    px(tiers, "margin-bottom") +
+    px(rule(".list-preview-link"), "gap") +
+    3 * px(rule(".list-preview"), "gap") +
+    px(rule(".list-preview-owner"), "margin-top") +
+    px(rule(".list-preview-note"), "margin-top");
+  // The lines, in rem: two of the name (the home's own 1.25 and clamp), the
+  // byline at its 18px face (1.125rem holds it, and the 11px line beside
+  // it), the facts' line on the page's 1.5, two of the description.
+  const homeName = rule(".home-highlight-list-grid .list-preview-name");
+  assert.match(homeName, /line-height: 1\.25;/);
+  assert.match(homeName, /-webkit-line-clamp: 2;/);
+  const note = rule(".list-preview-note");
+  assert.match(note, /line-height: 1\.5;/);
+  assert.match(note, /-webkit-line-clamp: 2;/);
+  assert.equal(px(rule(".list-preview-owner-avatar"), "height"), 18);
+  assert.ok(1.5 * rem(rule(".list-preview-owner"), "font-size") <= 1.125);
+  const lines =
+    2 * 1.25 * rem(rule(".list-preview-name"), "font-size") +
+    1.125 +
+    1.5 * rem(rule(".list-preview-facts"), "font-size") +
+    2 * 1.5 * rem(note, "font-size");
+  assert.equal(fixed, 181);
+  assert.equal(lines, 6.375);
+  assert.equal(fixed + lines * 16, 283);
+  assert.equal(
+    HIGHLIGHT_LIST_ROW,
+    `auto-rows-[minmax(calc(${fixed}px_+_${lines}rem),auto)]`,
+  );
+  // The placeholder sits in that row: the board, one line of the name, the
+  // byline, the facts and two lines of the description, each at its height.
+  const html = renderToStaticMarkup(createElement(HighlightListsSkeleton));
+  assert.ok(
+    html.startsWith(
+      `<div class="home-highlight-list-grid *:self-start ${HIGHLIGHT_LIST_ROW}" aria-hidden="true">`,
+    ),
+  );
+  const cards = html.split('<div class="grid min-w-0 content-start gap-1">');
+  assert.equal(cards.length - 1, 3);
+  for (const card of cards.slice(1))
+    assert.match(
+      card,
+      /^<span class="skeleton-block mb-1\.75 h-\[158px\] rounded-9"><\/span><span class="flex h-\[1\.25em\] items-center text-\[0\.84375rem\]">.*<span class="-mt-0\.5 flex h-4\.5 [^"]*">.*<span class="flex h-\[1\.5em\] items-center gap-2\.5 text-\[0\.65625rem\]">.*<span class="mt-0\.5 block text-\[0\.71875rem\]"><span class="flex h-\[1\.5em\] items-center">.*<span class="flex h-\[1\.5em\] items-center">/,
+    );
+  // In rem where Tailwind's spacing is: 7px, the four 4px gaps and the 2px
+  // either way are 1.4375rem. Never taller than the row, at any reading
+  // size, so the row's height is the one both sides have.
+  const placeholder = (root: number) =>
+    board + (1.4375 + lines - 1.25 * 0.84375) * root;
+  assert.equal(placeholder(16), 266.125);
+  for (const root of [16, 16 * 1.12, 16 * 1.24])
+    assert.ok(placeholder(root) <= fixed + lines * root, `${root}px`);
+  // The route draws it, and the section's own first read, and the real row
+  // takes the same height.
+  assert.match(
+    await read("src/features/home/components/home-page-skeleton.tsx"),
+    /<HighlightListsSkeleton \/>/,
+  );
+  const section = await read(
+    "src/features/home/components/community-highlights.tsx",
+  );
+  assert.match(section, /popular\.loading \? \(\s*<HighlightListsSkeleton \/>/);
+  // Each card at its own height at the top of the row, on both sides: a
+  // card stretched to the row made the room under a short one part of its
+  // link (`.list-preview-link::after` covers the card, inset 0).
+  assert.match(
+    section,
+    /className=\{cn\(\s*"home-highlight-list-grid \*:self-start",\s*HIGHLIGHT_LIST_ROW,?\s*\)\}/,
+  );
+  assert.match(
+    css,
+    /\.list-preview-link::after \{[^}]*position: absolute;[^}]*inset: 0;/,
+  );
+  assert.doesNotMatch(
+    css,
+    /(?:\.list-preview|\.home-highlight-list-grid > \*)\s*\{[^}]*align-self:/,
+  );
+  assert.ok(!css.includes(".home-highlight-list-loading"));
+});
+
+test("a cover waits with the card's caption, in the library and on a profile", async () => {
+  const css = await globals();
+  // QuickGameCard: 9px, the name's 11px line on 1.5, 3px, then the meta's
+  // two lines of 1.1.
+  const [name] = blocks(css, ".quick-game-card h3");
+  assert.match(name, /margin: 9px 0 3px;/);
+  assert.match(name, /font-size: 0\.6875rem;/);
+  assert.match(
+    blocks(css, ".quick-card-meta > span")[0],
+    /min-height: 2\.2em;/,
+  );
+  assert.equal(
+    renderToStaticMarkup(createElement(CoverCaptionSkeleton)),
+    '<span class="block pt-2.25 text-11"><span class="flex h-[1.5em] items-center"><span class="skeleton-block h-3 w-[88%] rounded-4"></span></span><span class="mt-0.75 block h-[2.2em] pt-px"><span class="skeleton-block h-2.5 w-[70%] rounded-4"></span></span></span>',
+  );
+  const library = renderToStaticMarkup(
+    createElement(LibraryCollectionSkeleton),
+  );
+  assert.equal(
+    (
+      library.match(
+        /<div class="library-loading-card"><i class="skeleton-block"><\/i><span class="block pt-2\.25 text-11">/g,
+      ) ?? []
+    ).length,
+    12,
+  );
+  // The profile's games, shelf and grid alike, are whole cards in the
+  // columns the page's cards take, not fixed 144px covers.
+  const profile = await read(
+    "src/features/profile/components/layout/block-skeletons.tsx",
+  );
+  assert.doesNotMatch(profile, /shelf-cover-skeleton/);
+  assert.equal((profile.match(/<CoverCardSkeleton\b/g) ?? []).length, 2);
+  // On a phone and in a narrow block the shelf slides, 104px a card, as
+  // profile.css sizes the real ones.
+  assert.match(
+    profile,
+    /className="max-sm:w-26 max-sm:flex-\[0_0_104px\] @max-\[30rem\]\/block:w-26 @max-\[30rem\]\/block:flex-\[0_0_104px\]"/,
+  );
+  // profile.css comes with the profile's routes, not the global sheet. The
+  // phone's rule and the narrow block's, each sizing the real card.
+  const sheet = await read("src/features/profile/styles/profile.css");
+  assert.equal(
+    (
+      sheet.match(
+        /\.profile-page \.profile-shelf \.cover-shelf \.quick-game-card\b[^{]*\{\s*flex: 0 0 104px;\s*width: 104px;/g,
+      ) ?? []
+    ).length,
+    2,
+  );
+});
+
+test("a profile's shortcuts and connections wait at their lines' heights", async () => {
+  const sheet = (await read("src/features/profile/styles/profile.css")).replace(
+    /\r\n/g,
+    "\n",
+  );
+  // A shortcut, as `.profile-stat-label` stacks it: the 62px circle, 7px,
+  // the label's 11px line on the page's 1.5. The count is absolute.
+  const [label] = blocks(sheet, ".profile-stat-label");
+  assert.equal(px(label, "gap"), 7);
+  assert.match(label, /font-size: 0\.6875rem;/);
+  const [icon] = blocks(sheet, ".profile-stat-icon");
+  assert.equal(px(icon, "height"), 62);
+  const shortcut = px(icon, "height") + px(label, "gap") + 11 * 1.5;
+  // The strip: its padding (16px, 10px on a phone) and its two rules.
+  const strips = blocks(sheet, ".profile-stats").filter((block) =>
+    /padding: [\d]+px 0;/.test(block),
+  );
+  const padding = strips.map((block) =>
+    Number(/padding: (\d+)px 0;/.exec(block)![1]),
+  );
+  assert.deepEqual(padding, [16, 10, 10]);
+  assert.match(strips[0], /border-block: 1px solid/);
+  assert.equal(shortcut + 2 * 16 + 2, 119.5);
+  assert.equal(shortcut + 2 * 10 + 2, 107.5);
+  const blocksSource = await read(
+    "src/features/profile/components/layout/blocks/shortcuts-block.tsx",
+  );
+  assert.match(blocksSource, /"absolute top-0 right-0\.5 /);
+  const skeleton = await read(
+    "src/features/profile/components/profile-skeleton.tsx",
+  );
+  assert.match(
+    skeleton,
+    /className="grid flex-\[0_0_76px\] justify-items-center gap-1\.75"[\s\S]*?<span className="skeleton-block size-15\.5 rounded-full" \/>\s+<span className="flex h-\[1\.5em\] items-center text-11">\s+<span className="skeleton-block h-2\.75 w-14 rounded-4" \/>\s+<\/span>/,
+  );
+  // The followers and following line: the counts' 12px on 1.5 sets it, the
+  // 11px labels beside them sit on their baseline.
+  assert.match(
+    blocks(sheet, ".profile-connections-summary strong")[0],
+    /font-size: 0\.75rem;/,
+  );
+  assert.match(
+    blocks(sheet, ".profile-connections-summary a")[0],
+    /font-size: 0\.6875rem;/,
+  );
+  const connections = skeleton.slice(
+    skeleton.indexOf('<div className="profile-connections-summary">'),
+  );
+  assert.equal(
+    (
+      connections
+        .slice(0, connections.indexOf("</div>"))
+        .match(/<span className="flex h-\[1\.5em\] items-center text-12">/g) ??
+      []
+    ).length,
+    2,
+  );
+});
+
+test("'Alterar capa' cannot make a game's stage taller", async () => {
+  const cover = await read(
+    "src/features/library/components/cover-selector.tsx",
+  );
+  // Over the cover's corner below 961px, where the cover's column sets the
+  // stage's height; under it from 961px, where the stage's 522px does.
+  assert.doesNotMatch(cover, /className="game-cover-change"/);
+  assert.match(cover, /"absolute right-1\.5 bottom-1\.5 z-2 /);
+  assert.match(
+    cover,
+    /"min-\[961px\]:static min-\[961px\]:mt-3 min-\[961px\]:min-h-9 /,
+  );
+  assert.match(cover, /<span className="sr-only min-\[961px\]:not-sr-only">/);
+  // Over the cover the chip is 28px, too small for a finger: on a touch
+  // screen it answers 44px through an absolute layer, which grows neither
+  // the chip nor the column. Only below 961px (Tailwind's max-[961px] is
+  // "under 961", the exact rest of min-[961px]): from there the chip is
+  // static, and the layer would hang from the cover's column instead.
+  assert.match(cover, / z-2 flex min-h-7 /);
+  for (const layer of [
+    "absolute",
+    "-inset-x-1\\.5",
+    "-inset-y-2",
+    "content-\\[''\\]",
+  ])
+    assert.match(
+      cover,
+      new RegExp(`max-\\[961px\\]:pointer-coarse:before:${layer}[ "]`),
+      layer,
+    );
+  assert.doesNotMatch(cover, /(?<!max-\[961px\]:pointer-coarse:)before:/);
+  const css = await globals();
+  const [stage] = blocks(css, ".game-stage-inner");
+  assert.match(stage, /min-height: 522px;/);
+  assert.match(stage, /padding: 144px 24px 24px;/);
+  // 144 + the tallest cover column from 961px (200px wide at 3:4, then the
+  // button's 12px and 36px) + 24 stays under 522.
+  assert.ok(144 + (200 * 4) / 3 + 12 + 36 + 24 < 522);
+});
+
+test("an award edition waits in its page's header rows", async () => {
+  const loading = await read(
+    "src/features/awards/components/award-skeleton.tsx",
+  );
+  assert.match(
+    renderToStaticMarkup(createElement(AwardDetailSkeleton)),
+    /^<main class="social-page social-skeleton awards-page awards-detail" aria-busy="true"><header class="list-detail-header" aria-hidden="true">/,
+  );
+  assert.doesNotMatch(loading, /list-detail-loading-header/);
+  const page = await read("src/features/awards/components/award-detail.tsx");
+  // The same rows, in the same order, as AwardDetail's header.
+  let at = 0;
+  let pageAt = page.indexOf("<header");
+  for (const row of [
+    'className="list-detail-header',
+    "<span>",
+    "<h1>",
+    'className="list-detail-author"',
+    'className="list-detail-meta"',
+    'className="list-detail-social"',
+  ]) {
+    const inPage = page.indexOf(row, pageAt);
+    assert.ok(inPage >= pageAt, `the page draws ${row} in order`);
+    pageAt = inPage;
+    const next = loading.indexOf(row, at);
+    assert.ok(next >= at, `the skeleton draws ${row} in order`);
+    at = next;
+  }
+});
+
+test("an edition's address waits in the edition, from outside /awards too", async () => {
+  // Coming from elsewhere, the boundary on screen is the awards segment's,
+  // which is the lists' loading state: for a public id it has to draw the
+  // edition, as it draws a list's header for a list's id, not the shelf.
+  assert.match(
+    await read(`${APP}/awards/loading.tsx`),
+    /export \{ default \} from "@\/app\/\[lang\]\/\(platform\)\/lists\/loading";/,
+  );
+  const shared = await read(`${APP}/lists/loading.tsx`);
+  assert.match(shared, /const item = Boolean\(id && contentKey\(id\)\);/);
+  assert.match(
+    shared,
+    /if \(section === "awards"\)\s+return item \? \(\s+<AwardDetailSkeleton \/>\s+\) : \(\s+<AwardsShelfSkeleton owner=\{owner\} \/>/,
+  );
+  assert.match(
+    shared,
+    /if \(section === "lists" && item\)\s+return <ListDetailSkeleton signedIn=\{signedIn\} \/>;/,
+  );
+  // And the edition's own boundary draws the same one.
+  const own = await read(`${APP}/awards/[id]/loading.tsx`);
+  assert.match(
+    own,
+    /if \(!contentKey\(id\)\) return <ShelfLoading \/>;\s+return <AwardDetailSkeleton \/>;/,
+  );
+});
+
+test("the report button sits level with like and share", async () => {
+  const css = await globals();
+  const [report] = blocks(css, ".list-report-trigger");
+  const [like] = blocks(css, ".content-like");
+  assert.equal(px(report, "min-height"), px(like, "min-height"));
+  assert.match(report, /padding: 0 10px;/);
+  assert.match(report, /border: 1px solid var\(--surface-border\);/);
+  assert.match(like, /border: 1px solid var\(--surface-border\);/);
+  assert.match(
+    await read("src/features/lists/components/list-detail-skeleton.tsx"),
+    /\{signedIn && <span className="skeleton-block h-8 w-23\.5 rounded-8" \/>\}/,
+  );
+});
+
+test("a copied link keeps its green edge under the pointer", async () => {
+  const css = await globals();
+  const [copied] = blocks(css, ".share-dialog-actions > button[data-success]");
+  const [hovered] = blocks(
+    css,
+    ".share-dialog-actions > button[data-success]:hover",
+  );
+  const green = /border-color: (rgb\([^)]+\));/.exec(copied)![1];
+  assert.equal(/outline-color: (rgb\([^)]+\));/.exec(hovered)![1], green);
+});

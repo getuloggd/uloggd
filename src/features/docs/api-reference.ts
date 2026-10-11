@@ -222,9 +222,9 @@ export const RESOURCES: Resource[] = [
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Atividade visível do jogo e totais de sessões. Aceita os filtros de atividade.",
-          "Visible game activity and session totals. Accepts activity filters.",
-          "Actividad visible del juego y totales de sesiones. Acepta filtros de actividad.",
+          "Atividade visível do jogo e totais de sessões. Aceita os filtros de atividade. sessions e minutes contam as sessões fechadas; days conta os dias do calendário em que houve sessão, cada dia uma vez só, mesmo com duas sessões nele ou sessões que se sobrepõem. A sessão ao vivo ainda aberta não entra em nenhum dos três.",
+          "Visible game activity and session totals. Accepts activity filters. sessions and minutes count closed sessions; days counts the calendar days with a session in them, each day once, even with two sessions on it or sessions that overlap. A live session still open is in none of the three.",
+          "Actividad visible del juego y totales de sesiones. Acepta filtros de actividad. sessions y minutes cuentan las sesiones cerradas; days cuenta los días del calendario con alguna sesión, cada día una sola vez, aunque tenga dos sesiones o sesiones que se solapan. La sesión en vivo todavía abierta no entra en ninguno de los tres.",
         ],
       },
       {
@@ -255,9 +255,9 @@ export const RESOURCES: Resource[] = [
         scope: "catalog.read",
         bucket: "catalog",
         summary: [
-          "Busca no catálogo, com os mesmos filtros da busca do site. Pública: responde sem chave nem sessão.",
-          "Search the catalog, with the same filters as the site's own search. Public: answers without a key or a session.",
-          "Busca en el catálogo, con los mismos filtros que la búsqueda del sitio. Pública: responde sin clave ni sesión.",
+          "Busca no catálogo, com os mesmos filtros da busca do site. Pública: responde sem chave nem sessão. Cada jogo traz type, o tipo do IGDB (0 jogo principal, 1 DLC, 2 expansão, 3 pacote, 4 expansão independente, 8 remake, 9 remaster, 10 edição expandida, 11 port; os mesmos ids do filtro types), ou null quando o catálogo não diz.",
+          "Search the catalog, with the same filters as the site's own search. Public: answers without a key or a session. Each game carries type, IGDB's game type (0 main game, 1 DLC, 2 expansion, 3 bundle, 4 standalone expansion, 8 remake, 9 remaster, 10 expanded edition, 11 port; the same ids the types filter takes), or null when the catalog does not say.",
+          "Busca en el catálogo, con los mismos filtros que la búsqueda del sitio. Pública: responde sin clave ni sesión. Cada juego trae type, el tipo de IGDB (0 juego principal, 1 DLC, 2 expansión, 3 paquete, 4 expansión independiente, 8 remake, 9 remaster, 10 edición expandida, 11 port; los mismos ids que el filtro types), o null cuando el catálogo no lo dice.",
         ],
         query: [
           {
@@ -349,6 +349,7 @@ export const RESOURCES: Resource[] = [
       "slug": "hollow-knight",
       "name": "Hollow Knight",
       "release_year": 2017,
+      "type": 0,
       "rating": 92,
       "genres": ["Platform", "Adventure"],
       "spawnd_available": false
@@ -364,9 +365,9 @@ export const RESOURCES: Resource[] = [
         scope: "catalog.read",
         bucket: "catalog",
         summary: [
-          "Um jogo pelo slug.",
-          "One game by its slug.",
-          "Un juego por su slug.",
+          "Um jogo pelo slug, no mesmo formato da busca (com type).",
+          "One game by its slug, in the same shape as the search (type included).",
+          "Un juego por su slug, con la misma forma que la búsqueda (type incluido).",
         ],
       },
     ],
@@ -493,11 +494,11 @@ export const RESOURCES: Resource[] = [
         body: [
           { name: "display_name", type: "string", note: upTo(60) },
           { name: "bio", type: "string", note: upTo(500) },
-          { name: "pronouns", type: "string", note: upTo(40) },
-          { name: "thought", type: "string", note: upTo(140) },
+          { name: "pronouns", type: "string", note: upTo(30) },
+          { name: "thought", type: "string", note: upTo(100) },
           { name: "youtube_username", type: "string", note: upTo(60) },
-          { name: "instagram_username", type: "string", note: upTo(60) },
-          { name: "twitter_username", type: "string", note: upTo(60) },
+          { name: "instagram_username", type: "string", note: upTo(30) },
+          { name: "twitter_username", type: "string", note: upTo(15) },
           {
             name: "library_visibility",
             type: "string",
@@ -963,9 +964,9 @@ export const RESOURCES: Resource[] = [
             name: "games",
             type: "integer",
             note: [
-              "games=1 traz também os jogos do catálogo, para quem desenha cópias de vários jogos de uma vez.",
-              "games=1 brings the catalog rows along, for anything drawing copies of several games at once.",
-              "games=1 trae también los juegos del catálogo, para quien dibuja copias de varios juegos a la vez.",
+              "games=1 traz também os jogos do catálogo, no formato de /api/v1/games (com type), para quem desenha cópias de vários jogos de uma vez.",
+              "games=1 brings the catalog rows along, in the shape of /api/v1/games (type included), for anything drawing copies of several games at once.",
+              "games=1 trae también los juegos del catálogo, con la forma de /api/v1/games (type incluido), para quien dibuja copias de varios juegos a la vez.",
             ],
           },
           {
@@ -1683,9 +1684,9 @@ export const RESOURCES: Resource[] = [
         scope: "journal.write",
         bucket: "write",
         summary: [
-          "Renomeia uma jornada, ou diz que tipo de jornada ela foi. Um campo de cada vez: o que não vier no corpo fica como está.",
-          "Renames a run, or says what kind of run it was. One field at a time: what the body leaves out stays as it is.",
-          "Renombra un recorrido, o dice qué tipo de recorrido fue. Un campo por vez: lo que el cuerpo omite queda como está.",
+          "Renomeia uma jornada, ou diz que tipo de jornada ela foi. Um campo de cada vez: o que não vier no corpo fica como está, e o que vier em clear fica vazio. Terminar antes de começar é recusado.",
+          "Renames a run, or says what kind of run it was. One field at a time: what the body leaves out stays as it is, and what clear names is emptied. Finishing before starting is refused.",
+          "Renombra un recorrido, o dice qué tipo de recorrido fue. Un campo por vez: lo que el cuerpo omite queda como está, y lo que clear nombra queda vacío. Terminar antes de empezar se rechaza.",
         ],
         body: [
           { name: "title", type: "string", note: upTo(120) },
@@ -1729,6 +1730,15 @@ export const RESOURCES: Resource[] = [
           },
           { name: "difficulty", type: "string", note: upTo(80) },
           { name: "progress", type: "string", note: upTo(160) },
+          {
+            name: "clear",
+            type: "array",
+            note: [
+              "Campos a esvaziar: status, started_on, finished_on, difficulty, progress, replay, mastered ou library_entry_id. Um campo não pode vir com valor e em clear ao mesmo tempo.",
+              "Fields to empty: status, started_on, finished_on, difficulty, progress, replay, mastered or library_entry_id. A field cannot carry a value and be in clear at once.",
+              "Campos a vaciar: status, started_on, finished_on, difficulty, progress, replay, mastered o library_entry_id. Un campo no puede llevar un valor y estar en clear a la vez.",
+            ],
+          },
         ],
       },
       {
@@ -2490,6 +2500,44 @@ export const RESOURCES: Resource[] = [
       },
       {
         method: "PUT",
+        path: "/api/v1/social/follow-requests",
+        scope: "social.write",
+        bucket: "write",
+        summary: [
+          'Aceita todos os pedidos que estão esperando, de uma vez, e diz quantos: {"data": {"approved": 3}}. Cada um é aceito como na rota de um pedido só, com a mesma verificação em duas etapas quando a conta a exige. Sem all: true no corpo responde 400, porque esvaziar a fila não tem volta e não devia acontecer por engano.',
+          'Accepts every waiting request at once and says how many: {"data": {"approved": 3}}. Each one is accepted as the single-request route would, with the same second-factor check when the account requires it. Without all: true in the body it answers 400, because emptying the queue cannot be undone and should not happen by mistake.',
+          'Acepta todas las solicitudes en espera de una vez y dice cuántas: {"data": {"approved": 3}}. Cada una se acepta como en la ruta de una sola solicitud, con la misma verificación en dos pasos cuando la cuenta la exige. Sin all: true en el cuerpo responde 400, porque vaciar la cola no tiene vuelta y no debería pasar por error.',
+        ],
+        body: [
+          {
+            name: "all",
+            type: "boolean",
+            required: true,
+            note: ["Precisa ser true.", "Must be true.", "Tiene que ser true."],
+          },
+        ],
+      },
+      {
+        method: "DELETE",
+        path: "/api/v1/social/follow-requests",
+        scope: "social.write",
+        bucket: "write",
+        summary: [
+          'Recusa todos os pedidos que estão esperando, de uma vez, e diz quantos: {"data": {"declined": 3}}. Sem ?all=true responde 400, pelo mesmo motivo do PUT.',
+          'Declines every waiting request at once and says how many: {"data": {"declined": 3}}. Without ?all=true it answers 400, for the same reason as the PUT.',
+          'Rechaza todas las solicitudes en espera de una vez y dice cuántas: {"data": {"declined": 3}}. Sin ?all=true responde 400, por el mismo motivo que el PUT.',
+        ],
+        query: [
+          {
+            name: "all",
+            type: "boolean",
+            required: true,
+            note: ["Precisa ser true.", "Must be true.", "Tiene que ser true."],
+          },
+        ],
+      },
+      {
+        method: "PUT",
         path: "/api/v1/social/follow-requests/{username}",
         scope: "social.write",
         bucket: "write",
@@ -2516,9 +2564,9 @@ export const RESOURCES: Resource[] = [
         scope: "social.write",
         bucket: "write",
         summary: [
-          "Conta à moderação sobre alguma coisa. Não existe lado de leitura, e não vai existir: uma denúncia é um recado para quem cuida delas, e deixar ver o andamento (ou deixar contar quantas vezes uma conta foi denunciada) transforma a fila em arma. A resposta diz que chegou, e nada mais.",
-          "Tell moderation about something. There is no read side and there will not be one: a report is a message to the people who handle them, and letting the progress be watched (or letting anyone count how often an account has been reported) turns the queue into a weapon. The answer says it arrived, and nothing else.",
-          "Avisa a moderación sobre algo. No hay lado de lectura, y no lo habrá: una denuncia es un recado para quienes las atienden, y dejar ver su avance (o dejar contar cuántas veces se denunció una cuenta) convierte la cola en un arma. La respuesta dice que llegó, y nada más.",
+          "Conta à moderação sobre alguma coisa. Não existe lado de leitura, e não vai existir: uma denúncia é um recado para quem cuida delas, e deixar ver o andamento (ou deixar contar quantas vezes uma conta foi denunciada) transforma a fila em arma. A resposta diz que chegou, e nada mais. Uma pessoa tem uma denúncia aberta por coisa: denunciar de novo o mesmo perfil ou o mesmo conteúdo enquanto a primeira não foi fechada responde 409 conflict, e a primeira continua valendo.",
+          "Tell moderation about something. There is no read side and there will not be one: a report is a message to the people who handle them, and letting the progress be watched (or letting anyone count how often an account has been reported) turns the queue into a weapon. The answer says it arrived, and nothing else. A person has one open report per thing: reporting the same profile or the same content again while the first is not closed answers 409 conflict, and the first one still stands.",
+          "Avisa a moderación sobre algo. No hay lado de lectura, y no lo habrá: una denuncia es un recado para quienes las atienden, y dejar ver su avance (o dejar contar cuántas veces se denunció una cuenta) convierte la cola en un arma. La respuesta dice que llegó, y nada más. Una persona tiene una denuncia abierta por cosa: denunciar otra vez el mismo perfil o el mismo contenido mientras la primera no se cerró responde 409 conflict, y la primera sigue en pie.",
         ],
         body: [
           {
@@ -2546,9 +2594,9 @@ export const RESOURCES: Resource[] = [
             type: "string",
             required: true,
             note: [
-              "HARASSMENT, HATE_SPEECH, SPAM, IMPERSONATION, SEXUAL_CONTENT, CHILD_SAFETY, SELF_HARM, VIOLENCE, PRIVACY ou OTHER.",
-              "HARASSMENT, HATE_SPEECH, SPAM, IMPERSONATION, SEXUAL_CONTENT, CHILD_SAFETY, SELF_HARM, VIOLENCE, PRIVACY or OTHER.",
-              "HARASSMENT, HATE_SPEECH, SPAM, IMPERSONATION, SEXUAL_CONTENT, CHILD_SAFETY, SELF_HARM, VIOLENCE, PRIVACY u OTHER.",
+              "HARASSMENT, HATE_SPEECH, SPAM, IMPERSONATION, SEXUAL_CONTENT, CHILD_SAFETY, SELF_HARM, VIOLENCE, PRIVACY, SPOILER ou OTHER. Todos valem para qualquer tipo, menos SPOILER, que é para algo publicado (uma avaliação, sessão, lista, captura ou comentário) e é recusado com 400 num PROFILE. CHILD_SAFETY, SELF_HARM e VIOLENCE vão para o começo da fila da moderação. OTHER não nomeia regra nenhuma, então pede details.",
+              "HARASSMENT, HATE_SPEECH, SPAM, IMPERSONATION, SEXUAL_CONTENT, CHILD_SAFETY, SELF_HARM, VIOLENCE, PRIVACY, SPOILER or OTHER. Every one applies to any kind except SPOILER, which is for something posted (a review, session, list, screenshot or comment) and is refused with 400 on a PROFILE. CHILD_SAFETY, SELF_HARM and VIOLENCE go to the front of moderation's queue. OTHER names no rule, so it asks for details.",
+              "HARASSMENT, HATE_SPEECH, SPAM, IMPERSONATION, SEXUAL_CONTENT, CHILD_SAFETY, SELF_HARM, VIOLENCE, PRIVACY, SPOILER u OTHER. Todos valen para cualquier tipo salvo SPOILER, que es para algo publicado (una reseña, sesión, lista, captura o comentario) y se rechaza con 400 en un PROFILE. CHILD_SAFETY, SELF_HARM y VIOLENCE van al principio de la cola de moderación. OTHER no nombra ninguna regla, así que pide details.",
             ],
           },
           {
@@ -2560,7 +2608,15 @@ export const RESOURCES: Resource[] = [
               "El contenido denunciado. Obligatorio para todo lo que no sea PROFILE, donde la cuenta misma es el asunto.",
             ],
           },
-          { name: "details", type: "string", note: upTo(1000) },
+          {
+            name: "details",
+            type: "string",
+            note: [
+              "Até 1000 caracteres. Com OTHER é obrigatório e tem pelo menos 10, sem contar espaços nas pontas: sem isso responde 400.",
+              "Up to 1000 characters. With OTHER it is required and at least 10 long, not counting spaces at either end: without that it answers 400.",
+              "Hasta 1000 caracteres. Con OTHER es obligatorio y tiene al menos 10, sin contar espacios en los extremos: sin eso responde 400.",
+            ],
+          },
         ],
       },
     ],
@@ -2659,10 +2715,27 @@ export const RESOURCES: Resource[] = [
         scope: null,
         bucket: "read",
         summary: [
-          "Suspensão ativa, motivo e número de infrações da própria conta. Apenas sessão.",
-          "Active suspension, reason and infraction count for the caller. Session only.",
-          "Suspensión activa, motivo y número de infracciones de la propia cuenta. Solo sesión.",
+          "Suspensão ativa, motivo e número de infrações da própria conta, e infraction_history: cada registro por trás desse número, do mais novo ao mais antigo, com id, reason (o tipo, guardado em português: Aviso, Suspensão ou Banimento permanente), details (as palavras da moderação, ou null), expires_at e created_at. Apenas sessão.",
+          "Active suspension, reason and infraction count for the caller, and infraction_history: every entry behind that count, newest first, with id, reason (the kind, stored in Portuguese: Aviso, Suspensão or Banimento permanente), details (moderation's own words, or null), expires_at and created_at. Session only.",
+          "Suspensión activa, motivo y número de infracciones de la propia cuenta, e infraction_history: cada registro detrás de ese número, del más nuevo al más antiguo, con id, reason (el tipo, guardado en portugués: Aviso, Suspensão o Banimento permanente), details (las palabras de moderación, o null), expires_at y created_at. Solo sesión.",
         ],
+        example: `{
+  "data": {
+    "suspended": false,
+    "state": null,
+    "infractions": 1,
+    "infraction_history": [
+      {
+        "id": "5c1d…",
+        "reason": "Aviso",
+        "details": "Spoilers sem aviso numa avaliação.",
+        "expires_at": null,
+        "created_at": "2026-09-14T18:02:11.204+00:00"
+      }
+    ],
+    "username": "ada"
+  }
+}`,
       },
       {
         method: "GET",
@@ -2748,9 +2821,9 @@ export const RESOURCES: Resource[] = [
         scope: null,
         bucket: "write",
         summary: [
-          'Joga fora um tipo de coisa, pelo nome. A categoria é obrigatória e nunca tem padrão: um delete que adivinha o que foi mandado remover é um delete que ninguém desfaz. Responde quantos registros saíram, e não um "pronto": dizer que os dados sumiram quando não havia nenhum é uma afirmação, não uma confirmação.',
-          'Throws away one kind of thing, by name. The category is required and never defaults: a delete that guesses what it was asked to remove is a delete nobody takes back. It answers with how many records went, not a flat "done": saying data is gone when there was none to remove is a claim rather than a confirmation.',
-          'Tira un tipo de cosa, por su nombre. La categoría es obligatoria y nunca tiene valor por defecto: un borrado que adivina qué se le pidió quitar es un borrado que nadie deshace. Responde cuántos registros salieron, y no un "listo": decir que los datos ya no están cuando no había ninguno es una afirmación, no una confirmación.',
+          'Joga fora um tipo de coisa, pelo nome. A categoria é obrigatória e nunca tem padrão: um delete que adivinha o que foi mandado remover é um delete que ninguém desfaz. Pede, no corpo JSON, a prova de que é a pessoa dona da conta agora (veja password e code): uma sessão esquecida aberta bastava para esvaziar a conta. Antes de qualquer prova, uma sessão que ainda deve o segundo fator recebe 403 forbidden com reason mfa_required. Responde quantos registros saíram, e não um "pronto": dizer que os dados sumiram quando não havia nenhum é uma afirmação, não uma confirmação.',
+          'Throws away one kind of thing, by name. The category is required and never defaults: a delete that guesses what it was asked to remove is a delete nobody takes back. It asks, in the JSON body, for proof that the owner of the account is the one asking now (see password and code): a session left open used to be enough to empty the account. Before any proof, a session that still owes its second factor gets 403 forbidden with reason mfa_required. It answers with how many records went, not a flat "done": saying data is gone when there was none to remove is a claim rather than a confirmation.',
+          'Tira un tipo de cosa, por su nombre. La categoría es obligatoria y nunca tiene valor por defecto: un borrado que adivina qué se le pidió quitar es un borrado que nadie deshace. Pide, en el cuerpo JSON, la prueba de que quien lo pide ahora es la persona dueña de la cuenta (ver password y code): una sesión olvidada abierta bastaba para vaciar la cuenta. Antes de cualquier prueba, una sesión que todavía debe el segundo factor recibe 403 forbidden con reason mfa_required. Responde cuántos registros salieron, y no un "listo": decir que los datos ya no están cuando no había ninguno es una afirmación, no una confirmación.',
         ],
         query: [
           {
@@ -2761,6 +2834,26 @@ export const RESOURCES: Resource[] = [
               "library, reviews, sessions, journeys, lists, screenshots, comments, views ou everything.",
               "library, reviews, sessions, journeys, lists, screenshots, comments, views or everything.",
               "library, reviews, sessions, journeys, lists, screenshots, comments, views o everything.",
+            ],
+          },
+        ],
+        body: [
+          {
+            name: "password",
+            type: "string",
+            note: [
+              "A senha atual. Obrigatória para uma conta que tem senha, sempre. Sem ela, 403 forbidden com reason password_required; errada, reason password_incorrect.",
+              "The current password. Required, every time, for an account that has one. Without it, 403 forbidden with reason password_required; wrong, reason password_incorrect.",
+              "La contraseña actual. Obligatoria, siempre, para una cuenta que la tiene. Sin ella, 403 forbidden con reason password_required; incorrecta, reason password_incorrect.",
+            ],
+          },
+          {
+            name: "code",
+            type: "string",
+            note: [
+              "Para uma conta sem senha e com verificação em duas etapas: seis dígitos do app autenticador ou um código de recuperação, no lugar de entrar de novo. Sem senha, uma sessão aberta nos últimos 15 minutos já basta; depois disso, 403 forbidden com reason reauthentication_required e second_factor dizendo se um code serve. Tentativas de senha ou code: 10 a cada 15 minutos por conta, depois 429 rate_limited com retry_after.",
+              "For an account with no password and two-factor on: six digits from the authenticator app or a recovery code, instead of signing in again. Without a password, a session started in the last 15 minutes is enough on its own; after that, 403 forbidden with reason reauthentication_required and second_factor saying whether a code would do. Tries at a password or code: 10 every 15 minutes per account, then 429 rate_limited with retry_after.",
+              "Para una cuenta sin contraseña y con verificación en dos pasos: seis dígitos de la app autenticadora o un código de recuperación, en lugar de iniciar sesión de nuevo. Sin contraseña, una sesión iniciada en los últimos 15 minutos basta por sí sola; después, 403 forbidden con reason reauthentication_required y second_factor diciendo si un code sirve. Intentos de contraseña o code: 10 cada 15 minutos por cuenta, luego 429 rate_limited con retry_after.",
             ],
           },
         ],
@@ -3205,9 +3298,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.read",
         bucket: "read",
         summary: [
-          "Prévias de listas e contagens visíveis. Filtros: visibility, mode, sort, limit (1 a 48), offset, before, q, folder. folder é o public_id de uma pasta, ou NONE para as que não estão em nenhuma, que é uma resposta diferente de não perguntar.",
-          "List previews and visible counts. Filters: visibility, mode, sort, limit (1 to 48), offset, before, q, folder. folder is a folder's public_id, or NONE for the ones in no folder, which is a different answer from not asking.",
-          "Vistas previas y recuentos visibles. Filtros: visibility, mode, sort, limit (1 a 48), offset, before, q, folder. folder es el public_id de una carpeta, o NONE para las que no están en ninguna, que es una respuesta distinta de no preguntar.",
+          "Prévias de listas e contagens visíveis. Filtros: visibility, mode, sort, limit (1 a 48), offset, before, q, folder. folder é o public_id de uma pasta, ou NONE para as que não estão em nenhuma, que é uma resposta diferente de não perguntar. sort é recent (o padrão), oldest, name, likes ou size: size põe primeiro as listas com mais jogos, contados como o count de cada prévia (numa tierlist, os jogos ranqueados que o quadro ainda mostra), e desempata pela atualização mais recente. offset pagina qualquer ordem. before deixa só as listas atualizadas antes daquele instante, e só serve de cursor para recent.",
+          "List previews and visible counts. Filters: visibility, mode, sort, limit (1 to 48), offset, before, q, folder. folder is a folder's public_id, or NONE for the ones in no folder, which is a different answer from not asking. sort is recent (the default), oldest, name, likes or size: size puts the lists with the most games first, counted as each preview's count (on a tier list, the ranked games its board still shows), and breaks ties by the most recent update. offset pages any order. before keeps only the lists updated before that instant, and is a cursor for recent alone.",
+          "Vistas previas y recuentos visibles. Filtros: visibility, mode, sort, limit (1 a 48), offset, before, q, folder. folder es el public_id de una carpeta, o NONE para las que no están en ninguna, que es una respuesta distinta de no preguntar. sort es recent (por defecto), oldest, name, likes o size: size pone primero las listas con más juegos, contados como el count de cada vista previa (en una tierlist, los juegos clasificados que el tablero aún muestra), y desempata por la actualización más reciente. offset pagina cualquier orden. before deja solo las listas actualizadas antes de ese instante, y solo sirve de cursor para recent.",
         ],
       },
       {
@@ -3282,9 +3375,9 @@ export const RESOURCES: Resource[] = [
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Pessoas visíveis, níveis e relações com o solicitante. q, verified=1, sort: relevance, newest ou name; page: 1 a 100, 24 por página.",
-          "Visible people, levels and relationships with the caller. q, verified=1, sort: relevance, newest or name; page: 1 to 100, 24 per page.",
-          "Personas visibles, niveles y relaciones con el solicitante. q, verified=1, sort: relevance, newest o name; page: 1 a 100, 24 por página.",
+          "Pessoas visíveis, níveis e relações com o solicitante. q, verified=1, sort: relevance, newest ou name; page: 1 a 100, 24 por página. Uma conta suspensa fica de fora, inclusive do total, para todos menos a equipe e ela mesma.",
+          "Visible people, levels and relationships with the caller. q, verified=1, sort: relevance, newest or name; page: 1 to 100, 24 per page. A suspended account is left out, of the total too, for everyone but staff and itself.",
+          "Personas visibles, niveles y relaciones con el solicitante. q, verified=1, sort: relevance, newest o name; page: 1 a 100, 24 por página. Una cuenta suspendida queda fuera, también del total, para todos salvo el equipo y ella misma.",
         ],
       },
       {
@@ -3315,10 +3408,19 @@ export const RESOURCES: Resource[] = [
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Contagens visiveis e relacao com o visitante.",
-          "Visible counts and the visitor relationship.",
-          "Recuentos visibles y relacion con el visitante.",
+          "Contagens visíveis e relação com o visitante. viewer_follows diz se quem lê segue o perfil, e follows_viewer se o perfil segue quem lê (falso sem sessão e no próprio perfil). played, playing, backlog e wishlist contam as prateleiras da biblioteca como a página da biblioteca as filtra, dentro do que quem lê pode ver dela: played é o status COMPLETED, a prateleira Jogados; playing e backlog são as marcações; wishlist é a marcação ou o status WISHLIST. Um jogo rejogado conta em played e em playing.",
+          "Visible counts and the visitor relationship. viewer_follows says whether the reader follows the profile, and follows_viewer whether the profile follows the reader (false signed out and on one's own profile). played, playing, backlog and wishlist count the library's shelves the way the library page filters them, within what the reader may see of it: played is the COMPLETED status, the Played shelf; playing and backlog are the flags; wishlist is the flag or the WISHLIST status. A game being replayed counts in both played and playing.",
+          "Recuentos visibles y relación con el visitante. viewer_follows dice si quien lee sigue al perfil, y follows_viewer si el perfil sigue a quien lee (falso sin sesión y en el propio perfil). played, playing, backlog y wishlist cuentan los estantes de la biblioteca como la página de la biblioteca los filtra, dentro de lo que quien lee puede ver de ella: played es el estado COMPLETED, el estante Jugados; playing y backlog son las marcas; wishlist es la marca o el estado WISHLIST. Un juego que se rejuega cuenta en played y en playing.",
         ],
+        example: `{
+  "data": {
+    "library": 42, "played": 18, "playing": 2, "backlog": 9, "wishlist": 7,
+    "lists": 3, "reviews": 12, "diary": 30, "journeys": 20,
+    "screenshots": 15, "screenshot_games": 6, "screenshot_spoilers": 1,
+    "followers": 10, "following": 8,
+    "viewer_follows": true, "follows_viewer": false
+  }
+}`,
       },
       {
         method: "GET",
@@ -3431,9 +3533,9 @@ export const RESOURCES: Resource[] = [
           },
         ],
         summary: [
-          "As jornadas visíveis da pessoa, mais recentes primeiro, com os jogos do catálogo junto. Uma jornada é uma passagem por um jogo: estado, datas, dificuldade, até onde foi e a cópia em que foi jogada. A regra de visibilidade é a mesma de sempre: uma jornada é tão visível quanto o que há dentro dela, e sempre visível para quem a escreveu, então um estranho vê as que têm algo público e os totais dessa parte pública.",
-          "The person's visible runs, newest first, with the catalog rows beside them. A run is one pass through a game: its state, dates, difficulty, how far it got and the copy it was played on. The visibility rule is the usual one: a run is as visible as what is inside it and always visible to its author, so a stranger sees the ones with something public in them and the totals of that public part.",
-          "Los recorridos visibles de la persona, del más reciente al más antiguo, con los juegos del catálogo al lado. Un recorrido es un paso por un juego: estado, fechas, dificultad, hasta dónde llegó y la copia en que se jugó. La regla de visibilidad es la de siempre: un recorrido es tan visible como lo que hay dentro, y siempre visible para quien lo escribió.",
+          "As jornadas visíveis da pessoa, mais recentes primeiro, com os jogos do catálogo junto, no formato de /api/v1/games. Uma jornada é uma passagem por um jogo: estado, datas, dificuldade, até onde foi e a cópia em que foi jogada. A regra de visibilidade é a mesma de sempre: uma jornada é tão visível quanto o que há dentro dela, e sempre visível para quem a escreveu, então um estranho vê as que têm algo público e os totais dessa parte pública.",
+          "The person's visible runs, newest first, with the catalog rows beside them, in the shape of /api/v1/games. A run is one pass through a game: its state, dates, difficulty, how far it got and the copy it was played on. The visibility rule is the usual one: a run is as visible as what is inside it and always visible to its author, so a stranger sees the ones with something public in them and the totals of that public part.",
+          "Los recorridos visibles de la persona, del más reciente al más antiguo, con los juegos del catálogo al lado, con la forma de /api/v1/games. Un recorrido es un paso por un juego: estado, fechas, dificultad, hasta dónde llegó y la copia en que se jugó. La regla de visibilidad es la de siempre: un recorrido es tan visible como lo que hay dentro, y siempre visible para quien lo escribió.",
         ],
       },
       {
@@ -3442,9 +3544,9 @@ export const RESOURCES: Resource[] = [
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Sessoes e notas visiveis no ano, desde 2000 ate o ano atual.",
-          "Visible sessions and ratings in a year, from 2000 through the current year.",
-          "Sesiones y notas visibles del ano, desde 2000 hasta el actual.",
+          "O ano de alguém, de 2000 até o ano atual, com o que a pessoa que lê pode ver: sessions, reviews, library, lists, screenshots, journeys e totals. library traz as linhas da biblioteca que se moveram no ano (terminadas, começadas, adicionadas ou alteradas), cada uma com added e played. played diz se é um jogo jogado naquele ano: terminado ou começado no ano, adicionado no ano já num estado jogado (PLAYING, COMPLETED, DROPPED, ON_HOLD), ou ainda marcado como jogando e alterado pela última vez no ano. Pôr na lista de desejos ou no backlog, dar outra nota ou trocar a capa move a linha, mas não é jogar: conte os jogos do ano pelas sessões e pelas linhas com played.",
+          "Somebody's year, from 2000 through the current one, with what the reader may see: sessions, reviews, library, lists, screenshots, journeys and totals. library holds the library rows that moved in the year (finished, started, added or changed), each with added and played. played says whether it is a game played that year: finished or started in it, added in it already in a played state (PLAYING, COMPLETED, DROPPED, ON_HOLD), or still marked as being played and last changed in it. Wishlisting, backlogging, rating again or changing a cover moves a row but is not playing: count the year's games from the sessions and the rows with played.",
+          "El año de alguien, de 2000 hasta el actual, con lo que quien lee puede ver: sessions, reviews, library, lists, screenshots, journeys y totals. library trae las filas de la biblioteca que se movieron en el año (terminadas, empezadas, añadidas o cambiadas), cada una con added y played. played dice si es un juego jugado ese año: terminado o empezado en él, añadido en él ya en un estado jugado (PLAYING, COMPLETED, DROPPED, ON_HOLD), o todavía marcado como jugando y cambiado por última vez en él. Añadir a deseados o al backlog, cambiar la nota o la portada mueve la fila, pero no es jugar: cuenta los juegos del año por las sesiones y las filas con played.",
         ],
       },
       {
@@ -3621,9 +3723,9 @@ export const RESOURCES: Resource[] = [
         scope: "comments.read",
         bucket: "read",
         summary: [
-          "As respostas em algo, das mais antigas para as mais novas, com o autor de cada uma e a contagem de curtidas. As removidas não aparecem.",
-          "The replies on something, oldest first, with each one's author and its like count. Removed ones do not appear.",
-          "Las respuestas en algo, de las más antiguas a las más nuevas, con el autor de cada una y su cuenta de me gusta. Las eliminadas no aparecen.",
+          "As respostas em algo, das mais antigas para as mais novas, com o autor de cada uma e a contagem de curtidas. Uma resposta removida continua no lugar, com body vazio e deleted_at preenchido, para que as respostas a ela não percam a conversa; removed_by_staff diz se foi a moderação que a removeu, e não o autor ou o dono do que ela comenta. contains_spoilers diz que a moderação a marcou como spoiler, para perguntar antes de mostrar.",
+          "The replies on something, oldest first, with each one's author and its like count. A removed reply stays in its place, with an empty body and deleted_at set, so the replies to it keep their thread; removed_by_staff says whether moderation removed it, rather than its author or the owner of what it sits under. contains_spoilers says moderation marked it as a spoiler, to ask before showing it.",
+          "Las respuestas en algo, de las más antiguas a las más nuevas, con el autor de cada una y su cuenta de me gusta. Una respuesta eliminada sigue en su lugar, con body vacío y deleted_at lleno, para que las respuestas a ella no pierdan el hilo; removed_by_staff dice si la eliminó moderación, y no su autor o el dueño de lo que comenta. contains_spoilers dice que moderación la marcó como spoiler, para preguntar antes de mostrarla.",
         ],
         query: [
           {
@@ -3631,9 +3733,9 @@ export const RESOURCES: Resource[] = [
             type: "string",
             required: true,
             note: [
-              "review, list, screenshot, diary ou profile.",
-              "review, list, screenshot, diary or profile.",
-              "review, list, screenshot, diary o profile.",
+              "review, list, screenshot, diary, award ou profile.",
+              "review, list, screenshot, diary, award or profile.",
+              "review, list, screenshot, diary, award o profile.",
             ],
           },
           {

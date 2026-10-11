@@ -749,12 +749,3 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
-
-@media (max-width: 767px) {
-  /* While an edition is being edited its save bar holds the bottom of the
-     screen, and the floating "create" button sat on top of "Publish". Making
-     something else is not what anybody halfway through this is about to do. */
-  body:has(.awards-save-bar) .quick-create-mobile {
-    display: none;
-  }
-}

@@ -279,14 +279,6 @@
   width: 70px;
   height: 34px;
 }
-.profile-loading-actions,
-.profile-loading-tabs {
-  margin: 20px 0;
-}
-.profile-loading-tabs {
-  min-height: 96px;
-  border-block: 1px solid var(--shell-line);
-}
 /* The tile and its separate links for the image and game. */
 .screenshot-gallery-slot {
   position: relative;
@@ -1126,24 +1118,6 @@ details.journal-session-note > .markdown-body {
 .screenshot-edit-dialog {
   max-width: min(560px, 100%);
 }
-.screenshot-report-dialog {
-  max-width: min(440px, 100%);
-}
-.screenshot-report-trigger {
-  width: 100%;
-}
-.screenshot-report-menu {
-  min-width: max(var(--anchor-width), 260px);
-}
-/* The reasons are sentences, not words, so the rows are taller and roomier
-   than the default. The columns are the default's: an icon, the label and
-   the tick, and overriding them to two left the tick outside the row. */
-.screenshot-report-menu .editor-select-option {
-  gap: 10px;
-  min-height: 40px;
-  padding-inline: 12px;
-  line-height: 1.4;
-}
 .screenshot-author {
   display: flex;
   align-items: center;
@@ -1353,26 +1327,6 @@ details.journal-session-note > .markdown-body {
   }
   .screenshot-studio > footer button {
     flex: 1;
-  }
-  .profile-page.social-skeleton .skeleton-banner {
-    height: 360px;
-    aspect-ratio: auto;
-    border-radius: 0;
-  }
-  .skeleton-profile-header {
-    grid-template-columns: 82px minmax(0, 1fr);
-    gap: 13px;
-    margin-top: -104px;
-    padding-inline: 8px;
-  }
-  .skeleton-profile-avatar {
-    width: 82px;
-    height: 82px;
-    margin-top: 0;
-  }
-  .skeleton-profile-header > div {
-    align-self: center;
-    padding-top: 0;
   }
   .screenshot-post-body {
     padding: 14px;

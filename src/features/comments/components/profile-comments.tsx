@@ -35,11 +35,11 @@ import {
   CommentArticle,
   CommentInlineForm,
   CommentLike,
-  CommentReportDialog,
   CommunityTextArea,
   PendingComment,
 } from "./comment-parts";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { ReportDialog } from "@/components/shared/report-dialog";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { AnimatePresence } from "motion/react";
 
@@ -54,6 +54,10 @@ export type ProfileComment = {
   deleted_at: string | null;
   like_count: number;
   liked_by_viewer: boolean;
+  /** Marked as a spoiler by staff; the text waits behind a disclosure. */
+  contains_spoilers: boolean;
+  /** Removed by a moderator rather than by its author or the wall owner. */
+  removed_by_staff: boolean;
   author: {
     username: string;
     display_name: string | null;
@@ -293,36 +297,6 @@ export function ProfileComments({
     }
   }
 
-  async function report(reason: string, details: string) {
-    if (!viewerId || !reporting || pending) return;
-    setPending(`report-${reporting.id}`);
-    setError(null);
-    setErrorTarget(null);
-    const { error: reportError } = await settle(
-      api.post<{ data: unknown }>("/reports", {
-        on: "PROFILE_COMMENT",
-        id: reporting.id,
-        username: reporting.author.username,
-        reason,
-        details: details || null,
-      }),
-    );
-    if (reportError) {
-      setError(
-        tri(
-          lang,
-          "Não foi possível enviar a denúncia.",
-          "Could not send report.",
-          "No se pudo enviar la denuncia.",
-        ),
-      );
-      setErrorTarget(null);
-    } else {
-      setReporting(null);
-    }
-    setPending(null);
-  }
-
   async function copyCommentLink(commentId: string, publicId: string) {
     try {
       const url = new URL(window.location.href);
@@ -462,6 +436,8 @@ export function ProfileComments({
           id={comment.public_id}
           trunk={comment.replies.length > 0}
           deleted={deleted}
+          removedByStaff={comment.removed_by_staff}
+          spoiler={comment.contains_spoilers}
           lang={lang}
           username={comment.author.username}
           name={name}
@@ -828,13 +804,21 @@ export function ProfileComments({
         )}
       </div>
 
-      <CommentReportDialog
+      <ReportDialog
         open={Boolean(reporting)}
-        onClose={() => setReporting(null)}
-        onSubmit={(reason, details) => void report(reason, details)}
-        pending={pending === `report-${reporting?.id}`}
+        onOpenChange={(open) => {
+          if (!open) setReporting(null);
+        }}
+        subject={
+          reporting?.author.username
+            ? {
+                kind: "PROFILE_COMMENT",
+                id: reporting.id,
+                username: reporting.author.username,
+              }
+            : null
+        }
         lang={lang}
-        className="profile-comment-report"
       />
 
       <Dialog.Root

@@ -114,24 +114,30 @@ export default async function YearWrappedPage({ params }: Props) {
     0,
   );
 
-  // Every game the year touched, from either side. Writing a session is one
+  // Every game the year played, from either side. Writing a session is one
   // way to record playing something and keeping a library is the other, and a
   // page that read only the first told somebody who uses the second that they
-  // had done nothing all year.
+  // had done nothing all year. A library row counts only when the year played
+  // it (`played`): adding to the wishlist or rating again moves a row too, and
+  // used to count as a game played, even as the game of the year.
   const playedIds = [
     ...new Set([
       ...sessions.map((session) => session.igdb_id),
-      ...library.map((row) => row.igdb_id),
+      ...library.filter((row) => row.played).map((row) => row.igdb_id),
     ]),
   ];
+  // Dates arrive as YYYY-MM-DD. A row the year moved can carry a finish or a
+  // start from another year, which is not something this year did.
+  const inYear = (date: string | null) => Boolean(date?.startsWith(`${year}-`));
+  const finishedRows = library.filter((row) => inYear(row.completed_at));
   const finishedIds = new Set([
     ...sessions
       .filter((session) => session.marks_finish)
       .map((session) => session.igdb_id),
-    ...library.filter((row) => row.completed_at).map((row) => row.igdb_id),
+    ...finishedRows.map((row) => row.igdb_id),
   ]);
   const startedIds = new Set(
-    library.filter((row) => row.started_at).map((row) => row.igdb_id),
+    library.filter((row) => inYear(row.started_at)).map((row) => row.igdb_id),
   );
   const addedCount = library.filter((row) => row.added).length;
   const likedCount = library.filter((row) => row.liked).length;
@@ -158,7 +164,7 @@ export default async function YearWrappedPage({ params }: Props) {
   };
   for (const session of sessions) bump(monthOf(session.played_on));
   for (const review of reviews) bump(monthOf(review.created_at));
-  for (const row of library) bump(monthOf(row.completed_at));
+  for (const row of finishedRows) bump(monthOf(row.completed_at));
   for (const shot of screenshots) bump(monthOf(shot.created_at));
   for (const list of lists) bump(monthOf(list.created_at));
   for (const journey of journeys) bump(monthOf(journey.created_at));
@@ -204,8 +210,8 @@ export default async function YearWrappedPage({ params }: Props) {
 
   // Newest completion first, so the shelf reads as the year running backwards
   // from wherever it ended.
-  const finishedGames = library
-    .filter((row) => row.completed_at && byId.has(row.igdb_id))
+  const finishedGames = finishedRows
+    .filter((row) => byId.has(row.igdb_id))
     .sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? ""))
     .map((row) => byId.get(row.igdb_id)!)
     .filter(
@@ -300,7 +306,7 @@ export default async function YearWrappedPage({ params }: Props) {
       likedCount > 0
         ? {
             icon: <Heart size={13} />,
-            label: tri(lang, "Favoritados", "Loved", "Favoritos"),
+            label: tri(lang, "Favoritos", "Favorites", "Favoritos"),
             value: likedCount.toLocaleString(lang),
           }
         : null,

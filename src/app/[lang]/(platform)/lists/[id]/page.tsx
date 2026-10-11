@@ -30,6 +30,8 @@ import { ListViewMode } from "@/features/lists/components/list-view-mode";
 import { ListReport } from "@/features/lists/components/list-report";
 import { ListsByUsername } from "@/features/lists/components/lists-by-username";
 import { ListDraftPublish } from "@/features/lists/components/list-draft-publish";
+import { ListPlayedStats } from "@/features/lists/components/list-played-stats";
+import { RelativeTime } from "@/components/shared/relative-time";
 import { TierlistSkeleton } from "@/features/tierlists/components/tierlist-board";
 import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
@@ -358,11 +360,35 @@ export default async function ListPage({ params, searchParams }: Props) {
   const listHref = `/${lang}/lists/${list.public_id}`;
   const { context } = response;
   const standing = context.standing;
+  // Two rules decide who may comment, and both apply: the owner's, for
+  // everything they post, and this list's own (the list dialog sets it, and
+  // the database enforces both). Gating on the owner's alone showed the box
+  // on a list closed to comments, and the post then failed.
+  const follows = Boolean(context.viewer_follows);
+  const allows = (scope: CommentScope) =>
+    scope === "EVERYONE" || (scope === "FOLLOWERS" && follows);
+  const ownerScope = (owner?.content_comment_scope ??
+    "EVERYONE") as CommentScope;
+  const listScope = list.comments_scope ?? "EVERYONE";
+  const canComment =
+    Boolean(user) && (isOwner || (allows(ownerScope) && allows(listScope)));
+  // The notice under a closed box describes whichever rule is stricter.
+  const commentsScope: CommentScope =
+    ownerScope === "NOBODY" || listScope === "NOBODY"
+      ? "NOBODY"
+      : ownerScope === "FOLLOWERS" || listScope === "FOLLOWERS"
+        ? "FOLLOWERS"
+        : "EVERYONE";
+  const updated = (
+    <small>
+      {tri(lang, "Atualizada", "Updated", "Actualizada")}{" "}
+      <RelativeTime value={list.updated_at} lang={lang} />
+    </small>
+  );
 
   if (list.kind === "TIERLIST") {
     const t = uiText(lang);
     const likeState = context.like;
-    const follow = context.viewer_follows;
     const rankedCount = response.live_ids.length;
     return (
       <main className="social-page">
@@ -381,13 +407,14 @@ export default async function ListPage({ params, searchParams }: Props) {
             lang={lang}
           />
           {list.description && <p>{list.description}</p>}
-          <div className="list-detail-meta">
+          <div className="list-detail-meta flex-wrap">
             <span className="list-preview-mode" data-mode="tierlist">
               <LayoutGrid size={13} aria-hidden /> Tierlist
             </span>
             <small>
               {rankedCount} {rankedCount === 1 ? t.gameLower : t.gamesLower}
             </small>
+            {updated}
             {/* Where its owner filed it, and a way back to the rest of that
               folder. Theirs alone: a folder is how somebody arranges their own
               shelves, and it says nothing about the list to anybody else. */}
@@ -415,11 +442,12 @@ export default async function ListPage({ params, searchParams }: Props) {
             <ShareButton
               className="content-share-action"
               title={list.name}
-              text={
-                lang === "pt-BR"
-                  ? `Tierlist por @${owner?.username} no uloggd`
-                  : `Tierlist by @${owner?.username} on uloggd`
-              }
+              text={tri(
+                lang,
+                `Tierlist por @${owner?.username} no uloggd`,
+                `Tierlist by @${owner?.username} on uloggd`,
+                `Tierlist de @${owner?.username} en uloggd`,
+              )}
               label={t.share}
               copiedLabel={t.linkCopied}
               lang={lang}
@@ -486,13 +514,8 @@ export default async function ListPage({ params, searchParams }: Props) {
           contentId={list.id}
           ownerId={list.profile_id}
           viewerId={user?.id ?? null}
-          canComment={
-            Boolean(user) &&
-            (isOwner ||
-              owner?.content_comment_scope === "EVERYONE" ||
-              (owner?.content_comment_scope === "FOLLOWERS" && Boolean(follow)))
-          }
-          commentsScope={owner?.content_comment_scope as CommentScope}
+          canComment={canComment}
+          commentsScope={commentsScope}
           lang={lang}
         />
       </main>
@@ -501,10 +524,8 @@ export default async function ListPage({ params, searchParams }: Props) {
 
   const items = [...(list.items ?? [])].sort((a, b) => a.position - b.position);
   const likeState = context.like;
-  const follow = context.viewer_follows;
   const coverOwner =
     context.custom_cover_scope === "EVERYONE" ? list.profile_id : user?.id;
-  const pt = lang === "pt-BR";
   const t = uiText(lang);
   const isRanked = Boolean(list.ranked);
   return (
@@ -524,7 +545,7 @@ export default async function ListPage({ params, searchParams }: Props) {
           lang={lang}
         />
         {list.description && <p>{list.description}</p>}
-        <div className="list-detail-meta">
+        <div className="list-detail-meta flex-wrap">
           <span
             className="list-preview-mode"
             data-ranked={isRanked || undefined}
@@ -541,6 +562,7 @@ export default async function ListPage({ params, searchParams }: Props) {
           <small>
             {items.length} {items.length === 1 ? t.gameLower : t.gamesLower}
           </small>
+          {updated}
           {/* Where its owner filed it, and a way back to the rest of that
             folder. Theirs alone: a folder is how somebody arranges their own
             shelves, and it says nothing about the list to anybody else. */}
@@ -556,6 +578,15 @@ export default async function ListPage({ params, searchParams }: Props) {
               </Link>
             ))}
         </div>
+        {/* The reader's own way through the list, from the library rows the
+            list read already returns; nothing to say to somebody signed out. */}
+        {user && items.length > 0 && (
+          <ListPlayedStats
+            gameIds={items.map((item) => item.igdb_id)}
+            initial={response.viewer_states ?? []}
+            lang={lang}
+          />
+        )}
         <div className="list-detail-social">
           <LikeButton
             contentType="list"
@@ -568,15 +599,26 @@ export default async function ListPage({ params, searchParams }: Props) {
           <ShareButton
             className="content-share-action"
             title={list.name}
-            text={
-              pt
-                ? `Lista de jogos por @${owner?.username} no uloggd`
-                : `Game list by @${owner?.username} on uloggd`
-            }
+            text={tri(
+              lang,
+              `Lista de jogos por @${owner?.username} no uloggd`,
+              `Game list by @${owner?.username} on uloggd`,
+              `Lista de juegos de @${owner?.username} en uloggd`,
+            )}
             label={t.share}
             copiedLabel={t.linkCopied}
             lang={lang}
           />
+          {/* As on a tier list: anybody signed in who cannot edit it. A
+              collection or a ranking had no way to be reported from its
+              page at all. */}
+          {user && !canEdit && (
+            <ListReport
+              listId={list.id}
+              ownerUsername={owner.username}
+              lang={lang}
+            />
+          )}
           <StaffRemove
             kind="LIST"
             id={list.id}
@@ -640,21 +682,13 @@ export default async function ListPage({ params, searchParams }: Props) {
           lang={lang}
         />
       </Suspense>
-      {/* Who can comment is a profile-wide preference now, the list dialog no
-          longer carries a per-list override, so gating on the stored column
-          would apply a rule the owner has no way to see or change. */}
       <ContentComments
         contentType="list"
         contentId={list.id}
         ownerId={list.profile_id}
         viewerId={user?.id ?? null}
-        canComment={
-          Boolean(user) &&
-          (isOwner ||
-            owner?.content_comment_scope === "EVERYONE" ||
-            (owner?.content_comment_scope === "FOLLOWERS" && Boolean(follow)))
-        }
-        commentsScope={owner?.content_comment_scope as CommentScope}
+        canComment={canComment}
+        commentsScope={commentsScope}
         lang={lang}
       />
     </main>

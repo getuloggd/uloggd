@@ -1,17 +1,12 @@
 /* Authentication */
-.settings-page-header p,
 .profile-details-form header p {
   margin: 0;
   color: var(--screen-muted);
   font-size: 0.6875rem;
   line-height: 1.55;
 }
-.settings-main,
 .profile-settings-content {
   min-width: 0;
-}
-.profile-image-actions button:has(svg.lucide-trash-2):hover {
-  color: var(--danger-text);
 }
 @keyframes modal-center-in {
   from {
@@ -34,13 +29,11 @@
 .cover-modal-backdrop[data-closed],
 .media-lightbox-backdrop[data-closed],
 .cookie-modal-backdrop[data-closed],
-.profile-crop-backdrop[data-closed],
 .search-modal-backdrop[data-closed] {
   animation: veil-out var(--motion-instant) var(--ease-out);
 }
 .cover-modal[data-closed],
-.cookie-modal[data-closed],
-.profile-crop-modal[data-closed] {
+.cookie-modal[data-closed] {
   animation: modal-center-out var(--motion-quick) var(--ease-in);
 }
 .media-lightbox[data-closed],

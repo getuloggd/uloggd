@@ -420,3 +420,24 @@ export async function giveCopies(
       );
   });
 }
+
+/**
+ * Recounts uloggd's own numbers for every game from the rows in the database.
+ *
+ * In production the catalogue sync runs this every few minutes; under the
+ * harness nothing does, so a game's page showed "no players here" or not
+ * depending on whatever rows an old sync had left. It writes only
+ * public.game_community_stats, which is derived from the other tables and
+ * holds nobody's own rows, so it is the one fixture that is not tied to an
+ * account. Returns how many games have numbers.
+ */
+export async function rebuildCommunityStats() {
+  return withDatabase(
+    async (client) =>
+      (
+        await client.query<{ written: number }>(
+          "select private.rebuild_game_community_stats() as written",
+        )
+      ).rows[0].written,
+  );
+}

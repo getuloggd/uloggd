@@ -302,7 +302,21 @@ async function loadCatalogue(
       games: laneGames.hiddenGems,
       meta: (game: Game) =>
         communityRatings.get(game.id)?.count
-          ? `${communityRatings.get(game.id)!.rating}/100 · ${communityRatings.get(game.id)!.count.toLocaleString(lang)} ${tri(lang, "avaliações no uloggd", "ratings on uloggd", "valoraciones en uloggd")}`
+          ? `${communityRatings.get(game.id)!.rating}/100 · ${communityRatings.get(game.id)!.count.toLocaleString(lang)} ${
+              communityRatings.get(game.id)!.count === 1
+                ? tri(
+                    lang,
+                    "avaliação no uloggd",
+                    "rating on uloggd",
+                    "valoración en uloggd",
+                  )
+                : tri(
+                    lang,
+                    "avaliações no uloggd",
+                    "ratings on uloggd",
+                    "valoraciones en uloggd",
+                  )
+            }`
           : game.releaseYear
             ? String(game.releaseYear)
             : d.home.releaseDatePending,

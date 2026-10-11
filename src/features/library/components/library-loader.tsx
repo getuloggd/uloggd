@@ -233,6 +233,7 @@ export function LibraryBody({ lang, owner }: { lang: UiLang; owner: boolean }) {
       <LibraryCollectionSkeleton
         view={params.get("view") === "list" ? "list" : "grid"}
         copies={params.get("shelf") === "copies"}
+        views={owner}
       />
     );
 

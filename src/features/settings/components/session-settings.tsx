@@ -14,8 +14,19 @@ import {
 } from "lucide-react";
 import { api, settle, isReadAccessFailure } from "@/shared/api/api-client";
 import { authClient } from "@/integrations/better-auth/client";
+import { statusPillClass } from "@/components/ui/status-pill";
 import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
+import {
+  SettingsCard,
+  SettingsResult,
+  settingsButtonClass,
+  settingsErrorClass,
+  settingsRowClass,
+} from "./settings-card";
+import { SettingsListSkeleton } from "./settings-parts";
+import type { SecurityFact } from "./security-overview";
 
 type Session = {
   id: string;
@@ -74,29 +85,59 @@ function isMobile(userAgent: string | null) {
 }
 
 /**
- * Where the account is signed in, with a way to sign each one out.
- *
- * The current session is marked and its sign-out routes through the normal
- * sign-out flow rather than the revoke call: revoking your own session server
- * side leaves the browser holding cookies for a session that no longer
- * exists, which looks signed in and fails on everything.
+ * The list as it should read: this session first, whatever its last
+ * activity, then the others by most recent. The server orders by activity
+ * alone, so the session somebody is checking from could sit anywhere.
  */
-export function SessionSettings({ lang }: { lang: UiLang }) {
+export function orderSessions<T extends { id: string }>(
+  sessions: T[],
+  currentId: string | null,
+) {
+  return [
+    ...sessions.filter((session) => session.id === currentId),
+    ...sessions.filter((session) => session.id !== currentId),
+  ];
+}
+
+/**
+ * Where the account is signed in, with a way to sign each one out, or all of
+ * them but this one at once.
+ *
+ * The current session is marked and never offered a sign-out here: revoking
+ * your own session server side leaves the browser holding cookies for a
+ * session that no longer exists, which looks signed in and fails on
+ * everything. Signing out of this device is the account menu's job.
+ */
+export function SessionSettings({
+  lang,
+  onCountChange,
+}: {
+  lang: UiLang;
+  /**
+   * How many sessions are active, once known, or "failed" when the card could
+   * not read them; for the security summary.
+   */
+  onCountChange?: (count: SecurityFact<number>) => void;
+}) {
   const t = uiText(lang);
   const still = useStill();
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
   const [readError, setReadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
     void (async () => {
+      // A connection that drops makes getSession throw rather than answer;
+      // uncaught, the list's own answer was lost with it and the card and
+      // its summary pill stayed on a placeholder for good.
       const [listed, { data: claims }] = await Promise.all([
         settle(api.get<{ data: Session[] }>("/account/sessions")),
-        authClient.getSession(),
+        authClient.getSession().catch(() => ({ data: null })),
       ]);
       if (!active) return;
       if (listed.error) {
@@ -113,43 +154,92 @@ export function SessionSettings({ lang }: { lang: UiLang }) {
     };
   }, [attempt]);
 
+  useEffect(() => {
+    onCountChange?.(sessions ? sessions.length : readError ? "failed" : null);
+  }, [sessions, readError, onCountChange]);
+
   async function revoke(id: string) {
     setPending(id);
-    setError(false);
+    setError(null);
+    setResult(null);
     const { error: failed } = await settle(
       api.delete<{ data: unknown }>(`/account/sessions/${id}`),
     );
     setPending(null);
     if (failed) {
-      setError(true);
+      setError(
+        tri(
+          lang,
+          "Não foi possível desconectar. Tente novamente.",
+          "Could not sign out. Try again.",
+          "No se pudo desconectar. Inténtalo de nuevo.",
+        ),
+      );
       return;
     }
-    setSessions((current) =>
-      current ? current.filter((session) => session.id !== id) : current,
+    setSessions((list) =>
+      list ? list.filter((session) => session.id !== id) : list,
+    );
+    setResult(
+      tri(
+        lang,
+        "Sessão desconectada.",
+        "Session signed out.",
+        "Sesión desconectada.",
+      ),
     );
   }
 
+  async function revokeOthers() {
+    setPending("others");
+    setError(null);
+    setResult(null);
+    try {
+      const { error: failed } = await authClient.revokeOtherSessions();
+      if (failed) throw new Error("Could not revoke");
+      setSessions((list) =>
+        list ? list.filter((session) => session.id === currentId) : list,
+      );
+      setResult(
+        tri(
+          lang,
+          "Todas as outras sessões foram desconectadas.",
+          "Every other session was signed out.",
+          "Se desconectaron todas las demás sesiones.",
+        ),
+      );
+    } catch {
+      setError(
+        tri(
+          lang,
+          "Não foi possível desconectar as outras sessões. Tente novamente.",
+          "Could not sign out the other sessions. Try again.",
+          "No se pudieron desconectar las demás sesiones. Inténtalo de nuevo.",
+        ),
+      );
+    } finally {
+      setPending(null);
+    }
+  }
+
   const date = localFormatter(lang, "dayMonthTime");
+  const ordered = sessions ? orderSessions(sessions, currentId) : null;
+  const others = ordered
+    ? ordered.filter((session) => session.id !== currentId).length
+    : 0;
 
   return (
-    <section className="settings-security-card">
-      <header>
-        <span>
-          <MonitorSmartphone size={20} />
-        </span>
-        <div>
-          <h2>{t.sessions}</h2>
-          <p>
-            {tri(
-              lang,
-              "Onde esta conta está conectada agora. Se algo aqui não for você, desconecte e troque a senha.",
-              "Where this account is signed in right now. If something here is not you, sign it out and change your password.",
-              "Dónde está conectada esta cuenta ahora. Si algo aquí no eres tú, desconéctalo y cambia tu contraseña.",
-            )}
-          </p>
-        </div>
-      </header>
-
+    <SettingsCard
+      id="security-sessions-title"
+      icon={MonitorSmartphone}
+      title={t.sessions}
+      description={tri(
+        lang,
+        "Onde esta conta está conectada agora. Se algo aqui não for você, desconecte e troque a senha.",
+        "Where this account is signed in right now. If something here is not you, sign it out and change your password.",
+        "Dónde está conectada esta cuenta ahora. Si algo aquí no eres tú, desconéctalo y cambia tu contraseña.",
+      )}
+    >
       {readError && (
         <LoadError
           lang={lang}
@@ -162,20 +252,27 @@ export function SessionSettings({ lang }: { lang: UiLang }) {
           )}
         />
       )}
-      {sessions === null && readError ? null : sessions === null ? (
-        <p className="settings-passkey-loading">
-          <LoaderCircle className="spin" size={15} aria-hidden />
-          {t.loading}
-        </p>
+      {ordered === null ? (
+        readError ? null : (
+          <SettingsListSkeleton lang={lang} rows={2} />
+        )
       ) : (
-        <ul className="session-list">
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           <AnimatePresence initial={false}>
-            {sessions.map((session) => {
+            {ordered.map((session) => {
               const current = session.id === currentId;
               const device = describeDevice(session.user_agent);
               const DeviceIcon = isMobile(session.user_agent)
                 ? Smartphone
                 : Monitor;
+              const name =
+                device ??
+                tri(
+                  lang,
+                  "Navegador não identificado",
+                  "Unidentified browser",
+                  "Navegador no identificado",
+                );
               return (
                 <motion.li
                   key={session.id}
@@ -186,42 +283,59 @@ export function SessionSettings({ lang }: { lang: UiLang }) {
                       ? { duration: 0 }
                       : { duration: MOTION_MS.quick / 1000, ease: EASE_OUT }
                   }
-                  data-current={current || undefined}
+                  className={cn(
+                    settingsRowClass,
+                    "flex-wrap",
+                    current && "border-brand/35",
+                  )}
                 >
-                  <DeviceIcon size={17} aria-hidden />
-                  <span className="session-copy">
-                    <strong>
-                      {device ??
-                        tri(
-                          lang,
-                          "Navegador não identificado",
-                          "Unidentified browser",
-                          "Navegador no identificado",
+                  <span className="flex min-w-0 flex-[1_1_220px] items-center gap-3">
+                    <DeviceIcon
+                      size={17}
+                      aria-hidden
+                      className="flex-none text-dim"
+                    />
+                    <span className="grid min-w-0 gap-0.5">
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <strong className="text-12 font-[620] text-fg">
+                          {name}
+                        </strong>
+                        {current && (
+                          <span className={statusPillClass({ tone: "brand" })}>
+                            {tri(
+                              lang,
+                              "esta sessão",
+                              "this session",
+                              "esta sesión",
+                            )}
+                          </span>
                         )}
-                      {current && (
-                        <em>
-                          {tri(
-                            lang,
-                            "esta sessão",
-                            "this session",
-                            "esta sesión",
-                          )}
-                        </em>
-                      )}
-                    </strong>
-                    <small>
-                      {/* The address is what identifies a session when the
-                          browser could not be named, so it leads. */}
-                      {session.ip ? `${cleanIp(session.ip)} · ` : ""}
-                      {tri(lang, "ativa em", "active", "activa")}{" "}
-                      {date.format(new Date(session.refreshed_at))}
-                    </small>
+                      </span>
+                      <small className="text-11 text-muted">
+                        {/* The address is what identifies a session when the
+                            browser could not be named, so it leads. */}
+                        {session.ip ? `${cleanIp(session.ip)} · ` : ""}
+                        {tri(lang, "entrou em", "signed in", "entró el")}{" "}
+                        {date.format(new Date(session.created_at))}
+                        {" · "}
+                        {tri(lang, "ativa em", "active", "activa el")}{" "}
+                        {date.format(new Date(session.refreshed_at))}
+                      </small>
+                    </span>
                   </span>
                   {!current && (
                     <button
                       type="button"
                       onClick={() => void revoke(session.id)}
                       disabled={pending !== null}
+                      aria-label={tri(
+                        lang,
+                        `Desconectar ${name}`,
+                        `Sign out ${name}`,
+                        `Desconectar ${name}`,
+                      )}
+                      className={settingsButtonClass}
+                      data-ui
                     >
                       {pending === session.id ? (
                         <LoaderCircle className="spin" size={13} aria-hidden />
@@ -237,16 +351,35 @@ export function SessionSettings({ lang }: { lang: UiLang }) {
           </AnimatePresence>
         </ul>
       )}
+      {others > 1 && (
+        <div>
+          <button
+            type="button"
+            onClick={() => void revokeOthers()}
+            disabled={pending !== null}
+            className={settingsButtonClass}
+            data-ui
+          >
+            {pending === "others" ? (
+              <LoaderCircle className="spin" size={14} aria-hidden />
+            ) : (
+              <LogOut size={14} aria-hidden />
+            )}
+            {tri(
+              lang,
+              "Desconectar todas as outras",
+              "Sign out all other sessions",
+              "Desconectar todas las demás",
+            )}
+          </button>
+        </div>
+      )}
       {error && (
-        <p className="settings-security-error" role="alert">
-          {tri(
-            lang,
-            "Não foi possível desconectar. Tente novamente.",
-            "Could not sign out. Try again.",
-            "No se pudo desconectar. Inténtalo de nuevo.",
-          )}
+        <p className={settingsErrorClass} role="alert">
+          {error}
         </p>
       )}
-    </section>
+      <SettingsResult>{result}</SettingsResult>
+    </SettingsCard>
   );
 }

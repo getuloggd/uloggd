@@ -408,12 +408,6 @@ and route recovery. */
   }
 }
 
-@media (max-width: 960px) {
-  .home-loading-rail {
-    display: none;
-  }
-}
-
 @media (max-width: 620px) {
   .platform-content > .home-community-shell {
     margin-top: 0;
@@ -465,22 +459,6 @@ and route recovery. */
   .home-catalog-shelf {
     padding-inline: 18px;
   }
-  .home-loading-feature {
-    align-items: stretch;
-    flex-direction: column;
-    min-height: 230px;
-    padding: 88px 18px 22px;
-  }
-
-  .home-loading-feature > span {
-    width: 100%;
-    height: 40px;
-  }
-
-  .home-loading-section {
-    padding: 26px 18px 30px;
-  }
-
   .home-loading-covers {
     grid-auto-columns: 132px;
     grid-template-columns: none;
@@ -489,10 +467,6 @@ and route recovery. */
   }
 
   .home-loading-reviews {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-loading-discovery-lane {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -508,10 +482,6 @@ and route recovery. */
 
   .game-route-skeleton-stage .game-route-skeleton-cover {
     width: 100%;
-  }
-
-  .game-route-skeleton-stage .game-route-skeleton-rail {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .game-wide-content .game-details {

@@ -1,10 +1,75 @@
 "use client";
 
 import * as Dialog from "./dialog";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogMarkClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "./dialog-skin";
 import { TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+
+// The guards on the page that hold unsaved work right now, and whether the
+// page is leaving on purpose. Settings keeps every opened tab mounted, so a
+// Profile draft keeps its guard while the reader is on the Data tab; "Entrar
+// de novo" and deleting the account sign out first and navigate after, and
+// the browser's "Leave site?" then came up with the session already gone.
+const holders = new Set<symbol>();
+const listeners = new Set<() => void>();
+let leavingOnPurpose = false;
+
+function announce() {
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Marks some unsaved work as held until the returned function is called.
+ * Each guard calls it while it is dirty.
+ */
+export function holdUnsavedWork() {
+  const token = Symbol("unsaved work");
+  holders.add(token);
+  announce();
+  return () => {
+    if (holders.delete(token)) announce();
+  };
+}
+
+/** Whether anything on the page holds unsaved work, for a control to say so. */
+export function useUnsavedWork() {
+  return useSyncExternalStore(
+    subscribe,
+    () => holders.size > 0,
+    () => false,
+  );
+}
+
+/**
+ * For a page about to navigate away on purpose, after it has said what will
+ * be lost: the browser's own prompt must not ask again once the session it
+ * would keep is already gone.
+ */
+export function leaveWithoutAsking() {
+  leavingOnPurpose = true;
+}
+
+/** Whether closing or leaving the page now should bring up the browser's prompt. */
+export function asksBeforeUnload() {
+  return holders.size > 0 && !leavingOnPurpose;
+}
 
 /**
  * Warns before leaving a screen with unsaved edits.
@@ -17,6 +82,9 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
  * Closing the tab still goes through beforeunload, whose dialog we cannot
  * style or replace. It stays on anyway: an unstyled warning beats losing the
  * text someone just wrote.
+ *
+ * Drawn on the site's dialog skin, the way every other "this will be lost"
+ * question is (the library's ConfirmDialog), with the safe answer first.
  */
 export function UnsavedChangesGuard({
   dirty,
@@ -32,6 +100,7 @@ export function UnsavedChangesGuard({
 
   useEffect(() => {
     if (!dirty) return;
+    const release = holdUnsavedWork();
 
     const onClick = (event: MouseEvent) => {
       if (
@@ -61,12 +130,13 @@ export function UnsavedChangesGuard({
     };
 
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
+      if (asksBeforeUnload()) event.preventDefault();
     };
 
     document.addEventListener("click", onClick, true);
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
+      release();
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("beforeunload", onBeforeUnload);
     };
@@ -80,35 +150,40 @@ export function UnsavedChangesGuard({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="recent-unfollow-overlay" />
-        <Dialog.Content className="recent-unfollow-dialog">
-          <span className="recent-unfollow-mark" aria-hidden>
+        <Dialog.Overlay className={dialogBackdropClass()} />
+        <Dialog.Content
+          className={dialogPopupClass({ size: "sm", tone: "danger" })}
+        >
+          <span className={dialogMarkClass({ tone: "danger" })} aria-hidden>
             <TriangleAlert size={20} />
           </span>
-          <Dialog.Title>
-            {tri(
-              lang,
-              "Sair sem salvar?",
-              "Leave without saving?",
-              "¿Salir sin guardar?",
-            )}
-          </Dialog.Title>
-          <Dialog.Description>
-            {message ??
-              tri(
+          <div className="min-w-0">
+            <Dialog.Title className={dialogTitleClass}>
+              {tri(
                 lang,
-                "Você tem alterações que ainda não foram salvas. Se sair agora, elas serão perdidas.",
-                "You have changes that have not been saved. If you leave now, they will be lost.",
-                "Tienes cambios sin guardar. Si sales ahora, se perderán.",
+                "Sair sem salvar?",
+                "Leave without saving?",
+                "¿Salir sin guardar?",
               )}
-          </Dialog.Description>
-          <footer>
-            <Dialog.Close>
+            </Dialog.Title>
+            <Dialog.Description className={dialogDescriptionClass}>
+              {message ??
+                tri(
+                  lang,
+                  "Você tem alterações que ainda não foram salvas. Se sair agora, elas serão perdidas.",
+                  "You have changes that have not been saved. If you leave now, they will be lost.",
+                  "Tienes cambios sin guardar. Si sales ahora, se perderán.",
+                )}
+            </Dialog.Description>
+          </div>
+          <footer className={dialogFooterClass}>
+            <Dialog.Close className={dialogActionClass()} data-ui>
               {tri(lang, "Continuar aqui", "Stay here", "Quedarme aquí")}
             </Dialog.Close>
             <button
               type="button"
-              data-danger
+              className={dialogActionClass({ tone: "danger" })}
+              data-ui
               onClick={() => {
                 const next = target;
                 setTarget(null);

@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { moderationActionLabel } from "@/features/moderation/moderation";
+import {
+  MODERATION_ACTIONS,
+  moderationActionLabel,
+} from "@/features/moderation/moderation";
 
 /**
  * Every decision the audit log can show is written in words.
@@ -45,4 +48,28 @@ test("no action reaches the audit log unnamed", async () => {
       `${action} has no label and falls back to its own name`,
     );
   }
+});
+
+/**
+ * The newest constraint, from the migration that added the release, reopen
+ * and spoiler actions, is checked the same way, and the audit log's filter
+ * offers exactly the actions the database allows.
+ */
+test("the actions 0116 allows are named and offered by the audit filter", async () => {
+  const sql = await readFile(
+    path.join(ROOT, "db", "migrations", "0116_moderation_and_integrity.sql"),
+    "utf8",
+  );
+  const check =
+    /moderation_actions_type_check CHECK \(action IN \(([^)]+)\)/i.exec(sql);
+  assert.ok(check, "0116 no longer states the actions it allows");
+  const actions = [...check[1].matchAll(/'([A-Z_]+)'/g)].map((one) => one[1]);
+  for (const action of actions)
+    for (const lang of ["pt-BR", "en", "es"] as const)
+      assert.notEqual(
+        moderationActionLabel(action, lang),
+        action.replaceAll("_", " ").toLowerCase(),
+        `${action} has no ${lang} label`,
+      );
+  assert.deepEqual([...MODERATION_ACTIONS].sort(), [...actions].sort());
 });

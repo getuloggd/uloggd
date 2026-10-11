@@ -12,7 +12,7 @@ test.describe("site API reads", () => {
   test.skip(!canSignIn, "needs a database fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
-    await Promise.all(accounts.map(destroyAccount));
+    for (const account of accounts) await destroyAccount(account);
   });
   test("quick search retains original covers and isolates personalization", async ({
     context,

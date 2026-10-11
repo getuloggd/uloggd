@@ -24,6 +24,7 @@ import {
   type GameStatus,
 } from "@/features/games/game-actions";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { ConfirmDialog, ConfirmList } from "./confirm-dialog";
 
 /**
  * Statuses behind the submenu.
@@ -92,6 +93,7 @@ export function GameQuickActions({
   const t = uiText(lang);
   const labels = statusLabels(lang);
   const [listOpen, setListOpen] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   return (
     <>
@@ -216,7 +218,9 @@ export function GameQuickActions({
               onCheckedChange={(value) => void update("liked", value === true)}
             >
               <Heart size={13} fill={state?.liked ? "currentColor" : "none"} />
-              {t.like}
+              {/* "Favorito", the word the card's mark, the shelf and the
+                  profile use for the same heart. */}
+              {t.favorite}
               <DropdownMenu.ItemIndicator>
                 <Check size={13} />
               </DropdownMenu.ItemIndicator>
@@ -237,7 +241,7 @@ export function GameQuickActions({
                 <DropdownMenu.Item
                   tone="danger"
                   disabled={Boolean(pending)}
-                  onSelect={onRemove}
+                  onSelect={() => setConfirmRemove(true)}
                 >
                   <Trash2 size={13} />
                   {tri(
@@ -258,6 +262,60 @@ export function GameQuickActions({
         open={listOpen}
         onOpenChange={setListOpen}
       />
+      {/* It went on the first click, with no undo, and the menu item is one
+          row under "Add to list". It asks now, and says that only the
+          library's own marks go: what was written about the game stays. */}
+      {removable && onRemove && (
+        <ConfirmDialog
+          open={confirmRemove}
+          onOpenChange={setConfirmRemove}
+          lang={lang}
+          icon={<Trash2 size={20} />}
+          title={tri(
+            lang,
+            `Remover ${game.name} da biblioteca?`,
+            `Remove ${game.name} from your library?`,
+            `¿Quitar ${game.name} de tu biblioteca?`,
+          )}
+          description={tri(
+            lang,
+            "Saem o status, a nota, a capa escolhida e as marcações de jogando, backlog, lista de desejos e favorito.",
+            "The status, rating, chosen cover and the playing, backlog, wishlist and favorite marks go.",
+            "Se van el estado, la nota, la portada elegida y las marcas de jugando, backlog, lista de deseos y favorito.",
+          )}
+          confirmLabel={t.remove}
+          onConfirm={() => {
+            setConfirmRemove(false);
+            onRemove();
+          }}
+        >
+          <p className="mt-3 mb-0 text-12 leading-relaxed text-pretty text-muted">
+            {tri(
+              lang,
+              "Continuam guardados:",
+              "These stay:",
+              "Se quedan guardados:",
+            )}
+          </p>
+          <ConfirmList
+            items={[
+              tri(lang, "suas cópias", "your copies", "tus copias"),
+              tri(
+                lang,
+                "jornadas e sessões do diário",
+                "runs and diary sessions",
+                "recorridos y sesiones del diario",
+              ),
+              tri(
+                lang,
+                "avaliações e capturas",
+                "reviews and screenshots",
+                "reseñas y capturas",
+              ),
+            ]}
+          />
+        </ConfirmDialog>
+      )}
     </>
   );
 }

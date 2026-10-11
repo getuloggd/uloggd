@@ -1,5 +1,39 @@
+import { cn } from "@/shared/utils/utils";
+import { HighlightListsSkeleton } from "./highlight-lists-skeleton";
+import { HighlightShotsSkeleton } from "./highlight-shots-skeleton";
 import { ShelfSkeleton } from "./shelf-skeleton";
 
+/**
+ * A section heading while the route waits: the heading's own element, so the
+ * line is its height, with a bar where the words go. The route's loading
+ * state is not given the locale, and the words arrive with the page a moment
+ * later in the same place.
+ */
+function HeadingBar({ width = "w-44" }: { width?: string }) {
+  return (
+    <h2>
+      <span
+        className={cn(
+          "skeleton-block inline-block h-[0.9em] max-w-full rounded-6 align-[-0.1em]",
+          width,
+        )}
+      />
+    </h2>
+  );
+}
+
+/**
+ * Home, waiting, in the order and the frames the page and its client
+ * sections draw: the intro band, the community highlights (popular lists
+ * beside the screenshots, two thirds and one third, one column on a phone),
+ * then the recent reviews. Each part uses the placeholders its section shows
+ * on its own first read, so the hand-over from the route to the sections
+ * changes nothing.
+ *
+ * The viewer's shelves are not drawn: they exist only for somebody signed in
+ * with a library, which the route cannot know, and they hold their own place
+ * when they load.
+ */
 export function HomePageSkeleton() {
   return (
     <div
@@ -9,24 +43,51 @@ export function HomePageSkeleton() {
       data-page-skeleton="home"
     >
       <div className="feed home-community-main">
-        <header className="home-community-intro home-route-skeleton-intro">
+        <header className="home-community-intro">
+          {/* The spotlight's own paragraph and spans (HomeSpotlight), so the
+              kicker and the game's name sit on the page's line heights at
+              every width, with a bar where the words go; then the two links
+              at their 40px. The band was drawn as two free bars and two 48px
+              blocks, and on a phone everything under it rose 12px when the
+              page arrived. */}
           <div>
-            <span className="skeleton-block" />
-            <span className="skeleton-block" />
+            <p className="home-spotlight">
+              <span className="home-spotlight-kicker">
+                <span className="skeleton-block inline-block h-[0.9em] w-28 rounded-4 align-[-0.1em]" />
+              </span>
+              <span className="home-spotlight-name">
+                <span className="skeleton-block h-[1.1em] w-[min(20rem,70vw)] rounded-6" />
+              </span>
+            </p>
           </div>
           <div className="home-community-actions">
-            <span className="skeleton-block" />
-            <span className="skeleton-block" />
+            <span className="skeleton-block h-10 w-40 rounded-8 max-sm:w-full" />
+            <span className="skeleton-block h-10 w-44 rounded-8 max-sm:w-full" />
           </div>
         </header>
-        <section className="home-highlights-loading">
-          <ShelfSkeleton layout="reviews" count={2} />
-        </section>
-        <section className="home-playing-section">
-          <ShelfSkeleton layout="covers" count={8} />
-        </section>
+        <div className="home-community-highlights">
+          <section className="home-highlight-lists">
+            <div className="home-section-heading">
+              <HeadingBar />
+              <span className="skeleton-block h-3 w-24 rounded-4" />
+            </div>
+            <HighlightListsSkeleton />
+          </section>
+          <section className="home-highlight-shots">
+            <div className="home-section-heading">
+              <HeadingBar width="w-52" />
+            </div>
+            <HighlightShotsSkeleton />
+          </section>
+        </div>
         <section className="home-reviews-section">
-          <ShelfSkeleton layout="reviews" count={3} />
+          <div className="home-section-heading">
+            <div>
+              <HeadingBar width="w-48" />
+            </div>
+            <span className="skeleton-block h-3 w-16 rounded-4" />
+          </div>
+          <ShelfSkeleton layout="reviews" count={4} />
         </section>
       </div>
     </div>

@@ -128,108 +128,6 @@ and lists */
     animation: skeleton-pulse 1.4s ease-in-out infinite alternate;
   }
 }
-.skeleton-title {
-  width: min(280px, 65%);
-  height: 32px;
-  margin-top: 32px;
-}
-.skeleton-subtitle {
-  width: min(460px, 85%);
-  height: 13px;
-  margin-top: 12px;
-}
-.skeleton-banner {
-  width: 100%;
-  height: clamp(144px, 15vw, 200px);
-  margin: 0;
-  border-radius: 12px;
-}
-.profile-page.social-skeleton .skeleton-banner {
-  width: calc(100% + var(--profile-page-gutter) * 2);
-  height: clamp(320px, 34vw, 430px);
-  margin-inline: calc(var(--profile-page-gutter) * -1);
-  border-radius: 12px;
-}
-.skeleton-profile-header {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  align-items: start;
-  gap: 20px;
-  margin-top: -128px;
-  padding-inline: 28px;
-}
-.skeleton-profile-avatar {
-  width: 112px;
-  height: 112px;
-  margin-top: 56px;
-  border-radius: 50%;
-}
-.skeleton-profile-header > div {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-  padding-top: 68px;
-}
-.skeleton-profile-header .skeleton-title,
-.skeleton-profile-header .skeleton-subtitle {
-  margin-top: 0;
-}
-
-.skeleton-card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 14px;
-  margin-top: 46px;
-}
-.skeleton-cover-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 14px;
-  margin-top: 46px;
-}
-.skeleton-cover-grid > span {
-  aspect-ratio: 3 / 4;
-  border-radius: 10px;
-}
-.shelf-cover-skeleton {
-  aspect-ratio: 3 / 4;
-  border-radius: 10px;
-}
-.skeleton-review-card {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 18px;
-  max-width: 780px;
-  margin-top: 32px;
-  padding: 22px;
-  border: 1px solid var(--surface-border);
-  border-radius: 12px;
-}
-.skeleton-review-card > span {
-  width: 96px;
-  aspect-ratio: 3 / 4;
-}
-.skeleton-review-card > div {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-}
-.skeleton-review-card > div span:nth-child(1) {
-  width: 30%;
-  height: 12px;
-}
-.skeleton-review-card > div span:nth-child(2) {
-  width: 55%;
-  height: 20px;
-}
-.skeleton-review-card > div span:nth-child(3) {
-  width: 92%;
-  height: 12px;
-}
-.skeleton-review-card > div span:nth-child(4) {
-  width: 78%;
-  height: 12px;
-}
 .skeleton-review-detail > header {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
@@ -549,19 +447,11 @@ and lists */
   border-radius: 10px;
 }
 
-/* Below the hero, the rest of the page's shape: the tab strip and the two
+/* Below the hero, the rest of the page's shape: the tab row (the shared
+   TabBarSkeleton, inside the page's own .game-tabs padding) and the two
    columns under it. Without them the skeleton was one screen tall, the footer
    sat in the middle of it, and the page it stood in for pushed the footer
    thousands of pixels down when it arrived. */
-.game-route-skeleton-body {
-  display: grid;
-  gap: 16px;
-  padding: 16px 16px 0;
-}
-.game-route-skeleton-tabs {
-  height: 42px;
-  border-radius: 10px;
-}
 .game-route-skeleton-panels {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px;
@@ -586,70 +476,9 @@ and lists */
   }
 }
 
-.game-route-skeleton-copy {
-  display: grid;
-  align-content: start;
-  gap: 14px;
-}
-
-.game-route-skeleton-copy > span:nth-child(1) {
-  width: 120px;
-  height: 10px;
-}
-
-.game-route-skeleton-copy > span:nth-child(2) {
-  width: min(460px, 85%);
-  height: 38px;
-}
-
-.game-route-skeleton-copy > span:nth-child(3) {
-  width: 102px;
-  height: 40px;
-  border-radius: 8px;
-}
-
-.game-route-skeleton-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
-  gap: 8px;
-  margin: 6px 0 20px;
-}
-
-.game-route-skeleton-actions span {
-  width: 100%;
-  height: 44px;
-  border-radius: 8px;
-}
-
-.game-route-skeleton-rail {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-}
-
-.game-route-skeleton-rail > span {
-  width: 100%;
-  height: 54px;
-  border-radius: 8px;
-}
-
-@media (max-width: 960px) {
-  .game-route-skeleton-rail {
-    display: none;
-  }
-}
-
 @media (max-width: 620px) {
   .game-route-skeleton-hero {
     height: 210px;
-  }
-
-  .game-route-skeleton-body {
-    padding-inline: 10px;
-  }
-
-  .game-route-skeleton-copy > span:nth-child(2) {
-    height: 30px;
   }
 }
 .library-toolbar {

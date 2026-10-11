@@ -16,6 +16,8 @@
  * rectangles and calls them screenshots.
  */
 
+import { TabBarSkeleton } from "@/components/ui/tabs";
+
 /** The reviews and journeys stream. */
 export function ArchiveStreamSkeleton() {
   return (
@@ -55,26 +57,29 @@ export function ArchiveStreamSkeleton() {
   );
 }
 
-/** The screenshot gallery: its filter tabs, its heading and its grid. */
+/**
+ * The screenshot gallery: its filter tabs, the filter workbench (search, then
+ * the game, spoiler and order pickers), the results heading and the grid, in
+ * the order and with the spacing `ShotsGallery` lands in.
+ */
 export function ShotsBodySkeleton() {
   return (
-    <div
-      className="reviews-loading"
-      aria-busy="true"
-      aria-hidden
-      data-shelf-skeleton="gallery"
-    >
-      <div className="reviews-loading-tabs">
-        {Array.from({ length: 3 }, (_, index) => (
-          <span className="skeleton-block" key={index} />
-        ))}
-      </div>
-      <div className="reviews-loading-heading">
-        <div>
-          <span className="skeleton-block" />
-          <span className="skeleton-block" />
+    <div aria-busy="true" aria-hidden data-shelf-skeleton="gallery">
+      <TabBarSkeleton count={3} className="mb-3.5" />
+      <div className="grid gap-2.5 rounded-12 border border-edge bg-panel p-3 max-sm:p-2.25">
+        <span className="skeleton-block h-11 rounded-9" />
+        <div className="flex flex-wrap gap-1.75">
+          {Array.from({ length: 3 }, (_, index) => (
+            <span
+              className="skeleton-block h-10 flex-[0_1_140px] rounded-8 max-[760px]:flex-[1_1_150px] max-sm:basis-[calc(50%-4px)] max-[390px]:basis-full"
+              key={index}
+            />
+          ))}
         </div>
-        <span className="skeleton-block" />
+      </div>
+      <div className="mt-7 mb-3.5 flex items-end justify-between gap-6 max-sm:mt-5.5">
+        <span className="skeleton-block h-5.5 w-48 rounded-6" />
+        <span className="skeleton-block h-2.75 w-75 max-w-[40%] rounded-4 max-[760px]:hidden" />
       </div>
       {/* The gallery is the page: a grid of covers, not a stream of text. */}
       <div className="screenshot-gallery-grid">

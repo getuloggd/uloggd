@@ -5,10 +5,7 @@ import { VisibilitySelect } from "@/components/shared/visibility-select";
 
 import * as Dialog from "@/components/ui/dialog";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
-import * as Select from "@/components/ui/select";
 import {
-  Check,
-  ChevronDown,
   Flag,
   LoaderCircle,
   MoreHorizontal,
@@ -19,7 +16,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, settle } from "@/shared/api/api-client";
-import { reportReasonOptions } from "@/features/moderation/report-reasons";
+import { ReportDialog } from "@/components/shared/report-dialog";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
 import type { Visibility } from "@/features/privacy/visibility";
@@ -52,8 +49,6 @@ export function ScreenshotActions({
   const [visibility, setVisibility] = useState(shot.visibility);
   const [pending, setPending] = useState(false);
   const [armed, setArmed] = useState(false);
-  const [reportReason, setReportReason] = useState("OTHER");
-  const [reportDetails, setReportDetails] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
@@ -93,31 +88,6 @@ export function ScreenshotActions({
     requestXpRefresh(false);
     router.push(`/${lang}/shots/${shot.ownerUsername}`);
     router.refresh();
-  }
-  async function report() {
-    if (!viewerId) return;
-    setPending(true);
-    setError(null);
-    const { error: reportError } = await settle(
-      api.post<{ data: unknown }>("/reports", {
-        on: "SCREENSHOT",
-        id: shot.id,
-        username: shot.ownerUsername,
-        reason: reportReason,
-        details: reportDetails.trim() || null,
-      }),
-    );
-    if (reportError)
-      setError(
-        tri(
-          lang,
-          "Não foi possível enviar a denúncia.",
-          "Could not send the report.",
-          "No se pudo enviar la denuncia.",
-        ),
-      );
-    else setReporting(false);
-    setPending(false);
   }
   if (!viewerId) return null;
   return (
@@ -235,109 +205,16 @@ export function ScreenshotActions({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      <Dialog.Root open={reporting} onOpenChange={setReporting}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="report-dialog-overlay" />
-          <Dialog.Content
-            className="report-dialog screenshot-report-dialog"
-            aria-describedby={undefined}
-          >
-            <header>
-              <div>
-                <Dialog.Title>
-                  {tri(
-                    lang,
-                    "Denunciar captura",
-                    "Report screenshot",
-                    "Denunciar captura",
-                  )}
-                </Dialog.Title>
-              </div>
-              <Dialog.Close aria-label={t.close}>
-                <X size={18} />
-              </Dialog.Close>
-            </header>
-            <form action={report}>
-              <label>
-                {t.reason}
-                <Select.Root
-                  value={reportReason}
-                  onValueChange={setReportReason}
-                >
-                  <Select.Trigger className="editor-select-trigger screenshot-report-trigger">
-                    <Select.Value />
-                    <Select.Icon>
-                      <ChevronDown size={14} />
-                    </Select.Icon>
-                  </Select.Trigger>
-                  <Select.Portal>
-                    <Select.Content
-                      className="editor-select-menu screenshot-report-menu"
-                      position="popper"
-                      sideOffset={6}
-                      collisionPadding={12}
-                    >
-                      <Select.Viewport>
-                        {reportReasonOptions(
-                          [
-                            "HARASSMENT",
-                            "HATE_SPEECH",
-                            "SEXUAL_CONTENT",
-                            "OTHER",
-                          ],
-                          lang,
-                        ).map(({ value, label, Icon }) => {
-                          return (
-                            <Select.Item
-                              className="editor-select-option"
-                              value={value}
-                              key={value}
-                            >
-                              <Icon size={14} />
-                              <Select.ItemText>{label}</Select.ItemText>
-                              <Select.ItemIndicator>
-                                <Check size={13} />
-                              </Select.ItemIndicator>
-                            </Select.Item>
-                          );
-                        })}
-                      </Select.Viewport>
-                    </Select.Content>
-                  </Select.Portal>
-                </Select.Root>
-              </label>
-              <CommunityTextArea
-                id="screenshot-report-details"
-                label={tri(
-                  lang,
-                  "Detalhes (opcional)",
-                  "Details (optional)",
-                  "Detalles (opcional)",
-                )}
-                value={reportDetails}
-                onChange={setReportDetails}
-                maxLength={1000}
-                rows={3}
-                placeholder={tri(
-                  lang,
-                  "Ajude a moderação a entender o problema…",
-                  "Help moderation understand the issue…",
-                  "Ayuda a moderación a entender el problema…",
-                )}
-              />
-              {error && (
-                <p className="social-form-error" role="alert">
-                  {error}
-                </p>
-              )}
-              <button type="submit" disabled={pending}>
-                {pending && <LoaderCircle className="spin" size={15} />}
-                {tri(lang, "Enviar denúncia", "Send report", "Enviar denuncia")}
-              </button>
-            </form>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <ReportDialog
+        open={reporting}
+        onOpenChange={setReporting}
+        subject={{
+          kind: "SCREENSHOT",
+          id: shot.id,
+          username: shot.ownerUsername,
+        }}
+        lang={lang}
+      />
     </>
   );
 }

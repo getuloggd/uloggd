@@ -695,8 +695,7 @@ a.year-genre-name,
 .list-preview-owner small,
 .game-detail-filter-link,
 .profile-connections-summary a,
-.spawnd-facts dd a,
-.suspension-countdown a {
+.spawnd-facts dd a {
   text-decoration-line: underline !important;
   text-decoration-color: var(--underline-quiet);
   text-decoration-thickness: 1px;
@@ -1159,33 +1158,6 @@ a.year-genre-name:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.game-cover-change {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 36px;
-  margin-top: 12px;
-  padding: 0 10px;
-  border: 1px solid var(--surface-border);
-  border-radius: 7px;
-  background: var(--console-raised);
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-.game-cover-change:hover {
-  border-color: var(--shell-line-strong);
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.game-cover-change span {
-  margin-left: auto;
-  color: var(--screen-muted);
-  font: 550 0.625rem var(--interface-font-family);
 }
 .cover-modal-backdrop {
   position: fixed;
@@ -2008,38 +1980,6 @@ a.year-genre-name:focus-visible {
   background: rgb(7 6 9 / 78%);
   font: 650 0.625rem var(--interface-font-family);
   font-variant-numeric: tabular-nums;
-}
-.game-video-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px 12px;
-}
-.game-video-grid article > div {
-  overflow: hidden;
-  min-width: 0;
-  max-width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: 8px;
-  background: var(--console-raised);
-  outline: 1px solid rgb(255 255 255 / 8%);
-  outline-offset: -1px;
-}
-.game-video-grid iframe {
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-.game-video-grid h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 8px 0 0;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 500;
 }
 .game-event-list {
   border-top: 1px solid var(--shell-line);

@@ -32,7 +32,7 @@ test.describe("signed in", () => {
   test.afterAll(async () => {
     // Runs even when a spec fails, which is the point: a run that dies must
     // not leave an account behind.
-    await Promise.all(accounts.map((account) => destroyAccount(account)));
+    for (const account of accounts) await destroyAccount(account);
     accounts.length = 0;
   });
 
@@ -45,7 +45,11 @@ test.describe("signed in", () => {
     await signIn(context, owner);
 
     await page.goto(`/pt-BR/u/${owner.username}`);
-    const composer = page.getByPlaceholder("Adicione algo à conversa…");
+    // While the profile streams in, React holds a hidden copy of the
+    // composer beside the one on screen; only the visible one can be typed in.
+    const composer = page
+      .getByPlaceholder("Adicione algo à conversa…")
+      .filter({ visible: true });
     await expect(composer).toBeVisible();
 
     const first = `first comment ${Date.now()}`;
@@ -189,9 +193,12 @@ test.describe("signed in", () => {
     ).toHaveAttribute("aria-checked", "true");
 
     // Privacy uses the same group, and its scopes are three rather than two.
+    // Each group is named by its card's heading, which is how it is found.
     await page.goto("/pt-BR/settings?tab=privacy");
-    const scopes = page.locator(".privacy-scope-options").first();
-    await expect(scopes).toHaveAttribute("role", "radiogroup");
+    const scopes = page.getByRole("radiogroup", {
+      name: "Comentários no perfil",
+    });
+    await expect(scopes).toBeVisible();
     await expect(scopes.getByRole("radio")).toHaveCount(3);
   });
 

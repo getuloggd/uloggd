@@ -100,12 +100,15 @@ export async function ListsByUsername({
     <main className="social-page lists-page workspace-layout-page">
       <WorkspaceHero
         profile={profile}
-        title={tri(
-          lang,
-          `Listas de ${name}`,
-          `${name}'s lists`,
-          `Listas de ${name}`,
-        )}
+        title={{
+          name,
+          template: tri(
+            lang,
+            "Listas de {name}",
+            "{name}'s lists",
+            "Listas de {name}",
+          ),
+        }}
         description={tri(
           lang,
           `Coleções, rankings e tierlists publicados por @${profile.username}.`,

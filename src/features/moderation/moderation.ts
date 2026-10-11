@@ -41,12 +41,21 @@ export const MODERATION_BAN_DURATIONS = [
 
 export const MODERATION_CONTENT_TYPES = [
   "PROFILE",
+  "REVIEW",
+  "DIARY",
+  "LIST",
+  "SCREENSHOT",
   "PROFILE_COMMENT",
   "CONTENT_COMMENT",
-  "SCREENSHOT",
 ] as const;
 
 export type ModerationContentType = (typeof MODERATION_CONTENT_TYPES)[number];
+
+export function isModerationContentType(
+  value: string,
+): value is ModerationContentType {
+  return (MODERATION_CONTENT_TYPES as readonly string[]).includes(value);
+}
 
 /** What the report is about, which decides which evidence the card can show. */
 export function reportContentLabel(value: string | null, lang: UiLang) {
@@ -63,12 +72,36 @@ export function reportContentLabel(value: string | null, lang: UiLang) {
       return tri(lang, "Comentário", "Comment", "Comentario");
     case "SCREENSHOT":
       return t.screenshot;
+    // These three reached the queue as "LIST", "REVIEW" and "DIARY", the raw
+    // enum, in every language.
+    case "REVIEW":
+      return tri(lang, "Avaliação", "Review", "Reseña");
+    case "DIARY":
+      return tri(lang, "Sessão", "Session", "Sesión");
+    case "LIST":
+      return t.list;
     case "PROFILE":
     case null:
       return t.profile;
     default:
       return value;
   }
+}
+
+/** The staff role, in words. The account card used to print "MODERATOR". */
+export function moderationRoleLabel(role: string, lang: UiLang) {
+  return role === "ADMIN"
+    ? tri(lang, "Administrador", "Admin", "Administrador")
+    : tri(lang, "Moderador", "Moderator", "Moderador");
+}
+
+/**
+ * Who did it, when the account that did it is gone. The audit log outlives
+ * the moderator; the name does not, and the log says so rather than leaving
+ * a blank where a person was.
+ */
+export function deletedAccountLabel(lang: UiLang) {
+  return tri(lang, "Conta excluída", "Deleted account", "Cuenta eliminada");
 }
 
 export function reportStatusLabel(value: string, lang: UiLang) {
@@ -108,7 +141,35 @@ export function moderationActionLabel(value: string, lang: UiLang) {
         lang,
         "Assumiu uma denúncia",
         "Took a report",
-        "Tomó una denuncia",
+        "Asumió una denuncia",
+      );
+    case "REPORT_RELEASED":
+      return tri(
+        lang,
+        "Devolveu uma denúncia à fila",
+        "Released a report",
+        "Devolvió una denuncia a la cola",
+      );
+    case "REPORT_REOPENED":
+      return tri(
+        lang,
+        "Reabriu uma denúncia",
+        "Reopened a report",
+        "Reabrió una denuncia",
+      );
+    case "SPOILER_MARKED":
+      return tri(
+        lang,
+        "Marcou como spoiler",
+        "Marked as a spoiler",
+        "Marcó como spoiler",
+      );
+    case "SPOILER_UNMARKED":
+      return tri(
+        lang,
+        "Retirou a marca de spoiler",
+        "Removed a spoiler mark",
+        "Quitó la marca de spoiler",
       );
     case "USER_WARNED":
       return tri(
@@ -195,4 +256,37 @@ export function moderationActionLabel(value: string, lang: UiLang) {
     default:
       return value.replaceAll("_", " ").toLowerCase();
   }
+}
+
+/**
+ * Every action the audit log can hold, for its filter. In the order a
+ * moderator thinks of them: reports, then accounts, then content.
+ */
+export const MODERATION_ACTIONS = [
+  "REPORT_REVIEWING",
+  "REPORT_RELEASED",
+  "REPORT_RESOLVED",
+  "REPORT_DISMISSED",
+  "REPORT_REOPENED",
+  "USER_WARNED",
+  "USER_BANNED",
+  "USER_UNBANNED",
+  "USER_VERIFIED",
+  "USER_UNVERIFIED",
+  "USER_ORG_REVOKED",
+  "COMMENT_REMOVED",
+  "SCREENSHOT_REMOVED",
+  "REVIEW_REMOVED",
+  "ENTRY_REMOVED",
+  "LIST_REMOVED",
+  "SPOILER_MARKED",
+  "SPOILER_UNMARKED",
+] as const;
+
+export type ModerationActionType = (typeof MODERATION_ACTIONS)[number];
+
+export function isModerationAction(
+  value: string,
+): value is ModerationActionType {
+  return (MODERATION_ACTIONS as readonly string[]).includes(value);
 }

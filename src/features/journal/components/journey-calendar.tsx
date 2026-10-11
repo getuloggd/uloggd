@@ -40,6 +40,18 @@ export type JourneyOption = {
   id: string;
   title: string;
   publicId?: string | null;
+  /**
+   * The dates written on the run itself, when the page has them. The diary
+   * summary shows these before the dates its sessions are marked with, as
+   * the run's own page does (see journey-dates.ts).
+   */
+  startedOn?: string | null;
+  finishedOn?: string | null;
+  /**
+   * The run's own status (PLAYING, COMPLETED...), when the page has it. A run
+   * marked PLAYING is the one the diary opens on (see default-journey.ts).
+   */
+  status?: string | null;
 };
 
 function pad(value: number) {
@@ -108,7 +120,6 @@ export function JourneyCalendar({
   onBulkRemove: (days: string[]) => void;
 }) {
   const t = uiText(lang);
-  const pt = lang === "pt-BR";
   const [view, setView] = useState(() => monthOf(null));
   const [drag, setDrag] = useState<{
     mode: "add" | "remove";
@@ -413,13 +424,23 @@ export function JourneyCalendar({
         data-mode={drag?.mode}
         aria-hidden="true"
       >
-        {drag?.mode === "remove"
-          ? pt
-            ? `Removendo ${dragDays?.size ?? 0} ${(dragDays?.size ?? 0) === 1 ? "dia" : "dias"}`
-            : `Removing ${dragDays?.size ?? 0} ${(dragDays?.size ?? 0) === 1 ? "day" : "days"}`
-          : pt
-            ? `Adicionando ${dragDays?.size ?? 0} ${(dragDays?.size ?? 0) === 1 ? "dia" : "dias"}`
-            : `Adding ${dragDays?.size ?? 0} ${(dragDays?.size ?? 0) === 1 ? "day" : "days"}`}
+        {(() => {
+          const count = dragDays?.size ?? 0;
+          const one = count === 1;
+          return drag?.mode === "remove"
+            ? tri(
+                lang,
+                `Removendo ${count} ${one ? "dia" : "dias"}`,
+                `Removing ${count} ${one ? "day" : "days"}`,
+                `Quitando ${count} ${one ? "día" : "días"}`,
+              )
+            : tri(
+                lang,
+                `Adicionando ${count} ${one ? "dia" : "dias"}`,
+                `Adding ${count} ${one ? "day" : "days"}`,
+                `Añadiendo ${count} ${one ? "día" : "días"}`,
+              );
+        })()}
       </div>
     </div>
   );

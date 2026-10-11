@@ -4,6 +4,7 @@ import {
   createAccount,
   destroyAccount,
   fileReport,
+  fixtureQuery,
   makeStaff,
   signIn,
   type TestAccount,
@@ -17,38 +18,52 @@ import {
  * a definer function. So the specs make a throwaway account, raise it through
  * the service role, and delete it afterwards.
  *
- * They run serially and share one moderator, because raising an account is the
- * slow part and every spec here wants the same one.
+ * The console is utilities now, so the specs find its parts by role and by
+ * the data attributes the markup carries (`data-moderation`,
+ * `data-report-id`, `data-account-card`, `data-moderation-dialog`,
+ * `data-written-row`) rather than by stylesheet class names.
  */
 test.describe("moderation", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.describe.configure({ mode: "serial" });
 
   const accounts: TestAccount[] = [];
+  const moderators = new Set<string>();
 
+  // One at a time, the accounts acted on before the moderators who acted on
+  // them. Deleting a moderator sets `moderator_id` to null on the audit rows
+  // that deleting the account they acted on removes; the two in parallel
+  // deadlocked on those rows and left every account behind.
   test.afterAll(async () => {
-    await Promise.all(accounts.map((account) => destroyAccount(account)));
+    const order = [
+      ...accounts.filter((account) => !moderators.has(account.id)),
+      ...accounts.filter((account) => moderators.has(account.id)),
+    ];
+    for (const account of order) await destroyAccount(account);
     accounts.length = 0;
+    moderators.clear();
   });
+
+  /** Staff rights, and a place last in the teardown. */
+  async function promote(account: TestAccount) {
+    moderators.add(account.id);
+    await makeStaff(account);
+  }
 
   async function staffed(context: Parameters<typeof signIn>[0]) {
     const moderator = await createAccount("mod");
     accounts.push(moderator);
-    await makeStaff(moderator);
+    await promote(moderator);
     await signIn(context, moderator);
     return moderator;
   }
 
-  /**
-   * Opens the accounts section and hands back its search field.
-   *
-   * The console became one column with a switcher: reports, accounts, audit.
-   * The account search used to sit in a rail beside the queue, which is why
-   * the specs written before that reached for it without asking.
-   */
-  async function accountSearch(page: Page) {
-    await section(page, /^Contas/).click();
-    return page.getByLabel(/buscar usuário/i);
+  /** The cookie banner arrives after hydration and covers the foot of the page. */
+  async function dismissCookies(page: Page) {
+    await page
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
   }
 
   /** One of the console's three sections, by the name on its button. */
@@ -56,6 +71,16 @@ test.describe("moderation", () => {
     return page
       .getByRole("navigation", { name: "Seções" })
       .getByRole("button", { name });
+  }
+
+  /** Opens the accounts section and hands back its search field. */
+  async function accountSearch(page: Page) {
+    await section(page, /^Contas/).click();
+    return page.getByLabel(/buscar usuário/i);
+  }
+
+  function reportCard(page: Page, text: string) {
+    return page.locator("[data-report-id]:visible").filter({ hasText: text });
   }
 
   test("the queue is closed to everybody who is not staff", async ({
@@ -67,18 +92,16 @@ test.describe("moderation", () => {
     await signIn(context, plain);
     await page.goto("/pt-BR/moderation");
     // The gate is `notFound()`, so a non-moderator is told the address does
-    // not exist rather than that they are not allowed: the queue does not
-    // confirm its own existence to someone who cannot open it.
+    // not exist rather than that they are not allowed.
     await expect(
       page.getByRole("heading", { level: 1, name: "Página não encontrada" }),
     ).toBeVisible();
-    await expect(page.locator(".moderation-page")).toHaveCount(0);
+    await expect(page.locator("main[data-moderation]")).toHaveCount(0);
 
     const rsc = await context.request.get("/pt-BR/moderation?_rsc=denied", {
       headers: { RSC: "1" },
     });
     expect(rsc.headers()["content-type"]).toContain("text/x-component");
-    // The streamed Flight response can keep status 200 after notFound().
     expect(await rsc.text()).toContain("NEXT_HTTP_ERROR_FALLBACK;404");
   });
 
@@ -90,50 +113,190 @@ test.describe("moderation", () => {
     await fileReport(moderator, offender, { details });
 
     await page.goto("/pt-BR/moderation");
-    const card = page
-      .locator(".moderation-report-card:visible")
-      .filter({ hasText: details });
+    await expect(page).toHaveTitle(/Moderação/);
+    const card = reportCard(page, details);
     await expect(card).toHaveCount(1);
-    await expect(card).toBeVisible();
 
-    // Both sides of the report are named. A queue that says a report exists
-    // without saying who it is about is a queue nobody can work from.
+    // Both sides are named, and the reporter's words are labelled as theirs.
     await expect(card).toContainText(offender.username);
     await expect(card).toContainText(moderator.username);
+    await expect(card).toContainText("Detalhes do denunciante");
 
-    await card.getByRole("button", { name: /resolver/i }).click();
-    await expect(
-      page
-        .locator(".moderation-report-card:visible")
-        .filter({ hasText: details }),
-    ).toBeHidden({ timeout: 15_000 });
+    await card.getByRole("button", { name: /^resolver$/i }).click();
+    await expect(reportCard(page, details)).toBeHidden({ timeout: 15_000 });
 
-    // Decided means decided on the server, not only on screen.
+    // Decided on the server, not only on screen, and drawn as decided: who
+    // decided, and the note as text rather than an input.
     await page.goto("/pt-BR/moderation?status=RESOLVED");
-    await expect(
-      page
-        .locator(".moderation-report-card:visible")
-        .filter({ hasText: details }),
-    ).toBeVisible();
+    const decided = reportCard(page, details);
+    await expect(decided).toBeVisible();
+    await expect(decided).toContainText(/decidida por/i);
+    await expect(decided.locator("textarea")).toHaveCount(0);
   });
 
   /**
-   * Deciding one report used to throw away everything else on the page.
-   *
-   * `page.tsx` keyed the console on a string built from every report id and
-   * status, so the refresh that followed an action changed the key, React
-   * remounted the whole console, and every piece of client state went with it:
-   * the account search, the notes typed into other reports, which notes were
-   * open. A moderator working a queue lost their place on every click.
+   * "Assumir análise" failed on every report: the route only accepted
+   * RESOLVED and DISMISSED, so the take came back refused.
+   */
+  test("a report can be taken, and waits under Em análise", async ({
+    page,
+    context,
+  }) => {
+    const moderator = await staffed(context);
+    const offender = await createAccount("taken");
+    accounts.push(offender);
+    const details = `take ${Date.now().toString(36)}`;
+    await fileReport(moderator, offender, { details });
+
+    await page.goto("/pt-BR/moderation");
+    await reportCard(page, details)
+      .getByRole("button", { name: /assumir análise/i })
+      .click();
+    await expect(reportCard(page, details)).toBeHidden({ timeout: 15_000 });
+
+    await page.goto("/pt-BR/moderation?status=REVIEWING");
+    const taken = reportCard(page, details);
+    await expect(taken).toBeVisible();
+    await expect(taken).toContainText(/em análise com você/i);
+    await expect(
+      taken.getByRole("button", { name: /devolver à fila/i }),
+    ).toBeVisible();
+
+    // "Minhas" holds what this moderator took, read by the database.
+    await page.getByRole("tab", { name: /minhas/i }).click();
+    await expect(page).toHaveURL(/[?&]mine=1/);
+    await expect(reportCard(page, details)).toBeVisible();
+
+    // The audit line of the take opens that report by id.
+    await page.goto(`/pt-BR/moderation?view=audit&who=${offender.username}`);
+    await page
+      .getByRole("button", { name: /ver a denúncia/i })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/[?&]report=[0-9a-f-]{36}/);
+    await expect(reportCard(page, details)).toBeVisible();
+  });
+
+  /**
+   * Two moderators on a stale queue could overwrite each other's decision.
+   * The decision names the status the card showed, and the database refuses
+   * when the report has moved on.
+   */
+  test("a decision on a report somebody else decided says so", async ({
+    page,
+    context,
+  }) => {
+    const moderator = await staffed(context);
+    const offender = await createAccount("stale");
+    accounts.push(offender);
+    const details = `stale ${Date.now().toString(36)}`;
+    await fileReport(moderator, offender, { details });
+
+    await page.goto("/pt-BR/moderation");
+    const card = reportCard(page, details);
+    await expect(card).toBeVisible();
+
+    // Somebody else resolves it while this page still shows it open.
+    await fixtureQuery(
+      moderator,
+      "update public.reports set status='RESOLVED' where reporter_id=$1 and details=$2",
+      [moderator.id, details],
+    );
+
+    await card.getByRole("button", { name: /^descartar$/i }).click();
+    // Said at the foot of the window, which outlives the refresh that takes
+    // the card away and is in view wherever the card was. On the card it
+    // lasted one round trip, and went with it; at the top of the console it
+    // was out of view on a phone.
+    const alert = page.locator("main[data-moderation]").getByRole("alert");
+    await expect(alert).toContainText(/outra pessoa já decidiu/i, {
+      timeout: 15_000,
+    });
+    await expect(card).toBeHidden({ timeout: 15_000 });
+    await expect(alert).toContainText(/outra pessoa já decidiu/i);
+    await expect(alert).toBeInViewport();
+    // Focus goes to the queue (the next card, or the list), not the page.
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.tagName))
+      .not.toBe("BODY");
+  });
+
+  test("a closed report can be reopened for eight seconds", async ({
+    page,
+    context,
+  }) => {
+    const moderator = await staffed(context);
+    const offender = await createAccount("undo");
+    accounts.push(offender);
+    const details = `undo ${Date.now().toString(36)}`;
+    await fileReport(moderator, offender, { details });
+
+    await page.goto("/pt-BR/moderation");
+    await dismissCookies(page);
+    await reportCard(page, details)
+      .getByRole("button", { name: /^descartar$/i })
+      .click();
+    await page.getByRole("button", { name: /^desfazer$/i }).click();
+
+    await page.goto("/pt-BR/moderation?status=REVIEWING");
+    await expect(reportCard(page, details)).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("the keyboard works the queue", async ({ page, context }) => {
+    const moderator = await staffed(context);
+    const offender = await createAccount("keys");
+    accounts.push(offender);
+    const details = `keys ${Date.now().toString(36)}`;
+    await fileReport(moderator, offender, { details });
+
+    await page.goto("/pt-BR/moderation?sort=newest");
+    await expect(reportCard(page, details)).toBeVisible();
+    // The server draws the cards before the key handlers exist; a "?" pressed
+    // then did nothing. The console says when they are in.
+    await expect(
+      page.locator('main[data-moderation][data-hydrated="true"]'),
+    ).toHaveCount(1);
+    await page.keyboard.press("?");
+    await expect(
+      page.getByRole("dialog", { name: /atalhos do teclado/i }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Newest first, so the report just filed is the first card.
+    await page.keyboard.press("j");
+    await expect(page.locator("[data-report-id]").first()).toBeFocused();
+    await page.keyboard.press("r");
+    await expect(reportCard(page, details)).toBeHidden({ timeout: 15_000 });
+  });
+
+  test("filters and the view are kept in the address", async ({
+    page,
+    context,
+  }) => {
+    await staffed(context);
+    await page.goto("/pt-BR/moderation");
+    await section(page, /^Auditoria/).click();
+    await expect(page).toHaveURL(/view=audit/);
+    await page.reload();
+    await expect(page.getByRole("combobox", { name: /^ação/i })).toBeVisible();
+
+    await section(page, /^Denúncias/).click();
+    await page.getByRole("combobox", { name: /^motivo/i }).click();
+    await page.getByRole("option", { name: "Spam" }).click();
+    await expect(page).toHaveURL(/reason=SPAM/);
+  });
+
+  /**
+   * Deciding one report used to throw away everything else on the page: the
+   * console was keyed on its data, so every refresh remounted it.
    */
   test("deciding one report keeps the rest of the page", async ({
     page,
     context,
   }) => {
     const moderator = await staffed(context);
-    // Two targets, not two reports about one: the database allows a reporter
-    // only one open report per account, which is the right rule and means a
-    // spec that wants two rows needs two people.
+    // Two targets: the database allows a reporter one open report per
+    // account.
     const offender = await createAccount("keeps");
     const other = await createAccount("keeps2");
     accounts.push(offender, other);
@@ -143,24 +306,20 @@ test.describe("moderation", () => {
     await fileReport(moderator, other, { details: second });
 
     await page.goto("/pt-BR/moderation");
-    const kept = page
-      .locator(".moderation-report-card:visible")
-      .filter({ hasText: second });
+    const kept = reportCard(page, second);
     await expect(kept).toHaveCount(1);
-    await expect(kept).toBeVisible();
 
     // A note in progress on the report that is not being decided.
     await kept.locator("summary").click();
     const note = kept.locator("textarea");
     await note.fill("halfway through writing this");
 
-    // And a search in the other section, which is the other half of the page:
-    // both are mounted, so leaving one and coming back must not be the same
-    // as reloading it.
+    // And a search in the other section: both are mounted, so leaving one
+    // and coming back must not be the same as reloading it.
     const search = await accountSearch(page);
     await search.fill(offender.username);
     await search.press("Enter");
-    await expect(page.locator(".moderation-account-card")).toHaveCount(1, {
+    await expect(page.locator("[data-account-card]")).toHaveCount(1, {
       timeout: 15_000,
     });
     await section(page, /^Denúncias/).click();
@@ -170,24 +329,17 @@ test.describe("moderation", () => {
         response.url().includes("/moderation") &&
         response.url().includes("_rsc="),
     );
-    await page
-      .locator(".moderation-report-card")
-      .filter({ hasText: first })
-      .getByRole("button", { name: /descartar/i })
+    await reportCard(page, first)
+      .getByRole("button", { name: /^descartar$/i })
       .click();
-    await expect(
-      page.locator(".moderation-report-card").filter({ hasText: first }),
-    ).toBeHidden({ timeout: 15_000 });
+    await expect(reportCard(page, first)).toBeHidden({ timeout: 15_000 });
 
-    // The card disappears on the optimistic update alone, so the refresh that
-    // follows it has to be waited for on purpose. That refresh is the moment
-    // the page used to be thrown away and rebuilt.
     await refresh;
     await page.waitForTimeout(1200);
 
     await expect(note).toHaveValue("halfway through writing this");
     await section(page, /^Contas/).click();
-    await expect(page.locator(".moderation-account-card")).toHaveCount(1);
+    await expect(page.locator("[data-account-card]")).toHaveCount(1);
   });
 
   test("an account can be banned and unbanned from the console", async ({
@@ -200,37 +352,43 @@ test.describe("moderation", () => {
 
     await page.goto("/pt-BR/moderation");
     const search = await accountSearch(page);
+    // Two letters typed are not a search: no "nobody found" yet.
+    await search.fill(offender.username.slice(0, 2));
+    await expect(page.getByText(/ninguém encontrado/i)).toHaveCount(0);
     await search.fill(offender.username);
     await search.press("Enter");
-    const card = page.locator(".moderation-account-card").first();
+    const card = page.locator("[data-account-card]").first();
     await expect(card).toBeVisible({ timeout: 15_000 });
 
     await card.getByRole("button", { name: /^banir$/i }).click();
-    const dialog = page.locator(".moderation-dialog");
+    const dialog = page.locator("[data-moderation-dialog]");
     await expect(dialog).toBeVisible();
+    // The ban says what it does before it is applied.
+    await expect(dialog).toContainText(/tela de suspensão/i);
 
-    // The reason is required, so the confirm stays out of reach until there is
-    // one. This is the guard that keeps the audit log worth reading.
+    // The reason is required, so the confirm stays out of reach until there
+    // is one; a saved reason is a tap away.
     const confirm = dialog.getByRole("button", { name: /confirmar/i });
     await expect(confirm).toBeDisabled();
-    await dialog.locator("textarea").fill("repeated harassment");
+    await dialog
+      .getByRole("group", { name: /motivos frequentes/i })
+      .getByRole("button")
+      .first()
+      .click();
     await expect(confirm).toBeEnabled();
     await confirm.click();
 
     await expect(dialog).toBeHidden({ timeout: 15_000 });
-    await expect(card).toContainText(/banido|banned/i);
+    // The badge itself, not the fixture's name, which also says "banned".
+    await expect(card.locator("span[data-banned]")).toHaveText(/banida/i);
     await expect(
       card.getByRole("button", { name: /desbanir|unban/i }),
     ).toBeVisible();
   });
 
   /**
-   * The action between doing nothing and taking the account away.
-   *
-   * Before this the console could only ban, so a first offence had no answer
-   * at all, and a ban arrived with no word anywhere: the person found out by
-   * being unable to open the site. A warning is nothing but its words, so the
-   * test follows them all the way into the other account's inbox.
+   * The action between doing nothing and taking the account away, followed
+   * all the way into the other account's inbox.
    */
   test("a warning reaches the account it is about", async ({
     page,
@@ -245,11 +403,11 @@ test.describe("moderation", () => {
     const search = await accountSearch(page);
     await search.fill(offender.username);
     await search.press("Enter");
-    const card = page.locator(".moderation-account-card").first();
+    const card = page.locator("[data-account-card]").first();
     await expect(card).toBeVisible({ timeout: 15_000 });
 
     await card.getByRole("button", { name: /^avisar$/i }).click();
-    const dialog = page.locator(".moderation-dialog");
+    const dialog = page.locator("[data-moderation-dialog]");
     await expect(dialog).toBeVisible();
     const confirm = dialog.getByRole("button", { name: /confirmar/i });
     await expect(confirm).toBeDisabled();
@@ -257,9 +415,13 @@ test.describe("moderation", () => {
     await confirm.click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
 
-    // The warning does not touch the account: it can still use the site, and
-    // the console still offers to ban rather than to unban.
+    // The warning does not touch the account, and the record now shows it.
     await expect(card.getByRole("button", { name: /^banir$/i })).toBeVisible();
+    await expect(card).toContainText(/1 aviso/i, { timeout: 15_000 });
+
+    // The audit log finds it by the account's handle.
+    await page.goto(`/pt-BR/moderation?view=audit&who=${offender.username}`);
+    await expect(page.getByText("Avisou uma conta").first()).toBeVisible();
 
     const theirs = await browser.newContext();
     await signIn(theirs, offender);
@@ -272,18 +434,14 @@ test.describe("moderation", () => {
     expect(notices[0]?.kind).toBe("moderation_warning");
     expect(notices[0]?.target_title).toBe("spoilers sem aviso, segunda vez");
 
-    // And it reads as moderation in the inbox, never as a person: the notice
-    // carries the moderator's id, and nothing on screen may carry their name.
+    // And it reads as moderation in the inbox, never as a person.
     const theirPage = await theirs.newPage();
     await theirPage.goto("/pt-BR");
-    // Two bells exist in the markup, one for each header the layout can show,
-    // and only one of them is on screen at any width. The unread count is
-    // waited for first: it is drawn by the same component once it has read the
-    // inbox, so it says the bell is live before anything clicks it.
     const bell = theirPage.locator(".notification-trigger:visible").first();
-    await expect(
-      theirPage.locator(".notification-badge:visible").first(),
-    ).toBeVisible({ timeout: 30_000 });
+    // The unread count on the bell: the shared count badge, a number.
+    await expect(bell.getByText(/^(\d+|9\+)$/)).toBeVisible({
+      timeout: 30_000,
+    });
     await bell.click();
     await expect(theirPage.locator(".notification-dialog")).toBeVisible({
       timeout: 15_000,
@@ -299,12 +457,103 @@ test.describe("moderation", () => {
   });
 
   /**
-   * Removing somebody else's post, from the post itself.
-   *
-   * Moderation had no way to take down a review, a session or a list at all:
-   * only comments and screenshots had a removal function behind them, so an
-   * admin reading a page of spam could ban the account and watch what it
-   * wrote stay on the front page.
+   * Reviews and sessions are the site's main writing, and nothing on screen
+   * could report one. The report reaches the queue with what it is about.
+   */
+  test("a review can be reported from its page and judged from the queue", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    const offender = await createAccount("reviewed");
+    const reporter = await createAccount("reporter");
+    accounts.push(offender, reporter);
+    const theirs = await browser.newContext();
+    await signIn(theirs, offender);
+    const marker = `relatada ${Date.now().toString(36)}`;
+    const made = await theirs.request.post("/api/v1/reviews", {
+      data: {
+        igdb_id: 1074,
+        game_slug: "super-mario-bros",
+        content: `uma avaliação ${marker}`,
+        rating: 80,
+        rating_mode: "score_100",
+        visibility: "PUBLIC",
+      },
+    });
+    expect(made.status(), await made.text()).toBe(201);
+    const review = (await made.json()).data as { public_id: string };
+    await theirs.close();
+
+    const reporting = await browser.newContext();
+    await signIn(reporting, reporter);
+    const reporterPage = await reporting.newPage();
+    await reporterPage.goto(`/pt-BR/review/${review.public_id}`);
+    await dismissCookies(reporterPage);
+    await reporterPage.getByRole("button", { name: /^denunciar$/i }).click();
+    const dialog = reporterPage.locator("[data-report-dialog]");
+    await expect(dialog).toBeVisible();
+    // It says what happens next, and links the rules.
+    await expect(dialog).toContainText(/não fica sabendo quem denunciou/i);
+    await expect(
+      dialog.getByRole("link", { name: /diretrizes da comunidade/i }),
+    ).toBeVisible();
+    await dialog.getByRole("combobox", { name: /motivo/i }).click();
+    await reporterPage.getByRole("option", { name: "Assédio" }).click();
+    await dialog.getByRole("button", { name: /enviar denúncia/i }).click();
+    await expect(dialog).toContainText(/denúncia enviada/i, {
+      timeout: 15_000,
+    });
+    await reporting.close();
+
+    await staffed(context);
+    await page.goto("/pt-BR/moderation?kind=REVIEW&sort=newest");
+    const card = reportCard(page, marker);
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("Avaliação");
+    await expect(
+      card.getByRole("link", { name: /abrir o conteúdo denunciado/i }),
+    ).toHaveAttribute("href", new RegExp(`/review/${review.public_id}`));
+    await expect(
+      card.getByRole("button", { name: /remover avaliação/i }),
+    ).toBeVisible();
+    await expect(
+      card.getByRole("button", { name: /marcar como spoiler/i }),
+    ).toBeVisible();
+  });
+
+  /**
+   * The database keeps one open report per person and profile. A second one
+   * is not an error: the dialog says it was already sent.
+   */
+  test("reporting a profile twice says it was already reported", async ({
+    browser,
+  }) => {
+    const reporter = await createAccount("twice");
+    const target = await createAccount("twicet");
+    accounts.push(reporter, target);
+    await fileReport(reporter, target, { details: "first" });
+
+    const reporting = await browser.newContext();
+    await signIn(reporting, reporter);
+    const page = await reporting.newPage();
+    await page.goto(`/pt-BR/u/${target.username}`);
+    await dismissCookies(page);
+    await page.getByRole("button", { name: "Mais ações" }).first().click();
+    await page.getByRole("menuitem", { name: /^denunciar$/i }).click();
+    const dialog = page.locator("[data-report-dialog]");
+    await dialog.getByRole("combobox", { name: /motivo/i }).click();
+    await page.getByRole("option", { name: "Spam" }).click();
+    await dialog.getByRole("button", { name: /enviar denúncia/i }).click();
+    await expect(dialog).toContainText(/você já denunciou isto/i, {
+      timeout: 15_000,
+    });
+    await reporting.close();
+  });
+
+  /**
+   * Removing somebody else's post, from the post itself, with a reason the
+   * author is told.
    */
   test("staff can take a review down from the page it is on", async ({
     page,
@@ -330,37 +579,38 @@ test.describe("moderation", () => {
     const review = (await made.json()).data as { public_id: string };
 
     await page.goto(`/pt-BR/review/${review.public_id}`);
+    await dismissCookies(page);
     const remove = page.locator(".staff-remove-action");
     await expect(remove).toBeVisible({ timeout: 20_000 });
 
-    // Two presses, like every other removal on the site.
     await remove.click();
     await expect(remove).toHaveAttribute("data-armed", "true");
-    await remove.click();
+    const popover = page.locator("[data-staff-remove-popover]");
+    await popover.getByLabel(/motivo/i).fill("spam repetido");
+    await popover.getByRole("button", { name: /^remover$/i }).click();
     await expect(page).toHaveURL(/\/game\/super-mario-bros/, {
       timeout: 20_000,
     });
 
-    // Gone, and the author was told why by the same inbox that carries a ban.
+    // Gone, and the author was told why.
     const gone = await theirs.request.get(
       `/api/v1/reviews/${review.public_id}`,
     );
     expect(gone.status()).toBe(404);
     const inbox = await theirs.request.get("/api/v1/notifications");
-    const notices = (await inbox.json()).data as { kind: string }[];
-    expect(
-      notices.some((one) => one.kind === "moderation_review_removed"),
-    ).toBe(true);
+    const notices = (await inbox.json()).data as {
+      kind: string;
+      target_title: string | null;
+    }[];
+    const notice = notices.find(
+      (one) => one.kind === "moderation_review_removed",
+    );
+    expect(notice?.target_title).toBe("spam repetido");
     await theirs.close();
   });
 
   /**
-   * The same control, wherever the post is drawn.
-   *
-   * Staff removal started life on three detail pages, because each page had to
-   * be told who was reading it. A feed card is four components away from
-   * anything that knows that, so the control now asks for itself and every
-   * surface that draws a post draws the removal with it.
+   * The same control, wherever the post is drawn, and only for staff.
    */
   test("the removal follows the content, and only for staff", async ({
     browser,
@@ -368,7 +618,7 @@ test.describe("moderation", () => {
     test.setTimeout(180_000);
     const moderator = await createAccount("everymod");
     accounts.push(moderator);
-    await makeStaff(moderator);
+    await promote(moderator);
     const offender = await createAccount("everybad");
     accounts.push(offender);
 
@@ -415,7 +665,6 @@ test.describe("moderation", () => {
     }
     await staffContext.close();
 
-    // And nobody else sees it, on any of them.
     const readerPage = await theirs.newPage();
     for (const place of places) {
       await readerPage.goto(place);
@@ -430,10 +679,6 @@ test.describe("moderation", () => {
 
   /**
    * Taking content down without waiting for a report about that exact piece.
-   *
-   * The only door to a comment used to be a report naming it, so an account
-   * posting the same thing forty times kept the forty unless forty people
-   * flagged them.
    */
   test("content can be removed straight from the account", async ({
     page,
@@ -458,23 +703,22 @@ test.describe("moderation", () => {
     const search = await accountSearch(page);
     await search.fill(offender.username);
     await search.press("Enter");
-    const card = page.locator(".moderation-account-card").first();
+    const card = page.locator("[data-account-card]").first();
     await expect(card).toBeVisible({ timeout: 15_000 });
 
     await card.getByRole("button", { name: /conteúdo/i }).click();
     const row = card
-      .locator(".moderation-written-row")
+      .locator("[data-written-row]")
       .filter({ hasText: "conteúdo que ninguém denunciou" });
     await expect(row).toBeVisible({ timeout: 15_000 });
 
     await row.getByRole("button", { name: /remover/i }).click();
-    const dialog = page.locator(".moderation-dialog");
+    const dialog = page.locator("[data-moderation-dialog]");
     await expect(dialog).toContainText(/nenhuma denúncia|não há denúncia/i);
     await dialog.getByRole("button", { name: /^remover$/i }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
     await expect(row).toHaveAttribute("data-removed", "true");
 
-    // Gone for everybody, and the author was told why.
     const inbox = await theirs.request.get("/api/v1/notifications");
     const notices = (await inbox.json()).data as { kind: string }[];
     expect(
@@ -484,10 +728,8 @@ test.describe("moderation", () => {
   });
 
   /**
-   * The term is written into the address bar so a view can be handed over, and
-   * the console is what writes it. When the input owned the term and the
-   * console read the server's copy instead, searching for one name and then
-   * changing a tab put the previous name back in the URL.
+   * The term is written into the address bar so a view can be handed over,
+   * and changing the queue's filter must not take it out.
    */
   test("a search survives changing the filter", async ({ page, context }) => {
     const moderator = await staffed(context);
@@ -499,14 +741,11 @@ test.describe("moderation", () => {
     const search = await accountSearch(page);
     await search.fill(offender.username);
     await search.press("Enter");
-    await expect(page.locator(".moderation-account-card")).toHaveCount(1, {
+    await expect(page.locator("[data-account-card]")).toHaveCount(1, {
       timeout: 15_000,
     });
     await expect(page).toHaveURL(new RegExp(`q=${offender.username}`));
 
-    // The filter lives in the other section, so this crosses between the two
-    // on purpose: the search is in the address, and changing what the queue
-    // shows must not take it out.
     await section(page, /^Denúncias/).click();
     await page.getByRole("tab", { name: /todas/i }).click();
     await expect(page).toHaveURL(/status=ALL/);
@@ -516,12 +755,15 @@ test.describe("moderation", () => {
   });
 
   test("the console fits a phone", async ({ page, context }) => {
-    await staffed(context);
+    const moderator = await staffed(context);
+    const offender = await createAccount("phone");
+    accounts.push(offender);
+    await fileReport(moderator, offender, {
+      details: `phone ${"x".repeat(120)}`,
+    });
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto("/pt-BR/moderation");
-    const console = page
-      .getByRole("main")
-      .and(page.locator(".moderation-page:not([aria-busy])"));
+    const console = page.locator("main[data-moderation]:not([aria-busy])");
     await expect(console).toHaveCount(1);
     await expect(console).toBeVisible();
     const size = await page.evaluate(() => ({
@@ -529,17 +771,16 @@ test.describe("moderation", () => {
       client: document.documentElement.clientWidth,
     }));
     expect(size.scroll).toBeLessThanOrEqual(size.client + 1);
+    // Every action on a card is at least 40px tall under a finger.
+    const card = page.locator("[data-report-id]").first();
+    for (const button of await card.getByRole("button").all()) {
+      const box = await button.boundingBox();
+      if (box) expect(box.height).toBeGreaterThanOrEqual(39);
+    }
   });
 
   /**
-   * A removed post leaves the list it was removed from.
-   *
-   * Every removal control asked the router to refresh, which redraws the
-   * server components of the current route and nothing else. Where a feed is
-   * a server component that is the whole story, and where it is not (the
-   * home feed, the search results, a post's comments, all of which fetch
-   * their own rows and hold them in state) the post came back from the
-   * database gone and stayed on screen until somebody reloaded the page.
+   * A removed post leaves a list that fetched it itself.
    */
   test("a removed review leaves a list that fetched it itself", async ({
     browser,
@@ -547,13 +788,12 @@ test.describe("moderation", () => {
     test.setTimeout(180_000);
     const moderator = await createAccount("livemod");
     accounts.push(moderator);
-    await makeStaff(moderator);
+    await promote(moderator);
     const offender = await createAccount("livebad");
     accounts.push(offender);
 
     const theirs = await browser.newContext();
     await signIn(theirs, offender);
-    // A word nothing else can match, so the search returns this and only this.
     const marker = `zzmoderar${Date.now().toString(36)}`;
     const made = await theirs.request.post("/api/v1/reviews", {
       data: {
@@ -570,8 +810,6 @@ test.describe("moderation", () => {
     const staffContext = await browser.newContext();
     await signIn(staffContext, moderator);
     const page = await staffContext.newPage();
-    // The reviews scope is searched from the browser, so these rows live in
-    // the page's own state rather than in the server's render of the route.
     await page.goto(
       `/pt-BR/search?scope=reviews&q=${encodeURIComponent(marker)}`,
     );
@@ -581,8 +819,10 @@ test.describe("moderation", () => {
     const remove = page.locator(".staff-remove-action").first();
     await expect(remove).toBeVisible({ timeout: 20_000 });
     await remove.click();
-    await expect(remove).toHaveAttribute("data-armed", "true");
-    await remove.click();
+    await page
+      .locator("[data-staff-remove-popover]")
+      .getByRole("button", { name: /^remover$/i })
+      .click();
 
     // No reload anywhere in here: the list has to notice on its own.
     await expect(page.locator(".entity-search-reviews article")).toHaveCount(

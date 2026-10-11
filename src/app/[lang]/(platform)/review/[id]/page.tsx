@@ -35,10 +35,12 @@ import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
 import { MentionText } from "@/features/comments/components/mention-text";
 import { getAuthUser } from "@/server/auth/session";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
+import { ReportAction } from "@/features/moderation/components/report-action";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { jsonLd, socialMetadata, SITE_URL } from "@/server/seo/seo";
 import { contentKey } from "@/shared/utils/public-id";
+import type { CommentScope } from "@/features/privacy/comment-scope";
 import { slugTitle } from "@/shared/utils/slug-title";
 
 type Props = { params: Promise<{ lang: string; id: string }> };
@@ -61,9 +63,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : review.profiles;
   const title =
     review.title ||
-    (lang === "pt-BR"
-      ? `Avaliação de @${owner?.username}`
-      : `Review by @${owner?.username}`);
+    tri(
+      lang,
+      `Avaliação de @${owner?.username}`,
+      `Review by @${owner?.username}`,
+      `Reseña de @${owner?.username}`,
+    );
   const description = review.contains_spoilers
     ? tri(
         lang,
@@ -106,7 +111,6 @@ export default async function ReviewPage({ params }: Props) {
     : review.profiles;
   const standing = context.standing;
   if (!profile?.username) notFound();
-  const pt = lang === "pt-BR";
   const t = uiText(lang);
   const isOwner = user?.id === review.profile_id;
 
@@ -115,6 +119,7 @@ export default async function ReviewPage({ params }: Props) {
   const viewerPreference = { custom_cover_scope: context.custom_cover_scope };
   const follow = context.viewer_follows;
   const game = games[0] ?? null;
+  const gameName = game?.name ?? slugTitle(review.game_slug);
   const coverOwner =
     viewerPreference?.custom_cover_scope === "EVERYONE"
       ? review.profile_id
@@ -135,6 +140,24 @@ export default async function ReviewPage({ params }: Props) {
   const ratingMode = (review.rating_mode ?? "stars_5") as RatingMode;
   const aspects = (review.aspect_ratings ?? []) as Aspect[];
   const playedDate = calendarFormatter(lang);
+  // Two rules decide who may comment, and both apply, as on a screenshot or
+  // a diary entry: the author's, for everything they post, and this review's
+  // own (set in the review editor; the database enforces both). Gating on the
+  // author's alone showed the box on a review closed to comments, and the
+  // post then failed.
+  const allows = (scope: CommentScope) =>
+    scope === "EVERYONE" || (scope === "FOLLOWERS" && Boolean(follow));
+  const authorScope = profile.content_comment_scope ?? "EVERYONE";
+  const reviewScope = review.comments_scope ?? "EVERYONE";
+  const canComment =
+    Boolean(user) && (isOwner || (allows(authorScope) && allows(reviewScope)));
+  // The notice under a closed box describes whichever rule is stricter.
+  const commentsScope: CommentScope =
+    authorScope === "NOBODY" || reviewScope === "NOBODY"
+      ? "NOBODY"
+      : authorScope === "FOLLOWERS" || reviewScope === "FOLLOWERS"
+        ? "FOLLOWERS"
+        : "EVERYONE";
   const edited =
     new Date(review.updated_at).getTime() -
       new Date(review.created_at).getTime() >
@@ -227,9 +250,12 @@ export default async function ReviewPage({ params }: Props) {
           <div className="review-page-identity">
             <h1>
               {review.title ||
-                (pt
-                  ? `Avaliação de ${game?.name ?? slugTitle(review.game_slug)}`
-                  : `${game?.name ?? slugTitle(review.game_slug)} review`)}
+                tri(
+                  lang,
+                  `Avaliação de ${gameName}`,
+                  `${gameName} review`,
+                  `Reseña de ${gameName}`,
+                )}
             </h1>
             <div className="review-page-byline">
               <Link
@@ -290,7 +316,7 @@ export default async function ReviewPage({ params }: Props) {
               {review.mastered && (
                 <span>
                   <Trophy size={13} />{" "}
-                  {tri(lang, "Dominado", "Mastered", "Dominado")}
+                  {tri(lang, "Platinado", "Mastered", "Platinado")}
                 </span>
               )}
               {review.replay && (
@@ -412,15 +438,27 @@ export default async function ReviewPage({ params }: Props) {
           <ShareButton
             className="content-share-action"
             title={review.title || (game?.name ?? "uloggd")}
-            text={
-              pt
-                ? `Avaliação de ${game?.name ?? slugTitle(review.game_slug)} por @${profile.username}`
-                : `${game?.name ?? slugTitle(review.game_slug)} review by @${profile.username}`
-            }
+            text={tri(
+              lang,
+              `Avaliação de ${gameName} por @${profile.username}`,
+              `${gameName} review by @${profile.username}`,
+              `Reseña de ${gameName} por @${profile.username}`,
+            )}
             label={t.share}
             copiedLabel={t.linkCopied}
             lang={lang}
           />
+          {/* A reader's action, beside the share: it draws itself only for
+              somebody signed in who did not write it. */}
+          {profile.username && (
+            <ReportAction
+              kind="REVIEW"
+              id={review.id}
+              username={profile.username}
+              authorId={review.profile_id}
+              lang={lang}
+            />
+          )}
           <span className="activity-entry-tools">
             {isOwner && (
               <ActivityEntryActions
@@ -447,13 +485,8 @@ export default async function ReviewPage({ params }: Props) {
         contentId={review.id}
         ownerId={review.profile_id}
         viewerId={user?.id ?? null}
-        canComment={
-          Boolean(user) &&
-          (isOwner ||
-            profile.content_comment_scope === "EVERYONE" ||
-            (profile.content_comment_scope === "FOLLOWERS" && Boolean(follow)))
-        }
-        commentsScope={profile.content_comment_scope}
+        canComment={canComment}
+        commentsScope={commentsScope}
         lang={lang}
       />
     </main>

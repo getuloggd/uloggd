@@ -14,7 +14,10 @@ export const GET = ownedCollection({
   game: true,
   scope: "journal.read",
   table: "journeys",
-  columns: "id, public_id, igdb_id, game_slug, title, created_at, updated_at",
+  // The run's own state and dates too: the game page's diary summary shows
+  // the dates written on the run before any it works out from sessions.
+  columns:
+    "id, public_id, igdb_id, game_slug, title, status, started_on, finished_on, created_at, updated_at",
   order: "created_at desc, id desc",
 });
 

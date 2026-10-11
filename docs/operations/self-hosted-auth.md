@@ -111,6 +111,67 @@ actions. Old passkeys and encrypted MFA secrets require reenrollment because
 their format and relying party binding cannot be assumed compatible. The
 interface displays reenrollment status without importing unverified secrets.
 
+The two actions that cannot be undone, clearing data (`DELETE
+/api/v1/account/data`) and deleting the account (`DELETE /api/account`), also
+ask for proof that the owner is present, on top of the MFA gate. An account
+with a password sends it, every time. An account without one (OAuth or passkey
+only) passes if its session was created in the last 15 minutes. After that it
+signs in again, or, with two-factor on, sends a TOTP or recovery code. The
+rule is `src/server/api/presence-rules.ts`. The check is
+`src/server/api/presence.ts`, which runs through Better Auth's own
+`verifyPassword`, `verifyTOTP` and `verifyBackupCode` on the request's
+session. Those server calls bypass Better Auth's HTTP rate limiter, and a
+signed-in session skips the two-factor lockout, so every proof that is sent
+spends one of 10 tries per account per 15 minutes. The tries are counted by
+`claim_api_rate_limit` under the bucket `presence`, keyed on the profile id,
+under a per-account transaction lock
+(`pg_advisory_xact_lock(hashtextextended('presence:' || id, 0))`) taken first,
+because the function's own lock is on an `api_keys` row that a profile id
+never matches. A refusal names what is missing (`password_required`,
+`password_incorrect`, `reauthentication_required` with `second_factor`,
+`code_incorrect`, `too_many_attempts`), so the settings dialogs ask for exactly
+that.
+
+Turning two-factor off and making new recovery codes take a code and, for an
+account with a password, the password. Better Auth's endpoints for them
+(`/two-factor/disable`, `/two-factor/generate-backup-codes`) read only
+`{ password }`: the code is checked by settings itself, before it calls them,
+through `/two-factor/verify-totp` or `/two-factor/verify-backup-code`, and
+that check is what writes a recovery code off. The password was only checked
+after it, by the endpoint, so a mistyped password used to cost a recovery code
+and fail anyway. Settings therefore sends the password alone to
+`POST /api/account/presence` first, a same-origin site route (not `/api/v1`)
+that runs the presence check with nothing after it. It refuses a session that still owes its second factor (`mfa_required`)
+before anything else, reads only `password` (a code in the body is ignored,
+so it can never spend one), spends one of the same tries, and answers
+`{ confirmed: true }`, or the refusal as `{ error: <reason>, ... }` with 403,
+or 429 for `too_many_attempts` with `retry_after`. Only after a yes does the
+dialog check the code and send the action, and Better Auth still checks the
+password on both. Neither endpoint asks for a code itself: the code check
+is the dialog's. An account without a password is answered by the recent
+sign-in rule alone; settings does not call the route for it, since
+`mustSignInFirst` in `presence-proof.tsx` already decides before a code is
+spent.
+
+A recent sign-in is only proof if an old session cannot make itself recent.
+For an account without a password, the assurance plugin
+(`src/integrations/better-auth/config.ts`) refuses a session older than 15
+minutes with 403 `RECENT_SIGN_IN_REQUIRED` on `/two-factor/enable`,
+`/two-factor/disable`, `/two-factor/generate-backup-codes`,
+`/two-factor/get-totp-uri`, `/two-factor/verify-totp` while enrolling,
+`/passkey/generate-register-options` and `/passkey/verify-registration`: each
+rotates to a session dated now, hands over a code, or registers a way to sign
+in. Setting a first password (`POST /api/account/password`, the site's route
+around Better Auth's server-only `setPassword`) is refused the same way, as
+`reauthentication_required`, because the password would then be the proof.
+Linking a provider is left open: finishing it needs the provider account
+itself, which can sign in on its own. `/two-factor/get-totp-uri` also requires
+the second factor first (`MFA_REQUIRED`). Settings answers every one of these
+refusals, and Better Auth's own `SESSION_NOT_FRESH` on a new passkey, with the
+presence check's "Entrar de novo" step (`SignInAgainStep` in
+`src/features/settings/components/presence-proof.tsx`), which signs out and
+comes back to `?tab=security`.
+
 ## Rollback
 
 Before reopening writes after a physical host migration, the previous artifact

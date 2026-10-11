@@ -29,6 +29,11 @@ import {
 } from "@/features/library/copies-event";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useEffect } from "react";
+import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
+import {
+  ConfirmDialog,
+  DiscardChangesDialog,
+} from "@/features/library/components/confirm-dialog";
 
 const STOREFRONTS = [
   "STEAM",
@@ -164,9 +169,16 @@ export function GameCopies({
   const [open, setOpen] = useState(false);
   const [more, setMore] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  // What the editor opened with, so closing it can tell an untouched form
+  // from one with changes in it.
+  const [openedDraft, setOpenedDraft] = useState<Draft>(EMPTY);
+  const [askDiscard, setAskDiscard] = useState(false);
   const [pending, setPending] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<Copy | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const dirty = open && JSON.stringify(draft) !== JSON.stringify(openedDraft);
 
   // A run editor can make a copy too, and the two live on different pages of
   // the same tree. They meet over the same event the rest of the site uses.
@@ -182,6 +194,19 @@ export function GameCopies({
 
   if (!enabled) return null;
 
+  function openDraft(next: Draft) {
+    setDraft(next);
+    setOpenedDraft(next);
+    setError(null);
+    setOpen(true);
+  }
+
+  function requestClose() {
+    if (pending) return;
+    if (dirty) setAskDiscard(true);
+    else setOpen(false);
+  }
+
   async function reload() {
     if (reading) return;
     setReading(true);
@@ -195,7 +220,7 @@ export function GameCopies({
   }
 
   function edit(copy: Copy) {
-    setDraft({
+    openDraft({
       id: copy.id,
       platform: copy.platform_id ? String(copy.platform_id) : "",
       medium: copy.medium ?? "",
@@ -217,8 +242,6 @@ export function GameCopies({
         copy.note,
       ),
     );
-    setError(null);
-    setOpen(true);
   }
 
   async function save() {
@@ -274,15 +297,21 @@ export function GameCopies({
     setDraft(EMPTY);
   }
 
+  /**
+   * Deletes a copy once its dialog has been answered. It used to go on the
+   * first click of the bin, beside the pencil, with nothing to say a run
+   * played on it would forget which copy that was.
+   */
   async function remove(id: string) {
     if (removing) return;
     setRemoving(id);
+    setRemoveError(null);
     const { error: failure } = await settle(
       api.delete<{ data: unknown }>(`/library/copies/${id}`),
     );
     setRemoving(null);
     if (failure) {
-      setError(
+      setRemoveError(
         tri(
           lang,
           "Não deu para remover a cópia.",
@@ -295,6 +324,7 @@ export function GameCopies({
     const next = copies.filter((one) => one.id !== id);
     setCopies(next);
     announceCopies(game.id, next);
+    setRemoveTarget(null);
   }
 
   return (
@@ -307,10 +337,8 @@ export function GameCopies({
         <button
           type="button"
           onClick={() => {
-            setDraft(EMPTY);
+            openDraft(EMPTY);
             setMore(false);
-            setError(null);
-            setOpen(true);
           }}
           aria-label={tri(
             lang,
@@ -358,7 +386,10 @@ export function GameCopies({
                 </button>
                 <button
                   type="button"
-                  onClick={() => void remove(copy.id)}
+                  onClick={() => {
+                    setRemoveError(null);
+                    setRemoveTarget(copy);
+                  }}
                   disabled={removing === copy.id}
                   aria-label={t.delete}
                 >
@@ -373,12 +404,42 @@ export function GameCopies({
           })}
         </ul>
       )}
-      {error && <p className="game-copies-error">{error}</p>}
-
+      <ConfirmDialog
+        open={removeTarget !== null}
+        onOpenChange={(next) => {
+          if (!next) setRemoveTarget(null);
+        }}
+        lang={lang}
+        icon={<Trash2 size={20} />}
+        title={tri(
+          lang,
+          "Excluir esta cópia?",
+          "Delete this copy?",
+          "¿Eliminar esta copia?",
+        )}
+        description={
+          removeTarget
+            ? tri(
+                lang,
+                `${copyLabel(removeTarget, lang)} sai da sua coleção. As jornadas jogadas nela continuam, com as sessões, mas deixam de dizer em que cópia foram jogadas. Isso não pode ser desfeito.`,
+                `${copyLabel(removeTarget, lang)} leaves your collection. Runs played on it stay, with their sessions, but no longer say which copy they were played on. This cannot be undone.`,
+                `${copyLabel(removeTarget, lang)} sale de tu colección. Los recorridos jugados en ella siguen, con sus sesiones, pero dejan de decir en qué copia se jugaron. Esto no se puede deshacer.`,
+              )
+            : ""
+        }
+        confirmLabel={removing ? t.deleting : t.delete}
+        busy={removing !== null}
+        error={removeError}
+        onConfirm={() => {
+          if (removeTarget) void remove(removeTarget.id);
+        }}
+      />
+      <UnsavedChangesGuard dirty={dirty} lang={lang} />
       <Dialog.Root
         open={open}
         onOpenChange={(next) => {
-          if (!pending) setOpen(next);
+          if (next) setOpen(true);
+          else requestClose();
         }}
       >
         <Dialog.Portal>
@@ -571,7 +632,11 @@ export function GameCopies({
                   </label>
                 </>
               )}
-              {error && <p className="play-bar-error">{error}</p>}
+              {error && (
+                <p className="play-bar-error" role="alert">
+                  {error}
+                </p>
+              )}
               <footer className="play-close-actions">
                 <Dialog.Close type="button" disabled={pending}>
                   {t.cancel}
@@ -591,6 +656,18 @@ export function GameCopies({
                 </button>
               </footer>
             </div>
+            {/* A child of the editor, so Escape answers the question rather
+                than closing the editor under it. */}
+            <DiscardChangesDialog
+              open={askDiscard}
+              onOpenChange={setAskDiscard}
+              lang={lang}
+              onDiscard={() => {
+                setAskDiscard(false);
+                setOpen(false);
+                setDraft(EMPTY);
+              }}
+            />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
