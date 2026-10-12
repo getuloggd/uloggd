@@ -249,9 +249,12 @@ test("a profile says it is loading once, for the whole layout", async () => {
   // block's frame marked busy for it to find.
   assert.match(
     renderer,
-    /<LayoutPage page=\{layout\.page\}>\s*<LayoutLoadingStatus lang=\{shared\.lang\} \/>/,
+    /<LayoutPage\b[^>]*\bpage=\{layout\.page\}[^>]*>\s*<LayoutLoadingStatus lang=\{shared\.lang\} \/>/,
   );
-  assert.match(renderer, /<LayoutBlockFrame block=\{block\} aria-busy="true">/);
+  assert.match(
+    renderer,
+    /<LayoutBlockFrame\s+block=\{block\}[^>]*aria-busy="true"\s*>/,
+  );
   assert.equal(renderer.match(/<LayoutLoadingStatus /g)?.length, 1);
   const status = await read(
     "src/features/profile/components/layout/layout-loading-status.tsx",

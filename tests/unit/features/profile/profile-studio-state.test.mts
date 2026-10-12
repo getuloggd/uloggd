@@ -15,6 +15,19 @@ import {
   type SaveResult,
   type SaveStatus,
 } from "@/features/profile/studio/layout-saver.ts";
+import {
+  DEFAULT_PANEL_REM,
+  PANEL_WIDE_QUERY,
+  PANEL_WIDTH,
+  PANEL_WIDTH_CLASS,
+  clampPanelWidth,
+  defaultPanelWidth,
+  panelWidth,
+  panelWidthStyle,
+  parsePanelPrefs,
+  stepPanelWidth,
+  withPanelWidth,
+} from "@/features/profile/studio/studio-panels.ts";
 import { ApiError } from "@/shared/api/api-client.ts";
 
 /**
@@ -308,4 +321,127 @@ test("saver: rebase after a reload discards the local pending edit", async () =>
     state: "saved",
     at: "2026-10-09T01:00:00Z",
   });
+});
+
+// --- panel widths --------------------------------------------------------------
+
+test("panel widths: stored beside the open choice, within the handle's range", () => {
+  assert.deepEqual(withPanelWidth({}, "insert", 300), {
+    widths: { insert: 300 },
+  });
+  assert.deepEqual(
+    withPanelWidth({ insert: false, widths: { properties: 400 } }, "insert", 9),
+    { insert: false, widths: { properties: 400, insert: PANEL_WIDTH.min } },
+  );
+  assert.deepEqual(withPanelWidth({}, "properties", 9999), {
+    widths: { properties: PANEL_WIDTH.max },
+  });
+  // Forgetting the last width drops the key, so the stored JSON stays as
+  // it was before any resize.
+  assert.deepEqual(
+    withPanelWidth({ insert: true, widths: { insert: 300 } }, "insert", null),
+    { insert: true },
+  );
+  assert.equal(clampPanelWidth(300.4), 300);
+  assert.equal(panelWidth("insert", { widths: { insert: 300 } }), 300);
+  assert.equal(
+    panelWidth("properties", { widths: { insert: 300 } }),
+    undefined,
+  );
+  assert.deepEqual(panelWidthStyle(300), { "--panel-width": "300px" });
+  assert.equal(panelWidthStyle(undefined), undefined);
+});
+
+test("panel widths: stored widths are read defensively, booleans untouched", () => {
+  assert.deepEqual(
+    parsePanelPrefs(
+      '{"insert":true,"widths":{"insert":300,"properties":"wide"}}',
+    ),
+    { insert: true, widths: { insert: 300 } },
+  );
+  // Out of the range (another build's limits, or hand-written): the
+  // stylesheet's measure is safer than a clamp.
+  assert.deepEqual(parsePanelPrefs('{"widths":{"insert":100}}'), {});
+  assert.deepEqual(parsePanelPrefs('{"widths":{"insert":9000}}'), {});
+  assert.deepEqual(parsePanelPrefs('{"widths":{"insert":300.6}}'), {
+    widths: { insert: 301 },
+  });
+  assert.deepEqual(parsePanelPrefs('{"widths":"300"}'), {});
+  assert.deepEqual(parsePanelPrefs('{"widths":null}'), {});
+});
+
+test("panel widths: the default is the one the stylesheet draws at each breakpoint", () => {
+  // The classes spell the measures `DEFAULT_PANEL_REM` holds, and nothing
+  // else: a measure changed in one place and not the other is a handle that
+  // announces a width the panel is not.
+  for (const side of ["insert", "properties"] as const) {
+    const { base, wide } = DEFAULT_PANEL_REM[side];
+    const open = PANEL_WIDTH_CLASS[side].open.split(" ");
+    assert.ok(open.includes(`w-[var(--panel-width,${base}rem)]`), side);
+    if (wide === base)
+      assert.ok(!open.some((name) => name.startsWith("xl:")), side);
+    else assert.ok(open.includes(`xl:w-[var(--panel-width,${wide}rem)]`), side);
+    assert.deepEqual(PANEL_WIDTH_CLASS[side].auto.split(" "), [
+      `xl:w-[var(--panel-width,${wide}rem)]`,
+    ]);
+  }
+  // `wide` is Tailwind's xl, the breakpoint the classes switch at.
+  assert.equal(PANEL_WIDE_QUERY, "(min-width: 80rem)");
+  // In px at the browser's 16px: the palette is 272 everywhere, the
+  // properties 304 between lg and xl and 320 from xl.
+  assert.equal(defaultPanelWidth("insert", { wide: false }), 272);
+  assert.equal(defaultPanelWidth("insert", { wide: true }), 272);
+  assert.equal(defaultPanelWidth("properties", { wide: false }), 304);
+  assert.equal(defaultPanelWidth("properties", { wide: true }), 320);
+  // A larger reading size makes the rem measure wider; the default follows.
+  assert.equal(
+    defaultPanelWidth("properties", { wide: false, rootPx: 16 * 1.12 }),
+    340,
+  );
+  assert.equal(
+    defaultPanelWidth("properties", { wide: true, rootPx: 16 * 1.24 }),
+    397,
+  );
+  // Between lg and xl the first arrow moves from the 304px on screen: Left
+  // widens the properties one step, Right narrows them one step, and the
+  // reset (Enter, null) is that same 304 again.
+  const drawn = defaultPanelWidth("properties", { wide: false });
+  assert.equal(stepPanelWidth("properties", drawn, { key: "ArrowLeft" }), 320);
+  assert.equal(stepPanelWidth("properties", drawn, { key: "ArrowRight" }), 288);
+  assert.equal(stepPanelWidth("properties", drawn, { key: "Enter" }), null);
+});
+
+test("panel widths: the keys move the handle, Shift takes a longer step", () => {
+  // The palette's handle is on its right edge: Right widens it.
+  assert.equal(stepPanelWidth("insert", 300, { key: "ArrowRight" }), 316);
+  assert.equal(stepPanelWidth("insert", 300, { key: "ArrowLeft" }), 284);
+  assert.equal(
+    stepPanelWidth("insert", 300, { key: "ArrowRight", shiftKey: true }),
+    364,
+  );
+  // The properties' handle is on their left edge: Right narrows them.
+  assert.equal(stepPanelWidth("properties", 300, { key: "ArrowRight" }), 284);
+  assert.equal(stepPanelWidth("properties", 300, { key: "ArrowLeft" }), 316);
+  assert.equal(
+    stepPanelWidth("properties", 300, { key: "ArrowLeft", shiftKey: true }),
+    364,
+  );
+  // Up and Down widen and narrow whichever side, for a vertical reading.
+  assert.equal(stepPanelWidth("properties", 300, { key: "ArrowUp" }), 316);
+  assert.equal(stepPanelWidth("properties", 300, { key: "ArrowDown" }), 284);
+  // Never past the ends.
+  assert.equal(
+    stepPanelWidth("insert", PANEL_WIDTH.max - 4, { key: "ArrowRight" }),
+    PANEL_WIDTH.max,
+  );
+  assert.equal(
+    stepPanelWidth("insert", PANEL_WIDTH.min + 4, { key: "ArrowLeft" }),
+    PANEL_WIDTH.min,
+  );
+  assert.equal(stepPanelWidth("insert", 300, { key: "Home" }), PANEL_WIDTH.min);
+  assert.equal(stepPanelWidth("insert", 300, { key: "End" }), PANEL_WIDTH.max);
+  // Enter forgets the stored width; other keys are not the handle's.
+  assert.equal(stepPanelWidth("insert", 300, { key: "Enter" }), null);
+  assert.equal(stepPanelWidth("insert", 300, { key: "a" }), undefined);
+  assert.equal(stepPanelWidth("insert", 300, { key: "Tab" }), undefined);
 });

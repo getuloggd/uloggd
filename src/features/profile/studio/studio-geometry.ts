@@ -4,6 +4,10 @@ import {
   type Device,
   type LayoutPage,
 } from "@/features/profile/layout/profile-layout";
+import {
+  clampBox,
+  type ElementBox,
+} from "@/features/profile/layout/layout-canvas";
 import { edgeBand } from "@/shared/utils/edge-scroll";
 
 /**
@@ -264,4 +268,211 @@ export function armedDelta(delta: number, arming: EdgeArming) {
   if (delta < 0) return arming.low ? delta : 0;
   if (delta > 0) return arming.high ? delta : 0;
   return 0;
+}
+
+/**
+ * An edge scroll for this frame, cut to the canvas being edited: an element
+ * cannot leave its canvas, so the editor scrolls only until the canvas's far
+ * edge reaches the visible area's, never on to the rest of the profile with
+ * the element left behind. The names are the vertical ones, as in
+ * `edgeScrollDelta`.
+ */
+export function scrollWithinCanvas(
+  delta: number,
+  canvas: { top: number; bottom: number },
+  view: { top: number; bottom: number },
+) {
+  if (delta > 0)
+    return Math.max(
+      0,
+      Math.min(delta, Math.floor(canvas.bottom - view.bottom)),
+    );
+  if (delta < 0)
+    return Math.min(0, Math.max(delta, Math.ceil(canvas.top - view.top)));
+  return 0;
+}
+
+/*
+ * Canvas arithmetic, in canvas units (1 is the canvas width; y and h run to
+ * the canvas's aspect), the same units the document stores, so what the
+ * editor previews while dragging is what `updateElementBox` and
+ * `moveElements` will keep. Rotation is ignored: elements snap and align by
+ * their unrotated boxes, as design tools do.
+ */
+
+/** A guide line the editor draws while a snap holds: vertical at x, or horizontal at y. */
+export type SnapGuide = { axis: "x" | "y"; at: number };
+
+/** How close an edge or centre must be, in canvas units, to snap: 1% of the width. */
+export const SNAP_THRESHOLD = 0.01;
+
+/** One axis's candidates: the canvas's edges and centre, and the others' edges and centres. */
+function snapLines(
+  others: readonly ElementBox[],
+  pick: (box: ElementBox) => [start: number, size: number],
+  extent: number,
+) {
+  const lines = new Set<number>([0, extent / 2, extent]);
+  for (const other of others) {
+    const [start, size] = pick(other);
+    lines.add(start);
+    lines.add(start + size / 2);
+    lines.add(start + size);
+  }
+  return [...lines];
+}
+
+/** The smallest move that puts one of the box's start, centre or end on a line, within the threshold. */
+function snapAxis(
+  start: number,
+  size: number,
+  lines: readonly number[],
+  threshold: number,
+): { delta: number; at: number } | null {
+  let best: { delta: number; at: number } | null = null;
+  for (const own of [start, start + size / 2, start + size])
+    for (const line of lines) {
+      const delta = line - own;
+      if (Math.abs(delta) > threshold) continue;
+      if (!best || Math.abs(delta) < Math.abs(best.delta))
+        best = { delta, at: line };
+    }
+  return best;
+}
+
+/**
+ * The box moved so its nearest edge or centre meets a canvas edge, the
+ * canvas centre or another element's edge or centre, on each axis
+ * independently, when one is within `threshold`; and the guides to draw for
+ * the snaps that held. A box that snaps to nothing comes back as it was,
+ * clamped into the canvas like every box.
+ */
+export function snapBox(
+  box: ElementBox,
+  others: readonly ElementBox[],
+  canvasAspect: number,
+  threshold = SNAP_THRESHOLD,
+): { box: ElementBox; guides: SnapGuide[] } {
+  const guides: SnapGuide[] = [];
+  let { x, y } = box;
+  const horizontal = snapAxis(
+    box.x,
+    box.w,
+    snapLines(others, (other) => [other.x, other.w], 1),
+    threshold,
+  );
+  if (horizontal) {
+    x += horizontal.delta;
+    guides.push({ axis: "x", at: horizontal.at });
+  }
+  const vertical = snapAxis(
+    box.y,
+    box.h,
+    snapLines(others, (other) => [other.y, other.h], canvasAspect),
+    threshold,
+  );
+  if (vertical) {
+    y += vertical.delta;
+    guides.push({ axis: "y", at: vertical.at });
+  }
+  return { box: clampBox({ ...box, x, y }, canvasAspect), guides };
+}
+
+export type Alignment =
+  "left" | "center" | "right" | "top" | "middle" | "bottom";
+
+/**
+ * The boxes aligned to one another: to the leftmost edge, the horizontal
+ * centre of their common bounds, and so on. A single box is aligned to the
+ * canvas instead, since there is nothing else to align it with. Sizes are
+ * kept; only positions move, and the answer is in the order given.
+ */
+export function alignBoxes(
+  boxes: readonly ElementBox[],
+  how: Alignment,
+  canvasAspect: number,
+): ElementBox[] {
+  if (!boxes.length) return [];
+  const bounds =
+    boxes.length === 1
+      ? { left: 0, top: 0, right: 1, bottom: canvasAspect }
+      : {
+          left: Math.min(...boxes.map((box) => box.x)),
+          top: Math.min(...boxes.map((box) => box.y)),
+          right: Math.max(...boxes.map((box) => box.x + box.w)),
+          bottom: Math.max(...boxes.map((box) => box.y + box.h)),
+        };
+  return boxes.map((box) => {
+    const moved = { ...box };
+    switch (how) {
+      case "left":
+        moved.x = bounds.left;
+        break;
+      case "center":
+        moved.x = (bounds.left + bounds.right) / 2 - box.w / 2;
+        break;
+      case "right":
+        moved.x = bounds.right - box.w;
+        break;
+      case "top":
+        moved.y = bounds.top;
+        break;
+      case "middle":
+        moved.y = (bounds.top + bounds.bottom) / 2 - box.h / 2;
+        break;
+      case "bottom":
+        moved.y = bounds.bottom - box.h;
+        break;
+    }
+    return clampBox(moved, canvasAspect);
+  });
+}
+
+/**
+ * Three or more boxes spread so the gaps between neighbours are equal along
+ * one axis, the first and last staying where they are. Fewer than three
+ * come back unchanged: there is no gap to even out. The answer keeps the
+ * order given; the boxes are sorted by position only to find the gaps.
+ */
+export function distributeBoxes(
+  boxes: readonly ElementBox[],
+  axis: "x" | "y",
+  canvasAspect: number,
+): ElementBox[] {
+  if (boxes.length < 3) return boxes.map((box) => ({ ...box }));
+  const start = (box: ElementBox) => (axis === "x" ? box.x : box.y);
+  const size = (box: ElementBox) => (axis === "x" ? box.w : box.h);
+  const order = boxes
+    .map((box, index) => ({ box, index }))
+    .sort((a, b) => start(a.box) - start(b.box));
+  const first = order[0].box;
+  const last = order[order.length - 1].box;
+  const span = start(last) + size(last) - start(first);
+  const filled = order.reduce((sum, { box }) => sum + size(box), 0);
+  const gap = (span - filled) / (order.length - 1);
+  const moved: ElementBox[] = boxes.map((box) => ({ ...box }));
+  let cursor = start(first);
+  for (const { box, index } of order) {
+    const placed = { ...box, [axis]: cursor };
+    moved[index] = clampBox(placed, canvasAspect);
+    cursor += size(box) + gap;
+  }
+  return moved;
+}
+
+/** A keyboard nudge: one unit is a thousandth of the canvas width, ten with Shift. */
+export const NUDGE_UNIT = 0.001;
+
+/** The box moved by whole nudge units, clamped into the canvas. */
+export function nudge(
+  box: ElementBox,
+  dx: number,
+  dy: number,
+  canvasAspect: number,
+  unit = NUDGE_UNIT,
+): ElementBox {
+  return clampBox(
+    { ...box, x: box.x + dx * unit, y: box.y + dy * unit },
+    canvasAspect,
+  );
 }

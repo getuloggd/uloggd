@@ -8,25 +8,127 @@ it is drawn.
 
 ## The model
 
-A layout is a JSON document (`src/features/profile/layout/`):
+A layout is a JSON document (`src/features/profile/layout/`), schema 2:
 
 ```text
-layout   schema, page { width, density }, sections[1..12]
-section  id, gap, tablet (columns|stack), stackOrder, surface, valign, columns[1..3]
-column   id, span (3..12 of 12, spans of a section add up to 12), blocks[0..12]
-block    id, type, visibility { mobile, tablet, desktop }, style, config
+layout      schema: 2, page { width, density, background }, sections[1..12]
+section     one of two kinds
+  flow      kind: "flow", id, gap, tablet (columns|stack), stackOrder, surface, valign,
+            background, columns[1..3]
+  canvas    kind: "canvas", id, aspect (0.2..3, height over width), phone (scale|stack),
+            background, elements[0..24]
+column      id, span (3..12 of 12, spans of a section add up to 12), blocks[0..12]
+block       id, type, visibility { mobile, tablet, desktop }, style, config
+element     id, type, box { x, y, w, h }, rotation (-180..180), opacity (0.1..1), locked,
+            visibility { mobile, tablet, desktop }, config
+  image     source (an image source or null), alt (<=140), fit, radius, shadow
+  text      text (<=500, line breaks kept), font (display|body|mono), size (0.01..0.2 of
+            the width, drawn no smaller than 12px), weight, align, color (hex, or null
+            for the theme's), background, radius, padding
+  shape     shape (rect|circle|line), fill, stroke, strokeWidth (0..8), radius
+  block     block: one of stats, social, heading, shortcuts, image (a whole block)
+background  color (hex or null), media (an image source or null), fit (cover|contain),
+            position (center|top|bottom), dim (0..80), tone (auto|light|dark)
+style       surface, padding, align, height, background, radius, border (none|subtle|
+            strong), shadow (none|sm|md|lg), textColor (hex or null)
+source      { kind: "media", id } | { kind: "screenshot", id } | { kind: "cover", slug }
 ```
 
-It is not free positioning. A block has a place in reading order, not
-coordinates, which is what lets one document produce a phone, a tablet and a
-desktop page without anybody designing three, and what a screen reader
-follows. Two profiles can still be very different: a centred single column, a
-narrow identity sidebar beside a wide game collection, a three column row of
-numbers, all with the same blocks.
+A flow section is not free positioning. A block has a place in reading
+order, not coordinates, which is what lets one document produce a phone, a
+tablet and a desktop page without anybody designing three, and what a screen
+reader follows. Two profiles can still be very different: a centred single
+column, a narrow identity sidebar beside a wide game collection, a three
+column row of numbers, all with the same blocks.
+
+A canvas section is where free placement lives, inside that structure: a
+fixed-aspect artboard whose elements sit at coordinates expressed as a
+fraction of the canvas width (x and w run from 0 to 1, y and h from 0 to the
+aspect), so the whole artboard scales as one picture and a 2:1 poster stays
+a 2:1 poster on a phone. The elements' order in the array is both the
+z-order (later is in front) and the reading order a screen reader follows.
+A whole page of absolute coordinates was rejected: it has no phone layout and
+no reading order. A canvas counts as a section (twelve at most), holds up to
+24 elements, and a profile holds up to 80 elements in all.
+
+A canvas may embed a few block types, the bounded ones (`stats`, `social`,
+`heading`, `shortcuts`, `image`): the block sits in the element's box,
+clipped to it, drawn by the same block view and reading the same data as it
+would in a column. Counts and singleton rules apply across the flow and
+every canvas, so a profile still has one `shortcuts` wherever it is. An
+embedded block is configured and styled through the block operations with
+the block's own id; its place, its copy and its removal belong to its
+element, so `removeBlock`, `duplicateBlock`, `moveBlock` and `stepBlock`
+answer `canvas` for it (the element's id in `detail`) and the editor goes
+on with the element operation. The element's visibility is the one that is
+drawn; `setBlockVisibility` on an embedded block changes the element's.
 
 Ids are random, lowercase, 6 to 16 characters, and never derived from
-position, so moving a block keeps it the same block (its configuration, its
-undo history, its selection).
+position, so moving a block or an element keeps it the same thing (its
+configuration, its undo history, its selection). An embedded block has an id
+of its own beside its element's; `layoutIds` lists both.
+
+### Images and backgrounds
+
+Nothing in a layout is a URL. An image is a reference the renderer resolves
+through the owner's own reads: a **layout media** the owner uploaded for
+their layout (`media`, by public id; the upload pipeline and its quota are
+the media feature's, see `database.md`), one of the owner's **screenshots**
+(`screenshot`, by public id, veiled when it is a spoiler or sensitive, as the
+galleries veil it) or a game's **cover** from the catalogue (`cover`, by
+slug). A reference to somebody else's picture, or to one that is gone,
+resolves to nothing. The image block takes the same union in `config.source`
+(schema 1's `screenshot` field becomes a source of that kind on read), with
+an `alt` the owner writes; a screenshot or a cover has a name of its own to
+fall back on.
+
+Screenshots and covers are read through block requests like any other data
+(`imageSourceRequest`, `shapeImageSource` in `block-data.ts`). Layout media
+need no read: the public layout read (`GET /profiles/{username}/layout`)
+answers, beside the document, a map from the ids the published document
+names to their URLs and sizes, and only those, so an unpublished upload
+cannot be found through a profile. The renderer gets that map as
+`bundle.layoutMedia`; the editor fills the same field from the owner's own
+media list. The public read is `readPublishedLayout` in
+`server/api/profile-layout.ts`: the profile and its published document in
+one statement, then `readPublishedLayoutMedia`
+(`profile_layout_media_for(target => id)`) in the same transaction, kept
+only for the ids the document names.
+
+The page, every section and every block can have a background: a colour,
+an image source, or both, with the image darkened by `dim` percent. Blocks
+also gain corners, a border, a shadow and a text colour. Colours the owner
+picks are `#rrggbb` strings the schema validates and the renderer writes as
+inline style; the site's own chrome keeps its tokens. Backgrounds are
+resolved once for the whole document before the first pass
+(`resolveLayoutBackgrounds`), because a frame cannot wait on a read of its
+own without holding back what it frames; a background the read cannot
+resolve leaves its colour alone.
+
+A background must not leave the site's own text unreadable: white text on a
+pale page in the dark theme, dark text on a darkened picture in the light
+one. Its `tone` says whether it is light or dark, and the frame that draws
+it takes that theme's tokens for everything inside (`data-tone`, scoped in
+`src/styles/tokens.css`; see `frontend-styling.md`), with `text-fg` on the
+frame because an inherited colour was resolved against the page's theme.
+`auto`, the default, decides from what is drawn (`backgroundTone` in
+`layout-grid.tsx`): an image darkened by 50 or more is dark, otherwise the
+colour's luminance is compared with the point where the site's two text
+colours read equally well; a background that draws nothing (no colour, an
+image the read did not resolve) has no tone, whatever it says. A tone that
+matches the visitor's theme changes nothing, and gray and onyx keep their
+own darks.
+
+New elements start with values every theme can read: a text's `color` is
+null, the theme's text colour (`text-fg`, so it follows the tone too; on a
+text background of its own, that colour's tone decides), and a shape is the
+site's accent (#5865f2, over 3:1 on both pages). The two canvas templates
+whose words sit on a dark picture or card carry a dark backdrop toned dark,
+so their texts and embedded blocks stay light in the light theme.
+
+An image element with no source is a placeholder: the canvas templates ship
+them for the owner to fill, the editor draws them as such, and visitors see
+nothing in their place. Likewise an empty text element.
 
 ### Responsive rules
 
@@ -45,6 +147,21 @@ Breakpoints are container queries on the layout's root, not the viewport, so
 the editor previews a phone by narrowing its canvas and a profile beside an
 expanded sidebar lays out by the width it actually has. Each block can also be
 hidden per device; the required header cannot.
+
+A canvas section is a box with `aspect-ratio`, a query container of its own
+(`canvas`), and its elements absolutely placed by percentages of it, rotated
+and faded by their own values; the geometry is written as custom properties
+on the element (`--el-x`, `--el-y`, `--el-w`, `--el-h`, `--el-r`) that fixed
+classes read (`layout-grid.tsx`: `canvasElementStyle`, `canvasElementClass`),
+so the editor can move an element by rewriting a variable while a pointer
+drags, and a container query can still override the placement. A text's
+size is a fraction of the canvas width in `cqw`, never under 12px. On a
+phone (below the tablet width) a canvas in **scale** mode is the same
+picture, smaller; in **stack** mode it is a column instead: its elements
+follow each other at the page's width, in their order, an image keeping its
+box's shape, a text and a block their natural height, and its shapes
+(decoration placed around other elements) left out. Elements are hidden per
+device like blocks.
 
 Blocks follow their own width too. Every block frame is a `@container/block`,
 and each phone rule (`max-width: 620px`) that a block view reuses from the
@@ -95,7 +212,7 @@ to the registry is a compile error until it can be drawn and edited.
 | `activity`    | 1   | the activity stream                                        |
 | `lists`       | 4   | public lists, by kind, by folder, recent or most liked     |
 | `screenshots` | 3   | latest screenshots, spoilers hidden by default             |
-| `image`       | 8   | one of the owner's screenshots, by public id               |
+| `image`       | 8   | a layout media, one of the owner's screenshots or a cover  |
 | `comments`    | 1   | the comment wall                                           |
 | `text`        | 8   | the owner's Markdown, through the showcase's sanitizer     |
 | `heading`     | 12  | plain text                                                 |
@@ -105,16 +222,42 @@ to the registry is a compile error until it can be drawn and edited.
 Every block reads real data through the same reads and permissions as the
 page it summarises; a block whose data is empty draws nothing for visitors.
 
+The canvas element types live beside the registry in `layout-canvas.ts`
+(`ELEMENT_TYPES`, their configs, defaults, names in three languages,
+`createElement`, and the box arithmetic `clampBox` and `boxFits` every
+operation shares); `EMBEDDABLE_BLOCK_TYPES` there names the blocks a canvas
+may hold, kept in step with the `embeddedBlockSchema` union in
+`layout-blocks.ts`. Elements read data in the same terms as blocks
+(`ELEMENT_DATA`, `elementRequests`, `shapeElementData`, `loadElementData` in
+`block-data.ts`): an image its source, a block element what its block reads,
+a text and a shape nothing. The views are in
+`components/layout/canvas-elements.tsx`; a block element is drawn by the
+block views inside its own frame.
+
 ### Adding a block type
 
 1. Add its config schema to `blockConfigs` and its definition to `BLOCKS`, and
-   add it to the `blockSchema` union.
+   add it to the `blockSchema` union. If a canvas may embed it (it has a
+   height of its own), add it to `EMBEDDABLE_BLOCK_TYPES` and to
+   `embeddedBlockSchema`.
 2. Add its view and data request to the renderer's map, and its properties
    form to the editor's map (TypeScript lists what is missing).
 3. Add a case to the unit tests if it has rules of its own.
 
 A config change that older documents cannot satisfy bumps `LAYOUT_SCHEMA` and
-adds an upgrade step in `readStoredLayout`, so stored layouts keep reading.
+adds an upgrade step in `readStoredLayout`, so stored layouts keep reading
+(schema 2 did: canvases, backgrounds, the new style fields and the image
+source). A save is validated at the current schema, but an older one is
+upgraded first with the same steps (`upgradeLayout`, called by
+`readLayoutSave`) and stored as the current one: during a rolling deploy the
+editor of a replica still on the previous build keeps sending schema 1, and
+so may an API client. The database's check only asks for a whole number from
+1 to 100, so that replica's own API can still store schema 1 meanwhile, and
+every reader upgrades it. The other direction has no such step: a replica
+still on the previous build reads a schema 2 document as unreadable, so until
+it is replaced it draws the default layout for every profile published in
+schema 2 (visitors it serves see the standard profile for those minutes, and
+nothing stored changes).
 A value added at the end of an option list (a metric, a shortcut) needs
 neither: every stored document still parses, a replica that predates the
 value drops only the block that uses it, and the table's checks (0115) look
@@ -125,21 +268,35 @@ are there to pick.
 
 ## Validation and safety
 
-- **Writes** go through `validateLayout`: strict zod objects (unknown keys and
-  unknown types refused), then document rules (unique ids, spans adding to 12,
-  the block total and per-type maxima, the required header present and
-  visible, at most 48,000 bytes). The editor runs it too, but only the
-  server's run is trusted.
-- **Reads** of stored documents go through `readStoredLayout`, which drops
-  blocks this build does not understand (a newer replica may have written
-  them during a rolling deploy) and returns null when the structure itself is
-  unreadable; the page then draws the default layout.
+- **Writes** go through `validateLayout`: strict zod objects (unknown keys,
+  unknown block and element types, a colour that is not `#rrggbb` refused),
+  then document rules (unique ids across sections, columns, blocks, elements
+  and embedded blocks; spans adding to 12; every element's box inside its
+  canvas, `y + h` no more than the aspect; the block total and per-type
+  maxima counted across flow and canvases; 80 elements at most; the required
+  header present and visible; at most 48,000 bytes). The editor runs it too,
+  but only the server's run is trusted. A schema 1 save is upgraded before
+  this gate (`upgradeLayout`) and judged as the schema 2 document it becomes.
+- **Reads** of stored documents go through `readStoredLayout`, which upgrades
+  a schema 1 document (every section becomes `kind: "flow"`, backgrounds and
+  the new style fields arrive at "nothing", the image block's `screenshot`
+  becomes a `source`), drops blocks and elements this build does not
+  understand (a newer replica may have written them during a rolling deploy)
+  and returns null when the structure itself is unreadable; the page then
+  draws the default layout.
 - **Nothing in a layout is markup, script or a URL.** Text is rendered by
-  React or by the showcase's Markdown sanitizer; images are references to the
-  owner's screenshots, which were uploaded, screened and moderated already;
-  games are catalogue slugs; lists are reached by folder. References are
-  resolved through the owner's own reads, so a reference to someone else's
-  content, or to something deleted, resolves to nothing.
+  React or by the showcase's Markdown sanitizer; a canvas text is text;
+  images are references to the owner's own layout media and screenshots,
+  which were uploaded, screened and moderated already, or to a catalogue
+  cover by slug; games are catalogue slugs; lists are reached by folder.
+  References are resolved through the owner's own reads, so a reference to
+  someone else's content, or to something deleted, resolves to nothing. The
+  URL a background resolves to is written into inline style through `cssUrl`
+  (`src/shared/utils/css-url.ts`), which draws only https and same-site
+  addresses and escapes whatever could end the CSS string, since a custom
+  cover or a legacy screenshot address is not ours to vouch for.
+  Colours are validated hex strings written as inline style; shapes are
+  `aria-hidden`.
 - The database (`0115_profile_layouts.sql`, see `database.md`) is the
   structural backstop and the authority on who reads what: the draft is the
   owner's alone, the published copy follows the profile's visibility, blocks
@@ -174,9 +331,18 @@ documentation).
 The editor keeps its document in a bounded undo history
 (`studio/layout-history.ts`, 100 steps, quick edits to the same field are one
 step) and changes it only through the pure operations in
-`layout-operations.ts`, each of which returns the next document or a refusal
-with a reason. A drag that ends somewhere invalid is refused by the same
-operation the keyboard uses, so it cannot leave a broken document behind.
+`layout-operations.ts` (sections, columns, blocks, the page) and
+`canvas-operations.ts` (canvases and their elements), each of which returns
+the next document or a refusal with a reason. A drag that ends somewhere
+invalid is refused by the same operation the keyboard uses, so it cannot
+leave a broken document behind. Inside a canvas, boxes are clamped rather
+than refused: a drag past the edge lands against it, a group move stops
+when its first member reaches an edge, a canvas made shorter moves its
+elements up and shrinks what still does not fit. What cannot be clamped into
+sense is refused: a locked element answers `locked`, a move that changes
+nothing `edge`, a full canvas `limit`. The snap, align, distribute and nudge
+arithmetic the editor previews with is pure, in `studio-geometry.ts`, in the
+same canvas units the operations keep, so a drop lands where the drag showed.
 
 Autosave (`studio/layout-saver.ts`) waits for a pause, keeps one request in
 flight, sends edits made meanwhile afterwards on the version the server
@@ -218,7 +384,15 @@ it reads changes (its source, count or kind, never its title), two blocks
 reading the same thing share one answer, and moving a block or undoing a
 removal does not refetch. A block with nothing to show draws an editor-only
 placeholder saying what will appear there; visitors and the preview see
-nothing in its place.
+nothing in its place. The same goes for a canvas image without a source and
+for an empty canvas text (`elementIsEmpty`).
+
+The public page's wait state (`profile-skeleton.tsx`) draws the default
+layout, as the route cannot know the profile's own; given a layout it draws
+a canvas section as a box of its aspect (`CanvasSkeleton`), which is also
+how the page itself holds a canvas's room from its first pass, since the
+artboard's box needs no read and only its image elements and embedded
+blocks wait behind their own boundaries.
 
 Everything a drag does has a non-drag equivalent: move up and down (which
 crosses into neighbouring columns), "Move to..." a column, the layers tree,
@@ -241,12 +415,20 @@ room by default (`canvasFrame` in `studio-geometry.ts`, rounded down so the
 frame never needs a scrollbar it would then make room for) or at a fixed
 100, 75 or 50%, where it scrolls sideways and a drag scrolls it on both axes.
 A drag that starts inside an edge band does not scroll toward that edge
-until the pointer leaves the band or pushes further toward it.
+until the pointer leaves the band or pushes further toward it. A drag on a
+canvas element scrolls only until the canvas's edge reaches the visible
+area's (`scrollWithinCanvas`): the element cannot leave its canvas, so the
+editor does not run on to the rest of the profile without it.
 
 Whole layouts can start from a template (`layout-templates.ts`, offered in
 the editor's menu and, while the layout is still the default, at the top of
 the palette). Applying one keeps the owner's header and page settings and is
-one undo step. A section can be copied in place (`duplicateSection`); one
+one undo step. Two templates open with a canvas ("Pôster", a 2:1 artboard
+with a full-bleed picture, a line of text, the numbers and the social links;
+"Cartão", a 3:2 card with a square picture, two lines and the shortcuts,
+stacked on phones); their pictures are placeholders the owner fills, and
+their words are written in the language the editor is read in
+(`applyTemplate` takes the locale). A section can be copied in place (`duplicateSection`); one
 holding a block that may appear only once is refused whole, and the refusal
 names that block. The palette can be searched by name and description in
 the reader's language, without accents or case, and "?" lists the keyboard
@@ -266,6 +448,126 @@ waiting save.
 When the owner's read reports `draft_incomplete`, the editor says so and
 saves nothing until the owner actually edits, so the stored draft (with the
 part this build cannot read) survives until they decide.
+
+An open side panel is as wide as the owner last made it. Its canvas-facing
+edge is a handle (`use-panel-resize.ts`): a drag follows the pointer across
+the window and writes the width to the panel's `--panel-width` custom
+property as it goes, so React draws the panels once, on the drop, when the
+width is stored; the keys on the focused handle (a `separator` with the
+width as its value) step it by 16px, 64px with Shift, Home and End go to
+the ends (240 and 560px) and Enter or a double-click forget it. The width
+lives in `localStorage` beside the open choice (`studio-panels.ts`, the
+same key and event), per device, and a panel that was never resized keeps
+the stylesheet's measure: the width classes read `--panel-width` with that
+measure as the fallback, so the same markup serves both. That measure
+depends on the breakpoint (the properties are 19rem below xl, 20rem from
+it) and is written once, in rem, in `DEFAULT_PANEL_REM`; the classes spell
+it (a unit test holds them together), and the handle announces, steps from
+and resets to it at the window's breakpoint and root font size
+(`readDefaultPanelWidth`), so a first arrow moves from the width on screen. The server cannot
+know a stored width, so it draws the fallback and the stored width takes
+over at hydration, in the skeleton as in the workspace, the same way the
+open choice does; a device that resized sees its panel settle before the
+workspace arrives, not after.
+
+On a canvas, a click selects an element and Shift-click adds it to the
+selection or takes it out; a press on empty canvas draws a marquee with a
+mouse or a pen (a tap there selects the canvas itself), and Ctrl+A selects
+every element of the canvas in use. The selected elements move together and
+stop when the first of them reaches an edge; the only selected one shows
+eight resize handles (Shift keeps its proportions, and at an edge both axes
+stop together; Alt resizes from the centre) and a rotation handle hanging
+below it (Shift goes 15 degrees at a time; the turn is the angle swept from
+where the handle was taken). Its toolbar sits above the selection, below it
+once a half turn points the handle up, and slides back to stay inside the
+canvas; on a phone it keeps the grip, alignment, removal and the menu, and
+to a finger a box under 6rem drops its side handles. The pointer moves
+write the boxes' custom properties directly after noting the values React
+drew, which go back on release (`holdStyles`), and React draws once, on the
+drop (`use-element-drag.ts`, `element-geometry.ts`). A finger selects on a tap and
+drags only from the selected element's grip, so a canvas never takes over
+scrolling; on a phone the properties and the layers do the rest. Removing a
+canvas that holds elements asks first, as removing a section with blocks
+does (`RemoveSectionDialog`, counting what goes with it).
+
+The element keys are `elementCommand` in `studio-keys.ts`, listened for on
+the window but only from the canvas, the layers, the element toolbar or
+nowhere in particular, never from a field or an open menu. The arrows nudge
+by a thousandth of the width, ten with Shift, and a run of presses is one
+undo step; Delete removes; Ctrl+D duplicates; Ctrl+C, Ctrl+X and Ctrl+V copy,
+cut and paste; Ctrl+L locks or unlocks; Ctrl+] and Ctrl+[ step one element
+through the z-order, with Shift all the way to the front or the back (Shift
+turns the bracket into a brace on most keyboards, so both are read); Enter on
+a focused element selects it, with Shift adds it; Escape lets go. Tab and
+Shift+Tab from an element walk the canvas's elements in their order
+(`cycleElement`), the same order a screen reader meets them in; anywhere else
+Tab is the browser's. A focused element describes its keys to assistive
+technology (`ELEMENT_HINT_ID`), and "?" lists them all.
+
+Copied elements are document data, not text, so they stay in the
+workspace's memory for the session (`copyElements` answers a
+`CanvasClipboard`: the elements and the aspect of the canvas they came from)
+and never reach the system clipboard. A paste puts them on any canvas, under
+the pointer when it is over one, with new ids and in front of what is there;
+with no canvas at all it makes one of the copied aspect. A paste is the
+window's `paste` event rather than the keydown of Ctrl+V, because the event
+is what carries an image copied elsewhere: when it holds image files they
+are uploaded as layout media and placed, and only otherwise are the copied
+elements pasted. Image files dropped on a canvas go the same way and land
+where they were dropped, several of them fanning out a little from the
+pointer, each a third of the canvas wide at its own proportions (`dropBox`).
+
+The palette has three tabs. "Blocos" holds the blocks for flow sections.
+"Canvas" holds a new canvas, the text, the picture frame and the shapes, and
+the blocks a canvas may embed; an element goes on the canvas in use, and the
+first one, with no canvas yet, makes one. "Imagens" is the media library
+inline: picking there places the image on the canvas in use, or adds an
+image block when there is none. Everything else that takes an image (an
+image element, an image block, a page, section or block background) opens
+the one image picker (`ImagePickerDialog` in `studio-pickers.tsx`, through
+`PickImage`), with the same three sources: the owner's uploads, their
+screenshots and the catalogue's covers by search. Picking answers an
+`ImageSource`, never a URL.
+
+The media library (`studio-media-library.tsx`, speaking to
+`/api/v1/profile/layout/media` through `layout-media-client.ts`) keeps the
+owner's uploads for the session: an upload button and a drop zone, two files
+at a time with their progress, and the quota line, 40 images and 100 MB as
+the server counts them. An image is drawable the moment its upload lands,
+because the library feeds the canvas's `bundle.layoutMedia`. A refused
+upload (a sensitive picture, too large, over the quota, processing busy) is
+said in words and its line goes after a few seconds. Each line on its way
+has a cancel button (`pending-uploads.ts` holds the lines' rules), and
+leaving the editor cancels whatever is still going; a cancelled line goes
+without a word, and a file the server was already processing when it was
+cancelled may still land, unplaced, to be released by the seven-day rule
+below like any upload no layout names. Removing an upload the
+draft or the published layout still names asks first, since forcing it
+leaves an empty frame there; one that no layout has named for seven days is
+removed by the server. During a rolling deploy, a released key that a
+replica still on the previous build drains from `media_delete_queue` loses
+its queue row but keeps its Blob object, because that build's `removeImage`
+does not know the `layout/` prefix: an object of at most 6 MiB that nothing
+names, behind an unguessable URL, accepted because it takes a release during
+a window of minutes, where the fix would be a second release whose only
+purpose is teaching the old build the prefix.
+
+The bar has two canvas aids, each the owner's choice on this device, kept
+like the panels (`canvas-aids.ts`, `uloggd:studio-aids`): "Guias", the
+snapping to the canvas's edges and centre and to the other elements' edges
+and centres, within a hundredth of the width, with guide lines (`snapBox`;
+Alt during a drag passes them), and the grid, an overlay of square cells a twentieth of
+the canvas wide that guides the eye and is not a snap target. From xl they
+are toggles beside the device switch
+(`CanvasAids`); below xl, where the bar has no room, they are rows of the
+editor's menu. An element on a canvas has a menu (`ElementContextMenu`,
+Base UI's context menu over the site's menu rows) from a right-click, a
+long press, Shift+F10 on the focused element or the kebab on its toolbar,
+with the same rows either way: duplicate, copy, cut, paste, lock, the
+z-order, an opacity submenu and remove, worded for the whole selection when
+several are selected; the site's own context menu stays shut over the
+canvas. The shortcuts dialog lists the element shortcuts in their own group
+(`studio-chrome-text.ts`).
 
 ## Widgets, later
 

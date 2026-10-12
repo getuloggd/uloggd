@@ -47,10 +47,27 @@ export type StudioInitial = {
    * the next save drops it for good.
    */
   draft_incomplete: boolean;
+  /**
+   * Every layout media the owner holds, by public id, resolved to a URL and
+   * its size: the draft may name any of them. The editor's media library
+   * keeps this up to date as uploads land and removals go.
+   */
+  media?: Record<
+    string,
+    { url: string; width: number; height: number; animated?: boolean }
+  >;
 };
 
+/**
+ * What is selected: a block in a column, a section (flow or canvas), one or
+ * more elements of one canvas (in the order they were picked), or nothing,
+ * which is the page.
+ */
 export type Selection =
-  { kind: "block"; id: string } | { kind: "section"; id: string } | null;
+  | { kind: "block"; id: string }
+  | { kind: "section"; id: string }
+  | { kind: "element"; ids: string[] }
+  | null;
 
 export type Notice = { text: string; tone: "info" | "error"; n: number };
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { Spotlight } from "@/features/home/home-spotlight";
 import type { UiLang } from "@/shared/i18n/ui-text";
+import { cssUrl } from "@/shared/utils/css-url";
 
 /** The band at the top of the home page, drawn. */
 export function HomeSpotlight({
@@ -12,12 +13,13 @@ export function HomeSpotlight({
   lang: UiLang;
 }) {
   const { game, kicker, fact } = spotlight;
+  const art = cssUrl(game.heroUrl);
   return (
     <>
-      {game.heroUrl && (
+      {art && (
         <span
           className="home-spotlight-art"
-          style={{ backgroundImage: `url(${game.heroUrl})` }}
+          style={{ backgroundImage: art }}
           aria-hidden
         />
       )}

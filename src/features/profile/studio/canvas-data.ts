@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -10,15 +11,27 @@ import {
 import type {
   BlockOf,
   BlockType,
+  ElementOf,
+  ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
+import type { ElementType } from "@/features/profile/layout/layout-canvas";
+import type { ImageSource } from "@/features/profile/layout/profile-layout";
 import {
   blockRequests,
+  elementRequests,
+  imageSourceRequest,
+  layoutBackgrounds,
   requestKey,
   shapeBlockData,
+  shapeElementData,
+  shapeImageSource,
   type BlockDataMap,
   type BlockRequest,
+  type ElementDataMap,
   type ProfileBundle,
+  type ResolvedImage,
 } from "@/features/profile/layout/block-data";
+import type { ResolvedImages } from "@/features/profile/components/layout/layout-grid";
 import { readBlockRequestInBrowser } from "@/features/profile/components/layout/read-block-in-browser";
 
 /**
@@ -114,7 +127,69 @@ export type CanvasData = {
    * controls are gone and a visitor's (Follow) are there, inert.
    */
   views: { editing: ProfileBundle; preview: ProfileBundle };
+  /** The document's background images, resolved (`useLayoutBackgroundImages`). */
+  images: ResolvedImages;
 };
+
+/**
+ * The images behind the document's backgrounds, as the public renderer
+ * resolves them before its first pass, but through the session's cache: a
+ * layout media needs no read (the bundle holds it), a screenshot or a cover
+ * is asked once and kept. A spoiler is not drawn as a background, as on the
+ * public page.
+ */
+export function useLayoutBackgroundImages(
+  layout: ProfileLayout,
+  bundle: ProfileBundle,
+  reads: CanvasReads,
+): ResolvedImages {
+  // Keyed by the images the document names, not by the document: an edit
+  // that touches no background keeps the same map, so the canvas's context
+  // (and with it every block that reads it) does not change on a keystroke.
+  const backgrounds = layoutBackgrounds(layout);
+  const sourceKey = [...new Set(backgrounds.map(({ key }) => key))].join("|");
+  const sources = useMemo(
+    () => {
+      const found = new Map<string, ImageSource>();
+      for (const { key, background } of backgrounds)
+        if (background.media) found.set(key, background.media);
+      return found;
+    },
+    // The key stands for the backgrounds' images.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sourceKey],
+  );
+  const requests = useMemo(
+    () =>
+      [...sources].flatMap(([key, source]) => {
+        const request = imageSourceRequest(source, bundle);
+        return request ? [{ key, request }] : [];
+      }),
+    [sources, bundle],
+  );
+  const only = useMemo(
+    () => requests.map(({ request }) => request),
+    [requests],
+  );
+  useEffect(() => reads.request(only), [reads, only]);
+  const signature = useSyncExternalStore(
+    reads.subscribe,
+    () => reads.signature(only),
+    () => "",
+  );
+  return useMemo(() => {
+    void signature;
+    const resolved = new Map<string, ResolvedImage>();
+    for (const [key, source] of sources) {
+      const asked = requests.find((one) => one.key === key);
+      const entry = asked ? reads.entry(asked.request) : undefined;
+      const answer = entry?.state === "ready" ? entry.value : null;
+      const image = shapeImageSource(source, answer, bundle);
+      if (image && !image.veiled) resolved.set(key, image);
+    }
+    return resolved;
+  }, [bundle, reads, requests, signature, sources]);
+}
 
 export const CanvasDataContext = createContext<CanvasData | null>(null);
 
@@ -158,16 +233,22 @@ export function useCanvasRead<T>(request: BlockRequest): CanvasRead<T> {
   return { status: "ready", value: entry.value as T };
 }
 
-export function useCanvasBlockData<T extends BlockType>(
-  block: BlockOf<T>,
-): CanvasBlockData<T> {
+type Shaped<D> =
+  | { status: "loading" }
+  | { status: "error"; retry: () => void }
+  | { status: "ready"; data: D | null };
+
+/**
+ * The shared half of the two hooks below: the named requests sent through
+ * the cache, and their answers shaped once every one has landed.
+ */
+function useShapedReads<D>(
+  named: [string, BlockRequest][],
+  shape: (answers: Record<string, unknown>) => D | null,
+): Shaped<D> {
   const context = useContext(CanvasDataContext);
   if (!context) throw new Error("useCanvasBlockData outside the canvas");
-  const { bundle, reads } = context;
-  const named = useMemo(
-    () => Object.entries(blockRequests(block, bundle)),
-    [block, bundle],
-  );
+  const { reads } = context;
   const requests = useMemo(() => named.map(([, request]) => request), [named]);
 
   // A title edit makes new request objects for the same reads; the cache
@@ -180,7 +261,7 @@ export function useCanvasBlockData<T extends BlockType>(
     () => "",
   );
 
-  return useMemo((): CanvasBlockData<T> => {
+  return useMemo((): Shaped<D> => {
     // The signature stands for the answers below; reading it here keeps the
     // shape in step with them.
     void signature;
@@ -195,6 +276,51 @@ export function useCanvasBlockData<T extends BlockType>(
         return [name, entry?.state === "ready" ? entry.value : null];
       }),
     );
-    return { status: "ready", data: shapeBlockData(block, answers, bundle) };
-  }, [block, bundle, named, reads, requests, signature]);
+    return { status: "ready", data: shape(answers) };
+  }, [named, reads, requests, shape, signature]);
+}
+
+export function useCanvasBlockData<T extends BlockType>(
+  block: BlockOf<T>,
+): CanvasBlockData<T> {
+  const context = useContext(CanvasDataContext);
+  if (!context) throw new Error("useCanvasBlockData outside the canvas");
+  const { bundle } = context;
+  const named = useMemo(
+    () => Object.entries(blockRequests(block, bundle)),
+    [block, bundle],
+  );
+  const shape = useCallback(
+    (answers: Record<string, unknown>) =>
+      shapeBlockData(block, answers, bundle),
+    [block, bundle],
+  );
+  return useShapedReads(named, shape);
+}
+
+export type CanvasElementData<T extends ElementType> = Shaped<
+  ElementDataMap[T]
+>;
+
+/**
+ * An element's data through the same cache: an image its source (a layout
+ * media is answered by the bundle itself, with no read), a block element
+ * what its block reads, a text and a shape nothing.
+ */
+export function useCanvasElementData<T extends ElementType>(
+  element: ElementOf<T>,
+): CanvasElementData<T> {
+  const context = useContext(CanvasDataContext);
+  if (!context) throw new Error("useCanvasElementData outside the canvas");
+  const { bundle } = context;
+  const named = useMemo(
+    () => Object.entries(elementRequests(element, bundle)),
+    [element, bundle],
+  );
+  const shape = useCallback(
+    (answers: Record<string, unknown>) =>
+      shapeElementData(element, answers, bundle),
+    [element, bundle],
+  );
+  return useShapedReads(named, shape);
 }

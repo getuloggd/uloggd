@@ -271,6 +271,21 @@ test.describe("api v1", () => {
       data: { cover_url: "https://example.com/cover.png" },
     });
     expect(elsewhere.status()).toBe(400);
+    expect((await elsewhere.json()).error.reason).toBe("invalid_cover_url");
+
+    // A form feed would end a quoted url() in the styles a cover is drawn
+    // with; nothing past the exact address the site builds is taken.
+    const smuggled = await request.patch("/api/v1/library/900011", {
+      headers: bearer(key.token),
+      data: { cover_url: `${COVER}\f);position:fixed` },
+    });
+    expect(smuggled.status()).toBe(400);
+    expect((await smuggled.json()).error.reason).toBe("invalid_cover_url");
+    const still = await request.patch("/api/v1/library/900011", {
+      headers: bearer(key.token),
+      data: { liked: false },
+    });
+    expect((await still.json()).data.custom_cover_url).toBe(COVER);
 
     const nothing = await request.patch("/api/v1/library/900011", {
       headers: bearer(key.token),

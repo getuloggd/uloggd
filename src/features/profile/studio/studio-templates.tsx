@@ -4,7 +4,10 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
 import { secondaryActionClass } from "@/components/shared/page-sections";
-import { LAYOUT_TEMPLATES } from "@/features/profile/layout/layout-templates";
+import {
+  ALL_TEMPLATES,
+  type SectionOutline,
+} from "@/features/profile/layout/layout-templates";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { SpansGlyph } from "./studio-menus";
@@ -17,8 +20,8 @@ import {
 } from "./studio-ui";
 
 /**
- * The layout templates: each drawn small from its sections' columns, with
- * its name and what it is for. Picking one is not applying it: the footer
+ * The layout templates: each drawn small from its sections (columns, or a
+ * canvas as a box of its shape), with its name and what it is for. Picking one is not applying it: the footer
  * says the layout on screen will be replaced and that undo brings it back,
  * and only "Use template" replaces it, as one step of the history.
  */
@@ -84,7 +87,7 @@ export function TemplatesDialog({
             aria-label={tri(lang, "Modelos", "Templates", "Plantillas")}
             className="grid min-h-0 flex-1 auto-rows-min gap-2 overflow-y-auto overscroll-contain p-3 sm:grid-cols-2 sm:p-4 md:grid-cols-3"
           >
-            {LAYOUT_TEMPLATES.map((template) => (
+            {ALL_TEMPLATES.map((template) => (
               <button
                 key={template.id}
                 type="button"
@@ -151,28 +154,47 @@ export function TemplatesDialog({
   );
 }
 
-/** A template's sections drawn small, one row of columns per section. */
+/**
+ * A template's sections drawn small: a row of columns per flow section, and
+ * a canvas as a box of its aspect, as wide as the row, so a poster reads as
+ * a poster.
+ */
 function TemplateThumbnail({
   outline,
 }: {
-  outline: readonly (readonly number[])[];
+  outline: readonly SectionOutline[];
 }) {
   return (
     <span
       aria-hidden
-      className="flex h-16 flex-col gap-1 rounded-8 border border-line bg-inset p-1.5 text-muted transition-colors duration-(--motion-quick) group-hover/template:text-dim group-aria-pressed/template:text-brand-bright sm:h-20 sm:gap-1.5 sm:p-2.5"
+      className="flex h-16 flex-col gap-1 overflow-hidden rounded-8 border border-line bg-inset p-1.5 text-muted transition-colors duration-(--motion-quick) group-hover/template:text-dim group-aria-pressed/template:text-brand-bright sm:h-20 sm:gap-1.5 sm:p-2.5"
     >
-      {outline.map((spans, row) => (
-        <SpansGlyph
-          key={row}
-          spans={spans}
-          className={cn(
-            "h-auto w-full gap-1 sm:gap-1.5",
-            // The first section holds the header: the tallest row.
-            row === 0 ? "flex-[1.6]" : "flex-1",
-          )}
-        />
-      ))}
+      {outline.map((section, row) =>
+        "canvas" in section ? (
+          <span
+            key={row}
+            data-template-canvas
+            className="flex min-h-0 flex-[2] items-center justify-center"
+          >
+            {/* As tall as its row, its width from its aspect: the shape is
+                what matters, not filling the row. */}
+            <span
+              className="h-full max-w-full rounded-2 border-[1.5px] border-current bg-current/15"
+              style={{ aspectRatio: `1 / ${section.canvas}` }}
+            />
+          </span>
+        ) : (
+          <SpansGlyph
+            key={row}
+            spans={section}
+            className={cn(
+              "h-auto min-h-0 w-full gap-1 sm:gap-1.5",
+              // The first section holds the header: the tallest row.
+              row === 0 ? "flex-[1.6]" : "flex-1",
+            )}
+          />
+        ),
+      )}
     </span>
   );
 }

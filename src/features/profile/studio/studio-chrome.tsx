@@ -2,6 +2,7 @@
 
 import {
   Eye,
+  GripVertical,
   Layers,
   Plus,
   Redo2,
@@ -13,7 +14,14 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import { panelHandleLabel } from "./studio-chrome-text";
 import { IconButton } from "./studio-controls";
+import {
+  PANEL_WIDTH_CLASS,
+  panelWidthStyle,
+  type PanelSide,
+} from "./studio-panels";
+import { usePanelResize } from "./use-panel-resize";
 import type { Notice } from "./use-studio";
 
 /**
@@ -134,26 +142,31 @@ function ToolbarButton({
  */
 export type PanelState = "open" | "closed" | "auto";
 
-const PANEL_WIDTH = {
-  insert: { open: "w-68", auto: "xl:w-68" },
-  properties: { open: "w-76 xl:w-80", auto: "xl:w-80" },
-} as const;
-
 /**
  * A side panel of the desktop editor: its content when open, a slim rail of
  * labelled buttons that open it when folded. Below lg the panels are sheets,
  * so the aside is not drawn there (and hidden by CSS on the first paint).
+ *
+ * Open, it is as wide as the owner last dragged it (`width`, stored with the
+ * open choice and drawn as `--panel-width` so the first paint has it) or
+ * the stylesheet's measure, and its canvas-facing edge is a handle: a drag,
+ * or the keys on it, resize the panel between 240 and 560px.
  */
 export function SidePanel({
   side,
   state,
   label,
+  lang,
+  width,
   rail,
   children,
 }: {
-  side: "insert" | "properties";
+  side: PanelSide;
   state: PanelState;
   label: string;
+  lang: UiLang;
+  /** The stored width in px; undefined keeps the stylesheet's. */
+  width?: number;
   rail: ReactNode;
   children: ReactNode;
 }) {
@@ -163,14 +176,15 @@ export function SidePanel({
       data-studio-panel={side}
       data-state={state}
       data-studio-properties={side === "properties" || undefined}
+      style={panelWidthStyle(width)}
       className={cn(
-        "flex min-h-0 flex-none flex-col border-line bg-panel max-lg:hidden",
+        "group/panel relative flex min-h-0 flex-none flex-col border-line bg-panel max-lg:hidden",
         side === "insert" ? "border-r" : "border-l",
         state === "open"
-          ? PANEL_WIDTH[side].open
+          ? PANEL_WIDTH_CLASS[side].open
           : state === "closed"
             ? "w-12"
-            : cn("w-12", PANEL_WIDTH[side].auto),
+            : cn("w-12", PANEL_WIDTH_CLASS[side].auto),
       )}
     >
       {state !== "open" && (
@@ -193,7 +207,62 @@ export function SidePanel({
           {children}
         </div>
       )}
+      {state !== "closed" && (
+        <PanelHandle
+          side={side}
+          width={width}
+          lang={lang}
+          className={state === "auto" ? "max-xl:hidden" : undefined}
+        />
+      )}
     </aside>
+  );
+}
+
+/**
+ * The handle on a panel's canvas-facing edge: a thin strip to the pointer
+ * (44px on a touch screen), a brand line while it is hovered, focused or
+ * dragged, and a grip in the middle so it can be found. A focusable
+ * separator with the width as its value; the keys are in `stepPanelWidth`.
+ */
+function PanelHandle({
+  side,
+  width,
+  lang,
+  className,
+}: {
+  side: PanelSide;
+  width: number | undefined;
+  lang: UiLang;
+  className?: string;
+}) {
+  const { handleProps } = usePanelResize({
+    side,
+    width,
+    label: panelHandleLabel(lang, side),
+  });
+  return (
+    <div
+      {...handleProps}
+      data-panel-handle={side}
+      className={cn(
+        "group/handle absolute inset-y-0 z-2 w-2 cursor-col-resize touch-none outline-none pointer-coarse:w-11",
+        side === "insert"
+          ? "-right-1 pointer-coarse:-right-5.5"
+          : "-left-1 pointer-coarse:-left-5.5",
+        "after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:bg-brand-bright after:opacity-0 after:transition-opacity after:duration-(--motion-quick)",
+        "hover:after:opacity-100 focus-visible:after:opacity-100 group-data-resizing/panel:after:opacity-100",
+        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright",
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className="absolute top-1/2 left-1/2 grid h-8 w-3 -translate-1/2 place-items-center rounded-full border border-line-strong bg-overlay text-muted opacity-0 shadow-[0_2px_8px_var(--shadow-soft)] transition-opacity duration-(--motion-quick) group-hover/handle:opacity-100 group-focus-visible/handle:opacity-100 group-data-resizing/panel:border-brand-bright group-data-resizing/panel:opacity-100 pointer-coarse:opacity-100"
+      >
+        <GripVertical size={10} />
+      </span>
+    </div>
   );
 }
 
@@ -201,7 +270,16 @@ export function SidePanel({
  * The visible half of an announcement: a short line that fades by itself.
  * It is also the live region, so a screen reader hears every move, refusal
  * and undo as it happens.
+ *
+ * It sits on the site's toast layer, under the dialogs: a notice nobody
+ * asked for must not cover a dialog somebody opened (it hid the shortcuts'
+ * footnote). A phone's sheets are dialogs too, but there they are the
+ * editor's panels and the place an add is refused from, so while a sheet is
+ * open and no other dialog is, the notice rises above it, as it always has.
  */
+export const NOTICE_LAYER_CLASS =
+  "z-(--layer-toast) [body:has([data-studio-sheet]):not(:has([role=dialog]:not([data-studio-sheet])))_&]:z-(--layer-popover)";
+
 export function NoticeToast({ notice }: { notice: Notice | null }) {
   const [shown, setShown] = useState<number | null>(null);
   const [seen, setSeen] = useState<number | null>(null);
@@ -216,7 +294,12 @@ export function NoticeToast({ notice }: { notice: Notice | null }) {
   }, [shown]);
   const visible = notice !== null && shown === notice.n;
   return (
-    <div className="pointer-events-none absolute inset-x-3 bottom-3 z-(--layer-popover) flex justify-center">
+    <div
+      className={cn(
+        "pointer-events-none absolute inset-x-3 bottom-3 flex justify-center",
+        NOTICE_LAYER_CLASS,
+      )}
+    >
       <p
         role="status"
         aria-live="polite"

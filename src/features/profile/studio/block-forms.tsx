@@ -12,22 +12,26 @@ import {
   type BlockOf,
   type BlockType,
 } from "@/features/profile/layout/layout-blocks";
-import { LAYOUT_LIMITS } from "@/features/profile/layout/profile-layout";
+import type { LayoutMediaMap } from "@/features/profile/layout/block-data";
+import {
+  LAYOUT_LIMITS,
+  type BlockStyle,
+} from "@/features/profile/layout/profile-layout";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import {
+  BackgroundField,
   ChoiceChips,
+  ColorField,
+  CornersField,
   Field,
+  ImageSourceField,
   Segmented,
   Stepper,
   SwitchRow,
   TextField,
+  type PickImage,
 } from "./studio-controls";
-import {
-  FolderSelect,
-  GamePicker,
-  OptionSelect,
-  ScreenshotPicker,
-} from "./studio-pickers";
+import { FolderSelect, GamePicker, OptionSelect } from "./studio-pickers";
 import { barButtonClass } from "./studio-ui";
 import { bodyText } from "./studio-blocks";
 
@@ -46,7 +50,13 @@ export type FormProps<T extends BlockType> = {
   lang: UiLang;
   username: string;
   update: (patch: Partial<BlockOf<T>["config"]>, field?: string) => void;
+  /** Opens the workspace's image picker (uploads, screenshots, covers). */
+  pickImage: PickImage;
+  /** The owner's uploads by id, for an uploaded image's picture. */
+  media?: LayoutMediaMap;
 };
+
+export { ImageSourceField, type PickImage } from "./studio-controls";
 
 type Tri = readonly [string, string, string];
 const pick = (lang: UiLang, [pt, en, es]: Tri) => tri(lang, pt, en, es);
@@ -526,15 +536,24 @@ function ScreenshotsForm(props: FormProps<"screenshots">) {
   );
 }
 
-function ImageForm({ block, lang, update, username }: FormProps<"image">) {
+function ImageForm({
+  block,
+  lang,
+  update,
+  pickImage,
+  media,
+}: FormProps<"image">) {
   const config = block.config;
   return (
     <>
-      <ScreenshotPicker
-        username={username}
-        value={config.screenshot}
+      <ImageSourceField
+        source={config.source}
+        alt={config.alt}
         lang={lang}
-        onChange={(screenshot) => update({ screenshot })}
+        media={media}
+        pickImage={pickImage}
+        onChange={(source) => update({ source })}
+        onAltChange={(alt) => update({ alt }, "alt")}
       />
       <Segmented
         label={tri(lang, "Proporção", "Aspect ratio", "Proporción")}
@@ -659,6 +678,126 @@ function SpacerForm({ block, lang, update }: FormProps<"spacer">) {
       ]}
       onChange={(size) => update({ size })}
     />
+  );
+}
+
+const BLOCK_RADII = ["none", "sm", "md", "lg", "xl"] as const;
+
+/**
+ * A block's look, whatever its type: its surface and spacing as before, and
+ * what schema 2 added (a background of its own, corners, a border, a shadow
+ * and a text colour). Colours are the owner's, kept as hex in the document.
+ */
+export function BlockStyleForm({
+  style,
+  lang,
+  media,
+  pickImage,
+  onChange,
+}: {
+  style: BlockStyle;
+  lang: UiLang;
+  media?: LayoutMediaMap;
+  pickImage: PickImage;
+  onChange: (patch: Partial<BlockStyle>) => void;
+}) {
+  const none = tri(lang, "Nenhum", "None", "Ninguno");
+  return (
+    <>
+      <Segmented
+        label={tri(lang, "Superfície", "Surface", "Superficie")}
+        value={style.surface}
+        options={[
+          { value: "none", label: none },
+          { value: "panel", label: tri(lang, "Painel", "Panel", "Panel") },
+          {
+            value: "outline",
+            label: tri(lang, "Contorno", "Outline", "Contorno"),
+          },
+        ]}
+        onChange={(surface) => onChange({ surface })}
+      />
+      <Segmented
+        label={tri(lang, "Espaço interno", "Padding", "Espacio interior")}
+        value={style.padding}
+        options={[
+          { value: "none", label: none },
+          { value: "sm", label: tri(lang, "Pouco", "Little", "Poco") },
+          { value: "md", label: tri(lang, "Médio", "Medium", "Medio") },
+          { value: "lg", label: tri(lang, "Amplo", "Ample", "Amplio") },
+        ]}
+        onChange={(padding) => onChange({ padding })}
+      />
+      <Segmented
+        label={tri(lang, "Alinhamento", "Alignment", "Alineación")}
+        value={style.align}
+        options={[
+          { value: "start", label: uiText(lang).start },
+          { value: "center", label: tri(lang, "Centro", "Centre", "Centro") },
+          { value: "end", label: tri(lang, "Fim", "End", "Final") },
+        ]}
+        onChange={(align) => onChange({ align })}
+      />
+      <Segmented
+        label={tri(lang, "Altura mínima", "Minimum height", "Altura mínima")}
+        value={style.height}
+        options={[
+          { value: "auto", label: tri(lang, "Livre", "Auto", "Libre") },
+          { value: "sm", label: tri(lang, "Baixa", "Low", "Baja") },
+          { value: "md", label: tri(lang, "Média", "Medium", "Media") },
+          { value: "lg", label: tri(lang, "Alta", "Tall", "Alta") },
+          { value: "xl", label: tri(lang, "Máxima", "Tallest", "Máxima") },
+        ]}
+        onChange={(height) => onChange({ height })}
+      />
+      <CornersField
+        value={style.radius}
+        corners={BLOCK_RADII}
+        lang={lang}
+        onChange={(radius) => onChange({ radius })}
+      />
+      <Segmented
+        label={tri(lang, "Borda", "Border", "Borde")}
+        value={style.border}
+        options={[
+          { value: "none", label: tri(lang, "Nenhuma", "None", "Ninguno") },
+          { value: "subtle", label: tri(lang, "Sutil", "Subtle", "Sutil") },
+          { value: "strong", label: tri(lang, "Forte", "Strong", "Fuerte") },
+        ]}
+        onChange={(border) => onChange({ border })}
+      />
+      <Segmented
+        label={tri(lang, "Sombra", "Shadow", "Sombra")}
+        value={style.shadow}
+        options={[
+          { value: "none", label: tri(lang, "Nenhuma", "None", "Ninguna") },
+          { value: "sm", label: tri(lang, "Leve", "Light", "Leve") },
+          { value: "md", label: tri(lang, "Média", "Medium", "Media") },
+          { value: "lg", label: tri(lang, "Forte", "Strong", "Fuerte") },
+        ]}
+        onChange={(shadow) => onChange({ shadow })}
+      />
+      <ColorField
+        label={tri(lang, "Cor do texto", "Text colour", "Color del texto")}
+        value={style.textColor}
+        auto
+        lang={lang}
+        hint={tri(
+          lang,
+          "Automática segue o tema de quem visita e o fundo por trás.",
+          "Automatic follows the visitor's theme and the background behind it.",
+          "Automático sigue el tema de quien visita y el fondo de detrás.",
+        )}
+        onChange={(textColor) => onChange({ textColor })}
+      />
+      <BackgroundField
+        value={style.background}
+        lang={lang}
+        media={media}
+        pickImage={pickImage}
+        onChange={(background) => onChange({ background })}
+      />
+    </>
   );
 }
 

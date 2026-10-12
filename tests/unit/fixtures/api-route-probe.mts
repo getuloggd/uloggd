@@ -95,6 +95,8 @@ const accountState = await import("@/app/api/v1/account/state/route");
 const summary = await import("@/app/api/v1/profiles/[username]/summary/route");
 const profileLists =
   await import("@/app/api/v1/profiles/[username]/lists/route");
+const library = await import("@/app/api/v1/library/route");
+const libraryEntry = await import("@/app/api/v1/library/[igdb_id]/route");
 
 type Handler = (request: Request) => Promise<Response>;
 
@@ -377,4 +379,58 @@ answers.listsRecent = await run(
   },
 );
 
-console.log(JSON.stringify({ viewer: VIEWER, owner: OWNER, answers }));
+/** A cover as the site builds one, and the same with something after it. */
+const COVER =
+  "https://images.igdb.com/igdb/image/upload/t_cover_big/co2l7a.jpg";
+const coverResponder: Responder = (sql) => {
+  if (sql.startsWith("select game_slug from public.user_games"))
+    return [{ game_slug: "e2e-game-11" }];
+  if (sql.startsWith("select id, igdb_id"))
+    return [{ igdb_id: 900_011, custom_cover_url: COVER }];
+  return [];
+};
+const entry = "/api/v1/library/900011";
+const patchCover = (cover: unknown) =>
+  run(libraryEntry.PATCH, entry, {
+    method: "PATCH",
+    body: { cover_url: cover },
+    responder: coverResponder,
+  });
+answers.coverFormFeed = await patchCover(
+  `${COVER}\f);position:fixed;inset:0;background:url(https://example.com/x.png`,
+);
+answers.coverNewline = await patchCover(`${COVER}\n`);
+answers.coverQuote = await patchCover(
+  'https://images.igdb.com/igdb/image/upload/t_cover_big/co2l7a".jpg',
+);
+answers.coverPadded = await patchCover(`  ${COVER} `);
+answers.coverPaddedTab = await patchCover(`\t${COVER}`);
+answers.coverQuery = await patchCover(`${COVER}?x=1`);
+answers.coverOtherPath = await patchCover(
+  "https://images.igdb.com/igdb/image/upload/t_cover_big/../../x.jpg",
+);
+answers.coverOtherSize = await patchCover(
+  "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co2l7a.jpg",
+);
+answers.coverOtherHost = await patchCover("https://example.com/cover.png");
+answers.coverNotText = await patchCover(42);
+answers.coverOk = await patchCover(COVER);
+answers.coverNone = await run(libraryEntry.PATCH, entry, {
+  method: "PATCH",
+  body: { cover_url: null, liked: true },
+  responder: coverResponder,
+});
+answers.coverPostFormFeed = await run(library.POST, "/api/v1/library", {
+  method: "POST",
+  body: { igdb_id: 900011, game_slug: "e2e-game-11", cover_url: `${COVER}\f` },
+  responder: coverResponder,
+});
+answers.coverPostOk = await run(library.POST, "/api/v1/library", {
+  method: "POST",
+  body: { igdb_id: 900011, game_slug: "e2e-game-11", cover_url: COVER },
+  responder: coverResponder,
+});
+
+console.log(
+  JSON.stringify({ viewer: VIEWER, owner: OWNER, cover: COVER, answers }),
+);

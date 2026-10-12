@@ -20,8 +20,7 @@ export function hasAuthoredContent(block: ProfileBlock) {
       return block.config.text.trim().length > 0;
     case "image":
       return (
-        block.config.screenshot !== null ||
-        block.config.caption.trim().length > 0
+        block.config.source !== null || block.config.caption.trim().length > 0
       );
     case "games":
       return (

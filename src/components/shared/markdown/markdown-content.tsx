@@ -41,6 +41,7 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import { visit } from "unist-util-visit";
 import { rehypeEmoji } from "@/shared/text/rehype-emoji";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cssUrl } from "@/shared/utils/css-url";
 
 // Ported from the legacy uloggd markdown editor: shortcut syntax becomes
 // custom elements that survive sanitization and render as rich components.
@@ -418,12 +419,13 @@ function MdGameCard({ slug, lang }: { slug: string; lang: UiLang }) {
   const { game, ready } = useMarkdownGame(slug);
   if (!ready) return <GameCardSkeleton variant="card" />;
   if (!game) return <GameCardError slug={slug} />;
+  const backdrop = cssUrl(game.heroUrl);
   return (
     <span className="md-gc">
-      {game.heroUrl && (
+      {backdrop && (
         <span
           className="md-gc-backdrop"
-          style={{ backgroundImage: `url(${game.heroUrl})` }}
+          style={{ backgroundImage: backdrop }}
           aria-hidden
         />
       )}

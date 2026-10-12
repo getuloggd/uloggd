@@ -11,8 +11,9 @@ No scope here reaches anybody else's. Sending only the fields that change leaves
 
 ## The Profile Studio layout
 
-A profile can be composed from blocks arranged in sections and columns. The
-arrangement is one JSON document per profile, kept in two copies: the
+A profile can be composed from blocks arranged in sections and columns, and
+from free areas where images, text and shapes stay where the owner puts them.
+The arrangement is one JSON document per profile, kept in two copies: the
 **draft**, which only the owner reads and which every `PUT` replaces, and the
 **published** copy, which is what visitors see. Saving never changes what
 visitors see; `POST /api/v1/profile/layout/publish` copies the saved draft
@@ -29,6 +30,44 @@ Every block's `type` is one of a closed set, and anything else is refused:
 `divider`, `spacer`. A block's `config` holds options and references (a game
 slug, a screenshot's public id), never markup, script or a URL. `identity`, the
 profile's header, is required and cannot be hidden.
+
+### The document
+
+The current document is `schema` 2. `page` holds the width (`width`), the
+space between sections (`density`) and an optional background (`background`),
+and `sections` holds 1 to 12 sections, each of a `kind`:
+
+- `flow`: 1 to 3 `columns` on a 12 column grid (the `span`s add up to 12),
+  each column holding up to 12 blocks, one under the other.
+- `canvas`: an area of fixed proportions, with `aspect` (height over width,
+  from 0.2 to 3) and `phone` (`scale` shrinks the whole area on a phone,
+  `stack` stacks its elements). It holds up to 24 freely placed `elements`:
+  `box` gives `x`, `y`, `w` and `h` as fractions of the area's width, and no
+  element crosses its edge. Every element has `rotation`, `opacity`, `locked`,
+  `visibility` and a `type`: `image`, `text`, `shape` or `block`, which embeds
+  a `stats`, `social`, `heading`, `shortcuts` or `image` block. The list's
+  order is the drawing order (the last one sits on top) and also the order a
+  screen reader reads them in.
+
+The page, a section and a block's `style` may have a `background`: `color`
+(`#rrggbb` or `null`), `media` (an image or `null`), `fit`, `position`,
+`dim` (0 to 80, how much the image is darkened so text stays readable) and
+`tone` (`auto`, `light` or `dark`: the theme the site's own colours take over
+the background, so text stays readable in any theme; `auto` decides from the
+colour, and an image with a `dim` of 50 or more counts as `dark`). On a
+`text` element, `color` may be `null` too: the theme's text colour, under
+the same `tone` rule. An image is never a URL but a reference:
+`{ "kind": "media", "id": "..." }` for an image uploaded under Layout images,
+`{ "kind": "screenshot", "id": "..." }` for one of the owner's screenshots and
+`{ "kind": "cover", "slug": "..." }` for a game's cover. A reference to
+somebody else's picture, or to one that is gone, draws nothing.
+
+The whole profile holds at most 40 blocks (those in columns and those embedded
+in free areas, together) and 80 elements. A `schema` 1 document, from before
+free areas and backgrounds, is still accepted by a `PUT`: it is upgraded to 2
+(every section becomes `flow`, with no background, and the `image` block's
+`screenshot` becomes its `source`) and stored that way, so the next `GET`
+answers `schema` 2.
 
 ### Versions
 
@@ -54,11 +93,13 @@ A save of a draft identical to the stored one keeps the same version. After a
 ### Validation
 
 A document is checked in full before it is stored: its shape, unique ids,
-column spans adding up to 12, the per type and total block limits, the
-required header, and at most 48000 bytes. A refusal lists what is wrong, up to
-20 issues, each with a stable `code` (`shape`, `duplicate_id`, `spans`,
-`too_many_blocks`, `too_many_of_type`, `required_missing`, `required_hidden`,
-`too_large`), a `message` for people, and where it applies the `path` inside
+column spans adding up to 12, the per type and total block limits, the element
+limits, elements inside their area, the required header, and at most 48000
+bytes. A refusal lists what is wrong, up to 20 issues, each with a stable
+`code` (`shape`, `duplicate_id`, `spans`, `too_many_blocks`,
+`too_many_of_type`, `too_many_elements`, `out_of_bounds`, `required_missing`,
+`required_hidden`, `too_large`), a `message` for people, and where it applies
+the `path` inside
 the document and the block `type`:
 
 ```json
@@ -76,6 +117,33 @@ the document and the block `type`:
   }
 }
 ```
+
+### Layout images
+
+A layout can show images the owner uploaded for it, and the document names
+them by `id`, never by URL. `POST /api/v1/profile/layout/media` takes the
+file as `multipart/form-data` in the `image` field, shrinks it to fit
+2048x2048, runs it through the same content check as an avatar (a sensitive
+image is refused, since a profile page has no way to veil it), stores it on
+the image host and answers with the `id`, the `url`, `width`, `height`,
+`bytes` and `animated`. An account keeps up to 40 images and 100 MB; past
+that the answer is `409` with `reason: "quota_exceeded"`, `limit`, `count`,
+`bytes_limit` and `bytes`.
+
+`GET /api/v1/profile/layout/media` lists the images with `in_use`, which says
+whether the draft or the published layout names the id, and the `quota`
+beside `data`. `DELETE /api/v1/profile/layout/media/{id}` removes one; while
+a layout still names it the answer is `409` with `reason: "in_use"`, and
+`?force=true` removes it anyway. An image no layout has named for seven days
+is removed on its own.
+
+These three endpoints are session only: a key gets `403`, as under Account,
+and the upload and the removal answer `403` with `reason: "mfa_required"`
+while the session still owes its second factor. In the reads, `media` resolves each id to `url`, `width`, `height` and
+`animated`: in `GET /api/v1/profile/layout`, every image of the owner's; in
+`GET /api/v1/profiles/{username}/layout`, only those the published document
+names, so an image uploaded for the draft does not show before it is
+published.
 
 Visitors read the published layout through
 `GET /api/v1/profiles/{username}/layout`, under People.

@@ -1,12 +1,23 @@
 import { defaultLayout } from "@/features/profile/layout/default-layout";
-import type { ProfileLayout } from "@/features/profile/layout/layout-blocks";
+import type {
+  ProfileBlock,
+  ProfileLayout,
+} from "@/features/profile/layout/layout-blocks";
+import type {
+  LayoutMediaAsset,
+  LayoutMediaMap,
+} from "@/features/profile/layout/block-data";
 import {
   readStoredLayout,
   readStoredLayoutReport,
+  upgradeLayout,
   validateLayout,
   type LayoutIssue,
 } from "@/features/profile/layout/layout-validation";
-import { LAYOUT_LIMITS } from "@/features/profile/layout/profile-layout";
+import {
+  LAYOUT_LIMITS,
+  type ImageSource,
+} from "@/features/profile/layout/profile-layout";
 
 /**
  * What the layout endpoints accept and answer, without the database.
@@ -76,7 +87,9 @@ const tooLarge = (): LayoutRefusal => {
 /**
  * A save: `{ layout, version }`, where version is the one the editor loaded
  * (0 when it believes nothing is saved yet). The layout goes through the
- * strict validation, the only one that is trusted.
+ * strict validation, the only one that is trusted. A schema 1 document (an
+ * older replica's editor, an API client written before schema 2) is upgraded
+ * first and saved as schema 2.
  */
 export function readLayoutSave(raw: string): LayoutSaveRequest {
   // A string is never longer in characters than in UTF-8 bytes, so the cheap
@@ -93,7 +106,7 @@ export function readLayoutSave(raw: string): LayoutSaveRequest {
       ok: false,
       detail: "version must be a whole number, 0 when nothing is saved yet.",
     };
-  const result = validateLayout(body.layout);
+  const result = validateLayout(upgradeLayout(body.layout));
   if (!result.ok)
     return {
       ok: false,
@@ -205,19 +218,68 @@ export function ownerLayoutState(
   };
 }
 
-export type PublicLayoutState = { layout: ProfileLayout; customized: boolean };
+export type PublicLayoutState = {
+  layout: ProfileLayout;
+  customized: boolean;
+  /**
+   * The layout media the published document names, by public id, resolved
+   * to URLs. Only those: the read never names a media the document does
+   * not, so an unpublished upload cannot be found through a profile.
+   */
+  media: LayoutMediaMap;
+};
+
+/** The ids of every `media` image source a document names, without repeats. */
+export function layoutMediaIds(layout: ProfileLayout): string[] {
+  const ids = new Set<string>();
+  const add = (source: ImageSource | null | undefined) => {
+    if (source?.kind === "media") ids.add(source.id);
+  };
+  const block = (block: ProfileBlock) => {
+    add(block.style.background?.media);
+    if (block.type === "image") add(block.config.source);
+  };
+  add(layout.page.background?.media);
+  for (const section of layout.sections) {
+    add(section.background?.media);
+    if (section.kind === "flow") {
+      for (const column of section.columns) column.blocks.forEach(block);
+      continue;
+    }
+    for (const element of section.elements) {
+      if (element.type === "image") add(element.config.source);
+      if (element.type === "block") block(element.config.block);
+    }
+  }
+  return [...ids];
+}
 
 /**
  * What a visitor is shown: the published document when there is one this
  * build can read, the default otherwise. `customized` says which, so a page
  * can tell a profile drawn from its owner's layout from one drawn by default.
+ * The media map holds the given assets for the ids the layout's sources
+ * name, as a plain object so it travels as JSON; with none given it is
+ * empty, and the public read fills it from `readPublishedLayoutMedia`.
  */
-export function publicLayoutState(published: unknown): PublicLayoutState {
+export function publicLayoutState(
+  published: unknown,
+  media: ReadonlyMap<string, LayoutMediaAsset> = new Map(),
+): PublicLayoutState {
   const layout =
     published === null || published === undefined
       ? null
       : readStoredLayout(published);
-  return layout
-    ? { layout, customized: true }
-    : { layout: defaultLayout(), customized: false };
+  if (!layout) return { layout: defaultLayout(), customized: false, media: {} };
+  const named = layoutMediaIds(layout);
+  return {
+    layout,
+    customized: true,
+    media: Object.fromEntries(
+      named.flatMap((id) => {
+        const asset = media.get(id);
+        return asset ? [[id, asset]] : [];
+      }),
+    ),
+  };
 }

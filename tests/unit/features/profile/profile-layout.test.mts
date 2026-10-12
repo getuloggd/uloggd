@@ -4,6 +4,8 @@ import {
   BLOCKS,
   BLOCK_TYPES,
   createBlock,
+  type FlowSection,
+  type LayoutSection,
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks.ts";
 import { defaultLayout } from "@/features/profile/layout/default-layout.ts";
@@ -60,9 +62,17 @@ function refused(outcome: Outcome, reason: string) {
 /** A default layout as untyped JSON, for documents a client could send. */
 const loose = () => JSON.parse(JSON.stringify(defaultLayout()));
 
+/** The columns of a section that has them; these layouts are flow sections. */
+function columnsOf(section: LayoutSection): FlowSection["columns"] {
+  if (section.kind !== "flow") throw new Error(`${section.id} is a canvas`);
+  return section.columns;
+}
+
 const order = (layout: ProfileLayout) =>
   layout.sections.flatMap((section) =>
-    section.columns.flatMap((column) => column.blocks.map((block) => block.id)),
+    columnsOf(section).flatMap((column) =>
+      column.blocks.map((block) => block.id),
+    ),
   );
 
 test("the default layout is valid and reproduces the classic profile", () => {
@@ -90,7 +100,7 @@ test("every registered type has valid defaults and a name in three languages", (
     assert.ok(definition.max >= 1);
     const layout = defaultLayout();
     if (type !== "identity" && definition.max > 1) {
-      layout.sections[1].columns[0].blocks.push(
+      columnsOf(layout.sections[1])[0].blocks.push(
         createBlock(type, `extra${type}`.slice(0, 16)),
       );
       assert.equal(validateLayout(layout).ok, true, type);
@@ -126,14 +136,15 @@ test("malformed documents are refused with reasons", () => {
     1,
     {},
     { schema: 1 },
-    { schema: 2, page: {}, sections: [] },
+    { schema: 2 },
+    { schema: 3, page: {}, sections: [] },
   ]) {
     const result = validateLayout(input);
     assert.equal(result.ok, false);
     if (!result.ok) assert.ok(result.issues.length > 0);
   }
   const badSpans = defaultLayout();
-  badSpans.sections[0].columns[0].span = 8;
+  columnsOf(badSpans.sections[0])[0].span = 8;
   const result = validateLayout(badSpans);
   assert.equal(result.ok, false);
   if (!result.ok) assert.equal(result.issues[0].code, "spans");
@@ -193,7 +204,7 @@ test("control characters are refused before they reach the database", () => {
   refused(updateBlockConfig(text, id, { body: "x\u0000" }), "invalid");
   refused(updateBlockConfig(text, id, { body: "x\u001b[31m" }), "invalid");
   const heading = ok(addBlock(layout, "heading"));
-  const headingId = [...heading.sections.at(-1)!.columns.at(-1)!.blocks].at(
+  const headingId = [...columnsOf(heading.sections.at(-1)!).at(-1)!.blocks].at(
     -1,
   )!.id;
   refused(
@@ -212,14 +223,14 @@ test("the identity block is required, single and always visible", () => {
   refused(removeSection(layout, "headersection"), "required");
 
   const missing = defaultLayout();
-  missing.sections[0].columns[0].blocks.shift();
+  columnsOf(missing.sections[0])[0].blocks.shift();
   const result = validateLayout(missing);
   assert.equal(result.ok, false);
   if (!result.ok)
     assert.ok(result.issues.some((issue) => issue.code === "required_missing"));
 
   const hidden = defaultLayout();
-  hidden.sections[0].columns[0].blocks[0].visibility.mobile = false;
+  columnsOf(hidden.sections[0])[0].blocks[0].visibility.mobile = false;
   assert.equal(validateLayout(hidden).ok, false);
 });
 
@@ -261,7 +272,7 @@ test("adding, duplicating and removing keep identities stable and unique", () =>
 test("moving a block keeps its identity and lands where it was dropped", () => {
   let layout = ok(addSection(defaultLayout(), [4, 8], 1));
   const section = layout.sections[1];
-  const [side, main] = section.columns;
+  const [side, main] = columnsOf(section);
   const games = findBlock(layout, "recentgames")!.block;
   layout = ok(
     moveBlock(layout, "recentgames", { columnId: main.id, before: null }),
@@ -273,7 +284,7 @@ test("moving a block keeps its identity and lands where it was dropped", () => {
     moveBlock(layout, "activity", { columnId: main.id, before: "recentgames" }),
   );
   assert.deepEqual(
-    layout.sections[1].columns.map((column) =>
+    columnsOf(layout.sections[1]).map((column) =>
       column.blocks.map((block) => block.id),
     ),
     [["shortcuts"], ["activity", "recentgames"]],
@@ -292,10 +303,10 @@ test("moving a block keeps its identity and lands where it was dropped", () => {
 
 test("stepping moves through columns in reading order and stops at the edges", () => {
   let layout = ok(addSection(defaultLayout(), [6, 6], 1));
-  const [left, right] = layout.sections[1].columns;
+  const [left, right] = columnsOf(layout.sections[1]);
   layout = ok(stepBlock(layout, "shortcuts", 1));
   assert.deepEqual(
-    layout.sections[1].columns[0].blocks.map((b) => b.id),
+    columnsOf(layout.sections[1])[0].blocks.map((b) => b.id),
     ["shortcuts"],
   );
   layout = ok(stepBlock(layout, "shortcuts", 1));
@@ -304,7 +315,7 @@ test("stepping moves through columns in reading order and stops at the edges", (
   assert.equal(findBlock(layout, "shortcuts")!.column.id, left.id);
   layout = ok(stepBlock(layout, "identity", 1));
   assert.deepEqual(
-    layout.sections[0].columns[0].blocks.map((b) => b.id),
+    columnsOf(layout.sections[0])[0].blocks.map((b) => b.id),
     [],
   );
   layout = ok(stepBlock(layout, "identity", -1));
@@ -314,18 +325,18 @@ test("stepping moves through columns in reading order and stops at the edges", (
 
 test("column templates change without losing blocks", () => {
   let layout = ok(setSectionSpans(defaultLayout(), "mainsection", [4, 4, 4]));
-  assert.equal(layout.sections[1].columns.length, 3);
-  assert.equal(layout.sections[1].columns[0].id, "maincolumn");
+  assert.equal(columnsOf(layout.sections[1]).length, 3);
+  assert.equal(columnsOf(layout.sections[1])[0].id, "maincolumn");
   const before = order(layout);
   layout = ok(
     moveBlock(layout, "comments", {
-      columnId: layout.sections[1].columns[2].id,
+      columnId: columnsOf(layout.sections[1])[2].id,
       before: null,
     }),
   );
   layout = ok(setSectionSpans(layout, "mainsection", [12]));
   assert.deepEqual(order(layout).sort(), before.sort());
-  assert.equal(layout.sections[1].columns.length, 1);
+  assert.equal(columnsOf(layout.sections[1]).length, 1);
   refused(setSectionSpans(layout, "mainsection", [2, 10]), "span");
   refused(setSectionSpans(layout, "mainsection", [6, 5]), "span");
   refused(setSectionSpans(layout, "mainsection", [3, 3, 3, 3]), "span");
@@ -335,19 +346,19 @@ test("resizing moves twelfths across a divider and respects the minimum", () => 
   let layout = ok(setSectionSpans(defaultLayout(), "mainsection", [6, 6]));
   layout = ok(resizeColumns(layout, "mainsection", 0, -2));
   assert.deepEqual(
-    layout.sections[1].columns.map((c) => c.span),
+    columnsOf(layout.sections[1]).map((c) => c.span),
     [4, 8],
   );
   layout = ok(resizeColumns(layout, "mainsection", 0, -5));
   assert.deepEqual(
-    layout.sections[1].columns.map((c) => c.span),
+    columnsOf(layout.sections[1]).map((c) => c.span),
     [3, 9],
   );
   refused(resizeColumns(layout, "mainsection", 0, -1), "span");
   refused(resizeColumns(layout, "mainsection", 1, 1), "not_found");
   layout = ok(resizeColumns(layout, "mainsection", 0, 100));
   assert.deepEqual(
-    layout.sections[1].columns.map((c) => c.span),
+    columnsOf(layout.sections[1]).map((c) => c.span),
     [9, 3],
   );
 });
@@ -370,7 +381,8 @@ test("limits on blocks, columns and sections hold", () => {
 
   let column = defaultLayout();
   while (
-    column.sections[1].columns[0].blocks.length < LAYOUT_LIMITS.blocksPerColumn
+    columnsOf(column.sections[1])[0].blocks.length <
+    LAYOUT_LIMITS.blocksPerColumn
   )
     column = ok(addBlock(column, "divider", { columnId: "maincolumn" }));
   refused(addBlock(column, "spacer", { columnId: "maincolumn" }), "limit");

@@ -516,20 +516,26 @@ export const RESOURCES: Resource[] = [
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "O layout do Profile Studio do dono: draft (o rascunho em edição), published (o que os visitantes veem, ou null), version (a versão que o próximo salvamento deve citar), published_version, published_at, updated_at, customized e draft_incomplete (o rascunho guardado tinha algo que esta versão do site não sabe ler e veio sem isso). Sem layout salvo, draft é o layout padrão, version é 0 e customized é false. Um documento salvo que esta versão do site não consegue ler aparece como o padrão, mas com a version real, para o próximo salvamento funcionar.",
-          "The owner's Profile Studio layout: draft (the copy being edited), published (what visitors see, or null), version (the version the next save must name), published_version, published_at, updated_at, customized and draft_incomplete (the stored draft held something this build cannot read and comes without it). With nothing saved, draft is the default layout, version is 0 and customized is false. A stored document this build cannot read is shown as the default but under its real version, so the next save succeeds.",
-          "El layout de Profile Studio del dueño: draft (el borrador en edición), published (lo que ven los visitantes, o null), version (la versión que el próximo guardado debe citar), published_version, published_at, updated_at, customized y draft_incomplete (el borrador guardado tenía algo que esta versión del sitio no sabe leer y llega sin eso). Sin layout guardado, draft es el layout por defecto, version es 0 y customized es false. Un documento guardado que esta versión del sitio no puede leer aparece como el de por defecto, pero con su version real, para que el próximo guardado funcione.",
+          "O layout do Profile Studio do dono: draft (o rascunho em edição), published (o que os visitantes veem, ou null), version (a versão que o próximo salvamento deve citar), published_version, published_at, updated_at, customized e draft_incomplete (o rascunho guardado tinha algo que esta versão do site não sabe ler e veio sem isso). Sem layout salvo, draft é o layout padrão, version é 0 e customized é false. Um documento salvo que esta versão do site não consegue ler aparece como o padrão, mas com a version real, para o próximo salvamento funcionar. media resolve cada imagem enviada para o layout, pelo id, em url, width, height e animated: todas as do dono, porque o rascunho pode citar qualquer uma.",
+          "The owner's Profile Studio layout: draft (the copy being edited), published (what visitors see, or null), version (the version the next save must name), published_version, published_at, updated_at, customized and draft_incomplete (the stored draft held something this build cannot read and comes without it). With nothing saved, draft is the default layout, version is 0 and customized is false. A stored document this build cannot read is shown as the default but under its real version, so the next save succeeds. media resolves every image uploaded for the layout, by id, to url, width, height and animated: all of the owner's, since the draft may name any of them.",
+          "El layout de Profile Studio del dueño: draft (el borrador en edición), published (lo que ven los visitantes, o null), version (la versión que el próximo guardado debe citar), published_version, published_at, updated_at, customized y draft_incomplete (el borrador guardado tenía algo que esta versión del sitio no sabe leer y llega sin eso). Sin layout guardado, draft es el layout por defecto, version es 0 y customized es false. Un documento guardado que esta versión del sitio no puede leer aparece como el de por defecto, pero con su version real, para que el próximo guardado funcione. media resuelve cada imagen subida para el layout, por id, en url, width, height y animated: todas las del dueño, porque el borrador puede citar cualquiera.",
         ],
         example: `{
   "data": {
-    "draft": { "schema": 1, "page": { ... }, "sections": [ ... ] },
+    "draft": { "schema": 2, "page": { ... }, "sections": [ ... ] },
     "published": null,
     "version": 3,
     "published_version": null,
     "published_at": null,
     "updated_at": "2026-10-09T18:20:00.000Z",
     "customized": true,
-    "draft_incomplete": false
+    "draft_incomplete": false,
+    "media": {
+      "k3Jd8Qp2Lm": {
+        "url": "https://media.uloggd.com/layout/.../....avif",
+        "width": 1600, "height": 900, "animated": false
+      }
+    }
   }
 }`,
       },
@@ -549,9 +555,9 @@ export const RESOURCES: Resource[] = [
             type: "object",
             required: true,
             note: [
-              "O documento: schema 1, page (width, density) e de 1 a 12 sections; cada seção tem de 1 a 3 columns cujos span somam 12, e cada coluna até 12 blocks. Cada bloco tem id, type, visibility (mobile, tablet, desktop), style e config. type é um destes, e nenhum outro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, text, heading, divider, spacer. identity é obrigatório e sempre visível. No máximo 40 blocos e 48000 bytes em UTF-8.",
-              "The document: schema 1, page (width, density) and 1 to 12 sections; each section has 1 to 3 columns whose spans add up to 12, and each column up to 12 blocks. Every block has id, type, visibility (mobile, tablet, desktop), style and config. type is one of these and nothing else: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, text, heading, divider, spacer. identity is required and always visible. At most 40 blocks and 48000 bytes of UTF-8.",
-              "El documento: schema 1, page (width, density) y de 1 a 12 sections; cada sección tiene de 1 a 3 columns cuyos span suman 12, y cada columna hasta 12 blocks. Cada bloque tiene id, type, visibility (mobile, tablet, desktop), style y config. type es uno de estos y ningún otro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, text, heading, divider, spacer. identity es obligatorio y siempre visible. Como máximo 40 bloques y 48000 bytes en UTF-8.",
+              "O documento: schema 2, page (width, density, background) e de 1 a 12 sections, cada uma de um kind. Uma seção flow tem de 1 a 3 columns cujos span somam 12, e cada coluna até 12 blocks. Cada bloco tem id, type, visibility (mobile, tablet, desktop), style e config. type é um destes, e nenhum outro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, text, heading, divider, spacer. Uma seção canvas é uma área de proporção fixa (aspect, a altura sobre a largura, de 0.2 a 3; phone, scale ou stack) com até 24 elements em posição livre, na ordem em que são desenhados e lidos: cada um tem id, type (image, text, shape ou block, este só com stats, social, heading, shortcuts ou image), box (x, y, w, h em frações da largura da área, sem passar da borda), rotation, opacity, locked, visibility e config. background, na página, numa seção ou no style de um bloco, tem color (#rrggbb ou null), media, fit, position, dim (0 a 80) e tone (auto, light ou dark: o tema que as cores do próprio site seguem por cima dele; auto decide pela cor, e uma imagem com dim de 50 ou mais conta como dark). Uma imagem é sempre uma referência, nunca uma URL: { kind: media, id } (enviada em /api/v1/profile/layout/media), { kind: screenshot, id } (uma captura do dono) ou { kind: cover, slug } (a capa de um jogo). identity é obrigatório e sempre visível. No máximo 40 blocos, 80 elementos e 48000 bytes em UTF-8. Um documento schema 1 (só seções de colunas, sem background) continua aceito: é convertido para o 2 e guardado assim.",
+              "The document: schema 2, page (width, density, background) and 1 to 12 sections, each of a kind. A flow section has 1 to 3 columns whose spans add up to 12, and each column up to 12 blocks. Every block has id, type, visibility (mobile, tablet, desktop), style and config. type is one of these and nothing else: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, text, heading, divider, spacer. A canvas section is an area of fixed proportions (aspect, height over width, from 0.2 to 3; phone, scale or stack) holding up to 24 freely placed elements, in the order they are drawn and read: each has id, type (image, text, shape or block, the last only with stats, social, heading, shortcuts or image), box (x, y, w, h as fractions of the area's width, inside its edges), rotation, opacity, locked, visibility and config. background, on the page, a section or a block's style, has color (#rrggbb or null), media, fit, position, dim (0 to 80) and tone (auto, light or dark: the theme the site's own colours take over it; auto decides from the colour, and an image with a dim of 50 or more counts as dark). An image is always a reference, never a URL: { kind: media, id } (uploaded through /api/v1/profile/layout/media), { kind: screenshot, id } (one of the owner's screenshots) or { kind: cover, slug } (a game's cover). identity is required and always visible. At most 40 blocks, 80 elements and 48000 bytes of UTF-8. A schema 1 document (column sections only, no backgrounds) is still accepted: it is upgraded to 2 and stored that way.",
+              "El documento: schema 2, page (width, density, background) y de 1 a 12 sections, cada una de un kind. Una sección flow tiene de 1 a 3 columns cuyos span suman 12, y cada columna hasta 12 blocks. Cada bloque tiene id, type, visibility (mobile, tablet, desktop), style y config. type es uno de estos y ningún otro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, text, heading, divider, spacer. Una sección canvas es un área de proporción fija (aspect, la altura sobre el ancho, de 0.2 a 3; phone, scale o stack) con hasta 24 elements en posición libre, en el orden en que se dibujan y se leen: cada uno tiene id, type (image, text, shape o block, este solo con stats, social, heading, shortcuts o image), box (x, y, w, h en fracciones del ancho del área, sin salirse del borde), rotation, opacity, locked, visibility y config. background, en la página, una sección o el style de un bloque, tiene color (#rrggbb o null), media, fit, position, dim (0 a 80) y tone (auto, light o dark: el tema que siguen los colores del propio sitio encima; auto decide por el color, y una imagen con dim de 50 o más cuenta como dark). Una imagen es siempre una referencia, nunca una URL: { kind: media, id } (subida en /api/v1/profile/layout/media), { kind: screenshot, id } (una captura del dueño) o { kind: cover, slug } (la portada de un juego). identity es obligatorio y siempre visible. Como máximo 40 bloques, 80 elementos y 48000 bytes en UTF-8. Un documento schema 1 (solo secciones de columnas, sin background) se sigue aceptando: se convierte al 2 y se guarda así.",
             ],
           },
           {
@@ -602,6 +608,80 @@ export const RESOURCES: Resource[] = [
           },
         ],
         example: `{ "data": { "version": 4, "published_at": "2026-10-09T18:22:10.000Z" } }`,
+      },
+      {
+        method: "GET",
+        path: "/api/v1/profile/layout/media",
+        scope: "profile.read",
+        bucket: "read",
+        summary: [
+          "As imagens que o dono enviou para o layout, da mais nova para a mais antiga: id, url, width, height, bytes, animated, created_at e in_use (o rascunho ou o publicado cita o id). quota traz limit (40), count, bytes_limit (100 MB) e bytes. Só com a sessão do site; uma chave recebe 403.",
+          "The images the owner uploaded for the layout, newest first: id, url, width, height, bytes, animated, created_at and in_use (the draft or the published layout names the id). quota carries limit (40), count, bytes_limit (100 MB) and bytes. Session only; a key gets 403.",
+          "Las imágenes que el dueño subió para el layout, de la más nueva a la más antigua: id, url, width, height, bytes, animated, created_at e in_use (el borrador o el publicado cita el id). quota trae limit (40), count, bytes_limit (100 MB) y bytes. Solo con la sesión del sitio; una clave recibe 403.",
+        ],
+        example: `{
+  "data": [
+    {
+      "id": "k3Jd8Qp2Lm", "url": "https://media.uloggd.com/layout/.../....avif",
+      "width": 1600, "height": 900, "bytes": 184320, "animated": false,
+      "created_at": "2026-10-11T19:02:00.000Z", "in_use": true
+    }
+  ],
+  "quota": { "limit": 40, "count": 1, "bytes_limit": 104857600, "bytes": 184320 }
+}`,
+      },
+      {
+        method: "POST",
+        path: "/api/v1/profile/layout/media",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Envia uma imagem para usar no layout, como multipart/form-data com o arquivo em image (JPEG, PNG, WebP, GIF ou AVIF, até 15 MB; um GIF animado continua animado). Ela é reduzida para caber em 2048x2048, passa pela mesma verificação de conteúdo de um avatar (uma imagem sensível é recusada: 400 com reason sensitive_image), vai para a hospedagem de imagens e recebe um id, que é o que o documento do layout cita. Responde 201 com id, url, width, height, bytes, animated e created_at. 409 com reason quota_exceeded (e limit, count, bytes_limit, bytes) quando a conta já tem 40 imagens ou 100 MB; 429 pela cota de 30 envios a cada 10 minutos ou com reason busy quando o processamento está cheio; 403 com reason mfa_required numa sessão que ainda deve o segundo fator. Só com a sessão do site.",
+          "Uploads an image to use in the layout, as multipart/form-data with the file in image (JPEG, PNG, WebP, GIF or AVIF, up to 15 MB; an animated GIF stays animated). It is shrunk to fit 2048x2048, goes through the same content check as an avatar (a sensitive image is refused: 400 with reason sensitive_image), is stored on the image host and gets an id, which is what the layout document names. Answers 201 with id, url, width, height, bytes, animated and created_at. 409 with reason quota_exceeded (and limit, count, bytes_limit, bytes) when the account already holds 40 images or 100 MB; 429 from the allowance of 30 uploads per 10 minutes, or with reason busy when processing is full; 403 with reason mfa_required on a session that still owes its second factor. Session only.",
+          "Sube una imagen para usar en el layout, como multipart/form-data con el archivo en image (JPEG, PNG, WebP, GIF o AVIF, hasta 15 MB; un GIF animado sigue animado). Se reduce para caber en 2048x2048, pasa por la misma verificación de contenido que un avatar (una imagen sensible se rechaza: 400 con reason sensitive_image), va al alojamiento de imágenes y recibe un id, que es lo que cita el documento del layout. Responde 201 con id, url, width, height, bytes, animated y created_at. 409 con reason quota_exceeded (y limit, count, bytes_limit, bytes) cuando la cuenta ya tiene 40 imágenes o 100 MB; 429 por el cupo de 30 subidas cada 10 minutos o con reason busy cuando el procesamiento está lleno; 403 con reason mfa_required en una sesión que aún debe el segundo factor. Solo con la sesión del sitio.",
+        ],
+        body: [
+          {
+            name: "image",
+            type: "file",
+            required: true,
+            note: [
+              "O arquivo, num campo de formulário multipart.",
+              "The file, as a multipart form field.",
+              "El archivo, en un campo de formulario multipart.",
+            ],
+          },
+        ],
+        example: `{
+  "data": {
+    "id": "k3Jd8Qp2Lm", "url": "https://media.uloggd.com/layout/.../....avif",
+    "width": 1600, "height": 900, "bytes": 184320, "animated": false,
+    "created_at": "2026-10-11T19:02:00.000Z"
+  }
+}`,
+      },
+      {
+        method: "DELETE",
+        path: "/api/v1/profile/layout/media/{id}",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Apaga uma imagem do layout. Enquanto o rascunho ou o publicado ainda a citam, a resposta é 409 conflict com reason in_use, a não ser com force=true, que apaga assim mesmo (o layout fica com um espaço vazio onde ela estava). 404 quando não há imagem sua com esse id; 403 com reason mfa_required numa sessão que ainda deve o segundo fator. Só com a sessão do site.",
+          "Deletes a layout image. While the draft or the published layout still names it, the answer is 409 conflict with reason in_use, unless force=true, which deletes it anyway (the layout keeps a gap where it was). 404 when there is no image of yours with that id; 403 with reason mfa_required on a session that still owes its second factor. Session only.",
+          "Borra una imagen del layout. Mientras el borrador o el publicado aún la citan, la respuesta es 409 conflict con reason in_use, salvo con force=true, que la borra igual (el layout queda con un hueco donde estaba). 404 cuando no hay una imagen tuya con ese id; 403 con reason mfa_required en una sesión que aún debe el segundo factor. Solo con la sesión del sitio.",
+        ],
+        query: [
+          {
+            name: "force",
+            type: "boolean",
+            note: [
+              "true para apagar mesmo que um layout ainda a cite.",
+              "true to delete even while a layout still names it.",
+              "true para borrar aunque un layout todavía la cite.",
+            ],
+          },
+        ],
+        example: `{ "data": { "id": "k3Jd8Qp2Lm", "deleted": true } }`,
       },
     ],
   },
@@ -828,9 +908,9 @@ export const RESOURCES: Resource[] = [
             name: "cover_url",
             type: "string",
             note: [
-              "A capa que este jogo mostra para você. Precisa ser uma imagem do IGDB, e o jogo não precisa estar na biblioteca ainda.",
-              "The cover this game shows you. It has to be an IGDB image, and the game does not have to be in the library yet.",
-              "La portada que este juego te muestra. Debe ser una imagen de IGDB, y el juego no necesita estar en la biblioteca todavía.",
+              "A capa que este jogo mostra para você: um endereço de imagem do IGDB como o site monta, https://images.igdb.com/igdb/image/upload/t_{size}/{image_id}.jpg, em que size é cover_big, 1080p, logo_med, thumb ou original, image_id tem de 1 a 64 letras, algarismos, - ou _, e o fim é .jpg ou .png. Espaços nas pontas são ignorados; qualquer outro endereço, ou um com caractere de controle, responde 400 com reason invalid_cover_url. É mais estreito do que antes, quando valia qualquer endereço em https://images.igdb.com/ de até 2048 caracteres; as capas já salvas continuam, menos as que tinham um caractere de controle, que voltaram para a capa do catálogo. O jogo não precisa estar na biblioteca ainda.",
+              "The cover this game shows you: an IGDB image address as the site builds one, https://images.igdb.com/igdb/image/upload/t_{size}/{image_id}.jpg, where size is cover_big, 1080p, logo_med, thumb or original, image_id is 1 to 64 letters, digits, - or _, and the end is .jpg or .png. Spaces at either end are ignored; any other address, or one with a control character, answers 400 with reason invalid_cover_url. This is narrower than before, when any address under https://images.igdb.com/ of up to 2048 characters was accepted; covers already saved stay, except those that held a control character, which went back to the catalog cover. The game does not have to be in the library yet.",
+              "La portada que este juego te muestra: una dirección de imagen de IGDB como la arma el sitio, https://images.igdb.com/igdb/image/upload/t_{size}/{image_id}.jpg, donde size es cover_big, 1080p, logo_med, thumb u original, image_id tiene de 1 a 64 letras, dígitos, - o _, y el final es .jpg o .png. Los espacios en los extremos se ignoran; cualquier otra dirección, o una con un carácter de control, responde 400 con reason invalid_cover_url. Es más estrecho que antes, cuando valía cualquier dirección bajo https://images.igdb.com/ de hasta 2048 caracteres; las portadas ya guardadas siguen, salvo las que tenían un carácter de control, que volvieron a la portada del catálogo. El juego no necesita estar en la biblioteca todavía.",
             ],
           },
           { name: "playing", type: "boolean", note: PLAYING_FLAG },
@@ -862,9 +942,9 @@ export const RESOURCES: Resource[] = [
             name: "cover_url",
             type: "string",
             note: [
-              "A capa escolhida para este jogo. Só vale um endereço em https://images.igdb.com/, de até 2048 caracteres: a capa vem do catálogo, não de qualquer lugar. Vale só para o dono; ninguém mais vê a troca.",
-              "The cover chosen for this game. Only an address under https://images.igdb.com/ is accepted, up to 2048 characters: a cover comes from the catalog rather than from anywhere. It applies to the owner alone; nobody else sees the change.",
-              "La portada elegida para este juego. Solo vale una dirección bajo https://images.igdb.com/, de hasta 2048 caracteres: la portada viene del catálogo, no de cualquier sitio. Vale solo para el dueño; nadie más ve el cambio.",
+              "A capa escolhida para este jogo, com a regra do POST: só um endereço de imagem do IGDB como o site monta (https://images.igdb.com/igdb/image/upload/t_cover_big/{image_id}.jpg); qualquer outro responde 400 com reason invalid_cover_url, uma regra mais estreita do que a de antes (veja o POST). A capa vem do catálogo, não de qualquer lugar. Os outros só a veem se escolheram ver as capas dos outros jogadores (custom_cover_scope EVERYONE no próprio perfil).",
+              "The cover chosen for this game, under the POST's rule: only an IGDB image address as the site builds one (https://images.igdb.com/igdb/image/upload/t_cover_big/{image_id}.jpg); anything else answers 400 with reason invalid_cover_url, a narrower rule than before (see the POST). A cover comes from the catalog rather than from anywhere. Others see it only if they chose to see other players' covers (custom_cover_scope EVERYONE on their own profile).",
+              "La portada elegida para este juego, con la regla del POST: solo una dirección de imagen de IGDB como la arma el sitio (https://images.igdb.com/igdb/image/upload/t_cover_big/{image_id}.jpg); cualquier otra responde 400 con reason invalid_cover_url, una regla más estrecha que la de antes (ver el POST). La portada viene del catálogo, no de cualquier sitio. Los demás solo la ven si eligieron ver las portadas de otros jugadores (custom_cover_scope EVERYONE en su propio perfil).",
             ],
           },
         ],
@@ -3428,14 +3508,20 @@ export const RESOURCES: Resource[] = [
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "O layout com que o perfil é desenhado: o publicado pelo dono no Profile Studio, ou o padrão. Nunca o rascunho, nem para o próprio dono. customized diz se veio de um layout publicado. Um perfil que o leitor não pode ver por inteiro responde com o padrão, como um perfil sem layout.",
-          "The layout the profile is drawn with: the one its owner published in Profile Studio, or the default. Never the draft, not even for the owner. customized says whether it came from a published layout. A profile the reader may not see in full answers with the default, like a profile with no layout.",
-          "El layout con el que se dibuja el perfil: el publicado por el dueño en Profile Studio, o el de por defecto. Nunca el borrador, ni para el propio dueño. customized dice si vino de un layout publicado. Un perfil que el lector no puede ver entero responde con el de por defecto, como un perfil sin layout.",
+          "O layout com que o perfil é desenhado: o publicado pelo dono no Profile Studio, ou o padrão. Nunca o rascunho, nem para o próprio dono. customized diz se veio de um layout publicado. Um perfil que o leitor não pode ver por inteiro responde com o padrão, como um perfil sem layout. media resolve, pelo id, só as imagens que o documento publicado cita (url, width, height, animated); uma imagem enviada para o rascunho não aparece até ser publicada.",
+          "The layout the profile is drawn with: the one its owner published in Profile Studio, or the default. Never the draft, not even for the owner. customized says whether it came from a published layout. A profile the reader may not see in full answers with the default, like a profile with no layout. media resolves, by id, only the images the published document names (url, width, height, animated); an image uploaded for the draft does not appear until it is published.",
+          "El layout con el que se dibuja el perfil: el publicado por el dueño en Profile Studio, o el de por defecto. Nunca el borrador, ni para el propio dueño. customized dice si vino de un layout publicado. Un perfil que el lector no puede ver entero responde con el de por defecto, como un perfil sin layout. media resuelve, por id, solo las imágenes que cita el documento publicado (url, width, height, animated); una imagen subida para el borrador no aparece hasta publicarse.",
         ],
         example: `{
   "data": {
-    "layout": { "schema": 1, "page": { ... }, "sections": [ ... ] },
-    "customized": true
+    "layout": { "schema": 2, "page": { ... }, "sections": [ ... ] },
+    "customized": true,
+    "media": {
+      "k3Jd8Qp2Lm": {
+        "url": "https://media.uloggd.com/layout/.../....avif",
+        "width": 1600, "height": 900, "animated": false
+      }
+    }
   }
 }`,
       },

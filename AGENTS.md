@@ -43,7 +43,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Production and secrets
 
 - `.env.local` holds the PRODUCTION database, Redis and provider credentials, and most scripts load it. `npm run db:apply`, `db:migrate`, `db:backup`, the `catalog:*`, `media:*`, `embeds:*` and `igdb:webhooks:*` scripts act on production: run them only when the user asks for that operation.
-- Tests and local runs go through `scripts/testing/load-test-environment.ts`, which loads `.env.test.local` (local PostgreSQL on 127.0.0.1:5549) and refuses any non-test connection. Never weaken it, never export production URLs into a test run, and never load `.env.local` before Playwright.
+- Tests and local runs go through `scripts/testing/load-test-environment.ts`, which loads `.env.test.local` (local PostgreSQL on 127.0.0.1:5549) and refuses any non-test connection. Never weaken it, never export production URLs or provider credentials into a test run (it withholds `.env.local`'s and refuses copies; test credentials go in `.env.test.local`), and never load `.env.local` before Playwright.
 - Never print, copy or commit a secret. Name the variable, not the value. `NEXT_PUBLIC_*` is public by definition.
 - GitHub currently refuses pushes, so production ships with `npm run deploy:local` (`docs/operations/local-ci-and-deploy.md`) from the owner's workstation, run only when the user asks for a deploy of that commit. No force push.
 - Production is two replicas, `uloggd-atlas` and `uloggd-orbit`. Cloudflare blocks scripted requests to uloggd.com; read a replica's state at `https://<app>.squareweb.app/api/health/replica`.

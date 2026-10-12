@@ -1,6 +1,10 @@
 import "server-only";
 import { S3Client } from "@aws-sdk/client-s3";
-import { createBlobStore, type BlobTransport } from "./blob-storage-core";
+import {
+  createBlobStore,
+  OWN_MEDIA_PREFIX,
+  type BlobTransport,
+} from "./blob-storage-core";
 import type {
   ProcessedUserImage,
   UserImageKind,
@@ -44,7 +48,7 @@ export async function removeImage(
   userId: string,
   backend?: BlobTransport,
 ) {
-  if (!key || !/^(avatars|banners|screenshots|journal)\//.test(key)) return;
+  if (!key || !OWN_MEDIA_PREFIX.test(key)) return;
   return createBlobStore(backend ?? storage(), bucket()).remove(key, userId);
 }
 export async function verifyStoredImage(

@@ -7,8 +7,10 @@ import {
   conflictVersion,
   ownerLayoutState,
   publicLayoutState,
+  type PublicLayoutState,
   type StoredLayoutRow,
 } from "./profile-layout-contract";
+import { readPublishedLayoutMedia } from "./profile-layout-media";
 
 /**
  * Profile Studio's reads and writes.
@@ -84,14 +86,16 @@ export async function resetOwnLayout(client: PoolClient) {
 }
 
 /**
- * The layout a visitor sees, in one statement: the profile is resolved by
- * name or alias under the reader's own policies, and the published document
- * comes from the definer function that applies the profile's rules.
+ * The layout a visitor sees. The profile is resolved by name or alias once,
+ * under the reader's own policies, and the published document comes from the
+ * definer function that applies the profile's rules. When there is one, the
+ * media it names are resolved by the profile's id in the same transaction,
+ * and only those.
  */
 export async function readPublishedLayout(
   client: PoolClient,
   username: string,
-) {
+): Promise<PublicLayoutState> {
   const { rows } = await client.query<{ id: string; published: unknown }>(
     `with target as (${PROFILE_TARGET})
      select target.id, public.profile_layout(target => target.id) as published
@@ -99,5 +103,10 @@ export async function readPublishedLayout(
     [username],
   );
   if (!rows[0]) throw new ApiFailure("not_found", "No account with that name.");
-  return publicLayoutState(rows[0].published);
+  const state = publicLayoutState(rows[0].published);
+  if (!state.customized) return state;
+  return {
+    ...state,
+    media: await readPublishedLayoutMedia(client, rows[0].id, state.layout),
+  };
 }

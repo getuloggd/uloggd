@@ -11,8 +11,9 @@ Ningún permiso aquí alcanza el de otra persona. Enviar solo los campos que cam
 
 ## El layout de Profile Studio
 
-Un perfil se puede componer con bloques organizados en secciones y columnas.
-La composición es un documento JSON por perfil, guardado en dos copias: el
+Un perfil se puede componer con bloques organizados en secciones y columnas,
+y con áreas libres donde imágenes, textos y formas quedan donde el dueño los
+pone. La composición es un documento JSON por perfil, guardado en dos copias: el
 **borrador** (`draft`), que solo lee el dueño y que cada `PUT` reemplaza, y la
 copia **publicada** (`published`), que es lo que ven los visitantes. Guardar
 nunca cambia lo que ven los visitantes; `POST /api/v1/profile/layout/publish`
@@ -30,6 +31,46 @@ rechaza: `identity`, `shortcuts`, `social`, `stats`, `showcase`, `games`,
 referencias (el slug de un juego, el id público de una captura), nunca
 marcado, script ni URL. `identity`, el encabezado del perfil, es obligatorio y
 no se puede ocultar.
+
+### El documento
+
+El documento actual es el `schema` 2. `page` guarda el ancho (`width`), el
+espacio entre las secciones (`density`) y un fondo opcional (`background`), y
+`sections` tiene de 1 a 12 secciones, cada una de un `kind`:
+
+- `flow`: de 1 a 3 `columns` en una cuadrícula de 12 (los `span` suman 12),
+  cada columna con hasta 12 bloques, uno debajo del otro.
+- `canvas`: un área de proporción fija, con `aspect` (la altura sobre el
+  ancho, de 0.2 a 3) y `phone` (`scale` encoge el área entera en el móvil,
+  `stack` apila los elementos). Guarda hasta 24 `elements` en posición libre:
+  `box` da `x`, `y`, `w` y `h` en fracciones del ancho del área, y ningún
+  elemento se sale del borde. Cada elemento tiene `rotation`, `opacity`,
+  `locked`, `visibility` y un `type`: `image`, `text`, `shape` o `block`, que
+  incrusta un bloque `stats`, `social`, `heading`, `shortcuts` o `image`. El
+  orden de la lista es el orden del dibujo (el último queda encima) y también
+  el orden en que lo lee un lector de pantalla.
+
+La página, una sección y el `style` de un bloque pueden tener `background`:
+`color` (`#rrggbb` o `null`), `media` (una imagen o `null`), `fit`,
+`position`, `dim` (de 0 a 80, cuánto se oscurece la imagen para que el texto
+siga legible) y `tone` (`auto`, `light` o `dark`: el tema que siguen los
+colores del propio sitio encima del fondo, para que el texto siga legible en
+cualquier tema; `auto` decide por el color, y una imagen con `dim` de 50 o
+más cuenta como `dark`). En el elemento `text`, `color` también puede ser
+`null`: el color de texto del tema, con la misma regla del `tone`. Una imagen
+nunca es una URL, sino una referencia:
+`{ "kind": "media", "id": "..." }` para una imagen subida en Imágenes del
+layout, `{ "kind": "screenshot", "id": "..." }` para una captura del dueño y
+`{ "kind": "cover", "slug": "..." }` para la portada de un juego. Una
+referencia a la imagen de otra persona, o a una que ya no existe, no dibuja
+nada.
+
+El perfil entero tiene como máximo 40 bloques (los de las columnas y los
+incrustados en las áreas libres, sumados) y 80 elementos. Un documento
+`schema` 1, de antes de las áreas libres y los fondos, se sigue aceptando en
+un `PUT`: se convierte al 2 (cada sección pasa a `flow`, sin fondo, y el
+`screenshot` del bloque `image` pasa a `source`) y se guarda ya así, por lo
+que el siguiente `GET` responde `schema` 2.
 
 ### Versiones
 
@@ -55,10 +96,11 @@ un `DELETE`, el próximo guardado cita la versión 0 otra vez.
 ### Validación
 
 El documento se revisa entero antes de guardarse: la forma, ids únicos,
-columnas cuyos spans suman 12, los límites de bloques por tipo y en total, el
-encabezado obligatorio y como máximo 48000 bytes. Un rechazo lista lo que está
-mal, hasta 20 problemas, cada uno con un `code` estable (`shape`,
-`duplicate_id`, `spans`, `too_many_blocks`, `too_many_of_type`,
+columnas cuyos spans suman 12, los límites de bloques por tipo y en total, los
+de elementos, elementos dentro de su área, el encabezado obligatorio y como
+máximo 48000 bytes. Un rechazo lista lo que está mal, hasta 20 problemas, cada
+uno con un `code` estable (`shape`, `duplicate_id`, `spans`,
+`too_many_blocks`, `too_many_of_type`, `too_many_elements`, `out_of_bounds`,
 `required_missing`, `required_hidden`, `too_large`), un `message` para
 personas y, cuando corresponde, el `path` dentro del documento y el `type` del
 bloque:
@@ -78,6 +120,34 @@ bloque:
   }
 }
 ```
+
+### Imágenes del layout
+
+Un layout puede mostrar imágenes que el dueño subió para él, y el documento
+las cita por `id`, nunca por URL. `POST /api/v1/profile/layout/media` recibe
+el archivo como `multipart/form-data` en el campo `image`, lo reduce para
+caber en 2048x2048, lo pasa por la misma verificación de contenido que un
+avatar (una imagen sensible se rechaza, porque una página de perfil no tiene
+cómo cubrirla), lo guarda en el alojamiento de imágenes y responde con el
+`id`, la `url`, `width`, `height`, `bytes` y `animated`. Una cuenta guarda
+hasta 40 imágenes y 100 MB; pasado eso la respuesta es `409` con
+`reason: "quota_exceeded"`, `limit`, `count`, `bytes_limit` y `bytes`.
+
+`GET /api/v1/profile/layout/media` lista las imágenes con `in_use`, que dice
+si el borrador o el publicado cita el id, y la `quota` junto a `data`.
+`DELETE /api/v1/profile/layout/media/{id}` borra una; mientras un layout
+todavía la cita, la respuesta es `409` con `reason: "in_use"`, y
+`?force=true` la borra igual. Una imagen que ningún layout cita desde hace
+siete días se elimina sola.
+
+Estos tres endpoints son solo de la sesión del sitio: una clave recibe `403`,
+como en Cuenta, y la subida y el borrado responden `403` con
+`reason: "mfa_required"` mientras la sesión aún debe el segundo factor. En las
+lecturas, `media` resuelve cada id en `url`, `width`,
+`height` y `animated`: en `GET /api/v1/profile/layout`, todas las imágenes
+del dueño; en `GET /api/v1/profiles/{username}/layout`, solo las que cita el
+documento publicado, para que una imagen subida para el borrador no aparezca
+antes de publicarse.
 
 Los visitantes leen el layout publicado con
 `GET /api/v1/profiles/{username}/layout`, en Personas.

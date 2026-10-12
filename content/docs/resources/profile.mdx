@@ -11,7 +11,8 @@ Nenhum escopo aqui alcança o de outra pessoa. Mandar só os campos que mudam de
 
 ## O layout do Profile Studio
 
-Um perfil pode ser montado com blocos organizados em seções e colunas. A
+Um perfil pode ser montado com blocos organizados em seções e colunas, e com
+áreas livres onde imagens, textos e formas ficam onde o dono os coloca. A
 montagem é um documento JSON por perfil, guardado em duas cópias: o
 **rascunho** (`draft`), que só o dono lê e que cada `PUT` substitui, e a cópia
 **publicada** (`published`), que é o que os visitantes veem. Salvar nunca muda
@@ -30,6 +31,44 @@ recusado: `identity`, `shortcuts`, `social`, `stats`, `showcase`, `games`,
 referências (o slug de um jogo, o id público de uma captura), nunca marcação,
 script ou URL. `identity`, o cabeçalho do perfil, é obrigatório e não pode ser
 escondido.
+
+### O documento
+
+O documento atual é o `schema` 2. `page` guarda a largura (`width`), o
+espaço entre as seções (`density`) e um fundo opcional (`background`), e
+`sections` tem de 1 a 12 seções, cada uma de um `kind`:
+
+- `flow`: de 1 a 3 `columns` numa grade de 12 (os `span` somam 12), cada
+  coluna com até 12 blocos, um embaixo do outro.
+- `canvas`: uma área de proporção fixa, com `aspect` (a altura sobre a
+  largura, de 0.2 a 3) e `phone` (`scale` encolhe a área inteira no celular,
+  `stack` empilha os elementos). Ela guarda até 24 `elements` em posição
+  livre: `box` dá `x`, `y`, `w` e `h` em frações da largura da área, e nenhum
+  elemento passa da borda. Cada elemento tem `rotation`, `opacity`, `locked`,
+  `visibility` e um `type`: `image`, `text`, `shape` ou `block`, que embute um
+  bloco `stats`, `social`, `heading`, `shortcuts` ou `image`. A ordem da lista
+  é a ordem do desenho (o último fica por cima) e também a ordem em que um
+  leitor de tela lê.
+
+A página, uma seção e o `style` de um bloco podem ter `background`: `color`
+(`#rrggbb` ou `null`), `media` (uma imagem ou `null`), `fit`, `position`,
+`dim` (de 0 a 80, o quanto a imagem escurece para o texto continuar legível)
+e `tone` (`auto`, `light` ou `dark`: o tema que as cores do próprio site
+seguem por cima do fundo, para o texto continuar legível em qualquer tema;
+`auto` decide pela cor, e uma imagem com `dim` de 50 ou mais conta como
+`dark`). No elemento `text`, `color` também pode ser `null`: a cor do texto
+do tema, com a mesma regra do `tone`. Uma imagem nunca é uma URL, e sim uma
+referência:
+`{ "kind": "media", "id": "..." }` para uma imagem enviada em Imagens do
+layout, `{ "kind": "screenshot", "id": "..." }` para uma captura do dono e
+`{ "kind": "cover", "slug": "..." }` para a capa de um jogo. Uma referência à
+imagem de outra pessoa, ou a uma que já não existe, não desenha nada.
+
+O perfil todo tem no máximo 40 blocos (os das colunas e os embutidos nas
+áreas livres, somados) e 80 elementos. Um documento `schema` 1, de antes das
+áreas livres e dos fundos, continua aceito num `PUT`: ele é convertido para o
+2 (cada seção vira `flow`, sem fundo, e o `screenshot` do bloco `image` vira
+`source`) e já é guardado assim, então o `GET` seguinte responde `schema` 2.
 
 ### Versões
 
@@ -56,9 +95,10 @@ Salvar um rascunho idêntico ao guardado mantém a mesma versão. Depois de um
 
 O documento é conferido por inteiro antes de ser guardado: a forma, ids
 únicos, colunas cujos spans somam 12, os limites de blocos por tipo e no
-total, o cabeçalho obrigatório e no máximo 48000 bytes. Uma recusa lista o que
-está errado, até 20 problemas, cada um com um `code` estável (`shape`,
-`duplicate_id`, `spans`, `too_many_blocks`, `too_many_of_type`,
+total, os de elementos, elementos dentro da sua área, o cabeçalho obrigatório
+e no máximo 48000 bytes. Uma recusa lista o que está errado, até 20
+problemas, cada um com um `code` estável (`shape`, `duplicate_id`, `spans`,
+`too_many_blocks`, `too_many_of_type`, `too_many_elements`, `out_of_bounds`,
 `required_missing`, `required_hidden`, `too_large`), uma `message` para
 pessoas e, quando se aplica, o `path` dentro do documento e o `type` do bloco:
 
@@ -77,6 +117,33 @@ pessoas e, quando se aplica, o `path` dentro do documento e o `type` do bloco:
   }
 }
 ```
+
+### Imagens do layout
+
+Um layout pode mostrar imagens que o dono enviou para ele, e o documento as
+cita pelo `id`, nunca por URL. `POST /api/v1/profile/layout/media` recebe o
+arquivo como `multipart/form-data` no campo `image`, reduz para caber em
+2048x2048, passa pela mesma verificação de conteúdo de um avatar (uma imagem
+sensível é recusada, porque uma página de perfil não tem como cobri-la),
+guarda na hospedagem de imagens e responde com o `id`, a `url`, `width`,
+`height`, `bytes` e `animated`. Uma conta guarda até 40 imagens e 100 MB; ao
+passar disso a resposta é `409` com `reason: "quota_exceeded"`, `limit`,
+`count`, `bytes_limit` e `bytes`.
+
+`GET /api/v1/profile/layout/media` lista as imagens com `in_use`, que diz se
+o rascunho ou o publicado cita o id, e a `quota` ao lado de `data`.
+`DELETE /api/v1/profile/layout/media/{id}` apaga uma; enquanto um layout
+ainda a cita, a resposta é `409` com `reason: "in_use"`, e `?force=true`
+apaga assim mesmo. Uma imagem que nenhum layout cita há sete dias é
+removida sozinha.
+
+Esses três endpoints são só da sessão do site: uma chave recebe `403`, como
+em Conta, e o envio e a remoção respondem `403` com `reason: "mfa_required"`
+enquanto a sessão ainda deve o segundo fator. Nas leituras, `media` resolve cada id em `url`, `width`, `height` e
+`animated`: em `GET /api/v1/profile/layout`, todas as imagens do dono; em
+`GET /api/v1/profiles/{username}/layout`, só as que o documento publicado
+cita, para que uma imagem enviada para o rascunho não apareça antes de ser
+publicada.
 
 Os visitantes leem o layout publicado por
 `GET /api/v1/profiles/{username}/layout`, em Pessoas.

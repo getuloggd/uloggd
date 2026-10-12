@@ -57,6 +57,14 @@ replica at a time, each checked healthy on the new commit before the next,
 with the instance metadata written into each environment. The CLI is used for
 the platform status only.
 
+For those minutes the replicas run two builds side by side, and each reads
+what the other writes as far as it can. A replica still on the build before
+Profile Studio's schema 2 draws the default layout for every profile
+published in schema 2. A layout image key such a replica drains from
+`media_delete_queue` leaves its Blob object behind (its `removeImage` does
+not know the `layout/` prefix), an unnamed orphan of at most 6 MiB accepted
+for a window of minutes; `docs/architecture/profile-studio.md` has both.
+
 ### Configuration
 
 `.env.deploy.local` at the repository root (ignored by git, as every `.env*`

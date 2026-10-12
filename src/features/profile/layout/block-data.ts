@@ -1,7 +1,18 @@
 import type {
   BlockOf,
   BlockType,
+  CanvasElement,
+  ElementOf,
+  ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
+import {
+  imageSourceKey,
+  type ImageSource,
+  type LayoutBackground,
+} from "@/features/profile/layout/profile-layout";
+import type { ElementType } from "@/features/profile/layout/layout-canvas";
+import { getMediaUrl } from "@/features/media/media-url";
+import { slugTitle } from "@/shared/utils/slug-title";
 import type { SocialEntry } from "@/features/activity/types";
 import type { ScreenshotRecord } from "@/features/activity/content-types";
 import type { ListPreview } from "@/features/lists/lists-types";
@@ -65,6 +76,42 @@ export type ProfileBundle = {
    * where they already are, and the link would leave it.
    */
   inStudio?: boolean;
+  /**
+   * The layout media the document may name, by public id, already resolved
+   * to URLs: the public layout read answers them beside the document (only
+   * the ids the published document names), and the editor fills them from
+   * the owner's own media list. A `media` source not here resolves to
+   * nothing, as a screenshot that is gone does.
+   */
+  layoutMedia?: LayoutMediaMap;
+};
+
+/** One of the owner's layout media, as the read answers it. */
+export type LayoutMediaAsset = {
+  url: string;
+  width: number;
+  height: number;
+};
+
+export type LayoutMediaMap = Readonly<Record<string, LayoutMediaAsset>>;
+
+/**
+ * An image source turned into something to draw. `href` is where the image
+ * leads when it is a page of the site (a screenshot's page, a game's), as a
+ * path without the locale; `veiled` is a screenshot that is a spoiler or
+ * sensitive, drawn blurred as the profile's galleries draw it.
+ */
+export type ResolvedImage = {
+  source: ImageSource;
+  url: string;
+  width: number | null;
+  height: number | null;
+  /** The owner's own words first, then what the source knows (a game's name). */
+  alt: string;
+  href: string | null;
+  veiled: boolean;
+  /** Marked sensitive by its owner (and not a spoiler), for the veil's words. */
+  sensitive: boolean;
 };
 
 /** The reads behind a ProfileBundle, by name. */
@@ -151,7 +198,7 @@ export type BlockDataMap = {
   activity: SocialEntry[];
   lists: ListPreview[];
   screenshots: ScreenshotPreview[];
-  image: ScreenshotRecord;
+  image: ResolvedImage;
   comments: true;
   text: string;
   heading: string;
@@ -216,6 +263,87 @@ function viewerCoverRequest(
   return bundle.viewerId && !bundle.isOwner
     ? { viewer: { path: "/profile", base: "v1", optional: true } }
     : {};
+}
+
+/**
+ * The read behind an image source, or null when none is needed: a layout
+ * media is answered with the layout itself (`bundle.layoutMedia`), a
+ * screenshot is its own record, a cover is the catalogue's game. Both reads
+ * are optional: a deleted capture or an unknown slug is an image with
+ * nothing to show, not a profile that fails to draw.
+ */
+export function imageSourceRequest(
+  source: ImageSource | null,
+  bundle: ProfileBundle,
+): BlockRequest | null {
+  if (!source || source.kind === "media") return null;
+  if (source.kind === "screenshot")
+    return {
+      path: `/screenshots/${encodeURIComponent(source.id)}`,
+      base: "v1",
+      optional: true,
+    };
+  const query = new URLSearchParams({
+    slugs: source.slug,
+    coverOwner: bundle.profile.id,
+  });
+  return { path: `/api/igdb/games?${query}`, base: "site", optional: true };
+}
+
+/**
+ * The source's answer as an image, or null. Only the owner's own captures
+ * and the owner's own media: a reference to anybody else's resolves to
+ * nothing, whatever the document says.
+ */
+export function shapeImageSource(
+  source: ImageSource | null,
+  answer: unknown,
+  bundle: ProfileBundle,
+  alt = "",
+): ResolvedImage | null {
+  if (!source) return null;
+  if (source.kind === "media") {
+    const asset = bundle.layoutMedia?.[source.id];
+    return asset
+      ? {
+          source,
+          url: asset.url,
+          width: asset.width,
+          height: asset.height,
+          alt,
+          href: null,
+          veiled: false,
+          sensitive: false,
+        }
+      : null;
+  }
+  if (source.kind === "screenshot") {
+    const shot = (answer as { data?: ScreenshotRecord } | null)?.data;
+    if (!shot?.image_url || shot.profile_id !== bundle.profile.id) return null;
+    return {
+      source,
+      url: getMediaUrl(shot.image_url),
+      width: shot.width || null,
+      height: shot.height || null,
+      alt: alt || shot.description || slugTitle(shot.game_slug),
+      href: `/shot/${shot.public_id}`,
+      veiled: Boolean(shot.contains_spoilers || shot.sensitive),
+      sensitive: Boolean(!shot.contains_spoilers && shot.sensitive),
+    };
+  }
+  const games = (answer as { results?: Game[] } | null)?.results;
+  const game = games?.find((candidate) => candidate.slug === source.slug);
+  if (!game?.coverUrl) return null;
+  return {
+    source,
+    url: game.coverUrl,
+    width: null,
+    height: null,
+    alt: alt || game.name,
+    href: `/game/${encodeURIComponent(game.slug)}`,
+    veiled: false,
+    sensitive: false,
+  };
 }
 
 function pickGame(game: Game | BlockGame): BlockGame {
@@ -393,26 +521,17 @@ export const BLOCK_DATA: { [T in BlockType]: BlockLoader<T> } = {
     },
   },
   image: {
-    requests: (block): Record<string, BlockRequest> =>
-      block.config.screenshot
-        ? {
-            shot: {
-              path: `/screenshots/${encodeURIComponent(block.config.screenshot)}`,
-              base: "v1",
-              // A deleted or hidden capture is a block with nothing to show,
-              // not a profile that fails to draw.
-              optional: true,
-            },
-          }
-        : {},
-    shape: (_block, answers, bundle) => {
-      const shot = (answers.shot as { data: ScreenshotRecord } | null)?.data;
-      // Only the owner's own captures: a reference to anybody else's
-      // resolves to nothing, whatever the document says.
-      return shot?.image_url && shot.profile_id === bundle.profile.id
-        ? shot
-        : null;
+    requests: (block, bundle): Record<string, BlockRequest> => {
+      const request = imageSourceRequest(block.config.source, bundle);
+      return request ? { source: request } : {};
     },
+    shape: (block, answers, bundle) =>
+      shapeImageSource(
+        block.config.source,
+        answers.source,
+        bundle,
+        block.config.alt,
+      ),
   },
 };
 
@@ -454,10 +573,17 @@ export async function loadBlockData<T extends BlockType>(
   bundle: ProfileBundle,
   read: (request: BlockRequest) => Promise<unknown>,
 ): Promise<BlockDataMap[T] | null> {
-  const requests = Object.entries(blockRequests(block, bundle));
-  const answers = Object.fromEntries(
+  const answers = await readAll(blockRequests(block, bundle), read);
+  return shapeBlockData(block, answers, bundle);
+}
+
+async function readAll(
+  requests: Record<string, BlockRequest>,
+  read: (request: BlockRequest) => Promise<unknown>,
+): Promise<Answers> {
+  return Object.fromEntries(
     await Promise.all(
-      requests.map(async ([name, request]) => {
+      Object.entries(requests).map(async ([name, request]) => {
         try {
           return [name, await read(request)] as const;
         } catch (error) {
@@ -467,5 +593,156 @@ export async function loadBlockData<T extends BlockType>(
       }),
     ),
   );
-  return shapeBlockData(block, answers, bundle);
+}
+
+/**
+ * What each kind of canvas element reads, in the same terms as a block. A
+ * block element reads what its block reads, so the canvas's cache keys and
+ * the page's deduplication treat it like any other block.
+ */
+export type ElementDataMap = {
+  image: ResolvedImage;
+  text: string;
+  shape: true;
+  block: BlockDataMap[BlockType];
+};
+
+type ElementLoader<T extends ElementType> = {
+  requests: (
+    element: ElementOf<T>,
+    bundle: ProfileBundle,
+  ) => Record<string, BlockRequest>;
+  shape: (
+    element: ElementOf<T>,
+    answers: Answers,
+    bundle: ProfileBundle,
+  ) => ElementDataMap[T] | null;
+};
+
+export const ELEMENT_DATA: { [T in ElementType]: ElementLoader<T> } = {
+  image: {
+    requests: (element, bundle): Record<string, BlockRequest> => {
+      const request = imageSourceRequest(element.config.source, bundle);
+      return request ? { source: request } : {};
+    },
+    shape: (element, answers, bundle) =>
+      shapeImageSource(
+        element.config.source,
+        answers.source,
+        bundle,
+        element.config.alt,
+      ),
+  },
+  text: {
+    requests: none,
+    shape: (element) =>
+      element.config.text.trim() ? element.config.text : null,
+  },
+  shape: { requests: none, shape: always },
+  block: {
+    requests: (element, bundle) => blockRequests(element.config.block, bundle),
+    shape: (element, answers, bundle) =>
+      shapeBlockData(element.config.block, answers, bundle),
+  },
+};
+
+export function elementRequests<T extends ElementType>(
+  element: ElementOf<T>,
+  bundle: ProfileBundle,
+): Record<string, BlockRequest> {
+  return (ELEMENT_DATA[element.type as T] as ElementLoader<T>).requests(
+    element,
+    bundle,
+  );
+}
+
+export function shapeElementData<T extends ElementType>(
+  element: ElementOf<T>,
+  answers: Answers,
+  bundle: ProfileBundle,
+): ElementDataMap[T] | null {
+  return (ELEMENT_DATA[element.type as T] as ElementLoader<T>).shape(
+    element,
+    answers,
+    bundle,
+  );
+}
+
+/** Reads every request of an element through `read` and shapes the answers, as `loadBlockData` does. */
+export async function loadElementData<T extends ElementType>(
+  element: ElementOf<T>,
+  bundle: ProfileBundle,
+  read: (request: BlockRequest) => Promise<unknown>,
+): Promise<ElementDataMap[T] | null> {
+  const answers = await readAll(elementRequests(element, bundle), read);
+  return shapeElementData(element, answers, bundle);
+}
+
+/** Whether an element draws anything for visitors (an image without a source does not). */
+export function elementIsEmpty(element: CanvasElement) {
+  return (
+    (element.type === "image" && element.config.source === null) ||
+    (element.type === "text" && !element.config.text.trim())
+  );
+}
+
+/**
+ * Every background of a document (the page's, each section's, each block's
+ * including the embedded ones), with the key its image is resolved under.
+ */
+export function layoutBackgrounds(
+  layout: ProfileLayout,
+): { key: string; background: LayoutBackground }[] {
+  const found: { key: string; background: LayoutBackground }[] = [];
+  const add = (background: LayoutBackground | null) => {
+    if (background?.media)
+      found.push({ key: imageSourceKey(background.media), background });
+  };
+  add(layout.page.background);
+  for (const section of layout.sections) {
+    add(section.background);
+    if (section.kind === "flow")
+      for (const column of section.columns)
+        for (const block of column.blocks) add(block.style.background);
+    else
+      for (const element of section.elements)
+        if (element.type === "block")
+          add(element.config.block.style.background);
+  }
+  return found;
+}
+
+/**
+ * The images behind the document's backgrounds, resolved once for the whole
+ * page and keyed by `imageSourceKey`, so the frames (which cannot wait on a
+ * read of their own without holding back what they frame) draw them from
+ * the map. A background the read cannot resolve is left out and the frame
+ * draws its colour alone.
+ */
+export async function resolveLayoutBackgrounds(
+  layout: ProfileLayout,
+  bundle: ProfileBundle,
+  read: (request: BlockRequest) => Promise<unknown>,
+): Promise<Map<string, ResolvedImage>> {
+  const sources = new Map<string, ImageSource>();
+  for (const { key, background } of layoutBackgrounds(layout))
+    if (background.media) sources.set(key, background.media);
+  const resolved = new Map<string, ResolvedImage>();
+  await Promise.all(
+    [...sources].map(async ([key, source]) => {
+      const request = imageSourceRequest(source, bundle);
+      let answer: unknown = null;
+      if (request)
+        try {
+          answer = await read(request);
+        } catch {
+          answer = null;
+        }
+      const image = shapeImageSource(source, answer, bundle);
+      // A spoiler is veiled where it is a picture; as a background it would
+      // be a blur behind the owner's words, so it is simply not drawn.
+      if (image && !image.veiled) resolved.set(key, image);
+    }),
+  );
+  return resolved;
 }

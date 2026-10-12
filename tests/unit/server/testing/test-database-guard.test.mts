@@ -2,11 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile, readdir } from "node:fs/promises";
 import {
+  GUARDED_CONNECTION_VARIABLES,
+  INERT_CREDENTIAL,
+  TEST_CREDENTIAL_REFUSAL,
   TEST_DATABASE_REFUSAL,
+  WITHHELD_CREDENTIALS,
   assertTestEnvironment,
   checkTestConnection,
   productionHostsFrom,
+  withheldCredentials,
 } from "../../../../scripts/testing/test-database-guard";
+import { PRODUCTION_ENV } from "../../../../scripts/deploy/production-env.mjs";
 
 /**
  * No automated test may reach production by accident. `.env.local` holds the
@@ -109,6 +115,93 @@ test("every guarded variable is checked and a refusal never prints a password", 
     assert.match(message, new RegExp(`^Refusing to run .* ${name}:`));
     assert.doesNotMatch(message, /secret|squarecloud:/);
   }
+});
+
+test("a credential the run does not set is withheld, empty or inert", () => {
+  const { values, withheld } = withheldCredentials({}, [
+    { SQUARE_BLOB_ACCESS_KEY_ID: "prod-key", RESEND_API_KEY: "prod-mail" },
+    { STEAM_API_KEY: "" },
+  ]);
+  // Every name gets a value, so no later loader can fill one from a file.
+  assert.deepEqual(
+    Object.keys(values).sort(),
+    Object.keys(WITHHELD_CREDENTIALS).sort(),
+  );
+  assert.equal(values.SQUARE_BLOB_ACCESS_KEY_ID, "");
+  assert.equal(values.VAPID_PRIVATE_KEY, "");
+  assert.equal(values.RESEND_API_KEY, INERT_CREDENTIAL);
+  // Only what production would have supplied is reported, by name.
+  assert.deepEqual(withheld, ["SQUARE_BLOB_ACCESS_KEY_ID", "RESEND_API_KEY"]);
+});
+
+test("a test value or an empty one set by the run is kept", () => {
+  const { values, withheld } = withheldCredentials(
+    { SQUARE_BLOB_ACCESS_KEY_ID: "test-key", STEAM_API_KEY: "" },
+    [{ SQUARE_BLOB_ACCESS_KEY_ID: "prod-key", STEAM_API_KEY: "prod-steam" }],
+  );
+  assert.equal("SQUARE_BLOB_ACCESS_KEY_ID" in values, false);
+  assert.equal("STEAM_API_KEY" in values, false);
+  assert.deepEqual(withheld, []);
+});
+
+test("the production value is refused however it was set, and never printed", () => {
+  for (const given of ["prod-key", " prod-key "]) {
+    let message = "";
+    try {
+      withheldCredentials({ SQUARE_BLOB_SECRET_ACCESS_KEY: given }, [
+        {},
+        { SQUARE_BLOB_SECRET_ACCESS_KEY: "prod-key" },
+      ]);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    assert.ok(
+      message.startsWith(
+        `${TEST_CREDENTIAL_REFUSAL} SQUARE_BLOB_SECRET_ACCESS_KEY `,
+      ),
+      message,
+    );
+    assert.doesNotMatch(message, /prod-key/);
+  }
+});
+
+test("every production secret is withheld, guarded or kept for a stated reason", () => {
+  // Kept in a test run, because none writes to or spends from a service:
+  const kept: Record<string, string> = {
+    DATABASE_CA_CERT:
+      "TLS for a connection the guard confines to a test database",
+    DATABASE_CLIENT_CERT: "the same",
+    DATABASE_CLIENT_KEY: "the same",
+    CATALOG_DATABASE_CA_CERT: "the same",
+    CATALOG_DATABASE_CLIENT_CERT: "the same",
+    CATALOG_DATABASE_CLIENT_KEY: "the same",
+    SOURCE_DATABASE_CA_CERT: "the same",
+    REDIS_CA_CERT: "the same",
+    BETTER_AUTH_SECRET: "signs this server's own cookies",
+    TURNSTILE_SECRET_KEY: "checking a challenge is free and changes nothing",
+    GOOGLE_CLIENT_SECRET:
+      "only exchanges a code issued after a person signs in",
+    DISCORD_CLIENT_SECRET: "the same",
+    IGDB_WEBHOOK_SECRET: "checks incoming webhooks, sends nothing",
+  };
+  const covered = new Set([
+    ...Object.keys(WITHHELD_CREDENTIALS),
+    ...GUARDED_CONNECTION_VARIABLES,
+    ...Object.keys(kept),
+  ]);
+  const secrets = PRODUCTION_ENV.filter((variable) => variable.secret).map(
+    (variable) => variable.name,
+  );
+  // A new provider secret needs a decision here before it reaches a test run.
+  assert.deepEqual(
+    secrets.filter((name) => !covered.has(name)),
+    [],
+  );
+  for (const name of Object.keys(kept))
+    assert.ok(
+      secrets.includes(name),
+      `${name} is no longer a production secret`,
+    );
 });
 
 test("every entry point that can write runs the guard first", async () => {

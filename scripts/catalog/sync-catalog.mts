@@ -12,6 +12,8 @@
  *                         locally, without asking IGDB
  *   --embeds-sync         load the provider catalogue into the embed registry
  *   --embeds-verify       check each embed still answers
+ *   --layout-media        release layout images nobody placed in a week
+ *                         (main database; the worker runs it once a day)
  *
  * One runner per catalog database at a time (a Redis lease). Writes only
  * counts to stdout; failures write the stack to a private file.
@@ -48,6 +50,7 @@ import {
   fetchGamesByIds,
 } from "../../src/features/catalog/sync/igdb-documents";
 import type { CatalogDocument } from "../../src/integrations/igdb/catalog-document";
+import { releaseStaleLayoutMedia } from "../../src/server/media/layout-media-release";
 
 nextEnv.loadEnvConfig(process.cwd(), true);
 globalThis.uloggdCatalogueCli = true;
@@ -267,6 +270,33 @@ async function runEmbedsVerify() {
   );
 }
 
+async function runLayoutMediaRelease() {
+  stage = "layout-media";
+  // The main database, as the community rebuild opens it, but as the backend
+  // role: the release function is granted to uloggd_backend only. Once-only
+  // across replicas by the lease taken below; safe to repeat anyway, a second
+  // run finds nothing older than a week left to release.
+  const main = new Client({
+    ...postgresConnection(
+      process.env,
+      process.env.DIRECT_URL ? "DIRECT_URL" : "DATABASE_URL",
+    ),
+    connectionTimeoutMillis: 10000,
+  });
+  main.on("error", () => console.warn("[layout-media] connection lost"));
+  await main.connect();
+  try {
+    await main.query(
+      "set role uloggd_backend; set time zone 'UTC'; set statement_timeout='60s'; set lock_timeout='8s'",
+    );
+    const released = await releaseStaleLayoutMedia(main);
+    report.layoutMedia = { released };
+    await markJob("job:layout-media", { released });
+  } finally {
+    await main.end();
+  }
+}
+
 try {
   await redis.connect().catch(() => {});
   // Every replica's launcher starts this worker. Without the lease there is
@@ -297,6 +327,20 @@ try {
     }, 60_000);
     renew.unref();
   }
+  // First and on its own: it reads only the main database, so a catalogue
+  // job that fails below (IGDB down, a reconcile error) must not keep stale
+  // layout images from ever being released, and a failure here must not
+  // stop the catalogue jobs either.
+  if (
+    flag("layout-media") ||
+    (worker && (await due("job:layout-media", 24 * 3600_000)))
+  )
+    await runLayoutMediaRelease().catch((error: unknown) => {
+      report.layoutMedia = { failed: true };
+      console.warn(
+        `[layout-media] release failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
   if (worker || flag("inbox")) await runInbox();
   if (
     flag("reconcile") ||

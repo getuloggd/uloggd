@@ -3,14 +3,21 @@
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
+import type { LayoutMediaMap } from "@/features/profile/layout/block-data";
+import {
+  updatePageBackground,
+  updateSectionBackground,
+} from "@/features/profile/layout/canvas-operations";
 import {
   BLOCKS,
   type BlockType,
+  type FlowSection,
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
 import {
   SECTION_TEMPLATES,
   findBlock,
+  findElement,
   resizeColumns,
   setBlockVisibility,
   setSectionSpans,
@@ -26,13 +33,29 @@ import {
   resolveSectionGrid,
   type Device,
 } from "@/features/profile/layout/profile-layout";
-import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { BLOCK_ICONS } from "./block-icons";
-import { BLOCK_FORMS, type FormProps } from "./block-forms";
-import { Segmented, Stepper, SwitchRow } from "./studio-controls";
+import { PageBackgroundForm, SectionBackgroundForm } from "./background-forms";
+import { BLOCK_FORMS, BlockStyleForm, type FormProps } from "./block-forms";
+import {
+  CanvasProperties,
+  ElementProperties,
+  MultiElementProperties,
+} from "./element-forms";
+import {
+  Segmented,
+  Stepper,
+  SwitchRow,
+  type PickImage,
+} from "./studio-controls";
 import { useStudioActions } from "./studio-context";
-import { MoveToMenu, SpansGlyph, spansLabel } from "./studio-menus";
+import {
+  MoveToMenu,
+  SectionTemplateItems,
+  SpansGlyph,
+  spansLabel,
+} from "./studio-menus";
 import {
   barButtonClass,
   dangerButtonClass,
@@ -47,10 +70,19 @@ type Run = (
   options?: RunOptions,
 ) => Outcome | null;
 
+type Images = {
+  /** Opens the workspace's image picker for whichever field asks. */
+  pickImage: PickImage;
+  /** The owner's uploads by id, for an uploaded image's picture. */
+  media?: LayoutMediaMap;
+};
+
 /**
  * The right-hand panel (a sheet on smaller screens): the selected block's
- * content, look and visibility; or the selected section's columns and
- * spacing; or, with nothing selected, the page's width and density.
+ * content, look and visibility; the selected elements' (one: everything
+ * about it; several: what they share); the selected section's columns,
+ * spacing and background, or a canvas's shape and background; or, with
+ * nothing selected, the page's width, density and background.
  */
 export function PropertiesPanel({
   layout,
@@ -59,6 +91,8 @@ export function PropertiesPanel({
   lang,
   username,
   run,
+  pickImage,
+  media,
 }: {
   layout: ProfileLayout;
   selection: Selection;
@@ -66,7 +100,8 @@ export function PropertiesPanel({
   lang: UiLang;
   username: string;
   run: Run;
-}) {
+} & Images) {
+  const images = { pickImage, media };
   if (selection?.kind === "block") {
     const place = findBlock(layout, selection.id);
     if (place)
@@ -79,24 +114,53 @@ export function PropertiesPanel({
           username={username}
           run={run}
           device={device}
+          {...images}
         />
       );
+  }
+  if (selection?.kind === "element") {
+    const ids = selection.ids.filter((id) => findElement(layout, id));
+    if (ids.length === 1)
+      return (
+        <ElementProperties
+          key={ids[0]}
+          layout={layout}
+          elementId={ids[0]}
+          device={device}
+          lang={lang}
+          username={username}
+          run={run}
+          {...images}
+        />
+      );
+    if (ids.length > 1)
+      return <MultiElementProperties layout={layout} ids={ids} lang={lang} />;
   }
   if (selection?.kind === "section") {
     const index = layout.sections.findIndex(
       (section) => section.id === selection.id,
     );
     if (index >= 0)
-      return (
+      return layout.sections[index].kind === "canvas" ? (
+        <CanvasProperties
+          layout={layout}
+          index={index}
+          lang={lang}
+          username={username}
+          run={run}
+          {...images}
+        />
+      ) : (
         <SectionProperties
           layout={layout}
           index={index}
           lang={lang}
           run={run}
+          {...images}
         />
       );
   }
-  return <PageProperties layout={layout} lang={lang} run={run} />;
+  return <PageProperties layout={layout} lang={lang} run={run} {...images} />;
 }
 
 function PanelHeader({
@@ -138,6 +202,8 @@ function BlockProperties({
   username,
   run,
   device,
+  pickImage,
+  media,
 }: {
   layout: ProfileLayout;
   blockId: string;
@@ -145,7 +211,7 @@ function BlockProperties({
   username: string;
   run: Run;
   device: Device;
-}) {
+} & Images) {
   const actions = useStudioActions();
   const place = findBlock(layout, blockId)!;
   const block = place.block;
@@ -172,57 +238,25 @@ function BlockProperties({
         <h3 className={panelHeadingClass}>
           {tri(lang, "Conteúdo", "Content", "Contenido")}
         </h3>
-        <Form block={block} lang={lang} username={username} update={update} />
+        <Form
+          block={block}
+          lang={lang}
+          username={username}
+          update={update}
+          pickImage={pickImage}
+          media={media}
+        />
       </section>
       <section className={panelGroupClass}>
         <h3 className={panelHeadingClass}>
           {tri(lang, "Aparência", "Look", "Apariencia")}
         </h3>
-        <Segmented
-          label={tri(lang, "Fundo", "Surface", "Fondo")}
-          value={block.style.surface}
-          options={[
-            { value: "none", label: tri(lang, "Nenhum", "None", "Ninguno") },
-            { value: "panel", label: tri(lang, "Painel", "Panel", "Panel") },
-            {
-              value: "outline",
-              label: tri(lang, "Contorno", "Outline", "Contorno"),
-            },
-          ]}
-          onChange={(surface) => style({ surface })}
-        />
-        <Segmented
-          label={tri(lang, "Espaço interno", "Padding", "Espacio interior")}
-          value={block.style.padding}
-          options={[
-            { value: "none", label: tri(lang, "Nenhum", "None", "Ninguno") },
-            { value: "sm", label: tri(lang, "Pouco", "Little", "Poco") },
-            { value: "md", label: tri(lang, "Médio", "Medium", "Medio") },
-            { value: "lg", label: tri(lang, "Amplo", "Ample", "Amplio") },
-          ]}
-          onChange={(padding) => style({ padding })}
-        />
-        <Segmented
-          label={tri(lang, "Alinhamento", "Alignment", "Alineación")}
-          value={block.style.align}
-          options={[
-            { value: "start", label: uiText(lang).start },
-            { value: "center", label: tri(lang, "Centro", "Centre", "Centro") },
-            { value: "end", label: tri(lang, "Fim", "End", "Final") },
-          ]}
-          onChange={(align) => style({ align })}
-        />
-        <Segmented
-          label={tri(lang, "Altura mínima", "Minimum height", "Altura mínima")}
-          value={block.style.height}
-          options={[
-            { value: "auto", label: tri(lang, "Livre", "Auto", "Libre") },
-            { value: "sm", label: tri(lang, "Baixa", "Low", "Baja") },
-            { value: "md", label: tri(lang, "Média", "Medium", "Media") },
-            { value: "lg", label: tri(lang, "Alta", "Tall", "Alta") },
-            { value: "xl", label: tri(lang, "Máxima", "Tallest", "Máxima") },
-          ]}
-          onChange={(height) => style({ height })}
+        <BlockStyleForm
+          style={block.style}
+          lang={lang}
+          media={media}
+          pickImage={pickImage}
+          onChange={style}
         />
       </section>
       <section className={panelGroupClass}>
@@ -299,14 +333,16 @@ function SectionProperties({
   index,
   lang,
   run,
+  pickImage,
+  media,
 }: {
   layout: ProfileLayout;
   index: number;
   lang: UiLang;
   run: Run;
-}) {
+} & Images) {
   const actions = useStudioActions();
-  const section = layout.sections[index];
+  const section = layout.sections[index] as FlowSection;
   const spans = section.columns.map((column) => column.span);
   const update = (patch: Parameters<typeof updateSection>[2]) =>
     run((current) => updateSection(current, section.id, patch));
@@ -508,6 +544,27 @@ function SectionProperties({
           onChange={(valign) => update({ valign })}
         />
       </section>
+      <section className={panelGroupClass}>
+        <h3 className={panelHeadingClass}>
+          {tri(
+            lang,
+            "Fundo da seção",
+            "Section background",
+            "Fondo de la sección",
+          )}
+        </h3>
+        <SectionBackgroundForm
+          background={section.background}
+          lang={lang}
+          media={media}
+          pickImage={pickImage}
+          onChange={(background) =>
+            run((current) =>
+              updateSectionBackground(current, section.id, background),
+            )
+          }
+        />
+      </section>
       <section className={cn(panelGroupClass, "flex-row flex-wrap")}>
         <button
           type="button"
@@ -538,15 +595,11 @@ function SectionProperties({
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content align="start" sideOffset={6} className="w-64">
-              {SECTION_TEMPLATES.map((template) => (
-                <DropdownMenu.Item
-                  key={template.join("-")}
-                  onSelect={() => actions.addSection(template, index + 1)}
-                >
-                  <SpansGlyph spans={template} />
-                  {spansLabel(lang, template)}
-                </DropdownMenu.Item>
-              ))}
+              <SectionTemplateItems
+                lang={lang}
+                onPick={(template) => actions.addSection(template, index + 1)}
+                onAddCanvas={() => actions.addCanvas(index + 1)}
+              />
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
@@ -577,11 +630,13 @@ function PageProperties({
   layout,
   lang,
   run,
+  pickImage,
+  media,
 }: {
   layout: ProfileLayout;
   lang: UiLang;
   run: Run;
-}) {
+} & Images) {
   return (
     <div className="flex flex-col">
       <PanelHeader
@@ -594,9 +649,9 @@ function PageProperties({
         )}
         description={tri(
           lang,
-          "Selecione um bloco ou uma seção na tela para editar cada parte.",
-          "Select a block or a section on the canvas to edit each part.",
-          "Selecciona un bloque o una sección en el lienzo para editar cada parte.",
+          "Selecione um bloco, um elemento ou uma seção na tela para editar cada parte.",
+          "Select a block, an element or a section on the canvas to edit each part.",
+          "Selecciona un bloque, un elemento o una sección en el lienzo para editar cada parte.",
         )}
       />
       <section className={panelGroupClass}>
@@ -642,6 +697,25 @@ function PageProperties({
           ]}
           onChange={(density) =>
             run((current) => updatePage(current, { density }))
+          }
+        />
+      </section>
+      <section className={panelGroupClass}>
+        <h3 className={panelHeadingClass}>
+          {tri(
+            lang,
+            "Fundo da página",
+            "Page background",
+            "Fondo de la página",
+          )}
+        </h3>
+        <PageBackgroundForm
+          background={layout.page.background}
+          lang={lang}
+          media={media}
+          pickImage={pickImage}
+          onChange={(background) =>
+            run((current) => updatePageBackground(current, background))
           }
         />
       </section>

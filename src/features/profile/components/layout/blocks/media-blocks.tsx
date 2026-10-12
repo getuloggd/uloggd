@@ -12,7 +12,7 @@ import { BlockTitle, titleOr } from "./block-parts";
  * A spoiler (or a capture marked sensitive) stays blurred on the profile;
  * the capture's own page is where it is revealed.
  */
-function SpoilerVeil({
+export function SpoilerVeil({
   lang,
   sensitive,
 }: {
@@ -121,57 +121,66 @@ const ASPECT = {
   "21/9": "aspect-21/9",
 } as const;
 
-/** One of the owner's captures, featured, linking to its page. */
+/**
+ * One of the owner's images, featured: a layout media, a capture (linking
+ * to its page) or a game's cover (linking to the game). The loader only
+ * hands over a source that resolved to a picture.
+ */
 export function ImageBlock({ block, data, lang }: BlockViewProps<"image">) {
   const { aspect, fit, caption } = block.config;
-  // The loader only hands over a capture that has an image.
-  const url = getMediaUrl(data.image_url)!;
-  const alt = data.description || slugTitle(data.game_slug);
-  const veiled = data.contains_spoilers || data.sensitive;
+  const frame = cn(
+    "relative block overflow-hidden rounded-12 bg-raised",
+    aspect !== "auto" && ASPECT[aspect],
+  );
+  const picture = (
+    <>
+      {aspect === "auto" ? (
+        // A picture of any shape at its own proportions: the width is the
+        // block's and the height follows, set here because the base style
+        // would otherwise keep the file's own size. A cover's size is not
+        // known; 3:4 is the catalogue's shape.
+        <Image
+          src={data.url}
+          alt={data.alt}
+          width={data.width || (data.source.kind === "cover" ? 600 : 1600)}
+          height={data.height || (data.source.kind === "cover" ? 800 : 900)}
+          sizes="(max-width: 620px) 100vw, 60vw"
+          unoptimized
+          className={cn("block h-auto w-full", data.veiled && "blur-lg")}
+        />
+      ) : (
+        <Image
+          src={data.url}
+          alt={data.alt}
+          fill
+          sizes="(max-width: 620px) 100vw, 60vw"
+          unoptimized
+          className={cn(
+            fit === "cover" ? "object-cover" : "object-contain",
+            data.veiled && "blur-lg",
+          )}
+        />
+      )}
+      {data.veiled && <SpoilerVeil lang={lang} sensitive={data.sensitive} />}
+    </>
+  );
   return (
     <figure className="flex min-w-0 flex-col gap-2">
-      <Link
-        prefetch={false}
-        href={`/${lang}/shot/${data.public_id}`}
-        data-ui
-        className={cn(
-          "relative block overflow-hidden rounded-12 bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-          aspect !== "auto" && ASPECT[aspect],
-        )}
-      >
-        {aspect === "auto" ? (
-          // A capture of any shape at its own proportions: the width is the
-          // block's and the height follows, set here because the base style
-          // would otherwise keep the file's own size.
-          <Image
-            src={url}
-            alt={alt}
-            width={data.width || 1600}
-            height={data.height || 900}
-            sizes="(max-width: 620px) 100vw, 60vw"
-            unoptimized
-            className={cn("block h-auto w-full", veiled && "blur-lg")}
-          />
-        ) : (
-          <Image
-            src={url}
-            alt={alt}
-            fill
-            sizes="(max-width: 620px) 100vw, 60vw"
-            unoptimized
-            className={cn(
-              fit === "cover" ? "object-cover" : "object-contain",
-              veiled && "blur-lg",
-            )}
-          />
-        )}
-        {veiled && (
-          <SpoilerVeil
-            lang={lang}
-            sensitive={!data.contains_spoilers && data.sensitive}
-          />
-        )}
-      </Link>
+      {data.href ? (
+        <Link
+          prefetch={false}
+          href={`/${lang}${data.href}`}
+          data-ui
+          className={cn(
+            frame,
+            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+          )}
+        >
+          {picture}
+        </Link>
+      ) : (
+        <span className={frame}>{picture}</span>
+      )}
       {caption.trim() && (
         <figcaption className="text-11 leading-normal text-muted">
           {caption}

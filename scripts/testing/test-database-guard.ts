@@ -14,6 +14,10 @@
  *   production configuration names.
  *
  * The flag is necessary, never sufficient: production stays refused with it.
+ *
+ * The same file holds the rule for provider credentials (`WITHHELD_CREDENTIALS`
+ * below): a database guard alone let e2e uploads reach the production bucket.
+ *
  * Pure on purpose (no env reads, no files), so every rule is unit tested.
  */
 
@@ -160,4 +164,73 @@ export function assertTestEnvironment(
     if (!verdict.ok)
       throw new Error(`${TEST_DATABASE_REFUSAL} ${name}: ${verdict.reason}.`);
   }
+}
+
+export const TEST_CREDENTIAL_REFUSAL =
+  "Refusing to run tests with a production credential.";
+
+/**
+ * Given where a server needs some value to start. No provider accepts it, so
+ * a call fails at the provider instead of acting with production's account.
+ */
+export const INERT_CREDENTIAL = "withheld-by-the-test-guard";
+
+/**
+ * Credentials that let a test run write to, or spend from, an external
+ * production service, and what each becomes when the shell and
+ * `.env.test.local` do not set it: empty (the feature is off), or inert where
+ * the server refuses to start without a value.
+ */
+export const WITHHELD_CREDENTIALS: Readonly<Record<string, string>> = {
+  // Uploads, their rollbacks and the media_delete_queue drain after every
+  // /api/v1 write put and delete objects in the bucket.
+  SQUARE_BLOB_ACCESS_KEY_ID: "",
+  SQUARE_BLOB_SECRET_ACCESS_KEY: "",
+  // Signs pushes to real devices; the dispatch route and worker need both.
+  VAPID_PRIVATE_KEY: "",
+  PUSH_DISPATCH_SECRET: "",
+  // The production key's Steam Web API quota; the feature is optional.
+  STEAM_API_KEY: "",
+  // Deploys and replica environments, the edge, and legacy hosts that still
+  // accept writes. Nothing under test needs them, wherever they are kept.
+  SQUARE_TOKEN: "",
+  CLOUDFLARE_API_TOKEN: "",
+  SUPABASE_SECRET_KEY: "",
+  IMGCHEST_API_KEY: "",
+  // Better Auth does not start without these (`getAuth`, the Twitch
+  // provider): email sent from the production sender, and app tokens minted
+  // on the production Twitch client.
+  RESEND_API_KEY: INERT_CREDENTIAL,
+  TWITCH_CLIENT_SECRET: INERT_CREDENTIAL,
+};
+
+/**
+ * What each withheld credential becomes in a test run. `env` is what the
+ * shell and `.env.test.local` set, read before `.env.local` is applied (after
+ * it, a production value could not be told apart); `production` holds the
+ * parsed production files. A value already set is kept, unless it is the
+ * production value itself: exported or copied, it is still production's
+ * account, so it is refused. Returns the values to set, and the names the
+ * production files would have supplied, for the notice. Never a value.
+ */
+export function withheldCredentials(
+  env: Record<string, string | undefined>,
+  production: Array<Record<string, string | undefined>>,
+) {
+  const values: Record<string, string> = {};
+  const withheld: string[] = [];
+  for (const [name, replacement] of Object.entries(WITHHELD_CREDENTIALS)) {
+    const productionValues = production
+      .map((file) => file[name]?.trim())
+      .filter(Boolean);
+    const given = env[name];
+    if (given === undefined) {
+      values[name] = replacement;
+      if (productionValues.length) withheld.push(name);
+    } else if (given.trim() && productionValues.includes(given.trim()))
+      throw new Error(
+        `${TEST_CREDENTIAL_REFUSAL} ${name} has the value the production configuration uses.`,
+      );
+  }
+  return { values, withheld };
 }

@@ -4,16 +4,19 @@ import sharp from "sharp";
 import {
   processUserImage,
   InvalidUserImageError,
+  IMAGE_PRESETS,
   MAX_IMAGE_INPUT_BYTES,
 } from "@/server/media/user-image.ts";
 import {
   getMediaUrl,
   mediaStorageKey,
   ownsMedia,
+  MEDIA_KEY,
 } from "@/features/media/media-url.ts";
 import {
   createBlobStore,
   newMediaKey,
+  OWN_MEDIA_PREFIX,
   type BlobTransport,
 } from "@/integrations/square/blob-storage-core.ts";
 import { PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
@@ -125,6 +128,47 @@ test("fake MIME, SVG, oversized bytes, excessive animation duration and screensh
   bomb.writeUInt32BE(100000, 16);
   bomb.writeUInt32BE(100000, 20);
   await assert.rejects(processUserImage(bomb, "avatar"), InvalidUserImageError);
+});
+test("layout images fit inside 2048 square, any shape, and keep an animation on the banner's terms", async () => {
+  assert.deepEqual(IMAGE_PRESETS.layout, {
+    width: 2048,
+    height: 2048,
+    target: 600 * 1024,
+    hard: 2 * 1024 * 1024,
+    animatedHard: IMAGE_PRESETS.banner.animatedHard,
+    duration: IMAGE_PRESETS.banner.duration,
+  });
+  const wide = await sharp({
+    create: { width: 4096, height: 1024, channels: 3, background: "#2266aa" },
+  })
+    .jpeg()
+    .toBuffer();
+  const still = await processUserImage(wide, "layout", "image/jpeg");
+  assert.equal(still.extension, "avif");
+  assert.equal(still.width, 2048);
+  assert.equal(still.height, 512);
+  const moving = await processUserImage(
+    await animation("gif"),
+    "layout",
+    "image/gif",
+  );
+  assert.equal(moving.extension, "webp");
+  assert.equal(moving.frames, 2);
+  await assert.rejects(
+    processUserImage(await animation("gif", [10500, 10500]), "layout"),
+    InvalidUserImageError,
+  );
+});
+test("layout keys live under their own prefix and are owned, resolvable and removable like the others", () => {
+  const key = newMediaKey("layout", owner, "webp");
+  assert.match(key, new RegExp(`^layout/${owner}/[0-9a-f-]{36}\\.webp$`));
+  assert.ok(MEDIA_KEY.test(key));
+  assert.ok(OWN_MEDIA_PREFIX.test(key));
+  assert.equal(mediaStorageKey(getMediaUrl(key)), key);
+  assert.equal(ownsMedia(key, owner), true);
+  assert.equal(ownsMedia(key, other), false);
+  assert.equal(mediaStorageKey(key.replace(/^layout\//, "layouts/")), null);
+  assert.equal(OWN_MEDIA_PREFIX.test("https://cdn.imgchest.com/x.webp"), false);
 });
 test("UUID keys, public URLs and legacy read fallback exclude traversal and other owners", () => {
   const key = newMediaKey("avatar", owner, "avif");

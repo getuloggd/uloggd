@@ -3,17 +3,25 @@ import { z } from "zod";
 /**
  * The document a Profile Studio layout is stored as.
  *
- * A profile is a list of sections; a section is one to three columns on a
- * twelve column grid; a column is a stack of blocks. That is the whole model,
- * and it is deliberately not free positioning: a block has a place in reading
- * order rather than coordinates, so the same document can be laid out for a
- * phone, a tablet and a desktop without anybody designing three pages, and a
- * screen reader reads it in the order the owner arranged it.
+ * A profile is a list of sections. A flow section is one to three columns on
+ * a twelve column grid, each a stack of blocks: a block has a place in
+ * reading order rather than coordinates, so the same document can be laid
+ * out for a phone, a tablet and a desktop without anybody designing three
+ * pages, and a screen reader reads it in the order the owner arranged it. A
+ * canvas section is a fixed-aspect artboard whose elements (images, text,
+ * shapes and a few embedded blocks) sit at free coordinates expressed as a
+ * fraction of the canvas width, so the whole canvas scales with the page and
+ * a 2:1 poster stays a 2:1 poster on a phone; the elements' order is both
+ * the z-order and the reading order.
  *
  * Every block is one of the types registered in `layout-blocks.ts`, with a
- * configuration that registry validates. Nothing here is markup or code: the
- * renderer owns how each type looks, and the document only says which, where
- * and with which options. That is what lets the server refuse anything it does
+ * configuration that registry validates; every element is one of the types
+ * in `layout-canvas.ts`. Nothing here is markup or code: the renderer owns
+ * how each type looks, and the document only says which, where and with
+ * which options. Colours the owner picks are hex strings validated here and
+ * rendered as inline style; images are references (a layout media id, a
+ * screenshot's public id, a catalogue slug) resolved through the owner's own
+ * reads, never a URL. That is what lets the server refuse anything it does
  * not recognise and keeps user content out of the page's structure.
  *
  * This module is pure and shared: the API validates with it, the server
@@ -21,7 +29,7 @@ import { z } from "zod";
  */
 
 /** Bumped when the document changes shape; `readStoredLayout` upgrades older ones. */
-export const LAYOUT_SCHEMA = 1;
+export const LAYOUT_SCHEMA = 2;
 
 export const GRID_COLUMNS = 12;
 /** A column narrower than a quarter of the page has no room for a block. */
@@ -33,7 +41,11 @@ export const LAYOUT_LIMITS = {
   sections: 12,
   columnsPerSection: 3,
   blocksPerColumn: 12,
+  /** Flow blocks and blocks embedded in canvases, together. */
   blocks: 40,
+  elementsPerCanvas: 24,
+  /** Elements across every canvas of the profile. */
+  elements: 80,
   /**
    * UTF-8 bytes of the serialized document. The database refuses anything
    * over 64 KiB of stored jsonb; this leaves room for its own overhead and
@@ -43,16 +55,131 @@ export const LAYOUT_LIMITS = {
   title: 60,
   heading: 80,
   caption: 140,
+  /** An image's description for assistive technology. */
+  alt: 140,
   textBody: 4_000,
+  /** A text element on a canvas: a few lines, not an article. */
+  canvasText: 500,
   games: 24,
 } as const;
+
+/**
+ * A canvas's height as a fraction of its width: from a wide strip (5:1) to
+ * a tall portrait (1:3).
+ */
+export const CANVAS_ASPECT = { min: 0.2, max: 3 } as const;
+
+/** The smallest an element may be, as a fraction of the canvas width. */
+export const MIN_ELEMENT_SIZE = 0.02;
 
 /** Stable identities: random, lowercase, never derived from position. */
 export const LAYOUT_ID = /^[a-z0-9]{6,16}$/;
 const id = z.string().regex(LAYOUT_ID);
 
+/** Catalogue slugs, the same identity the showcase's game cards use. */
+export const GAME_SLUG = /^[a-z0-9-]{1,80}$/;
+/** A list folder's, a screenshot's or a layout media's public id. */
+export const PUBLIC_REF = /^[0-9A-Za-z]{8,24}$/;
+/** A colour the owner picked: #rrggbb, nothing else. */
+export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+export const hexColor = z.string().regex(HEX_COLOR, {
+  message: "A colour is #rrggbb.",
+});
+
+/**
+ * Text the owner types. Control characters are refused: they draw nothing,
+ * and NUL is not even storable in jsonb, so it would fail in the database as
+ * a server error the editor retries forever. A single line takes no line
+ * breaks either; a body keeps newlines and tabs.
+ */
+const LINE_CONTROLS = /[\u0000-\u001f\u007f-\u009f]/u;
+const BODY_CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u;
+
+export function lineText(max: number) {
+  return z
+    .string()
+    .max(max)
+    .refine((value) => !LINE_CONTROLS.test(value), {
+      message: "Text must not contain control characters or line breaks.",
+    });
+}
+
+export function bodyText(max: number) {
+  return z
+    .string()
+    .max(max)
+    .refine((value) => !BODY_CONTROLS.test(value), {
+      message: "Text must not contain control characters.",
+    });
+}
+
 export const DEVICES = ["mobile", "tablet", "desktop"] as const;
 export type Device = (typeof DEVICES)[number];
+
+/**
+ * Where an image comes from. Never a URL: a layout media the owner uploaded
+ * (`media`, by its public id), one of the owner's screenshots (`screenshot`,
+ * by its public id) or a game's cover from the catalogue (`cover`, by slug).
+ * The renderer resolves each through the owner's own reads, so a reference
+ * to somebody else's picture, or to one that is gone, resolves to nothing.
+ */
+export const imageSourceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("media"),
+    id: z.string().regex(PUBLIC_REF),
+  }),
+  z.strictObject({
+    kind: z.literal("screenshot"),
+    id: z.string().regex(PUBLIC_REF),
+  }),
+  z.strictObject({
+    kind: z.literal("cover"),
+    slug: z.string().regex(GAME_SLUG),
+  }),
+]);
+export type ImageSource = z.infer<typeof imageSourceSchema>;
+
+/** A stable key for one source, for caches and the resolved map. */
+export function imageSourceKey(source: ImageSource) {
+  return source.kind === "cover"
+    ? `cover:${source.slug}`
+    : `${source.kind}:${source.id}`;
+}
+
+/**
+ * What sits behind a page, a section or a block: a colour, an image, or
+ * both, with the image darkened by `dim` percent so text stays readable
+ * over it. Null everywhere is no background at all.
+ *
+ * `tone` says whether the background is light or dark, which decides the
+ * theme the site's own colours take over it (its text, panels and lines),
+ * whatever the visitor's theme: a dark background keeps light text on a
+ * light page. `auto` works it out from what is drawn (`backgroundTone` in
+ * the layout grid): an image darkened by half or more is dark, otherwise
+ * the colour's luminance decides; with neither, nothing changes.
+ */
+export const BACKGROUND_TONES = ["auto", "light", "dark"] as const;
+export type BackgroundToneChoice = (typeof BACKGROUND_TONES)[number];
+
+export const backgroundSchema = z.strictObject({
+  color: hexColor.nullable(),
+  media: imageSourceSchema.nullable(),
+  fit: z.enum(["cover", "contain"]),
+  position: z.enum(["center", "top", "bottom"]),
+  dim: z.number().int().min(0).max(80),
+  tone: z.enum(BACKGROUND_TONES),
+});
+export type LayoutBackground = z.infer<typeof backgroundSchema>;
+
+export const DEFAULT_BACKGROUND: LayoutBackground = {
+  color: null,
+  media: null,
+  fit: "cover",
+  position: "center",
+  dim: 0,
+  tone: "auto",
+};
 
 export const blockStyleSchema = z.strictObject({
   /** The block's own surface: none sits on the page, panel and outline frame it. */
@@ -62,8 +189,27 @@ export const blockStyleSchema = z.strictObject({
   align: z.enum(["start", "center", "end"]),
   /** A minimum height, for blocks that should hold their place when short. */
   height: z.enum(["auto", "sm", "md", "lg", "xl"]),
+  background: backgroundSchema.nullable(),
+  /** Corner radius; none keeps whatever the surface draws. */
+  radius: z.enum(["none", "sm", "md", "lg", "xl"]),
+  border: z.enum(["none", "subtle", "strong"]),
+  shadow: z.enum(["none", "sm", "md", "lg"]),
+  /** The text colour inside the block; null keeps the theme's. */
+  textColor: hexColor.nullable(),
 });
 export type BlockStyle = z.infer<typeof blockStyleSchema>;
+
+/** The style fields schema 2 added, as a schema 1 block receives them. */
+export const BLOCK_STYLE_ADDITIONS: Pick<
+  BlockStyle,
+  "background" | "radius" | "border" | "shadow" | "textColor"
+> = {
+  background: null,
+  radius: "none",
+  border: "none",
+  shadow: "none",
+  textColor: null,
+};
 
 export const blockVisibilitySchema = z.strictObject({
   mobile: z.boolean(),
@@ -77,10 +223,12 @@ export const pageSchema = z.strictObject({
   width: z.enum(["standard", "wide"]),
   /** The space between sections. */
   density: z.enum(["compact", "comfortable", "spacious"]),
+  background: backgroundSchema.nullable(),
 });
 export type LayoutPage = z.infer<typeof pageSchema>;
 
-const sectionShape = {
+const flowSectionShape = {
+  kind: z.literal("flow"),
   id,
   gap: z.enum(["sm", "md", "lg"]),
   /** Whether a tablet keeps the columns side by side or stacks them. */
@@ -90,8 +238,10 @@ const sectionShape = {
   surface: z.enum(["none", "panel"]),
   /** Vertical alignment of columns of unequal height. */
   valign: z.enum(["start", "center", "stretch"]),
+  background: backgroundSchema.nullable(),
 };
 
+/** A flow section's settings, the ones `updateSection` patches. */
 export type SectionSettings = {
   gap: "sm" | "md" | "lg";
   tablet: "columns" | "stack";
@@ -100,38 +250,84 @@ export type SectionSettings = {
   valign: "start" | "center" | "stretch";
 };
 
+/** A canvas's settings, the ones `updateCanvas` patches. */
+export type CanvasSettings = {
+  /** Height over width. */
+  aspect: number;
+  /** On a phone: scale the whole artboard, or stack its elements in order. */
+  phone: "scale" | "stack";
+};
+
+export const canvasSettingsSchema = z.strictObject({
+  aspect: z.number().min(CANVAS_ASPECT.min).max(CANVAS_ASPECT.max),
+  phone: z.enum(["scale", "stack"]),
+});
+
 /**
- * Built with the block union from the registry, which imports this module for
- * the shared pieces above. The registry calls this once and exports the result.
+ * Built with the block union from the registry and the canvas section from
+ * `layout-canvas.ts`, both of which import this module for the shared pieces
+ * above. The registry calls this once and exports the result.
  */
-export function layoutSchemaFor<Block extends z.ZodType>(block: Block) {
+export function layoutSchemaFor<
+  Block extends z.ZodType,
+  Canvas extends z.ZodType,
+>(block: Block, canvas: Canvas) {
   const column = z.strictObject({
     id,
     span: z.number().int().min(MIN_COLUMN_SPAN).max(GRID_COLUMNS),
     blocks: z.array(block).max(LAYOUT_LIMITS.blocksPerColumn),
   });
-  const section = z.strictObject({
-    ...sectionShape,
+  const flow = z.strictObject({
+    ...flowSectionShape,
     columns: z.array(column).min(1).max(LAYOUT_LIMITS.columnsPerSection),
   });
   return z.strictObject({
     schema: z.literal(LAYOUT_SCHEMA),
     page: pageSchema,
-    sections: z.array(section).min(1).max(LAYOUT_LIMITS.sections),
+    sections: z
+      .array(z.union([flow, canvas]))
+      .min(1)
+      .max(LAYOUT_LIMITS.sections),
   });
 }
 
-export const DEFAULT_SECTION: SectionSettings = {
+/** The shape of a canvas section without its elements, for `layout-canvas.ts`. */
+export function canvasSectionShape() {
+  return {
+    kind: z.literal("canvas"),
+    id,
+    ...canvasSettingsSchema.shape,
+    background: backgroundSchema.nullable(),
+  };
+}
+
+export const DEFAULT_SECTION: SectionSettings & {
+  kind: "flow";
+  background: LayoutBackground | null;
+} = {
+  kind: "flow",
   gap: "md",
   tablet: "columns",
   stackOrder: "natural",
   surface: "none",
   valign: "start",
+  background: null,
+};
+
+export const DEFAULT_CANVAS: CanvasSettings & {
+  kind: "canvas";
+  background: LayoutBackground | null;
+} = {
+  kind: "canvas",
+  aspect: 0.5,
+  phone: "scale",
+  background: null,
 };
 
 export const DEFAULT_PAGE: LayoutPage = {
   width: "standard",
   density: "comfortable",
+  background: null,
 };
 
 export const ALL_DEVICES: BlockVisibility = {

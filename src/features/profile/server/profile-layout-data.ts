@@ -15,9 +15,12 @@ import type {
 import { readStoredLayout } from "@/features/profile/layout/layout-validation";
 import {
   loadBlockData,
+  loadElementData,
   type BlockRequest,
+  type LayoutMediaMap,
   type ProfileBundle,
 } from "@/features/profile/layout/block-data";
+import type { CanvasElement } from "@/features/profile/layout/layout-blocks";
 
 /**
  * The public profile's reads for a layout, on the server.
@@ -53,23 +56,36 @@ export function readBlock<T extends BlockType>(
   return loadBlockData(block, bundle, readBlockRequest);
 }
 
+export function readElement<T extends CanvasElement["type"]>(
+  element: Extract<CanvasElement, { type: T }>,
+  bundle: ProfileBundle,
+) {
+  return loadElementData(element, bundle, readBlockRequest);
+}
+
 /**
  * The layout the profile is drawn with: the published one or the default,
- * as the API answers it (already validated there). It is read again here
- * because a replica on an older build may be answering, and a layout this
- * build cannot read is drawn as the default rather than not at all.
+ * as the API answers it (already validated there), with the layout media it
+ * names resolved to URLs. It is read again here because a replica on an
+ * older build may be answering, and a layout this build cannot read is
+ * drawn as the default rather than not at all.
  */
 export async function readProfileLayout(username: string): Promise<{
   layout: ProfileLayout;
   customized: boolean;
+  media: LayoutMediaMap;
 }> {
   const { data } = await settleServer(
-    serverApi.get<{ data: { layout: unknown; customized: boolean } }>(
-      `/profiles/${encodeURIComponent(username)}/layout`,
-    ),
+    serverApi.get<{
+      data: { layout: unknown; customized: boolean; media?: LayoutMediaMap };
+    }>(`/profiles/${encodeURIComponent(username)}/layout`),
   );
   const layout = data ? readStoredLayout(data.data.layout) : null;
   return layout
-    ? { layout, customized: data!.data.customized }
-    : { layout: defaultLayout(), customized: false };
+    ? {
+        layout,
+        customized: data!.data.customized,
+        media: data!.data.media ?? {},
+      }
+    : { layout: defaultLayout(), customized: false, media: {} };
 }

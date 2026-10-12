@@ -13,8 +13,8 @@ import { hasDatabase, makeProfile, withRollback, type Tx } from "./harness.mts";
  */
 const skip = hasDatabase ? false : "DIRECT_URL is not set";
 
-const layout = (title: string, sections = 1) => ({
-  schema: 1,
+const layout = (title: string, sections = 1, schema = 2) => ({
+  schema,
   title,
   sections: Array.from({ length: sections }, (_, index) => ({
     id: `s${index}`,
@@ -151,8 +151,8 @@ test(
       // Every direct write is refused, the owner's included: the version and
       // the rate limits live in the functions.
       for (const statement of [
-        'insert into public.profile_layouts (profile_id, draft) values ($1, \'{"schema":1,"sections":[]}\')',
-        'update public.profile_layouts set draft = \'{"schema":1,"sections":[]}\' where profile_id = $1',
+        'insert into public.profile_layouts (profile_id, draft) values ($1, \'{"schema":2,"sections":[]}\')',
+        'update public.profile_layouts set draft = \'{"schema":2,"sections":[]}\' where profile_id = $1',
         "delete from public.profile_layouts where profile_id = $1",
       ])
         assert.equal(await tx.attempt(statement, [owner]), "42501", statement);
@@ -173,7 +173,7 @@ test(
         "a stranger sees some row of the table",
       );
       for (const statement of [
-        'update public.profile_layouts set draft = \'{"schema":1,"sections":[]}\' where profile_id = $1',
+        'update public.profile_layouts set draft = \'{"schema":2,"sections":[]}\' where profile_id = $1',
         "delete from public.profile_layouts where profile_id = $1",
       ])
         assert.equal(await tx.attempt(statement, [owner]), "42501", statement);
@@ -195,7 +195,7 @@ test(
         "42501",
       );
       for (const call of [
-        'select * from public.save_profile_layout(\'{"schema":1,"sections":[]}\'::jsonb, 0)',
+        'select * from public.save_profile_layout(\'{"schema":2,"sections":[]}\'::jsonb, 0)',
         "select * from public.publish_profile_layout(1)",
         "select public.reset_profile_layout()",
       ])
@@ -205,7 +205,7 @@ test(
       await tx.become("authenticated");
       assert.equal(
         await tx.attempt(
-          'select * from public.save_profile_layout(\'{"schema":1,"sections":[]}\'::jsonb, 0)',
+          'select * from public.save_profile_layout(\'{"schema":2,"sections":[]}\'::jsonb, 0)',
         ),
         "42501",
       );
@@ -317,7 +317,7 @@ test(
       // A suspended account changes nothing, through any of the functions.
       await tx.become("authenticated", owner);
       for (const call of [
-        'select * from public.save_profile_layout(\'{"schema":1,"sections":[]}\'::jsonb, 1)',
+        'select * from public.save_profile_layout(\'{"schema":2,"sections":[]}\'::jsonb, 1)',
         "select * from public.publish_profile_layout(1)",
         "select public.reset_profile_layout()",
       ])
@@ -357,12 +357,12 @@ test(
         ["an array", [layout("x")]],
         ["a string", "layout"],
         ["no schema", { sections: [] }],
-        ["a string schema", { schema: "1", sections: [] }],
+        ["a string schema", { schema: "2", sections: [] }],
         ["schema 0", { schema: 0, sections: [] }],
         ["schema 101", { schema: 101, sections: [] }],
         ["a fractional schema", { schema: 1.5, sections: [] }],
-        ["no sections", { schema: 1 }],
-        ["sections as an object", { schema: 1, sections: {} }],
+        ["no sections", { schema: 2 }],
+        ["sections as an object", { schema: 2, sections: {} }],
         ["13 sections", layout("many", 13)],
         ["over 64 KB", { ...layout("big"), padding: "x".repeat(70_000) }],
       ];
@@ -381,6 +381,14 @@ test(
           .version,
         2,
         "a document just under the ceiling must be accepted",
+      );
+      // A replica still on the previous build validates and writes schema 1
+      // during a rolling deploy; the backstop takes it and every reader
+      // upgrades it (`readStoredLayout`), so the deploy loses no save.
+      assert.equal(
+        (await save(tx, layout("previous build", 1, 1), 2)).version,
+        3,
+        "a schema 1 document must still be stored",
       );
     }),
 );

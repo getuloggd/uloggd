@@ -60,9 +60,12 @@ test("muted text is readable on every surface it lands on", async () => {
   const css = await readProjectCss(
     path.join(process.cwd(), "src/styles/globals.css"),
   );
-  // Anchored at the start of each block so the reader stays inside it.
+  // Anchored at the start of each block so the reader stays inside it. The
+  // dark colours are not the first `:root {` any more (the measures and
+  // layers are, apart, so a toned subtree can redeclare the colours alone):
+  // each theme is found by its `color-scheme`, declared ahead of its colours.
   const themes = [
-    { name: "dark", at: css.indexOf(":root {") },
+    { name: "dark", at: css.indexOf("color-scheme: dark") },
     { name: "light", at: css.indexOf("color-scheme: light") },
   ];
 
@@ -124,4 +127,44 @@ test("the contrast maths agrees with the reference values", async () => {
   assert.equal(contrast("#777777", "#ffffff").toFixed(2), "4.48");
   // The exact pair the browser scan reported, to two decimals.
   assert.equal(contrast("#747984", "#ffffff").toFixed(2), "4.37");
+});
+
+test("a toned part of a page redeclares every token its theme changes", async () => {
+  // A profile background marks part of a page data-tone="dark" or "light"
+  // (tokens.css). A token the light rule sets that the dark-tone rule does
+  // not reset leaks the light value into a dark part for light-theme
+  // visitors; one gray or onyx sets that the light rule does not leaks
+  // their dark value into a light part. Both held when the tones came in;
+  // this keeps the next token from breaking them unseen.
+  const css = await readProjectCss(
+    path.join(process.cwd(), "src/styles/globals.css"),
+  );
+  const declared = (selector: string) => {
+    const start = css.indexOf(selector);
+    assert.ok(start >= 0, `could not find the rule ${selector}`);
+    const end = css.indexOf("\n}", start);
+    return new Set(
+      [...css.slice(start, end).matchAll(/^\s*(--[\w-]+)\s*:/gm)].map(
+        (match) => match[1],
+      ),
+    );
+  };
+  const darkTone = declared('[data-tone="light"] [data-tone="dark"] {');
+  const light = declared('[data-tone="light"] {');
+  // Found and read, not two empty sets agreeing.
+  assert.ok(light.size > 10 && darkTone.size >= light.size);
+  const missing = (from: Set<string>, into: Set<string>) =>
+    [...from].filter((name) => !into.has(name));
+
+  assert.deepEqual(
+    missing(light, darkTone),
+    [],
+    "light tokens a dark part keeps",
+  );
+  for (const theme of ["gray", "onyx"])
+    assert.deepEqual(
+      missing(declared(`:root[data-theme="${theme}"] {`), light),
+      [],
+      `${theme} tokens a light part keeps`,
+    );
 });

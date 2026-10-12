@@ -12,6 +12,7 @@ import {
   FRAME_BORDER,
   armedDelta,
   canvasFrame,
+  scrollWithinCanvas,
   startEdgeArming,
   updateEdgeArming,
 } from "@/features/profile/studio/studio-geometry.ts";
@@ -127,6 +128,21 @@ test("a drag started in an edge band does not scroll toward that edge at once", 
   const left = updateEdgeArming(arming, 400, 60, 900);
   assert.equal(left.low, true);
   assert.equal(updateEdgeArming(left, 70, 60, 900).low, true);
+});
+
+test("an element drag scrolls only as far as its canvas reaches", () => {
+  const view = { top: 60, bottom: 900 };
+  // The canvas runs on below the visible area: the scroll follows, up to
+  // its end.
+  assert.equal(scrollWithinCanvas(20, { top: -400, bottom: 1300 }, view), 20);
+  assert.equal(scrollWithinCanvas(20, { top: -400, bottom: 910.6 }, view), 10);
+  // Its end is in sight: the element cannot go further, nor the scroll.
+  assert.equal(scrollWithinCanvas(20, { top: -400, bottom: 900 }, view), 0);
+  assert.equal(scrollWithinCanvas(20, { top: -400, bottom: 700 }, view), 0);
+  // Upward the same, by the canvas's top.
+  assert.equal(scrollWithinCanvas(-20, { top: 52.4, bottom: 1300 }, view), -7);
+  assert.equal(scrollWithinCanvas(-20, { top: 80, bottom: 1300 }, view), 0);
+  assert.equal(scrollWithinCanvas(0, { top: -400, bottom: 1300 }, view), 0);
 });
 
 test("a drag from outside the canvas, such as the palette, is armed everywhere", () => {

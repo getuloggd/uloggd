@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  Check,
-  ChevronDown,
-  EyeOff,
-  ImageOff,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
+import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
@@ -16,15 +8,23 @@ import { LoadError } from "@/components/ui/load-error";
 import * as Select from "@/components/ui/select";
 import { menuItemClass, menuPanelClass } from "@/components/ui/dropdown-menu";
 import { useCatalogSearch } from "@/features/catalog/use-catalog-search";
-import { getMediaUrl } from "@/features/media/media-url";
-import { LAYOUT_LIMITS } from "@/features/profile/layout/profile-layout";
+import {
+  LAYOUT_LIMITS,
+  type ImageSource,
+} from "@/features/profile/layout/profile-layout";
 import type { ListFolder } from "@/features/lists/lists-types";
-import type { ScreenshotPreview } from "@/features/screenshots/screenshot-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
 import { useCanvasRead } from "./canvas-data";
-import { IconButton } from "./studio-controls";
+import { IconButton, Segmented } from "./studio-controls";
+import {
+  CoverSearch,
+  ScreenshotsGrid,
+  UploadControls,
+  UploadStatus,
+  UploadsGrid,
+} from "./studio-media-library";
 import {
   barButtonClass,
   dialogClass,
@@ -35,10 +35,11 @@ import {
 } from "./studio-ui";
 
 /**
- * The pickers a block's properties need for things chosen by hand: games
- * from the catalogue, one of the owner's screenshots, one of their list
- * folders. Each reads through the same public API the profile does, so what
- * can be picked is what the page can show.
+ * The pickers a block's or an element's properties need for things chosen
+ * by hand: games from the catalogue, an image (an upload of the owner's,
+ * one of their screenshots or a game's cover), one of their list folders.
+ * Each reads through the same public API the profile does, so what can be
+ * picked is what the page can show.
  */
 
 type GameInfo = { name: string; cover: string | null };
@@ -265,157 +266,130 @@ export function GamePicker({
   );
 }
 
-type Gallery = { data: ScreenshotPreview[] };
+type SourceTab = "uploads" | "screenshots" | "covers";
 
 /**
- * The owner's latest screenshots, read once per editing session: selecting
- * another image block, or the same one again, asks nothing new.
+ * The editor's one image picker: the owner's uploads (with the upload
+ * button and the drop zone), their screenshots and the catalogue's covers,
+ * in a dialog the workspace opens for whichever form asked (`PickImage` in
+ * `studio-controls.tsx`): an image element, an image block, a background.
+ * Picking answers a source and closes; closing without picking answers
+ * nothing.
  */
-function useOwnScreenshots(username: string) {
-  const read = useCanvasRead<Gallery>({
-    path: `/profiles/${encodeURIComponent(username)}/screenshots`,
-    base: "v1",
-  });
-  return {
-    status: read.status,
-    shots: read.status === "ready" ? read.value.data : [],
-    retry: read.status === "error" ? read.retry : () => undefined,
-  };
-}
-
-function ShotThumb({
-  shot,
-  className,
-}: {
-  shot: ScreenshotPreview;
-  className?: string;
-}) {
-  const url = getMediaUrl(shot.image_url);
-  if (!url)
-    return (
-      <span
-        className={cn(
-          "grid place-items-center rounded-7 bg-raised text-muted",
-          className,
-        )}
-      >
-        <ImageOff size={16} aria-hidden />
-      </span>
-    );
-  return (
-    <Image
-      src={url}
-      alt=""
-      width={shot.width || 640}
-      height={shot.height || 360}
-      unoptimized
-      className={cn(
-        "rounded-7 object-cover",
-        shot.contains_spoilers && "blur-sm",
-        className,
-      )}
-    />
-  );
-}
-
-export function ScreenshotPicker({
-  username,
-  value,
+export function ImagePickerDialog({
+  open,
+  current,
   lang,
-  onChange,
+  username,
+  onPick,
+  onClose,
 }: {
-  username: string;
-  value: string | null;
+  open: boolean;
+  current: ImageSource | null;
   lang: UiLang;
-  onChange: (publicId: string | null) => void;
+  username: string;
+  onPick: (source: ImageSource) => void;
+  onClose: () => void;
 }) {
-  const gallery = useOwnScreenshots(username);
-  const chosen = gallery.shots.find((shot) => shot.public_id === value);
+  const [tab, setTab] = useState<SourceTab>("uploads");
+  // Opening on the kind already picked, once per opening.
+  const [openedFor, setOpenedFor] = useState<ImageSource | null | undefined>(
+    undefined,
+  );
+  if (open && openedFor === undefined) {
+    setOpenedFor(current);
+    setTab(
+      current?.kind === "screenshot"
+        ? "screenshots"
+        : current?.kind === "cover"
+          ? "covers"
+          : "uploads",
+    );
+  } else if (!open && openedFor !== undefined) setOpenedFor(undefined);
   return (
-    <div className="flex flex-col gap-2">
-      <span className={fieldLabelClass}>{uiText(lang).screenshot}</span>
-      {value && (
-        <div className="flex items-center gap-2">
-          {chosen ? (
-            <ShotThumb shot={chosen} className="aspect-video h-auto w-28" />
-          ) : (
-            <span className="text-11 text-muted">
-              {tri(
-                lang,
-                "Uma captura que não está entre as mais recentes.",
-                "A screenshot not among the latest ones.",
-                "Una captura que no está entre las más recientes.",
-              )}
-            </span>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className={overlayClass} />
+        <Dialog.Content
+          data-studio-image-picker
+          className={cn(
+            dialogClass,
+            "max-h-[min(720px,calc(100dvh-24px))] w-[min(640px,calc(100vw-24px))] gap-3",
           )}
-          <button
-            type="button"
-            data-ui
-            onClick={() => onChange(null)}
-            className={cn(barButtonClass, "ml-auto")}
-          >
-            <X size={14} aria-hidden />
-            {tri(lang, "Tirar", "Clear", "Quitar")}
-          </button>
-        </div>
-      )}
-      {gallery.status === "loading" ? (
-        <div className="grid grid-cols-3 gap-1.5" aria-hidden>
-          {Array.from({ length: 6 }, (_, index) => (
-            <span
-              key={index}
-              className="skeleton-block aspect-video rounded-7"
-            />
-          ))}
-        </div>
-      ) : gallery.status === "error" ? (
-        <LoadError
-          lang={lang}
-          what={tri(lang, "suas capturas", "your screenshots", "tus capturas")}
-          onRetry={gallery.retry}
-        />
-      ) : gallery.shots.length === 0 ? (
-        <p className="text-11 leading-normal text-muted">
-          {tri(
-            lang,
-            "Você ainda não tem capturas. Envie uma e ela aparece aqui para escolher.",
-            "You have no screenshots yet. Upload one and it shows up here to pick.",
-            "Todavía no tienes capturas. Sube una y aparecerá aquí para elegir.",
-          )}
-        </p>
-      ) : (
-        <ul className="grid grid-cols-3 gap-1.5">
-          {gallery.shots.slice(0, 24).map((shot) => (
-            <li key={shot.id}>
-              <button
-                type="button"
-                data-ui
-                aria-pressed={shot.public_id === value}
-                aria-label={
-                  shot.description ||
-                  tri(
-                    lang,
-                    `Captura de ${slugTitle(shot.game_slug)}`,
-                    `Screenshot from ${slugTitle(shot.game_slug)}`,
-                    `Captura de ${slugTitle(shot.game_slug)}`,
-                  )
-                }
-                onClick={() => onChange(shot.public_id)}
-                className="relative block w-full cursor-pointer overflow-hidden rounded-8 outline-2 outline-offset-1 outline-transparent transition-[outline-color] duration-(--motion-quick) hover:outline-line-strong focus-visible:outline-brand-bright aria-pressed:outline-brand-bright"
-              >
-                <ShotThumb shot={shot} className="aspect-video h-auto w-full" />
-                {shot.contains_spoilers && (
-                  <span className="absolute inset-x-1 bottom-1 inline-flex items-center justify-center gap-1 rounded-5 bg-black/60 px-1 py-0.5 text-9 font-semibold text-white">
-                    <EyeOff size={10} aria-hidden />
-                    {tri(lang, "Spoiler", "Spoiler", "Spoiler")}
-                  </span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+        >
+          <header className="flex items-center justify-between gap-3">
+            <Dialog.Title className="text-16 font-semibold">
+              {tri(lang, "Escolher imagem", "Pick an image", "Elegir imagen")}
+            </Dialog.Title>
+            <Dialog.Close
+              aria-label={uiText(lang).close}
+              data-ui
+              className={iconButtonClass}
+            >
+              <X size={18} aria-hidden />
+            </Dialog.Close>
+          </header>
+          <Dialog.Description className="text-12 text-dim">
+            {tri(
+              lang,
+              "Uma imagem sua, uma das suas capturas ou a capa de um jogo do catálogo.",
+              "An image of yours, one of your screenshots or a game's cover from the catalogue.",
+              "Una imagen tuya, una de tus capturas o la portada de un juego del catálogo.",
+            )}
+          </Dialog.Description>
+          <Segmented
+            label={tri(lang, "De onde", "From", "De dónde")}
+            value={tab}
+            options={[
+              {
+                value: "uploads",
+                label: tri(lang, "Minhas imagens", "My images", "Mis imágenes"),
+              },
+              { value: "screenshots", label: uiText(lang).screenshots },
+              {
+                value: "covers",
+                label: tri(lang, "Capa de jogo", "Game cover", "Portada"),
+              },
+            ]}
+            onChange={setTab}
+          />
+          <div className="-mx-1 min-h-40 flex-1 overflow-y-auto overscroll-contain px-1">
+            {tab === "uploads" && (
+              <div className="flex flex-col gap-3">
+                <UploadControls lang={lang}>
+                  <UploadStatus lang={lang} />
+                </UploadControls>
+                <UploadsGrid
+                  lang={lang}
+                  current={current?.kind === "media" ? current.id : null}
+                  onPick={onPick}
+                />
+              </div>
+            )}
+            {tab === "screenshots" && (
+              <ScreenshotsGrid
+                lang={lang}
+                username={username}
+                current={current?.kind === "screenshot" ? current.id : null}
+                onPick={onPick}
+              />
+            )}
+            {tab === "covers" && (
+              <CoverSearch
+                lang={lang}
+                current={current?.kind === "cover" ? current.slug : null}
+                onPick={onPick}
+              />
+            )}
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 

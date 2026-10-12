@@ -20,13 +20,38 @@ soft delete so descendant replies remain readable in context.
 Journal entries (`diary_entries`) are keyed by day, not unique per day: one game
 day can hold several entries, each with an optional wall-clock `started_at`.
 Their images live in `diary_entry_images`, ordered by `position`, and are hosted
-on Square Cloud Blob, together with avatars, banners and screenshots. New
-`image_url`/profile media values contain owned UUID storage keys; `remote_id`
+on Square Cloud Blob, together with avatars, banners, screenshots and the
+layout media of Profile Studio (`profile_layout_media`, below). New
+`image_url`/profile media values contain owned UUID storage keys under one of
+the prefixes `avatars`, `banners`, `screenshots`, `journal` and `layout`, each
+checked by `valid_media_reference` against the owning profile; `remote_id`
 is null. Presentation resolves keys to the public CDN origin. Legacy ImgChest
 URLs remain readable during migration. RLS decides who receives the reference,
 but public media links are reachable by anyone holding them. Database triggers
-queue deletion of unreferenced objects, including cascaded account deletes.
-See [media operations](../operations/square-blob-media.md).
+(`enqueue_old_media`, on every table that holds a key) queue deletion of
+replaced and deleted objects, including cascaded account deletes, and the
+cleanup worker asks `media_is_referenced`, which must know every such table,
+before removing an object. See
+[media operations](../operations/square-blob-media.md).
+
+A custom cover (`user_games.custom_cover_url`) is set through
+`set_game_custom_cover`, which accepts only an IGDB image address in the shape
+the app builds (`imageUrl` in `src/integrations/igdb`):
+`https://images.igdb.com/igdb/image/upload/t_<size>/<image id>.jpg` or `.png`,
+with the sizes `cover_big`, `1080p`, `logo_med`, `thumb` and `original`, and
+refuses anything else with 22023. A cover and a media address can end up
+inside a CSS `url("...")` on somebody else's screen, where a control
+character ends the string, so a check (`user_games_custom_cover_printable`)
+keeps every custom cover free of control characters (U+0001 to U+001F and
+U+007F to U+009F): 0120 adds it NOT VALID, so every write is checked from its
+commit on, and 0122 clears the covers a client had stored with one (those
+games show their catalogue cover) and validates it. Since 0121 a trigger
+(`private.refuse_control_characters`) refuses one with 22023 in a new or
+changed address on profile images, journal images, screenshots and app
+icons. Legacy ImgChest addresses already stored stay as they are and keep
+working: `valid_media_reference` is not tightened, because it is immutable and
+sits in CHECK constraints, and a stricter version would make every later
+update of such a row fail, a moderator's removal included.
 
 Better Auth owns users, sessions, accounts, verification tokens, passkeys, TOTP secrets and rate limits in `uloggd_auth`. `public.profiles.id` references `uloggd_auth.user.id` with cascade deletion. An atomic trigger creates an empty public profile at signup; the existing user UUID is preserved during migration. Legacy auth records remain offline rollback material.
 
@@ -82,6 +107,42 @@ it and the owner is not suspended, and null otherwise, which reads the same as
 "use the default". The database checks only shape and size (an object, a
 `schema` number, at most twelve `sections`, 64 KB); the full validation of
 blocks lives in TypeScript at the API boundary.
+
+`profile_layout_media` holds the images a person uploads to place in their
+layout: one row per image with the owner, the storage key (prefix `layout`,
+checked by `valid_media_reference`), the dimensions, the byte size and
+whether it is animated. The row's `id` is a public id (as a screenshot's) and
+is what a layout document names; a document never holds a key or a URL. The
+owner reads their own rows through RLS (the gallery, and the draft's images);
+nobody writes the table directly. `claim_layout_media_slot` runs before the
+server processes an upload: a full gallery (40 images) is refused with 22023
+and HINT `quota_exceeded`, then the attempt counts against 30 per ten minutes
+(53400 with the retry in HINT); a suspended account is refused with 42501
+before any work. `record_layout_media(key, width, height, bytes, animated)`
+inserts for the caller and returns the row. Under the profile row lock it
+checks the count again and the bytes: an image that would take the account's
+images past 100 MB (104857600 bytes) together is refused with 22023 and HINT
+`quota_exceeded`. The server checks the size before storing the object too,
+but two uploads finishing at once both pass that check; here the second waits
+for the first and counts it. `remove_layout_media(id, force)` deletes one of the
+caller's rows, refusing with 55006 and HINT `in_use` while the draft or the
+published document names the id unless `force`; false means no such row of
+the caller's, somebody else's included. `layout_media_in_use(ids)` answers
+the flag for the caller's rows. "In use" is a text search of the two JSON
+documents for the quoted id (`private.layout_media_referenced`): ids are
+random, so a chance match is a false positive only, and one that merely
+delays cleanup or refuses an unforced delete. Visitors resolve ids to keys
+through `profile_layout_media_for(target)`, given the profile id the page or
+the API already resolved from the name (aliases included), which
+returns only the rows the PUBLISHED document names and reads that document
+through `profile_layout`, so blocks, visibility and suspension apply exactly
+as for the layout; an image only the draft names is never resolvable by
+anyone but the owner, who reads it from the table. Deleting a row, by the
+owner, by the sweep or by the account cascade, queues its key through
+`enqueue_old_media`; `release_stale_layout_media()` (backend only, daily)
+removes rows older than seven days that neither document names, taking each
+profile's row shared before its images so that it waits for a concurrent
+account deletion at the profile row instead of deadlocking with its cascade.
 
 ## Moderation
 
@@ -377,5 +438,17 @@ Use:
 
 1. Add a new numbered SQL file to `db/migrations`; use Drizzle migrations for native auth model changes.
 2. Review grants, RLS policies, constraints, and triggers in the same migration.
+   The runner commits each file on its own, and a file keeps every lock it
+   takes until then, so split by lock rather than by topic when the tables
+   are busy. A check on a table with rows is added `NOT VALID` in one file
+   (ACCESS EXCLUSIVE, a catalogue change with no scan) and cleaned up and
+   validated in the next (`VALIDATE CONSTRAINT` takes SHARE UPDATE EXCLUSIVE,
+   which readers and writers pass), as 0120 and 0122 do. A file that locks
+   several tables takes `profiles` before the tables that reference it, the
+   order an account deletion takes them in, and does not hold a lock on one
+   table while it waits for an unrelated one (0121). Use
+   `CREATE OR REPLACE TRIGGER` rather than dropping a trigger first, which
+   takes ACCESS EXCLUSIVE. `tests/db/custom-covers.test.mts` shows how to
+   check what a file locks and that it waits for a deletion holding nothing.
 3. Apply it with `npm run db:apply`; never make untracked production schema changes.
 4. Run `npm run db:check`, lint, TypeScript, and the production build before deployment.

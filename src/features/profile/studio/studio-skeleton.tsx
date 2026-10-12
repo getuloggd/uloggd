@@ -3,6 +3,9 @@
 import { useSyncExternalStore } from "react";
 import { cn } from "@/shared/utils/utils";
 import {
+  PANEL_WIDTH_CLASS,
+  panelWidth,
+  panelWidthStyle,
   parsePanelPrefs,
   readPanelPrefs,
   subscribePanelPrefs,
@@ -28,16 +31,21 @@ function panelClasses(chosen: boolean | undefined) {
  * (the workspace's defaults); the canvas and the bottom toolbar below lg.
  *
  * A client component so it can read the panels the owner folded or opened on
- * this device (studio-panels.ts): drawn from the defaults, a returning editor
- * who had folded the palette saw it open and then collapse into its rail, and
- * the canvas changed width. On the server, and before hydration, there is no
- * stored choice to read, so the defaults are drawn.
+ * this device, and how wide (studio-panels.ts): drawn from the defaults, a
+ * returning editor who had folded the palette saw it open and then collapse
+ * into its rail, and the canvas changed width. On the server, and before
+ * hydration, there is no stored choice to read, so the defaults are drawn;
+ * the stored choice and width take over at hydration, before the workspace
+ * arrives, so the hand-over to it is still.
  */
 export function StudioSkeleton() {
   const prefs = parsePanelPrefs(
     useSyncExternalStore(subscribePanelPrefs, readPanelPrefs, () => null),
   );
-  const side = (name: PanelSide) => panelClasses(prefs[name]);
+  const side = (name: PanelSide) => ({
+    ...panelClasses(prefs[name]),
+    style: panelWidthStyle(panelWidth(name, prefs)),
+  });
   const insert = side("insert");
   const properties = side("properties");
   return (
@@ -77,8 +85,10 @@ export function StudioSkeleton() {
           ))}
         </div>
         <div
+          style={insert.style}
           className={cn(
-            "w-68 flex-none flex-col gap-4 border-r border-line bg-panel p-3",
+            "flex-none flex-col gap-4 border-r border-line bg-panel p-3",
+            PANEL_WIDTH_CLASS.insert.open,
             insert.panel,
           )}
         >
@@ -120,8 +130,10 @@ export function StudioSkeleton() {
           ))}
         </div>
         <div
+          style={properties.style}
           className={cn(
-            "w-80 flex-none flex-col gap-4 border-l border-line bg-panel p-4",
+            "flex-none flex-col gap-4 border-l border-line bg-panel p-4",
+            PANEL_WIDTH_CLASS.properties.open,
             properties.panel,
           )}
         >

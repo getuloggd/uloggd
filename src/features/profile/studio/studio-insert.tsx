@@ -1,12 +1,20 @@
 "use client";
 
-import { LayoutTemplate, Search, X } from "lucide-react";
+import {
+  Frame,
+  Image as ImageIcon,
+  LayoutTemplate,
+  Search,
+  Type,
+  X,
+} from "lucide-react";
 import {
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import {
   BLOCKS,
@@ -17,6 +25,10 @@ import {
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
 import {
+  EMBEDDABLE_BLOCK_TYPES,
+  type EmbeddableBlockType,
+} from "@/features/profile/layout/layout-canvas";
+import {
   cannotAdd,
   countOfType,
 } from "@/features/profile/layout/layout-operations";
@@ -24,13 +36,24 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { BLOCK_ICONS } from "./block-icons";
 import { searchBlockTypes } from "./studio-blocks";
-import { IconButton } from "./studio-controls";
+import { IconButton, Segmented } from "./studio-controls";
+import { ShapeGlyph } from "./studio-elements";
+import { MediaLibraryPanel, type Picked } from "./studio-media-library";
 import { inputClass, panelHeadingClass } from "./studio-ui";
 import { langIndex, refusalMessage } from "./studio-text";
 import type { DragPayload } from "./use-canvas-drag";
 
 /** How far a pointer travels before a press on a palette item is a drag. */
 const DRAG_THRESHOLD = 6;
+
+/** What the "Canvas" tab can put on a canvas. */
+export type NewElementChoice =
+  | { type: "image" }
+  | { type: "text" }
+  | { type: "shape"; shape: "rect" | "circle" | "line" }
+  | { type: "block"; block: EmbeddableBlockType };
+
+export type PaletteTab = "blocks" | "canvas" | "images";
 
 /**
  * The palette: every block type by category, with what it shows, and a
@@ -44,6 +67,308 @@ const DRAG_THRESHOLD = 6;
 export function InsertPanel({
   layout,
   lang,
+  username,
+  tab,
+  onTab,
+  targetLabel,
+  onClearTarget,
+  onInsert,
+  onRefused,
+  startDrag,
+  onTemplates,
+  canvasTarget,
+  onAddCanvas,
+  onAddElement,
+  onPickImage,
+}: {
+  layout: ProfileLayout;
+  lang: UiLang;
+  username: string;
+  /** Blocks, canvas elements or images; the workspace keeps the choice. */
+  tab: PaletteTab;
+  onTab: (tab: PaletteTab) => void;
+  /** Where a click will put the block, when an empty column asked for it. */
+  targetLabel: string | null;
+  onClearTarget: () => void;
+  onInsert: (type: BlockType) => void;
+  onRefused: (message: string) => void;
+  /** Present on the desktop workspace, where the canvas is beside the palette. */
+  startDrag?: (payload: DragPayload, x: number, y: number) => void;
+  /** Offers the layout templates at the top, while the layout is the default. */
+  onTemplates?: () => void;
+  /** The canvas a new element lands on, in words; null when a new canvas will be made. */
+  canvasTarget: string | null;
+  onAddCanvas: () => void;
+  onAddElement: (choice: NewElementChoice) => void;
+  /** An image picked in the library: placed on a canvas, or as an image block. */
+  onPickImage: Picked;
+}) {
+  return (
+    <div className="flex flex-col">
+      <div className="mx-3 mt-3">
+        <Segmented
+          label={tri(lang, "Adicionar", "Add", "Añadir")}
+          value={tab}
+          options={[
+            {
+              value: "blocks",
+              label: tri(lang, "Blocos", "Blocks", "Bloques"),
+            },
+            { value: "canvas", label: tri(lang, "Canvas", "Canvas", "Lienzo") },
+            {
+              value: "images",
+              label: tri(lang, "Imagens", "Images", "Imágenes"),
+            },
+          ]}
+          onChange={onTab}
+        />
+      </div>
+      {tab === "blocks" && (
+        <BlockPalette
+          layout={layout}
+          lang={lang}
+          targetLabel={targetLabel}
+          onClearTarget={onClearTarget}
+          onInsert={onInsert}
+          onRefused={onRefused}
+          startDrag={startDrag}
+          onTemplates={onTemplates}
+        />
+      )}
+      {tab === "canvas" && (
+        <CanvasPalette
+          layout={layout}
+          lang={lang}
+          canvasTarget={canvasTarget}
+          onAddCanvas={onAddCanvas}
+          onAddElement={onAddElement}
+          onRefused={onRefused}
+        />
+      )}
+      {tab === "images" && (
+        <div className="flex flex-col gap-2 px-3 pt-4">
+          <p className="text-11 leading-normal text-muted">
+            {canvasTarget
+              ? tri(
+                  lang,
+                  `Escolha uma imagem para colocá-la em ${canvasTarget}.`,
+                  `Pick an image to put it on ${canvasTarget}.`,
+                  `Elige una imagen para ponerla en ${canvasTarget}.`,
+                )
+              : tri(
+                  lang,
+                  "Escolha uma imagem para colocá-la como bloco de imagem; num canvas, ela fica livre para mover.",
+                  "Pick an image to place it as an image block; on a canvas, it is free to move.",
+                  "Elige una imagen para colocarla como bloque de imagen; en un lienzo, queda libre para mover.",
+                )}
+          </p>
+          <MediaLibraryPanel
+            lang={lang}
+            username={username}
+            onPick={onPickImage}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One row of the "Canvas" tab: an icon, a name, what it is. */
+function PaletteRow({
+  icon,
+  name,
+  description,
+  refused,
+  onClick,
+  ...data
+}: {
+  icon: ReactNode;
+  name: string;
+  description: string;
+  refused?: string | null;
+  onClick: () => void;
+} & Record<`data-${string}`, string>) {
+  return (
+    <button
+      type="button"
+      data-ui
+      data-motion="none"
+      aria-disabled={refused ? true : undefined}
+      onClick={onClick}
+      {...data}
+      className={cn(
+        "group/insert grid w-full cursor-pointer grid-cols-[36px_minmax(0,1fr)] items-start gap-3 rounded-10 border border-transparent p-2 text-left transition-colors duration-(--motion-quick) hover:border-line hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright",
+        refused && "cursor-not-allowed opacity-60 hover:bg-transparent",
+      )}
+    >
+      <span
+        aria-hidden
+        className="grid size-9 place-items-center rounded-8 border border-line bg-inset text-dim group-hover/insert:text-fg"
+      >
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate text-12 font-semibold text-fg">{name}</span>
+        <span className="text-11 leading-normal text-muted">
+          {refused ?? description}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * The "Canvas" tab: a new canvas, and what goes on one (a text, a shape, an
+ * empty picture frame to fill, and the blocks a canvas can hold). Without a
+ * canvas to put it on, an element makes one first, in the same step.
+ */
+function CanvasPalette({
+  layout,
+  lang,
+  canvasTarget,
+  onAddCanvas,
+  onAddElement,
+  onRefused,
+}: {
+  layout: ProfileLayout;
+  lang: UiLang;
+  canvasTarget: string | null;
+  onAddCanvas: () => void;
+  onAddElement: (choice: NewElementChoice) => void;
+  onRefused: (message: string) => void;
+}) {
+  const index = langIndex(lang);
+  const sectionsFull = layout.sections.length >= 12;
+  const fullText = refusalMessage(lang, "limit");
+  return (
+    <div className="flex flex-col">
+      <section className="flex flex-col gap-1 px-3 pt-4 pb-1">
+        <h3 className={cn(panelHeadingClass, "px-1 pb-1")}>
+          {tri(lang, "Canvas", "Canvas", "Lienzo")}
+        </h3>
+        <PaletteRow
+          data-insert-canvas=""
+          icon={<Frame size={17} />}
+          name={tri(lang, "Novo canvas", "New canvas", "Nuevo lienzo")}
+          description={tri(
+            lang,
+            "Uma área livre: coloque imagens, textos e formas onde quiser.",
+            "A free area: put images, text and shapes wherever you like.",
+            "Un área libre: pon imágenes, textos y formas donde quieras.",
+          )}
+          refused={sectionsFull ? fullText : null}
+          onClick={() => (sectionsFull ? onRefused(fullText) : onAddCanvas())}
+        />
+        <p className="px-1 pt-1 text-11 leading-normal text-muted">
+          {canvasTarget
+            ? tri(
+                lang,
+                `Os elementos abaixo vão para ${canvasTarget}.`,
+                `The elements below go on ${canvasTarget}.`,
+                `Los elementos de abajo van a ${canvasTarget}.`,
+              )
+            : tri(
+                lang,
+                "Ainda não há canvas: o primeiro elemento cria um.",
+                "There is no canvas yet: the first element makes one.",
+                "Todavía no hay lienzo: el primer elemento crea uno.",
+              )}
+        </p>
+      </section>
+      <section className="flex flex-col gap-1 px-3 pt-3 pb-1">
+        <h3 className={cn(panelHeadingClass, "px-1 pb-1")}>
+          {tri(lang, "Elementos", "Elements", "Elementos")}
+        </h3>
+        <PaletteRow
+          data-insert-element="text"
+          icon={<Type size={17} />}
+          name={tri(lang, "Texto", "Text", "Texto")}
+          description={tri(
+            lang,
+            "Uma frase sua, com fonte, tamanho e cor.",
+            "A line of yours, with a font, size and colour.",
+            "Una frase tuya, con fuente, tamaño y color.",
+          )}
+          onClick={() => onAddElement({ type: "text" })}
+        />
+        <PaletteRow
+          data-insert-element="image"
+          icon={<ImageIcon size={17} />}
+          name={tri(
+            lang,
+            "Moldura de imagem",
+            "Picture frame",
+            "Marco de imagen",
+          )}
+          description={tri(
+            lang,
+            "Um espaço para uma imagem, que você escolhe depois.",
+            "A space for a picture you pick afterwards.",
+            "Un espacio para una imagen que eliges después.",
+          )}
+          onClick={() => onAddElement({ type: "image" })}
+        />
+        {(["rect", "circle", "line"] as const).map((shape) => (
+          <PaletteRow
+            key={shape}
+            data-insert-element={shape}
+            icon={<ShapeGlyph shape={shape} size={17} />}
+            name={
+              shape === "rect"
+                ? tri(lang, "Retângulo", "Rectangle", "Rectángulo")
+                : shape === "circle"
+                  ? tri(lang, "Círculo", "Circle", "Círculo")
+                  : tri(lang, "Linha", "Line", "Línea")
+            }
+            description={tri(
+              lang,
+              "Uma forma para emoldurar, separar ou dar cor.",
+              "A shape to frame, divide or add colour.",
+              "Una forma para enmarcar, separar o dar color.",
+            )}
+            onClick={() => onAddElement({ type: "shape", shape })}
+          />
+        ))}
+      </section>
+      <section className="flex flex-col gap-1 px-3 pt-3 pb-1">
+        <h3 className={cn(panelHeadingClass, "px-1 pb-1")}>
+          {tri(
+            lang,
+            "Blocos no canvas",
+            "Blocks on a canvas",
+            "Bloques en el lienzo",
+          )}
+        </h3>
+        {EMBEDDABLE_BLOCK_TYPES.map((type) => {
+          const Icon = BLOCK_ICONS[type];
+          const refusal = cannotAdd(layout, type);
+          const reason = refusal
+            ? refusalMessage(lang, refusal, { type })
+            : null;
+          return (
+            <PaletteRow
+              key={type}
+              data-insert-element={`block-${type}`}
+              icon={<Icon size={17} />}
+              name={BLOCKS[type].name[index]}
+              description={BLOCKS[type].description[index]}
+              refused={reason}
+              onClick={() =>
+                reason
+                  ? onRefused(reason)
+                  : onAddElement({ type: "block", block: type })
+              }
+            />
+          );
+        })}
+      </section>
+    </div>
+  );
+}
+
+function BlockPalette({
+  layout,
+  lang,
   targetLabel,
   onClearTarget,
   onInsert,
@@ -53,14 +378,11 @@ export function InsertPanel({
 }: {
   layout: ProfileLayout;
   lang: UiLang;
-  /** Where a click will put the block, when an empty column asked for it. */
   targetLabel: string | null;
   onClearTarget: () => void;
   onInsert: (type: BlockType) => void;
   onRefused: (message: string) => void;
-  /** Present on the desktop workspace, where the canvas is beside the palette. */
   startDrag?: (payload: DragPayload, x: number, y: number) => void;
-  /** Offers the layout templates at the top, while the layout is the default. */
   onTemplates?: () => void;
 }) {
   const index = langIndex(lang);

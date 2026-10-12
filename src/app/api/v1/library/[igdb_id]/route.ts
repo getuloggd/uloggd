@@ -4,11 +4,11 @@ import {
   optionalBool,
   optionalOneOf,
   optionalStep,
-  optionalText,
 } from "@/server/api/body";
 import { GAME_STATUSES } from "@/server/api/enums";
 import { lastSegment } from "@/server/api/path";
 import { ApiFailure, apiRoute } from "@/server/api/route";
+import { optionalCoverUrl } from "@/features/library/server/api/custom-cover";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export const PATCH = apiRoute({
     const status = optionalOneOf(body, "status", GAME_STATUSES);
     const rating = optionalStep(body, "rating", 10, 100, 10);
     const clearRating = clearing(body, "rating");
-    const cover = optionalText(body, "cover_url", 2048);
+    const cover = optionalCoverUrl(body);
     const flags = FLAGS.map(
       (flag) => [flag, optionalBool(body, flag)] as const,
     ).filter(([, value]) => value !== null);

@@ -12,6 +12,8 @@ import {
 } from "@/features/profile/layout/layout-operations.ts";
 import {
   createBlock,
+  type FlowSection,
+  type LayoutSection,
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks.ts";
 import {
@@ -152,7 +154,7 @@ test("a target from dropTarget is a move the operation accepts", () => {
   const target = { columnId: "maincolumn", before: "showcase" };
   const moved = ok(moveBlock(layout, "comments", target));
   assert.deepEqual(
-    moved.sections[1].columns[0].blocks.map((block) => block.id),
+    columnsOf(moved.sections[1])[0].blocks.map((block) => block.id),
     ["comments", "showcase", "recentgames", "activity", "recentlists"],
   );
 });
@@ -177,7 +179,7 @@ test("the live spans while dragging are what the drop produces", () => {
     const outcome = resizeColumns(layout, section.id, 0, delta);
     if (outcome.ok)
       assert.deepEqual(
-        outcome.layout.sections.at(-1)!.columns.map((column) => column.span),
+        columnsOf(outcome.layout.sections.at(-1)!).map((column) => column.span),
         preview,
       );
     else assert.deepEqual(preview, [6, 6]);
@@ -187,7 +189,7 @@ test("the live spans while dragging are what the drop produces", () => {
   assert.deepEqual(previewSpans([12], 0, 2), [12]);
   layout = ok(resizeColumns(layout, section.id, 0, 2));
   assert.deepEqual(
-    layout.sections.at(-1)!.columns.map((column) => column.span),
+    columnsOf(layout.sections.at(-1)!).map((column) => column.span),
     [8, 4],
   );
 });
@@ -272,10 +274,10 @@ test("an edit to one block keeps every other block the same object", () => {
   assert.equal(shared.page, before.page);
   const [main, mainBefore] = [shared.sections[1], before.sections[1]];
   assert.notEqual(main, mainBefore);
-  for (const [index, block] of main.columns[0].blocks.entries()) {
+  for (const [index, block] of columnsOf(main)[0].blocks.entries()) {
     if (block.id === "recentgames")
-      assert.notEqual(block, mainBefore.columns[0].blocks[index]);
-    else assert.equal(block, mainBefore.columns[0].blocks[index]);
+      assert.notEqual(block, columnsOf(mainBefore)[0].blocks[index]);
+    else assert.equal(block, columnsOf(mainBefore)[0].blocks[index]);
   }
 });
 
@@ -283,19 +285,22 @@ test("a move keeps the moved block's object, and a no-op is the same document", 
   const before = defaultLayout();
   assert.equal(shareUnchanged(before, structuredClone(before)), before);
   const moved = shareUnchanged(before, ok(stepBlock(before, "shortcuts", 1)));
-  const block = moved.sections[1].columns[0].blocks[0];
+  const block = columnsOf(moved.sections[1])[0].blocks[0];
   assert.equal(block.id, "shortcuts");
-  assert.equal(block, before.sections[0].columns[0].blocks[1]);
-  assert.equal(moved.sections[0].columns[0].blocks.length, 1);
+  assert.equal(block, columnsOf(before.sections[0])[0].blocks[1]);
+  assert.equal(columnsOf(moved.sections[0])[0].blocks.length, 1);
 });
 
 test("a section setting change is seen even when its columns are untouched", () => {
   const before = defaultLayout();
   const next = structuredClone(before);
-  next.sections[1].gap = "sm";
+  (next.sections[1] as FlowSection).gap = "sm";
   const shared = shareUnchanged(before, next);
-  assert.equal(shared.sections[1].gap, "sm");
-  assert.equal(shared.sections[1].columns[0], before.sections[1].columns[0]);
+  assert.equal((shared.sections[1] as FlowSection).gap, "sm");
+  assert.equal(
+    columnsOf(shared.sections[1])[0],
+    columnsOf(before.sections[1])[0],
+  );
 });
 
 // --- content -----------------------------------------------------------------
@@ -325,6 +330,12 @@ test("only what the owner wrote or picked asks before it is removed", () => {
   assert.equal(hiddenEverywhere(text), false);
 });
 
+/** The columns of a section that has them; these layouts are flow sections. */
+function columnsOf(section: LayoutSection): FlowSection["columns"] {
+  if (section.kind !== "flow") throw new Error(`${section.id} is a canvas`);
+  return section.columns;
+}
+
 // --- words -------------------------------------------------------------------
 
 const REFUSALS: Refusal[] = [
@@ -336,6 +347,9 @@ const REFUSALS: Refusal[] = [
   "span",
   "invalid",
   "too_large",
+  "locked",
+  "bounds",
+  "canvas",
 ];
 
 test("every refusal has a sentence in all three languages", () => {
@@ -389,9 +403,9 @@ test("a move is described by where the block landed", () => {
   const columns = ok(addSection(layout, [4, 8]));
   const section = columns.sections.at(-1)!;
   const placed = ok(
-    addBlock(columns, "heading", { columnId: section.columns[1].id }),
+    addBlock(columns, "heading", { columnId: columnsOf(section)[1].id }),
   );
-  const heading = placed.sections.at(-1)!.columns[1].blocks[0].id;
+  const heading = columnsOf(placed.sections.at(-1)!)[1].blocks[0].id;
   assert.equal(
     addedMessage("en", placed, heading),
     "New Heading block at section 3, column 2, position 1.",

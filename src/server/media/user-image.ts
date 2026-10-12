@@ -4,6 +4,10 @@ import {
   profileCropPixels,
   type ProfileCrop,
 } from "@/features/media/profile-crop";
+import {
+  IMAGE_INPUT_TYPES,
+  MAX_IMAGE_INPUT_BYTES,
+} from "@/features/media/image-input";
 export type ImageProcessingPhase =
   "validating" | "cropping" | "optimizing" | "screening" | "publishing";
 export type ImageProcessingOptions = {
@@ -12,15 +16,11 @@ export type ImageProcessingOptions = {
   forceScreening?: boolean;
 };
 
-export type UserImageKind = "avatar" | "banner" | "screenshot" | "journal";
-export const MAX_IMAGE_INPUT_BYTES = 15 * 1024 * 1024;
-export const IMAGE_MIME_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "image/avif",
-]);
+export type UserImageKind =
+  "avatar" | "banner" | "screenshot" | "journal" | "layout";
+// The browser refuses the same files before sending them, from the same values.
+export { MAX_IMAGE_INPUT_BYTES };
+export const IMAGE_MIME_TYPES = new Set<string>(IMAGE_INPUT_TYPES);
 export const IMAGE_PRESETS = {
   avatar: {
     width: 512,
@@ -53,6 +53,17 @@ export const IMAGE_PRESETS = {
     hard: 2 * 1024 * 1024,
     animatedHard: 0,
     duration: 0,
+  },
+  // Images placed in a Profile Studio layout: any shape, so a square bound
+  // fitted inside; animation on the banner's terms, since both are drawn
+  // large on a profile page.
+  layout: {
+    width: 2048,
+    height: 2048,
+    target: 600 * 1024,
+    hard: 2 * 1024 * 1024,
+    animatedHard: 6 * 1024 * 1024,
+    duration: 20_000,
   },
 } as const;
 export const AVIF_QUALITIES = [58, 54, 50, 46] as const;

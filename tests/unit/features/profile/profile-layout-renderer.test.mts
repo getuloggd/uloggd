@@ -4,10 +4,15 @@ import {
   BLOCK_TYPES,
   createBlock,
   type BlockOf,
+  type FlowSection,
+  type LayoutSection,
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks.ts";
 import { defaultLayout } from "@/features/profile/layout/default-layout.ts";
-import { resolveSectionGrid } from "@/features/profile/layout/profile-layout.ts";
+import {
+  BLOCK_STYLE_ADDITIONS,
+  resolveSectionGrid,
+} from "@/features/profile/layout/profile-layout.ts";
 import { blockedLayout } from "@/features/profile/layout/blocked-layout.ts";
 import { validateLayout } from "@/features/profile/layout/layout-validation.ts";
 import {
@@ -117,6 +122,17 @@ function block<T extends Parameters<typeof createBlock>[0]>(
 const paths = (requests: ReturnType<typeof blockRequests>) =>
   Object.values(requests).map((request) => request.path);
 
+/** The columns of a section that has them; these layouts are flow sections. */
+function columnsOf(section: LayoutSection): FlowSection["columns"] {
+  if (section.kind !== "flow") throw new Error(`${section.id} is a canvas`);
+  return section.columns;
+}
+
+const flow = (section: LayoutSection): FlowSection => {
+  if (section.kind !== "flow") throw new Error(`${section.id} is a canvas`);
+  return section;
+};
+
 test("every block type has a loader", () => {
   for (const type of BLOCK_TYPES) assert.ok(BLOCK_DATA[type], type);
 });
@@ -124,7 +140,7 @@ test("every block type has a loader", () => {
 test("the default layout asks exactly what the old profile asked", () => {
   const layout = defaultLayout();
   const asked = layout.sections
-    .flatMap((section) => section.columns)
+    .flatMap((section) => columnsOf(section))
     .flatMap((column) => column.blocks)
     .flatMap((one) => paths(blockRequests(one, bundle())));
   assert.deepEqual(asked, [
@@ -308,15 +324,45 @@ test("reviews, lists and screenshots ask with their options", () => {
 });
 
 test("an image is the owner's capture or nothing", async () => {
-  const image = block("image", { screenshot: "AbCdEf123" });
+  const image = block("image", {
+    source: { kind: "screenshot", id: "AbCdEf123" },
+  });
   assert.deepEqual(blockRequests(image, bundle()), {
-    shot: { path: "/screenshots/AbCdEf123", base: "v1", optional: true },
+    source: { path: "/screenshots/AbCdEf123", base: "v1", optional: true },
   });
   assert.deepEqual(blockRequests(block("image"), bundle()), {});
   const theirs = { data: { profile_id: "someone", image_url: "x.png" } };
-  assert.equal(shapeBlockData(image, { shot: theirs }, bundle()), null);
-  const mine = { data: { profile_id: PROFILE_ID, image_url: "x.png" } };
-  assert.ok(shapeBlockData(image, { shot: mine }, bundle()));
+  assert.equal(shapeBlockData(image, { source: theirs }, bundle()), null);
+  const mine = {
+    data: {
+      profile_id: PROFILE_ID,
+      image_url: "x.png",
+      public_id: "AbCdEf123",
+      game_slug: "hollow-knight",
+      description: null,
+      contains_spoilers: true,
+      sensitive: false,
+      width: 1920,
+      height: 1080,
+    },
+  };
+  const shaped = shapeBlockData(image, { source: mine }, bundle());
+  assert.ok(shaped);
+  // The capture's own words, its page, and its veil.
+  assert.equal(shaped.alt, "Hollow Knight");
+  assert.equal(shaped.href, "/shot/AbCdEf123");
+  assert.equal(shaped.veiled, true);
+  assert.equal(shaped.width, 1920);
+  // The owner's alt wins over the capture's.
+  const named = shapeBlockData(
+    block("image", {
+      source: { kind: "screenshot", id: "AbCdEf123" },
+      alt: "Minha captura",
+    }),
+    { source: mine },
+    bundle(),
+  );
+  assert.equal(named?.alt, "Minha captura");
   // A capture that is gone is an empty block, not a failed profile.
   const loaded = await loadBlockData(image, bundle(), async () => {
     throw new Error("not found");
@@ -431,21 +477,32 @@ test("pages and sections map their settings to classes", () => {
   // applies to the container itself, so a gap on it could not widen.
   assert.equal(layoutPageClass(), "@container/profile min-w-0");
   assert.match(
-    layoutStackClass({ width: "standard", density: "comfortable" }),
+    layoutStackClass({
+      width: "standard",
+      density: "comfortable",
+      background: null,
+    }),
     /flex-col gap-8 @lg\/profile:gap-10/,
   );
   assert.match(
-    layoutStackClass({ width: "wide", density: "compact" }),
+    layoutStackClass({ width: "wide", density: "compact", background: null }),
     /gap-6/,
   );
   assert.equal(
-    layoutPageStyle({ width: "standard", density: "compact" }),
+    layoutPageStyle({
+      width: "standard",
+      density: "compact",
+      background: null,
+    }),
     undefined,
   );
-  assert.deepEqual(layoutPageStyle({ width: "wide", density: "compact" }), {
-    paddingInline: 16,
-    "--profile-page-gutter": "16px",
-  });
+  assert.deepEqual(
+    layoutPageStyle({ width: "wide", density: "compact", background: null }),
+    {
+      paddingInline: 16,
+      "--profile-page-gutter": "16px",
+    },
+  );
   const plain = layoutSectionClass({
     gap: "lg",
     valign: "start",
@@ -485,12 +542,24 @@ test("visibility writes only the devices that change", () => {
 test("a block's frame carries its style", () => {
   const all = { mobile: true, tablet: true, desktop: true };
   const plain = blockFrameClass(
-    { surface: "none", padding: "none", align: "start", height: "auto" },
+    {
+      surface: "none",
+      padding: "none",
+      align: "start",
+      height: "auto",
+      ...BLOCK_STYLE_ADDITIONS,
+    },
     all,
   );
   assert.equal(plain, "@container/block min-w-0");
   const framed = blockFrameClass(
-    { surface: "panel", padding: "md", align: "center", height: "lg" },
+    {
+      surface: "panel",
+      padding: "md",
+      align: "center",
+      height: "lg",
+      ...BLOCK_STYLE_ADDITIONS,
+    },
     { ...all, mobile: false },
   );
   for (const token of ["bg-panel", "p-4", "text-center", "min-h-64", "hidden"])
@@ -511,7 +580,7 @@ test("only a header opening the page owns the page banner", () => {
     ...layout,
     sections: [
       {
-        ...layout.sections[0],
+        ...flow(layout.sections[0]),
         columns: [
           {
             id: "sidecolumn",
@@ -539,9 +608,9 @@ test("only a hero header with its banner pulls the page up under the site header
     ...layout,
     sections: [
       {
-        ...layout.sections[0],
+        ...flow(layout.sections[0]),
         surface,
-        columns: [{ ...layout.sections[0].columns[0], blocks: [identity] }],
+        columns: [{ ...columnsOf(layout.sections[0])[0], blocks: [identity] }],
       },
     ],
   });
@@ -574,7 +643,7 @@ test("only a hero header with its banner pulls the page up under the site header
     ...layout,
     sections: [
       {
-        ...layout.sections[0],
+        ...flow(layout.sections[0]),
         columns: [
           { id: "sidecolumn", span: 4, blocks: [header({})] },
           { id: "maincolumn", span: 8, blocks: [] },
@@ -587,11 +656,8 @@ test("only a hero header with its banner pulls the page up under the site header
 
 test("a blocked viewer gets the header and the shortcuts, in a layout that still draws", () => {
   const base = defaultLayout();
-  const section = (
-    id: string,
-    columns: ProfileLayout["sections"][number]["columns"],
-  ) => ({
-    ...base.sections[0],
+  const section = (id: string, columns: FlowSection["columns"]) => ({
+    ...flow(base.sections[0]),
     id,
     columns,
   });
@@ -637,7 +703,7 @@ test("a blocked viewer gets the header and the shortcuts, in a layout that still
   const shown = blockedLayout(layout);
   const outline = shown.sections.map((each) => ({
     id: each.id,
-    columns: each.columns.map((column) => ({
+    columns: columnsOf(each).map((column) => ({
       id: column.id,
       span: column.span,
       blocks: column.blocks.map((block) => block.type),
@@ -682,7 +748,7 @@ test("a blocked viewer gets the header and the shortcuts, in a layout that still
     ],
   });
   assert.deepEqual(
-    pair.sections[0].columns.map((column) => column.span),
+    columnsOf(pair.sections[0]).map((column) => column.span),
     [4, 8],
   );
   assert.equal(validateLayout(pair).ok, true);
@@ -694,10 +760,10 @@ test("a header after a heading a blocked viewer does not see draws no page banne
     ...base,
     sections: [
       {
-        ...base.sections[0],
+        ...flow(base.sections[0]),
         columns: [
           {
-            ...base.sections[0].columns[0],
+            ...columnsOf(base.sections[0])[0],
             blocks: [
               createBlock("heading", "heading"),
               createBlock("identity", "identity"),
@@ -713,7 +779,7 @@ test("a header after a heading a blocked viewer does not see draws no page banne
   const shown = blockedLayout(layout);
   // Without the heading the header opens the drawn layout, which on its own
   // would claim the page banner the page never painted.
-  assert.equal(shown.sections[0].columns[0].blocks[0].type, "identity");
+  assert.equal(columnsOf(shown.sections[0])[0].blocks[0].type, "identity");
   assert.equal(blockPlacement(shown, "identity").pageBanner, true);
   assert.deepEqual(drawnBlockPlacement(shown, layout, "identity"), {
     fullWidth: true,

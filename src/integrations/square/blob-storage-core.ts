@@ -11,20 +11,22 @@ import type {
   UserImageKind,
 } from "@/server/media/user-image";
 export type BlobTransport = Pick<S3Client, "send">;
+const MEDIA_KEY_PREFIX: Record<UserImageKind, string> = {
+  avatar: "avatars",
+  banner: "banners",
+  screenshot: "screenshots",
+  journal: "journal",
+  layout: "layout",
+};
+/** Keys this application may delete: its own prefixes, never a legacy URL. */
+export const OWN_MEDIA_PREFIX =
+  /^(avatars|banners|screenshots|journal|layout)\//;
 export function newMediaKey(
   kind: UserImageKind,
   userId: string,
   extension: "avif" | "webp",
 ) {
-  const prefix =
-    kind === "avatar"
-      ? "avatars"
-      : kind === "banner"
-        ? "banners"
-        : kind === "journal"
-          ? "journal"
-          : "screenshots";
-  const key = `${prefix}/${userId}/${randomUUID()}.${extension}`;
+  const key = `${MEDIA_KEY_PREFIX[kind]}/${userId}/${randomUUID()}.${extension}`;
   if (!MEDIA_KEY.test(key)) throw new Error("invalid media key");
   return key;
 }

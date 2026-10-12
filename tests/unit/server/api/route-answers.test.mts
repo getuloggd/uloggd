@@ -36,6 +36,7 @@ type Answer = {
 let probed: Promise<{
   viewer: string;
   owner: string;
+  cover: string;
   answers: Record<string, Answer>;
 }>;
 function probe() {
@@ -295,4 +296,49 @@ test("lists sorted by size come back in the database's order, not re-sorted page
   )!;
   assert.match(recent.sql, /null::bigint as size/);
   assert.match(recent.sql, /order by updated_at desc,id desc/);
+});
+
+test("a chosen cover is an IGDB cover as the site builds one, and anything else is refused before the database", async () => {
+  for (const name of [
+    "coverFormFeed",
+    "coverNewline",
+    "coverQuote",
+    "coverPaddedTab",
+    "coverQuery",
+    "coverOtherPath",
+    "coverOtherSize",
+    "coverOtherHost",
+    "coverPostFormFeed",
+  ]) {
+    const found = await answer(name);
+    refused(found, 400, "invalid_request");
+    assert.equal(
+      (found.body.error as { reason?: string } | undefined)?.reason,
+      "invalid_cover_url",
+      name,
+    );
+    assert.equal(found.calls.length, 0, `${name} reached the database`);
+  }
+  // Not text at all is the general refusal, as before.
+  refused(await answer("coverNotText"), 400, "invalid_request");
+  assert.equal((await answer("coverNotText")).calls.length, 0);
+});
+
+test("a cover the site built goes to the database, through either library route", async () => {
+  const { cover } = await probe();
+  // Spaces around it are dropped, as the database's trim() drops them.
+  for (const name of ["coverOk", "coverPostOk", "coverPadded"]) {
+    const found = await answer(name);
+    assert.equal(found.status, 200, JSON.stringify(found.body));
+    const set = found.calls.find((call) =>
+      call.sql.includes("set_game_custom_cover"),
+    );
+    assert.deepEqual(set?.values, [900011, "e2e-game-11", cover], name);
+  }
+  // null leaves the cover alone, as it always has.
+  const none = await answer("coverNone");
+  assert.equal(none.status, 200, JSON.stringify(none.body));
+  assert.ok(
+    !none.calls.some((call) => call.sql.includes("set_game_custom_cover")),
+  );
 });

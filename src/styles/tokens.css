@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
+/* Measures and stacking: the same in every theme, declared on the root
+   alone. They stay out of the colour rule below, which a toned part of a
+   page declares again: the sidebar's width is changed on <html> while the
+   page runs (collapsed, dragged), and a second declaration further down
+   would undo that for everything inside it. */
 :root {
-  /* A text link's resting underline: the text's own colour, faint. Used
-     everywhere so every underline on the site is the same; currentColor
-     resolves where it is used, so it follows each link's colour. */
-  --underline-quiet: color-mix(in oklab, currentColor 20%, transparent);
-  color-scheme: dark;
   --sidebar-expanded-width: 232px;
   --sidebar-width: var(--sidebar-expanded-width);
   /* How wide a page's body may grow. It was 1180px, which on a 1920 screen
@@ -13,6 +13,66 @@
   --page-max: 1600px;
   /* Forms read worse the wider they get, so settings keep the old measure. */
   --form-max: 1180px;
+  /* Stacking, in the order things sit on each other.
+     A popover is always opened from something, so it has to sit above what
+     opened it, and that includes a dialog. The other way round is what these
+     used to say: a select inside a dialog that took these tokens would have
+     opened behind it, and the reason nobody hit it is that the one dialog
+     using them has no select in it. The tooltip is last because it is opened
+     from a popover as often as from the page.
+
+     The toast sits under all three on purpose: it announces something that
+     already happened, and burying a dialog someone opened on purpose under a
+     notice they did not ask for is the wrong way round. It was written as
+     "one below the popover", which put it under the dialogs only because the
+     popover used to be under them too. */
+  --layer-toast: 990;
+  --layer-dialog-backdrop: 1000;
+  --layer-dialog: 1001;
+  --layer-popover: 1100;
+  --layer-tooltip: 1150;
+  --layer-context-menu: 1200;
+  /* The splash covers everything, the context menu included, until it goes. */
+  --layer-splash: 2000;
+  /* The suspension screen is a takeover, not a page: a suspended account must
+     never see a navigable app behind it, the splash included. */
+  --layer-takeover: 2100;
+}
+
+/*
+ * The colours, as the dark theme (the default) has them; the other themes
+ * below redefine what they change.
+ *
+ * A part of a page can take a theme of its own: an element marked
+ * data-tone="dark" or "light" gets that theme's colours, for itself and
+ * everything inside, whatever the visitor's theme. A profile's background
+ * does this (`backgroundTone` in features/profile/components/layout/
+ * layout-grid.tsx), so the site's own text stays readable on a dark picture
+ * in the light theme and on a pale colour in the dark one. The dark values
+ * are declared again only under something light (the light theme, or a
+ * light-toned part), so gray and onyx keep their own darks. Utilities read
+ * the variables where they are used (`@theme inline`), so they follow; a
+ * variable that reads another (--surface-border) is resolved where it is
+ * declared, which is why the light rule declares those again too. What a
+ * scoped theme cannot reach is CSS written against the root's attribute
+ * (`:root[data-theme="light"] .x`, the `[[data-theme=light]_&]:` variant):
+ * that follows the visitor's theme.
+ */
+:root,
+:root[data-theme="light"] [data-tone="dark"],
+[data-tone="light"] [data-tone="dark"] {
+  /* Which side of a Markdown <dark>/<light> block shows. */
+  --md-dark-display: block;
+  --md-light-display: none;
+  /* A text link's resting underline: the text's own colour, faint. Used
+     everywhere so every underline on the site is the same; currentColor
+     resolves where it is used, so it follows each link's colour. */
+  --underline-quiet: color-mix(in oklab, currentColor 20%, transparent);
+  color-scheme: dark;
+  /* The dark theme leaves these to the fallbacks where they are read; a
+     dark part inside a light page must not inherit the light ones. */
+  --hover-lift: initial;
+  --hover-press: initial;
   --console-black: #0b0a0d;
   --console-canvas: #0f0e11;
   --console-panel: #17151b;
@@ -52,30 +112,6 @@
   --overlay-panel: #151318;
   --overlay-panel-sticky: rgb(21 19 24 / 96%);
   --overlay-shadow: rgb(0 0 0 / 42%);
-  /* Stacking, in the order things sit on each other.
-     A popover is always opened from something, so it has to sit above what
-     opened it, and that includes a dialog. The other way round is what these
-     used to say: a select inside a dialog that took these tokens would have
-     opened behind it, and the reason nobody hit it is that the one dialog
-     using them has no select in it. The tooltip is last because it is opened
-     from a popover as often as from the page.
-
-     The toast sits under all three on purpose: it announces something that
-     already happened, and burying a dialog someone opened on purpose under a
-     notice they did not ask for is the wrong way round. It was written as
-     "one below the popover", which put it under the dialogs only because the
-     popover used to be under them too. */
-  --layer-toast: 990;
-  --layer-dialog-backdrop: 1000;
-  --layer-dialog: 1001;
-  --layer-popover: 1100;
-  --layer-tooltip: 1150;
-  --layer-context-menu: 1200;
-  /* The splash covers everything, the context menu included, until it goes. */
-  --layer-splash: 2000;
-  /* The suspension screen is a takeover, not a page: a suspended account must
-     never see a navigable app behind it, the splash included. */
-  --layer-takeover: 2100;
   /* Elevation scale. Every shadow should come from here: a literal black
      stays black in the light theme, which is what made light mode look
      bruised around cards and dialogs. */
@@ -275,8 +311,12 @@
   z-index: var(--layer-popover);
 }
 
-:root[data-theme="light"] {
+/* Also a light-toned part of any page (see the colour rule above). */
+:root[data-theme="light"],
+[data-tone="light"] {
   color-scheme: light;
+  --md-dark-display: none;
+  --md-light-display: block;
   --console-black: #e3e5e9;
   --console-canvas: #f5f6f8;
   --console-panel: #ffffff;
@@ -291,8 +331,11 @@
   --screen-muted: #5c616b;
   --shell-line: rgb(24 27 35 / 8%);
   --shell-line-strong: rgb(24 27 35 / 14%);
+  --surface-border: var(--shell-line);
+  --control-border: var(--shell-line-strong);
   --brand-blurple-bright: #4855d6;
   --brand-blurple-wash: rgb(88 101 242 / 11%);
+  --control-hover-border: var(--brand-blurple-bright);
   --achievement-gold: #775e17;
   /* Darkened from #2f7450, which was 4.33 on --console-hover, the second
      defect the widened contrast test found on the day it was widened. */

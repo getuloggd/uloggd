@@ -13,6 +13,7 @@ import * as Dialog from "@/components/ui/dialog";
 import { secondaryActionClass } from "@/components/shared/page-sections";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import { shortcutGroups } from "./studio-chrome-text";
 import { ConfirmDialog, usePlatformMod } from "./studio-controls";
 import {
   dialogClass,
@@ -62,12 +63,53 @@ export function RemoveBlockDialog({
   );
 }
 
+/**
+ * Removing a section that holds something: a flow section's blocks, or a
+ * canvas's elements. `count` is how many of them go with it.
+ */
 export function RemoveSectionDialog({
   lang,
-  blocks,
+  kind,
+  count,
   onConfirm,
   ...open
-}: Open & { lang: UiLang; blocks: number; onConfirm: () => void }) {
+}: Open & {
+  lang: UiLang;
+  kind: "flow" | "canvas";
+  count: number;
+  onConfirm: () => void;
+}) {
+  if (kind === "canvas")
+    return (
+      <ConfirmDialog
+        {...open}
+        lang={lang}
+        icon={<Trash2 size={19} />}
+        title={tri(
+          lang,
+          "Remover o canvas e os elementos dele?",
+          "Remove the canvas and its elements?",
+          "¿Quitar el lienzo y sus elementos?",
+        )}
+        description={
+          count === 1
+            ? tri(
+                lang,
+                "O elemento deste canvas sai junto. Dá para desfazer logo em seguida.",
+                "The element on this canvas goes with it. You can undo right after.",
+                "El elemento de este lienzo se va con él. Puedes deshacerlo justo después.",
+              )
+            : tri(
+                lang,
+                `Os ${count} elementos deste canvas saem junto. Dá para desfazer logo em seguida.`,
+                `The ${count} elements on this canvas go with it. You can undo right after.`,
+                `Los ${count} elementos de este lienzo se van con él. Puedes deshacerlo justo después.`,
+              )
+        }
+        confirm={tri(lang, "Remover canvas", "Remove canvas", "Quitar lienzo")}
+        onConfirm={onConfirm}
+      />
+    );
   return (
     <ConfirmDialog
       {...open}
@@ -80,7 +122,7 @@ export function RemoveSectionDialog({
         "¿Quitar la sección y sus bloques?",
       )}
       description={
-        blocks === 1
+        count === 1
           ? tri(
               lang,
               "O bloco desta seção sai junto. Dá para desfazer logo em seguida.",
@@ -89,9 +131,9 @@ export function RemoveSectionDialog({
             )
           : tri(
               lang,
-              `Os ${blocks} blocos desta seção saem junto. Dá para desfazer logo em seguida.`,
-              `The ${blocks} blocks in this section go with it. You can undo right after.`,
-              `Los ${blocks} bloques de esta sección se van con ella. Puedes deshacerlo justo después.`,
+              `Os ${count} blocos desta seção saem junto. Dá para desfazer logo em seguida.`,
+              `The ${count} blocks in this section go with it. You can undo right after.`,
+              `Los ${count} bloques de esta sección se van con ella. Puedes deshacerlo justo después.`,
             )
       }
       confirm={tri(lang, "Remover seção", "Remove section", "Quitar sección")}
@@ -427,75 +469,6 @@ export function ExitDraftDialog({
   );
 }
 
-/** Keys as this keyboard writes them: "⌘" and "⌥" on Apple. */
-function shortcutRows(lang: UiLang, mod: string) {
-  const alt = mod === "⌘" ? "⌥" : "Alt+";
-  return [
-    {
-      keys: [`${mod}Z`],
-      label: tri(lang, "Desfazer", "Undo", "Deshacer"),
-    },
-    {
-      keys: [`${mod}Shift+Z`, `${mod}Y`],
-      label: tri(lang, "Refazer", "Redo", "Rehacer"),
-    },
-    {
-      keys: [`${alt}↑`, `${alt}↓`],
-      label: tri(
-        lang,
-        "Mover o bloco em foco para cima ou para baixo",
-        "Move the focused block up or down",
-        "Mover el bloque enfocado arriba o abajo",
-      ),
-    },
-    {
-      keys: ["Enter"],
-      label: tri(
-        lang,
-        "Selecionar o bloco em foco",
-        "Select the focused block",
-        "Seleccionar el bloque enfocado",
-      ),
-    },
-    {
-      keys: ["Delete"],
-      label: tri(
-        lang,
-        "Remover o bloco em foco",
-        "Remove the focused block",
-        "Quitar el bloque enfocado",
-      ),
-    },
-    {
-      keys: ["←", "→"],
-      label: tri(
-        lang,
-        "Mudar a largura das colunas, no divisor em foco",
-        "Change the columns' widths, on a focused divider",
-        "Cambiar el ancho de las columnas, en el divisor enfocado",
-      ),
-    },
-    {
-      keys: ["Esc"],
-      label: tri(
-        lang,
-        "Voltar ao bloco, soltar a seleção ou sair da prévia",
-        "Back to the block, let go of the selection or leave the preview",
-        "Volver al bloque, soltar la selección o salir de la vista previa",
-      ),
-    },
-    {
-      keys: ["?"],
-      label: tri(
-        lang,
-        "Mostrar estes atalhos",
-        "Show these shortcuts",
-        "Mostrar estos atajos",
-      ),
-    },
-  ];
-}
-
 export function ShortcutsDialog({
   lang,
   open,
@@ -511,7 +484,10 @@ export function ShortcutsDialog({
       <Dialog.Portal>
         <Dialog.Overlay className={overlayClass} />
         <Dialog.Content
-          className={cn(dialogClass, "w-[min(480px,calc(100vw-24px))] gap-3")}
+          className={cn(
+            dialogClass,
+            "max-h-[calc(100dvh-24px)] w-[min(520px,calc(100vw-24px))] gap-3",
+          )}
           data-studio-shortcuts
         >
           <header className="flex items-center justify-between gap-3">
@@ -531,26 +507,35 @@ export function ShortcutsDialog({
               <X size={18} aria-hidden />
             </Dialog.Close>
           </header>
-          <dl className="flex flex-col">
-            {shortcutRows(lang, mod).map((row) => (
-              <div
-                key={row.label}
-                className="flex items-center justify-between gap-4 border-b border-line py-2.5 last:border-b-0"
-              >
-                <dt className="min-w-0 text-13 text-dim">{row.label}</dt>
-                <dd className="flex flex-none items-center gap-1">
-                  {row.keys.map((one) => (
-                    <kbd
-                      key={one}
-                      className="inline-flex h-6 min-w-6 items-center justify-center rounded-6 border border-line-strong bg-inset px-1.5 font-[inherit] text-11 font-semibold whitespace-nowrap text-fg"
+          <div className="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1">
+            {shortcutGroups(lang, mod).map((group) => (
+              <section key={group.title} className="flex flex-col gap-1">
+                <h3 className="text-10 font-[650] tracking-[0.06em] text-muted uppercase">
+                  {group.title}
+                </h3>
+                <dl className="flex flex-col">
+                  {group.rows.map((row) => (
+                    <div
+                      key={row.label}
+                      className="flex items-center justify-between gap-4 border-b border-line py-2.5 last:border-b-0"
                     >
-                      {one}
-                    </kbd>
+                      <dt className="min-w-0 text-13 text-dim">{row.label}</dt>
+                      <dd className="flex flex-none flex-wrap items-center justify-end gap-1">
+                        {row.keys.map((one) => (
+                          <kbd
+                            key={one}
+                            className="inline-flex h-6 min-w-6 items-center justify-center rounded-6 border border-line-strong bg-inset px-1.5 font-[inherit] text-11 font-semibold whitespace-nowrap text-fg"
+                          >
+                            {one}
+                          </kbd>
+                        ))}
+                      </dd>
+                    </div>
                   ))}
-                </dd>
-              </div>
+                </dl>
+              </section>
             ))}
-          </dl>
+          </div>
           <Dialog.Description className="text-11 leading-normal text-muted">
             {tri(
               lang,

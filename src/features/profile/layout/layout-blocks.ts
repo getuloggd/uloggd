@@ -1,13 +1,24 @@
 import { z } from "zod";
 import {
   ALL_DEVICES,
+  BLOCK_STYLE_ADDITIONS,
+  GAME_SLUG,
   LAYOUT_ID,
   LAYOUT_LIMITS,
+  PUBLIC_REF,
   blockStyleSchema,
   blockVisibilitySchema,
+  imageSourceSchema,
   layoutSchemaFor,
+  bodyText,
+  lineText,
   type BlockStyle,
 } from "./profile-layout";
+import {
+  EMBEDDABLE_BLOCK_TYPES,
+  canvasSectionSchemaFor,
+  type EmbeddableBlockType,
+} from "./layout-canvas";
 
 /**
  * Every kind of block a profile can hold, in one place.
@@ -47,26 +58,13 @@ export const CATEGORY_NAMES: Record<BlockCategory, Tri> = {
 };
 
 /**
- * Text the owner types. Control characters are refused: they draw nothing,
- * and NUL is not even storable in jsonb, so it would fail in the database as
- * a server error the editor retries forever. A single line takes no line
- * breaks either; Markdown keeps newlines and tabs.
+ * The text rules (control characters refused, no line breaks on a single
+ * line) live with the shared pieces in `profile-layout.ts`, where the canvas
+ * elements read them too.
  */
-const LINE_CONTROLS = /[\u0000-\u001f\u007f-\u009f]/u;
-const BODY_CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u;
-function line(max: number) {
-  return z
-    .string()
-    .max(max)
-    .refine((value) => !LINE_CONTROLS.test(value), {
-      message: "Text must not contain control characters or line breaks.",
-    });
-}
+const line = lineText;
 const title = line(LAYOUT_LIMITS.title);
-/** Catalogue slugs, the same identity the showcase's game cards use. */
-export const GAME_SLUG = /^[a-z0-9-]{1,80}$/;
-/** A list folder's or a screenshot's public id. */
-export const PUBLIC_REF = /^[0-9A-Za-z]{8,24}$/;
+export { GAME_SLUG, PUBLIC_REF };
 
 /**
  * Values are only ever added to these lists, at the end. A stored layout
@@ -197,8 +195,14 @@ export const blockConfigs = {
     variant: z.enum(["grid", "strip"]),
   }),
   image: z.strictObject({
-    /** One of the owner's screenshots, by public id: already uploaded, screened and moderated. */
-    screenshot: z.string().regex(PUBLIC_REF).nullable(),
+    /**
+     * A layout media, one of the owner's screenshots or a game's cover
+     * (`imageSourceSchema`): every one already uploaded, screened and
+     * moderated, or the catalogue's own. Null is a block with nothing to show.
+     */
+    source: imageSourceSchema.nullable(),
+    /** For assistive technology; a screenshot or a cover has a fallback of its own. */
+    alt: line(LAYOUT_LIMITS.alt),
     aspect: z.enum(["auto", "16/9", "4/3", "1/1", "21/9"]),
     fit: z.enum(["cover", "contain"]),
     caption: line(LAYOUT_LIMITS.caption),
@@ -207,12 +211,7 @@ export const blockConfigs = {
   text: z.strictObject({
     title,
     /** Markdown, rendered through the showcase's sanitizer. */
-    body: z
-      .string()
-      .max(LAYOUT_LIMITS.textBody)
-      .refine((value) => !BODY_CONTROLS.test(value), {
-        message: "Text must not contain control characters.",
-      }),
+    body: bodyText(LAYOUT_LIMITS.textBody),
   }),
   heading: z.strictObject({
     text: line(LAYOUT_LIMITS.heading),
@@ -249,6 +248,7 @@ const plain: BlockStyle = {
   padding: "none",
   align: "start",
   height: "auto",
+  ...BLOCK_STYLE_ADDITIONS,
 };
 const framed: BlockStyle = { ...plain, surface: "panel", padding: "md" };
 
@@ -426,14 +426,15 @@ export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
     category: "presentation",
     name: ["Imagem", "Image", "Imagen"],
     description: [
-      "Uma das suas capturas, em destaque.",
-      "One of your screenshots, featured.",
-      "Una de tus capturas, destacada.",
+      "Uma imagem sua, uma captura ou a capa de um jogo, em destaque.",
+      "An image of yours, a screenshot or a game's cover, featured.",
+      "Una imagen tuya, una captura o la portada de un juego, destacada.",
     ],
     max: 8,
     required: false,
     defaults: () => ({
-      screenshot: null,
+      source: null,
+      alt: "",
       aspect: "16/9",
       fit: "cover",
       caption: "",
@@ -546,10 +547,46 @@ export const blockSchema = z.discriminatedUnion("type", [
 export type ProfileBlock = z.infer<typeof blockSchema>;
 export type BlockOf<T extends BlockType> = Extract<ProfileBlock, { type: T }>;
 
-export const layoutSchema = layoutSchemaFor(blockSchema);
+/** The blocks a canvas may embed, as `EMBEDDABLE_BLOCK_TYPES` lists them. */
+export const embeddedBlockSchema = z.discriminatedUnion("type", [
+  blockShape("stats"),
+  blockShape("social"),
+  blockShape("heading"),
+  blockShape("shortcuts"),
+  blockShape("image"),
+]);
+export type EmbeddedBlock = BlockOf<EmbeddableBlockType>;
+// The list and the union are kept in step by hand; this fails to compile
+// when one gains a type the other lacks.
+const _embeddable: readonly EmbeddedBlock["type"][] = EMBEDDABLE_BLOCK_TYPES;
+void _embeddable;
+
+const canvas = canvasSectionSchemaFor(embeddedBlockSchema);
+export const elementSchema = canvas.element;
+export const canvasSectionSchema = canvas.section;
+
+export const layoutSchema = layoutSchemaFor(blockSchema, canvasSectionSchema);
 export type ProfileLayout = z.infer<typeof layoutSchema>;
+/** A section of either kind; `isFlowSection` and `isCanvasSection` tell them apart. */
 export type LayoutSection = ProfileLayout["sections"][number];
-export type LayoutColumn = LayoutSection["columns"][number];
+export type FlowSection = Extract<LayoutSection, { kind: "flow" }>;
+export type CanvasSection = Extract<LayoutSection, { kind: "canvas" }>;
+export type LayoutColumn = FlowSection["columns"][number];
+export type CanvasElement = CanvasSection["elements"][number];
+export type ElementOf<T extends CanvasElement["type"]> = Extract<
+  CanvasElement,
+  { type: T }
+>;
+
+export function isFlowSection(section: LayoutSection): section is FlowSection {
+  return section.kind === "flow";
+}
+
+export function isCanvasSection(
+  section: LayoutSection,
+): section is CanvasSection {
+  return section.kind === "canvas";
+}
 
 export function blockName(type: BlockType, index: 0 | 1 | 2) {
   return BLOCKS[type].name[index];

@@ -35,6 +35,7 @@ import { jsonLd, socialMetadata, SITE_URL } from "@/server/seo/seo";
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
+import { cssUrl } from "@/shared/utils/css-url";
 import "@/features/games/styles/publisher.css";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
@@ -744,8 +745,9 @@ export default async function CompanyPage({ params }: Props) {
   // A company's visual identity must reflect work it actually developed.
   // Publishing credit still belongs in the catalogue, but never supplies the
   // hero artwork because that would visually attribute another studio's work.
-  const backdrop =
-    company.developed.find((game) => game.heroUrl)?.heroUrl ?? null;
+  const backdrop = cssUrl(
+    company.developed.find((game) => game.heroUrl)?.heroUrl,
+  );
   const searchHref = `/${lang}/search?publishers=${company.id}`;
   // IGDB's own vocabulary, translated where it has an obvious equivalent and
   // passed through capitalised where it does not.
@@ -772,7 +774,7 @@ export default async function CompanyPage({ params }: Props) {
                 // Same trick the profile banner uses: the art goes through a CSS
                 // variable so the bleeding ::before layer can carry it past the
                 // page gutters without a second <img> in the markup.
-                "--publisher-backdrop-image": `url("${backdrop.replace(/["\\\n\r]/g, encodeURIComponent)}")`,
+                "--publisher-backdrop-image": backdrop,
               }
             : {}),
         } as React.CSSProperties

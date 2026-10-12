@@ -3,6 +3,8 @@ import test from "node:test";
 import { defaultLayout } from "@/features/profile/layout/default-layout.ts";
 import {
   BLOCKS,
+  type FlowSection,
+  type LayoutSection,
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks.ts";
 import {
@@ -16,7 +18,13 @@ import {
   updatePage,
   type Outcome,
 } from "@/features/profile/layout/layout-operations.ts";
-import { LAYOUT_TEMPLATES } from "@/features/profile/layout/layout-templates.ts";
+import {
+  ALL_TEMPLATES,
+  CANVAS_TEMPLATES,
+  LAYOUT_TEMPLATES,
+  type SectionOutline,
+} from "@/features/profile/layout/layout-templates.ts";
+import { layoutElements } from "@/features/profile/layout/layout-validation.ts";
 import {
   layoutBlocks,
   validateLayout,
@@ -38,9 +46,25 @@ function ok(outcome: Outcome): ProfileLayout {
 
 const ids = (layout: ProfileLayout) => [...layoutIds(layout)];
 
+/** The columns of a section that has them. */
+function columnsOf(section: LayoutSection): FlowSection["columns"] {
+  if (section.kind !== "flow") throw new Error(`${section.id} is a canvas`);
+  return section.columns;
+}
+
+/** A section as its outline would describe it. */
+const outlineOf = (section: LayoutSection): SectionOutline =>
+  section.kind === "canvas"
+    ? { canvas: section.aspect }
+    : columnsOf(section).map((column) => column.span);
+
 test("every template builds a valid layout with one header and fresh ids", () => {
   const seen = new Set<string>();
-  for (const template of LAYOUT_TEMPLATES) {
+  assert.equal(
+    ALL_TEMPLATES.length,
+    LAYOUT_TEMPLATES.length + CANVAS_TEMPLATES.length,
+  );
+  for (const template of ALL_TEMPLATES) {
     assert.ok(!seen.has(template.id), `duplicate template id ${template.id}`);
     seen.add(template.id);
     assert.equal(template.name.length, 3);
@@ -60,11 +84,87 @@ test("every template builds a valid layout with one header and fresh ids", () =>
     );
     assert.equal(headers.length, 1, template.id);
     assert.deepEqual(
-      built.sections.map((section) => section.columns.map((c) => c.span)),
-      template.outline.map((spans) => [...spans]),
+      built.sections.map(outlineOf),
+      template.outline.map((outline) =>
+        Array.isArray(outline) ? [...outline] : outline,
+      ),
       `${template.id}: outline matches the sections`,
     );
   }
+});
+
+test("the canvas templates place placeholders, words in the reader's language and real blocks", () => {
+  for (const template of CANVAS_TEMPLATES) {
+    let counter = 0;
+    const id = () => `c${String(++counter).padStart(5, "0")}`;
+    const built = template.build(id, "es");
+    const canvas = built.sections.find((section) => section.kind === "canvas");
+    assert.ok(canvas && canvas.kind === "canvas", template.id);
+    // Images are placeholders the owner fills: no source, nothing drawn.
+    const images = canvas.elements.filter(
+      (element) => element.type === "image",
+    );
+    assert.ok(images.length >= 1, template.id);
+    for (const image of images)
+      if (image.type === "image") assert.equal(image.config.source, null);
+    // Every box lies inside the canvas.
+    for (const element of canvas.elements) {
+      assert.ok(element.box.x + element.box.w <= 1 + 1e-9, element.id);
+      assert.ok(
+        element.box.y + element.box.h <= canvas.aspect + 1e-9,
+        element.id,
+      );
+    }
+    // Words follow the locale asked for.
+    const words = canvas.elements.flatMap((element) =>
+      element.type === "text" ? [element.config.text] : [],
+    );
+    assert.ok(words.length >= 1, template.id);
+    const portuguese = template
+      .build(() => `p${String(++counter).padStart(5, "0")}`, "pt-BR")
+      .sections.flatMap((section) =>
+        section.kind === "canvas"
+          ? section.elements.flatMap((element) =>
+              element.type === "text" ? [element.config.text] : [],
+            )
+          : [],
+      );
+    assert.notDeepEqual(words, portuguese, `${template.id} is translated`);
+    // A text left at the theme's colour sits on a backdrop toned dark, so
+    // it is drawn light in the light theme too, as the dark picture or card
+    // under it needs.
+    const automatic = canvas.elements.filter(
+      (element) => element.type === "text" && element.config.color === null,
+    );
+    if (automatic.length) {
+      assert.ok(canvas.background?.color, template.id);
+      assert.equal(canvas.background?.tone, "dark", template.id);
+    }
+    // The embedded blocks count like any other: one of each here.
+    const embedded = [...layoutElements(built)].filter(
+      ({ element }) => element.type === "block",
+    );
+    assert.ok(embedded.length >= 1, template.id);
+  }
+});
+
+test("applying a canvas template keeps the owner's header and takes the locale", () => {
+  const layout = ok(
+    updateBlockConfig(defaultLayout(), "identity", { bio: false }),
+  );
+  const poster = ok(applyTemplate(layout, "poster", "en"));
+  const header = findBlock(poster, "identity");
+  assert.ok(header && header.block.type === "identity");
+  if (header.block.type === "identity")
+    assert.equal(header.block.config.bio, false);
+  const words = poster.sections.flatMap((section) =>
+    section.kind === "canvas"
+      ? section.elements.flatMap((element) =>
+          element.type === "text" ? [element.config.text] : [],
+        )
+      : [],
+  );
+  assert.deepEqual(words, ["Playing since forever"]);
 });
 
 test("a template keeps the owner's header and page, and nothing else", () => {
@@ -83,9 +183,13 @@ test("a template keeps the owner's header and page, and nothing else", () => {
     // The template decides the header's shape.
     assert.equal(header.block.config.variant, "card");
   }
-  assert.deepEqual(sidebar.page, { width: "wide", density: "spacious" });
+  assert.deepEqual(sidebar.page, {
+    width: "wide",
+    density: "spacious",
+    background: null,
+  });
   assert.deepEqual(
-    sidebar.sections.map((section) => section.columns.map((c) => c.span)),
+    sidebar.sections.map((section) => columnsOf(section).map((c) => c.span)),
     [[4, 8], [12]],
   );
   // Nothing else from the old layout survives under its old id.
@@ -106,10 +210,10 @@ test("a section is duplicated whole, right after itself, with new ids", () => {
   let layout = ok(addSection(defaultLayout(), [4, 8], 2));
   const source = layout.sections[2];
   const heading0 = addBlock(layout, "heading", {
-    columnId: source.columns[0].id,
+    columnId: columnsOf(source)[0].id,
   });
   layout = ok(heading0);
-  layout = ok(addBlock(layout, "text", { columnId: source.columns[1].id }));
+  layout = ok(addBlock(layout, "text", { columnId: columnsOf(source)[1].id }));
   layout = ok(
     updateBlockConfig(layout, heading0.ok ? heading0.focus! : "", {
       text: "Favoritos",
@@ -121,23 +225,23 @@ test("a section is duplicated whole, right after itself, with new ids", () => {
   const copy = twice.sections[3];
   assert.ok(outcome.ok && outcome.focus === copy.id);
   assert.deepEqual(
-    copy.columns.map((column) => column.span),
+    columnsOf(copy).map((column) => column.span),
     [4, 8],
   );
   assert.deepEqual(
-    copy.columns.map((column) => column.blocks.map((block) => block.type)),
-    twice.sections[2].columns.map((column) =>
+    columnsOf(copy).map((column) => column.blocks.map((block) => block.type)),
+    columnsOf(twice.sections[2]).map((column) =>
       column.blocks.map((block) => block.type),
     ),
   );
-  const heading = copy.columns[0].blocks[0];
+  const heading = columnsOf(copy)[0].blocks[0];
   assert.equal(heading.type, "heading");
   if (heading.type === "heading")
     assert.equal(heading.config.text, "Favoritos");
   const all = ids(twice);
   assert.equal(new Set(all).size, all.length, "every id is unique");
   const original = new Set(ids(layout));
-  for (const id of [copy.id, ...copy.columns.map((c) => c.id)])
+  for (const id of [copy.id, ...columnsOf(copy).map((c) => c.id)])
     assert.ok(!original.has(id));
 });
 
@@ -163,7 +267,7 @@ test("duplicating stops at the section and per-type limits", () => {
 
   // Games allow six: a section with four cannot be copied.
   let games = ok(addSection(defaultLayout(), [12], 2));
-  const column = games.sections[2].columns[0].id;
+  const column = columnsOf(games.sections[2])[0].id;
   for (let count = 0; count < 4; count++) games = ok(addGames(games, column));
   const refused = duplicateSection(games, games.sections[2].id);
   assert.equal(refused.ok, false);

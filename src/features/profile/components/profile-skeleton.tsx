@@ -1,7 +1,10 @@
 import { defaultLayout } from "@/features/profile/layout/default-layout";
 import { resolveSectionGrid } from "@/features/profile/layout/profile-layout";
-import type { ProfileBlock } from "@/features/profile/layout/layout-blocks";
-import { BlockSkeleton } from "./layout/block-skeletons";
+import type {
+  ProfileBlock,
+  ProfileLayout,
+} from "@/features/profile/layout/layout-blocks";
+import { BlockSkeleton, CanvasSkeleton } from "./layout/block-skeletons";
 import { ProfileActionsSkeleton } from "./profile-actions-skeleton";
 import {
   LayoutBlockFrame,
@@ -29,9 +32,14 @@ import {
  * sizes at each width are the page's; only the banner is drawn in utilities,
  * with the page's geometry, to keep the placeholder fill rather than the
  * empty banner's colour.
+ *
+ * The route's loading state knows no layout and draws the default. Given a
+ * layout (a caller that already read it, the Studio's preview), it draws
+ * that one: a canvas as a box of its aspect, so the hand-over keeps the
+ * artboard's room.
  */
-export function ProfileSkeleton() {
-  const layout = defaultLayout();
+export function ProfileSkeleton({ layout: given }: { layout?: ProfileLayout }) {
+  const layout = given ?? defaultLayout();
   return (
     <main
       className="profile-page social-skeleton"
@@ -43,6 +51,8 @@ export function ProfileSkeleton() {
       <div className={layoutPageClass()}>
         <div className={layoutStackClass(layout.page)}>
           {layout.sections.map((section) => {
+            if (section.kind === "canvas")
+              return <CanvasSkeleton key={section.id} section={section} />;
             const placements = resolveSectionGrid(section);
             return (
               <LayoutSection key={section.id} section={section}>

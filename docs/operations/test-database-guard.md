@@ -19,12 +19,31 @@ Refusing to run database tests against a non-test database. DIRECT_URL: <host:po
 
 It names the variable and the host, never the credentials.
 
+## Provider credentials
+
+Guarding the connections was not enough: `.env.local` also holds production's provider credentials, and a browser QA run once sent its e2e uploads to the production Square Blob bucket. So the same loader settles these credentials after `.env.test.local` and before `.env.local` is applied, and a test run holds one only when the shell or `.env.test.local` sets it:
+
+| Credential                                                                        | Why a test run must not hold production's                                                                                     | Without a test value of its own                                                                                                             |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SQUARE_BLOB_ACCESS_KEY_ID`, `SQUARE_BLOB_SECRET_ACCESS_KEY`                      | Uploads, their rollbacks and the `media_delete_queue` drain after every `/api/v1` write put and delete objects in the bucket  | Empty: an upload is refused before anything is stored (`upload_unavailable` or `upload_failed`), and the specs skip their real-upload steps |
+| `VAPID_PRIVATE_KEY`, `PUSH_DISPATCH_SECRET`                                       | They sign pushes to real devices                                                                                              | Empty: `/api/push/dispatch` answers 503 and the launcher's push worker does not start                                                       |
+| `STEAM_API_KEY`                                                                   | The production key's Steam Web API quota                                                                                      | Empty: Steam still connects, without the name and current game, as designed                                                                 |
+| `SQUARE_TOKEN`, `CLOUDFLARE_API_TOKEN`, `SUPABASE_SECRET_KEY`, `IMGCHEST_API_KEY` | Deploys and replica environments, the edge, legacy hosts that still accept writes                                             | Empty                                                                                                                                       |
+| `RESEND_API_KEY`                                                                  | Email from the production sender (fixture addresses bounce)                                                                   | Inert: `getAuth` does not start without a value; a send fails at Resend and nothing is delivered                                            |
+| `TWITCH_CLIENT_SECRET`                                                            | App tokens minted on the production Twitch client (live status on profiles; IGDB itself is only called by the catalogue sync) | Inert: Better Auth's Twitch provider needs a value; Twitch refuses it and live status shows nothing                                         |
+
+- **Not set by the shell or `.env.test.local`**: set by the loader, empty or to the inert value `withheld-by-the-test-guard`. dotenv and Next's own env loading never override a variable that is already set, empty included, and child processes inherit it (the E2E server, Playwright's workers, each `node --test` file). One line names what production would have supplied: `Test environment: production credentials withheld (...)`.
+- **Set by the shell or `.env.test.local`**: kept, so a test account (a test bucket, a test Twitch application) works.
+- **Set to the value the production files hold**, copied into `.env.test.local` or exported: refused, naming the variable, never the value.
+
+Kept on purpose, because none writes to or spends from a service in a test run: the TLS material of the guarded connections, `BETTER_AUTH_SECRET`, `TURNSTILE_SECRET_KEY`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET` and `IGDB_WEBHOOK_SECRET`. A unit test fails when a secret in `scripts/deploy/production-env.mjs` is in none of these lists, so a new provider needs a decision here before it can reach a test run.
+
 ## Where it runs
 
 - `npm run test:db` preloads `scripts/testing/require-test-database.ts` in every test process, and every `tests/db/*.test.mts` imports it on its first line, so a file run on its own is guarded too.
 - `playwright.config.ts` runs it before a fixture connects or the E2E server starts.
 - `tests/e2e/fixtures/account.ts`, `tests/db/harness.mts`, `tests/helpers/real-redis.mts` and `npm run e2e:clean` run it themselves.
-- A unit test (`tests/unit/server/testing/test-database-guard.test.mts`) fails if any of these stops calling it.
+- A unit test (`tests/unit/server/testing/test-database-guard.test.mts`) fails if any of these stops calling it, and `tests/unit/server/testing/load-test-environment.test.mts` runs the loader against throwaway env files to check what a run finally sees.
 
 ## Running tests locally
 
@@ -43,5 +62,7 @@ REDIS_TEST_URL=
 ```
 
 Exported shell variables win over both files. With Redis empty, the Redis-backed tests skip instead of borrowing production.
+
+To exercise a provider for real, give the run its own credential here, never production's (that is refused). Real uploads, for instance, need a test bucket's `SQUARE_BLOB_ACCESS_KEY_ID` and `SQUARE_BLOB_SECRET_ACCESS_KEY` (with `SQUARE_BLOB_ENDPOINT` and `SQUARE_BLOB_BUCKET` if they differ); its images are served from the `NEXT_PUBLIC_MEDIA_BASE_URL` the build inlined, so they show broken unless that build used the test bucket's address.
 
 `npm run e2e:clean` is test tooling and is guarded like the rest: it cannot clean production. Removing leftover fixture accounts from production would be a deliberate operation, not a test command.

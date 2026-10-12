@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   BLOCK_TYPES,
   createBlock,
+  type FlowSection,
+  type LayoutSection,
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks.ts";
 import { defaultLayout } from "@/features/profile/layout/default-layout.ts";
@@ -13,9 +15,14 @@ import {
   ownerLayoutState,
   publicLayoutState,
   readLayoutPublish,
+  layoutMediaIds,
   readLayoutSave,
 } from "@/features/profile/server/api/profile-layout-contract.ts";
 import { RESOURCES } from "@/features/docs/api-reference.ts";
+import {
+  BACKGROUND_TONES,
+  backgroundSchema,
+} from "@/features/profile/layout/profile-layout.ts";
 
 /**
  * What the Profile Studio endpoints accept and answer, held without a
@@ -27,10 +34,16 @@ import { RESOURCES } from "@/features/docs/api-reference.ts";
 const save = (layout: unknown, version: unknown) =>
   readLayoutSave(JSON.stringify({ layout, version }));
 
+/** The columns of a section that has them; these layouts are flow sections. */
+function columnsOf(section: LayoutSection): FlowSection["columns"] {
+  if (section.kind !== "flow") throw new Error(`${section.id} is a canvas`);
+  return section.columns;
+}
+
 function withTextSection(body: string): ProfileLayout {
   const layout = defaultLayout();
   layout.sections.push({
-    ...layout.sections[1],
+    ...(layout.sections[1] as FlowSection),
     id: "textsection",
     columns: [
       {
@@ -53,6 +66,103 @@ test("a valid layout with a version is accepted as sent", () => {
   if (!result.ok) return;
   assert.equal(result.version, 0);
   assert.deepEqual(result.layout, layout);
+});
+
+/**
+ * The default layout plus an image block, as a client of schema 1 sends it:
+ * no section kind, no backgrounds, the block style without its newer fields
+ * and the image block naming its screenshot directly.
+ */
+function schemaOneDocument() {
+  const layout = defaultLayout();
+  return {
+    schema: 1,
+    page: { width: layout.page.width, density: layout.page.density },
+    sections: layout.sections.map((section) => {
+      const flow = section as FlowSection;
+      return {
+        id: flow.id,
+        gap: flow.gap,
+        tablet: flow.tablet,
+        stackOrder: flow.stackOrder,
+        surface: flow.surface,
+        valign: flow.valign,
+        columns: flow.columns.map((column) => ({
+          ...column,
+          blocks: column.blocks.map((block) => ({
+            id: block.id,
+            type: block.type,
+            visibility: block.visibility,
+            style: {
+              surface: block.style.surface,
+              padding: block.style.padding,
+              align: block.style.align,
+              height: block.style.height,
+            },
+            config: block.config,
+          })),
+        })),
+      };
+    }),
+  };
+}
+
+test("a schema 1 save is upgraded and stored as schema 2", () => {
+  const sent = schemaOneDocument();
+  sent.sections[1].columns[0].blocks.push({
+    id: "oldimage",
+    type: "image",
+    visibility: { mobile: true, tablet: true, desktop: true },
+    style: { surface: "panel", padding: "md", align: "center", height: "auto" },
+    config: {
+      screenshot: "AbCdEf123",
+      aspect: "4/3",
+      fit: "contain",
+      caption: "Antiga",
+    } as never,
+  });
+  const result = save(sent, 3);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.version, 3);
+  // Exactly what the schema 2 editor would have sent for the same page.
+  const expected = defaultLayout();
+  columnsOf(expected.sections[1])[0].blocks.push({
+    ...createBlock("image", "oldimage"),
+    style: {
+      ...createBlock("image", "oldimage").style,
+      surface: "panel",
+      padding: "md",
+      align: "center",
+      height: "auto",
+    },
+    config: {
+      source: { kind: "screenshot", id: "AbCdEf123" },
+      alt: "",
+      aspect: "4/3",
+      fit: "contain",
+      caption: "Antiga",
+    },
+  });
+  assert.deepEqual(result.layout, expected);
+  assert.equal(result.layout.schema, 2);
+});
+
+test("an upgraded schema 1 save is still held to every rule", () => {
+  const broken = schemaOneDocument();
+  broken.sections[1].columns[0].span = 9;
+  const result = save(broken, 1);
+  assert.equal(result.ok, false);
+  if (!result.ok)
+    assert.deepEqual(
+      result.issues?.map((issue) => issue.code),
+      ["spans"],
+    );
+  // A schema nobody wrote is refused, not guessed at.
+  for (const schema of [0, 3, 99, "1"]) {
+    const unknown = save({ ...schemaOneDocument(), schema }, 1);
+    assert.equal(unknown.ok, false, String(schema));
+  }
 });
 
 test("the version must be a whole number of zero or more", () => {
@@ -94,7 +204,7 @@ test("an unknown block type is refused with a shape issue", () => {
 
 test("whole-document rules come back as named issues", () => {
   const layout = defaultLayout();
-  layout.sections[1].columns[0].span = 9;
+  columnsOf(layout.sections[1])[0].span = 9;
   const result = save(layout, 1);
   assert.equal(result.ok, false);
   if (result.ok) return;
@@ -141,10 +251,11 @@ test("at most twenty issues are sent back", () => {
   layout.sections = Array.from({ length: 12 }, () => ({
     ...section,
     id: "sameidee",
-    columns: [{ ...section.columns[0], id: "sameidee", blocks: [] }],
+    columns: [{ ...columnsOf(section)[0], id: "sameidee", blocks: [] }],
   }));
-  layout.sections[0].columns[0].blocks =
-    defaultLayout().sections[0].columns[0].blocks;
+  columnsOf(layout.sections[0])[0].blocks = columnsOf(
+    defaultLayout().sections[0],
+  )[0].blocks;
   const result = save(layout, 1);
   assert.equal(result.ok, false);
   if (result.ok) return;
@@ -256,16 +367,51 @@ test("a visitor gets the published layout, or the default and says which", () =>
   assert.deepEqual(publicLayoutState(null), {
     layout: defaultLayout(),
     customized: false,
+    media: {},
   });
   assert.deepEqual(publicLayoutState({ schema: 1 }), {
     layout: defaultLayout(),
     customized: false,
+    media: {},
   });
   const published = withTextSection("hi");
   assert.deepEqual(publicLayoutState(published), {
     layout: published,
     customized: true,
+    media: {},
   });
+});
+
+test("the public read names only the media the published document uses", () => {
+  const published = withTextSection("hi");
+  columnsOf(published.sections[0])[0].blocks[1].style.background = {
+    color: null,
+    media: { kind: "media", id: "MediaOne1" },
+    fit: "cover",
+    position: "center",
+    dim: 20,
+    tone: "auto",
+  };
+  columnsOf(published.sections[2])[0].blocks.push({
+    ...createBlock("image", "mediaimage"),
+    config: {
+      ...createBlock("image", "mediaimage").config,
+      source: { kind: "media", id: "MediaTwo2" },
+    },
+  });
+  assert.deepEqual(layoutMediaIds(published).sort(), [
+    "MediaOne1",
+    "MediaTwo2",
+  ]);
+  const resolved = new Map([
+    ["MediaOne1", { url: "https://media.test/one.webp", width: 10, height: 5 }],
+    // An id the owner holds but the document does not name never leaves.
+    ["Unused999", { url: "https://media.test/x.webp", width: 1, height: 1 }],
+  ]);
+  const state = publicLayoutState(published, resolved);
+  assert.deepEqual(Object.keys(state.media), ["MediaOne1"]);
+  // The default layout names nothing, whatever the resolver holds.
+  assert.deepEqual(publicLayoutState(null, resolved).media, {});
 });
 
 test("the reference names every block type there is, in every language", () => {
@@ -279,4 +425,13 @@ test("the reference names every block type there is, in every language", () => {
   for (const text of note)
     for (const type of BLOCK_TYPES)
       assert.match(text, new RegExp(`\\b${type}\\b`), `${type} in "${text}"`);
+  // And every field of a background, with the tone's three values: a field
+  // the schema requires and the reference leaves out is a refused save
+  // nobody can explain.
+  for (const text of note)
+    for (const word of [
+      ...Object.keys(backgroundSchema.shape),
+      ...BACKGROUND_TONES,
+    ])
+      assert.match(text, new RegExp(`\\b${word}\\b`), `${word} in "${text}"`);
 });

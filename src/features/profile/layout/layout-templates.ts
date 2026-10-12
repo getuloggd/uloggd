@@ -2,11 +2,27 @@ import {
   createBlock,
   type BlockOf,
   type BlockType,
-  type LayoutSection,
+  type CanvasElement,
+  type CanvasSection,
+  type FlowSection,
   type ProfileBlock,
   type ProfileLayout,
 } from "./layout-blocks";
-import { DEFAULT_PAGE, DEFAULT_SECTION, LAYOUT_SCHEMA } from "./profile-layout";
+import {
+  createElement,
+  type ElementBox,
+  type ElementConfig,
+  type EmbeddableBlockType,
+} from "./layout-canvas";
+import {
+  ALL_DEVICES,
+  DEFAULT_BACKGROUND,
+  DEFAULT_CANVAS,
+  DEFAULT_PAGE,
+  DEFAULT_SECTION,
+  LAYOUT_SCHEMA,
+  type LayoutBackground,
+} from "./profile-layout";
 
 /**
  * Whole layouts to start from.
@@ -17,18 +33,33 @@ import { DEFAULT_PAGE, DEFAULT_SECTION, LAYOUT_SCHEMA } from "./profile-layout";
  * the default layout, with configurations chosen to make it read as its own
  * page, and is applied through `applyTemplate`, which keeps the owner's own
  * header and checks the result like every other edit.
+ *
+ * Two of them open with a canvas. Their images are placeholders (an element
+ * with no source), which the editor draws as such and visitors do not see,
+ * until the owner picks a picture; the words on them are the owner's to
+ * change, written in the language the editor is read in.
  */
 
 type Tri = readonly [pt: string, en: string, es: string];
 type NewId = () => string;
 
+export type TemplateLocale = "pt-BR" | "en" | "es";
+
+/** A flow section's column spans, or a canvas with its aspect, for the gallery's thumbnails. */
+export type SectionOutline = readonly number[] | { readonly canvas: number };
+
 export type LayoutTemplate = {
   id: string;
   name: Tri;
   description: Tri;
-  /** Column spans of each section, for the gallery's thumbnails. */
-  outline: readonly (readonly number[])[];
-  build: (id: NewId) => ProfileLayout;
+  outline: readonly SectionOutline[];
+  build: (id: NewId, locale?: TemplateLocale) => ProfileLayout;
+};
+
+const localeIndex: Record<TemplateLocale, 0 | 1 | 2> = {
+  "pt-BR": 0,
+  en: 1,
+  es: 2,
 };
 
 function block<T extends BlockType>(
@@ -48,8 +79,8 @@ function block<T extends BlockType>(
 function section(
   id: NewId,
   columns: { span: number; blocks: ProfileBlock[] }[],
-  settings: Partial<Omit<LayoutSection, "id" | "columns">> = {},
-): LayoutSection {
+  settings: Partial<Omit<FlowSection, "id" | "columns" | "kind">> = {},
+): FlowSection {
   return {
     id: id(),
     ...DEFAULT_SECTION,
@@ -58,7 +89,93 @@ function section(
   };
 }
 
-const layout = (sections: LayoutSection[]): ProfileLayout => ({
+type MakeElement = (id: NewId, locale: TemplateLocale) => CanvasElement;
+
+function canvas(
+  id: NewId,
+  locale: TemplateLocale,
+  aspect: number,
+  elements: MakeElement[],
+  settings: Partial<Pick<CanvasSection, "phone" | "background">> = {},
+): CanvasSection {
+  return {
+    id: id(),
+    ...DEFAULT_CANVAS,
+    aspect,
+    ...settings,
+    elements: elements.map((make) => make(id, locale)),
+  };
+}
+
+type Placed = {
+  box: ElementBox;
+  rotation?: number;
+  opacity?: number;
+};
+
+// The boxes above are written for the canvas they sit in; the aspect given
+// to `createElement` here is the largest, so the clamp changes none of them.
+const image =
+  (placed: Placed, config: Partial<ElementConfig<"image">> = {}): MakeElement =>
+  (id) => ({
+    ...createElement("image", id(), 3, { box: placed.box, config }),
+    rotation: placed.rotation ?? 0,
+    opacity: placed.opacity ?? 1,
+  });
+
+const text =
+  (
+    placed: Placed,
+    words: Tri,
+    config: Partial<ElementConfig<"text">> = {},
+  ): MakeElement =>
+  (id, locale) => ({
+    ...createElement("text", id(), 3, {
+      box: placed.box,
+      config: { ...config, text: words[localeIndex[locale]] },
+    }),
+    rotation: placed.rotation ?? 0,
+    opacity: placed.opacity ?? 1,
+  });
+
+const shape =
+  (placed: Placed, config: Partial<ElementConfig<"shape">> = {}): MakeElement =>
+  (id) => ({
+    ...createElement("shape", id(), 3, { box: placed.box, config }),
+    rotation: placed.rotation ?? 0,
+    opacity: placed.opacity ?? 1,
+  });
+
+const embedded =
+  <T extends EmbeddableBlockType>(
+    placed: Placed,
+    type: T,
+    config: Partial<BlockOf<T>["config"]> = {},
+  ): MakeElement =>
+  (id) => ({
+    id: id(),
+    type: "block",
+    box: placed.box,
+    rotation: placed.rotation ?? 0,
+    opacity: placed.opacity ?? 1,
+    locked: false,
+    visibility: { ...ALL_DEVICES },
+    config: { block: block(id, type, config) },
+  });
+
+/**
+ * Behind a canvas whose words sit on a dark picture or a dark card: dark,
+ * and toned dark, so its texts (the theme's colour, as a new text has) and
+ * its embedded blocks are drawn light in the light theme too, and the words
+ * still read while the picture is an empty placeholder.
+ */
+const DARK_BACKDROP: LayoutBackground = {
+  ...DEFAULT_BACKGROUND,
+  color: "#14161c",
+  tone: "dark",
+};
+
+const layout = (sections: (FlowSection | CanvasSection)[]): ProfileLayout => ({
   schema: LAYOUT_SCHEMA,
   page: { ...DEFAULT_PAGE },
   sections,
@@ -284,6 +401,148 @@ export const LAYOUT_TEMPLATES: readonly LayoutTemplate[] = [
   },
 ];
 
+export const CANVAS_TEMPLATES: readonly LayoutTemplate[] = [
+  {
+    id: "poster",
+    name: ["Pôster", "Poster", "Póster"],
+    description: [
+      "Uma imagem grande com uma frase sua, seus números e suas redes por cima.",
+      "One big picture with a line of yours, your numbers and your links over it.",
+      "Una imagen grande con una frase tuya, tus números y tus redes encima.",
+    ],
+    outline: [[12], { canvas: 0.5 }, [12]],
+    build: (id, locale = "pt-BR") =>
+      layout([
+        section(id, [
+          {
+            span: 12,
+            blocks: [block(id, "identity"), block(id, "shortcuts")],
+          },
+        ]),
+        canvas(
+          id,
+          locale,
+          0.5,
+          [
+            image({ box: { x: 0, y: 0, w: 1, h: 0.5 } }, { radius: "lg" }),
+            shape(
+              { box: { x: 0, y: 0, w: 1, h: 0.5 }, opacity: 0.4 },
+              { fill: "#000000", radius: "lg" },
+            ),
+            // Room for two lines at this size (1.2 each), beside the numbers.
+            text(
+              { box: { x: 0.05, y: 0.27, w: 0.46, h: 0.18 } },
+              [
+                "Jogando desde sempre",
+                "Playing since forever",
+                "Jugando desde siempre",
+              ],
+              { size: 0.06 },
+            ),
+            embedded({ box: { x: 0.05, y: 0.05, w: 0.3, h: 0.1 } }, "social", {
+              variant: "icons",
+            }),
+            embedded({ box: { x: 0.55, y: 0.3, w: 0.4, h: 0.17 } }, "stats", {
+              variant: "inline",
+              metrics: ["library", "reviews", "lists"],
+            }),
+          ],
+          { background: DARK_BACKDROP },
+        ),
+        section(
+          id,
+          [
+            {
+              span: 12,
+              blocks: [
+                block(id, "showcase"),
+                block(id, "games", { variant: "grid", count: 12 }),
+                block(id, "activity"),
+                block(id, "comments"),
+              ],
+            },
+          ],
+          { gap: "lg" },
+        ),
+      ]),
+  },
+  {
+    id: "card",
+    name: ["Cartão", "Card", "Tarjeta"],
+    description: [
+      "Um cartão de apresentação: uma foto, duas linhas suas e seus atalhos.",
+      "A calling card: a picture, two lines of yours and your shortcuts.",
+      "Una tarjeta de presentación: una foto, dos líneas tuyas y tus atajos.",
+    ],
+    outline: [[12], { canvas: 0.6667 }, [12]],
+    build: (id, locale = "pt-BR") =>
+      layout([
+        section(id, [{ span: 12, blocks: [block(id, "identity")] }]),
+        canvas(
+          id,
+          locale,
+          0.6667,
+          [
+            shape(
+              { box: { x: 0, y: 0, w: 1, h: 0.6667 } },
+              { fill: "#14161c", radius: "lg" },
+            ),
+            image(
+              { box: { x: 0.04, y: 0.1533, w: 0.36, h: 0.36 } },
+              { radius: "md" },
+            ),
+            text(
+              { box: { x: 0.44, y: 0.15, w: 0.52, h: 0.09 } },
+              ["Olá, eu sou...", "Hi, I am...", "Hola, soy..."],
+              { size: 0.05 },
+            ),
+            text(
+              { box: { x: 0.44, y: 0.26, w: 0.52, h: 0.1 } },
+              [
+                "Jogos, avaliações e listas, do meu jeito.",
+                "Games, reviews and lists, my way.",
+                "Juegos, reseñas y listas, a mi manera.",
+              ],
+              {
+                size: 0.025,
+                font: "body",
+                weight: "regular",
+                color: "#b8bcc8",
+              },
+            ),
+            embedded(
+              { box: { x: 0.44, y: 0.4, w: 0.52, h: 0.22 } },
+              "shortcuts",
+              { items: ["games", "reviews", "lists", "shots"] },
+            ),
+          ],
+          { phone: "stack", background: DARK_BACKDROP },
+        ),
+        section(
+          id,
+          [
+            {
+              span: 12,
+              blocks: [
+                block(id, "showcase"),
+                block(id, "reviews", { count: 3 }),
+                block(id, "lists", { count: 4 }),
+                block(id, "comments"),
+              ],
+            },
+          ],
+          { gap: "lg" },
+        ),
+      ]),
+  },
+];
+
+/** Every template the editor offers: the flow ones, then the canvas ones. */
+export const ALL_TEMPLATES: readonly LayoutTemplate[] = [
+  ...LAYOUT_TEMPLATES,
+  ...CANVAS_TEMPLATES,
+];
+
 export function findTemplate(templateId: string) {
-  return LAYOUT_TEMPLATES.find((template) => template.id === templateId);
+  return ALL_TEMPLATES.find((template) => template.id === templateId);
 }

@@ -150,6 +150,27 @@ export function refusalMessage(
         "The layout is too large to save. Shorten some text or remove blocks.",
         "El diseño es demasiado grande para guardar. Acorta algún texto o quita bloques.",
       );
+    case "locked":
+      return tri(
+        lang,
+        "Esse elemento está bloqueado. Desbloqueie para mover ou redimensionar.",
+        "That element is locked. Unlock it to move or resize it.",
+        "Ese elemento está bloqueado. Desbloquéalo para moverlo o cambiarle el tamaño.",
+      );
+    case "bounds":
+      return tri(
+        lang,
+        "Isso sairia do canvas. Cada elemento precisa caber inteiro nele.",
+        "That would leave the canvas. Every element has to fit inside it.",
+        "Eso saldría del lienzo. Cada elemento tiene que caber entero en él.",
+      );
+    case "canvas":
+      return tri(
+        lang,
+        "Isso não funciona em um canvas: use as ações do elemento.",
+        "That does not work on a canvas: use the element's own actions.",
+        "Eso no funciona en un lienzo: usa las acciones del elemento.",
+      );
   }
 }
 
@@ -430,18 +451,18 @@ export function emptyBlockText(lang: UiLang, block: ProfileBlock): string {
         "Tus capturas de pantalla aparecen aquí cuando subas alguna.",
       );
     case "image":
-      return block.config.screenshot
+      return block.config.source
         ? tri(
             lang,
-            "A captura escolhida não está mais disponível. Escolha outra nas propriedades.",
-            "The picked screenshot is no longer available. Pick another in the properties.",
-            "La captura elegida ya no está disponible. Elige otra en las propiedades.",
+            "A imagem escolhida não está mais disponível. Escolha outra nas propriedades.",
+            "The picked image is no longer available. Pick another in the properties.",
+            "La imagen elegida ya no está disponible. Elige otra en las propiedades.",
           )
         : tri(
             lang,
-            "Escolha uma das suas capturas nas propriedades do bloco.",
-            "Pick one of your screenshots in the block's properties.",
-            "Elige una de tus capturas en las propiedades del bloque.",
+            "Escolha uma imagem sua, uma captura ou a capa de um jogo nas propriedades do bloco.",
+            "Pick an image of yours, a screenshot or a game's cover in the block's properties.",
+            "Elige una imagen tuya, una captura o la portada de un juego en las propiedades del bloque.",
           );
     case "text":
       return tri(

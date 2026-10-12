@@ -5,19 +5,24 @@ import {
   resetOwnLayout,
   saveOwnLayout,
 } from "@/features/profile/server/api/profile-layout";
+import { readOwnLayoutMedia } from "@/features/profile/server/api/profile-layout-media";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
  * The owner's Profile Studio layout: the draft they are editing, the copy
- * visitors see, and the version every save must name.
+ * visitors see, and the version every save must name, plus `media`, every
+ * image they have uploaded for it by id, since the draft may name any.
  */
 export const GET = apiRoute({
   scope: "profile.read",
   bucket: "read",
   handle: async ({ identity, db }) => ({
-    data: await db((client) => readOwnLayout(client, identity.profileId)),
+    data: await db(async (client) => ({
+      ...(await readOwnLayout(client, identity.profileId)),
+      media: await readOwnLayoutMedia(client, identity.profileId),
+    })),
   }),
 });
 

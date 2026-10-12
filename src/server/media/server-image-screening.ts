@@ -248,10 +248,16 @@ export async function classifyPublishedImage(processed: Buffer) {
 
 export { InvalidUserImageError as InvalidProfileImageError };
 
+/**
+ * The kinds a profile page shows whole and cannot veil: a sensitive verdict
+ * is a refusal (the route answers 422), not a flag as on a screenshot.
+ */
+export type ScreenedImageKind = "avatar" | "banner" | "layout";
+
 /** Decode once, publish only the normalized bytes that were classified. */
 export async function screenProfileImage(
   input: Buffer,
-  kind: "avatar" | "banner",
+  kind: ScreenedImageKind,
   mime?: string,
   options: ImageProcessingOptions = {},
 ) {

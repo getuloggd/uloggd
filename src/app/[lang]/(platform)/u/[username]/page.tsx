@@ -32,6 +32,7 @@ import { getAuthUser } from "@/server/auth/session";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import "@/features/profile/styles/profile.css";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cssUrl } from "@/shared/utils/css-url";
 
 type Props = PageProps<"/[lang]/u/[username]">;
 
@@ -164,7 +165,7 @@ export default async function ProfilePage({ params }: Props) {
         until={response.suspension[0].banned_until}
       />
     );
-  const [loaded, { layout }] = await Promise.all([details, layoutRead]);
+  const [loaded, { layout, media }] = await Promise.all([details, layoutRead]);
   if (loaded.error) throw loaded.error;
   const [summary, social, minerals] = loaded.data!;
   const bundle = shapeProfileBundle(
@@ -176,7 +177,9 @@ export default async function ProfilePage({ params }: Props) {
   // it opens the page; anywhere else the header draws it in its own box.
   const ownsTop = layoutOwnsPageBanner(layout);
   const pageBanner =
-    profile.banner_url && ownsTop ? getMediaUrl(profile.banner_url) : null;
+    profile.banner_url && ownsTop
+      ? cssUrl(getMediaUrl(profile.banner_url))
+      : null;
   const name = profile.display_name || `@${profile.username}`;
   return (
     <main
@@ -193,7 +196,7 @@ export default async function ProfilePage({ params }: Props) {
         ...(ownsTop ? {} : { marginTop: 0 }),
         ...(pageBanner
           ? ({
-              "--profile-banner-image": `url("${pageBanner.replace(/["\\\n\r]/g, encodeURIComponent)}")`,
+              "--profile-banner-image": pageBanner,
             } as CSSProperties)
           : {}),
       }}
@@ -249,6 +252,7 @@ export default async function ProfilePage({ params }: Props) {
       )}
       <ProfileLayoutRenderer
         layout={layout}
+        media={media}
         bundle={bundle}
         lang={lang}
         // Live presence asks Twitch and Steam, so each is its own boundary

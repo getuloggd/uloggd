@@ -1,6 +1,6 @@
 /** Own media is stored as immutable keys; legacy and identity-provider URLs remain readable. */
 export const MEDIA_KEY =
-  /^(avatars|banners|screenshots|journal)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(avif|webp)$/i;
+  /^(avatars|banners|screenshots|journal|layout)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(avif|webp)$/i;
 export const LEGACY_MEDIA_URL = /^https:\/\/(?:cdn\.)?imgchest\.com\//i;
 
 export function mediaBaseUrl() {

@@ -39,6 +39,15 @@ file cannot be called on the server).
 Inside flex rows, give the item that holds text `min-w-0` (and the text
 `truncate`), or a long name pushes the page sideways instead of being cut.
 
+A value that comes from data (a colour someone chose, a picture) goes in
+`style`, since Tailwind only generates the classes it can see. A picture's URL
+there, as a background or a custom property a stylesheet reads, goes through
+`cssUrl` (`src/shared/utils/css-url.ts`), never a template string: React
+escapes the server-rendered attribute for HTML, not the value for CSS, so a
+quote or a form feed in a URL would end the string and write declarations of
+its own. The helper draws only https addresses and paths on the site, and
+escapes everything that could end the string.
+
 ## Tokens
 
 The tokens in `src/styles/tokens.css` are exposed to Tailwind by an
@@ -59,6 +68,23 @@ The tokens in `src/styles/tokens.css` are exposed to Tailwind by an
 Tailwind's stock palette is switched off (`text-gray-400` does not exist), so a
 colour that ignores the themes cannot slip in. `white` and `black` remain for
 text and scrims over artwork, which keep their colour in every theme.
+
+A part of a page can take a theme of its own: `data-tone="dark"` or
+`data-tone="light"` on an element gives it and everything inside that
+theme's colours, whatever the visitor's theme (the profile's backgrounds use
+it, so the site's text stays readable over a colour or a picture the owner
+chose). The colour tokens live in a rule of their own in `tokens.css` for
+this reason, apart from the measures and layers, which a scoped theme must
+not declare again. Put `text-fg` on the toned element too: an inherited
+colour was resolved against the page's theme. CSS written against the root
+(`:root[data-theme="light"] .x`, the `[[data-theme=light]_&]:` variant)
+follows the visitor's theme, not the tone, so prefer tokens to theme
+variants for anything that may sit inside a toned part. Markdown's `<dark>`
+and `<light>` blocks do this: which side shows is a token
+(`--md-dark-display`, `--md-light-display`), so a block on a dark profile
+picture shows its dark side in the light theme too. Every token the light
+rule sets is declared again by the dark-tone rule, and every one gray or
+onyx sets by the light rule; `colour-contrast.test.mts` checks both.
 
 Type uses the pixel scale (`text-11`, `text-13`), never `text-xs`/`text-sm`:
 those also set a line-height, which the interface never does, so they change

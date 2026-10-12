@@ -642,6 +642,24 @@ export const profileInfractions = pgTable("profile_infractions", {
     .notNull(),
 });
 
+export const profileLayoutMedia = pgTable("profile_layout_media", {
+  id: text("id")
+    .default(sql`new_public_id()`)
+    .primaryKey()
+    .notNull(),
+  profileId: uuid("profile_id").notNull(),
+  storageKey: text("storage_key").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  bytes: integer("bytes").notNull(),
+  animated: boolean("animated")
+    .default(sql`false`)
+    .notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+    .defaultNow()
+    .notNull(),
+});
+
 export const profileModerationState = pgTable("profile_moderation_state", {
   profileId: uuid("profile_id").primaryKey().notNull(),
   bannedAt: timestamp("banned_at", {

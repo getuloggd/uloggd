@@ -17,7 +17,12 @@ exist, and whether port 3100 is taken.
 - **Owner's workstation**: production credentials live in `.env.local`.
   Everything below goes through `scripts/testing/load-test-environment.ts`,
   which loads `.env.test.local` first and refuses any non-test connection.
-  Never `source` or export `.env.local`, and never weaken the guard.
+  It also withholds production's provider credentials (Square Blob, push,
+  email, Steam, Twitch) from `.env.local`, so real uploads and the other
+  external writes are off unless `.env.test.local` gives a test credential
+  (a production one copied there is refused; see
+  `docs/operations/test-database-guard.md`). Never `source` or export
+  `.env.local`, and never weaken the guard.
 
 ## 1. Database
 

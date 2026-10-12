@@ -4,13 +4,13 @@ import {
   optionalBool,
   optionalOneOf,
   optionalStep,
-  optionalText,
   requireInt,
   requireSlug,
 } from "@/server/api/body";
 import { GAME_STATUSES } from "@/server/api/enums";
 import { ownedCollection } from "@/features/lists/server/api/collection";
 import { ApiFailure, apiRoute } from "@/server/api/route";
+import { optionalCoverUrl } from "@/features/library/server/api/custom-cover";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,7 +44,7 @@ export const POST = apiRoute({
     // something you say about a game you may not have tracked yet, and the
     // game page offers it beside the rating, which has always come through
     // here and created the row it needed.
-    const cover = optionalText(body, "cover_url", 2048);
+    const cover = optionalCoverUrl(body);
     const flags = FLAGS.map(
       (flag) => [flag, optionalBool(body, flag)] as const,
     ).filter(([, value]) => value !== null);
