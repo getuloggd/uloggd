@@ -14,6 +14,7 @@ import {
 import {
   TRIAGE_KEYS,
   triageActionLabel,
+  triageKeyLabel,
 } from "@/features/moderation/triage-keys";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -53,9 +54,9 @@ export function TriageHelp({
                 <Dialog.Description className={dialogDescriptionClass}>
                   {tri(
                     lang,
-                    "Na fila de denúncias, fora de um campo de texto. Cada tecla faz o mesmo que o botão do cartão em foco.",
-                    "In the report queue, outside a text field. Each key does what the focused card's button does.",
-                    "En la cola de denuncias, fuera de un campo de texto. Cada tecla hace lo mismo que el botón de la tarjeta enfocada.",
+                    "Na fila de denúncias, fora de um campo de texto. Cada tecla faz o mesmo que o botão do caso aberto; as que agem sobre uma conta ou um conteúdo pedem confirmação antes.",
+                    "In the report queue, outside a text field. Each key does what the open case's button does; the ones that act on an account or content ask first.",
+                    "En la cola de denuncias, fuera de un campo de texto. Cada tecla hace lo mismo que el botón del caso abierto; las que actúan sobre una cuenta o un contenido piden confirmación antes.",
                   )}
                 </Dialog.Description>
               </div>
@@ -69,16 +70,21 @@ export function TriageHelp({
             </Dialog.Close>
           </header>
           <dl className="m-0 grid gap-1">
-            {TRIAGE_KEYS.map(({ key, action }) => (
+            {TRIAGE_KEYS.map(({ keys, action }) => (
               <div
-                key={key}
-                className="flex min-h-9 items-center justify-between gap-4 rounded-8 px-2 text-12 text-dim odd:bg-inset"
+                key={action}
+                className="flex min-h-9 items-center justify-between gap-4 rounded-8 px-2 text-13 text-dim odd:bg-inset"
               >
                 <dt>{triageActionLabel(action, lang)}</dt>
-                <dd className="m-0">
-                  <kbd className="inline-grid min-w-7 place-items-center rounded-6 border border-control bg-raised px-1.5 py-0.5 font-mono text-11 text-fg shadow-[0_1px_0_var(--shell-line-strong)]">
-                    {key}
-                  </kbd>
+                <dd className="m-0 flex flex-none items-center gap-1 text-11 text-muted">
+                  {keys.map((key, index) => (
+                    <span key={key} className="inline-flex items-center gap-1">
+                      {index > 0 && <span aria-hidden>/</span>}
+                      <kbd className="inline-grid min-w-7 place-items-center rounded-6 border border-control bg-raised px-1.5 py-0.5 font-mono text-11 text-fg shadow-[0_1px_0_var(--shell-line-strong)]">
+                        {triageKeyLabel(key, lang)}
+                      </kbd>
+                    </span>
+                  ))}
                 </dd>
               </div>
             ))}

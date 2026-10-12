@@ -18,10 +18,14 @@ import {
  * a definer function. So the specs make a throwaway account, raise it through
  * the service role, and delete it afterwards.
  *
- * The console is utilities now, so the specs find its parts by role and by
- * the data attributes the markup carries (`data-moderation`,
- * `data-report-id`, `data-account-card`, `data-moderation-dialog`,
- * `data-written-row`) rather than by stylesheet class names.
+ * The queue is a list of cases (every report about the same thing is one),
+ * and a case opens beside the list on a desktop and over it on a phone. The
+ * specs find its parts by role and by the data attributes the markup carries
+ * (`data-moderation`, `data-case-key`, `data-case-row`, `data-case-detail`,
+ * `data-case-report`, `data-account-card`, `data-moderation-dialog`,
+ * `data-written-row`, `data-metric`) rather than by class names. Most narrow
+ * the queue to the account they made (`?find=`), so whatever else the test
+ * database holds cannot push their case off the first page.
  */
 test.describe("moderation", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
@@ -79,8 +83,24 @@ test.describe("moderation", () => {
     return page.getByLabel(/buscar usuário/i);
   }
 
-  function reportCard(page: Page, text: string) {
-    return page.locator("[data-report-id]:visible").filter({ hasText: text });
+  /** A case's row in the list, by something it shows (the author's handle). */
+  function caseRow(page: Page, text: string) {
+    return page.locator("[data-case-key]:visible").filter({ hasText: text });
+  }
+
+  /** The open case: beside the list on a desktop, in its sheet on a phone. */
+  function caseView(page: Page) {
+    return page.locator("[data-case-detail]:visible");
+  }
+
+  async function openCase(page: Page, text: string) {
+    await caseRow(page, text).locator("[data-case-row]").click();
+    await expect(caseView(page)).toBeVisible({ timeout: 15_000 });
+    return caseView(page);
+  }
+
+  function wide(page: Page) {
+    return (page.viewportSize()?.width ?? 1440) >= 1024;
   }
 
   test("the queue is closed to everybody who is not staff", async ({
@@ -103,42 +123,58 @@ test.describe("moderation", () => {
     });
     expect(rsc.headers()["content-type"]).toContain("text/x-component");
     expect(await rsc.text()).toContain("NEXT_HTTP_ERROR_FALLBACK;404");
+    // Nor can the route read a case for them.
+    const read = await context.request.get(
+      `/api/moderation?case=PROFILE:${plain.id}`,
+    );
+    expect(read.status()).toBe(404);
   });
 
-  test("a report can be read, noted and decided", async ({ page, context }) => {
+  test("a case can be read, noted and decided", async ({ page, context }) => {
     const moderator = await staffed(context);
     const offender = await createAccount("offender");
     accounts.push(offender);
     const details = `evidence ${Date.now().toString(36)}`;
     await fileReport(moderator, offender, { details });
 
-    await page.goto("/pt-BR/moderation");
+    await page.goto(`/pt-BR/moderation?find=${offender.username}`);
     await expect(page).toHaveTitle(/Moderação/);
-    const card = reportCard(page, details);
-    await expect(card).toHaveCount(1);
+    await expect(caseRow(page, offender.username)).toHaveCount(1);
+    const view = await openCase(page, offender.username);
+    await expect(page).toHaveURL(
+      new RegExp(`case=PROFILE(%3A|:)${offender.id}`),
+    );
 
-    // Both sides are named, and the reporter's words are labelled as theirs.
-    await expect(card).toContainText(offender.username);
-    await expect(card).toContainText(moderator.username);
-    await expect(card).toContainText("Detalhes do denunciante");
+    // The account, the report and its reporter's words, with who sent it.
+    await expect(view).toContainText(offender.username);
+    await expect(view).toContainText(moderator.username);
+    await expect(view).toContainText(details);
+    await expect(view.locator("[data-case-report]")).toHaveCount(1);
 
-    await card.getByRole("button", { name: /^resolver$/i }).click();
-    await expect(reportCard(page, details)).toBeHidden({ timeout: 15_000 });
+    await view.getByRole("button", { name: /nota interna/i }).click();
+    await view.locator("textarea").fill("checado contra o perfil");
+    await view.getByRole("button", { name: /^resolver$/i }).click();
+    await expect(caseRow(page, offender.username)).toBeHidden({
+      timeout: 15_000,
+    });
 
     // Decided on the server, not only on screen, and drawn as decided: who
     // decided, and the note as text rather than an input.
-    await page.goto("/pt-BR/moderation?status=RESOLVED");
-    const decided = reportCard(page, details);
-    await expect(decided).toBeVisible();
-    await expect(decided).toContainText(/decidida por/i);
+    await page.goto(
+      `/pt-BR/moderation?status=RESOLVED&find=${offender.username}`,
+    );
+    const decided = await openCase(page, offender.username);
+    await expect(decided).toContainText(/resolvido por/i);
+    await expect(decided).toContainText("checado contra o perfil");
     await expect(decided.locator("textarea")).toHaveCount(0);
   });
 
   /**
    * "Assumir análise" failed on every report: the route only accepted
-   * RESOLVED and DISMISSED, so the take came back refused.
+   * RESOLVED and DISMISSED, so the take came back refused. A case taken
+   * stays among the open ones, with who has it.
    */
-  test("a report can be taken, and waits under Em análise", async ({
+  test("a case can be taken, and waits under Em análise", async ({
     page,
     context,
   }) => {
@@ -148,41 +184,42 @@ test.describe("moderation", () => {
     const details = `take ${Date.now().toString(36)}`;
     await fileReport(moderator, offender, { details });
 
-    await page.goto("/pt-BR/moderation");
-    await reportCard(page, details)
-      .getByRole("button", { name: /assumir análise/i })
-      .click();
-    await expect(reportCard(page, details)).toBeHidden({ timeout: 15_000 });
-
-    await page.goto("/pt-BR/moderation?status=REVIEWING");
-    const taken = reportCard(page, details);
-    await expect(taken).toBeVisible();
-    await expect(taken).toContainText(/em análise com você/i);
+    await page.goto(`/pt-BR/moderation?find=${offender.username}`);
+    const view = await openCase(page, offender.username);
+    await view.getByRole("button", { name: /assumir análise/i }).click();
+    await expect(view).toContainText(/em análise com você/i, {
+      timeout: 15_000,
+    });
     await expect(
-      taken.getByRole("button", { name: /devolver à fila/i }),
+      view.getByRole("button", { name: /devolver à fila/i }),
     ).toBeVisible();
 
-    // "Minhas" holds what this moderator took, read by the database.
-    await page.getByRole("tab", { name: /minhas/i }).click();
-    await expect(page).toHaveURL(/[?&]mine=1/);
-    await expect(reportCard(page, details)).toBeVisible();
+    await page.goto(
+      `/pt-BR/moderation?status=REVIEWING&find=${offender.username}`,
+    );
+    await expect(caseRow(page, offender.username)).toBeVisible();
 
-    // The audit line of the take opens that report by id.
+    // "Meus" holds what this moderator took, read by the database.
+    await page.getByRole("tab", { name: /^meus/i }).click();
+    await expect(page).toHaveURL(/[?&]mine=1/);
+    await expect(caseRow(page, offender.username)).toBeVisible();
+
+    // The audit line of the take opens its case.
     await page.goto(`/pt-BR/moderation?view=audit&who=${offender.username}`);
     await page
-      .getByRole("button", { name: /ver a denúncia/i })
+      .getByRole("button", { name: /ver o caso/i })
       .first()
       .click();
-    await expect(page).toHaveURL(/[?&]report=[0-9a-f-]{36}/);
-    await expect(reportCard(page, details)).toBeVisible();
+    await expect(page).toHaveURL(/[?&]case=PROFILE/, { timeout: 15_000 });
+    await expect(caseView(page)).toContainText(details);
   });
 
   /**
    * Two moderators on a stale queue could overwrite each other's decision.
-   * The decision names the status the card showed, and the database refuses
-   * when the report has moved on.
+   * The decision names the status each report was seen in, and the database
+   * refuses when one has moved on.
    */
-  test("a decision on a report somebody else decided says so", async ({
+  test("a decision on a case somebody else decided says so", async ({
     page,
     context,
   }) => {
@@ -192,9 +229,12 @@ test.describe("moderation", () => {
     const details = `stale ${Date.now().toString(36)}`;
     await fileReport(moderator, offender, { details });
 
-    await page.goto("/pt-BR/moderation");
-    const card = reportCard(page, details);
-    await expect(card).toBeVisible();
+    await page.goto(`/pt-BR/moderation?find=${offender.username}`);
+    const view = await openCase(page, offender.username);
+    // The case as read before anybody else touched it: its report, open.
+    await expect(view.locator("[data-case-report]")).toHaveCount(1, {
+      timeout: 15_000,
+    });
 
     // Somebody else resolves it while this page still shows it open.
     await fixtureQuery(
@@ -203,25 +243,25 @@ test.describe("moderation", () => {
       [moderator.id, details],
     );
 
-    await card.getByRole("button", { name: /^descartar$/i }).click();
+    await view.getByRole("button", { name: /^descartar$/i }).click();
     // Said at the foot of the window, which outlives the refresh that takes
-    // the card away and is in view wherever the card was. On the card it
-    // lasted one round trip, and went with it; at the top of the console it
-    // was out of view on a phone.
+    // the case away and is in view wherever it was.
     const alert = page.locator("main[data-moderation]").getByRole("alert");
     await expect(alert).toContainText(/outra pessoa já decidiu/i, {
       timeout: 15_000,
     });
-    await expect(card).toBeHidden({ timeout: 15_000 });
+    await expect(caseRow(page, offender.username)).toBeHidden({
+      timeout: 15_000,
+    });
     await expect(alert).toContainText(/outra pessoa já decidiu/i);
     await expect(alert).toBeInViewport();
-    // Focus goes to the queue (the next card, or the list), not the page.
+    // Focus goes to the queue (the next case, or the list), not the page.
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.tagName))
       .not.toBe("BODY");
   });
 
-  test("a closed report can be reopened for eight seconds", async ({
+  test("a closed case can be reopened for eight seconds", async ({
     page,
     context,
   }) => {
@@ -231,15 +271,18 @@ test.describe("moderation", () => {
     const details = `undo ${Date.now().toString(36)}`;
     await fileReport(moderator, offender, { details });
 
-    await page.goto("/pt-BR/moderation");
+    await page.goto(`/pt-BR/moderation?find=${offender.username}`);
     await dismissCookies(page);
-    await reportCard(page, details)
-      .getByRole("button", { name: /^descartar$/i })
-      .click();
+    const view = await openCase(page, offender.username);
+    await view.getByRole("button", { name: /^descartar$/i }).click();
     await page.getByRole("button", { name: /^desfazer$/i }).click();
 
-    await page.goto("/pt-BR/moderation?status=REVIEWING");
-    await expect(reportCard(page, details)).toBeVisible({ timeout: 15_000 });
+    await page.goto(
+      `/pt-BR/moderation?status=REVIEWING&find=${offender.username}`,
+    );
+    await expect(caseRow(page, offender.username)).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test("the keyboard works the queue", async ({ page, context }) => {
@@ -249,9 +292,9 @@ test.describe("moderation", () => {
     const details = `keys ${Date.now().toString(36)}`;
     await fileReport(moderator, offender, { details });
 
-    await page.goto("/pt-BR/moderation?sort=newest");
-    await expect(reportCard(page, details)).toBeVisible();
-    // The server draws the cards before the key handlers exist; a "?" pressed
+    await page.goto(`/pt-BR/moderation?find=${offender.username}`);
+    await expect(caseRow(page, offender.username)).toBeVisible();
+    // The server draws the list before the key handlers exist; a "?" pressed
     // then did nothing. The console says when they are in.
     await expect(
       page.locator('main[data-moderation][data-hydrated="true"]'),
@@ -262,11 +305,18 @@ test.describe("moderation", () => {
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Newest first, so the report just filed is the first card.
+    // The only case on the list is the first: j marks it (and opens it
+    // beside the list), Enter opens it over the list on a phone.
     await page.keyboard.press("j");
-    await expect(page.locator("[data-report-id]").first()).toBeFocused();
+    await expect(
+      page.locator("[data-case-key] [data-case-row]").first(),
+    ).toBeFocused();
+    if (!wide(page)) await page.keyboard.press("Enter");
+    await expect(caseView(page)).toContainText(details);
     await page.keyboard.press("r");
-    await expect(reportCard(page, details)).toBeHidden({ timeout: 15_000 });
+    await expect(caseRow(page, offender.username)).toBeHidden({
+      timeout: 15_000,
+    });
   });
 
   test("filters and the view are kept in the address", async ({
@@ -281,41 +331,47 @@ test.describe("moderation", () => {
     await expect(page.getByRole("combobox", { name: /^ação/i })).toBeVisible();
 
     await section(page, /^Denúncias/).click();
-    await page.getByRole("combobox", { name: /^motivo/i }).click();
+    // The page opened on the audit log, so the queue is read now.
+    await expect(page.locator("[data-queue-toolbar]")).toBeVisible({
+      timeout: 15_000,
+    });
+    const reason = page.getByRole("combobox", { name: /^motivo/i });
+    // On a phone the filters wait in their sheet, behind one button.
+    if (!(await reason.isVisible()))
+      await page.getByRole("button", { name: /^filtros/i }).click();
+    await reason.click();
     await page.getByRole("option", { name: "Spam" }).click();
     await expect(page).toHaveURL(/reason=SPAM/);
   });
 
   /**
-   * Deciding one report used to throw away everything else on the page: the
+   * Deciding one case used to throw away everything else on the page: the
    * console was keyed on its data, so every refresh remounted it.
    */
-  test("deciding one report keeps the rest of the page", async ({
+  test("deciding one case keeps the rest of the page", async ({
     page,
     context,
   }) => {
     const moderator = await staffed(context);
-    // Two targets: the database allows a reporter one open report per
-    // account.
     const offender = await createAccount("keeps");
     const other = await createAccount("keeps2");
     accounts.push(offender, other);
-    const first = `first ${Date.now().toString(36)}`;
-    const second = `second ${Date.now().toString(36)}`;
-    await fileReport(moderator, offender, { details: first });
-    await fileReport(moderator, other, { details: second });
+    await fileReport(moderator, offender, { details: `first ${Date.now()}` });
+    await fileReport(moderator, other, { details: `second ${Date.now()}` });
 
-    await page.goto("/pt-BR/moderation");
-    const kept = reportCard(page, second);
-    await expect(kept).toHaveCount(1);
+    // Both cases were reported by this moderator, so a search for them lists
+    // the two.
+    await page.goto(`/pt-BR/moderation?find=${moderator.username}`);
+    await dismissCookies(page);
 
-    // A note in progress on the report that is not being decided.
-    await kept.locator("summary").click();
-    const note = kept.locator("textarea");
-    await note.fill("halfway through writing this");
+    // A note in progress on the case that is not being decided.
+    const kept = await openCase(page, other.username);
+    await kept.getByRole("button", { name: /nota interna/i }).click();
+    await kept.locator("textarea").fill("halfway through writing this");
+    if (!wide(page)) await page.getByRole("button", { name: "Fechar" }).click();
 
-    // And a search in the other section: both are mounted, so leaving one
-    // and coming back must not be the same as reloading it.
+    // And a search in another view: both stay mounted, so leaving one and
+    // coming back must not be the same as reloading it.
     const search = await accountSearch(page);
     await search.fill(offender.username);
     await search.press("Enter");
@@ -329,15 +385,20 @@ test.describe("moderation", () => {
         response.url().includes("/moderation") &&
         response.url().includes("_rsc="),
     );
-    await reportCard(page, first)
-      .getByRole("button", { name: /^descartar$/i })
-      .click();
-    await expect(reportCard(page, first)).toBeHidden({ timeout: 15_000 });
-
+    const decided = await openCase(page, offender.username);
+    await decided.getByRole("button", { name: /^descartar$/i }).click();
+    await expect(caseRow(page, offender.username)).toBeHidden({
+      timeout: 15_000,
+    });
     await refresh;
     await page.waitForTimeout(1200);
 
-    await expect(note).toHaveValue("halfway through writing this");
+    const back = await openCase(page, other.username);
+    await back.getByRole("button", { name: /nota interna/i }).click();
+    await expect(back.locator("textarea")).toHaveValue(
+      "halfway through writing this",
+    );
+    if (!wide(page)) await page.getByRole("button", { name: "Fechar" }).click();
     await section(page, /^Contas/).click();
     await expect(page.locator("[data-account-card]")).toHaveCount(1);
   });
@@ -507,19 +568,22 @@ test.describe("moderation", () => {
     await reporting.close();
 
     await staffed(context);
-    await page.goto("/pt-BR/moderation?kind=REVIEW&sort=newest");
-    const card = reportCard(page, marker);
-    await expect(card).toBeVisible();
-    await expect(card).toContainText("Avaliação");
+    await page.goto(`/pt-BR/moderation?kind=REVIEW&find=${offender.username}`);
+    const view = await openCase(page, offender.username);
+    // The whole text, at reading size, and what it is.
+    await expect(view).toContainText(marker);
+    await expect(view).toContainText("Avaliação");
     await expect(
-      card.getByRole("link", { name: /abrir o conteúdo denunciado/i }),
+      view.getByRole("link", { name: /abrir o conteúdo denunciado/i }),
     ).toHaveAttribute("href", new RegExp(`/review/${review.public_id}`));
     await expect(
-      card.getByRole("button", { name: /remover avaliação/i }),
+      view.getByRole("button", { name: /remover avaliação/i }),
     ).toBeVisible();
+    // A harassment report is no spoiler question: the mark is offered only
+    // where a spoiler was reported (the cases spec below has that one).
     await expect(
-      card.getByRole("button", { name: /marcar como spoiler/i }),
-    ).toBeVisible();
+      view.getByRole("button", { name: /marcar como spoiler/i }),
+    ).toHaveCount(0);
   });
 
   /**
@@ -711,6 +775,8 @@ test.describe("moderation", () => {
       .locator("[data-written-row]")
       .filter({ hasText: "conteúdo que ninguém denunciou" });
     await expect(row).toBeVisible({ timeout: 15_000 });
+    // Where it sits, in words: the wall's handle, not a raw context.
+    await expect(row).toContainText(`no perfil de @${offender.username}`);
 
     await row.getByRole("button", { name: /remover/i }).click();
     const dialog = page.locator("[data-moderation-dialog]");
@@ -747,22 +813,37 @@ test.describe("moderation", () => {
     await expect(page).toHaveURL(new RegExp(`q=${offender.username}`));
 
     await section(page, /^Denúncias/).click();
-    await page.getByRole("tab", { name: /todas/i }).click();
+    await page.getByRole("tab", { name: /^todos$/i }).click();
     await expect(page).toHaveURL(/status=ALL/);
     await expect(page).toHaveURL(new RegExp(`q=${offender.username}`));
     await section(page, /^Contas/).click();
     await expect(search).toHaveValue(offender.username);
   });
 
-  test("the console fits a phone", async ({ page, context }) => {
-    const moderator = await staffed(context);
+  test("the console fits a phone, and every control takes a finger", async ({
+    browser,
+  }) => {
+    const moderator = await createAccount("phonemod");
+    accounts.push(moderator);
+    await promote(moderator);
     const offender = await createAccount("phone");
     accounts.push(offender);
     await fileReport(moderator, offender, {
       details: `phone ${"x".repeat(120)}`,
     });
-    await page.setViewportSize({ width: 360, height: 780 });
-    await page.goto("/pt-BR/moderation");
+    // A phone, touch and all: the 40px targets are for a coarse pointer.
+    const phone = await browser.newContext({
+      viewport: { width: 360, height: 780 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    await signIn(phone, moderator);
+    const page = await phone.newPage();
+    await page.goto(`/pt-BR/moderation?find=${offender.username}`);
+    // The sizes below are the ones a finger gets.
+    expect(
+      await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches),
+    ).toBe(true);
     const console = page.locator("main[data-moderation]:not([aria-busy])");
     await expect(console).toHaveCount(1);
     await expect(console).toBeVisible();
@@ -771,12 +852,15 @@ test.describe("moderation", () => {
       client: document.documentElement.clientWidth,
     }));
     expect(size.scroll).toBeLessThanOrEqual(size.client + 1);
-    // Every action on a card is at least 40px tall under a finger.
-    const card = page.locator("[data-report-id]").first();
-    for (const button of await card.getByRole("button").all()) {
-      const box = await button.boundingBox();
+    // Every action on the case is at least 40px tall under a finger.
+    await caseRow(page, offender.username).locator("[data-case-row]").tap();
+    const sheet = page.locator("[data-case-sheet]");
+    await expect(sheet).toBeVisible({ timeout: 15_000 });
+    for (const control of await sheet.getByRole("button").all()) {
+      const box = await control.boundingBox();
       if (box) expect(box.height).toBeGreaterThanOrEqual(39);
     }
+    await phone.close();
   });
 
   /**
@@ -832,5 +916,271 @@ test.describe("moderation", () => {
 
     await staffContext.close();
     await theirs.close();
+  });
+
+  // --- cases ------------------------------------------------------------------
+
+  /**
+   * Three people reporting one account were three cards, decided three
+   * times. They are one case now, decided at once, and the undo reopens all
+   * three.
+   */
+  test("three reports about one account are one case, decided at once and undone", async ({
+    page,
+    context,
+  }) => {
+    const moderator = await staffed(context);
+    const offender = await createAccount("crowd");
+    const first = await createAccount("crowd1");
+    const second = await createAccount("crowd2");
+    accounts.push(offender, first, second);
+    const stamp = Date.now().toString(36);
+    await fileReport(moderator, offender, { details: `um ${stamp}` });
+    await fileReport(first, offender, {
+      details: `dois ${stamp}`,
+      reason: "SPAM",
+    });
+    await fileReport(second, offender, { details: `três ${stamp}` });
+    const statuses = () =>
+      fixtureQuery<{ status: string; n: number }>(
+        offender,
+        "select status::text as status, count(*)::int as n from public.reports where target_profile_id=$1 group by status",
+        [offender.id],
+      );
+
+    await page.goto(`/pt-BR/moderation?find=${offender.username}`);
+    await dismissCookies(page);
+    const row = caseRow(page, offender.username);
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("3 denúncias");
+    const view = await openCase(page, offender.username);
+    await expect(view.locator("[data-case-report]")).toHaveCount(3);
+    for (const words of [`um ${stamp}`, `dois ${stamp}`, `três ${stamp}`])
+      await expect(view).toContainText(words);
+    // Its reasons, worst first, and how many named each.
+    await expect(view).toContainText("Assédio");
+    await expect(view).toContainText("Spam");
+
+    await view.getByRole("button", { name: /^resolver$/i }).click();
+    await expect(row).toBeHidden({ timeout: 15_000 });
+    await expect.poll(statuses).toEqual([{ status: "RESOLVED", n: 3 }]);
+
+    // One undo reopens the three, under review with this moderator.
+    await page.getByRole("button", { name: /^desfazer$/i }).click();
+    await expect.poll(statuses).toEqual([{ status: "REVIEWING", n: 3 }]);
+    await page.goto(`/pt-BR/moderation?mine=1&find=${offender.username}`);
+    await expect(caseRow(page, offender.username)).toHaveCount(1);
+  });
+
+  /**
+   * A warning from a case used to leave its reports open, with no report on
+   * the audit line. It resolves them in the same transaction now.
+   */
+  test("a warning from a case resolves the case with it", async ({
+    page,
+    context,
+  }) => {
+    const moderator = await staffed(context);
+    const offender = await createAccount("warncase");
+    const other = await createAccount("warncas2");
+    accounts.push(offender, other);
+    await fileReport(moderator, offender, { details: `aviso ${Date.now()}` });
+    await fileReport(other, offender, { details: `aviso dois ${Date.now()}` });
+
+    await page.goto(`/pt-BR/moderation?find=${offender.username}`);
+    const view = await openCase(page, offender.username);
+    await view.getByRole("button", { name: /^avisar$/i }).click();
+    const dialog = page.locator("[data-moderation-dialog]");
+    // It says the case's reports go with it.
+    await expect(dialog).toContainText(/as 2 denúncias abertas do caso/i);
+    await dialog.locator("textarea").fill("assédio, primeiro aviso");
+    await dialog.getByRole("button", { name: /confirmar/i }).click();
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await expect(caseRow(page, offender.username)).toBeHidden({
+      timeout: 15_000,
+    });
+    await expect
+      .poll(() =>
+        fixtureQuery<{ n: number }>(
+          offender,
+          "select count(*)::int as n from public.reports where target_profile_id=$1 and status='RESOLVED'",
+          [offender.id],
+        ),
+      )
+      .toEqual([{ n: 2 }]);
+    // The audit line of the warning leads to its case.
+    await page.goto(
+      `/pt-BR/moderation?view=audit&who=${offender.username}&action=USER_WARNED`,
+    );
+    await expect(
+      page.getByRole("button", { name: /ver o caso/i }).first(),
+    ).toBeVisible();
+  });
+
+  test("cases are decided in bulk, every report of each", async ({
+    page,
+    context,
+  }) => {
+    const moderator = await staffed(context);
+    const one = await createAccount("bulk1");
+    const two = await createAccount("bulk2");
+    accounts.push(one, two);
+    await fileReport(moderator, one, { details: `lote ${Date.now()}` });
+    await fileReport(moderator, two, { details: `lote ${Date.now()}` });
+
+    // Both were reported by this moderator: a search for the reporter lists
+    // exactly the two.
+    await page.goto(`/pt-BR/moderation?find=${moderator.username}`);
+    await dismissCookies(page);
+    await expect(page.locator("[data-case-key]:visible")).toHaveCount(2);
+    await page
+      .getByRole("checkbox", { name: /selecionar os casos desta página/i })
+      .click();
+    const bar = page.getByRole("region", { name: "Decisão em lote" });
+    await expect(bar).toBeVisible();
+    await expect(bar).toContainText("2 casos · 2 denúncias");
+    await bar.getByRole("button", { name: /^resolver$/i }).click();
+    await expect(page.locator("[data-case-key]:visible")).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    await expect
+      .poll(() =>
+        fixtureQuery<{ n: number }>(
+          moderator,
+          "select count(*)::int as n from public.reports where reporter_id=$1 and status='RESOLVED'",
+          [moderator.id],
+        ),
+      )
+      .toEqual([{ n: 2 }]);
+  });
+
+  test("on a phone a case opens over the list and closes back to it", async ({
+    browser,
+  }) => {
+    const moderator = await createAccount("sheetmod");
+    accounts.push(moderator);
+    await promote(moderator);
+    const offender = await createAccount("sheet");
+    accounts.push(offender);
+    const details = `sheet ${Date.now().toString(36)}`;
+    await fileReport(moderator, offender, { details });
+    const phone = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    await signIn(phone, moderator);
+    const page = await phone.newPage();
+    await page.goto(`/pt-BR/moderation?find=${offender.username}`);
+    await dismissCookies(page);
+    const scrolled = await page.evaluate(() => window.scrollY);
+
+    await caseRow(page, offender.username).locator("[data-case-row]").tap();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toBeVisible({ timeout: 15_000 });
+    await expect(sheet).toContainText(details);
+    await expect(page).toHaveURL(/[?&]case=PROFILE/);
+    // It closes with its X; there is no "Voltar" anywhere in it.
+    await expect(sheet.getByRole("button", { name: /voltar/i })).toHaveCount(0);
+    await sheet.getByRole("button", { name: "Fechar" }).tap();
+    await expect(sheet).toBeHidden();
+    await expect(page).not.toHaveURL(/[?&]case=/);
+    // Back on the list where it was, on the row it was opened from.
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+    await expect(
+      caseRow(page, offender.username).locator("[data-case-row]"),
+    ).toBeFocused();
+    await phone.close();
+  });
+
+  test("the overview counts the open cases the database holds", async ({
+    page,
+    context,
+  }) => {
+    const moderator = await staffed(context);
+    const offender = await createAccount("count");
+    accounts.push(offender);
+    await fileReport(moderator, offender, { details: `conta ${Date.now()}` });
+    // Every open report, grouped by the database's own case rule
+    // (private.moderation_case_key), counted once per case.
+    const openCases = async () =>
+      (
+        await fixtureQuery<{ n: number }>(
+          moderator,
+          `select count(distinct case
+              when coalesce(content_type::text, 'PROFILE') <> 'PROFILE' and content_id is not null
+                then content_type::text || ':' || content_id
+              when target_profile_id is not null then 'PROFILE:' || target_profile_id
+              else 'REPORT:' || id end)::int as n
+             from public.reports
+            where status in ('OPEN', 'REVIEWING') and $1::uuid is not null`,
+          [moderator.id],
+        )
+      )[0].n;
+    // Other specs may file or decide reports meanwhile: read, load, compare,
+    // and read again until the two agree.
+    await expect(async () => {
+      const expected = await openCases();
+      await page.goto("/pt-BR/moderation");
+      const shown = await page
+        .locator('[data-metric="open"] dd > span')
+        .first()
+        .innerText();
+      expect(Number(shown.replace(/\D/g, ""))).toBe(expected);
+    }).toPass({ timeout: 30_000 });
+    // The tab carries the same number.
+    const tab = await page.getByRole("tab", { name: /^abertos/i }).innerText();
+    expect(Number(tab.replace(/\D/g, ""))).toBeGreaterThan(0);
+  });
+
+  test("a spoiler mark is offered where a spoiler was reported", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    const moderator = await staffed(context);
+    const offender = await createAccount("spoil");
+    accounts.push(offender);
+    const theirs = await browser.newContext();
+    await signIn(theirs, offender);
+    const made = await theirs.request.post("/api/v1/reviews", {
+      data: {
+        igdb_id: 1074,
+        game_slug: "super-mario-bros",
+        content: "o final é que a princesa estava em outro castelo",
+        rating: 80,
+        rating_mode: "score_100",
+        visibility: "PUBLIC",
+      },
+    });
+    expect(made.status(), await made.text()).toBe(201);
+    await theirs.close();
+    const [review] = await fixtureQuery<{ id: string }>(
+      offender,
+      "select id from public.reviews where profile_id=$1",
+      [offender.id],
+    );
+    await fileReport(moderator, offender, {
+      reason: "SPOILER",
+      details: "conta o final",
+      contentType: "REVIEW",
+      contentId: review.id,
+    });
+
+    await page.goto(`/pt-BR/moderation?find=${offender.username}`);
+    const view = await openCase(page, offender.username);
+    await expect(
+      view.getByRole("button", { name: /marcar como spoiler/i }),
+    ).toBeVisible();
+    await view.getByRole("button", { name: /marcar como spoiler/i }).click();
+    const dialog = page.locator("[data-moderation-dialog]");
+    // The confirmation shows what is being marked and why it was reported.
+    await expect(dialog).toContainText("outro castelo");
+    await expect(dialog).toContainText("Spoiler sem aviso");
+    await dialog.getByRole("button", { name: /^marcar$/i }).click();
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await expect(caseRow(page, offender.username)).toBeHidden({
+      timeout: 15_000,
+    });
   });
 });

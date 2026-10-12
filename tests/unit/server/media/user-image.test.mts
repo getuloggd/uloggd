@@ -129,14 +129,14 @@ test("fake MIME, SVG, oversized bytes, excessive animation duration and screensh
   bomb.writeUInt32BE(100000, 20);
   await assert.rejects(processUserImage(bomb, "avatar"), InvalidUserImageError);
 });
-test("layout images fit inside 2048 square, any shape, and keep an animation on the banner's terms", async () => {
+test("layout images fit inside a 1600 square, any shape, and keep an animation of up to ten seconds", async () => {
   assert.deepEqual(IMAGE_PRESETS.layout, {
-    width: 2048,
-    height: 2048,
-    target: 600 * 1024,
-    hard: 2 * 1024 * 1024,
-    animatedHard: IMAGE_PRESETS.banner.animatedHard,
-    duration: IMAGE_PRESETS.banner.duration,
+    width: 1600,
+    height: 1600,
+    target: 300 * 1024,
+    hard: 1024 * 1024,
+    animatedHard: 3 * 1024 * 1024,
+    duration: 10_000,
   });
   const wide = await sharp({
     create: { width: 4096, height: 1024, channels: 3, background: "#2266aa" },
@@ -145,8 +145,8 @@ test("layout images fit inside 2048 square, any shape, and keep an animation on 
     .toBuffer();
   const still = await processUserImage(wide, "layout", "image/jpeg");
   assert.equal(still.extension, "avif");
-  assert.equal(still.width, 2048);
-  assert.equal(still.height, 512);
+  assert.equal(still.width, 1600);
+  assert.equal(still.height, 400);
   const moving = await processUserImage(
     await animation("gif"),
     "layout",
@@ -154,10 +154,41 @@ test("layout images fit inside 2048 square, any shape, and keep an animation on 
   );
   assert.equal(moving.extension, "webp");
   assert.equal(moving.frames, 2);
-  await assert.rejects(
-    processUserImage(await animation("gif", [10500, 10500]), "layout"),
-    InvalidUserImageError,
+  // Ten seconds is the limit itself; a moment more is refused, by its code.
+  const ten = await processUserImage(
+    await animation("gif", [5000, 5000]),
+    "layout",
+    "image/gif",
   );
+  assert.equal(ten.frames, 2);
+  await assert.rejects(
+    processUserImage(await animation("gif", [5000, 5010]), "layout"),
+    (error) =>
+      error instanceof InvalidUserImageError &&
+      error.code === "animation_too_long",
+  );
+});
+test("an image still over its kind's hard limit after the last quality step is refused as too_heavy, still or animated", async () => {
+  // No small input reaches a real hard limit (alpha noise filling the whole
+  // layout bound does, after four slow AVIF passes), so the avatar's limits
+  // are lowered for these calls and put back.
+  const preset = IMAGE_PRESETS.avatar as { hard: number; animatedHard: number };
+  const { hard, animatedHard } = preset;
+  preset.hard = 64;
+  preset.animatedHard = 64;
+  const tooHeavy = (error: unknown) =>
+    error instanceof InvalidUserImageError && error.code === "too_heavy";
+  try {
+    await assert.rejects(processUserImage(await png(), "avatar"), tooHeavy);
+    await assert.rejects(
+      processUserImage(await animation("gif"), "avatar", "image/gif"),
+      tooHeavy,
+    );
+  } finally {
+    preset.hard = hard;
+    preset.animatedHard = animatedHard;
+  }
+  assert.equal(IMAGE_PRESETS.avatar.hard, 500 * 1024);
 });
 test("layout keys live under their own prefix and are owned, resolvable and removable like the others", () => {
   const key = newMediaKey("layout", owner, "webp");

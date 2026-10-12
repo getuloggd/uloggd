@@ -20,6 +20,11 @@ export type ModerationAnswer = {
   error: string | null;
   /** On a conflict, the status the report is in now. */
   current: string | null;
+  /**
+   * When the write had committed, by the server's clock (null when it said
+   * nothing). The console draws a decision until a read taken after this.
+   */
+  at?: string | null;
 };
 
 export async function moderate(
@@ -35,6 +40,7 @@ export async function moderate(
       data?: unknown;
       error?: unknown;
       current?: unknown;
+      at?: unknown;
     } | null;
     if (!answer.ok)
       return {
@@ -43,15 +49,78 @@ export async function moderate(
         error: typeof payload?.error === "string" ? payload.error : "refused",
         current: typeof payload?.current === "string" ? payload.current : null,
       };
+    const at = typeof payload?.at === "string" ? payload.at : null;
     return {
       ok: true,
       data: payload?.data ?? null,
       error: null,
       current: null,
+      at,
     };
   } catch {
     return { ok: false, data: null, error: "network", current: null };
   }
+}
+
+/** One report of a decision and the status it was seen in. */
+export type DecisionTarget = { report: string; expected: string | null };
+
+/** How a decision sent in parts went, every part's answers together. */
+export type ChunkedAnswer = {
+  /** Every part was answered. */
+  ok: boolean;
+  /** The answers of the parts that were, in order (`BulkOutcome` rows). */
+  outcomes: unknown[];
+  /** The first part's refusal that stopped the rest (`ModerationAnswer.error`). */
+  error: string | null;
+  /** Reports never sent, because a part before them failed. */
+  unsent: number;
+  /** When the last part that was answered had committed, by the server. */
+  at: string | null;
+};
+
+/** Splits a list into parts of at most `size`, in order. */
+export function inChunks<T>(items: readonly T[], size: number): T[][] {
+  const parts: T[][] = [];
+  for (let start = 0; start < items.length; start += size)
+    parts.push(items.slice(start, start + size));
+  return parts;
+}
+
+/**
+ * One move over any number of reports, sent in parts of at most
+ * `MODERATION_BULK_LIMIT` (the most one call and `moderate_reports` take).
+ * An account reported by a crowd has more open reports than that, and a case
+ * the console could not decide at all is the case it most needs to.
+ *
+ * Each part is its own transaction, so the parts before a failure stand: the
+ * answers say which reports were decided, and how many were never sent.
+ */
+export async function decideInChunks(
+  targets: readonly DecisionTarget[],
+  status: string,
+  note: string | null,
+  limit: number,
+  send: (body: Record<string, unknown>) => Promise<ModerationAnswer> = moderate,
+): Promise<ChunkedAnswer> {
+  const outcomes: unknown[] = [];
+  let sent = 0;
+  let at: string | null = null;
+  for (const part of inChunks(targets, limit)) {
+    const answer = await send({ do: "decide", reports: part, status, note });
+    if (!answer.ok)
+      return {
+        ok: false,
+        outcomes,
+        error: answer.error,
+        unsent: targets.length - sent,
+        at,
+      };
+    outcomes.push(...((answer.data ?? []) as unknown[]));
+    sent += part.length;
+    at = answer.at ?? at;
+  }
+  return { ok: true, outcomes, error: null, unsent: 0, at };
 }
 
 /**

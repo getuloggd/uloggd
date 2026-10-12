@@ -17,6 +17,8 @@ import {
   setElementLocked,
   setElementOpacity,
   setElementVisibility,
+  setLineThickness,
+  setShapeKind,
   updateCanvas,
   updateElementBox,
   updateElementConfig,
@@ -31,7 +33,13 @@ import {
   type ElementOf,
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
-import { elementName } from "@/features/profile/layout/layout-canvas";
+import {
+  LINE_THICKNESS,
+  elementName,
+  isLine,
+  lineThickness,
+} from "@/features/profile/layout/layout-canvas";
+import { MIN_BOX_SIZE } from "@/features/profile/layout/profile-layout";
 import {
   findElement,
   updateBlockConfig,
@@ -99,7 +107,7 @@ type Shared = {
   media?: LayoutMediaMap;
 };
 
-/** The corners a text and a rectangle take; an image also takes a circle. */
+/** The corners a rectangle takes; an image also takes a circle. */
 const RADII = ["none", "sm", "md", "lg"] as const;
 const IMAGE_RADII = [...RADII, "full"] as const;
 
@@ -283,32 +291,6 @@ function TextElementForm({
         ]}
         onChange={(align) => update({ align })}
       />
-      <ColorField
-        label={tri(lang, "Cor", "Colour", "Color")}
-        value={config.color}
-        auto
-        lang={lang}
-        hint={tri(
-          lang,
-          "Automática segue o tema de quem visita e o fundo por trás.",
-          "Automatic follows the visitor's theme and the background behind it.",
-          "Automático sigue el tema de quien visita y el fondo de detrás.",
-        )}
-        onChange={(color) => update({ color }, "color")}
-      />
-      <ColorField
-        label={tri(lang, "Cor de fundo", "Background colour", "Color de fondo")}
-        value={config.background}
-        nullable
-        lang={lang}
-        onChange={(background) => update({ background }, "background")}
-      />
-      <CornersField
-        value={config.radius}
-        corners={RADII}
-        lang={lang}
-        onChange={(radius) => update({ radius })}
-      />
       <Segmented
         label={tri(lang, "Espaço interno", "Padding", "Espacio interior")}
         value={config.padding}
@@ -323,31 +305,80 @@ function TextElementForm({
   );
 }
 
+/**
+ * A shape's look. A line has its own two: its colour and its thickness, in
+ * % of the canvas width so it scales with the canvas (its box hugs the
+ * stroke); a rectangle or a circle has a fill, a border and corners.
+ */
 function ShapeElementForm({
   element,
   lang,
   update,
+  run,
 }: {
   element: ElementOf<"shape">;
   lang: UiLang;
   update: Update;
+  run: Run;
 }) {
   const config = element.config;
+  const shapeRow = (
+    <Segmented
+      label={tri(lang, "Forma", "Shape", "Forma")}
+      value={config.shape}
+      options={[
+        {
+          value: "rect",
+          label: tri(lang, "Retângulo", "Rectangle", "Rectángulo"),
+        },
+        { value: "circle", label: tri(lang, "Círculo", "Circle", "Círculo") },
+        { value: "line", label: tri(lang, "Linha", "Line", "Línea") },
+      ]}
+      onChange={(shape) =>
+        run((current) => setShapeKind(current, element.id, shape))
+      }
+    />
+  );
+  if (config.shape === "line")
+    return (
+      <>
+        {shapeRow}
+        <ColorField
+          label={tri(lang, "Cor da linha", "Line colour", "Color de la línea")}
+          value={config.stroke ?? config.fill ?? "#5865f2"}
+          lang={lang}
+          onChange={(stroke) => stroke && update({ stroke }, "stroke")}
+        />
+        <NumberField
+          label={tri(
+            lang,
+            "Espessura, em % da largura",
+            "Thickness, in % of the width",
+            "Grosor, en % del ancho",
+          )}
+          value={Math.round(lineThickness(config) * 1000) / 10}
+          min={MIN_BOX_SIZE * 100}
+          max={LINE_THICKNESS.max * 100}
+          step={0.1}
+          unit="%"
+          hint={tri(
+            lang,
+            "Cresce e encolhe com o canvas, como o resto.",
+            "Grows and shrinks with the canvas, like everything else.",
+            "Crece y encoge con el lienzo, como lo demás.",
+          )}
+          onChange={(percent) =>
+            run(
+              (current) => setLineThickness(current, element.id, percent / 100),
+              { key: `thickness:${element.id}` },
+            )
+          }
+        />
+      </>
+    );
   return (
     <>
-      <Segmented
-        label={tri(lang, "Forma", "Shape", "Forma")}
-        value={config.shape}
-        options={[
-          {
-            value: "rect",
-            label: tri(lang, "Retângulo", "Rectangle", "Rectángulo"),
-          },
-          { value: "circle", label: tri(lang, "Círculo", "Circle", "Círculo") },
-          { value: "line", label: tri(lang, "Linha", "Line", "Línea") },
-        ]}
-        onChange={(shape) => update({ shape })}
-      />
+      {shapeRow}
       <ColorField
         label={tri(lang, "Preenchimento", "Fill", "Relleno")}
         value={config.fill}
@@ -362,20 +393,22 @@ function ShapeElementForm({
         lang={lang}
         onChange={(stroke) => update({ stroke }, "stroke")}
       />
-      <Stepper
-        label={tri(
-          lang,
-          "Espessura do contorno",
-          "Stroke width",
-          "Grosor del contorno",
-        )}
-        value={config.strokeWidth}
-        min={0}
-        max={8}
-        lang={lang}
-        format={(value) => `${value}px`}
-        onChange={(strokeWidth) => update({ strokeWidth })}
-      />
+      {config.stroke && (
+        <Stepper
+          label={tri(
+            lang,
+            "Espessura do contorno",
+            "Stroke width",
+            "Grosor del contorno",
+          )}
+          value={config.strokeWidth}
+          min={0}
+          max={8}
+          lang={lang}
+          format={(value) => `${value}px`}
+          onChange={(strokeWidth) => update({ strokeWidth })}
+        />
+      )}
       {config.shape === "rect" && (
         <CornersField
           value={config.radius}
@@ -452,6 +485,8 @@ export function ElementProperties({
       ? BLOCKS[element.config.block.type].name[langIndex(lang)]
       : elementName(element.type, langIndex(lang));
   const percentOf = (value: number) => Math.round(value * 10000) / 100;
+  const hugged =
+    element.type === "text" || element.type === "block" || isLine(element);
 
   return (
     <div className="flex flex-col" data-studio-element-properties>
@@ -478,7 +513,12 @@ export function ElementProperties({
           <TextElementForm element={element} lang={lang} update={update} />
         )}
         {element.type === "shape" && (
-          <ShapeElementForm element={element} lang={lang} update={update} />
+          <ShapeElementForm
+            element={element}
+            lang={lang}
+            update={update}
+            run={run}
+          />
         )}
         {element.type === "block" && (
           <EmbeddedBlockForm element={element} {...shared} />
@@ -500,6 +540,39 @@ export function ElementProperties({
               )
             }
           />
+        </section>
+      )}
+      {!element.locked && (
+        <section className={panelGroupClass} data-studio-align-single>
+          <h3 className={panelHeadingClass}>
+            {tri(
+              lang,
+              "Alinhar ao canvas",
+              "Align to the canvas",
+              "Alinear al lienzo",
+            )}
+          </h3>
+          <p className="text-11 leading-normal text-muted">
+            {tri(
+              lang,
+              "Pelo que aparece na tela. Num texto, as palavras vão para o mesmo lado.",
+              "By what shows on screen. In a text, the words go to the same side.",
+              "Por lo que se ve en pantalla. En un texto, las palabras van al mismo lado.",
+            )}
+          </p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {ALIGNMENTS(lang).map(([how, text]) => (
+              <button
+                key={how}
+                type="button"
+                data-ui
+                className={cn(barButtonClass, "px-2")}
+                onClick={() => actions.alignElements([elementId], how)}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
         </section>
       )}
       <section className={panelGroupClass}>
@@ -547,15 +620,18 @@ export function ElementProperties({
             unit="%"
             onChange={(value) => box("w", value)}
           />
-          <NumberField
-            label={tri(lang, "Altura", "Height", "Altura")}
-            value={percentOf(element.box.h)}
-            min={2}
-            max={aspectPercent}
-            step={0.5}
-            unit="%"
-            onChange={(value) => box("h", value)}
-          />
+          {/* A text, a block and a line are as tall as what they hold. */}
+          {!hugged && (
+            <NumberField
+              label={tri(lang, "Altura", "Height", "Altura")}
+              value={percentOf(element.box.h)}
+              min={2}
+              max={aspectPercent}
+              step={0.5}
+              unit="%"
+              onChange={(value) => box("h", value)}
+            />
+          )}
           <NumberField
             label={tri(lang, "Rotação", "Rotation", "Rotación")}
             value={element.rotation}
@@ -725,59 +801,61 @@ export function MultiElementProperties({
           "Alinea, distribuye, bloquea o quita todos a la vez. Selecciona uno solo para editar su contenido.",
         )}
       />
-      <section className={panelGroupClass}>
-        <h3 className={panelHeadingClass}>
-          {tri(
-            lang,
-            "Alinhar entre si",
-            "Align to each other",
-            "Alinear entre sí",
-          )}
-        </h3>
-        <div className="grid grid-cols-3 gap-1.5">
-          {ALIGNMENTS(lang).map(([how, text]) => (
-            <button
-              key={how}
-              type="button"
-              data-ui
-              className={cn(barButtonClass, "px-2")}
-              onClick={() => actions.alignElements(ids, how)}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
-        {elements.length >= 3 && (
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            <button
-              type="button"
-              data-ui
-              className={barButtonClass}
-              onClick={() => actions.distributeElements(ids, "x")}
-            >
-              {tri(
-                lang,
-                "Distribuir na horizontal",
-                "Distribute horizontally",
-                "Distribuir en horizontal",
-              )}
-            </button>
-            <button
-              type="button"
-              data-ui
-              className={barButtonClass}
-              onClick={() => actions.distributeElements(ids, "y")}
-            >
-              {tri(
-                lang,
-                "Distribuir na vertical",
-                "Distribute vertically",
-                "Distribuir en vertical",
-              )}
-            </button>
+      {!allLocked && (
+        <section className={panelGroupClass}>
+          <h3 className={panelHeadingClass}>
+            {tri(
+              lang,
+              "Alinhar entre si",
+              "Align to each other",
+              "Alinear entre sí",
+            )}
+          </h3>
+          <div className="grid grid-cols-3 gap-1.5">
+            {ALIGNMENTS(lang).map(([how, text]) => (
+              <button
+                key={how}
+                type="button"
+                data-ui
+                className={cn(barButtonClass, "px-2")}
+                onClick={() => actions.alignElements(ids, how)}
+              >
+                {text}
+              </button>
+            ))}
           </div>
-        )}
-      </section>
+          {elements.length >= 3 && (
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <button
+                type="button"
+                data-ui
+                className={barButtonClass}
+                onClick={() => actions.distributeElements(ids, "x")}
+              >
+                {tri(
+                  lang,
+                  "Distribuir na horizontal",
+                  "Distribute horizontally",
+                  "Distribuir en horizontal",
+                )}
+              </button>
+              <button
+                type="button"
+                data-ui
+                className={barButtonClass}
+                onClick={() => actions.distributeElements(ids, "y")}
+              >
+                {tri(
+                  lang,
+                  "Distribuir na vertical",
+                  "Distribute vertically",
+                  "Distribuir en vertical",
+                )}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
       <section className={cn(panelGroupClass, "flex-row flex-wrap")}>
         <button
           type="button"
@@ -932,6 +1010,7 @@ export function CanvasProperties({
           lang={lang}
           media={shared.media}
           pickImage={shared.pickImage}
+          canvas
           onChange={(background) =>
             run((current) =>
               updateSectionBackground(current, section.id, background),

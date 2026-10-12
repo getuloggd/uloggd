@@ -248,3 +248,33 @@ export class LayoutSaver {
     this.timer = null;
   }
 }
+
+/**
+ * Publishing what is on screen, without React. The document on screen is
+ * handed to the saver first, every time: the editor's own corrections (a
+ * box brought to its content's height, a frame to its picture's
+ * proportions) are not saved by themselves, so the stored draft may lag
+ * behind what the owner sees, and publishing it as stored would put that
+ * older copy live while the editor says it is published. Then the saver is
+ * flushed until the server holds exactly that (an edit made meanwhile is
+ * sent after it, so the document is read again after each flush), and only
+ * then is the saved version published. Answers what went live and the
+ * server's answer, or null when the draft could not be saved; the publish
+ * request's own failure (a conflict) is the caller's to read.
+ */
+export async function publishPresent<Answer>(
+  saver: Pick<LayoutSaver, "change" | "flush" | "unsaved" | "baseVersion">,
+  present: () => ProfileLayout,
+  post: (version: number) => Promise<Answer>,
+): Promise<{ layout: ProfileLayout; answer: Answer } | null> {
+  saver.change(present());
+  // Edits made while a save is in flight are sent after it; keep flushing
+  // until the server holds exactly what is on screen.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (!(await saver.flush())) return null;
+    if (!saver.unsaved) break;
+  }
+  if (saver.unsaved || saver.baseVersion === 0) return null;
+  const layout = present();
+  return { layout, answer: await post(saver.baseVersion) };
+}

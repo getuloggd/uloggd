@@ -73,10 +73,15 @@ export const POST = apiRoute({
       processed = screened.image;
     } catch (error) {
       if (error instanceof ApiFailure) throw error;
+      // The decoder's code goes out as the reason, as the layout media
+      // route sends it; the portal shows the message.
       if (error instanceof InvalidProfileImageError)
         throw new ApiFailure(
           "invalid_request",
-          "That image could not be read.",
+          error.code === "too_heavy"
+            ? "The icon is still too heavy after optimization. Use a shorter or smaller animation."
+            : "That image could not be read.",
+          { reason: error.code },
         );
       if (error instanceof ImageProcessingBusyError)
         throw new ApiFailure("rate_limited", "Busy; try again in a moment.");

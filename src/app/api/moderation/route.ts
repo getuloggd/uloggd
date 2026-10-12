@@ -7,9 +7,11 @@ import {
   runModerationAction,
 } from "@/features/moderation/server/moderation-actions";
 import {
+  readCaseDetail,
   readModerationStates,
   readOpenReportCount,
 } from "@/features/moderation/server/console-read";
+import { parseCaseKey } from "@/features/moderation/case-key";
 import { settleDatabase } from "@/server/db/settle-database";
 import { sameOrigin } from "@/server/api/same-origin";
 
@@ -38,7 +40,13 @@ export async function POST(request: NextRequest) {
 
   try {
     const data = await runModerationAction(user, parsed.data);
-    return Response.json({ ok: true, data: data ?? null });
+    // When the write had committed, by this server's clock: the console
+    // draws its decision until a read of the queue taken after this.
+    return Response.json({
+      ok: true,
+      data: data ?? null,
+      at: new Date().toISOString(),
+    });
   } catch (error) {
     return refusal(error);
   }
@@ -71,10 +79,12 @@ function refusal(error: unknown) {
   // A deadlock (40P01) or a lock that waited too long (55P03): the action met
   // another one writing the same rows (a removal and the author's account
   // going, two decisions on one report) and its transaction was rolled back
-  // whole (in a bulk decision, the one report's; those before it stand).
-  // Nothing is wrong with the request, and the same request a moment later
-  // is expected to go through, so it is answered as busy, not as a failure
-  // the console can only report.
+  // whole. For `decide` that is the whole call, every report in it, since
+  // `moderate_reports` runs them in one transaction; only the older `reports`
+  // action, one transaction per report, keeps the ones before it. Nothing is
+  // wrong with the request, and the same request a moment later is expected
+  // to go through, so it is answered as busy, not as a failure the console
+  // can only report.
   if (code === "40P01" || code === "55P03")
     return Response.json(
       { error: "busy" },
@@ -105,6 +115,29 @@ export async function GET(request: NextRequest) {
       { open: data },
       { headers: { "Cache-Control": "private, no-store" } },
     );
+  }
+
+  // One case in full, for the console opening it beside the queue: its
+  // content, every report, the audit lines about it and its author's record.
+  const caseParam = request.nextUrl.searchParams.get("case");
+  if (caseParam !== null) {
+    const key = parseCaseKey(caseParam)?.key;
+    if (!key)
+      return Response.json({ error: "invalid_request" }, { status: 400 });
+    const { data, error } = await settleDatabase(readCaseDetail(user, key));
+    const headers = { "Cache-Control": "private, no-store" };
+    if (error?.code === "P0002" || (!error && !data))
+      return Response.json({ error: "not_found" }, { status: 404, headers });
+    if (error?.code === "22023")
+      return Response.json(
+        { error: "invalid_request" },
+        { status: 400, headers },
+      );
+    if (error?.code === "42501")
+      return Response.json({ error: "refused" }, { status: 403, headers });
+    if (error)
+      return Response.json({ error: "internal" }, { status: 500, headers });
+    return Response.json({ case: data }, { headers });
   }
 
   const parsed = wanted.safeParse(

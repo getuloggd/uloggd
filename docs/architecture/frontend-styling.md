@@ -72,10 +72,10 @@ text and scrims over artwork, which keep their colour in every theme.
 A part of a page can take a theme of its own: `data-tone="dark"` or
 `data-tone="light"` on an element gives it and everything inside that
 theme's colours, whatever the visitor's theme (the profile's backgrounds use
-it, so the site's text stays readable over a colour or a picture the owner
-chose). The colour tokens live in a rule of their own in `tokens.css` for
-this reason, apart from the measures and layers, which a scoped theme must
-not declare again. Put `text-fg` on the toned element too: an inherited
+it, so the site's text stays readable over a picture the owner chose; the
+profile has no colours of the owner's for text or behind it). The colour
+tokens live in a rule of their own in `tokens.css` for this reason, apart
+from the measures and layers, which a scoped theme must not declare again. Put `text-fg` on the toned element too: an inherited
 colour was resolved against the page's theme. CSS written against the root
 (`:root[data-theme="light"] .x`, the `[[data-theme=light]_&]:` variant)
 follows the visitor's theme, not the tone, so prefer tokens to theme
@@ -84,7 +84,10 @@ and `<light>` blocks do this: which side shows is a token
 (`--md-dark-display`, `--md-light-display`), so a block on a dark profile
 picture shows its dark side in the light theme too. Every token the light
 rule sets is declared again by the dark-tone rule, and every one gray or
-onyx sets by the light rule; `colour-contrast.test.mts` checks both.
+onyx sets by the light rule; `colour-contrast.test.mts` checks both. A
+dark-toned part also takes lighter text colours of its own in every theme
+(declared after all of them), since it sits over a darkened picture, not
+a theme's surface.
 
 Type uses the pixel scale (`text-11`, `text-13`), never `text-xs`/`text-sm`:
 those also set a line-height, which the interface never does, so they change
@@ -214,7 +217,33 @@ settings-search-index.ts`, which are both the search's targets and links
 Moderation: the console, its dialogs (on the dialog skin), the suspension
 screen and the shared `ReportDialog` (`components/shared/report-dialog.tsx`)
 are utilities; console controls share `features/moderation/components/
-console-classes.ts`. `StaffRemove` is utilities
+console-classes.ts` (`consoleButtonClass` with a `solid` tone for the one
+decision a view exists for and a `danger` outline for what takes something
+away, never the loudest control; `consolePanelClass`,
+`consoleIconButtonClass`). The console is split by view under
+`moderation-console.tsx` (`queue-view.tsx`, `account-panel.tsx`,
+`audit-log.tsx`), and its placeholders are shared with the route's
+`loading.tsx` (`console-skeletons.tsx`, `consoleFrameClass`), so the two
+cannot drift. From `lg` the queue is two panes as tall as the window
+(`lg:h-[calc(100dvh-8rem)]`) that scroll on their own, the list of cases
+beside the open case, with the filter bar across both; below `lg` the case
+opens in a sheet (`case-sheet.tsx`: the whole screen on a phone, a panel from
+the right on a tablet, closed with its X, never a back button), and on a phone
+the filters wait behind one "Filtros" button. Whether the case has a pane is
+`useWideConsole`, a media query read with `useSyncExternalStore` (the server
+draws the wide layout). The list's rows go from two lines to aligned columns
+by a container query (`@container/list`, `@2xl/list:`), so one row reads in
+the narrow pane and across a tablet. The overview's tiles are three lines at
+every width (label, number, and under it what the number counts), with the
+third line kept empty where there is nothing to say, so a unit never fights
+the number for a narrow tile and the skeleton keeps one height. Red is for
+critical cases and for what destroys: the priority mark is three bars, a red
+stop sign only for critical, and a unit test holds the console to the tokens
+(no hex colour, no `bg-black/`, no bracketed font weight). Controls are 40px
+under a coarse
+pointer (`pointer-coarse:`). The shared `SensitiveCover` says "Clique para
+mostrar" on a fine pointer and "Toque para mostrar" otherwise
+(`pointer-fine:`). `StaffRemove` is utilities
 (`staffRemoveClass({ compact, overlay })`, with an over-a-picture corner
 variant); `.staff-remove-action` and `data-armed` remain only as hooks for the
 e2e specs.

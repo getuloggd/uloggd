@@ -421,6 +421,7 @@ function ArtboardSection({
           sectionId={section.id}
           index={index}
           total={total}
+          outside
           glyph={<AspectGlyph aspect={section.aspect} className="h-3 w-7" />}
           label={label}
           note={`${canvasLabel(lang, index)} ${aspectLabel(section.aspect)}${
@@ -641,6 +642,7 @@ function SectionTab({
   sectionId,
   index,
   total,
+  outside = false,
   glyph,
   label,
   note,
@@ -650,6 +652,11 @@ function SectionTab({
   sectionId: string;
   index: number;
   total: number;
+  /**
+   * A canvas's: below the lg breakpoint it sits wholly above the canvas's
+   * edge, where a phone's small artboard has no room to spare for it.
+   */
+  outside?: boolean;
   glyph: ReactNode;
   label: string;
   note: string | null;
@@ -661,6 +668,7 @@ function SectionTab({
     <div
       className={cn(
         "absolute top-0 right-3 z-5 flex max-w-[calc(100%-24px)] -translate-y-1/2 items-center gap-0.5 rounded-full border bg-panel p-0.5 text-left shadow-[0_2px_10px_var(--shadow-soft)]",
+        outside && "max-lg:-translate-y-[calc(100%+2px)]",
         UNZOOM,
         selected ? "border-brand/50" : "border-line",
       )}

@@ -34,10 +34,18 @@ import {
  * page, and is applied through `applyTemplate`, which keeps the owner's own
  * header and checks the result like every other edit.
  *
- * Two of them open with a canvas. Their images are placeholders (an element
- * with no source), which the editor draws as such and visitors do not see,
- * until the owner picks a picture; the words on them are the owner's to
- * change, written in the language the editor is read in.
+ * Two of them open with a canvas. Their pictures wait for the owner: an
+ * image element with no source, or a canvas background with no image yet,
+ * which the editor marks as such and visitors do not see until the owner
+ * picks one; the words on them are the owner's to change, written in the
+ * language the editor is read in.
+ *
+ * Text has no colour of its own (it is the theme's, following the tone of
+ * the background behind it), so every template has to read in the light,
+ * dark, gray and onyx themes both before and after its pictures are
+ * chosen. Words never sit on a dark shape, which a shape cannot tone; they
+ * sit on the page, on a faint tint of the accent, or on a canvas background
+ * picture darkened enough (`backgroundTone`) to turn them light.
  */
 
 type Tri = readonly [pt: string, en: string, es: string];
@@ -164,16 +172,23 @@ const embedded =
   });
 
 /**
- * Behind a canvas whose words sit on a dark picture or a dark card: dark,
- * and toned dark, so its texts (the theme's colour, as a new text has) and
- * its embedded blocks are drawn light in the light theme too, and the words
- * still read while the picture is an empty placeholder.
+ * A canvas background waiting for the owner's picture, already darkened by
+ * 60%: past the half that tones it dark on `auto`, so once a picture is
+ * chosen the words and blocks on it turn light in every theme, with the
+ * contrast body text needs even on a white picture. Until then it draws
+ * nothing and has no tone, and they read as on the page.
  */
-const DARK_BACKDROP: LayoutBackground = {
+const PICTURE_BACKDROP: LayoutBackground = {
   ...DEFAULT_BACKGROUND,
-  color: "#14161c",
-  tone: "dark",
+  dim: 60,
 };
+
+/**
+ * The card behind the "Cartão" template: the site's accent, faint enough
+ * (12%) to be a tint of whatever theme is behind it rather than a colour of
+ * its own, so the theme's text keeps its contrast on it in all four.
+ */
+const CARD_TINT = { fill: "#5865f2", opacity: 0.12 } as const;
 
 const layout = (sections: (FlowSection | CanvasSection)[]): ProfileLayout => ({
   schema: LAYOUT_SCHEMA,
@@ -424,11 +439,7 @@ export const CANVAS_TEMPLATES: readonly LayoutTemplate[] = [
           locale,
           0.5,
           [
-            image({ box: { x: 0, y: 0, w: 1, h: 0.5 } }, { radius: "lg" }),
-            shape(
-              { box: { x: 0, y: 0, w: 1, h: 0.5 }, opacity: 0.4 },
-              { fill: "#000000", radius: "lg" },
-            ),
+            // The picture is the canvas's background (`PICTURE_BACKDROP`).
             // Room for two lines at this size (1.2 each), beside the numbers.
             text(
               { box: { x: 0.05, y: 0.27, w: 0.46, h: 0.18 } },
@@ -447,7 +458,7 @@ export const CANVAS_TEMPLATES: readonly LayoutTemplate[] = [
               metrics: ["library", "reviews", "lists"],
             }),
           ],
-          { background: DARK_BACKDROP },
+          { background: PICTURE_BACKDROP },
         ),
         section(
           id,
@@ -484,8 +495,11 @@ export const CANVAS_TEMPLATES: readonly LayoutTemplate[] = [
           0.6667,
           [
             shape(
-              { box: { x: 0, y: 0, w: 1, h: 0.6667 } },
-              { fill: "#14161c", radius: "lg" },
+              {
+                box: { x: 0, y: 0, w: 1, h: 0.6667 },
+                opacity: CARD_TINT.opacity,
+              },
+              { fill: CARD_TINT.fill, radius: "lg" },
             ),
             image(
               { box: { x: 0.04, y: 0.1533, w: 0.36, h: 0.36 } },
@@ -503,12 +517,7 @@ export const CANVAS_TEMPLATES: readonly LayoutTemplate[] = [
                 "Games, reviews and lists, my way.",
                 "Juegos, reseñas y listas, a mi manera.",
               ],
-              {
-                size: 0.025,
-                font: "body",
-                weight: "regular",
-                color: "#b8bcc8",
-              },
+              { size: 0.025, font: "body", weight: "regular" },
             ),
             embedded(
               { box: { x: 0.44, y: 0.4, w: 0.52, h: 0.22 } },
@@ -516,7 +525,7 @@ export const CANVAS_TEMPLATES: readonly LayoutTemplate[] = [
               { items: ["games", "reviews", "lists", "shots"] },
             ),
           ],
-          { phone: "stack", background: DARK_BACKDROP },
+          { phone: "stack" },
         ),
         section(
           id,

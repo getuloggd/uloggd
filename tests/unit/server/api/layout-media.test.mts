@@ -66,7 +66,7 @@ function refused(found: Answer, status: number, code: string, reason?: string) {
   if (reason !== undefined) assert.equal(found.body.error?.reason, reason);
 }
 
-const QUOTA = { limit: 40, bytes_limit: 104_857_600 };
+const QUOTA = { limit: 15, bytes_limit: 10_485_760 };
 
 test("the list answers the owner's images newest first, with in_use and the quota beside data", async () => {
   const empty = await answer("listEmpty");
@@ -135,13 +135,14 @@ test("a removal by a session that still owes its second factor says so before th
 test("the quota is a 409 that says what the account holds, from the count and from the bytes", async () => {
   const full = await answer("uploadQuota");
   refused(full, 409, "conflict", "quota_exceeded");
-  assert.equal(full.body.error?.limit, 40);
-  assert.equal(full.body.error?.count, 40);
+  assert.equal(full.body.error?.limit, 15);
+  assert.equal(full.body.error?.count, 15);
+  assert.match(full.body.error?.message ?? "", /15 layout images and 10 MB/);
   assert.equal(full.rolledBack.length, 0);
 
   const bytes = await answer("uploadBytesFull");
   refused(bytes, 409, "conflict", "quota_exceeded");
-  assert.equal(bytes.body.error?.bytes, 104_857_600);
+  assert.equal(bytes.body.error?.bytes, 10_485_760);
   // Refused on the read alone: the allowance was not charged.
   assert.ok(
     !bytes.calls.some((call) => call.sql.includes("claim_layout_media_slot")),
@@ -155,7 +156,7 @@ test("the account's upload allowance comes back as a 429 with the wait", async (
   assert.equal(limited.rolledBack.length, 0);
 });
 
-test("a sensitive picture is refused, an unreadable one says why, and a full decoder asks to retry", async () => {
+test("a sensitive picture is refused, an unreadable or too heavy one says why, and a full decoder asks to retry", async () => {
   const sensitive = await answer("uploadSensitive");
   refused(sensitive, 400, "invalid_request", "sensitive_image");
   assert.ok(
@@ -168,6 +169,15 @@ test("a sensitive picture is refused, an unreadable one says why, and a full dec
     400,
     "invalid_request",
     "too_many_pixels",
+  );
+
+  // Readable, but over the hard limit even at the last quality step: its own
+  // reason, and words that say what to change rather than "could not be read".
+  const heavy = await answer("uploadTooHeavy");
+  refused(heavy, 400, "invalid_request", "too_heavy");
+  assert.match(heavy.body.error?.message ?? "", /too heavy/);
+  assert.ok(
+    !heavy.calls.some((call) => call.sql.includes("record_layout_media")),
   );
 
   const busy = await answer("uploadBusy");

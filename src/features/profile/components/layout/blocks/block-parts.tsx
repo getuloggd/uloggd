@@ -44,7 +44,15 @@ export type SocialNetwork = {
   icon: ReactNode;
 };
 
-/** The networks the profile published, in the order the header shows them. */
+/** A row's `justify-content` for a block's alignment. */
+const ROW_ALIGN = { start: "flex-start", center: "center", end: "flex-end" };
+
+/**
+ * The networks the profile published, in the order the header shows them.
+ * Their marks are sized in rem (19px and so on at the usual root), like the
+ * rows they sit in, so a canvas that scales its blocks from a reference in
+ * rem keeps them in proportion at a reader's larger text size.
+ */
 export function socialNetworks(profile: PublicProfile): SocialNetwork[] {
   const links: SocialNetwork[] = [];
   if (profile.youtube_username)
@@ -53,7 +61,7 @@ export function socialNetworks(profile: PublicProfile): SocialNetwork[] {
       name: "YouTube",
       href: `https://youtube.com/@${profile.youtube_username}`,
       handle: `@${profile.youtube_username}`,
-      icon: <FaYoutube size={19} aria-hidden />,
+      icon: <FaYoutube size="1.1875rem" aria-hidden />,
     });
   if (profile.instagram_username)
     links.push({
@@ -61,7 +69,7 @@ export function socialNetworks(profile: PublicProfile): SocialNetwork[] {
       name: "Instagram",
       href: `https://instagram.com/${profile.instagram_username}`,
       handle: `@${profile.instagram_username}`,
-      icon: <FaInstagram size={19} aria-hidden />,
+      icon: <FaInstagram size="1.1875rem" aria-hidden />,
     });
   if (profile.twitter_username)
     links.push({
@@ -69,7 +77,7 @@ export function socialNetworks(profile: PublicProfile): SocialNetwork[] {
       name: "Twitter / X",
       href: `https://x.com/${profile.twitter_username}`,
       handle: `@${profile.twitter_username}`,
-      icon: <FaXTwitter size={18} aria-hidden />,
+      icon: <FaXTwitter size="1.125rem" aria-hidden />,
     });
   if (profile.twitch_username)
     links.push({
@@ -77,7 +85,7 @@ export function socialNetworks(profile: PublicProfile): SocialNetwork[] {
       name: "Twitch",
       href: `https://twitch.tv/${profile.twitch_username}`,
       handle: profile.twitch_username,
-      icon: <SiTwitch size={17} aria-hidden />,
+      icon: <SiTwitch size="1.0625rem" aria-hidden />,
     });
   if (profile.steam_id)
     links.push({
@@ -85,7 +93,7 @@ export function socialNetworks(profile: PublicProfile): SocialNetwork[] {
       name: "Steam",
       href: `https://steamcommunity.com/profiles/${profile.steam_id}`,
       handle: profile.steam_username ?? profile.steam_id,
-      icon: <SiSteam size={18} aria-hidden />,
+      icon: <SiSteam size="1.125rem" aria-hidden />,
     });
   return links;
 }
@@ -96,6 +104,7 @@ export function SocialIcons({
   lang,
   flush,
   label,
+  align,
 }: {
   profile: PublicProfile;
   lang: UiLang;
@@ -106,13 +115,22 @@ export function SocialIcons({
   flush?: boolean;
   /** The landmark's name, when the header's own row may share the page. */
   label?: string;
+  /** Where the row lines up, in a canvas; inline because the row's rule is unlayered. */
+  align?: "start" | "center" | "end";
 }) {
   const links = socialNetworks(profile);
   if (!links.length) return null;
   return (
     <nav
       className="profile-social-links"
-      style={flush ? { marginTop: 0 } : undefined}
+      style={
+        flush || align
+          ? {
+              ...(flush && { marginTop: 0 }),
+              ...(align && { justifyContent: ROW_ALIGN[align] }),
+            }
+          : undefined
+      }
       aria-label={
         label ?? tri(lang, "Redes sociais", "Social networks", "Redes sociales")
       }

@@ -209,30 +209,31 @@ export type SpoilerKind =
 /**
  * What the removal dialog is about to do.
  *
- * `reportId` is null when the removal started from the account rather than
- * from a report: there is then no report to resolve, only the content to take
- * down. A spoiler mark is in here too, because it is the same decision with a
- * lighter outcome: the post stays and gets the warning it should have had.
+ * `reports` are the open reports of the case it started from, which the same
+ * transaction resolves; empty when it started from the account, with no
+ * report to resolve and only the content to take down. A spoiler mark is in
+ * here too, because it is the same decision with a lighter outcome: the post
+ * stays and gets the warning it should have had.
  */
 export type Removal =
   | {
       kind: "COMMENT";
       table: "PROFILE_COMMENT" | "CONTENT_COMMENT";
-      reportId: string | null;
+      reports: string[];
       commentId: string;
     }
-  | { kind: "SCREENSHOT"; reportId: string | null; screenshotId: string }
+  | { kind: "SCREENSHOT"; reports: string[]; screenshotId: string }
   /** A review, a session or a list, which are deleted rather than blanked. */
   | {
       kind: "POST";
       post: "REVIEW" | "DIARY" | "LIST";
-      reportId: string | null;
+      reports: string[];
       postId: string;
     }
   | {
       kind: "SPOILER";
       target: SpoilerKind;
-      reportId: string | null;
+      reports: string[];
       contentId: string;
     };
 
@@ -241,12 +242,18 @@ export type Removal =
  *
  * `changed` is the database function's own answer: false when the comment or
  * screenshot was already down, or the post already carried the mark, and
- * nothing was done to it. `report` is the status the named report is in
- * afterwards, read in the same transaction (null when none was named). The
- * console used to call every removal "removed" and its report resolved, and
- * a no-op left the report open behind a card that said otherwise.
+ * nothing was done to it. `report` is where the named reports stand
+ * afterwards, read in the same transaction: RESOLVED when every one is, the
+ * status of one still open otherwise, null when none was named. The console
+ * used to call every removal "removed" and its report resolved, and a no-op
+ * left the report open behind a card that said otherwise.
  */
-export type RemovalOutcome = { changed: boolean; report: string | null };
+export type RemovalOutcome = {
+  changed: boolean;
+  report: string | null;
+  /** When it committed, by the server's clock, as the route answered it. */
+  at?: string | null;
+};
 
 /** How one report of a bulk decision went. */
 export type BulkOutcome = {
@@ -261,6 +268,191 @@ export type BulkOutcome = {
    * are a moderator (`moderate_report`'s 22023 and 42501).
    */
   refused: boolean;
+};
+
+/**
+ * How urgent a case is, as `moderation_cases` grades it: critical whenever any
+ * of its reports names child safety, self-harm or violence; low when spoilers
+ * are all it is about; high and normal in between, by volume and the author's
+ * history. Only critical is drawn in the danger colour.
+ */
+export type CasePriority = "critical" | "high" | "normal" | "low";
+
+/** One reason a case was reported for, and by how many of its reports. */
+export type CaseReason = { reason: string; count: number };
+
+/**
+ * Every report about the same thing, as one piece of work.
+ *
+ * Content is keyed by its kind and id, an account by `PROFILE` and its id
+ * (`case_key` is `<KIND>:<uuid>`; `REPORT:<id>` for a report about an
+ * account since deleted). The case is open while any of its reports is OPEN
+ * or REVIEWING, and deciding it decides all of those at once. `report_ids`
+ * are the open ones while it is open, and every one once closed, with
+ * `report_statuses` beside them in the same order.
+ */
+export type ModerationCase = {
+  case_key: string;
+  content_type: string | null;
+  content_id: string | null;
+  target_profile_id: string | null;
+  /** OPEN while a report waits, REVIEWING once every open one is taken. */
+  status: string;
+  open_count: number;
+  report_count: number;
+  reporter_count: number;
+  /** Worst first. */
+  reasons: CaseReason[];
+  critical: boolean;
+  priority: number;
+  priority_level: CasePriority;
+  first_reported_at: string;
+  last_reported_at: string;
+  /** Who has it under review, when somebody has. */
+  claimed_by: ModerationParty;
+  claimed_by_me: boolean;
+  report_ids: string[];
+  /** Each report's status, in the order of `report_ids`. */
+  report_statuses: string[];
+  /** When the last decision closed it; null while it is open. */
+  decided_at: string | null;
+  target: CaseTarget;
+  /** Who posted the content, or the account itself for a profile case. */
+  author: ModerationParty;
+  /** The author's other open cases, not counting this one. */
+  author_open_cases: number;
+  /** Upheld actions against the author in the last 90 days. */
+  author_upheld_90d: number;
+};
+
+/**
+ * What a case is about. In the list, the preview every report target has; in
+ * the case itself, also `body` (the whole text, where the preview stops at
+ * 500 characters), `parent` (the comment a reply answered) and `items` (a
+ * list's first games).
+ */
+export type CaseTarget = ModerationTarget & {
+  body?: string | null;
+  parent?: {
+    id: string;
+    excerpt: string | null;
+    deleted: boolean;
+    owner: ModerationParty;
+  } | null;
+  items?: {
+    igdb_id: number | null;
+    game_slug: string | null;
+    position: number | null;
+    /** Filled in by the console's read from the catalogue. */
+    game_name?: string | null;
+  }[];
+};
+
+/** How often a reporter's reports were upheld: the weight their word carries. */
+export type ReporterStats = {
+  filed: number;
+  resolved: number;
+  dismissed: number;
+  open?: number;
+};
+
+/** One report inside a case. */
+export type CaseReport = {
+  id: string;
+  reason: string;
+  details: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string | null;
+  moderator_note: string | null;
+  reviewed_at: string | null;
+  reviewer: ModerationParty;
+  decider: ModerationParty;
+  decided_at: string | null;
+  reporter: ModerationParty;
+  reporter_stats: ReporterStats | null;
+};
+
+/**
+ * The author's record as `moderation_case` sends it: the account record's
+ * names without its history lists, each count one kind of action only
+ * (`ban_count` suspensions, `unban_count` reinstatements), and the upheld
+ * actions of the last 90 days.
+ */
+export type CaseAuthorRecord = {
+  profile_id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  role: ModerationRole;
+  verified: boolean;
+  created_at: string;
+  account_age_days: number;
+  suspended: boolean;
+  banned_at: string | null;
+  banned_until: string | null;
+  ban_reason: string | null;
+  warning_count: number;
+  ban_count: number;
+  unban_count?: number;
+  removal_count: number;
+  spoiler_count?: number;
+  upheld_90d?: number;
+  reports_received: number;
+  open_reports_against: number;
+};
+
+/** Another open case about the same author, to go to from this one. */
+export type CaseSibling = {
+  case_key: string;
+  content_type: string | null;
+  priority_level: CasePriority;
+  reasons: CaseReason[];
+  open_count: number;
+  last_reported_at: string;
+};
+
+/**
+ * A line of a case's history: an audit line, or the REPORT_* lines one
+ * decision wrote in one instant folded into one by the database (0124):
+ * `count` of them, over `report_ids` (`report_id` is the first).
+ */
+export type CaseHistoryLine = ModerationAction & {
+  /** How many audit lines this one stands for; 1 when none was folded. */
+  count: number;
+  /** The reports the folded lines were about; [] when none. */
+  report_ids: string[];
+};
+
+/** Everything the case view draws, read when the case is opened. */
+export type ModerationCaseDetail = {
+  case: ModerationCase;
+  /** Open first, newest first. */
+  reports: CaseReport[];
+  /**
+   * Audit lines about this case's reports and content, newest first, the
+   * same move over many reports folded into one (`CASE_HISTORY_LIMIT` of
+   * them at most).
+   */
+  history: CaseHistoryLine[];
+  /** Null when the account is gone. */
+  author_record: CaseAuthorRecord | null;
+  author_other_cases: CaseSibling[];
+};
+
+/** The numbers over the queue. */
+export type ModerationOverview = {
+  open_cases: number;
+  open_reports: number;
+  critical_open: number;
+  oldest_open_at: string | null;
+  mine_reviewing: number;
+  resolved_today: number;
+  dismissed_today: number;
+  median_decision_seconds_7d: number | null;
+  per_day?: { day: string; received: number; decided: number }[] | null;
+  /** The zone "today" is counted in. */
+  time_zone?: string | null;
 };
 
 /** What an account can post, and what the console lists back. */
@@ -278,6 +470,8 @@ export type ModerationWritten = {
   id: string;
   body: string;
   context: string;
+  /** For a review, a session or a screenshot: its game, by the catalogue. */
+  context_title?: string | null;
   created_at: string;
   removed: boolean;
 };

@@ -7,7 +7,14 @@ import {
   type ProfileLayout,
 } from "./layout-blocks";
 import {
+  boxesEqual,
+  cascadeBoxes,
   clampBox,
+  fitBoxToPicture,
+  hugBox,
+  LINE_THICKNESS,
+  minimumSize,
+  type ElementConfig,
   createElement,
   elementConfigs,
   isEmbeddableBlockType,
@@ -38,6 +45,7 @@ import {
   ALL_DEVICES,
   DEFAULT_CANVAS,
   LAYOUT_LIMITS,
+  MIN_ELEMENT_SIZE,
   backgroundSchema,
   canvasSettingsSchema,
   type CanvasSettings,
@@ -296,7 +304,10 @@ export function updateElementConfig(
   return outcome.ok || !detail ? outcome : { ...outcome, detail };
 }
 
-/** Any of x, y, w, h, clamped into the canvas. */
+/**
+ * Any of x, y, w, h, clamped into the canvas and kept to the editor's
+ * minimum (a line's box may be as thin as its stroke).
+ */
 export function updateElementBox(
   layout: ProfileLayout,
   elementId: string,
@@ -304,8 +315,133 @@ export function updateElementBox(
 ): Outcome {
   return updateElement(layout, elementId, (element, section) => {
     if (element.locked) return "locked";
-    const box = clampBox({ ...element.box, ...patch }, section.aspect);
+    const box = clampBox(
+      { ...element.box, ...patch },
+      section.aspect,
+      minimumSize(element),
+    );
     return { ...element, box };
+  });
+}
+
+/**
+ * A box's height brought to what its content measures: a text's lines or
+ * an embedded block's content, laid out at the reference width (the
+ * editor measures; `hugBox`). Not a move, so a locked element hugs too, and
+ * one already in step answers `edge`, which the editor ignores.
+ */
+export function hugElement(
+  layout: ProfileLayout,
+  elementId: string,
+  height: number,
+): Outcome {
+  return updateElement(layout, elementId, (element, section) => {
+    const box = hugBox(
+      element.box,
+      height,
+      section.aspect,
+      minimumSize(element),
+    );
+    return box.y === element.box.y && box.h === element.box.h
+      ? "edge"
+      : { ...element, box };
+  });
+}
+
+/**
+ * A line's thickness (a fraction of the canvas width), its box hugging the
+ * new stroke around the same middle. A thickness is the line's content,
+ * not its place, so a locked line takes it too.
+ */
+export function setLineThickness(
+  layout: ProfileLayout,
+  elementId: string,
+  thickness: number,
+): Outcome {
+  let detail: string | undefined;
+  const outcome = updateElement(layout, elementId, (element, section) => {
+    if (element.type !== "shape" || element.config.shape !== "line")
+      return "invalid";
+    const config = elementConfigs.shape.safeParse({
+      ...element.config,
+      thickness: roundUnit(thickness),
+    });
+    if (!config.success) {
+      detail = config.error.issues[0]?.message;
+      return "invalid";
+    }
+    const t = config.data.thickness!;
+    const middle = element.box.y + element.box.h / 2;
+    return {
+      ...element,
+      config: config.data,
+      box: clampBox(
+        { ...element.box, y: middle - t / 2, h: t },
+        section.aspect,
+      ),
+    };
+  });
+  return outcome.ok || !detail ? outcome : { ...outcome, detail };
+}
+
+/**
+ * A shape turned into another: into a line, its box becomes the stroke
+ * across its middle (its own thickness, or the default); out of one, the
+ * box grows around that middle to a shape that can be seen.
+ */
+export function setShapeKind(
+  layout: ProfileLayout,
+  elementId: string,
+  shape: ElementConfig<"shape">["shape"],
+): Outcome {
+  return updateElement(layout, elementId, (element, section) => {
+    if (element.type !== "shape") return "invalid";
+    if (element.config.shape === shape) return "edge";
+    const middle = element.box.y + element.box.h / 2;
+    if (shape === "line") {
+      const t = element.config.thickness ?? LINE_THICKNESS.default;
+      return {
+        ...element,
+        config: { ...element.config, shape, thickness: t },
+        box: clampBox(
+          { ...element.box, y: middle - t / 2, h: t },
+          section.aspect,
+        ),
+      };
+    }
+    const h =
+      element.config.shape === "line"
+        ? Math.min(
+            Math.max(element.box.w / 2, MIN_ELEMENT_SIZE),
+            section.aspect,
+          )
+        : element.box.h;
+    return {
+      ...element,
+      config: { ...element.config, shape },
+      box: clampBox(
+        { ...element.box, y: middle - h / 2, h },
+        section.aspect,
+        MIN_ELEMENT_SIZE,
+      ),
+    };
+  });
+}
+
+/**
+ * An image's frame brought to its picture's proportions (`fitBoxToPicture`),
+ * once a picture is chosen; a locked frame stays as it is.
+ */
+export function fitImageToPicture(
+  layout: ProfileLayout,
+  elementId: string,
+  natural: { width: number; height: number },
+): Outcome {
+  return updateElement(layout, elementId, (element, section) => {
+    if (element.type !== "image") return "invalid";
+    if (element.locked) return "locked";
+    const box = fitBoxToPicture(element.box, natural, section.aspect);
+    return boxesEqual(box, element.box) ? "edge" : { ...element, box };
   });
 }
 
@@ -442,6 +578,26 @@ export function duplicateElements(
     places.map((place) => place.element),
   );
   if (refusal) return refusal;
+  // The copies of one canvas move together, a little off their originals,
+  // and further while that spot is taken (a copy held against an edge, or a
+  // second copy of the same element): never exactly on top of anything.
+  const boxes = new Map<string, ElementBox>();
+  for (const sectionIndex of new Set(
+    places.map((place) => place.sectionIndex),
+  )) {
+    const section = layout.sections[sectionIndex] as CanvasSection;
+    const group = places.filter((place) => place.sectionIndex === sectionIndex);
+    const moved = cascadeBoxes(
+      group.map(({ element }) => ({
+        ...element.box,
+        x: element.box.x + DUPLICATE_OFFSET,
+        y: element.box.y + DUPLICATE_OFFSET,
+      })),
+      section.aspect,
+      section.elements.map((element) => element.box),
+    );
+    group.forEach((place, index) => boxes.set(place.element.id, moved[index]));
+  }
   const next = copy(layout);
   const taken = layoutIds(next);
   const created: string[] = [];
@@ -449,14 +605,7 @@ export function duplicateElements(
   for (const place of [...places].reverse()) {
     const section = next.sections[place.sectionIndex] as CanvasSection;
     const clone = cloneElement(place.element, taken);
-    clone.box = clampBox(
-      {
-        ...clone.box,
-        x: clone.box.x + DUPLICATE_OFFSET,
-        y: clone.box.y + DUPLICATE_OFFSET,
-      },
-      section.aspect,
-    );
+    clone.box = boxes.get(place.element.id)!;
     section.elements.splice(place.index + 1, 0, clone);
     created.unshift(clone.id);
   }
@@ -585,23 +734,27 @@ export function pasteElements(
   const top = Math.min(...clipboard.elements.map((element) => element.box.y));
   const shiftX = at ? at.x - left : DUPLICATE_OFFSET;
   const shiftY = at ? at.y - top : DUPLICATE_OFFSET;
+  // Pasted again where a paste already landed (the same pointer, or no
+  // pointer at all), the group steps aside like any copy.
+  const boxes = cascadeBoxes(
+    clipboard.elements.map(({ box }) => ({
+      ...box,
+      x: box.x + shiftX,
+      y: box.y + shiftY,
+    })),
+    found.section.aspect,
+    found.section.elements.map((element) => element.box),
+  );
   const next = copy(layout);
   const section = next.sections[found.index] as CanvasSection;
   const taken = layoutIds(next);
   const created: string[] = [];
-  for (const element of clipboard.elements) {
+  clipboard.elements.forEach((element, index) => {
     const clone = cloneElement(element, taken);
-    clone.box = clampBox(
-      {
-        ...clone.box,
-        x: clone.box.x + shiftX,
-        y: clone.box.y + shiftY,
-      },
-      section.aspect,
-    );
+    clone.box = boxes[index];
     section.elements.push(clone);
     created.push(clone.id);
-  }
+  });
   return commit(next, created[0], created);
 }
 

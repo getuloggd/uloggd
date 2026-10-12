@@ -7,6 +7,7 @@ import {
   deletedAccountLabel,
   moderationActionLabel,
 } from "@/features/moderation/moderation";
+import { suspensionCount } from "@/features/moderation/accounts";
 import { moderationReasonText } from "@/features/moderation/infractions";
 import type {
   ModerationAccountRecord,
@@ -29,6 +30,42 @@ function count(
   return tri(lang, `${n} ${pick(pt)}`, `${n} ${pick(en)}`, `${n} ${pick(es)}`);
 }
 
+function ageParts(days: number): [number, "day" | "month" | "year"] {
+  return days < 60
+    ? [days, "day"]
+    : days < 730
+      ? [Math.floor(days / 30.44), "month"]
+      : [Math.floor(days / 365.25), "year"];
+}
+
+/** "2 anos", "5 dias", "criada hoje": how old an account is, for a fact list. */
+export function accountAgeShort(days: number, lang: UiLang) {
+  if (days < 1) return tri(lang, "criada hoje", "created today", "creada hoy");
+  const [value, unit] = ageParts(days);
+  const n = value.toLocaleString(lang);
+  const one = value === 1;
+  if (unit === "day")
+    return tri(
+      lang,
+      `${n} ${one ? "dia" : "dias"}`,
+      `${n} ${one ? "day" : "days"}`,
+      `${n} ${one ? "día" : "días"}`,
+    );
+  if (unit === "month")
+    return tri(
+      lang,
+      `${n} ${one ? "mês" : "meses"}`,
+      `${n} ${one ? "month" : "months"}`,
+      `${n} ${one ? "mes" : "meses"}`,
+    );
+  return tri(
+    lang,
+    `${n} ${one ? "ano" : "anos"}`,
+    `${n} ${one ? "year" : "years"}`,
+    `${n} ${one ? "año" : "años"}`,
+  );
+}
+
 /** "Conta de 2 anos", "Conta de 5 dias": how long the account has existed. */
 export function accountAgeLabel(days: number, lang: UiLang) {
   if (days < 1)
@@ -38,34 +75,8 @@ export function accountAgeLabel(days: number, lang: UiLang) {
       "Account created today",
       "Cuenta creada hoy",
     );
-  const [value, unit] =
-    days < 60
-      ? [days, "day"]
-      : days < 730
-        ? [Math.floor(days / 30.44), "month"]
-        : [Math.floor(days / 365.25), "year"];
-  const n = value.toLocaleString(lang);
-  const one = value === 1;
-  if (unit === "day")
-    return tri(
-      lang,
-      `Conta de ${n} ${one ? "dia" : "dias"}`,
-      `Account ${n} ${one ? "day" : "days"} old`,
-      `Cuenta de ${n} ${one ? "día" : "días"}`,
-    );
-  if (unit === "month")
-    return tri(
-      lang,
-      `Conta de ${n} ${one ? "mês" : "meses"}`,
-      `Account ${n} ${one ? "month" : "months"} old`,
-      `Cuenta de ${n} ${one ? "mes" : "meses"}`,
-    );
-  return tri(
-    lang,
-    `Conta de ${n} ${one ? "ano" : "anos"}`,
-    `Account ${n} ${one ? "year" : "years"} old`,
-    `Cuenta de ${n} ${one ? "año" : "años"}`,
-  );
+  const age = accountAgeShort(days, lang);
+  return tri(lang, `Conta de ${age}`, `Account ${age} old`, `Cuenta de ${age}`);
 }
 
 /**
@@ -177,7 +188,7 @@ export function AccountRecord({
       </ul>
       {!compact && (
         <>
-          <p className="m-0 text-11 leading-normal text-muted">
+          <p className="m-0 text-12 leading-normal text-muted">
             {tri(
               lang,
               `Denúncias recebidas: ${record.reports_received.toLocaleString(lang)}. Feitas: ${record.reports_filed.toLocaleString(lang)}, das quais ${record.reports_filed_dismissed.toLocaleString(lang)} descartadas.`,
@@ -190,10 +201,14 @@ export function AccountRecord({
             label={tri(lang, "Avisos", "Warnings", "Avisos")}
             entries={record.warnings}
           />
+          {/* The unbans are listed with the suspensions they ended, but
+              counted they are not more suspensions: "Suspensões 2" stood
+              beside a badge saying one. */}
           <History
             lang={lang}
             label={tri(lang, "Suspensões", "Suspensions", "Suspensiones")}
             entries={record.bans}
+            total={suspensionCount(record.bans)}
           />
           <History
             lang={lang}
@@ -216,10 +231,13 @@ function History({
   lang,
   label,
   entries,
+  total = entries.length,
 }: {
   lang: UiLang;
   label: string;
   entries: ModerationHistoryEntry[];
+  /** How many the heading counts, when not every entry is one of them. */
+  total?: number;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -230,7 +248,7 @@ function History({
         type="button"
         className={cn(
           consoleLinkClass,
-          "min-h-8 gap-1.5 text-11 font-semibold pointer-coarse:min-h-10",
+          "min-h-8 gap-1.5 text-12 font-semibold pointer-coarse:min-h-10",
         )}
         aria-expanded={open}
         aria-controls={id}
@@ -247,7 +265,7 @@ function History({
         />
         <span className={consoleEyebrowClass}>{label}</span>
         <span className="text-muted tabular-nums">
-          {entries.length.toLocaleString(lang)}
+          {total.toLocaleString(lang)}
         </span>
       </button>
       <ol
@@ -258,7 +276,7 @@ function History({
         {entries.map((entry) => (
           <li
             key={entry.id}
-            className="grid min-w-0 gap-0.5 rounded-8 border border-edge bg-inset px-3 py-2 text-11 leading-normal"
+            className="grid min-w-0 gap-0.5 rounded-8 border border-edge bg-inset px-3 py-2 text-12 leading-normal"
           >
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <strong className="font-semibold text-fg">

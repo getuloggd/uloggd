@@ -148,6 +148,36 @@ test("a schema 1 save is upgraded and stored as schema 2", () => {
   assert.equal(result.layout.schema, 2);
 });
 
+test("a save that still sends colours has them dropped, not refused", () => {
+  // An API client (or an editor on a replica of the previous build) sends a
+  // block's text colour and a page background that is only a colour: both
+  // went with the owner's decision to keep text and backgrounds the
+  // theme's, so the save keeps the rest and leaves them out.
+  const expected = defaultLayout();
+  const sent = JSON.parse(JSON.stringify(expected));
+  sent.page.background = {
+    color: "#101010",
+    media: null,
+    fit: "cover",
+    position: "center",
+    dim: 0,
+    tone: "dark",
+  };
+  sent.sections[0].columns[0].blocks[0].style.textColor = "#ffffff";
+  const result = save(sent, 4);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.layout, expected);
+  assert.equal(result.version, 4);
+  // A colour that is not even a colour is dropped the same way: it is not
+  // there to be judged.
+  sent.sections[0].columns[0].blocks[0].style.textColor = "white";
+  assert.equal(save(sent, 4).ok, true);
+  // Anything else unknown is still refused.
+  sent.sections[0].columns[0].blocks[0].style.glow = true;
+  assert.equal(save(sent, 4).ok, false);
+});
+
 test("an upgraded schema 1 save is still held to every rule", () => {
   const broken = schemaOneDocument();
   broken.sections[1].columns[0].span = 9;
@@ -385,7 +415,6 @@ test("a visitor gets the published layout, or the default and says which", () =>
 test("the public read names only the media the published document uses", () => {
   const published = withTextSection("hi");
   columnsOf(published.sections[0])[0].blocks[1].style.background = {
-    color: null,
     media: { kind: "media", id: "MediaOne1" },
     fit: "cover",
     position: "center",

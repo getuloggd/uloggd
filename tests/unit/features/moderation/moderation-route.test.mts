@@ -148,3 +148,117 @@ test("a removal says what it did and where its report stands", async () => {
   assert.deepEqual(direct.body.data, { changed: true, report: null });
   assert.equal(direct.calls.length, 1);
 });
+
+test("a case is decided in one call, each report answered on its own", async () => {
+  const { ids } = await probe();
+  const found = await answer("decideCase");
+  assert.equal(found.status, 200, JSON.stringify(found.body));
+  // One call to `moderate_reports` for the whole case, not one per report.
+  assert.equal(found.calls.length, 1);
+  assert.match(
+    found.calls[0].sql,
+    /public\.moderate_reports\(target_reports=>/,
+  );
+  assert.deepEqual(found.calls[0].params[0], [ids.FIRST, ids.GONE, ids.THIRD]);
+  assert.deepEqual(found.calls[0].params[3], ["OPEN", "REVIEWING", null]);
+  assert.deepEqual(found.body.data, [
+    { report: ids.FIRST, ok: true, current: null, gone: false, refused: false },
+    { report: ids.GONE, ok: false, current: null, gone: true, refused: false },
+    {
+      report: ids.THIRD,
+      ok: false,
+      current: "DISMISSED",
+      gone: false,
+      refused: false,
+    },
+  ]);
+  // A release of a report somebody else took over meanwhile is a conflict
+  // like the others, not a refusal: the console says somebody else got there
+  // first (`caseRefusal`).
+  const release = await answer("releaseTakenOver");
+  assert.equal(release.status, 200, JSON.stringify(release.body));
+  assert.deepEqual(release.body.data, [
+    {
+      report: ids.FIRST,
+      ok: false,
+      current: "REVIEWING",
+      gone: false,
+      refused: false,
+    },
+  ]);
+  // Refused on every report is the request refused, with nothing decided.
+  const refused = await answer("decideAllRefused");
+  assert.equal(refused.status, 403);
+  assert.equal(refused.body.error, "refused");
+  // Rolled back whole by a deadlock: busy, to try again.
+  const busy = await answer("decideDeadlock");
+  assert.equal(busy.status, 503);
+  assert.equal(busy.retryAfter, "1");
+  // More than a decision may carry never reaches the database.
+  const many = await answer("decideTooMany");
+  assert.equal(many.status, 400);
+  assert.equal(many.calls.length, 0);
+});
+
+test("a warning or a removal from a case names its reports, and says where they stand", async () => {
+  const { ids } = await probe();
+  const warned = await answer("warnFromCase");
+  assert.equal(warned.status, 200, JSON.stringify(warned.body));
+  assert.match(
+    warned.calls[0].sql,
+    /public\.moderate_profile\([^)]*target_reports=>/,
+  );
+  assert.deepEqual(warned.calls[0].params.at(-1), [ids.FIRST, ids.GONE]);
+  assert.deepEqual(warned.body.data, { report: "RESOLVED" });
+  // With when it committed, by the server's clock, which the console holds
+  // the case's decision by.
+  assert.equal(typeof (warned.body as { at?: unknown }).at, "string");
+  // Where the named reports stand is the same whatever order they are read
+  // in: a sanction over a report dismissed before still closes the case, and
+  // one left open keeps it open.
+  assert.deepEqual((await answer("warnMixed")).body.data, {
+    report: "RESOLVED",
+  });
+  assert.deepEqual((await answer("warnLeftOpen")).body.data, {
+    report: "OPEN",
+  });
+  // A crowd: up to 1000 named in the one call, resolved with the action; a
+  // decision stays at 100 (`decideTooMany`).
+  for (const name of ["warnCrowd", "removeCrowd"]) {
+    const crowd = await answer(name);
+    assert.equal(crowd.status, 200, `${name} ${JSON.stringify(crowd.body)}`);
+    assert.match(crowd.calls[0].sql, /target_reports=>/, name);
+    assert.equal((crowd.calls[0].params.at(-1) as string[]).length, 1000, name);
+  }
+  const tooBig = await answer("warnTooBig");
+  assert.equal(tooBig.status, 400);
+  assert.equal(tooBig.calls.length, 0);
+  // From the accounts view: the form every earlier build called.
+  const plain = await answer("warnFromAccount");
+  assert.equal(plain.status, 200);
+  assert.doesNotMatch(plain.calls[0].sql, /target_reports/);
+  assert.equal(plain.calls.length, 1);
+  // A removal resolves every report of the case it came from.
+  const removed = await answer("removedFromCase");
+  assert.match(
+    removed.calls[0].sql,
+    /public\.moderate_post\([^)]*target_reports=>/,
+  );
+  assert.match(removed.calls[1].sql, /where id = any\(\$1::uuid\[\]\)/);
+  assert.deepEqual(removed.body.data, { changed: true, report: "RESOLVED" });
+});
+
+test("one case in full is read by its key, and an unknown one is not found", async () => {
+  const known = await answer("caseKnown");
+  assert.equal(known.status, 200, JSON.stringify(known.body));
+  // Read under the key the database writes, whatever case it was asked in.
+  const body = known.body as unknown as {
+    case?: { case: { case_key: string } };
+  };
+  assert.equal(
+    body.case?.case.case_key,
+    "REVIEW:00000000-0000-4000-8000-0000000000b1",
+  );
+  assert.equal((await answer("caseGone")).status, 404);
+  assert.equal((await answer("caseMalformed")).status, 400);
+});

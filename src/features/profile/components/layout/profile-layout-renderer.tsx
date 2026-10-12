@@ -11,6 +11,7 @@ import {
   type ProfileBlock,
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
+import { stackOrder } from "@/features/profile/layout/layout-canvas";
 import { resolveSectionGrid } from "@/features/profile/layout/profile-layout";
 import {
   readBlock,
@@ -22,6 +23,7 @@ import {
   blockRequests,
   elementIsEmpty,
   elementRequests,
+  naturalSize,
   resolveLayoutBackgrounds,
   shapeBlockData,
   shapeElementData,
@@ -42,7 +44,9 @@ import {
   LayoutCanvas,
   LayoutColumn,
   LayoutPage,
+  EMBEDDED_FRAME_CLASS,
   LayoutSection,
+  canvasBlockClass,
   drawnBlockPlacement,
   type ResolvedImages,
 } from "./layout-grid";
@@ -223,8 +227,13 @@ function LayoutBlock({
 async function LoadedImageElement({
   element,
   section,
+  order,
   ...shared
-}: Shared & { element: ElementOf<"image">; section: CanvasSection }) {
+}: Shared & {
+  element: ElementOf<"image">;
+  section: CanvasSection;
+  order?: number;
+}) {
   // Image reads are optional: a capture that is gone is an element with
   // nothing to show, never a canvas that fails.
   const data = (await readElement(
@@ -237,6 +246,8 @@ async function LoadedImageElement({
       element={element}
       aspect={section.aspect}
       phone={section.phone}
+      natural={naturalSize(data)}
+      order={order}
     >
       <ImageElement element={element} data={data} lang={shared.lang} />
     </CanvasElementFrame>
@@ -246,10 +257,21 @@ async function LoadedImageElement({
 function LayoutElement({
   element,
   section,
+  order,
   ...shared
-}: Shared & { element: CanvasElement; section: CanvasSection }) {
+}: Shared & {
+  element: CanvasElement;
+  section: CanvasSection;
+  /** Its place in the phone's stacked column (`stackOrder`). */
+  order?: number;
+}) {
   if (elementIsEmpty(element)) return null;
-  const frame = { element, aspect: section.aspect, phone: section.phone };
+  const frame = {
+    element,
+    aspect: section.aspect,
+    phone: section.phone,
+    order,
+  };
   switch (element.type) {
     case "shape":
       return (
@@ -261,26 +283,31 @@ function LayoutElement({
       const data = shapeElementData(element, {}, shared.bundle);
       return data === null ? null : (
         <CanvasElementFrame {...frame}>
-          <TextElement element={element} data={data} />
+          <TextElement element={element} data={data} phone={section.phone} />
         </CanvasElementFrame>
       );
     }
     case "block":
+      // Laid out at the reference width and scaled with the canvas, like
+      // a text, so it fills its box the same way at every width; its frame
+      // fills the box, its content from the top, clipped, as it always did.
       return (
         <CanvasElementFrame {...frame}>
-          <LayoutBlock
-            block={element.config.block}
-            placement={EMBEDDED_PLACEMENT}
-            frameClassName="h-full overflow-hidden"
-            {...shared}
-          />
+          <div className={canvasBlockClass(section.phone)}>
+            <LayoutBlock
+              block={element.config.block}
+              placement={EMBEDDED_PLACEMENT}
+              frameClassName={EMBEDDED_FRAME_CLASS}
+              {...shared}
+            />
+          </div>
         </CanvasElementFrame>
       );
     case "image": {
       if (!Object.keys(elementRequests(element, shared.bundle)).length) {
         const data = shapeElementData(element, {}, shared.bundle);
         return data === null ? null : (
-          <CanvasElementFrame {...frame}>
+          <CanvasElementFrame {...frame} natural={naturalSize(data)}>
             <ImageElement element={element} data={data} lang={shared.lang} />
           </CanvasElementFrame>
         );
@@ -293,7 +320,12 @@ function LayoutElement({
             </CanvasElementFrame>
           }
         >
-          <LoadedImageElement element={element} section={section} {...shared} />
+          <LoadedImageElement
+            element={element}
+            section={section}
+            order={order}
+            {...shared}
+          />
         </Suspense>
       );
     }
@@ -322,7 +354,9 @@ export async function ProfileLayoutRenderer({
     <LayoutPage images={images} page={layout.page}>
       <LayoutLoadingStatus lang={shared.lang} />
       {shown.sections.map((section) => {
-        if (section.kind === "canvas")
+        if (section.kind === "canvas") {
+          const order =
+            section.phone === "stack" ? stackOrder(section.elements) : null;
           return (
             <LayoutCanvas key={section.id} section={section} images={images}>
               {section.elements.map((element) => (
@@ -330,11 +364,13 @@ export async function ProfileLayoutRenderer({
                   key={element.id}
                   element={element}
                   section={section}
+                  order={order?.get(element.id)}
                   {...shared}
                 />
               ))}
             </LayoutCanvas>
           );
+        }
         const placements = resolveSectionGrid(section);
         return (
           <LayoutSection key={section.id} section={section} images={images}>

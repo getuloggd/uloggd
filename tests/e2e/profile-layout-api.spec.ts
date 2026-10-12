@@ -459,7 +459,7 @@ test.describe("profile layout api", () => {
     try {
       await signIn(context, owner);
       const api = context.request;
-      const quota = { limit: 40, count: 0, bytes_limit: 104_857_600, bytes: 0 };
+      const quota = { limit: 15, count: 0, bytes_limit: 10_485_760, bytes: 0 };
 
       const empty = await api.get(MEDIA);
       expect(empty.status()).toBe(200);

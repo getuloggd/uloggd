@@ -19,13 +19,17 @@ import {
   LockOpen,
   RotateCw,
   Trash2,
+  TriangleAlert,
   Type,
 } from "lucide-react";
 import {
   memo,
   useContext,
+  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type DragEvent,
   type KeyboardEvent,
   type MouseEvent,
@@ -42,16 +46,27 @@ import {
 } from "@/features/profile/components/layout/canvas-elements";
 import {
   CanvasElementFrame,
+  EMBEDDED_FRAME_CLASS,
   EMBEDDED_PLACEMENT,
   LayoutBlockFrame,
   LayoutCanvas,
+  canvasBlockClass,
+  canvasContentClass,
   canvasElementClass,
   canvasElementStyle,
 } from "@/features/profile/components/layout/layout-grid";
 import {
   elementIsEmpty,
+  naturalSize,
   type ResolvedImage,
 } from "@/features/profile/layout/block-data";
+import {
+  MIN_TEXT_PX,
+  isLine,
+  lineThickness,
+  stackOrder,
+  type ElementBox,
+} from "@/features/profile/layout/layout-canvas";
 import type {
   CanvasElement,
   CanvasSection,
@@ -59,6 +74,7 @@ import type {
 } from "@/features/profile/layout/layout-blocks";
 import {
   ALL_DEVICES,
+  imageSourceKey,
   type Device,
 } from "@/features/profile/layout/profile-layout";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
@@ -77,6 +93,7 @@ import {
   selectionBounds,
   type ResizeHandle,
 } from "./element-geometry";
+import { huggedHeight, naturalSizes } from "./element-visual";
 import { elementMenuText } from "./studio-chrome-text";
 import { IconButton } from "./studio-controls";
 import { useStudioActions, type StudioActions } from "./studio-context";
@@ -114,6 +131,63 @@ const UNZOOM = "[zoom:var(--studio-unzoom,1)]";
 export const lastCanvasPointer: {
   current: { sectionId: string; x: number; y: number } | null;
 } = { current: null };
+
+/**
+ * How far a measured height may stray from the box before the box follows:
+ * two pixels at the reference width, so rounding never starts a loop.
+ */
+const HUG_TOLERANCE = 0.002;
+
+/**
+ * Keeps an element's box as tall as what it draws: a text's lines or an
+ * embedded block's content, both laid out at the reference width (in the
+ * site's own face, so every editor lays them out alike) and scaled with the
+ * canvas. Measured after every draw and whenever the content's size changes
+ * (a picture or a font arriving); not while a drag is writing the box, and
+ * not for what is still loading.
+ */
+function useHug(
+  elementId: string,
+  box: ElementBox,
+  content: { current: HTMLElement | null },
+  active: boolean,
+) {
+  const actions = useStudioActions();
+  const latest = useRef({ box, active });
+  useLayoutEffect(() => {
+    latest.current = { box, active };
+  });
+  useEffect(() => {
+    const node = content.current;
+    if (!node || !active) return;
+    const measure = () => {
+      const { box: current, active: on } = latest.current;
+      if (!on) return;
+      // The layout box, not what is drawn: offsets ignore the scale and the
+      // element's turn, and its height over its width is the same whatever
+      // the editor's zoom.
+      const height = huggedHeight(
+        node.offsetHeight,
+        node.offsetWidth,
+        current.w,
+      );
+      if (height !== null && Math.abs(height - current.h) > HUG_TOLERANCE)
+        actions.hugElement(elementId, height);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [actions, active, content, elementId, box.w, box.h]);
+}
+
+/**
+ * A picture's own size, noted for alignment and resizing (`naturalSizes`),
+ * and the frame brought to its proportions when the owner picks a new one.
+ * The first picture an element is seen with is left as it is (an opened
+ * layout keeps its frames); a change of source fits the frame once.
+ */
+const seenSources = new Map<string, string | null>();
 
 export type ElementDrag = Pick<
   ReturnType<typeof useElementDrag>,
@@ -246,7 +320,9 @@ export function CanvasArtboard({
     `Lienzo ${index + 1}`,
   );
 
-  if (preview)
+  if (preview) {
+    const order =
+      section.phone === "stack" ? stackOrder(section.elements) : null;
     return (
       <LayoutCanvas
         section={section}
@@ -259,6 +335,7 @@ export function CanvasArtboard({
               key={element.id}
               element={element}
               section={section}
+              order={order?.get(element.id)}
               device={device}
               lang={lang}
             />
@@ -267,6 +344,7 @@ export function CanvasArtboard({
               key={element.id}
               element={element}
               section={section}
+              order={order?.get(element.id)}
               device={device}
               lang={lang}
             />
@@ -274,6 +352,7 @@ export function CanvasArtboard({
         )}
       </LayoutCanvas>
     );
+  }
 
   /** A press on empty canvas: a marquee with a mouse or a pen; a tap picks the section. */
   const pressCanvas = (event: PointerEvent<HTMLElement>) => {
@@ -322,9 +401,12 @@ export function CanvasArtboard({
         onDrop={drop}
         className={cn(
           "outline-1 outline-line-strong/60 outline-dashed",
-          !section.background && "bg-inset/40",
+          !section.background?.media && "bg-inset/40",
         )}
       >
+        {section.background && !section.background.media && (
+          <BackdropHint lang={lang} />
+        )}
         {section.elements.map((element, order) => (
           <EditableElement
             key={element.id}
@@ -336,6 +418,7 @@ export function CanvasArtboard({
             selected={selected.has(element.id)}
             selectedIds={selectedIds}
             drag={drag}
+            dragActive={dragActive}
             canPaste={canPaste}
             lang={lang}
           />
@@ -382,6 +465,7 @@ export function CanvasArtboard({
             selected={selected.has(element.id)}
             alone={selected.size === 1 && selected.has(element.id)}
             section={section}
+            device={device}
             drag={drag}
             lang={lang}
           />
@@ -416,11 +500,13 @@ export function CanvasArtboard({
 function PreviewElement({
   element,
   section,
+  order,
   device,
   lang,
 }: {
   element: Exclude<CanvasElement, { type: "block" }>;
   section: CanvasSection;
+  order?: number;
   device: Device;
   lang: UiLang;
 }) {
@@ -432,6 +518,12 @@ function PreviewElement({
       element={element}
       aspect={section.aspect}
       phone={section.phone}
+      order={order}
+      natural={
+        element.type === "image"
+          ? naturalSize(state.data as ResolvedImage)
+          : undefined
+      }
       aria-hidden={element.type === "shape" || undefined}
     >
       <div inert className="size-full">
@@ -442,7 +534,11 @@ function PreviewElement({
             lang={lang}
           />
         ) : element.type === "text" ? (
-          <TextElement element={element} data={state.data as string} />
+          <TextElement
+            element={element}
+            data={state.data as string}
+            phone={section.phone}
+          />
         ) : (
           <ShapeElement element={element} />
         )}
@@ -455,11 +551,13 @@ function PreviewElement({
 function PreviewBlockElement({
   element,
   section,
+  order,
   device,
   lang,
 }: {
   element: ElementOf<"block">;
   section: CanvasSection;
+  order?: number;
   device: Device;
   lang: UiLang;
 }) {
@@ -473,14 +571,15 @@ function PreviewBlockElement({
       element={element}
       aspect={section.aspect}
       phone={section.phone}
+      order={order}
     >
-      <LayoutBlockFrame
-        block={block}
-        images={context?.images}
-        data-block-id={block.id}
-        className="h-full overflow-hidden"
-      >
-        <div inert className="min-w-0">
+      <div inert className={canvasBlockClass(section.phone)}>
+        <LayoutBlockFrame
+          block={block}
+          images={context?.images}
+          data-block-id={block.id}
+          className={EMBEDDED_FRAME_CLASS}
+        >
           <CanvasBlockBody
             block={block}
             state={state}
@@ -488,8 +587,8 @@ function PreviewBlockElement({
             preview
             lang={lang}
           />
-        </div>
-      </LayoutBlockFrame>
+        </LayoutBlockFrame>
+      </div>
     </CanvasElementFrame>
   );
 }
@@ -503,6 +602,7 @@ const EditableElement = memo(function EditableElement({
   selected,
   selectedIds,
   drag,
+  dragActive,
   canPaste,
   lang,
 }: {
@@ -514,6 +614,8 @@ const EditableElement = memo(function EditableElement({
   selected: boolean;
   selectedIds: readonly string[];
   drag: ElementDrag;
+  /** A drag is writing boxes: nothing is measured meanwhile. */
+  dragActive: boolean;
   canPaste: boolean;
   lang: UiLang;
 }) {
@@ -548,7 +650,7 @@ const EditableElement = memo(function EditableElement({
     const canvas = event.currentTarget.parentElement;
     if (!canvas) return;
     event.preventDefault();
-    drag.startMove(dragStart(event), canvas, section, ids, element.id);
+    drag.startMove(dragStart(event), canvas, section, ids);
   };
 
   // The menu acts on the selection when this element is in it, on this
@@ -613,7 +715,7 @@ const EditableElement = memo(function EditableElement({
             hiddenHere && "opacity-40",
           )}
         >
-          <EditableBody element={element} lang={lang} />
+          <EditableBody element={element} measuring={!dragActive} lang={lang} />
         </div>
         {(hiddenHere || element.locked) && (
           <span
@@ -641,33 +743,158 @@ const EditableElement = memo(function EditableElement({
 /** The element's content while editing, with the editor's own placeholders. */
 function EditableBody({
   element,
+  measuring,
   lang,
 }: {
   element: CanvasElement;
+  measuring: boolean;
   lang: UiLang;
 }) {
   switch (element.type) {
     case "block":
-      return <EmbeddedBlockBody element={element} lang={lang} />;
+      return (
+        <EmbeddedBlockBody
+          element={element}
+          measuring={measuring}
+          lang={lang}
+        />
+      );
     case "shape":
-      return <ShapeElement element={element} />;
+      return <EditableShape element={element} measuring={measuring} />;
     case "text":
       return element.config.text.trim() ? (
-        <TextElement element={element} data={element.config.text} />
+        <EditableText element={element} measuring={measuring} />
       ) : (
         <Placeholder
           icon={<Type size={16} aria-hidden />}
           text={tri(
             lang,
-            "Escreva o texto nas propriedades.",
-            "Write the text in the properties.",
-            "Escribe el texto en las propiedades.",
+            "Escreva o texto nas propriedades",
+            "Write the text in the properties",
+            "Escribe el texto en las propiedades",
           )}
         />
       );
     case "image":
       return <ImageElementBody element={element} lang={lang} />;
   }
+}
+
+/**
+ * A shape while editing, as visitors get it. A line's box is its stroke:
+ * one saved with a taller box (before lines had a thickness of their own)
+ * is brought to it, around the same middle, when the editor first draws it.
+ */
+function EditableShape({
+  element,
+  measuring,
+}: {
+  element: ElementOf<"shape">;
+  measuring: boolean;
+}) {
+  const actions = useStudioActions();
+  const line = element.config.shape === "line";
+  const thickness = line ? lineThickness(element.config) : 0;
+  const settled =
+    !line ||
+    (element.config.thickness !== undefined &&
+      Math.abs(element.box.h - thickness) <= 1e-4);
+  useEffect(() => {
+    if (!settled && measuring) actions.hugElement(element.id, thickness);
+  }, [actions, element.id, measuring, settled, thickness]);
+  return <ShapeElement element={element} />;
+}
+
+/**
+ * A text while editing: drawn as visitors get it, its box kept as tall as
+ * its lines (`useHug`), and a note when, on the device on screen, its size
+ * falls under the 12px most people can still read.
+ */
+function EditableText({
+  element,
+  measuring,
+}: {
+  element: ElementOf<"text">;
+  measuring: boolean;
+}) {
+  const content = useRef<HTMLDivElement>(null);
+  useHug(element.id, element.box, content, measuring);
+  return (
+    <TextElement
+      element={element}
+      data={element.config.text}
+      measureRef={content}
+    />
+  );
+}
+
+/**
+ * Beside a text that draws under `MIN_TEXT_PX` on the device on screen: a
+ * small mark in the chrome layer, just outside the element's left edge at
+ * its first line, where it covers neither the text's words nor those of a
+ * text placed under it, named in full by its tooltip. Not on a desktop,
+ * where the canvas is drawn at its real size.
+ */
+function SmallTextMark({
+  element,
+  device,
+  lang,
+}: {
+  element: ElementOf<"text">;
+  device: Device;
+  lang: UiLang;
+}) {
+  const mark = useRef<HTMLSpanElement>(null);
+  const small = useSmallText(mark, element.config.size);
+  const label = tri(
+    lang,
+    `Menor que ${MIN_TEXT_PX}px neste tamanho de tela`,
+    `Under ${MIN_TEXT_PX}px at this screen size`,
+    `Menor que ${MIN_TEXT_PX}px en este tamaño de pantalla`,
+  );
+  return (
+    <span
+      ref={mark}
+      data-studio-small-text
+      hidden={!small || device === "desktop"}
+      className={cn(
+        "absolute top-0 right-full mr-0.5 origin-top-right",
+        UNZOOM,
+      )}
+    >
+      <Tooltip label={label}>
+        <span
+          role="img"
+          aria-label={label}
+          className="pointer-events-auto inline-grid size-3.5 place-items-center rounded-full border border-warning/40 bg-overlay text-warning shadow-[0_1px_4px_var(--shadow-soft)]"
+        >
+          <TriangleAlert size={9} aria-hidden />
+        </span>
+      </Tooltip>
+    </span>
+  );
+}
+
+/**
+ * Whether a text draws under `MIN_TEXT_PX` where it is: its size times the
+ * canvas's width in CSS pixels (the device's, whatever the zoom), followed
+ * as the canvas changes width.
+ */
+function useSmallText(content: { current: HTMLElement | null }, size: number) {
+  const [small, setSmall] = useState(false);
+  useEffect(() => {
+    // The artboard beside the chrome layer the mark is drawn in.
+    const canvas = content.current
+      ?.closest<HTMLElement>("[data-canvas-wrapper]")
+      ?.querySelector<HTMLElement>("[data-studio-canvas]");
+    if (!canvas) return;
+    const check = () => setSmall(size * canvas.offsetWidth < MIN_TEXT_PX);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [content, size]);
+  return small;
 }
 
 function ImageElementBody({
@@ -678,15 +905,28 @@ function ImageElementBody({
   lang: UiLang;
 }) {
   const state = useCanvasElementData(element);
+  const actions = useStudioActions();
+  const source = element.config.source;
+  const sourceKey = source ? imageSourceKey(source) : null;
+  const natural =
+    state.status === "ready" && state.data ? naturalSize(state.data) : null;
+  useEffect(() => {
+    if (!seenSources.has(element.id)) seenSources.set(element.id, sourceKey);
+    if (!natural || !sourceKey) return;
+    naturalSizes.set(element.id, natural);
+    if (seenSources.get(element.id) === sourceKey) return;
+    seenSources.set(element.id, sourceKey);
+    actions.fitImage(element.id, natural);
+  }, [actions, element.id, natural, sourceKey]);
   if (!element.config.source)
     return (
       <Placeholder
         icon={<ImageIcon size={16} aria-hidden />}
         text={tri(
           lang,
-          "Escolha uma imagem nas propriedades, ou solte uma aqui.",
-          "Pick an image in the properties, or drop one here.",
-          "Elige una imagen en las propiedades, o suelta una aquí.",
+          "Escolha ou solte uma imagem",
+          "Pick or drop an image",
+          "Elige o suelta una imagen",
         )}
       />
     );
@@ -697,52 +937,108 @@ function ImageElementBody({
         icon={<ImageIcon size={16} aria-hidden />}
         text={tri(
           lang,
-          "Imagem indisponível. Escolha outra nas propriedades.",
-          "Image unavailable. Pick another in the properties.",
-          "Imagen no disponible. Elige otra en las propiedades.",
+          "Imagem indisponível, escolha outra",
+          "Image unavailable, pick another",
+          "Imagen no disponible, elige otra",
         )}
       />
     );
   return <ImageElement element={element} data={state.data} lang={lang} />;
 }
 
+/**
+ * An embedded block while editing. With its data it is drawn as visitors
+ * get it, set at the reference width and scaled with the canvas, its box
+ * kept as tall as its content (`useHug`); loading, failed or empty, the
+ * editor's own state fills the box at the editor's real size instead, so
+ * its words stay readable and fit (`CanvasBlockBody` with `fill`).
+ */
 function EmbeddedBlockBody({
   element,
+  measuring,
   lang,
 }: {
   element: ElementOf<"block">;
+  measuring: boolean;
   lang: UiLang;
 }) {
   const block = element.config.block;
   const state = useCanvasBlockData(block);
   const context = useContext(CanvasDataContext);
-  return (
+  const content = useRef<HTMLDivElement>(null);
+  const drawn = state.status === "ready" && state.data !== null;
+  useHug(element.id, element.box, content, measuring && drawn);
+  const frame = (className?: string) => (
     <LayoutBlockFrame
       block={{ ...block, visibility: ALL_DEVICES }}
       images={context?.images}
       data-block-id={block.id}
-      className="h-full overflow-hidden"
+      className={className}
     >
       <CanvasBlockBody
         block={block}
         state={state}
         placement={EMBEDDED_PLACEMENT}
         preview={false}
+        fill
         lang={lang}
       />
     </LayoutBlockFrame>
   );
+  if (!drawn) return frame(EMBEDDED_FRAME_CLASS);
+  return (
+    <div ref={content} className={canvasContentClass("scale")}>
+      {frame()}
+    </div>
+  );
 }
 
-/** The editor's stand-in for an element with nothing to show; visitors see nothing. */
+/**
+ * The editor's stand-in for an element with nothing to show; visitors see
+ * nothing. It fits whatever box the element has: the box is a size
+ * container (`ph`), and the icon and its few words stack in a tall box, sit
+ * side by side in a short one, and leave the words out (then the icon) when
+ * there is no room for them whole, so nothing is ever cut mid-sentence. The
+ * words are short enough for two lines from 10rem wide.
+ */
 function Placeholder({ icon, text }: { icon: ReactNode; text: string }) {
   return (
     <span
       data-studio-empty
-      className="flex size-full flex-col items-center justify-center gap-1 overflow-hidden rounded-10 border border-dashed border-line-strong bg-inset/60 p-2 text-center text-dim"
+      className="@container-[size]/ph flex size-full overflow-hidden rounded-10 border border-dashed border-line-strong bg-inset/60 text-dim"
     >
-      {icon}
-      <span className="text-11 leading-tight text-balance">{text}</span>
+      <span className="m-auto flex max-h-full max-w-full min-w-0 flex-col items-center justify-center gap-1 p-2 text-center [@container_ph_(height_<_4.5rem)]:flex-row [@container_ph_(height_<_4.5rem)]:gap-1.5 [@container_ph_(height_<_4.5rem)]:py-1 [@container_ph_(height_<_4.5rem)]:text-start">
+        <span className="flex flex-none @max-[1.5rem]/ph:hidden [@container_ph_(height_<_1.5rem)]:hidden">
+          {icon}
+        </span>
+        <span className="line-clamp-2 min-w-0 text-11 leading-tight text-balance @max-[10rem]/ph:hidden [@container_ph_(height_<_2.25rem)]:hidden">
+          {text}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * A canvas whose background waits for its picture (a template's) says so
+ * while editing, in the corner, behind the elements so it never covers one;
+ * visitors see nothing until a picture is chosen.
+ */
+function BackdropHint({ lang }: { lang: UiLang }) {
+  return (
+    <span
+      data-studio-empty
+      className="pointer-events-none absolute top-2 right-2 flex max-w-[45%] items-center gap-1.5 rounded-8 border border-dashed border-line-strong bg-inset/60 px-2 py-1 text-11 leading-tight text-dim"
+    >
+      <ImageIcon size={14} aria-hidden className="flex-none" />
+      <span className="min-w-0 @max-[20rem]/canvas:hidden">
+        {tri(
+          lang,
+          "Escolha a imagem de fundo nas propriedades do canvas",
+          "Pick the background image in the canvas properties",
+          "Elige la imagen de fondo en las propiedades del lienzo",
+        )}
+      </span>
     </span>
   );
 }
@@ -757,6 +1053,7 @@ function ChromeBox({
   selected,
   alone,
   section,
+  device,
   drag,
   lang,
 }: {
@@ -764,6 +1061,7 @@ function ChromeBox({
   selected: boolean;
   alone: boolean;
   section: CanvasSection;
+  device: Device;
   drag: ElementDrag;
   lang: UiLang;
 }) {
@@ -785,6 +1083,13 @@ function ChromeBox({
     drag.startRotate(dragStart(event), canvas, section, element);
   };
   const handles = alone && !element.locked;
+  // A text, a block and a line take their height from what they hold, so
+  // only their sides resize them; everything else has all eight handles.
+  const hugged =
+    element.type === "text" || element.type === "block" || isLine(element);
+  const shown = hugged
+    ? RESIZE_HANDLES.filter((handle) => handle === "e" || handle === "w")
+    : RESIZE_HANDLES;
   return (
     <div
       data-element-chrome={element.id}
@@ -800,8 +1105,11 @@ function ChromeBox({
       )}
       style={canvasElementStyle({ ...element, opacity: 1 }, section.aspect)}
     >
+      {element.type === "text" && element.config.text.trim() && (
+        <SmallTextMark element={element} device={device} lang={lang} />
+      )}
       {handles &&
-        RESIZE_HANDLES.map((handle) => (
+        shown.map((handle) => (
           // The outer span sits at its percentage of the box, which only
           // works unzoomed; the handle inside keeps its real size.
           <span
@@ -913,7 +1221,7 @@ function SelectionToolbar({
     if (event.button !== 0 || !canvas || allLocked) return;
     event.preventDefault();
     event.stopPropagation();
-    drag.startMove(dragStart(event), canvas, section, ids, first.id);
+    drag.startMove(dragStart(event), canvas, section, ids);
   };
   // Above the selection, from its left edge; below it when the single
   // element's rotate handle, which hangs under it, has been turned to point
@@ -987,12 +1295,14 @@ function SelectionToolbar({
         <span className="hidden max-w-32 truncate px-1 text-11 font-semibold text-fg sm:inline">
           {label}
         </span>
-        <AlignMenu
-          lang={lang}
-          count={chosen.length}
-          onAlign={(how) => actions.alignElements(ids, how)}
-          onDistribute={(axis) => actions.distributeElements(ids, axis)}
-        />
+        {!allLocked && (
+          <AlignMenu
+            lang={lang}
+            count={chosen.length}
+            onAlign={(how) => actions.alignElements(ids, how)}
+            onDistribute={(axis) => actions.distributeElements(ids, axis)}
+          />
+        )}
         {chosen.length === 1 && (
           <>
             <IconButton

@@ -117,7 +117,7 @@ async function queued(tx: Tx, owner: string) {
 }
 
 test(
-  "the owner records images up to the quota, and the forty-first is refused",
+  "the owner records images up to the quota, and the sixteenth is refused",
   { skip },
   async () =>
     withRollback(async (tx) => {
@@ -177,7 +177,7 @@ test(
         "the same key twice",
       );
 
-      for (let index = 1; index < 40; index += 1) await record(tx, owner);
+      for (let index = 1; index < 15; index += 1) await record(tx, owner);
       assert.deepEqual(
         await refusal(tx, "select public.claim_layout_media_slot()"),
         { code: "22023", hint: "quota_exceeded" },
@@ -193,7 +193,7 @@ test(
       const mine = await tx.query<{ id: string }>(
         "select id from public.profile_layout_media order by created_at desc",
       );
-      assert.equal(mine.length, 40);
+      assert.equal(mine.length, 15);
 
       // The quota is per profile: the other account starts at zero.
       await tx.become("authenticated", other);
@@ -205,7 +205,7 @@ test(
 const MB = 1024 * 1024;
 
 test(
-  "the images together may hold 100 MB, and the one that would pass it is refused",
+  "the images together may hold 10 MB, and the one that would pass it is refused",
   { skip },
   async () =>
     withRollback(async (tx) => {
@@ -219,15 +219,15 @@ test(
           [key(owner), bytes],
         );
 
-      assert.equal(await sized(60 * MB), null);
-      // 60 + 44 is past the limit; the count (two images) is nowhere near
+      assert.equal(await sized(6 * MB), null);
+      // 6 + 5 is past the limit; the count (two images) is nowhere near
       // its own.
-      assert.deepEqual(await sized(44 * MB), {
+      assert.deepEqual(await sized(5 * MB), {
         code: "22023",
         hint: "quota_exceeded",
       });
-      // Exactly 100 MB is allowed, one byte more is not.
-      assert.equal(await sized(40 * MB), null);
+      // Exactly 10 MB is allowed, one byte more is not.
+      assert.equal(await sized(4 * MB), null);
       assert.deepEqual(await sized(1), {
         code: "22023",
         hint: "quota_exceeded",
@@ -235,20 +235,122 @@ test(
       const [held] = await tx.query<{ count: number; bytes: string }>(
         "select count(*)::int as count, sum(bytes)::text as bytes from public.profile_layout_media",
       );
-      assert.deepEqual(held, { count: 2, bytes: String(100 * MB) });
+      assert.deepEqual(held, { count: 2, bytes: String(10 * MB) });
 
       // Removing an image frees its bytes.
       const [smallest] = await tx.query<{ id: string }>(
         "select id from public.profile_layout_media order by bytes limit 1",
       );
       await tx.query("select public.remove_layout_media($1)", [smallest.id]);
-      assert.equal(await sized(30 * MB), null);
+      assert.equal(await sized(3 * MB), null);
 
       // The quota is per profile: the other account starts at zero.
       await tx.become("authenticated", other);
       await tx.query(
         "select * from public.record_layout_media($1, 800, 600, $2)",
-        [key(other), 90 * MB],
+        [key(other), 9 * MB],
+      );
+    }),
+);
+
+/**
+ * The limits came down from 40 images and 100 MB to 15 and 10 MB. An account
+ * that uploaded more under the old limits keeps every image (nothing is
+ * deleted, and its layout keeps showing them), but it is full: a new slot and
+ * a new record are both refused until removals bring it under, and then it
+ * can add again up to the new limit and no further.
+ */
+test(
+  "an account already over the new limits keeps its images and adds none until it is under",
+  { skip },
+  async () =>
+    withRollback(async (tx) => {
+      const many = await makeProfile(tx, { role: "USER" });
+      const heavy = await makeProfile(tx, { role: "USER" });
+      // Rows written before the limit came down, as the old limits allowed.
+      await asSystem(tx);
+      await tx.query(
+        `insert into public.profile_layout_media (profile_id, storage_key, width, height, bytes)
+         select $1::uuid, 'layout/' || $2::text || '/' || gen_random_uuid() || '.avif', 1, 1, 1000
+           from generate_series(1, 20)`,
+        [many, many],
+      );
+      await tx.query(
+        `insert into public.profile_layout_media (profile_id, storage_key, width, height, bytes)
+         values ($1, $2, 1, 1, $4), ($1, $3, 1, 1, $4)`,
+        [heavy, key(heavy), key(heavy), 15 * MB],
+      );
+      const full = { code: "22023", hint: "quota_exceeded" };
+
+      // Twenty images: no slot, no record, and all twenty are still there.
+      await tx.become("authenticated", many);
+      assert.deepEqual(
+        await refusal(tx, "select public.claim_layout_media_slot()"),
+        full,
+      );
+      assert.deepEqual(
+        await refusal(
+          tx,
+          "select * from public.record_layout_media($1, 1, 1, 1)",
+          [key(many)],
+        ),
+        full,
+      );
+      const held = await tx.query<{ id: string }>(
+        "select id from public.profile_layout_media order by created_at, id",
+      );
+      assert.equal(held.length, 20, "an image over the limit was deleted");
+
+      // Down to fifteen is still full; down to fourteen takes exactly one.
+      for (const row of held.slice(0, 5))
+        await tx.query("select public.remove_layout_media($1)", [row.id]);
+      assert.deepEqual(
+        await refusal(tx, "select public.claim_layout_media_slot()"),
+        full,
+      );
+      await tx.query("select public.remove_layout_media($1)", [held[5].id]);
+      await tx.query("select public.claim_layout_media_slot()");
+      await record(tx, many);
+      assert.deepEqual(
+        await refusal(tx, "select public.claim_layout_media_slot()"),
+        full,
+      );
+
+      // Two images of 15 MB each: the count is fine, the bytes are not, so
+      // even one byte more is refused and both images stay.
+      await tx.become("authenticated", heavy);
+      await tx.query("select public.claim_layout_media_slot()");
+      assert.deepEqual(
+        await refusal(
+          tx,
+          "select * from public.record_layout_media($1, 1, 1, 1)",
+          [key(heavy)],
+        ),
+        full,
+      );
+      const big = await tx.query<{ id: string }>(
+        "select id from public.profile_layout_media order by id",
+      );
+      assert.equal(big.length, 2);
+      // Removing both brings it under; one more of 15 MB would still not fit.
+      for (const row of big)
+        await tx.query("select public.remove_layout_media($1)", [row.id]);
+      assert.deepEqual(
+        await refusal(
+          tx,
+          "select * from public.record_layout_media($1, 1, 1, $2)",
+          [key(heavy), 15 * MB],
+        ),
+        full,
+      );
+      assert.equal(
+        (
+          await tx.query(
+            "select * from public.record_layout_media($1, 1, 1, $2)",
+            [key(heavy), 10 * MB],
+          )
+        ).length,
+        1,
       );
     }),
 );
@@ -820,7 +922,7 @@ test(
  * the second waits for it, then counts the first and is refused.
  */
 test(
-  "two uploads racing near 100 MB: the second waits at the profile row and is refused",
+  "two uploads racing near 10 MB: the second waits at the profile row and is refused",
   { skip },
   async () => {
     const setup = new Client({ connectionString: DATABASE_URL });
@@ -838,7 +940,7 @@ test(
       await setup.query(
         `insert into public.profile_layout_media (profile_id, storage_key, width, height, bytes)
          values ($1, $2, 1, 1, $3)`,
-        [owner, seeded, 90 * MB],
+        [owner, seeded, 9 * MB],
       );
 
       const signedIn = async () => {
@@ -855,7 +957,7 @@ test(
         client
           .query(
             "select id from public.record_layout_media($1, 800, 600, $2)",
-            [storageKey, 8 * MB],
+            [storageKey, (3 * MB) / 4],
           )
           .then(
             () => ({ ok: true }) as const,
@@ -868,7 +970,7 @@ test(
 
       const first = await signedIn();
       const second = await signedIn();
-      // 90 + 8 = 98 MB fits; 90 + 8 + 8 does not.
+      // 9 + 0.75 = 9.75 MB fits; 9 + 0.75 + 0.75 is past 10 MB.
       assert.deepEqual(await upload(first.client, racing[0]), { ok: true });
       const late = upload(second.client, racing[1]);
       await blockedBy(setup, second.pid, first.pid);
@@ -885,7 +987,10 @@ test(
            from public.profile_layout_media where profile_id = $1`,
         [owner],
       );
-      assert.deepEqual(rows[0], { count: 2, bytes: String(98 * MB) });
+      assert.deepEqual(rows[0], {
+        count: 2,
+        bytes: String(9 * MB + (3 * MB) / 4),
+      });
     } finally {
       for (const client of sessions) {
         await client.query("rollback").catch(() => {});

@@ -18,6 +18,11 @@ export type BlockPlacement = {
    * page's banner, drawn behind the top of the page as it always was.
    */
   pageBanner: boolean;
+  /**
+   * In a canvas element's box, which it must fit: nothing in it may scroll
+   * sideways, since the box hugs what is laid out and scales as a picture.
+   */
+  embedded?: boolean;
 };
 
 /**

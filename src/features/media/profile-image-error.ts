@@ -30,6 +30,11 @@ export function profileImageError(
       "The animation is too long. Use up to 15 seconds for avatars or 20 seconds for banners.",
       "La animación es demasiado larga. Usa hasta 15 segundos para foto o 20 segundos para banner.",
     ],
+    too_heavy: [
+      "A imagem continua pesada demais mesmo depois de otimizada. Se for uma animação, use uma versão mais curta ou menor.",
+      "The image is still too heavy after optimization. If it is an animation, use a shorter or smaller version.",
+      "La imagen sigue siendo demasiado pesada incluso después de optimizarla. Si es una animación, usa una versión más corta o más pequeña.",
+    ],
     unsupported_animation: [
       "Esta animação não é compatível. Use GIF ou WebP animado.",
       "This animation is unsupported. Use animated GIF or WebP.",

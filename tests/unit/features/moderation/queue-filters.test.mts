@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DEFAULT_QUEUE_STATE,
-  belongsToQueue,
+  addressBase,
+  addressCase,
+  caseStatusParam,
+  chosenAfterRead,
   cleanHandle,
-  decidedCounts,
-  decidedRows,
   effectiveSort,
   heldDecisions,
   mayDecideReport,
@@ -13,12 +14,9 @@ import {
   queueFiltered,
   queueSearch,
   withDecision,
+  type ChosenCase,
   type QueueDecision,
 } from "@/features/moderation/queue-filters";
-import type {
-  ModerationParty,
-  ModerationReport,
-} from "@/features/moderation/types";
 
 /**
  * The console's whole view lives in the address bar, so a reload, a link
@@ -26,22 +24,29 @@ import type {
  * These hold the round trip and the defaults that keep a plain link plain.
  */
 
-test("an empty address is the open queue, oldest first", () => {
+const CASE = "REVIEW:4c2d8f1a-9b7e-4d3c-8a2b-1f0e9d8c7b6a";
+const REPORT = "4c2d8f1a-9b7e-4d3c-8a2b-1f0e9d8c7b6a";
+
+test("an empty address is the open queue, by priority", () => {
   const state = parseQueueState(new URLSearchParams());
   assert.deepEqual(state, DEFAULT_QUEUE_STATE);
-  assert.equal(effectiveSort(state), "oldest");
+  // Open work by priority, so a report about a child is never under forty
+  // spoilers; the old queue read the oldest first.
+  assert.equal(effectiveSort(state), "priority");
+  assert.equal(caseStatusParam(state), "OPEN");
   assert.equal(queueSearch(state), "");
 });
 
 test("every part of the view survives the round trip", () => {
-  const address =
-    "?view=audit&status=DISMISSED&reason=SPOILER&kind=REVIEW&sort=oldest&page=3&q=ana&audit=2&by=0f9c2a54-7d0b-4c49-9a43-2d1f1c1f6b6a&action=USER_BANNED&who=bob";
+  const address = `?view=audit&status=DISMISSED&case=${encodeURIComponent(CASE)}&reason=SPOILER&kind=REVIEW&sort=oldest&find=ana&page=3&q=ana&audit=2&by=0f9c2a54-7d0b-4c49-9a43-2d1f1c1f6b6a&action=USER_BANNED&who=bob`;
   const state = parseQueueState(new URLSearchParams(address));
   assert.equal(state.view, "audit");
   assert.equal(state.status, "DISMISSED");
+  assert.equal(state.caseKey, CASE);
   assert.equal(state.reason, "SPOILER");
   assert.equal(state.kind, "REVIEW");
   assert.equal(state.sort, "oldest");
+  assert.equal(state.find, "ana");
   assert.equal(state.page, 3);
   assert.equal(state.q, "ana");
   assert.equal(state.audit, 2);
@@ -66,7 +71,7 @@ test("the server's record of search params reads the same as the browser's", () 
 test("anything the console does not know falls back instead of failing", () => {
   const state = parseQueueState(
     new URLSearchParams(
-      "view=nope&status=SOON&reason=RUDE&kind=GAME&sort=random&page=-4&audit=abc&by=not-a-uuid&action=DELETED",
+      "view=nope&status=SOON&reason=RUDE&kind=GAME&sort=random&page=-4&audit=abc&by=not-a-uuid&action=DELETED&case=GAME:4c2d8f1a-9b7e-4d3c-8a2b-1f0e9d8c7b6a",
     ),
   );
   assert.equal(state.view, "reports");
@@ -78,39 +83,68 @@ test("anything the console does not know falls back instead of failing", () => {
   assert.equal(state.audit, 1);
   assert.equal(state.by, null);
   assert.equal(state.action, null);
+  assert.equal(state.caseKey, null);
+  assert.equal(
+    parseQueueState(new URLSearchParams("case=REVIEW:42")).caseKey,
+    null,
+  );
 });
 
-test("closed reports read newest first unless somebody chose otherwise", () => {
-  assert.equal(effectiveSort({ status: "RESOLVED", sort: null }), "newest");
-  assert.equal(effectiveSort({ status: "ALL", sort: null }), "newest");
-  assert.equal(effectiveSort({ status: "REVIEWING", sort: null }), "oldest");
-  assert.equal(effectiveSort({ status: "OPEN", sort: "newest" }), "newest");
+test("closed cases read newest first unless somebody chose otherwise", () => {
+  const sort = (
+    status: "OPEN" | "REVIEWING" | "RESOLVED" | "ALL",
+    extra = {},
+  ) => effectiveSort({ status, mine: false, sort: null, ...extra });
+  assert.equal(sort("RESOLVED"), "newest");
+  assert.equal(sort("ALL"), "newest");
+  assert.equal(sort("REVIEWING"), "priority");
+  assert.equal(sort("OPEN", { mine: true }), "priority");
+  assert.equal(sort("OPEN", { sort: "newest" }), "newest");
+  assert.equal(sort("RESOLVED", { sort: "priority" }), "priority");
 });
 
 test("only the queue's own filters count as narrowing it", () => {
   assert.equal(queueFiltered(DEFAULT_QUEUE_STATE), false);
   assert.equal(
-    queueFiltered({ ...DEFAULT_QUEUE_STATE, status: "RESOLVED", page: 4 }),
+    queueFiltered({
+      ...DEFAULT_QUEUE_STATE,
+      status: "RESOLVED",
+      page: 4,
+      caseKey: CASE,
+    }),
     false,
   );
   assert.equal(queueFiltered({ ...DEFAULT_QUEUE_STATE, reason: "SPAM" }), true);
+  // A name looked for narrows it like a reason does.
+  assert.equal(queueFiltered({ ...DEFAULT_QUEUE_STATE, find: "ana" }), true);
+  // One too short to look for narrows nothing: the page reads the whole
+  // queue for it, and "Limpar filtros" was offered over it.
+  for (const find of ["😀", "a", "@a", " "])
+    assert.equal(queueFiltered({ ...DEFAULT_QUEUE_STATE, find }), false, find);
+  assert.equal(queueFiltered({ ...DEFAULT_QUEUE_STATE, find: "😀😀" }), true);
 });
 
-const REPORT = "4c2d8f1a-9b7e-4d3c-8a2b-1f0e9d8c7b6a";
-const ME = "0f9c2a54-7d0b-4c49-9a43-2d1f1c1f6b6a";
-const SOMEONE = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
-
-test("'Minhas' is a part of the reviewing tab, and says so once", () => {
-  const state = parseQueueState(new URLSearchParams("mine=1&status=OPEN"));
-  // The database reads the reader's REVIEWING reports whatever the status
-  // says, so the state carries the status that is true of them.
+test("'Meus' is a part of the open cases, and says so once", () => {
+  const state = parseQueueState(new URLSearchParams("mine=1&status=RESOLVED"));
+  // The database reads the reader's cases among the open ones whatever the
+  // status says, so the state carries the tab that is true of them.
   assert.equal(state.mine, true);
-  assert.equal(state.status, "REVIEWING");
-  assert.equal(effectiveSort(state), "oldest");
+  assert.equal(state.status, "OPEN");
+  assert.equal(caseStatusParam(state), "MINE");
+  assert.equal(effectiveSort(state), "priority");
   assert.equal(queueSearch(state), "?mine=1");
   assert.deepEqual(parseQueueState(new URLSearchParams("?mine=1")), state);
+  // The database's own word for it reads the same.
+  assert.deepEqual(parseQueueState(new URLSearchParams("status=MINE")), state);
   // Anything but 1 is the plain queue.
   assert.equal(parseQueueState(new URLSearchParams("mine=yes")).mine, false);
+});
+
+test("'Em análise' is a tab of its own, of the open cases somebody took", () => {
+  const state = parseQueueState(new URLSearchParams("status=REVIEWING"));
+  assert.equal(state.status, "REVIEWING");
+  assert.equal(caseStatusParam(state), "REVIEWING");
+  assert.equal(queueSearch(state), "?status=REVIEWING");
 });
 
 test("a report opened from the audit log keeps the tab it came from", () => {
@@ -120,10 +154,11 @@ test("a report opened from the audit log keeps the tab it came from", () => {
   assert.equal(state.report, REPORT);
   assert.equal(state.status, "RESOLVED");
   assert.equal(queueSearch(state), `?status=RESOLVED&report=${REPORT}`);
-  // A named report is shown in whatever state it is in, so "Minhas" cannot
-  // narrow it, and a malformed id is no report at all.
+  // The report's case opens beside the list whatever the list shows, so the
+  // list keeps the reader's own tab, "Meus" included, and a malformed id is
+  // no report at all.
   const both = parseQueueState(new URLSearchParams(`mine=1&report=${REPORT}`));
-  assert.equal(both.mine, false);
+  assert.equal(both.mine, true);
   assert.equal(both.report, REPORT);
   assert.equal(
     parseQueueState(new URLSearchParams("report=not-a-uuid")).report,
@@ -131,106 +166,31 @@ test("a report opened from the audit log keeps the tab it came from", () => {
   );
 });
 
-test("a decision moves a report out of the view it no longer belongs to", () => {
-  const open = { ...DEFAULT_QUEUE_STATE };
-  const mine = {
-    ...DEFAULT_QUEUE_STATE,
-    status: "REVIEWING" as const,
-    mine: true,
-  };
-  const one = { ...DEFAULT_QUEUE_STATE, report: REPORT };
-  const all = { ...DEFAULT_QUEUE_STATE, status: "ALL" as const };
-  const taken = { status: "REVIEWING", reviewed_by: ME };
-  assert.equal(
-    belongsToQueue(open, { status: "OPEN", reviewed_by: null }, ME),
-    true,
+test("a case is named the way the database names it", () => {
+  const upper = parseQueueState(
+    new URLSearchParams(`case=review:${REPORT.toUpperCase()}`),
   );
-  assert.equal(belongsToQueue(open, taken, ME), false);
-  // "Minhas": taken by the reader, and still under review.
-  assert.equal(belongsToQueue(mine, taken, ME), true);
-  assert.equal(
-    belongsToQueue(mine, { status: "REVIEWING", reviewed_by: SOMEONE }, ME),
-    false,
-  );
-  assert.equal(
-    belongsToQueue(mine, { status: "RESOLVED", reviewed_by: ME }, ME),
-    false,
-  );
-  assert.equal(
-    belongsToQueue(mine, { status: "OPEN", reviewed_by: null }, ME),
-    false,
-  );
-  // One report by id stays whatever is decided; "Todas" keeps everything.
-  assert.equal(
-    belongsToQueue(one, { status: "DISMISSED", reviewed_by: ME }, ME),
-    true,
-  );
-  assert.equal(
-    belongsToQueue(all, { status: "DISMISSED", reviewed_by: null }, ME),
-    true,
-  );
+  assert.equal(upper.caseKey, CASE);
+  const deleted = parseQueueState(new URLSearchParams(`case=REPORT:${REPORT}`));
+  assert.equal(deleted.caseKey, `REPORT:${REPORT}`);
 });
 
 test("a handle is matched without its @ and at most 32 characters", () => {
   assert.equal(cleanHandle("  @@Ana "), "Ana");
   assert.equal(cleanHandle("x".repeat(40)).length, 32);
+  assert.equal(parseQueueState(new URLSearchParams("find=@@ana")).find, "ana");
 });
 
 /*
  * The console draws its own decisions over the server's read until a read
- * taken after all of them has landed. These hold that the drawing lasts
- * exactly that long: it was matched on the status the report had when
- * decided, never expired, and came back whenever the report returned to that
- * status; then it expired on any new read, even one taken before the
- * decision it dropped.
+ * taken after all of them has landed. The case-level drawing is tested in
+ * cases.test.mts; these hold the holding itself.
  */
-
-const party = (id: string, username: string): NonNullable<ModerationParty> => ({
-  id,
-  username,
-  display_name: null,
-  avatar_url: null,
-  role: "MODERATOR",
-  suspended: false,
-});
-const READER = party(ME, "eu");
-const OTHER = party(SOMEONE, "outra");
-const THIRD_ID = "9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
-const THIRD = party(THIRD_ID, "terceira");
-
-function report(patch: Partial<ModerationReport> = {}): ModerationReport {
-  return {
-    id: REPORT,
-    reporter_id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
-    target_profile_id: null,
-    content_type: "REVIEW",
-    content_id: null,
-    reason: "SPAM",
-    details: null,
-    status: "OPEN",
-    created_at: "2026-10-01T00:00:00.000Z",
-    updated_at: null,
-    moderator_note: null,
-    reviewed_at: null,
-    reviewed_by: null,
-    decided_by: null,
-    critical: false,
-    same_target_open: 0,
-    same_account_open: 0,
-    target: { kind: "REVIEW", id: null, exists: true },
-    reporter: null,
-    reviewer: null,
-    decider: null,
-    ...patch,
-  };
-}
-
-const COUNTS = { OPEN: 1, REVIEWING: 0, RESOLVED: 0, DISMISSED: 0, ALL: 1 };
 
 function decide(
   status: QueueDecision["status"],
   earlier: ReadonlyMap<string, QueueDecision> = new Map(),
-  id = REPORT,
+  id = CASE,
 ) {
   return withDecision(earlier, id, {
     status,
@@ -239,178 +199,150 @@ function decide(
   });
 }
 
-/** Every refresh the console asked for has landed. */
-const settled = (decisions: Map<string, QueueDecision>) =>
-  heldDecisions(decisions, false);
-
-test("a decision is drawn over the read until the server says it", () => {
-  const read = [report()];
-  const decisions = decide("REVIEWING");
-  const [row] = decidedRows(read, decisions, READER);
-  assert.equal(row.status, "REVIEWING");
-  assert.equal(row.reviewed_by, ME);
-  assert.equal(row.reviewer?.username, "eu");
-  // Out of "Abertas" and into "Minhas" before the server says so.
-  assert.equal(belongsToQueue(DEFAULT_QUEUE_STATE, row, ME), false);
-  const { counts, mine } = decidedCounts(read, decisions, COUNTS, 0, ME);
-  assert.equal(counts.OPEN, 0);
-  assert.equal(counts.REVIEWING, 1);
-  assert.equal(mine, 1);
-
-  const closed = decidedRows(read, decide("RESOLVED"), READER)[0];
-  assert.equal(closed.status, "RESOLVED");
-  assert.equal(closed.decider?.username, "eu");
-  assert.equal(closed.reviewed_at, "2026-10-02T00:00:00.000Z");
-});
-
-test("decisions are held while a refresh is on its way, and let go after", () => {
-  const decisions = decide("DISMISSED", decide("RESOLVED"), SOMEONE);
+test("decisions are held until a read taken after them is on screen", () => {
+  const other = "PROFILE:7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  const decisions = decide("DISMISSED", decide("RESOLVED"), other);
   assert.equal(decisions.size, 2);
-  // The same map back while held, and while there is nothing to let go, so
-  // the console's render can tell when something changed.
-  assert.equal(heldDecisions(decisions, true), decisions);
+  // Both committed at 2026-10-02T00:00:00Z. A read from before them (the
+  // page on screen, or one already on its way) cannot say them: held, and
+  // the same map back, so the console's render can tell nothing changed.
+  assert.equal(heldDecisions(decisions, "2026-10-01T23:59:59.000Z"), decisions);
+  // A read with no time on it lets nothing go.
+  assert.equal(heldDecisions(decisions, null), decisions);
   const none = new Map<string, QueueDecision>();
-  assert.equal(heldDecisions(none, false), none);
-  assert.equal(settled(decisions).size, 0);
-  // A later decision about the same report replaces the earlier one.
-  assert.equal(decide("OPEN", decide("REVIEWING")).get(REPORT)?.status, "OPEN");
-});
-
-test("two decisions inside one refresh: the first read does not bring the second back", () => {
-  // Resolve one card, then dismiss the next before the first refresh lands.
-  // Next runs the two refreshes one after another, and the first read was
-  // taken before the second decision committed: it carries the first and
-  // not the second. Dropping every decision on any new read brought the
-  // second card back as open, with the counts bumped back, until its own
-  // refresh landed.
-  const B = SOMEONE;
-  const decisions = decide("DISMISSED", decide("RESOLVED"), B);
-  const held = heldDecisions(decisions, true);
-  const first = [
-    report({ status: "RESOLVED", decided_by: ME, decider: READER }),
-    report({ id: B }),
-  ];
-  const counts = { OPEN: 1, REVIEWING: 0, RESOLVED: 1, DISMISSED: 0, ALL: 2 };
-  const [a, b] = decidedRows(first, held, READER);
-  assert.equal(a.status, "RESOLVED");
-  assert.equal(b.status, "DISMISSED");
-  assert.equal(b.decider?.username, "eu");
-  assert.deepEqual(decidedCounts(first, held, counts, 0, ME), {
-    counts: { ...counts, OPEN: 0, DISMISSED: 1 },
-    mine: 0,
+  assert.equal(heldDecisions(none, "2026-10-03T00:00:00.000Z"), none);
+  // A read started after them says them: let go.
+  assert.equal(heldDecisions(decisions, "2026-10-02T00:00:00.500Z").size, 0);
+  // Only the ones the read is newer than.
+  const later = withDecision(decisions, CASE, {
+    status: "OPEN",
+    note: null,
+    at: "2026-10-02T00:00:01.000Z",
   });
-  // On "Abertas" the first read no longer has the resolved card at all, and
-  // the dismissed one stays out of it.
-  const open = decidedRows([report({ id: B })], held, READER).filter((row) =>
-    belongsToQueue(DEFAULT_QUEUE_STATE, row, ME),
+  assert.deepEqual(
+    [...heldDecisions(later, "2026-10-02T00:00:00.500Z").keys()],
+    [CASE],
   );
-  assert.deepEqual(open, []);
+  // A later decision about the same case replaces the earlier one.
+  assert.equal(decide("OPEN", decide("REVIEWING")).get(CASE)?.status, "OPEN");
 });
 
-test("a read that already says a decision is drawn as the server says it", () => {
-  // Another moderator had taken the report and the reader resolved it: the
-  // server keeps the one who took it, which the decision cannot know.
-  const decisions = decide("RESOLVED");
-  const read = [
-    report({
-      status: "RESOLVED",
-      reviewed_by: SOMEONE,
-      reviewer: OTHER,
-      decided_by: ME,
-      decider: READER,
-      reviewed_at: "2026-10-02T00:00:05.000Z",
-    }),
-  ];
-  const [row] = decidedRows(read, decisions, READER);
-  assert.equal(row, read[0]);
-  const counts = { ...COUNTS, OPEN: 0, RESOLVED: 1 };
-  assert.deepEqual(decidedCounts(read, decisions, counts, 0, ME), {
-    counts,
-    mine: 0,
+test("a decision the server gave no time for waits for the next read, not a clock", () => {
+  // An answer without `at` (the build before, during a deploy) was timed by
+  // the browser's clock, which may be minutes off the server's: ahead, it
+  // held the decision over reads that said otherwise; behind, it let a read
+  // from before it bring the case back. Now it waits for any read after the
+  // one on screen when it was decided.
+  const onScreen = "2026-10-02T00:00:00.000Z";
+  const untimed = withDecision(new Map(), CASE, {
+    status: "RESOLVED",
+    note: null,
+    at: null,
+    readBefore: onScreen,
   });
-  // A take is said only by a read with the reader reviewing it: taking a
-  // report over from another moderator is still drawn over their REVIEWING.
-  const theirs = [
-    report({ status: "REVIEWING", reviewed_by: SOMEONE, reviewer: OTHER }),
-  ];
-  const taken = decidedRows(theirs, decide("REVIEWING"), READER)[0];
-  assert.equal(taken.reviewed_by, ME);
-  assert.equal(
-    decidedCounts(
-      theirs,
-      decide("REVIEWING"),
-      { ...COUNTS, OPEN: 0, REVIEWING: 1 },
-      0,
-      ME,
-    ).mine,
-    1,
+  // That read drawn again: held, and the same map back.
+  assert.equal(heldDecisions(untimed, onScreen), untimed);
+  // Any read after it: let go.
+  assert.equal(heldDecisions(untimed, "2026-10-02T00:00:05.000Z").size, 0);
+  // Decided over a read with no time (the build before): the first read
+  // that has one lets it go, and one without lets nothing go.
+  const first = withDecision(new Map(), CASE, {
+    status: "RESOLVED",
+    note: null,
+    at: null,
+  });
+  assert.equal(heldDecisions(first, null), first);
+  assert.equal(heldDecisions(first, onScreen).size, 0);
+  // A timed decision beside it keeps its own rule.
+  const both = withDecision(
+    untimed,
+    "PROFILE:7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    {
+      status: "DISMISSED",
+      note: null,
+      at: "2026-10-02T00:00:10.000Z",
+    },
+  );
+  assert.deepEqual(
+    [...heldDecisions(both, "2026-10-02T00:00:05.000Z").keys()],
+    ["PROFILE:7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"],
   );
 });
 
-test("a take-over by somebody else is not drawn as the reader's", () => {
-  // The reader took it over from another moderator, and then a third took
-  // it over in turn. A take-over leaves the status at REVIEWING, which is
-  // what the reader's decision was made from, so the card kept naming the
-  // reader and offered "Devolver à fila" on the third moderator's report.
-  const decisions = settled(decide("REVIEWING"));
-  const later = [
-    report({ status: "REVIEWING", reviewed_by: THIRD_ID, reviewer: THIRD }),
-  ];
-  const [row] = decidedRows(later, decisions, READER);
-  assert.equal(row.reviewed_by, THIRD_ID);
-  assert.equal(row.reviewer?.username, "terceira");
-  const mineView = {
+// --- the case open, and the addresses built around it -------------------------------
+
+const PICKED = "PROFILE:7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+test("the address names its case, or the case of the report it named", () => {
+  assert.equal(addressCase({ caseKey: CASE, report: null }, null), CASE);
+  // An audit line names a report; the page reads which case it belongs to.
+  assert.equal(addressCase({ caseKey: null, report: REPORT }, CASE), CASE);
+  assert.equal(addressCase({ caseKey: null, report: REPORT }, null), null);
+  // A case the page read for some other address is not this one's.
+  assert.equal(addressCase({ caseKey: null, report: null }, CASE), null);
+});
+
+test("every address is built over the case just picked", () => {
+  // The address still names the case before; the reader picked another and
+  // clicked a tab before the pick's read landed. Built from the address
+  // alone, the tab named the case before and its navigation replaced the
+  // pick's: the pick stayed drawn, waiting for a read nothing would make.
+  const live: typeof DEFAULT_QUEUE_STATE = {
     ...DEFAULT_QUEUE_STATE,
-    status: "REVIEWING" as const,
-    mine: true,
+    caseKey: CASE,
   };
-  assert.equal(belongsToQueue(mineView, row, ME), false);
-  // And the counts are the server's again.
-  const counts = { ...COUNTS, OPEN: 0, REVIEWING: 1 };
-  assert.deepEqual(decidedCounts(later, decisions, counts, 0, ME), {
-    counts,
-    mine: 0,
-  });
-});
-
-test("a report released by somebody else is back in Abertas", () => {
-  // The decision landed, then another moderator released it to the queue:
-  // OPEN again, the status it was decided from.
-  const decisions = settled(decide("REVIEWING"));
-  const released = [report()];
-  const [row] = decidedRows(released, decisions, READER);
-  assert.equal(row.status, "OPEN");
-  assert.equal(row.reviewed_by, null);
-  assert.equal(belongsToQueue(DEFAULT_QUEUE_STATE, row, ME), true);
-});
-
-test("a decision the database did nothing with does not outlive the next read", () => {
-  // A removal of something already down changed nothing, so the report is
-  // still OPEN on the server. The read after the refresh says so.
-  const decisions = decide("RESOLVED");
-  const unchanged = [report()];
-  assert.equal(decidedRows(unchanged, decisions, READER)[0].status, "RESOLVED");
-  assert.equal(
-    decidedRows(unchanged, settled(decisions), READER)[0].status,
-    "OPEN",
+  const over = addressBase(live, { key: PICKED, sent: true });
+  const tab = parseQueueState(
+    new URLSearchParams(queueSearch({ ...over, status: "REVIEWING" })),
   );
+  assert.equal(tab.caseKey, PICKED);
+  assert.equal(tab.status, "REVIEWING");
+  // A step still waiting rides on it the same way.
+  assert.equal(addressBase(live, { key: PICKED, sent: false }).caseKey, PICKED);
+  // A case just closed stays closed in the next address.
+  assert.equal(addressBase(live, { key: null, sent: true }).caseKey, null);
+  // A pick takes the place of a report the address named.
+  const fromAudit = { ...DEFAULT_QUEUE_STATE, report: REPORT };
+  const picked = addressBase(fromAudit, { key: PICKED, sent: true });
+  assert.equal(picked.report, null);
+  assert.equal(picked.caseKey, PICKED);
+  // Nothing picked: the address as it is.
+  assert.equal(addressBase(live, null), live);
 });
 
-test("the refresh after a refused decision shows the report as it is", () => {
-  // The reader released it (drawn OPEN), somebody else took it, and the
-  // reader's "Assumir" came back 409. The refresh it asked for has the
-  // report under review by the other moderator, and that is what is drawn.
-  const theirs = [
-    report({ status: "REVIEWING", reviewed_by: ME, reviewer: READER }),
-  ];
-  const decisions = decide("OPEN");
-  assert.equal(decidedRows(theirs, decisions, READER)[0].status, "OPEN");
-  const refreshed = [
-    report({ status: "REVIEWING", reviewed_by: SOMEONE, reviewer: OTHER }),
-  ];
-  const [row] = decidedRows(refreshed, settled(decisions), READER);
-  assert.equal(row.status, "REVIEWING");
-  assert.equal(row.reviewed_by, SOMEONE);
+test("a pick lets go when the address says it, or when its navigation was replaced", () => {
+  const nothing = { read: false, moved: false };
+  const read = { read: true, moved: false };
+  const moved = { read: false, moved: true };
+  const sent: ChosenCase = { key: PICKED, sent: true };
+  // The address says it: done, read or not.
+  assert.equal(chosenAfterRead(sent, PICKED, read), null);
+  assert.equal(chosenAfterRead(sent, PICKED, nothing), null);
+  assert.equal(chosenAfterRead(sent, PICKED, moved), null);
+  // On its way: kept, the same pick back.
+  assert.equal(chosenAfterRead(sent, CASE, nothing), sent);
+  // A read that lands without it after it was sent: its navigation was
+  // replaced, and the address is the truth again. It used to keep the case
+  // loading for ever.
+  assert.equal(chosenAfterRead(sent, CASE, read), null);
+  // An address that moved without it was written by somebody else (the
+  // back button drawing the page it had, which reads nothing new).
+  assert.equal(chosenAfterRead(sent, CASE, moved), null);
+  // A keyboard step whose write still waits is kept, whatever lands
+  // meanwhile: the poll's refresh, or the case stepped from arriving in the
+  // address (written when the stepping last paused).
+  const waiting: ChosenCase = { key: PICKED, sent: false };
+  assert.equal(chosenAfterRead(waiting, CASE, read), waiting);
+  assert.equal(chosenAfterRead(waiting, CASE, nothing), waiting);
+  assert.equal(
+    chosenAfterRead(waiting, CASE, { read: true, moved: true }),
+    waiting,
+  );
+  // Closing a case: let go once the address names none.
+  const closing: ChosenCase = { key: null, sent: true };
+  assert.equal(chosenAfterRead(closing, CASE, nothing), closing);
+  assert.equal(chosenAfterRead(closing, null, nothing), null);
+  assert.equal(chosenAfterRead(null, CASE, read), null);
 });
 
 test("the console offers a decision only where the database would take it", () => {

@@ -19,11 +19,47 @@ export function isModerationStatus(value: string): value is ModerationStatus {
   return (MODERATION_REPORT_STATUSES as readonly string[]).includes(value);
 }
 
-// Small enough that a page of reports reads as a queue instead of a wall. The
-// counts moderators actually work from live in the status tabs, and everything
-// past the first page is one click away.
-export const MODERATION_PAGE_SIZE = 12;
+// Small enough that a page of the log reads as a list instead of a wall, and
+// everything past the first page is one click away.
 export const MODERATION_AUDIT_PAGE_SIZE = 12;
+
+// A case is one row of the list, a few lines tall, so a page holds what a
+// screen and a scroll show; the cards it replaced were half a screen each.
+export const MODERATION_CASE_PAGE_SIZE = 25;
+
+/**
+ * The most reports one bulk decision may carry: a full page of cases, each
+ * deciding all of its open reports. A spam wave fills a page or two; anything
+ * larger is a job for a query, not a selection, and is refused above this.
+ */
+export const MODERATION_BULK_LIMIT = 100;
+
+/**
+ * The most open reports a warning, a suspension, a removal or a spoiler mark
+ * taken from a case may name, which the database resolves with it in the same
+ * transaction (`private.resolve_case_reports` refuses more with 22023). A
+ * crowd bigger than that has the rest resolved right after, in decisions of
+ * `MODERATION_BULK_LIMIT`.
+ */
+export const MODERATION_CASE_ACTION_LIMIT = 1000;
+
+/**
+ * Where the reports an action named stand, in one word, whatever order the
+ * database returned them in: OPEN while one is still untaken, REVIEWING
+ * while one is taken and none untaken, RESOLVED once none is open (the
+ * action closed them, or somebody else had already). Null for none.
+ *
+ * It took the first row the database returned, in no order: with one of
+ * the named reports dismissed by somebody else meanwhile, a sanction that
+ * had resolved the rest could read as DISMISSED, and the console left the
+ * case's reports past the first hundred open without a word.
+ */
+export function namedReportsStatus(statuses: readonly string[]) {
+  if (!statuses.length) return null;
+  if (statuses.includes("OPEN")) return "OPEN";
+  if (statuses.includes("REVIEWING")) return "REVIEWING";
+  return "RESOLVED";
+}
 
 /** 1-based, clamped to what the current result set can actually show. */
 export function clampPage(raw: unknown, total: number, pageSize: number) {
@@ -31,6 +67,27 @@ export function clampPage(raw: unknown, total: number, pageSize: number) {
   const parsed = Number.parseInt(typeof raw === "string" ? raw : "", 10);
   if (!Number.isFinite(parsed) || parsed < 1) return { page: 1, pageCount };
   return { page: Math.min(parsed, pageCount), pageCount };
+}
+
+/**
+ * The moderator's time zone from the cookie the console writes, when it is
+ * shaped like a zone name, or null. The cookie is the browser's to write, so
+ * it is held to the characters a zone name has and a length. Whether
+ * PostgreSQL knows the zone is its own answer (22023 when not, and the
+ * overview falls back to UTC): the runtime's own list
+ * (`Intl.supportedValuesOf`) leaves out names browsers report, such as
+ * Asia/Kolkata, Europe/Kyiv and America/Argentina/Buenos_Aires.
+ */
+export function moderationTimeZone(raw: string | null | undefined) {
+  let zone = "";
+  try {
+    zone = raw ? decodeURIComponent(raw).trim() : "";
+  } catch {
+    return null;
+  }
+  if (!zone || zone.length > 64 || !/^[A-Za-z0-9_+\-/]+$/.test(zone))
+    return null;
+  return zone;
 }
 
 export const MODERATION_BAN_DURATIONS = [
@@ -255,6 +312,59 @@ export function moderationActionLabel(value: string, lang: UiLang) {
       );
     default:
       return value.replaceAll("_", " ").toLowerCase();
+  }
+}
+
+/**
+ * The same move over several reports at once, as a case's history says it
+ * ("Resolveu 130 denúncias"). One report, or an action that is not about
+ * reports, reads as `moderationActionLabel`.
+ */
+export function moderationActionCountLabel(
+  value: string,
+  count: number,
+  lang: UiLang,
+) {
+  if (count < 2) return moderationActionLabel(value, lang);
+  const n = count.toLocaleString(lang);
+  switch (value) {
+    case "REPORT_RESOLVED":
+      return tri(
+        lang,
+        `Resolveu ${n} denúncias`,
+        `Resolved ${n} reports`,
+        `Resolvió ${n} denuncias`,
+      );
+    case "REPORT_DISMISSED":
+      return tri(
+        lang,
+        `Descartou ${n} denúncias`,
+        `Dismissed ${n} reports`,
+        `Descartó ${n} denuncias`,
+      );
+    case "REPORT_REVIEWING":
+      return tri(
+        lang,
+        `Assumiu ${n} denúncias`,
+        `Took ${n} reports`,
+        `Asumió ${n} denuncias`,
+      );
+    case "REPORT_RELEASED":
+      return tri(
+        lang,
+        `Devolveu ${n} denúncias à fila`,
+        `Released ${n} reports`,
+        `Devolvió ${n} denuncias a la cola`,
+      );
+    case "REPORT_REOPENED":
+      return tri(
+        lang,
+        `Reabriu ${n} denúncias`,
+        `Reopened ${n} reports`,
+        `Reabrió ${n} denuncias`,
+      );
+    default:
+      return moderationActionLabel(value, lang);
   }
 }
 

@@ -256,14 +256,108 @@ function upgradeFromOne(document: Loose): Loose {
   };
 }
 
+/** A copy without these keys, or the same object when it has none of them. */
+function withoutKeys(value: Loose, keys: readonly string[]): Loose {
+  if (!keys.some((key) => key in value)) return value;
+  const rest = { ...value };
+  for (const key of keys) delete rest[key];
+  return rest;
+}
+
+/**
+ * A background without its colour. One that had a colour and has no image
+ * is left drawing nothing, so it becomes no background; one that never had
+ * a colour (a template's, waiting for its picture) is left as it is.
+ */
+function backgroundWithoutColour(value: unknown): unknown {
+  if (!isObject(value) || !("color" in value)) return value;
+  const rest = withoutKeys(value, ["color"]);
+  return rest.media === null || rest.media === undefined ? null : rest;
+}
+
+function blockWithoutColours(value: unknown): unknown {
+  if (!isObject(value) || !isObject(value.style)) return value;
+  const style = withoutKeys(value.style, ["textColor"]);
+  return {
+    ...value,
+    style:
+      "background" in style
+        ? { ...style, background: backgroundWithoutColour(style.background) }
+        : style,
+  };
+}
+
+/** What a canvas text lost: its colour, its background and the corners that rounded it. */
+const TEXT_COLOUR_KEYS = ["color", "background", "radius"] as const;
+
+function elementWithoutColours(value: unknown): unknown {
+  if (!isObject(value) || !isObject(value.config)) return value;
+  if (value.type === "text")
+    return { ...value, config: withoutKeys(value.config, TEXT_COLOUR_KEYS) };
+  if (value.type === "block")
+    return {
+      ...value,
+      config: {
+        ...value.config,
+        block: blockWithoutColours(value.config.block),
+      },
+    };
+  return value;
+}
+
+/**
+ * The colours the owner no longer chooses (the text and the backgrounds
+ * take the theme's; a shape keeps its fill and stroke): a background's
+ * colour, a block style's text colour, and a canvas text's colour,
+ * background and corners. Drafts and published copies saved while they
+ * existed, an older replica's editor and API clients still sending them
+ * lose them here, before anything is read or judged, so they load, save
+ * and publish as what the renderer now draws instead of being refused.
+ * Not a schema step: taking keys away needs no version to know whether it
+ * applies, so every document goes through it, and what has none of them
+ * passes unchanged. Loose, like the upgrades: what is not an object is left
+ * for the strict parse to refuse.
+ */
+function withoutColours(document: Loose): Loose {
+  const section = (value: unknown) => {
+    if (!isObject(value)) return value;
+    const next: Loose = { ...value };
+    if ("background" in value)
+      next.background = backgroundWithoutColour(value.background);
+    if (Array.isArray(value.columns))
+      next.columns = value.columns.map((column) =>
+        isObject(column) && Array.isArray(column.blocks)
+          ? { ...column, blocks: column.blocks.map(blockWithoutColours) }
+          : column,
+      );
+    if (Array.isArray(value.elements))
+      next.elements = value.elements.map(elementWithoutColours);
+    return next;
+  };
+  return {
+    ...document,
+    page:
+      isObject(document.page) && "background" in document.page
+        ? {
+            ...document.page,
+            background: backgroundWithoutColour(document.page.background),
+          }
+        : document.page,
+    sections: Array.isArray(document.sections)
+      ? document.sections.map(section)
+      : document.sections,
+  };
+}
+
 /**
  * Upgrades from older schemas go here, one step per version, so a document
- * written by any earlier build reaches the current shape before it is read.
+ * written by any earlier build reaches the current shape before it is read;
+ * then the colours that are no longer chosen are taken away.
  */
 function upgrade(document: Loose): Loose | null {
   let current = document;
   if (current.schema === 1) current = upgradeFromOne(current);
-  return current.schema === LAYOUT_SCHEMA ? current : null;
+  return current.schema === LAYOUT_SCHEMA ? withoutColours(current) : null;
 }
 
 /**
@@ -271,10 +365,11 @@ function upgrade(document: Loose): Loose | null {
  * write is validated. The editor of a replica still on the previous build
  * (during a rolling deploy) and API clients keep sending schema 1; the save
  * upgrades it with the same steps a stored document goes through and stores
- * the result, so nothing below the API ever sees an old schema. Nothing is
- * dropped here, unlike the lenient read: `validateLayout` still judges the
- * whole result, and anything that is not a known schema is passed through for
- * it to refuse.
+ * the result, so nothing below the API ever sees an old schema. The colours
+ * no longer chosen are taken out of any document, of either schema
+ * (`withoutColours`). Nothing else is dropped here, unlike the lenient read:
+ * `validateLayout` still judges the whole result, and anything that is not a
+ * known schema is passed through for it to refuse.
  */
 export function upgradeLayout(input: unknown): unknown {
   return isObject(input) ? (upgrade(input) ?? input) : input;

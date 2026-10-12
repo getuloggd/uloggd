@@ -5,6 +5,10 @@ import { updateBlockConfig } from "@/features/profile/layout/layout-operations.t
 import type { ProfileLayout } from "@/features/profile/layout/layout-blocks.ts";
 import {
   HISTORY_LIMIT,
+  NO_CORRECTIONS,
+  afterCorrection,
+  afterPublish,
+  differsFromPublished,
   record,
   redo,
   startHistory,
@@ -12,6 +16,7 @@ import {
 } from "@/features/profile/studio/layout-history.ts";
 import {
   LayoutSaver,
+  publishPresent,
   type SaveResult,
   type SaveStatus,
 } from "@/features/profile/studio/layout-saver.ts";
@@ -444,4 +449,107 @@ test("panel widths: the keys move the handle, Shift takes a longer step", () => 
   assert.equal(stepPanelWidth("insert", 300, { key: "Enter" }), null);
   assert.equal(stepPanelWidth("insert", 300, { key: "a" }), undefined);
   assert.equal(stepPanelWidth("insert", 300, { key: "Tab" }), undefined);
+});
+
+test("publishing sends what is on screen first, corrections included", async () => {
+  // A correction made after the owner's last edit was never handed to the
+  // saver: publishing must save the document on screen before it publishes,
+  // or the stored, older copy goes live while the editor says published.
+  const { saver, requests, settle } = harness(4);
+  const stored = defaultLayout();
+  const corrected = titled(stored, "corrected");
+  let onScreen = corrected;
+  const posted: number[] = [];
+  const publishing = publishPresent(
+    saver,
+    () => onScreen,
+    async (version) => {
+      posted.push(version);
+      return { version, published_at: "2026-10-12T00:00:00.000Z" };
+    },
+  );
+  await settle();
+  assert.equal(requests.length, 1, "the document on screen is saved first");
+  assert.equal(requests[0].layout, corrected);
+  assert.deepEqual(posted, [], "nothing is published before it is saved");
+  // An edit while that save is in flight is sent after it, then published.
+  const later = titled(corrected, "later");
+  onScreen = later;
+  saver.change(later);
+  requests[0].resolve({ version: 5, updated_at: null });
+  await settle();
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].layout, later);
+  requests[1].resolve({ version: 6, updated_at: null });
+  const done = await publishing;
+  assert.ok(done);
+  assert.equal(done.layout, later, "what went live is what was saved last");
+  assert.deepEqual(posted, [6]);
+});
+
+test("publishing stops when the document on screen cannot be saved", async () => {
+  const { saver, requests, settle } = harness(4);
+  let posted = false;
+  const publishing = publishPresent(
+    saver,
+    () => titled(defaultLayout(), "x"),
+    async () => {
+      posted = true;
+      return null;
+    },
+  );
+  await settle();
+  requests[0].reject(
+    Object.assign(new Error("conflict"), { status: 409, code: "conflict" }),
+  );
+  assert.equal(await publishing, null);
+  assert.equal(posted, false);
+});
+
+test("corrections: not saved on opening, saved once the owner edits, forgotten by a publish", () => {
+  const P = "P";
+  // Opening on a draft that is the published copy: the correction is not
+  // saved, and the corrected copy still counts as published.
+  let step = afterCorrection(NO_CORRECTIONS, {
+    before: P,
+    after: "P'",
+    published: P,
+  });
+  assert.equal(step.save, false);
+  assert.equal(step.corrections.corrected, "P'");
+  assert.equal(
+    differsFromPublished("P'", P, step.corrections.corrected),
+    false,
+  );
+  // A second correction on top of the first still counts.
+  step = afterCorrection(step.corrections, {
+    before: "P'",
+    after: "P''",
+    published: P,
+  });
+  assert.equal(step.corrections.corrected, "P''");
+  // A draft that already differs (saved, not published): a correction on
+  // it is not "published".
+  const unpublished = afterCorrection(NO_CORRECTIONS, {
+    before: "D",
+    after: "D'",
+    published: P,
+  });
+  assert.equal(unpublished.corrections.corrected, null);
+  assert.equal(differsFromPublished("D'", P, null), true);
+  // Once the owner has edited, a correction is saved like an edit (a block
+  // resized, then its height measured): it must not be left behind.
+  const edited = { ...step.corrections, edited: true };
+  const afterEdit = afterCorrection(edited, {
+    before: "E",
+    after: "E'",
+    published: P,
+  });
+  assert.equal(afterEdit.save, true);
+  // Published E': nothing counts as published but E' itself, so undoing
+  // back to the corrected opening copy is a difference again.
+  const published = afterPublish(afterEdit.corrections);
+  assert.equal(published.corrected, null);
+  assert.equal(differsFromPublished("P''", "E'", published.corrected), true);
+  assert.equal(differsFromPublished("E'", "E'", published.corrected), false);
 });

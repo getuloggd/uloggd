@@ -39,7 +39,7 @@ export type LayoutMediaProgress =
   { phase: "sending"; percent: number } | { phase: "processing" };
 
 export type LayoutMediaErrorKind =
-  /** The account holds its 40 images or 100 MB already. */
+  /** The account holds as many images, or as many bytes, as its quota allows (the server says how many). */
   | "quota"
   /** The content check refused the picture. */
   | "sensitive"
@@ -47,6 +47,18 @@ export type LayoutMediaErrorKind =
   | "too_large"
   /** Not a picture this accepts, or a file that could not be read. */
   | "invalid"
+  /** An animation that runs longer than a layout's allows. */
+  | "animation_too_long"
+  /** An animation with more frames than the decoder takes. */
+  | "too_many_frames"
+  /** More pixels, over all its frames, than the decoder takes. */
+  | "too_many_pixels"
+  /** Read, but still over the layout's weight once optimized (in practice a long or large animation). */
+  | "too_heavy"
+  /** An animated PNG or AVIF sequence, which cannot be decoded here. */
+  | "unsupported_animation"
+  /** Refused as a picture for a reason this build does not know yet. */
+  | "unusable"
   /** Processing is full right now; try again in a moment. */
   | "busy"
   /** The account's upload allowance for the window is spent. */
@@ -78,20 +90,47 @@ export class LayoutMediaError extends Error {
     const value = Number(this.extra.retry_after);
     return Number.isFinite(value) && value > 0 ? value : null;
   }
-  /** What the quota holds, on a `quota` refusal. */
+  /**
+   * What the quota holds, on a `quota` refusal, as the server counted it;
+   * null when the answer did not say, since the limits are the server's to
+   * set and nothing here assumes them.
+   */
   get quota(): LayoutMediaQuota | null {
     if (this.kind !== "quota") return null;
-    const { limit, count, bytes_limit, bytes } = this.extra;
-    return {
-      limit: Number(limit),
-      count: Number(count),
-      bytes_limit: Number(bytes_limit),
-      bytes: Number(bytes),
+    const quota = {
+      limit: Number(this.extra.limit),
+      count: Number(this.extra.count),
+      bytes_limit: Number(this.extra.bytes_limit),
+      bytes: Number(this.extra.bytes),
     };
+    return Object.values(quota).every(Number.isFinite) ? quota : null;
   }
 }
 
-function kindOf(
+/**
+ * The server's reasons for refusing a picture it read (`UserImageErrorCode`
+ * in `server/media/user-image.ts`), each with words of its own. A format
+ * the decoder does not take, or a file it could not read, is "invalid".
+ */
+const PICTURE_REFUSALS: Readonly<Record<string, LayoutMediaErrorKind>> = {
+  sensitive_image: "sensitive",
+  too_large: "too_large",
+  invalid_format: "invalid",
+  invalid_image: "invalid",
+  animation_too_long: "animation_too_long",
+  too_many_frames: "too_many_frames",
+  too_many_pixels: "too_many_pixels",
+  too_heavy: "too_heavy",
+  unsupported_animation: "unsupported_animation",
+};
+
+/**
+ * What kind of failure an answer is, from its status, code and `reason`.
+ * A 400 with no reason is a request the endpoint could not take as a
+ * picture at all ("invalid"); one with a reason this build does not know
+ * (a newer server's) is said generally rather than as the wrong thing.
+ */
+export function layoutMediaErrorKind(
   status: number,
   code: string,
   reason: unknown,
@@ -102,9 +141,10 @@ function kindOf(
   if (status === 404) return "not_found";
   if (status === 429) return reason === "busy" ? "busy" : "rate_limited";
   if (status === 400) {
-    if (reason === "sensitive_image") return "sensitive";
-    if (reason === "too_large") return "too_large";
-    return "invalid";
+    if (typeof reason !== "string") return "invalid";
+    return Object.hasOwn(PICTURE_REFUSALS, reason)
+      ? PICTURE_REFUSALS[reason]
+      : "unusable";
   }
   if (status >= 500) return "unavailable";
   if (code === "invalid_response") return "unavailable";
@@ -116,7 +156,7 @@ export function layoutMediaError(error: unknown): LayoutMediaError {
   if (error instanceof LayoutMediaError) return error;
   if (error instanceof ApiError)
     return new LayoutMediaError(
-      kindOf(error.status, error.code, error.extra.reason),
+      layoutMediaErrorKind(error.status, error.code, error.extra.reason),
       error.message,
       error.status,
       error.extra,
@@ -150,7 +190,7 @@ function fromAnswer(status: number, text: string): LayoutMediaUpload {
     );
   const { code, message, ...extra } = body.error ?? {};
   throw new LayoutMediaError(
-    kindOf(status, code ?? "internal", extra.reason),
+    layoutMediaErrorKind(status, code ?? "internal", extra.reason),
     message ?? "The upload failed.",
     status,
     extra,
@@ -174,9 +214,12 @@ export function layoutMediaRefusal(file: File): LayoutMediaError | null {
       { reason: "invalid_format" },
     );
   if (file.size > MAX_IMAGE_INPUT_BYTES)
-    return new LayoutMediaError("too_large", "image must be under 15 MB.", 0, {
-      reason: "too_large",
-    });
+    return new LayoutMediaError(
+      "too_large",
+      `image must be under ${Math.round(MAX_IMAGE_INPUT_BYTES / (1024 * 1024))} MB.`,
+      0,
+      { reason: "too_large" },
+    );
   return null;
 }
 

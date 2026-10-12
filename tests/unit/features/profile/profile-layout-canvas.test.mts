@@ -8,11 +8,14 @@ import {
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks.ts";
 import {
+  CASCADE_STEP,
   EMBEDDABLE_BLOCK_TYPES,
+  ELEMENT_DEFAULTS,
   ELEMENT_NAMES,
   ELEMENT_TYPES,
   clampBox,
   normalizeRotation,
+  spotTaken,
 } from "@/features/profile/layout/layout-canvas.ts";
 import {
   CANVAS_ASPECT,
@@ -24,6 +27,7 @@ import {
   layoutBlocks,
   readStoredLayout,
   readStoredLayoutReport,
+  upgradeLayout,
   validateLayout,
 } from "@/features/profile/layout/layout-validation.ts";
 import {
@@ -221,7 +225,6 @@ test("the schema is 2 and a stored schema 1 document is upgraded on read", () =>
     radius: "none",
     border: "none",
     shadow: "none",
-    textColor: null,
   });
   assert.equal(identity.style.radius, "none");
   // The image's screenshot became a source of that kind, and nothing else moved.
@@ -240,6 +243,138 @@ test("the schema is 2 and a stored schema 1 document is upgraded on read", () =>
   assert.equal(validateLayout(read).ok, true);
   // An unknown schema still falls back.
   assert.equal(readStoredLayout({ ...STORED_V1, schema: 3 }), null);
+});
+
+/**
+ * A schema 2 document with nothing the owner no longer chooses: a picture
+ * behind a section and a block, a canvas with a text, a coloured shape and
+ * an embedded block.
+ */
+function withoutColoursYet(): ProfileLayout {
+  const { layout, canvasId } = withCanvas(0.5);
+  let next = ok(
+    addElement(layout, canvasId, {
+      type: "text",
+      box: { x: 0.1, y: 0.1, w: 0.5, h: 0.1 },
+      config: { text: "Olá", padding: "sm" },
+    }),
+  );
+  next = ok(
+    addElement(next, canvasId, {
+      type: "shape",
+      box: { x: 0, y: 0, w: 1, h: 0.5 },
+      config: { fill: "#112233", stroke: "#abcdef", strokeWidth: 2 },
+    }),
+  );
+  next = ok(removeBlock(next, "shortcuts"));
+  next = ok(
+    addElement(next, canvasId, {
+      type: "block",
+      block: "shortcuts",
+      box: { x: 0.5, y: 0.3, w: 0.4, h: 0.15 },
+    }),
+  );
+  const picture = {
+    media: { kind: "cover", slug: "celeste" },
+    fit: "cover",
+    position: "top",
+    dim: 60,
+    tone: "auto",
+  } as const;
+  next = ok(updateSectionBackground(next, "mainsection", picture));
+  return ok(updateBlockStyle(next, "identity", { background: picture }));
+}
+
+/** The same document as a build that still offered colours saved it. */
+function withOldColours(clean: ProfileLayout) {
+  const old = JSON.parse(JSON.stringify(clean));
+  const tint = { fit: "cover", position: "center", dim: 0, tone: "auto" };
+  // A colour alone, which the current model has nothing left of.
+  old.page.background = { color: "#101010", media: null, ...tint };
+  for (const section of old.sections) {
+    if (section.background) section.background.color = "#202020";
+    else section.background = { color: "#303030", media: null, ...tint };
+    for (const column of section.columns ?? [])
+      for (const block of column.blocks) block.style.textColor = "#eeeeee";
+    for (const element of section.elements ?? []) {
+      if (element.type === "text")
+        Object.assign(element.config, {
+          color: "#ff0000",
+          background: "#000000",
+          radius: "md",
+        });
+      if (element.type === "block") {
+        element.config.block.style.textColor = null;
+        element.config.block.style.background = {
+          color: "#404040",
+          media: null,
+          ...tint,
+        };
+      }
+    }
+  }
+  return old;
+}
+
+test("a document saved with colours loses them, and nothing else, on every path in", () => {
+  const clean = withoutColoursYet();
+  const old = withOldColours(clean);
+  // Refused as it is: the strict gate knows none of those keys...
+  assert.equal(validateLayout(old).ok, false);
+  // ...but every way in takes them out first. A stored draft or published
+  // copy reads as the clean document, with nothing reported as dropped.
+  const report = readStoredLayoutReport(old);
+  assert.equal(report.incomplete, false);
+  assert.deepEqual(report.layout, clean);
+  // A save (an older editor, an API client) is upgraded the same way.
+  const saved = validateLayout(upgradeLayout(old));
+  assert.ok(saved.ok);
+  if (saved.ok) assert.deepEqual(saved.layout, clean);
+  // The shape keeps its colours; the text keeps everything that is not one.
+  const canvas = report.layout?.sections.find(
+    (section) => section.kind === "canvas",
+  );
+  assert.ok(canvas?.kind === "canvas");
+  const [text, shape] = canvas.elements;
+  assert.deepEqual(text.config, {
+    ...ELEMENT_DEFAULTS.text(),
+    text: "Olá",
+    padding: "sm",
+  });
+  assert.ok(shape.type === "shape");
+  assert.equal(shape.config.fill, "#112233");
+  assert.equal(shape.config.stroke, "#abcdef");
+  // A background left with no picture is no background; one with a picture
+  // keeps it, darkened as it was.
+  assert.equal(report.layout?.page.background, null);
+  assert.equal(report.layout?.sections[0].background, null);
+  assert.deepEqual(
+    report.layout?.sections[1].background,
+    clean.sections[1].background,
+  );
+  // And it round-trips: what was read reads again as itself, and a clean
+  // document passes the upgrade untouched.
+  const again = readStoredLayout(JSON.parse(JSON.stringify(report.layout)));
+  assert.deepEqual(again, clean);
+  assert.deepEqual(upgradeLayout(clean), clean);
+  // A schema 1 document has no colours to lose and still upgrades.
+  assert.ok(readStoredLayout(STORED_V1));
+});
+
+test("a background waiting for its picture is kept, one that only had a colour is not", () => {
+  const { layout, canvasId } = withCanvas();
+  const waiting = {
+    media: null,
+    fit: "cover",
+    position: "center",
+    dim: 60,
+    tone: "auto",
+  } as const;
+  const next = ok(updateSectionBackground(layout, canvasId, waiting));
+  assert.deepEqual(readStoredLayout(next), next);
+  const coloured = JSON.parse(JSON.stringify(next));
+  coloured.sections[2].background.color = null;
+  assert.equal(readStoredLayout(coloured)?.sections[2].background, null);
 });
 
 test("a canvas section validates with its elements and refuses what is outside", () => {
@@ -307,25 +442,24 @@ test("a canvas section validates with its elements and refuses what is outside",
   assert.deepEqual(canvasOf(stored.layout, canvasId).elements, []);
 });
 
-test("colours are #rrggbb, alt text is one line, canvas text keeps its line breaks", () => {
+test("shape colours are #rrggbb, text has none, alt text is one line, canvas text keeps its line breaks", () => {
   const { layout, canvasId } = withCanvas();
   const added = addElement(layout, canvasId, { type: "text" });
   const withText = ok(added);
   const textId = focusOf(added);
-  ok(updateElementConfig(withText, textId, { color: "#A1b2C3" }));
-  // Null is the theme's colour, which is where a new text starts.
-  const fresh = canvasOf(withText, canvasId).elements.find(
-    (element) => element.id === textId,
-  );
-  assert.ok(fresh?.type === "text");
-  if (fresh?.type === "text") assert.equal(fresh.config.color, null);
-  ok(updateElementConfig(withText, textId, { color: null }));
-  refused(updateElementConfig(withText, textId, { color: "#abc" }), "invalid");
-  refused(updateElementConfig(withText, textId, { color: "red" }), "invalid");
-  refused(
-    updateElementConfig(withText, textId, { color: "#aabbccdd" }),
-    "invalid",
-  );
+  // A text has no colour, background or corners of its own to set.
+  for (const patch of [
+    { color: "#a1b2c3" },
+    { background: "#000000" },
+    { radius: "md" },
+  ])
+    refused(updateElementConfig(withText, textId, patch), "invalid");
+  const shaped = addElement(withText, canvasId, { type: "shape" });
+  const shapeId = focusOf(shaped);
+  ok(updateElementConfig(ok(shaped), shapeId, { fill: "#A1b2C3" }));
+  ok(updateElementConfig(ok(shaped), shapeId, { stroke: null }));
+  for (const fill of ["#abc", "red", "#aabbccdd"])
+    refused(updateElementConfig(ok(shaped), shapeId, { fill }), "invalid");
   ok(updateElementConfig(withText, textId, { text: "Oi\ntudo bem?" }));
   refused(
     updateElementConfig(withText, textId, { text: "x\u0000" }),
@@ -377,10 +511,11 @@ test("colours are #rrggbb, alt text is one line, canvas text keeps its line brea
     }),
     "invalid",
   );
-  // Block styles, page and section backgrounds check their colours too.
-  ok(updateBlockStyle(layout, "shortcuts", { textColor: "#ffffff" }));
+  // Block styles have no text colour, and backgrounds no colour, any more.
   refused(
-    updateBlockStyle(layout, "shortcuts", { textColor: "white" }),
+    updateBlockStyle(layout, "shortcuts", {
+      textColor: "#ffffff",
+    } as never),
     "invalid",
   );
   refused(
@@ -388,8 +523,7 @@ test("colours are #rrggbb, alt text is one line, canvas text keeps its line brea
     "invalid",
   );
   const background = {
-    color: "#101010",
-    media: null,
+    media: { kind: "cover", slug: "celeste" } as const,
     fit: "cover" as const,
     position: "center" as const,
     dim: 30,
@@ -410,7 +544,10 @@ test("colours are #rrggbb, alt text is one line, canvas text keeps its line brea
   delete toneless.tone;
   refused(updatePageBackground(layout, toneless as never), "invalid");
   refused(
-    updatePageBackground(layout, { ...background, color: "#12" }),
+    updatePageBackground(layout, {
+      ...background,
+      color: "#101010",
+    } as never),
     "invalid",
   );
   refused(updateSectionBackground(layout, "nowhere", background), "not_found");
@@ -720,6 +857,100 @@ test("duplicating, copying and pasting give fresh ids and keep the limits", () =
   assert.equal(copied.elements.length, 2);
   for (const element of copied.elements)
     assert.ok(!layoutIds(layout).has(element.id));
+});
+
+test("copies and pastes never land exactly on top of what is there", () => {
+  const { layout, canvasId } = withCanvas(0.5);
+  const added = addElement(layout, canvasId, {
+    type: "shape",
+    box: { x: 0.2, y: 0.1, w: 0.2, h: 0.2 },
+  });
+  let next = ok(added);
+  const shapeId = focusOf(added);
+  /** No two boxes of the canvas share a corner or a centre (within half a step). */
+  const apart = (doc: ProfileLayout, id: string) => {
+    const all = canvasOf(doc, id).elements.map((element) => element.box);
+    all.forEach((box, index) => {
+      const others = all.filter((_, other) => other !== index);
+      assert.equal(spotTaken(box, others), false, JSON.stringify(box));
+    });
+  };
+  // The same element duplicated twice: the second copy steps past the first.
+  next = ok(duplicateElements(next, [shapeId]));
+  next = ok(duplicateElements(next, [shapeId]));
+  apart(next, canvasId);
+  // Pasted again and again, with no pointer (the menu's "Colar") and at the
+  // same resting pointer (Ctrl+V): each lands somewhere of its own.
+  const clipboard = copyElements(next, [shapeId])!;
+  for (let n = 0; n < 3; n++)
+    next = ok(pasteElements(next, canvasId, clipboard));
+  for (let n = 0; n < 3; n++)
+    next = ok(pasteElements(next, canvasId, clipboard, { x: 0.6, y: 0.2 }));
+  apart(next, canvasId);
+  // The first paste at a free pointer still lands exactly there.
+  const fresh = withCanvas(0.5);
+  const there = ok(
+    pasteElements(fresh.layout, fresh.canvasId, clipboard, { x: 0.6, y: 0.2 }),
+  );
+  assert.deepEqual(canvasOf(there, fresh.canvasId).elements[0].box, {
+    x: 0.6,
+    y: 0.2,
+    w: 0.2,
+    h: 0.2,
+  });
+
+  // Held against the bottom right corner, a copy cannot go further that
+  // way: it steps up and across instead of sitting on its original.
+  const cornered = withCanvas(0.5);
+  const inCorner = addElement(cornered.layout, cornered.canvasId, {
+    type: "shape",
+    box: { x: 0.8, y: 0.3, w: 0.2, h: 0.2 },
+  });
+  const copied = ok(duplicateElements(ok(inCorner), [focusOf(inCorner)]));
+  const [original, copy] = canvasOf(copied, cornered.canvasId).elements.map(
+    (element) => element.box,
+  );
+  assert.ok(copy.x + copy.w <= 1 && copy.y + copy.h <= 0.5);
+  assert.ok(
+    Math.abs(original.x - copy.x - CASCADE_STEP) < 1e-9 &&
+      Math.abs(original.y - copy.y - CASCADE_STEP) < 1e-9,
+    "one step up and across",
+  );
+
+  // A group keeps its arrangement as it steps aside.
+  const two = withCanvas(0.5);
+  let pair = ok(
+    addElement(two.layout, two.canvasId, {
+      type: "shape",
+      box: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 },
+    }),
+  );
+  pair = ok(
+    addElement(pair, two.canvasId, {
+      type: "shape",
+      box: { x: 0.3, y: 0.1, w: 0.1, h: 0.1 },
+    }),
+  );
+  const originals = canvasOf(pair, two.canvasId).elements.map(
+    (element) => element.id,
+  );
+  const first = duplicateElements(pair, originals);
+  pair = ok(first);
+  const second = duplicateElements(pair, originals);
+  pair = ok(second);
+  apart(pair, two.canvasId);
+  for (const outcome of [first, second]) {
+    assert.ok(outcome.ok && outcome.created?.length === 2);
+    if (!outcome.ok) continue;
+    const [left, right] = outcome.created!.map(
+      (id) =>
+        canvasOf(pair, two.canvasId).elements.find(
+          (element) => element.id === id,
+        )!.box,
+    );
+    assert.equal(Math.round((right.x - left.x) * 1e4) / 1e4, 0.2);
+    assert.equal(right.y, left.y);
+  }
 });
 
 test("removing, hiding and the canvas's own settings", () => {

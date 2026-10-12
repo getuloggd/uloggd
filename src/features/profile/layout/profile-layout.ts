@@ -18,10 +18,11 @@ import { z } from "zod";
  * configuration that registry validates; every element is one of the types
  * in `layout-canvas.ts`. Nothing here is markup or code: the renderer owns
  * how each type looks, and the document only says which, where and with
- * which options. Colours the owner picks are hex strings validated here and
- * rendered as inline style; images are references (a layout media id, a
- * screenshot's public id, a catalogue slug) resolved through the owner's own
- * reads, never a URL. That is what lets the server refuse anything it does
+ * which options. The few colours the owner picks (a shape's fill and
+ * stroke) are hex strings validated here and rendered as inline style; text
+ * always takes the theme's colours. Images are references (a layout media
+ * id, a screenshot's public id, a catalogue slug) resolved through the
+ * owner's own reads, never a URL. That is what lets the server refuse anything it does
  * not recognise and keeps user content out of the page's structure.
  *
  * This module is pure and shared: the API validates with it, the server
@@ -69,8 +70,19 @@ export const LAYOUT_LIMITS = {
  */
 export const CANVAS_ASPECT = { min: 0.2, max: 3 } as const;
 
-/** The smallest an element may be, as a fraction of the canvas width. */
+/**
+ * The smallest the editor makes an element, as a fraction of the canvas
+ * width: what a handle or a size field stops at.
+ */
 export const MIN_ELEMENT_SIZE = 0.02;
+
+/**
+ * The thinnest box a document may hold: a line's box hugs its stroke, which
+ * can be a thousandth of the width (a pixel at the reference width), so the
+ * schema accepts boxes down to that; every other element is kept at
+ * `MIN_ELEMENT_SIZE` by the editor.
+ */
+export const MIN_BOX_SIZE = 0.001;
 
 /** Stable identities: random, lowercase, never derived from position. */
 export const LAYOUT_ID = /^[a-z0-9]{6,16}$/;
@@ -80,7 +92,7 @@ const id = z.string().regex(LAYOUT_ID);
 export const GAME_SLUG = /^[a-z0-9-]{1,80}$/;
 /** A list folder's, a screenshot's or a layout media's public id. */
 export const PUBLIC_REF = /^[0-9A-Za-z]{8,24}$/;
-/** A colour the owner picked: #rrggbb, nothing else. */
+/** A colour the owner picked for a shape: #rrggbb, nothing else. */
 export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 export const hexColor = z.string().regex(HEX_COLOR, {
@@ -148,22 +160,24 @@ export function imageSourceKey(source: ImageSource) {
 }
 
 /**
- * What sits behind a page, a section or a block: a colour, an image, or
- * both, with the image darkened by `dim` percent so text stays readable
- * over it. Null everywhere is no background at all.
+ * What sits behind a page, a section or a block: an image, darkened by
+ * `dim` percent so text stays readable over it. There is no background
+ * colour (the owner's decision: the page keeps the theme's own surfaces);
+ * documents saved with one lose it on read (`upgradeLayout`). Null is no
+ * background at all; a background whose `media` is still null is one
+ * waiting for its picture (a template's), which draws nothing until then.
  *
  * `tone` says whether the background is light or dark, which decides the
  * theme the site's own colours take over it (its text, panels and lines),
  * whatever the visitor's theme: a dark background keeps light text on a
  * light page. `auto` works it out from what is drawn (`backgroundTone` in
- * the layout grid): an image darkened by half or more is dark, otherwise
- * the colour's luminance decides; with neither, nothing changes.
+ * the layout grid): an image darkened by half or more is dark; anything
+ * else, and a background that draws nothing, leaves the theme alone.
  */
 export const BACKGROUND_TONES = ["auto", "light", "dark"] as const;
 export type BackgroundToneChoice = (typeof BACKGROUND_TONES)[number];
 
 export const backgroundSchema = z.strictObject({
-  color: hexColor.nullable(),
   media: imageSourceSchema.nullable(),
   fit: z.enum(["cover", "contain"]),
   position: z.enum(["center", "top", "bottom"]),
@@ -173,7 +187,6 @@ export const backgroundSchema = z.strictObject({
 export type LayoutBackground = z.infer<typeof backgroundSchema>;
 
 export const DEFAULT_BACKGROUND: LayoutBackground = {
-  color: null,
   media: null,
   fit: "cover",
   position: "center",
@@ -194,21 +207,18 @@ export const blockStyleSchema = z.strictObject({
   radius: z.enum(["none", "sm", "md", "lg", "xl"]),
   border: z.enum(["none", "subtle", "strong"]),
   shadow: z.enum(["none", "sm", "md", "lg"]),
-  /** The text colour inside the block; null keeps the theme's. */
-  textColor: hexColor.nullable(),
 });
 export type BlockStyle = z.infer<typeof blockStyleSchema>;
 
 /** The style fields schema 2 added, as a schema 1 block receives them. */
 export const BLOCK_STYLE_ADDITIONS: Pick<
   BlockStyle,
-  "background" | "radius" | "border" | "shadow" | "textColor"
+  "background" | "radius" | "border" | "shadow"
 > = {
   background: null,
   radius: "none",
   border: "none",
   shadow: "none",
-  textColor: null,
 };
 
 export const blockVisibilitySchema = z.strictObject({

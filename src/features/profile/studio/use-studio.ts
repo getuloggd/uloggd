@@ -11,6 +11,10 @@ import { validateLayout } from "@/features/profile/layout/layout-validation";
 import { api, ApiError } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import {
+  NO_CORRECTIONS,
+  afterCorrection,
+  afterPublish,
+  amend as amendHistory,
   record,
   redo as redoHistory,
   resetHistory,
@@ -18,7 +22,12 @@ import {
   undo as undoHistory,
   type LayoutHistory,
 } from "./layout-history";
-import { LayoutSaver, type SaveResult, type SaveStatus } from "./layout-saver";
+import {
+  LayoutSaver,
+  publishPresent,
+  type SaveResult,
+  type SaveStatus,
+} from "./layout-saver";
 import { shareUnchanged } from "./layout-sharing";
 import { refusalMessage, refusedType } from "./studio-text";
 
@@ -138,10 +147,10 @@ export function useStudio(
    * save conflict asks.
    */
   const [publishConflict, setPublishConflict] = useState<number | null>(null);
-  // Nothing is saved on load or on a reload, so an incomplete draft stays as
-  // it is on the server until the owner makes an edit; once that edit has
-  // been saved, the part this build could not read is gone and so is the
-  // warning.
+  // Nothing is saved on load or on a reload, not even the editor's own
+  // corrections (`amend`), so an incomplete draft stays as it is on the
+  // server until the owner makes an edit; once that edit has been saved,
+  // the part this build could not read is gone and so is the warning.
   const [incomplete, setIncomplete] = useState(initial.draft_incomplete);
   const [{ saver, inFlight }] = useState(() => {
     let previous: SaveStatus["state"] = "saved";
@@ -184,6 +193,18 @@ export function useStudio(
     setHistory(next);
   }, []);
 
+  /**
+   * The editor's own corrections in this session (`afterCorrection`): kept
+   * in a ref for the callbacks, and the published-as-corrected key in state
+   * for the render.
+   */
+  const corrections = useRef(NO_CORRECTIONS);
+  const [corrected, setCorrected] = useState<string | null>(null);
+  const correct = useCallback((next: typeof NO_CORRECTIONS) => {
+    corrections.current = next;
+    setCorrected(next.corrected);
+  }, []);
+
   /** A document from somewhere other than an operation, as one step. */
   const apply = useCallback(
     (next: ProfileLayout, key?: string) => {
@@ -192,9 +213,46 @@ export function useStudio(
       if (shared === current.present) return false;
       replace(record(current, shared, { key, at: Date.now() }));
       saver.change(shared);
+      corrections.current = { ...corrections.current, edited: true };
       return true;
     },
     [replace, saver],
+  );
+
+  const publishedRef = useRef(published.layout);
+  useEffect(() => {
+    publishedRef.current = published.layout;
+  }, [published.layout]);
+
+  /**
+   * A correction that follows from what is on screen rather than being an
+   * edit (a box brought to its content's height, a frame to its picture's
+   * proportions): the present changes without an undo step of its own, and
+   * a refusal says nothing. Until the owner edits it is not saved: opening
+   * the editor saves nothing, and two editors open on different devices do
+   * not overwrite each other with measurements; once the owner has edited,
+   * it is saved like an edit, so a height measured after the last change
+   * (a block resized, a picture arriving) is not left behind. Publishing
+   * always sends what is on screen, corrections included (`publishPresent`).
+   */
+  const amend = useCallback(
+    (operate: (layout: ProfileLayout) => Outcome) => {
+      const current = historyRef.current;
+      const outcome = operate(current.present);
+      if (!outcome.ok) return;
+      const shared = shareUnchanged(current.present, outcome.layout);
+      if (shared === current.present) return;
+      const before = layoutKey(current.present);
+      replace(amendHistory(current, shared));
+      const next = afterCorrection(corrections.current, {
+        before,
+        after: layoutKey(shared),
+        published: layoutKey(publishedRef.current ?? defaultLayout()),
+      });
+      correct(next.corrections);
+      if (next.save) saver.change(shared);
+    },
+    [correct, replace, saver],
   );
 
   const run = useCallback(
@@ -244,6 +302,7 @@ export function useStudio(
       }
       replace(next);
       saver.change(next.present);
+      corrections.current = { ...corrections.current, edited: true };
       say(
         direction === "undo"
           ? tri(lang, "Desfeito.", "Undone.", "Deshecho.")
@@ -267,10 +326,11 @@ export function useStudio(
         at: state.published_at,
       });
       setIncomplete(state.draft_incomplete);
+      correct(NO_CORRECTIONS);
       setPublishConflict(null);
       setSelection(null);
     },
-    [replace, saver],
+    [correct, replace, saver],
   );
 
   const reload = useCallback(async () => {
@@ -468,82 +528,76 @@ export function useStudio(
 
   /**
    * Saves what is on screen, then publishes it, and resolves whether it went
-   * live (leaving with "Publish and exit" waits on that). `rewrite` saves the
-   * document even without an edit: an incomplete draft holds a part this
-   * build cannot show, and publishing the stored copy would put that part
-   * live while the editor shows it without.
+   * live (leaving with "Publish and exit" waits on that). What is on screen
+   * is always saved first (`publishPresent`), even without an edit: the
+   * editor's corrections may not be stored yet, and an incomplete draft
+   * holds a part this build cannot show, which publishing the stored copy
+   * would put live while the editor shows it without (the callers ask
+   * about that first).
    */
-  const publish = useCallback(
-    async (options: { rewrite?: boolean } = {}): Promise<boolean> => {
-      if (publishing) return false;
-      setPublishing(true);
-      const failed = () => {
-        say(
-          tri(
-            lang,
-            "Não foi possível publicar: o rascunho ainda não está salvo.",
-            "Could not publish: the draft is not saved yet.",
-            "No se pudo publicar: el borrador aún no está guardado.",
-          ),
-          "error",
-        );
+  const publish = useCallback(async (): Promise<boolean> => {
+    if (publishing) return false;
+    setPublishing(true);
+    const failed = () => {
+      say(
+        tri(
+          lang,
+          "Não foi possível publicar: o rascunho ainda não está salvo.",
+          "Could not publish: the draft is not saved yet.",
+          "No se pudo publicar: el borrador aún no está guardado.",
+        ),
+        "error",
+      );
+      return false;
+    };
+    try {
+      const done = await publishPresent(
+        saver,
+        () => historyRef.current.present,
+        async (version) =>
+          (
+            await api.post<{
+              data: { version: number; published_at: string };
+            }>("/profile/layout/publish", { version })
+          ).data,
+      );
+      if (!done) return failed();
+      setPublished({
+        layout: done.layout,
+        version: done.answer.version,
+        at: done.answer.published_at,
+      });
+      // What was corrected went live with the rest.
+      correct(afterPublish(corrections.current));
+      say(
+        tri(
+          lang,
+          "Publicado. Os visitantes já veem este layout.",
+          "Published. Visitors now see this layout.",
+          "Publicado. Los visitantes ya ven este diseño.",
+        ),
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        const version = Number(error.extra.version);
+        setPublishConflict(Number.isInteger(version) ? version : -1);
         return false;
-      };
-      try {
-        if (options.rewrite) saver.change(historyRef.current.present);
-        // Edits made while a save is in flight are sent after it; keep flushing
-        // until the server holds exactly what is on screen.
-        for (let attempt = 0; attempt < 3; attempt++) {
-          if (!(await saver.flush())) return failed();
-          if (!saver.unsaved) break;
-        }
-        // Nothing was ever saved (version 0): the server has no row to publish,
-        // so the document on screen is saved first.
-        if (saver.baseVersion === 0) {
-          saver.change(historyRef.current.present);
-          if (!(await saver.flush())) return failed();
-        }
-        if (saver.unsaved) return failed();
-        const snapshot = historyRef.current.present;
-        const { data } = await api.post<{
-          data: { version: number; published_at: string };
-        }>("/profile/layout/publish", { version: saver.baseVersion });
-        setPublished({
-          layout: snapshot,
-          version: data.version,
-          at: data.published_at,
-        });
-        say(
-          tri(
-            lang,
-            "Publicado. Os visitantes já veem este layout.",
-            "Published. Visitors now see this layout.",
-            "Publicado. Los visitantes ya ven este diseño.",
-          ),
-        );
-        return true;
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 409) {
-          const version = Number(error.extra.version);
-          setPublishConflict(Number.isInteger(version) ? version : -1);
-          return false;
-        }
-        say(
-          tri(
-            lang,
-            "Não foi possível publicar. Tente de novo.",
-            "Could not publish. Try again.",
-            "No se pudo publicar. Inténtalo de nuevo.",
-          ),
-          "error",
-        );
-        return false;
-      } finally {
-        setPublishing(false);
       }
-    },
-    [lang, publishing, saver, say],
-  );
+      say(
+        tri(
+          lang,
+          "Não foi possível publicar. Tente de novo.",
+          "Could not publish. Try again.",
+          "No se pudo publicar. Inténtalo de nuevo.",
+        ),
+        "error",
+      );
+      return false;
+    } finally {
+      setPublishing(false);
+    }
+  }, [correct, lang, publishing, saver, say]);
 
   return {
     layout: history.present,
@@ -560,6 +614,9 @@ export function useStudio(
     publishConflict,
     dismissPublishConflict: () => setPublishConflict(null),
     run,
+    amend,
+    /** `corrected` above: the published copy with the editor's corrections. */
+    corrected,
     apply,
     undo,
     redo,

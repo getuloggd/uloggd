@@ -1,23 +1,24 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, ImageOff } from "lucide-react";
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import Image from "next/image";
 import Link from "next/link";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { CRITICAL_REPORT_REASONS } from "@/features/moderation/report-reasons";
 import type {
+  CaseTarget,
   ModerationPostRef,
   ModerationTarget,
 } from "@/features/moderation/types";
 import { getMediaUrl } from "@/features/media/media-url";
-import { avatarInitial } from "@/features/profile/avatar";
 import { formatVerdict } from "@/features/reviews/review-rating";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { calendarDate } from "@/shared/utils/dates";
 import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
 import { consoleLinkClass } from "./console-classes";
+import { PartyAvatar } from "./party";
 
 /** The public address of a post or a profile, or null when it has none. */
 export function targetHref(
@@ -155,19 +156,34 @@ function parentLabel(ref: ModerationPostRef, lang: UiLang) {
   }
 }
 
-/** The reported text, quoted, with the spoiler mark it already carries. */
+/**
+ * The reported text. In a case it is the whole text at reading size, since it
+ * is the thing being judged; it used to be an excerpt in the same small grey
+ * as the metadata around it.
+ */
 function Quote({
   text,
   lang,
   spoiler,
+  full,
 }: {
   text: string | null | undefined;
   lang: UiLang;
   spoiler?: boolean;
+  full?: boolean;
 }) {
   const clean = text?.trim();
   return (
-    <blockquote className="m-0 grid min-w-0 gap-1.5 rounded-r-8 border-l-2 border-line-strong bg-inset px-3 py-2.5 text-12 leading-relaxed text-dim [overflow-wrap:anywhere]">
+    <blockquote
+      className={cn(
+        // Raised, not inset: an inset block is darker than the panel in the
+        // dark themes and read as a hole in the page.
+        "m-0 grid min-w-0 gap-1.5 rounded-r-8 border-l-2 border-line-strong bg-raised px-3.5 py-3 [overflow-wrap:anywhere]",
+        full
+          ? "text-14 leading-relaxed text-fg"
+          : "text-12 leading-relaxed text-dim",
+      )}
+    >
       {spoiler && (
         <span
           className={statusPillClass({
@@ -184,7 +200,9 @@ function Quote({
         </span>
       )}
       {clean ? (
-        <span className="line-clamp-6 whitespace-pre-line">{clean}</span>
+        <span className={cn("whitespace-pre-line", !full && "line-clamp-6")}>
+          {clean}
+        </span>
       ) : (
         <span className="text-muted italic">
           {tri(lang, "Sem texto", "No text", "Sin texto")}
@@ -194,39 +212,81 @@ function Quote({
   );
 }
 
+/** Small facts above the content: the game, the score, the date. */
+function Meta({ items }: { items: (string | null | undefined | false)[] }) {
+  const shown = items.filter(Boolean) as string[];
+  return shown.length ? (
+    <p className="m-0 flex min-w-0 flex-wrap gap-x-2.5 gap-y-0.5 text-12 text-muted">
+      {shown.map((item, index) => (
+        <span key={index} className="min-w-0 [overflow-wrap:anywhere]">
+          {item}
+        </span>
+      ))}
+    </p>
+  ) : null;
+}
+
+function Gone({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="m-0 flex items-center gap-2 rounded-8 border border-dashed border-line-strong px-3.5 py-3 text-12 text-muted">
+      <ImageOff size={14} aria-hidden className="flex-none" />
+      {children}
+    </p>
+  );
+}
+
 /**
- * What a report is about, shown so it can be judged from the card.
+ * What a report is about, shown so it can be judged where it is decided.
  *
- * Lists, reviews and sessions reached the queue as a raw kind and an id with
- * nothing to act on: no title, no link, no removal. Every kind now draws its
- * own preview, with the link to the item and, for a comment, where it was
- * posted. Images reported for sexual content, child safety or violence come
- * covered, so the moderator chooses to look rather than having the worst of
- * the queue put in front of them, and of anyone behind them.
+ * Every kind draws its own: a review with its game and score, a session with
+ * its date, a list with its first games, a screenshot, a comment with what it
+ * answered and where it was posted, a profile with its picture, banner and
+ * bio. `full` is the case view, which has the whole text; elsewhere the
+ * preview's excerpt is shown. Images reported for sexual content, child
+ * safety or violence come covered, so the moderator chooses to look rather
+ * than having the worst of the queue put in front of them, and of anyone
+ * behind them.
  */
 export function ReportTarget({
   target,
   reason,
   lang,
+  full = false,
+  removedByStaff,
 }: {
-  target: ModerationTarget;
+  target: CaseTarget;
+  /** The worst reason reported, which decides whether an image is covered. */
   reason: string;
   lang: UiLang;
+  full?: boolean;
+  /**
+   * The case's history says staff took it down, which the content itself no
+   * longer can for a review, a session or a list (they are deleted).
+   */
+  removedByStaff?: boolean;
 }) {
+  const text = full ? (target.body ?? target.excerpt) : target.excerpt;
   if (!target.exists)
     return (
-      <p className="m-0 rounded-8 border border-dashed border-line-strong px-3 py-2.5 text-11 text-muted italic">
-        {tri(
-          lang,
-          "Este conteúdo não existe mais: foi excluído pelo autor ou já removido.",
-          "This content no longer exists: its author deleted it or it was already removed.",
-          "Este contenido ya no existe: su autor lo eliminó o ya se quitó.",
-        )}
-      </p>
+      <Gone>
+        {removedByStaff
+          ? tri(
+              lang,
+              "Removido pela moderação. O conteúdo não existe mais.",
+              "Removed by moderation. The content no longer exists.",
+              "Eliminado por moderación. El contenido ya no existe.",
+            )
+          : tri(
+              lang,
+              "Este conteúdo não existe mais: foi excluído pelo autor ou já removido.",
+              "This content no longer exists: its author deleted it or it was already removed.",
+              "Este contenido ya no existe: su autor lo eliminó o ya se quitó.",
+            )}
+      </Gone>
     );
   if (target.deleted)
     return (
-      <p className="m-0 rounded-8 border border-dashed border-line-strong px-3 py-2.5 text-11 text-muted italic">
+      <Gone>
         {/* A comment says who took it down, as its thread does: staff, or
             its author or the owner of the post it was on. */}
         {target.kind === "SCREENSHOT"
@@ -236,7 +296,7 @@ export function ReportTarget({
               "Screenshot removed",
               "Captura eliminada",
             )
-          : target.removed_by_staff
+          : target.removed_by_staff || removedByStaff
             ? tri(
                 lang,
                 "Comentário removido pela moderação",
@@ -249,121 +309,162 @@ export function ReportTarget({
                 "Comment deleted",
                 "Comentario eliminado",
               )}
-      </p>
+      </Gone>
     );
 
   const game = gameName(target);
-  const meta = (items: (string | null | undefined | false)[]) => {
-    const shown = items.filter(Boolean) as string[];
-    return shown.length ? (
-      <p className="m-0 flex min-w-0 flex-wrap gap-x-2 gap-y-0.5 text-11 text-muted">
-        {shown.map((item, index) => (
-          <span key={index} className="min-w-0 [overflow-wrap:anywhere]">
-            {item}
-          </span>
-        ))}
-      </p>
-    ) : null;
-  };
 
   switch (target.kind) {
     case "PROFILE":
       return (
-        <div className="grid min-w-0 gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span
-              className="grid size-9 flex-none place-items-center overflow-hidden rounded-full bg-inset text-12 font-semibold text-dim"
-              aria-hidden
-            >
-              {target.avatar_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={getMediaUrl(target.avatar_url)}
-                  alt=""
-                  className="size-full object-cover"
-                />
-              ) : (
-                avatarInitial({
-                  display_name: target.title ?? null,
-                  username: target.username ?? null,
-                })
-              )}
-            </span>
+        <div className="grid min-w-0 gap-3">
+          {full && target.banner_url && (
+            // A member's banner, any proportion: a fixed strip that it fills.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={getMediaUrl(target.banner_url)}
+              alt=""
+              className="block h-24 w-full rounded-8 bg-inset object-cover sm:h-28"
+            />
+          )}
+          <div className="flex min-w-0 items-center gap-3">
+            <PartyAvatar
+              party={{
+                avatar_url: target.avatar_url ?? null,
+                username: target.username ?? null,
+                display_name: target.title ?? null,
+              }}
+              size="lg"
+            />
             <span className="grid min-w-0">
-              <strong className="truncate text-13 font-semibold text-fg">
+              <strong className="truncate text-15 font-semibold text-fg">
                 {target.title || `@${target.username ?? "?"}`}
               </strong>
-              {target.username && (
-                <span className="truncate text-11 text-muted">
+              {target.username && target.title && (
+                <span className="truncate text-12 text-muted">
                   @{target.username}
                 </span>
               )}
             </span>
           </div>
-          {target.excerpt && <Quote text={target.excerpt} lang={lang} />}
+          {text ? (
+            <Quote text={text} lang={lang} full={full} />
+          ) : (
+            full && (
+              <p className="m-0 text-12 text-muted italic">
+                {tri(lang, "Sem bio.", "No bio.", "Sin biografía.")}
+              </p>
+            )
+          )}
         </div>
       );
     case "REVIEW":
       return (
-        <div className="grid min-w-0 gap-2">
-          {meta([
-            game,
-            formatVerdict(
-              target.rating ?? null,
-              target.rating_mode,
-              target.recommended ?? null,
-              lang,
-            ),
-          ])}
+        <div className="grid min-w-0 gap-2.5">
+          <Meta
+            items={[
+              game,
+              formatVerdict(
+                target.rating ?? null,
+                target.rating_mode,
+                target.recommended ?? null,
+                lang,
+              ),
+              target.created_at &&
+                calendarDate(target.created_at, lang, "long"),
+            ]}
+          />
           {target.title && (
-            <strong className="text-13 font-semibold text-fg [overflow-wrap:anywhere]">
+            <strong className="text-15 font-semibold text-fg [overflow-wrap:anywhere]">
               {target.title}
             </strong>
           )}
           <Quote
-            text={target.excerpt}
+            text={text}
             lang={lang}
             spoiler={target.contains_spoilers}
+            full={full}
           />
         </div>
       );
     case "DIARY":
       return (
-        <div className="grid min-w-0 gap-2">
-          {meta([
-            game,
-            target.played_on && calendarDate(target.played_on, lang, "long"),
-          ])}
+        <div className="grid min-w-0 gap-2.5">
+          <Meta
+            items={[
+              game,
+              target.played_on && calendarDate(target.played_on, lang, "long"),
+            ]}
+          />
           <Quote
-            text={target.excerpt}
+            text={text}
             lang={lang}
             spoiler={target.contains_spoilers}
+            full={full}
           />
         </div>
       );
-    case "LIST":
+    case "LIST": {
+      const items = full ? (target.items ?? []) : [];
+      const more =
+        typeof target.item_count === "number"
+          ? target.item_count - items.length
+          : 0;
       return (
-        <div className="grid min-w-0 gap-2">
-          {meta([
-            target.list_kind === "TIERLIST"
-              ? "Tier list"
-              : tri(lang, "Coleção", "Collection", "Colección"),
-            typeof target.item_count === "number" &&
-              tri(
-                lang,
-                `${target.item_count.toLocaleString(lang)} ${target.item_count === 1 ? "jogo" : "jogos"}`,
-                `${target.item_count.toLocaleString(lang)} ${target.item_count === 1 ? "game" : "games"}`,
-                `${target.item_count.toLocaleString(lang)} ${target.item_count === 1 ? "juego" : "juegos"}`,
-              ),
-          ])}
+        <div className="grid min-w-0 gap-2.5">
+          <Meta
+            items={[
+              target.list_kind === "TIERLIST"
+                ? "Tier list"
+                : tri(lang, "Coleção", "Collection", "Colección"),
+              typeof target.item_count === "number" &&
+                tri(
+                  lang,
+                  `${target.item_count.toLocaleString(lang)} ${target.item_count === 1 ? "jogo" : "jogos"}`,
+                  `${target.item_count.toLocaleString(lang)} ${target.item_count === 1 ? "game" : "games"}`,
+                  `${target.item_count.toLocaleString(lang)} ${target.item_count === 1 ? "juego" : "juegos"}`,
+                ),
+            ]}
+          />
           {target.title && (
-            <strong className="text-13 font-semibold text-fg [overflow-wrap:anywhere]">
+            <strong className="text-15 font-semibold text-fg [overflow-wrap:anywhere]">
               {target.title}
             </strong>
           )}
-          {target.excerpt && <Quote text={target.excerpt} lang={lang} />}
+          {text && <Quote text={text} lang={lang} full={full} />}
+          {items.length > 0 && (
+            <ol
+              className="m-0 flex min-w-0 list-none flex-wrap gap-1.5 p-0"
+              aria-label={tri(
+                lang,
+                "Primeiros jogos da lista",
+                "The list's first games",
+                "Primeros juegos de la lista",
+              )}
+            >
+              {items.map((item, index) => (
+                <li
+                  key={`${item.igdb_id ?? item.game_slug}-${index}`}
+                  className="max-w-full truncate rounded-6 border border-edge bg-raised px-2 py-1 text-12 text-dim"
+                >
+                  {gameName(item) ?? "?"}
+                </li>
+              ))}
+              {more > 0 && (
+                <li className="px-1 py-1 text-12 text-muted">
+                  {tri(
+                    lang,
+                    `+${more} jogos`,
+                    `+${more} games`,
+                    `+${more} juegos`,
+                  )}
+                </li>
+              )}
+            </ol>
+          )}
         </div>
       );
+    }
     case "SCREENSHOT": {
       const cover =
         target.sensitive ||
@@ -375,34 +476,44 @@ export function ReportTarget({
         <Image
           src={target.image_url}
           alt=""
-          width={Math.min(width, 760)}
-          height={Math.round((height / width) * Math.min(width, 760))}
+          width={Math.min(width, 960)}
+          height={Math.round((height / width) * Math.min(width, 960))}
           unoptimized
-          className="block h-auto max-h-80 w-auto max-w-full rounded-8 object-contain"
+          className="block h-auto max-h-[28rem] w-auto max-w-full rounded-8 object-contain"
         />
       ) : (
-        <p className="m-0 text-11 text-muted italic">
+        <Gone>
           {tri(
             lang,
             "Prévia indisponível",
             "Preview unavailable",
             "Vista previa no disponible",
           )}
-        </p>
+        </Gone>
       );
       return (
-        <div className="grid min-w-0 justify-items-start gap-2">
-          {meta([game])}
+        <div className="grid min-w-0 gap-2.5">
+          <Meta items={[game]} />
           {/* The site's own cover, the one a sensitive screenshot already
-              gets: one control for "you decide whether to look". */}
-          <SensitiveCover
-            sensitive={cover && Boolean(target.image_url)}
-            lang={lang}
-          >
-            {image}
-          </SensitiveCover>
+              gets: one control for "you decide whether to look". The
+              picture keeps its own width; the caption under it is a full
+              quote like any text, never a block the size of its words that
+              read as a button. */}
+          <div className="max-w-full min-w-0 justify-self-start">
+            <SensitiveCover
+              sensitive={cover && Boolean(target.image_url)}
+              lang={lang}
+            >
+              {image}
+            </SensitiveCover>
+          </div>
           {target.contains_spoilers && (
-            <span className={statusPillClass({ tone: "warning" })}>
+            <span
+              className={statusPillClass({
+                tone: "warning",
+                className: "justify-self-start",
+              })}
+            >
               {tri(
                 lang,
                 "Marcada como spoiler",
@@ -411,7 +522,7 @@ export function ReportTarget({
               )}
             </span>
           )}
-          {target.excerpt && <Quote text={target.excerpt} lang={lang} />}
+          {text && <Quote text={text} lang={lang} full={full} />}
         </div>
       );
     }
@@ -419,15 +530,44 @@ export function ReportTarget({
     case "CONTENT_COMMENT": {
       const parent = target.posted_on;
       const parentHref = parent?.exists ? targetHref(parent, lang) : null;
+      const answered = full ? target.parent : null;
       return (
-        <div className="grid min-w-0 gap-2">
+        <div className="grid min-w-0 gap-2.5">
+          {answered && (
+            // What the reply answered: a reply read alone can say the
+            // opposite of what it says in its thread.
+            <div className="grid min-w-0 gap-1 border-l-2 border-line pl-3 text-12 text-muted">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <PartyAvatar party={answered.owner} size="xs" />
+                <span className="min-w-0 truncate">
+                  {tri(
+                    lang,
+                    `Em resposta a ${answered.owner?.username ? `@${answered.owner.username}` : "uma conta excluída"}`,
+                    `Replying to ${answered.owner?.username ? `@${answered.owner.username}` : "a deleted account"}`,
+                    `En respuesta a ${answered.owner?.username ? `@${answered.owner.username}` : "una cuenta eliminada"}`,
+                  )}
+                </span>
+              </span>
+              <span className="line-clamp-3 whitespace-pre-line [overflow-wrap:anywhere]">
+                {answered.deleted
+                  ? tri(
+                      lang,
+                      "Comentário excluído",
+                      "Comment deleted",
+                      "Comentario eliminado",
+                    )
+                  : answered.excerpt}
+              </span>
+            </div>
+          )}
           <Quote
-            text={target.excerpt}
+            text={text}
             lang={lang}
             spoiler={target.contains_spoilers}
+            full={full}
           />
           {parent && (
-            <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-1.5 text-11 text-muted">
+            <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-1.5 text-12 text-muted">
               {target.parent_id
                 ? tri(lang, "Resposta em", "Reply on", "Respuesta en")
                 : tri(lang, "Publicado em", "Posted on", "Publicado en")}{" "}

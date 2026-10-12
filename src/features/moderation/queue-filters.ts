@@ -1,26 +1,22 @@
 import {
   isModerationAction,
   isModerationContentType,
-  isModerationStatus,
   type ModerationActionType,
   type ModerationContentType,
   type ModerationStatus,
 } from "./moderation";
+import { parseCaseKey } from "./case-key";
 import { REPORT_REASONS, type ReportReason } from "./report-reasons";
-import type {
-  ModerationParty,
-  ModerationReport,
-  ModerationRole,
-} from "./types";
+import type { ModerationReport, ModerationRole } from "./types";
 
 /**
  * Everything the console shows, as it is written in the address bar.
  *
- * The view, the queue's filters and both pagers live in the URL so a reload,
- * a link handed to a colleague and the loading skeleton all land on the same
- * place. The view was kept out of it once, as "a place to stand, not a view
- * worth linking to", and a moderator handing over an audit page sent people
- * to the queue instead.
+ * The view, the queue's filters, the case open beside it and both pagers live
+ * in the URL so a reload, a link handed to a colleague and the loading
+ * skeleton all land on the same place. The view was kept out of it once, as
+ * "a place to stand, not a view worth linking to", and a moderator handing
+ * over an audit page sent people to the queue instead.
  *
  * A plain module: the page parses it on the server, the console and the
  * loading skeleton on the client, and the tests without either.
@@ -29,23 +25,41 @@ import type {
 export const MODERATION_VIEWS = ["reports", "accounts", "audit"] as const;
 export type ModerationView = (typeof MODERATION_VIEWS)[number];
 
-export type QueueSort = "oldest" | "newest";
+/**
+ * The queue's tabs. A case is open while any of its reports is open or under
+ * review, so "Abertas" holds what somebody has taken too, with who has it in
+ * its row; "Em análise" narrows it to those, and "Minhas" (`mine`) to the
+ * reader's own.
+ */
+export const QUEUE_TABS = [
+  "OPEN",
+  "REVIEWING",
+  "RESOLVED",
+  "DISMISSED",
+  "ALL",
+] as const;
+export type QueueTab = (typeof QUEUE_TABS)[number];
+
+export type QueueSort = "priority" | "oldest" | "newest";
 
 export type QueueState = {
   view: ModerationView;
-  /** REVIEWING whenever `mine` is on: "Minhas" is a part of that tab. */
-  status: ModerationStatus;
-  /** "Minhas": the reports under review that the reader took. */
+  status: QueueTab;
+  /** "Minhas": the open cases the reader has under review. OPEN with it. */
   mine: boolean;
+  /** The case open beside the list (`?case=`), as `<KIND>:<uuid>`. */
+  caseKey: string | null;
   /**
-   * One report by id, in whatever state it is in now: where an audit line
-   * opens its report. The tabs then select nothing.
+   * One report by id, where an audit line opens it. The page reads which
+   * case it belongs to and opens that case, whatever the list is showing.
    */
   report: string | null;
   reason: ReportReason | null;
   kind: ModerationContentType | null;
-  /** Null is the status's own default: oldest first while work is open. */
+  /** Null is the tab's own default: priority while work is open. */
   sort: QueueSort | null;
+  /** An author's or reporter's handle or name, from two letters. */
+  find: string;
   /** As asked for; the server clamps it to what the filters can show. */
   page: number;
   /** The account search, as last submitted. */
@@ -61,10 +75,12 @@ export const DEFAULT_QUEUE_STATE: QueueState = {
   view: "reports",
   status: "OPEN",
   mine: false,
+  caseKey: null,
   report: null,
   reason: null,
   kind: null,
   sort: null,
+  find: "",
   page: 1,
   q: "",
   audit: 1,
@@ -102,6 +118,12 @@ export function cleanHandle(raw: string) {
   return raw.trim().replace(/^@+/, "").slice(0, 32);
 }
 
+function queueTab(raw: string): QueueTab {
+  return (QUEUE_TABS as readonly string[]).includes(raw)
+    ? (raw as QueueTab)
+    : "OPEN";
+}
+
 export function parseQueueState(input: Input): QueueState {
   const read = reader(input);
   const view = read("view");
@@ -112,21 +134,28 @@ export function parseQueueState(input: Input): QueueState {
   const by = read("by");
   const action = read("action").toUpperCase();
   const report = read("report");
-  const wanted = UUID.test(report) ? report.toLowerCase() : null;
-  // A named report is shown whatever its state, so "Minhas" cannot narrow it.
-  const mine = !wanted && read("mine") === "1";
+  const parsedCase = parseCaseKey(read("case"));
+  // "Minhas" is a part of the open cases; `status=MINE` is the database's
+  // word for the same thing, read as it.
+  const mine = read("mine") === "1" || status === "MINE";
   return {
     view: (MODERATION_VIEWS as readonly string[]).includes(view)
       ? (view as ModerationView)
       : "reports",
-    status: mine ? "REVIEWING" : isModerationStatus(status) ? status : "OPEN",
+    // The tab "Minhas" narrows, so the address says only one of the two.
+    status: mine ? "OPEN" : queueTab(status),
     mine,
-    report: wanted,
+    caseKey: parsedCase ? parsedCase.key : null,
+    report: UUID.test(report) ? report.toLowerCase() : null,
     reason: (REPORT_REASONS as readonly string[]).includes(reason)
       ? (reason as ReportReason)
       : null,
     kind: isModerationContentType(kind) ? kind : null,
-    sort: sort === "oldest" || sort === "newest" ? sort : null,
+    sort:
+      sort === "priority" || sort === "oldest" || sort === "newest"
+        ? sort
+        : null,
+    find: [...read("find").trim().replace(/^@+/, "")].slice(0, 32).join(""),
     page: pageNumber(read("page")),
     q: read("q").trim().slice(0, 32),
     audit: pageNumber(read("audit")),
@@ -144,13 +173,15 @@ export function parseQueueState(input: Input): QueueState {
 export function queueSearch(state: QueueState) {
   const params = new URLSearchParams();
   if (state.view !== "reports") params.set("view", state.view);
-  // "Minhas" implies its status, so the address says only one of the two.
-  if (state.mine && !state.report) params.set("mine", "1");
+  // "Minhas" implies its tab, so the address says only one of the two.
+  if (state.mine) params.set("mine", "1");
   else if (state.status !== "OPEN") params.set("status", state.status);
+  if (state.caseKey) params.set("case", state.caseKey);
   if (state.report) params.set("report", state.report);
   if (state.reason) params.set("reason", state.reason);
   if (state.kind) params.set("kind", state.kind);
   if (state.sort) params.set("sort", state.sort);
+  if (state.find) params.set("find", state.find);
   if (state.page > 1) params.set("page", String(state.page));
   if (state.q) params.set("q", state.q);
   if (state.audit > 1) params.set("audit", String(state.audit));
@@ -162,34 +193,83 @@ export function queueSearch(state: QueueState) {
 }
 
 /**
- * The order a status is read in when nobody chose one: the open work oldest
- * first, because the oldest report has waited longest; what is closed newest
- * first, because that is what somebody comes back to check.
+ * The name the queue looks for, or null when it is too short to look. Counted
+ * in characters as the database counts them (code points): an emoji is one,
+ * though JavaScript's `length` says two, and `moderation_cases` refuses a
+ * one-character search.
  */
-export function effectiveSort(state: Pick<QueueState, "status" | "sort">) {
-  return (
-    state.sort ??
-    (state.status === "OPEN" || state.status === "REVIEWING"
-      ? "oldest"
-      : "newest")
-  );
+export function caseSearch(find: string) {
+  const term = find.trim().replace(/^@+/, "");
+  return [...term].length >= 2 ? term : null;
 }
 
 /**
- * Whether a report, as it stands now, belongs on the queue the reader is
- * looking at. The console asks it of every row after a decision lands, so a
- * report released from "Minhas" leaves that view the way a resolved one
- * leaves "Abertas", and a report opened by id stays whatever is decided.
+ * A case the reader picked that the address does not say yet: `key` (null
+ * for closing the open one), and whether the navigation that writes it has
+ * been sent (keyboard steps wait a moment before they write it).
  */
-export function belongsToQueue(
-  state: Pick<QueueState, "status" | "mine" | "report">,
-  report: { status: string; reviewed_by: string | null },
-  viewerId: string,
+export type ChosenCase = { key: string | null; sent: boolean } | null;
+
+/**
+ * The case the address names: `?case=`, or for `?report=` the case the page
+ * read the report belongs to.
+ */
+export function addressCase(
+  live: Pick<QueueState, "caseKey" | "report">,
+  mappedKey: string | null,
 ) {
-  if (state.report) return true;
-  if (state.mine)
-    return report.status === "REVIEWING" && report.reviewed_by === viewerId;
-  return state.status === "ALL" || report.status === state.status;
+  return live.caseKey ?? (live.report ? mappedKey : null);
+}
+
+/**
+ * What every new address is built from: the address as the router has it,
+ * with the case the reader picked over it. Built from the committed address
+ * alone, a tab clicked while a picked case was on its way named the case
+ * before it, and its navigation took the place of the pick's: the pick
+ * stayed drawn, waiting for a read nothing would make.
+ */
+export function addressBase(live: QueueState, chosen: ChosenCase): QueueState {
+  return chosen ? { ...live, caseKey: chosen.key, report: null } : live;
+}
+
+/**
+ * The pick after a render: let go once the address says it. After its
+ * navigation was sent, a read that lands without it, or an address that
+ * moves without it, means another navigation took its place (the back
+ * button, a link; the router drops a navigation a newer one replaces, and
+ * every address the console writes carries the pick): the address is the
+ * truth again. Kept while its write still waits, whatever lands meanwhile:
+ * the poll's refresh, or the read of the case stepped from.
+ */
+export function chosenAfterRead(
+  chosen: ChosenCase,
+  addressKey: string | null,
+  landed: { read: boolean; moved: boolean },
+): ChosenCase {
+  if (!chosen) return null;
+  if (chosen.key === addressKey) return null;
+  return chosen.sent && (landed.read || landed.moved) ? null : chosen;
+}
+
+/** Whether the list shows work still to do: open cases, all or some of them. */
+export function showsOpenWork(state: Pick<QueueState, "status" | "mine">) {
+  return state.mine || state.status === "OPEN" || state.status === "REVIEWING";
+}
+
+/**
+ * The order a tab is read in when nobody chose one: the open work by
+ * priority, so a report about a child is never under forty spoilers; what is
+ * closed newest first, because that is what somebody comes back to check.
+ */
+export function effectiveSort(
+  state: Pick<QueueState, "status" | "mine" | "sort">,
+): QueueSort {
+  return state.sort ?? (showsOpenWork(state) ? "priority" : "newest");
+}
+
+/** The `case_status` `moderation_cases` takes for the tab on screen. */
+export function caseStatusParam(state: Pick<QueueState, "status" | "mine">) {
+  return state.mine ? "MINE" : state.status;
 }
 
 /**
@@ -202,6 +282,7 @@ export function belongsToQueue(
  * or null when it is not known, which is left for the database to answer. The
  * console used to offer every button on every card, and a moderator's
  * decision on a report about staff came back as "Não foi possível atualizar".
+ * A case is the same question about its account.
  */
 export function mayDecideReport(
   report: Pick<ModerationReport, "target_profile_id">,
@@ -221,13 +302,19 @@ type ReportStatus = Exclude<ModerationStatus, "ALL">;
 /**
  * What this session decided, before the server has said it back.
  *
- * Every decision asks for a fresh read, and the console holds its decisions
- * until every read it asked for has landed (`heldDecisions`). From then on
- * the read on screen was taken after all of them, and whatever it says (the
- * decision landed, somebody else took the report over or released it, or
- * nothing happened at all) is the truth.
+ * Every decision asks for a fresh read, and the console holds each decision
+ * until a read taken after it is on screen (`heldDecisions`): `at` is when
+ * the write had committed and every read carries when it started, both by
+ * the server's clock. From then on that read is the truth, whatever it says
+ * (the decision landed, somebody else took the case over or released it, or
+ * nothing happened at all).
  *
- * It was matched on the status the report had when it was decided, and that
+ * The holding used to end with the transition that asked for the refresh.
+ * Next ends that transition before the refreshed page lands, and a decided
+ * case came back as open for as long as the page from before the decision
+ * stayed on screen.
+ *
+ * It was matched on the status a report had when it was decided, and that
  * never expired: a report that came back to that status, taken over by
  * another moderator or released by one, showed this session's decision again,
  * offered "Devolver à fila" on somebody else's report, and survived the
@@ -235,130 +322,73 @@ type ReportStatus = Exclude<ModerationStatus, "ALL">;
  * when it was decided and dropped as soon as any other read arrived, and two
  * decisions inside one refresh brought the second card back as open: Next
  * runs refreshes one after another, so the first decision's read could land
- * taken before the second decision committed.
+ * taken before the second decision committed. Keyed by case now, the same
+ * rules hold.
  */
 export type QueueDecision = {
   status: ReportStatus;
   note: string | null;
-  at: string;
+  /**
+   * When the write had committed, by the server's clock; null when the
+   * server did not say (an answer from the build before, during a deploy).
+   */
+  at: string | null;
+  /**
+   * The read on screen when it was decided. A decision with no time is let
+   * go by the next read after that one: the browser's own clock was used
+   * instead once, and it may be minutes off the server's.
+   */
+  readBefore?: string | null;
 };
 
-/** One more decision, over any earlier one about the same report. */
+/** One more decision, over any earlier one about the same case. */
 export function withDecision(
   decisions: ReadonlyMap<string, QueueDecision>,
-  reportId: string,
+  key: string,
   decision: QueueDecision,
 ) {
-  return new Map(decisions).set(reportId, decision);
+  return new Map(decisions).set(key, decision);
 }
 
 /**
- * The decisions still drawn by hand. While a refresh asked for after a
- * decision is on its way, the read on screen may have been taken before some
- * of them committed, so all of them stay. Once none is, that read was taken
- * after every one of them, and they are let go. The same map back while
- * nothing changes, so the console can tell when to let go.
+ * The decisions still drawn by hand: those the read on screen was taken
+ * before. A read started after a decision committed says it (or says what
+ * happened since), so that decision is let go; a read from before it, a page
+ * still on screen or one that was already on its way, cannot, so the
+ * decision stays drawn over it. With no time on the read, every decision
+ * stays. The same map back while nothing changes, so the console can tell
+ * when to let go.
  */
 export function heldDecisions(
   decisions: Map<string, QueueDecision>,
-  waiting: boolean,
+  readAt: string | null,
 ) {
-  return waiting || decisions.size === 0
-    ? decisions
-    : new Map<string, QueueDecision>();
-}
-
-/**
- * The decision to draw over a report of this read, if there is one. A read
- * that already says what the decision did is left as it is: it also says who
- * took the report and who decided it, which drawing the decision again would
- * overwrite with guesses. A take is only said by a read that has the reader
- * as the one reviewing it; another moderator's REVIEWING is not it.
- */
-function decisionFor(
-  report: ModerationReport,
-  decisions: ReadonlyMap<string, QueueDecision>,
-  readerId: string,
-) {
-  const decided = decisions.get(report.id);
-  if (!decided) return null;
-  const shown =
-    report.status === decided.status &&
-    (decided.status !== "REVIEWING" || report.reviewed_by === readerId);
-  return shown ? null : decided;
-}
-
-/**
- * The reports as they stand: the server's read with this session's decisions
- * over it, the reader in the parts the database would fill with them.
- */
-export function decidedRows(
-  reports: readonly ModerationReport[],
-  decisions: ReadonlyMap<string, QueueDecision>,
-  reader: NonNullable<ModerationParty>,
-): ModerationReport[] {
-  return reports.map((report) => {
-    const decided = decisionFor(report, decisions, reader.id);
-    if (!decided) return report;
-    const closed =
-      decided.status === "RESOLVED" || decided.status === "DISMISSED";
-    // Who took it, as `moderate_report` writes it: nobody once released, the
-    // reader once taken, and whoever had taken it when it is closed.
-    const keepsTaker = report.status === "REVIEWING" && !!report.reviewed_by;
-    return {
-      ...report,
-      status: decided.status,
-      moderator_note: decided.note ?? report.moderator_note,
-      reviewed_at: closed ? decided.at : null,
-      reviewed_by:
-        decided.status === "OPEN"
-          ? null
-          : decided.status === "REVIEWING" || !keepsTaker
-            ? reader.id
-            : report.reviewed_by,
-      reviewer:
-        decided.status === "OPEN"
-          ? null
-          : decided.status === "REVIEWING" || !keepsTaker
-            ? reader
-            : report.reviewer,
-      decided_by: closed ? reader.id : null,
-      decider: closed ? reader : null,
-    };
-  });
-}
-
-/**
- * The tab counts with this session's decisions moved across them, from the
- * same read as the rows: a decision the read already says is counted by the
- * read, and one that no longer draws on its card no longer counts either.
- */
-export function decidedCounts(
-  reports: readonly ModerationReport[],
-  decisions: ReadonlyMap<string, QueueDecision>,
-  counts: Readonly<Record<ModerationStatus, number>>,
-  mine: number,
-  readerId: string,
-) {
-  const next = { ...counts };
-  let mineNow = mine;
-  for (const report of reports) {
-    const decided = decisionFor(report, decisions, readerId);
-    if (!decided) continue;
-    const from = report.status as ReportStatus;
-    next[from] = Math.max(0, (next[from] ?? 0) - 1);
-    next[decided.status] = (next[decided.status] ?? 0) + 1;
-    // Taking a report makes it the reader's; any other decision about one
-    // they held hands it on.
-    const wasMine = from === "REVIEWING" && report.reviewed_by === readerId;
-    mineNow += Number(decided.status === "REVIEWING") - Number(wasMine);
+  if (!decisions.size || !readAt) return decisions;
+  const read = Date.parse(readAt);
+  if (!Number.isFinite(read)) return decisions;
+  let changed = false;
+  const kept = new Map<string, QueueDecision>();
+  for (const [key, decision] of decisions) {
+    const at = decision.at ? Date.parse(decision.at) : Number.NaN;
+    const covered = Number.isFinite(at)
+      ? at < read
+      : // No time from the server: any read after the one it was made on.
+        readAt !== (decision.readBefore ?? null);
+    if (covered) changed = true;
+    else kept.set(key, decision);
   }
-  return { counts: next, mine: Math.max(0, mineNow) };
+  return changed ? kept : decisions;
 }
 
-/** Whether any of the queue's own filters narrows it beyond the status. */
+/**
+ * Whether any of the queue's own filters narrows it beyond the tab. A name
+ * too short to look for (`caseSearch`) narrows nothing: the page reads the
+ * whole queue for it, and offered "Limpar filtros" over it as if it had.
+ */
 export function queueFiltered(state: QueueState) {
-  return Boolean(state.reason || state.kind || state.sort);
+  return Boolean(
+    state.reason || state.kind || state.sort || caseSearch(state.find),
+  );
 }
 
 /** Whether the audit log is narrowed at all. */

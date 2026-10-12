@@ -10,6 +10,7 @@ import {
   LoaderCircle,
   MessageSquareOff,
   TriangleAlert,
+  UserCheck,
   X,
 } from "lucide-react";
 import { useId, useState } from "react";
@@ -33,7 +34,12 @@ import {
   savedReasons,
   type SavedReasonKind,
 } from "@/features/moderation/saved-reasons";
+import { statusPillClass } from "@/components/ui/status-pill";
+import { removalId } from "@/features/moderation/cases";
+import { reportReasonLabel } from "@/features/moderation/report-reasons";
 import type {
+  CaseReason,
+  CaseTarget,
   ModerationBan,
   ModerationProfile,
   ProfileAction,
@@ -44,6 +50,34 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { consoleFieldClass, consoleLabelClass } from "./console-classes";
 import { busyMessage, moderate } from "./moderation-request";
+
+export { removalId };
+
+/** An account action, and the case it was started from, if any. */
+export type ProfileTarget = {
+  profile: ActionTarget;
+  action: ProfileAction;
+  /**
+   * The case's open reports, which a warning or a suspension resolves in the
+   * same transaction (up to `MODERATION_CASE_ACTION_LIMIT`). A warning from a
+   * case used to leave its report open, with no report on the audit line.
+   */
+  reports?: string[];
+  /** The case's open reports past those, resolved right after it. */
+  rest?: string[];
+  /** The case's reasons, worst first, for the suggested reasons. */
+  reasons?: string[];
+};
+
+/** A removal or a spoiler mark, and what the dialog shows of the case. */
+export type RemovalTarget = {
+  removal: Removal;
+  note: string | null;
+  /** What is being taken down and why it was reported, when from a case. */
+  context?: { target: CaseTarget; reasons: CaseReason[] };
+  /** The case's open reports past what the removal names, resolved after it. */
+  rest?: string[];
+};
 
 /** The profile dialog takes any account the console knows, by these fields. */
 export type ActionTarget = Pick<
@@ -75,11 +109,20 @@ export function ModerationDialogs({
 }: {
   lang: UiLang;
   actorRole: "MODERATOR" | "ADMIN";
-  profileTarget: { profile: ActionTarget; action: ProfileAction } | null;
-  removal: { removal: Removal; note: string | null } | null;
+  profileTarget: ProfileTarget | null;
+  removal: RemovalTarget | null;
   pending: string | null;
   onClose: () => void;
-  onProfileDone: (profile: ActionTarget, action: ProfileAction) => void;
+  onProfileDone: (
+    profile: ActionTarget,
+    action: ProfileAction,
+    /** Where the case's reports stand, when the action named them. */
+    report: string | null,
+    /** The reason given, which the rest of the case's reports take as note. */
+    reason: string | null,
+    /** When it committed, by the server's clock (null when it did not say). */
+    at: string | null,
+  ) => void;
   onBanChanged: (profileId: string, ban: ModerationBan | null) => void;
   onRemovalDone: (
     removal: Removal,
@@ -135,12 +178,19 @@ export function ModerationDialogs({
       profileTarget.action === "BAN" && duration !== "permanent"
         ? Number(duration)
         : null;
+    // Only a warning and a suspension answer a case's reports.
+    const reports =
+      (profileTarget.action === "WARN" || profileTarget.action === "BAN") &&
+      profileTarget.reports?.length
+        ? profileTarget.reports
+        : undefined;
     const answer = await moderate({
       do: "profile",
       profile: profileTarget.profile.id,
       action: profileTarget.action,
       reason: reason.trim() || null,
       duration_days: days,
+      reports,
     });
     setPending(null);
     if (!answer.ok) {
@@ -177,7 +227,14 @@ export function ModerationDialogs({
     } else if (profileTarget.action === "UNBAN") {
       onBanChanged(profileTarget.profile.id, null);
     }
-    onProfileDone(profileTarget.profile, profileTarget.action);
+    const answered = answer.data as { report?: unknown } | null;
+    onProfileDone(
+      profileTarget.profile,
+      profileTarget.action,
+      reports && typeof answered?.report === "string" ? answered.report : null,
+      reason.trim() || null,
+      answer.at ?? null,
+    );
     onClose();
   }
 
@@ -187,20 +244,22 @@ export function ModerationDialogs({
     const one = removal.removal;
     setPending(`removal-${removalId(one)}`);
     setDialogError(null);
+    // The case's reports, resolved in the same transaction as the removal.
+    const reports = one.reports.length ? one.reports : undefined;
     const answer = await moderate(
       one.kind === "COMMENT"
         ? {
             do: "comment",
             comment: one.commentId,
             table: one.table,
-            report: one.reportId,
+            reports,
             reason: clean,
           }
         : one.kind === "SCREENSHOT"
           ? {
               do: "screenshot",
               screenshot: one.screenshotId,
-              report: one.reportId,
+              reports,
               reason: clean,
             }
           : one.kind === "SPOILER"
@@ -209,14 +268,14 @@ export function ModerationDialogs({
                 kind: one.target,
                 content: one.contentId,
                 spoilers: true,
-                report: one.reportId,
+                reports,
                 reason: clean,
               }
             : {
                 do: "post",
                 kind: one.post,
                 post: one.postId,
-                report: one.reportId,
+                reports,
                 reason: clean,
               },
     );
@@ -262,6 +321,7 @@ export function ModerationDialogs({
     onRemovalDone(one, clean, {
       changed: outcome?.changed ?? true,
       report: outcome?.report ?? null,
+      at: answer.at ?? null,
     });
     onClose();
   }
@@ -310,6 +370,20 @@ export function ModerationDialogs({
   const savedKind: SavedReasonKind | null =
     action === "WARN" || action === "BAN" || action === "UNBAN" ? action : null;
   const removalKind = removal?.removal.kind;
+  const caseReports =
+    action === "WARN" || action === "BAN"
+      ? (profileTarget?.reports?.length ?? 0) +
+        (profileTarget?.rest?.length ?? 0)
+      : 0;
+  const removalReports = removal?.removal.reports.length ?? 0;
+  // A warning is a caution, not a removal: amber, never the danger red. An
+  // unban gives something back, so it has a mark of its own.
+  const markClass =
+    action === "WARN"
+      ? "border-warning/30 bg-warning/10 text-warning"
+      : action === "UNBAN"
+        ? "border-success/30 bg-success/10 text-success"
+        : undefined;
 
   return (
     <>
@@ -332,15 +406,17 @@ export function ModerationDialogs({
               <div className="flex min-w-0 items-start gap-3">
                 <span
                   className={dialogMarkClass({
-                    tone: danger || action === "WARN" ? "danger" : "default",
-                    className: "size-10 rounded-10",
+                    tone: danger ? "danger" : "default",
+                    className: cn("size-10 rounded-10", markClass),
                   })}
                   aria-hidden
                 >
                   {action === "WARN" ? (
                     <TriangleAlert size={18} />
-                  ) : action === "BAN" || action === "UNBAN" ? (
+                  ) : action === "BAN" ? (
                     <Ban size={18} />
+                  ) : action === "UNBAN" ? (
+                    <UserCheck size={18} />
                   ) : (
                     <VerifiedMark size={18} />
                   )}
@@ -401,6 +477,23 @@ export function ModerationDialogs({
               </Note>
             )}
 
+            {caseReports > 0 && (
+              <Note>
+                {tri(
+                  lang,
+                  caseReports === 1
+                    ? "A denúncia aberta do caso é dada por resolvida junto, com este motivo."
+                    : `As ${caseReports} denúncias abertas do caso são dadas por resolvidas junto, com este motivo.`,
+                  caseReports === 1
+                    ? "The case's open report is resolved with it, with this reason."
+                    : `The case's ${caseReports} open reports are resolved with it, with this reason.`,
+                  caseReports === 1
+                    ? "La denuncia abierta del caso queda resuelta con esto, con este motivo."
+                    : `Las ${caseReports} denuncias abiertas del caso quedan resueltas con esto, con este motivo.`,
+                )}
+              </Note>
+            )}
+
             {action === "BAN" && (
               <div className={consoleLabelClass}>
                 <span id={`${ids}-duration`}>
@@ -455,6 +548,7 @@ export function ModerationDialogs({
               required={reasonRequired}
               short={reasonRequired && reasonShort}
               saved={savedKind}
+              reasons={profileTarget?.reasons}
               placeholder={tri(
                 lang,
                 "Fica na auditoria para sempre, com seu nome.",
@@ -532,12 +626,12 @@ export function ModerationDialogs({
                   </Dialog.Title>
                   <Dialog.Description className={dialogDescriptionClass}>
                     {removalKind === "SPOILER"
-                      ? removal?.removal.reportId
+                      ? removalReports
                         ? tri(
                             lang,
-                            "Continua no ar, com o aviso de spoiler. O autor não é notificado, e a denúncia é dada por resolvida.",
-                            "It stays up, with the spoiler warning. The author is not notified, and the report is marked resolved.",
-                            "Sigue publicado, con el aviso de spoiler. No se avisa al autor, y la denuncia queda resuelta.",
+                            "Continua no ar, com o aviso de spoiler. O autor não é notificado, e o caso é dado por resolvido.",
+                            "It stays up, with the spoiler warning. The author is not notified, and the case is marked resolved.",
+                            "Sigue publicado, con el aviso de spoiler. No se avisa al autor, y el caso queda resuelto.",
                           )
                         : tri(
                             lang,
@@ -545,12 +639,12 @@ export function ModerationDialogs({
                             "It stays up, with the spoiler warning. The author is not notified.",
                             "Sigue publicado, con el aviso de spoiler. No se avisa al autor.",
                           )
-                      : removal?.removal.reportId
+                      : removalReports
                         ? tri(
                             lang,
-                            "O autor é avisado, e a denúncia é dada por resolvida.",
-                            "The author is notified, and the report is marked resolved.",
-                            "Se avisa al autor, y la denuncia queda resuelta.",
+                            "O autor é avisado com o motivo, e o caso é dado por resolvido.",
+                            "The author is notified with the reason, and the case is marked resolved.",
+                            "Se avisa al autor con el motivo, y el caso queda resuelto.",
                           )
                         : tri(
                             lang,
@@ -571,6 +665,10 @@ export function ModerationDialogs({
               </Dialog.Close>
             </header>
 
+            {removal?.context && (
+              <RemovalContext context={removal.context} lang={lang} />
+            )}
+
             {removal?.removal.kind === "POST" && (
               <Note>
                 {tri(
@@ -590,6 +688,7 @@ export function ModerationDialogs({
               required={false}
               short={false}
               saved={removalKind === "SPOILER" ? "SPOILER" : "REMOVAL"}
+              reasons={removal?.context?.reasons.map((one) => one.reason)}
               placeholder={
                 removalKind === "SPOILER"
                   ? tri(
@@ -645,10 +744,44 @@ export function ModerationDialogs({
   );
 }
 
+/**
+ * What is coming down and why it was reported, in the confirmation itself:
+ * the removal dialogs asked to take content down without showing it, or the
+ * reason anybody gave.
+ */
+function RemovalContext({
+  context,
+  lang,
+}: {
+  context: NonNullable<RemovalTarget["context"]>;
+  lang: UiLang;
+}) {
+  const text = (context.target.body ?? context.target.excerpt ?? "").trim();
+  return (
+    <div className="grid min-w-0 gap-2">
+      {text && (
+        <blockquote className="m-0 line-clamp-4 rounded-r-8 border-l-2 border-line-strong bg-inset px-3 py-2.5 text-13 leading-relaxed whitespace-pre-line text-fg [overflow-wrap:anywhere]">
+          {text}
+        </blockquote>
+      )}
+      {context.reasons.length > 0 && (
+        <p className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 text-12 text-muted">
+          {tri(lang, "Denunciado por", "Reported for", "Denunciado por")}
+          {context.reasons.map((one) => (
+            <span key={one.reason} className={statusPillClass()}>
+              {reportReasonLabel(one.reason, lang)}
+            </span>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** What an action does, said before it is taken. */
 function Note({ children }: { children: React.ReactNode }) {
   return (
-    <p className="m-0 rounded-9 border border-edge bg-inset px-3 py-2.5 text-11 leading-relaxed text-dim">
+    <p className="m-0 rounded-9 border border-edge bg-inset px-3 py-2.5 text-12 leading-relaxed text-dim">
       {children}
     </p>
   );
@@ -657,7 +790,7 @@ function Note({ children }: { children: React.ReactNode }) {
 function DialogError({ children }: { children: React.ReactNode }) {
   return (
     <p
-      className="m-0 rounded-9 border border-danger/30 bg-danger/10 px-3 py-2.5 text-11 leading-normal text-danger"
+      className="m-0 rounded-9 border border-danger/30 bg-danger/10 px-3 py-2.5 text-12 leading-normal text-danger"
       role="alert"
     >
       {children}
@@ -677,6 +810,7 @@ function ReasonField({
   required,
   short,
   saved,
+  reasons,
   placeholder,
 }: {
   id: string;
@@ -686,10 +820,12 @@ function ReasonField({
   required: boolean;
   short: boolean;
   saved: SavedReasonKind | null;
+  /** The case's report reasons, whose sentences come first. */
+  reasons?: string[];
   placeholder: string;
 }) {
   const t = uiText(lang);
-  const chips = saved ? savedReasons(saved, lang) : [];
+  const chips = saved ? savedReasons(saved, lang, reasons) : [];
   return (
     <div className="grid min-w-0 gap-2">
       <label className={consoleLabelClass} htmlFor={id}>
@@ -716,7 +852,7 @@ function ReasonField({
         />
       </label>
       {required && short && (
-        <small id={`${id}-hint`} className="text-10 text-muted">
+        <small id={`${id}-hint`} className="text-11 text-muted">
           {tri(
             lang,
             "Pelo menos 3 caracteres.",
@@ -740,7 +876,7 @@ function ReasonField({
             <button
               key={chip}
               type="button"
-              className="inline-flex min-h-8 max-w-full items-center rounded-full border border-control bg-raised px-3 text-left text-11 text-dim transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:border-brand/45 aria-pressed:bg-brand-wash aria-pressed:text-fg pointer-coarse:min-h-10"
+              className="inline-flex min-h-8 max-w-full items-center rounded-full border border-control bg-raised px-3 text-left text-12 text-dim transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:border-brand/45 aria-pressed:bg-brand-wash aria-pressed:text-fg pointer-coarse:min-h-10"
               aria-pressed={value.trim() === chip}
               data-ui
               onClick={() => onChange(chip)}
@@ -752,17 +888,6 @@ function ReasonField({
       )}
     </div>
   );
-}
-
-/** The id of whatever is being acted on, for keys and pending flags. */
-export function removalId(one: Removal) {
-  return one.kind === "COMMENT"
-    ? one.commentId
-    : one.kind === "SCREENSHOT"
-      ? one.screenshotId
-      : one.kind === "SPOILER"
-        ? one.contentId
-        : one.postId;
 }
 
 /**

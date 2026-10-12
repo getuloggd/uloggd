@@ -115,14 +115,16 @@ whether it is animated. The row's `id` is a public id (as a screenshot's) and
 is what a layout document names; a document never holds a key or a URL. The
 owner reads their own rows through RLS (the gallery, and the draft's images);
 nobody writes the table directly. `claim_layout_media_slot` runs before the
-server processes an upload: a full gallery (40 images) is refused with 22023
+server processes an upload: a full gallery (15 images) is refused with 22023
 and HINT `quota_exceeded`, then the attempt counts against 30 per ten minutes
 (53400 with the retry in HINT); a suspended account is refused with 42501
 before any work. `record_layout_media(key, width, height, bytes, animated)`
 inserts for the caller and returns the row. Under the profile row lock it
 checks the count again and the bytes: an image that would take the account's
-images past 100 MB (104857600 bytes) together is refused with 22023 and HINT
-`quota_exceeded`. The server checks the size before storing the object too,
+images past 10 MB (10485760 bytes) together is refused with 22023 and HINT
+`quota_exceeded`. The limits were 40 images and 100 MB until 0123; an account
+that uploaded more before then keeps every image, and is refused new ones
+until removals bring it under. The server checks the size before storing the object too,
 but two uploads finishing at once both pass that check; here the second waits
 for the first and counts it. `remove_layout_media(id, force)` deletes one of the
 caller's rows, refusing with 55006 and HINT `in_use` while the draft or the
@@ -160,8 +162,9 @@ can moderate themselves. Deciding a report follows the same rule with one
 difference: an admin may decide a report about another admin, since somebody
 has to and nobody outranks an admin. So nobody decides a report about
 themselves (22023), a moderator decides reports about ordinary accounts only
-(42501), and an admin any other report; the console's bulk decision calls
-`moderate_report` once per report, so the rule holds there too. Each one
+(42501), and an admin any other report; the bulk decision
+(`moderate_reports`, below) runs `moderate_report` for each report, so the
+rule holds there too. Each one
 writes the audit line and the notice to the person in the same transaction as
 the change, so a removal that happened and a person who was never told cannot
 come apart.
@@ -173,7 +176,11 @@ with 55006 and the current status in HINT. The allowed moves are: OPEN to
 REVIEWING, RESOLVED or DISMISSED; REVIEWING to RESOLVED, DISMISSED or back to
 OPEN (released); a closed report reopens to REVIEWING (an undo) only when the
 caller names the closed status it is undoing, and taking over somebody else's
-REVIEWING report also needs `expected_status`. Anything else is 55006 too, even
+REVIEWING report also needs `expected_status`. Since 0124 a release gives back
+only the caller's own claim: releasing a report another moderator holds (took,
+or took over since the page loaded) is 55006 with HINT REVIEWING whatever
+`expected_status` says, and a report whose holder's account is gone can be
+released by anyone. Anything else is 55006 too, even
 without `expected_status`, so a stale console can no longer turn a resolved
 report into a dismissed one. An undo is also refused with 55006 when the
 reporter has filed a newer report about the same item since this one closed
@@ -208,17 +215,76 @@ already removed, the flag already set) still answers the open report it names:
 `REPORT_RESOLVED` audit line (`content_unchanged` in its metadata) and still
 return false, so the caller knows the content itself did not change.
 
-The console's route (`/api/moderation`) answers a removal or a spoiler mark
-with `{changed, report}`: the function's boolean and the named report's
-status, read in the same transaction, so the console calls the content removed
-and the report resolved only when they are. A bulk decision answers per report
-for a report that no longer exists (P0002), that somebody else decided first
-(55006) or that is outside the caller's reach (22023, 42501), because the
-reports before it have already committed; a request refused on every report
-is refused as a whole. A 23505 is answered as a 409 conflict. The console
-offers no decision, removal or bulk selection on a report outside the reader's
-reach, by the same rule as `moderate_report` (`mayDecideReport` in
-`src/features/moderation/queue-filters.ts`).
+The console's page reads one view at a time (`readModerationConsole` in
+`src/features/moderation/server/console-read.ts`): the queue reads
+`moderation_overview`, one page of `moderation_cases` (below) and the open
+report count from `moderation_report_counts`, the number the tab's title and
+the account menu poll through `GET /api/moderation?counts=open`; the accounts
+view reads `moderation_search_accounts` for the address's `?q=`; the audit
+view reads `moderation_audit_log` and `moderation_staff`. The case named in
+the address (`?case=<key>`, or `?report=<id>`, mapped to its case through
+`moderation_reports(report_ids => ...)`) is read with `moderation_case` in a
+transaction of its own, since an unknown key is a P0002 that would leave the
+queue's transaction unusable. Opening a case puts it in the address through
+the router, which reads the page again with that case in it; the console
+never rewrites the address with `history.replaceState`, which in this Next is
+a restore that renders the page cached for the address and discards a refresh
+on its way. A case picked is drawn from its row at once and carried by every
+address the console builds until the address says it, so a tab or filter
+clicked meanwhile does not undo it; an address that moves without it (the
+back button, a link) lets it go. Keyboard steps through the queue write the
+address once they stop (250 ms), so holding j reads the page once.
+`GET /api/moderation?case=<key>` answers one case alone: 404 for a
+key with no case and for anybody who is not staff (whom `moderation_case`
+answers with null), 400 for a malformed key. Each read carries when it started
+(`readAt`, the server's clock) and each write's answer when it committed
+(`at`): a decision the console draws by hand stays drawn until a read started
+after it is on screen (an answer without `at`, from the build before, until the
+next read; never by the browser's clock). A search the database refuses (22023) is an empty list,
+not a failed page. The overview's "today" is the moderator's: the console
+writes the browser's zone into a `moderation-tz` cookie, and the page passes
+it to `moderation_overview(time_zone)` when it is shaped like a zone name,
+falling back to UTC, in a savepoint, if PostgreSQL does not know it.
+
+The route (`/api/moderation`) is session-only and same-origin, with no
+permission check of its own: the definer functions decide. A decision over a
+case (taking, releasing, resolving, dismissing, undoing) or over a selection
+of cases is its `decide` action: every open report, each with the status it
+was seen in (the row's `report_statuses`, or the case's reports as read), at
+most 100 (`MODERATION_BULK_LIMIT`, refused with 400 before the database), in
+one call to `moderate_reports`; the console sends a case or a selection with
+more open reports in parts of 100, one after another, and a part that fails
+stops the ones after it (what was decided stands, and the console says how
+much). Its rows come back to the console per report
+as `{report, ok, current, gone, refused}`; a call refused on every report is
+refused as a whole, and a deadlock or lock timeout rolls the one call
+back and is answered 503 busy, to send again. The older `reports` action (one
+transaction per report, at most 50) stays for a console page from the build
+before, open during a deploy. A warning or a suspension (`profile`) and a
+removal or a spoiler mark (`comment`, `screenshot`, `post`, `spoiler`) started
+from a case send the case's open reports as `reports` (up to 1000,
+`MODERATION_CASE_ACTION_LIMIT`, refused with 400 above it), which the route
+passes to the `target_reports` overloads; without them it calls the existing
+forms. A removal or a mark is answered with `{changed, report}`: the
+function's boolean and where the named reports stand, read in the same
+transaction (RESOLVED when none is left open or under review, whatever order
+the rows come in; OPEN or REVIEWING otherwise), and a sanction naming reports
+with `{report}`, so the console calls the content removed and the case
+resolved only when they are. A case with more than 1000 open reports names the first
+1000 with the action and, once they are resolved, resolves the rest with
+`moderate_reports` in parts of 100, the action's reason as their note. Those
+are not linked to the sanction in the audit log: each gets an ordinary
+REPORT_RESOLVED line, not one naming the action (`by`, `action_id`), and the
+action's line lists only the reports it named in `metadata.report_ids`. A
+55006 is a 409 conflict carrying the current status, and a 23505 is a 409
+conflict too. In a decision, a report somebody else moved first (a release
+of one another moderator took over meanwhile among them) comes back not moved,
+with its status, and the console says "Outra pessoa já decidiu este caso"
+(`caseRefusal`). The console offers no
+decision, removal or bulk selection on a case outside the reader's reach, by
+the same rule as `moderate_report` (`mayDecideReport` in
+`src/features/moderation/queue-filters.ts`, with the role from the case's
+author).
 
 The console reads through staff-only definer functions that answer nobody
 else with an empty result: `moderation_reports` (the queue, filtered by status,
@@ -241,6 +307,118 @@ links read (`kind`, `id`, `exists`, `public_id`, `deleted`, `username`, and
 `posted_on` for a comment): taken from the line's metadata, or from the report
 it names, and null for a decision about an account. A removed review, session
 or list answers `exists: false`, since the row is gone.
+
+### Cases
+
+Since 0124 the console reads cases rather than reports: every report about
+the same thing is one case, keyed `<KIND>:<uuid>` by
+`private.moderation_case_key`. Content reports group by the content
+(`REVIEW:<review id>`, `CONTENT_COMMENT:<comment id>` and so on), account
+reports by the account (`PROFILE:<profile id>`), and an account report whose
+account was deleted, which names neither, stands alone as `REPORT:<report
+id>`. A case is open while any of its reports is OPEN or REVIEWING; its status
+is OPEN while a report is untaken, REVIEWING once every open report is taken,
+and once closed the status of the decision taken last. While a case is open,
+what a row says about what is waiting (reasons, first and last report, the ids)
+reads its open reports; once closed, all of them. An old dismissed report about
+something reported again is history, not part of what is waiting. The counts
+say what they count: `open_count` the open reports, `report_count` every report
+of the case, and `reporter_count` the people behind `report_count`, so "N
+reports from M people" is one set.
+
+`moderation_cases(case_status, report_reason, target_kind, sort, search,
+page_limit, page_offset, case_keys)` is the queue: OPEN, REVIEWING (somebody
+took a report), MINE (the caller took one), RESOLVED, DISMISSED or ALL; sorted
+by priority, oldest first report or newest activity; searched by a prefix of
+the author's or a reporter's handle or display name (two characters at least);
+`case_keys` (at most 100) re-reads the cases the console just acted on. Each
+row carries `report_ids` with `report_statuses` in the same order, which is
+what a decision over the case names as expected. `private.moderation_case_index`
+does the counting and sorting for all of them and the public function builds
+the previews only for the page. The index is planned on every call with the
+filters' values (`RETURN QUERY EXECUTE ... USING`): planned once with
+placeholders, as a SQL function is, each "filter is null or ..." test was
+estimated to keep almost nothing, and on 20,000 synthetic reports the planner
+rescanned an aggregate once per case for half a minute; planned with the
+values it takes about 0.2 seconds there.
+
+The priority, highest first:
+
+- severity, the worst reason's weight (`private.moderation_reason_weight`):
+  CHILD_SAFETY, SELF_HARM and VIOLENCE 100; HATE_SPEECH and SEXUAL_CONTENT 50;
+  HARASSMENT and PRIVACY 45; IMPERSONATION 35; SPAM 25; OTHER 20; SPOILER 5;
+- volume, `least(30, round(12 * ln(distinct reporters)))` over the open
+  reports (all of them once closed): 0 for one person, 8 for two, 13 for
+  three, 19 for five, 28 for ten;
+- history, `least(30, 10 * upheld actions against the author in 90 days)`,
+  counting warnings, suspensions and removals of their content;
+- waiting, `least(30, hours since the oldest open report / 4)`, 0 once closed;
+
+and `priority = (1000 if a reason is critical) + severity + volume + history +
+waiting`, so every critical case sorts above every other. The level is
+`critical` for a critical reason, `low` when every reason is SPOILER, `high`
+when severity, volume and history reach 50, and `normal` otherwise; waiting
+moves a case up the queue without changing its level.
+
+`moderation_case(case_key)` is one case as a document: the queue's row with the
+full content (`body`, the whole text where previews cut at 500 characters; a
+reply's `parent`; a list's first eight `items`), every report with its
+reporter's record (`reporter_stats`: filed, resolved, dismissed, open), the 100
+newest audit lines about its reports or its content in the audit log's shape,
+the author's record (the account record's counts, each of one kind of action
+only, so suspensions and reinstatements are counted apart) and up to ten
+other open cases about the same author. `moderation_overview(time_zone)` is the
+strip above the queue: open cases and reports, critical open cases, open cases
+by level, the oldest waiting report, the caller's cases under review, cases
+resolved and dismissed since the start of today, the median time from report to
+decision over seven days and the last 14 days of reports received and decided,
+with days counted in `time_zone` (UTC unless the console passes another).
+
+A decision over many reports writes one REPORT_* line per report, all in one
+instant, so a case of 130 reports warned at once had 130 resolution lines and
+the newest 50 rarely included the warning itself. The history folds the
+REPORT_* lines of one action, moderator, instant and note into one line with
+`count` and `report_ids` (`report_id` is the first; `metadata.from` stays only
+when every folded line had the same), and lists the lines of one instant with
+the action first, then the report moves it caused, then by action and id, so
+the order no longer falls to random ids. That case reads as two lines. The
+console says a folded line by its `count` ("Resolveu 130 denúncias") and adds
+up the folded lines of one decision sent in parts of 100, each its own instant
+a moment apart (`historyRuns`); when the history reaches its 100 lines it says
+that only the newest are shown.
+
+`moderate_reports(target_reports, next_status, note, expected_statuses)` is one
+decision over up to 100 reports (taking, releasing, resolving, dismissing or
+undoing a whole case, or a selection of cases): each report goes through
+`moderate_report` in its own savepoint and is answered on its own (`ok`, or
+55006 with the status it moved to, P0002 gone, 22023 or 42501 outside the
+caller's reach), so one stale report never undoes the rest. More than 100, a
+list of expected statuses of another length, or a bad status or note is refused
+as a whole with 22023. Reports are locked in id order, so two bulk decisions
+over the same reports wait for each other instead of deadlocking.
+
+A warning, a suspension, a removal or a spoiler mark taken from a case can
+name the case's reports and resolves them in the same transaction:
+`moderate_profile`, `moderate_post`, `moderate_content_comment`,
+`moderate_profile_comment`, `moderate_screenshot` and `moderate_spoiler` each
+have an overload with one more parameter, `target_reports uuid[]`, and no
+defaults. Every existing call (named or positional) still reaches the
+existing form, since a default would have made those calls ambiguous and
+dropping the old forms would have broken the build still running during a
+deploy. The overload runs the existing form with no report, then resolves the
+named reports (`private.resolve_case_reports`): each must be about the person
+the action fell on (for a removal or a mark, about that content, or an account
+report about its author), or the whole action is refused with 22023; a report
+somebody already decided is skipped, never turned into a resolved one. An
+action answers a whole case, so it takes up to 1000 reports, where a bulk
+decision over a selection takes 100. Each
+report closed gets a REPORT_RESOLVED line naming the action (`by`,
+`action_id`), and the action's own line links the lead report and lists every
+one in `metadata.report_ids`. The action takes its own locks first (the
+author's profile row and the content), then the reports in id order, the
+order a removal naming one report always used. `moderation_actions_report_idx`
+serves the history's read by report, which otherwise scanned the whole audit
+log.
 
 A person has at most one open (OPEN or REVIEWING) report per item, for every
 kind: unique partial indexes on `reports` hold it, so two requests racing past

@@ -4,7 +4,6 @@ import {
   AlignCenterVertical,
   AlignEndVertical,
   AlignStartVertical,
-  Baseline,
   Circle,
   ImageIcon,
   ImageOff,
@@ -600,20 +599,16 @@ export function ConfirmDialog({
 }
 
 /**
- * A colour the owner picks: the swatch opens the platform's own picker (a
- * native colour input sits over it), the field takes "#rrggbb" typed or
- * pasted, and a nullable one has "none", which is the theme's colour again.
- * With `auto`, that null is named for what it does (the theme's text
- * colour, "Automática") and the swatch shows a letter in that colour, on
- * the theme's own surface, rather than the checkerboard of nothing.
- * The document only ever receives a valid colour: a half-typed one stays
- * in the field, marked invalid, until it is one or the field is left.
+ * A shape's colour: the swatch opens the platform's own picker (a native
+ * colour input sits over it), the field takes "#rrggbb" typed or pasted,
+ * and a nullable one has "none". The document only ever receives a valid
+ * colour: a half-typed one stays in the field, marked invalid, until it is
+ * one or the field is left.
  */
 export function ColorField({
   label,
   value,
   nullable,
-  auto,
   lang,
   hint,
   onChange,
@@ -623,15 +618,13 @@ export function ColorField({
   value: string | null;
   /** Offers "none", and takes an emptied field as it. */
   nullable?: boolean;
-  /** Null is the theme's text colour rather than none; implies `nullable`. */
-  auto?: boolean;
   lang: UiLang;
   hint?: ReactNode;
   onChange: (value: string | null) => void;
 }) {
   const [draft, setDraft] = useState(value ?? "");
   const [editing, setEditing] = useState(false);
-  const clearable = nullable || auto;
+  const clearable = nullable;
   // The field follows the document while it is not being typed in (undo,
   // the picker, another field), and keeps what is typed while it is.
   const shown = editing ? draft : (value ?? "");
@@ -651,18 +644,11 @@ export function ColorField({
               "relative grid size-9.5 flex-none place-items-center overflow-hidden rounded-8 border border-control bg-inset text-muted transition-colors duration-(--motion-quick) hover:border-line-strong focus-within:border-brand-bright focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-bright pointer-coarse:size-11",
               // A checkerboard says "none", whatever the theme behind it.
               value === null &&
-                !auto &&
                 "bg-[repeating-conic-gradient(var(--color-raised)_0_25%,transparent_0_50%)] bg-size-[10px_10px]",
-              value === null && auto && "bg-panel text-fg",
             )}
             style={value ? { backgroundColor: value } : undefined}
           >
-            {value === null &&
-              (auto ? (
-                <Baseline size={16} aria-hidden />
-              ) : (
-                <Minus size={14} aria-hidden />
-              ))}
+            {value === null && <Minus size={14} aria-hidden />}
             <input
               type="color"
               aria-label={tri(
@@ -684,11 +670,7 @@ export function ColorField({
             className={cn(inputClass, "flex-1 font-mono tabular-nums")}
             value={shown}
             placeholder={
-              auto
-                ? tri(lang, "Automática", "Automatic", "Automático")
-                : nullable
-                  ? tri(lang, "Nenhuma", "None", "Ninguno")
-                  : "#000000"
+              nullable ? tri(lang, "Nenhuma", "None", "Ninguno") : "#000000"
             }
             maxLength={7}
             spellCheck={false}
@@ -703,16 +685,7 @@ export function ColorField({
           />
           {clearable && value !== null && (
             <IconButton
-              label={
-                auto
-                  ? tri(
-                      lang,
-                      "Usar a cor automática",
-                      "Use the automatic colour",
-                      "Usar el color automático",
-                    )
-                  : tri(lang, "Sem cor", "No colour", "Sin color")
-              }
+              label={tri(lang, "Sem cor", "No colour", "Sin color")}
               onClick={() => {
                 setEditing(false);
                 onChange(null);
@@ -1050,11 +1023,13 @@ export function ImageSourceField({
 }
 
 /**
- * What sits behind a page, a section or a block: a colour, an image or
- * both. Setting either makes the background; "Sem fundo" takes it away, and
- * so does clearing both, so a document never keeps an empty one. Once there
- * is one, its tone says which theme the site's own text takes over it;
- * automatic works it out from the colour and the image's darkening.
+ * What sits behind a page, a section or a block: an image, with how it
+ * fills, where it sits and how much it is darkened. Picking one makes the
+ * background; "Sem fundo" takes it away, and so does clearing the image, so
+ * a document never keeps an empty one (a template's background waiting for
+ * its picture offers only the picking). With a picture, its tone says which
+ * theme the site's own text takes over it; automatic turns it light once
+ * the picture is darkened by half or more.
  */
 export function BackgroundField({
   value,
@@ -1074,13 +1049,6 @@ export function BackgroundField({
     onChange(settledBackground({ ...working, ...changes }));
   return (
     <>
-      <ColorField
-        label={tri(lang, "Cor de fundo", "Background colour", "Color de fondo")}
-        value={working.color}
-        nullable
-        lang={lang}
-        onChange={(color) => patch({ color })}
-      />
       <ImageSourceField
         source={working.media}
         lang={lang}
@@ -1137,28 +1105,31 @@ export function BackgroundField({
             unit="%"
             onChange={(dim) => patch({ dim })}
           />
+          <SegmentedField
+            label={tri(
+              lang,
+              "Tom do fundo",
+              "Background tone",
+              "Tono del fondo",
+            )}
+            value={working.tone}
+            options={[
+              {
+                value: "auto",
+                label: tri(lang, "Automático", "Automatic", "Automático"),
+              },
+              { value: "light", label: tri(lang, "Claro", "Light", "Claro") },
+              { value: "dark", label: tri(lang, "Escuro", "Dark", "Oscuro") },
+            ]}
+            onChange={(tone) => patch({ tone })}
+            hint={tri(
+              lang,
+              "Decide a cor do texto por cima: escuro num fundo claro, claro num escuro. No automático, uma imagem escurecida em 50% ou mais deixa o texto claro; menos que isso mantém o tema de quem visita.",
+              "Decides the colour of the text over it: dark on a light background, light on a dark one. On automatic, an image darkened by 50% or more makes the text light; less keeps the visitor's theme.",
+              "Decide el color del texto encima: oscuro sobre un fondo claro, claro sobre uno oscuro. En automático, una imagen oscurecida un 50% o más deja el texto claro; menos mantiene el tema de quien visita.",
+            )}
+          />
         </>
-      )}
-      {value !== null && (
-        <SegmentedField
-          label={tri(lang, "Tom do fundo", "Background tone", "Tono del fondo")}
-          value={working.tone}
-          options={[
-            {
-              value: "auto",
-              label: tri(lang, "Automático", "Automatic", "Automático"),
-            },
-            { value: "light", label: tri(lang, "Claro", "Light", "Claro") },
-            { value: "dark", label: tri(lang, "Escuro", "Dark", "Oscuro") },
-          ]}
-          onChange={(tone) => patch({ tone })}
-          hint={tri(
-            lang,
-            "Decide a cor do texto por cima: escuro num fundo claro, claro num escuro. O automático segue a cor de fundo, e uma imagem escurecida em 50% ou mais conta como escura.",
-            "Decides the colour of the text over it: dark on a light background, light on a dark one. Automatic follows the background colour, and an image darkened by 50% or more counts as dark.",
-            "Decide el color del texto encima: oscuro sobre un fondo claro, claro sobre uno oscuro. El automático sigue el color de fondo, y una imagen oscurecida un 50% o más cuenta como oscura.",
-          )}
-        />
       )}
       {value !== null && (
         <button

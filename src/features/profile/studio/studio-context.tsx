@@ -116,8 +116,17 @@ export type StudioActions = {
   canPaste: () => boolean;
   setElementsLocked: (ids: readonly string[], locked: boolean) => void;
   toggleElementHidden: (id: string) => void;
+  /**
+   * Aligns by what the elements draw: one alone to the canvas, several to
+   * each other (locked ones hold their place and count). Aligning a text
+   * or a heading to a side also aligns its words that way.
+   */
   alignElements: (ids: readonly string[], how: Alignment) => void;
   distributeElements: (ids: readonly string[], axis: "x" | "y") => void;
+  /** A box brought to its content's measured height, without an undo step of its own. */
+  hugElement: (id: string, height: number) => void;
+  /** An image's frame brought to its new picture's proportions, without an undo step of its own. */
+  fitImage: (id: string, natural: { width: number; height: number }) => void;
   /** Tab and Shift+Tab: the next element of the canvas, selected and focused. */
   cycleElement: (id: string, direction: 1 | -1) => void;
 };

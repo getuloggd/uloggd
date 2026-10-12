@@ -7,8 +7,12 @@ import {
   useState,
   type RefObject,
 } from "react";
+import type { CanvasElement } from "@/features/profile/layout/layout-blocks";
+import { referenceLength } from "@/features/profile/components/layout/layout-grid";
 import {
   clampBox,
+  isLine,
+  minimumSize,
   type ElementBox,
 } from "@/features/profile/layout/layout-canvas";
 import { edgeScrollDelta } from "@/shared/utils/edge-scroll";
@@ -21,11 +25,19 @@ import {
   rotationAfter,
   unrotateDelta,
   type ResizeHandle,
+  type UnitRect,
 } from "./element-geometry";
+import {
+  naturalSizes,
+  snapRect,
+  snapResize,
+  unionRect,
+  visualRect,
+  type NaturalSize,
+} from "./element-visual";
 import {
   armedDelta,
   scrollWithinCanvas,
-  snapBox,
   startEdgeArming,
   updateEdgeArming,
   type EdgeArming,
@@ -89,9 +101,11 @@ type Session = Base &
     | {
         mode: "move";
         ids: string[];
-        primary: string;
         boxes: Map<string, ElementBox>;
-        others: ElementBox[];
+        /** What the moving elements draw, together, before the move. */
+        drawn: UnitRect;
+        /** What the others draw: the lines a move snaps to. */
+        others: UnitRect[];
         nodes: Map<string, Nodes>;
         /** The delta the last frame drew, so the drop lands where it showed. */
         delta: { dx: number; dy: number };
@@ -103,6 +117,12 @@ type Session = Base &
         handle: ResizeHandle;
         box: ElementBox;
         rotation: number;
+        /** A picture's own size: its proportions hold unless Shift frees them. */
+        picture: NaturalSize | null;
+        /** A text, a block or a line, whose height follows its content: the ratio is never kept. */
+        hugged: boolean;
+        min: number;
+        others: UnitRect[];
         nodes: Nodes;
         result: ElementBox;
         moved: boolean;
@@ -144,11 +164,27 @@ function writeBox(nodes: Nodes, box: ElementBox, aspect: number) {
     node.style.setProperty("--el-y", percent(box.y / aspect));
     node.style.setProperty("--el-w", percent(box.w));
     node.style.setProperty("--el-h", percent(box.h / aspect));
+    // A text or a block re-wraps at its new width while the handle moves.
+    node.style.setProperty("--el-bw", referenceLength(box.w));
+    node.style.setProperty("--el-bh", referenceLength(box.h));
   }
 }
 
 /** What a drag writes on an element's frame and its chrome box. */
-const LIVE_PROPERTIES = ["--el-x", "--el-y", "--el-w", "--el-h", "--el-r"];
+const LIVE_PROPERTIES = [
+  "--el-x",
+  "--el-y",
+  "--el-w",
+  "--el-h",
+  "--el-r",
+  "--el-bw",
+  "--el-bh",
+];
+
+/** What an element draws, with the picture sizes the canvas has resolved. */
+function drawnOf(element: CanvasElement) {
+  return visualRect(element, naturalSizes.get(element.id));
+}
 
 export type StyleLike = Pick<
   CSSStyleDeclaration,
@@ -286,25 +322,26 @@ export function useElementDrag({
     const dy = now.y - start.y;
     switch (current.mode) {
       case "move": {
-        const primary = current.boxes.get(current.primary)!;
-        let delta = groupDelta(
-          [...current.boxes.values()],
-          dx,
-          dy,
-          current.aspect,
-        );
+        const boxes = [...current.boxes.values()];
+        let delta = groupDelta(boxes, dx, dy, current.aspect);
         let guides: SnapGuide[] = [];
         if (!current.alt && handlers.current.snapping) {
-          const snapped = snapBox(
-            { ...primary, x: primary.x + delta.dx, y: primary.y + delta.dy },
+          // What the group draws, together, snaps: a single element's
+          // visible edges, or a selection's outer ones.
+          const snapped = snapRect(
+            {
+              ...current.drawn,
+              x: current.drawn.x + delta.dx,
+              y: current.drawn.y + delta.dy,
+            },
             current.others,
             current.aspect,
           );
           guides = snapped.guides;
           delta = groupDelta(
-            [...current.boxes.values()],
-            snapped.box.x - primary.x,
-            snapped.box.y - primary.y,
+            boxes,
+            delta.dx + snapped.dx,
+            delta.dy + snapped.dy,
             current.aspect,
           );
         }
@@ -326,18 +363,44 @@ export function useElementDrag({
       }
       case "resize": {
         const local = unrotateDelta(dx, dy, current.rotation);
-        current.result = resizeBox(
-          current.box,
-          current.handle,
-          local.dx,
-          local.dy,
-          {
-            aspect: current.aspect,
-            keepRatio: current.shift,
-            fromCentre: current.alt,
-          },
-        );
+        const picture = current.picture;
+        const options = {
+          aspect: current.aspect,
+          // A picture keeps its own proportions unless Shift frees them;
+          // anything else keeps its box's only with Shift; a text, a block
+          // or a line never, as its height follows its content.
+          keepRatio: current.hugged
+            ? false
+            : picture
+              ? !current.shift
+              : current.shift,
+          ratio: picture ? picture.width / picture.height : undefined,
+          fromCentre: current.alt,
+          rotation: current.rotation,
+          min: current.min,
+        };
+        let guides: SnapGuide[] = [];
+        if (handlers.current.snapping) {
+          const snapped = snapResize(
+            current.box,
+            current.handle,
+            local.dx,
+            local.dy,
+            current.others,
+            options,
+          );
+          current.result = snapped.box;
+          guides = snapped.guides;
+        } else
+          current.result = resizeBox(
+            current.box,
+            current.handle,
+            local.dx,
+            local.dy,
+            options,
+          );
         writeBox(current.nodes, current.result, current.aspect);
+        drawGuides(current.guides, guides, current.aspect);
         break;
       }
       case "rotate": {
@@ -611,7 +674,10 @@ export function useElementDrag({
     [finish, paint, scrollerRef],
   );
 
-  /** The selected elements follow the pointer; `primary` is the one grabbed, which snaps. */
+  /**
+   * The selected elements follow the pointer, and what they draw, together,
+   * snaps to the canvas and to what the others draw. Locked ones stay.
+   */
   const startMove = useCallback(
     (
       start: DragStart,
@@ -619,27 +685,29 @@ export function useElementDrag({
       section: {
         id: string;
         aspect: number;
-        elements: readonly { id: string; box: ElementBox; locked: boolean }[];
+        elements: readonly CanvasElement[];
       },
       ids: readonly string[],
-      primary: string,
     ) => {
       const chosen = new Set(ids);
-      const boxes = new Map<string, ElementBox>();
-      for (const element of section.elements)
-        if (chosen.has(element.id) && !element.locked)
-          boxes.set(element.id, element.box);
-      if (!boxes.size) return;
+      const moving = section.elements.filter(
+        (element) => chosen.has(element.id) && !element.locked,
+      );
+      const drawn = unionRect(moving.map(drawnOf));
+      if (!drawn) return;
+      const boxes = new Map(
+        moving.map((element) => [element.id, element.box] as const),
+      );
       const others = section.elements
         .filter((element) => !chosen.has(element.id))
-        .map((element) => element.box);
+        .map(drawnOf);
       const nodes = new Map<string, Nodes>();
       for (const id of boxes.keys()) nodes.set(id, nodesFor(canvas, id));
       begin(start, canvas, section.aspect, section.id, {
         mode: "move",
         ids: [...boxes.keys()],
-        primary: boxes.has(primary) ? primary : [...boxes.keys()][0],
         boxes,
+        drawn,
         others,
         nodes,
       });
@@ -651,16 +719,31 @@ export function useElementDrag({
     (
       start: DragStart,
       canvas: HTMLElement,
-      section: { id: string; aspect: number },
-      element: { id: string; box: ElementBox; rotation: number },
+      section: {
+        id: string;
+        aspect: number;
+        elements: readonly CanvasElement[];
+      },
+      element: CanvasElement,
       handle: ResizeHandle,
     ) => {
+      const natural =
+        element.type === "image" ? naturalSizes.get(element.id) : undefined;
       begin(start, canvas, section.aspect, section.id, {
         mode: "resize",
         id: element.id,
         handle,
         box: element.box,
         rotation: element.rotation,
+        picture: natural ?? null,
+        hugged:
+          element.type === "text" ||
+          element.type === "block" ||
+          isLine(element),
+        min: minimumSize(element),
+        others: section.elements
+          .filter((other) => other.id !== element.id)
+          .map(drawnOf),
         nodes: nodesFor(canvas, element.id),
       });
     },

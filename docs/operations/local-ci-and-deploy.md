@@ -63,7 +63,12 @@ Profile Studio's schema 2 draws the default layout for every profile
 published in schema 2. A layout image key such a replica drains from
 `media_delete_queue` leaves its Blob object behind (its `removeImage` does
 not know the `layout/` prefix), an unnamed orphan of at most 6 MiB accepted
-for a window of minutes; `docs/architecture/profile-studio.md` has both.
+for a window of minutes. The same holds one release later: a replica still
+on 1afbb05a requires the colour fields and the old 0.02 box minimum that the
+next build drops, so it draws the default layout for a document the new
+build saved, and refuses an autosave the load balancer hands it, until it is
+replaced too (about a minute). `docs/architecture/profile-studio.md` has all
+of it.
 
 ### Configuration
 

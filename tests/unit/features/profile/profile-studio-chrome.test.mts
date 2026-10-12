@@ -168,21 +168,23 @@ test("a colour reaches the document only as #rrggbb, lowercase", () => {
   assert.equal(normalizeHex(""), null);
 });
 
-test("a background with nothing in it is no background", () => {
+test("a background without a picture is no background", () => {
   assert.equal(settledBackground(DEFAULT_BACKGROUND), null);
+  // Its settings alone are nothing to draw, so the picture's removal (or a
+  // tone chosen before one) takes the background away.
   assert.equal(
     settledBackground({ ...DEFAULT_BACKGROUND, dim: 40, position: "top" }),
     null,
   );
-  const coloured = { ...DEFAULT_BACKGROUND, color: "#112233" };
-  assert.deepEqual(settledBackground(coloured), coloured);
   const pictured = {
     ...DEFAULT_BACKGROUND,
     media: { kind: "media" as const, id: "abcdefgh" },
   };
   assert.deepEqual(settledBackground(pictured), pictured);
   assert.deepEqual(workingBackground(null), DEFAULT_BACKGROUND);
-  assert.equal(workingBackground(coloured), coloured);
+  assert.equal(workingBackground(pictured), pictured);
+  // There is no colour to keep any more.
+  assert.equal("color" in DEFAULT_BACKGROUND, false);
 });
 
 test("a typed number settles to the field's bounds and step", () => {

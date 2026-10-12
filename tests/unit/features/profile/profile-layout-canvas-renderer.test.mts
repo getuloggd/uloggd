@@ -42,8 +42,6 @@ import {
   LayoutSection,
   backgroundStyle,
   backgroundTone,
-  colorLuminance,
-  colorTone,
   blockFrameClass,
   blockFrameStyle,
   blockPlacement,
@@ -161,9 +159,21 @@ test("an element is placed by percentages of the canvas, rotated and faded by it
     "--el-w": "50%",
     "--el-h": "50%",
     "--el-r": "-15deg",
+    // Its size at the reference width (1000px, in rem): what texts and
+    // blocks are set in.
+    "--el-bw": "31.25rem",
+    "--el-bh": "15.625rem",
     "--el-a": "0.5 / 0.25",
     opacity: 0.6,
   });
+  // A picture's own proportions, for the stacked column, and its place there.
+  const stacked = canvasElementStyle(element, 0.5, {
+    natural: { width: 400, height: 800 },
+    order: 2,
+  }) as Record<string, unknown>;
+  assert.equal(stacked["--el-a"], "400 / 800");
+  assert.equal(stacked["--el-ar"], 0.5);
+  assert.equal(stacked["--el-o"], 2);
   // Opaque elements carry no opacity at all.
   assert.equal("opacity" in canvasElementStyle(shape("x"), 0.5), false);
   const classes = canvasElementClass(element, "scale").split(" ");
@@ -221,7 +231,7 @@ test("elements draw in their order: images with alt, text as text, shapes hidden
   const section = canvasWith([
     image("imageone"),
     createElement("text", "textone", 0.5, {
-      config: { text: "Olá\nmundo", color: "#ff0000", size: 0.05 },
+      config: { text: "Olá\nmundo", size: 0.05 },
     }),
     shape("shapeone"),
   ]);
@@ -270,12 +280,26 @@ test("elements draw in their order: images with alt, text as text, shapes hidden
   );
   assert.match(html, /alt="Minha foto"/);
   assert.match(html, /src="https:\/\/media\.test\/one\.webp"/);
-  // The words are text, with their line break kept, in the owner's colour,
-  // at a fraction of the canvas with a 12px floor.
+  // The words are text, with their line break kept, in the theme's colour
+  // (there is no other), set at the reference width (a fraction of 1000px,
+  // written as 62.5rem) in a box scaled with the canvas and in the site's
+  // own face, with no floor that would break the picture's proportions.
   assert.match(html, /<p[^>]*>Olá\nmundo<\/p>/);
-  assert.match(html, /color:#ff0000/);
+  const words = /<p[^>]*>/.exec(html)?.[0] ?? "";
+  assert.match(words, /class="[^"]*\btext-fg\b/);
+  assert.doesNotMatch(words, /color:|data-tone/);
   assert.match(html, /--el-s:0\.05/);
-  assert.match(html, /max\(12px,calc\(var\(--el-s\)\*100cqw\)\)/);
+  assert.match(words, /text-\[length:calc\(var\(--el-s\)\*62\.5rem\)\]/);
+  assert.doesNotMatch(words, /max\(12px/);
+  const wrapper = /<div class="([^"]*)"><p/.exec(html)?.[1] ?? "";
+  for (const token of [
+    "w-(--el-bw)",
+    "origin-top-left",
+    "[scale:tan(atan2(100cqw,62.5rem))]",
+    "[--interface-font-family:var(--font-inter),sans-serif]",
+    "font-(family-name:--interface-font-family)",
+  ])
+    assert.ok(wrapper.split(" ").includes(token), token);
   assert.match(html, /data-layout-element="shape"[^>]*aria-hidden="true"/);
   // No markup from the document reached the page.
   assert.doesNotMatch(html, /<script/);
@@ -325,21 +349,32 @@ test("shapes: a rectangle, a circle and a line from the owner's colours", () => 
     }),
   );
   assert.match(circle, /rounded-full/);
+  // A line is as thick as its thickness, a fraction of the canvas width
+  // (never under a pixel), in its own colour.
   const line = renderToStaticMarkup(
+    h(ShapeElement, {
+      element: createElement("shape", "l", 0.5, {
+        config: { shape: "line", stroke: "#abcdef", thickness: 0.004 },
+      }),
+    }),
+  );
+  assert.match(line, /--line-t:0\.004/);
+  assert.match(line, /h-\[max\(1px,calc\(var\(--line-t\)\*100cqw\)\)\]/);
+  assert.match(line, /background-color:#abcdef/);
+  // One saved before thickness existed keeps its pixels at the reference width.
+  const legacy = renderToStaticMarkup(
     h(ShapeElement, {
       element: createElement("shape", "l", 0.5, {
         config: { shape: "line", stroke: "#abcdef", strokeWidth: 3 },
       }),
     }),
   );
-  assert.match(line, /height:3px/);
-  assert.match(line, /background-color:#abcdef/);
+  assert.match(legacy, /--line-t:0\.003/);
 });
 
-test("backgrounds become inline style: colour, resolved image, fit, position and dim", () => {
+test("backgrounds become inline style: resolved image, fit, position and dim", () => {
   const media = { kind: "media", id: "MediaOne1" } as const;
   const background: LayoutBackground = {
-    color: "#101010",
     media,
     fit: "contain",
     position: "top",
@@ -348,24 +383,21 @@ test("backgrounds become inline style: colour, resolved image, fit, position and
   };
   const images = new Map([[imageSourceKey(media), resolved()]]);
   assert.deepEqual(backgroundStyle(background, images), {
-    backgroundColor: "#101010",
     backgroundImage:
       'linear-gradient(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.4)), url("https://media.test/one.webp")',
     backgroundSize: "contain",
     backgroundPosition: "top",
     backgroundRepeat: "no-repeat",
   });
-  // No dim: the image alone. Unresolved: the colour alone. Nothing: nothing.
+  // No dim: the image alone. Unresolved, waiting for a picture or none at
+  // all: nothing.
   assert.equal(
     backgroundStyle({ ...background, dim: 0 }, images)?.backgroundImage,
     'url("https://media.test/one.webp")',
   );
-  assert.deepEqual(backgroundStyle(background), { backgroundColor: "#101010" });
+  assert.equal(backgroundStyle(background), undefined);
   assert.equal(backgroundStyle(null), undefined);
-  assert.equal(
-    backgroundStyle({ ...background, color: null, media: null }),
-    undefined,
-  );
+  assert.equal(backgroundStyle({ ...background, media: null }), undefined);
   // A quote in a URL cannot end the url().
   const tricky = new Map([
     [imageSourceKey(media), resolved({ url: 'https://x/a")b.webp' })],
@@ -398,15 +430,15 @@ test("backgrounds become inline style: colour, resolved image, fit, position and
   );
   assert.match(fedHtml, /a\.jpg%0C\);position:fixed;inset:0&quot;\)/);
   assert.doesNotMatch(fedHtml, /[\u0000-\u001f\u007f]/);
-  // A URL that is not https, or a path on the site, draws no image: the
-  // colour alone, as if the read had not resolved it.
+  // A URL that is not https, or a path on the site, draws no image: nothing,
+  // as if the read had not resolved it.
   for (const url of ["javascript:alert(1)", "http://x/a.webp", "//x/a.webp"])
-    assert.deepEqual(
+    assert.equal(
       backgroundStyle(
         background,
         new Map([[imageSourceKey(media), resolved({ url })]]),
       ),
-      { backgroundColor: "#101010" },
+      undefined,
       url,
     );
   // On the page, the section and the block frame.
@@ -416,7 +448,8 @@ test("backgrounds become inline style: colour, resolved image, fit, position and
     background,
   };
   const pageHtml = renderToStaticMarkup(h(LayoutPage, { page, images }));
-  assert.match(pageHtml, /background-color:#101010/);
+  assert.match(pageHtml, /background-image:linear-gradient/);
+  assert.doesNotMatch(pageHtml, /background-color/);
   assert.match(pageHtml, /px-\[var\(--profile-page-gutter,0px\)\]/);
   const sectionHtml = renderToStaticMarkup(
     h(LayoutSection, {
@@ -426,21 +459,30 @@ test("backgrounds become inline style: colour, resolved image, fit, position and
   );
   assert.match(sectionHtml, /background-image:linear-gradient/);
   assert.match(sectionHtml, /rounded-12 p-4/);
-  const style = {
-    ...createBlock("heading", "h").style,
-    background,
-    textColor: "#eeeeee",
-  };
+  const style = { ...createBlock("heading", "h").style, background };
   assert.deepEqual(blockFrameStyle(style, images), {
-    backgroundColor: "#101010",
     backgroundImage:
       'linear-gradient(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.4)), url("https://media.test/one.webp")',
     backgroundSize: "contain",
     backgroundPosition: "top",
     backgroundRepeat: "no-repeat",
-    color: "#eeeeee",
   });
   assert.equal(blockFrameStyle(createBlock("heading", "h").style), undefined);
+  // A frame waiting for its picture makes no room for one either.
+  const waiting = { ...background, media: null };
+  assert.doesNotMatch(
+    renderToStaticMarkup(
+      h(LayoutSection, {
+        section: {
+          gap: "md",
+          valign: "start",
+          surface: "none",
+          background: waiting,
+        },
+      }),
+    ),
+    /rounded-12 p-4/,
+  );
 });
 
 test("a block frame carries its corners, border, shadow and makes room for a background", () => {
@@ -472,10 +514,9 @@ test("a block frame carries its corners, border, shadow and makes room for a bac
   assert.ok(
     strong.includes("border-line-strong") && !strong.includes("border-line"),
   );
-  // A background with no padding gets the small padding.
+  // A background picture with no padding gets the small padding.
   const background: LayoutBackground = {
-    color: "#000000",
-    media: null,
+    media: { kind: "cover", slug: "hades" },
     fit: "cover",
     position: "center",
     dim: 0,
@@ -638,7 +679,6 @@ test("the document's backgrounds are found everywhere and resolved once", async 
   const background = (
     source: typeof media | typeof cover,
   ): LayoutBackground => ({
-    color: null,
     media: source,
     fit: "cover",
     position: "center",
@@ -718,50 +758,27 @@ test("the skeleton draws a canvas as a box of its aspect", () => {
   );
 });
 
-test("a background's tone: the owner's choice, or what is drawn decides", () => {
-  // The reference values: black, white, and the site's two text colours on
-  // each side of the line.
-  assert.equal(colorLuminance("#000000"), 0);
-  assert.equal(colorLuminance("#ffffff"), 1);
-  assert.equal(colorLuminance("#f4f2f6").toFixed(3), "0.894");
-  assert.equal(colorTone("#f4f2f6"), "light");
-  assert.equal(colorTone("#17191e"), "dark");
-  // The dark slate a shape used to start with, the site's accent, a pale
-  // yellow and a mid grey just either side of the line.
-  assert.equal(colorTone("#1f2330"), "dark");
-  assert.equal(colorTone("#5865f2"), "dark");
-  assert.equal(colorTone("#fef3c7"), "light");
-  assert.equal(colorTone("#767676"), "dark");
-  assert.equal(colorTone("#7a7a7a"), "light");
-
+test("a background's tone: the owner's choice, or how dark the picture is", () => {
   const media = { kind: "media", id: "MediaOne1" } as const;
   const images = new Map([[imageSourceKey(media), resolved()]]);
-  const coloured = (color: string): LayoutBackground => ({
-    ...DEFAULT_BACKGROUND,
-    color,
-  });
+  const picture: LayoutBackground = { ...DEFAULT_BACKGROUND, media, dim: 50 };
   assert.equal(backgroundTone(null), null);
-  assert.equal(backgroundTone(coloured("#312e81")), "dark");
-  assert.equal(backgroundTone(coloured("#e0e7ff")), "light");
-  // An image darkened by half or more is dark, whatever colour is under it.
-  const picture = { ...coloured("#ffffff"), media, dim: 50 };
+  // A picture darkened by half or more is dark.
   assert.equal(backgroundTone(picture, images), "dark");
-  // Less than half: the colour decides; with no colour, nothing changes.
-  assert.equal(backgroundTone({ ...picture, dim: 40 }, images), "light");
-  assert.equal(
-    backgroundTone({ ...picture, color: null, dim: 40 }, images),
-    null,
-  );
+  assert.equal(backgroundTone({ ...picture, dim: 80 }, images), "dark");
+  // Less than half says nothing about the picture: the theme stays.
+  assert.equal(backgroundTone({ ...picture, dim: 40 }, images), null);
+  assert.equal(backgroundTone({ ...picture, dim: 0 }, images), null);
   // An image the read did not resolve is not drawn, so it decides nothing.
-  assert.equal(backgroundTone(picture), "light");
-  assert.equal(backgroundTone({ ...picture, color: null }), null);
+  assert.equal(backgroundTone(picture), null);
   // The owner's choice wins over the arithmetic...
   assert.equal(
-    backgroundTone({ ...coloured("#ffffff"), tone: "dark" }),
+    backgroundTone({ ...picture, dim: 0, tone: "dark" }, images),
     "dark",
   );
   assert.equal(backgroundTone({ ...picture, tone: "light" }, images), "light");
-  // ...but a background that draws nothing has no tone to impose.
+  // ...but a background that draws nothing (one waiting for its picture,
+  // or one the read did not resolve) has no tone to impose.
   assert.equal(backgroundTone({ ...DEFAULT_BACKGROUND, tone: "dark" }), null);
   assert.equal(
     backgroundTone({ ...DEFAULT_BACKGROUND, media, tone: "dark" }),
@@ -770,8 +787,14 @@ test("a background's tone: the owner's choice, or what is drawn decides", () => 
 });
 
 test("a toned frame scopes its theme and reads its text colour again", () => {
-  const dark: LayoutBackground = { ...DEFAULT_BACKGROUND, color: "#101010" };
-  const light: LayoutBackground = { ...DEFAULT_BACKGROUND, color: "#fafafa" };
+  const media = { kind: "media", id: "MediaOne1" } as const;
+  const images = new Map([[imageSourceKey(media), resolved()]]);
+  const dark: LayoutBackground = { ...DEFAULT_BACKGROUND, media, dim: 60 };
+  const light: LayoutBackground = {
+    ...DEFAULT_BACKGROUND,
+    media,
+    tone: "light",
+  };
   const toned = (html: string, tone: string) => {
     assert.match(html, new RegExp(`^<[a-z]+ [^>]*data-tone="${tone}"`), html);
     assert.match(html, /^<[^>]*class="[^"]*\btext-fg\b/, html);
@@ -780,6 +803,7 @@ test("a toned frame scopes its theme and reads its text colour again", () => {
     renderToStaticMarkup(
       h(LayoutPage, {
         page: { width: "standard", density: "compact", background },
+        images,
       }),
     );
   toned(page(dark), "dark");
@@ -788,7 +812,7 @@ test("a toned frame scopes its theme and reads its text colour again", () => {
   const section = { gap: "md", valign: "start", surface: "none" } as const;
   toned(
     renderToStaticMarkup(
-      h(LayoutSection, { section: { ...section, background: light } }),
+      h(LayoutSection, { section: { ...section, background: light }, images }),
     ),
     "light",
   );
@@ -800,30 +824,36 @@ test("a toned frame scopes its theme and reads its text colour again", () => {
   );
   toned(
     renderToStaticMarkup(
-      h(LayoutCanvas, { section: canvasWith([], { background: dark }) }),
+      h(LayoutCanvas, {
+        section: canvasWith([], { background: dark }),
+        images,
+      }),
     ),
     "dark",
   );
-  const block = createBlock("heading", "h");
-  toned(
+  // A canvas waiting for its picture draws nothing and keeps the theme.
+  assert.doesNotMatch(
     renderToStaticMarkup(
-      h(LayoutBlockFrame, {
-        block: { ...block, style: { ...block.style, background: light } },
+      h(LayoutCanvas, {
+        section: canvasWith([], {
+          background: { ...dark, media: null },
+        }),
+        images,
       }),
     ),
-    "light",
+    /data-tone|background-image/,
   );
-  // The owner's own text colour is still inline, and inline wins.
-  const coloured = renderToStaticMarkup(
+  const block = createBlock("heading", "h");
+  const framed = renderToStaticMarkup(
     h(LayoutBlockFrame, {
-      block: {
-        ...block,
-        style: { ...block.style, background: light, textColor: "#aa0000" },
-      },
+      block: { ...block, style: { ...block.style, background: light } },
+      images,
     }),
   );
-  assert.match(coloured, /color:#aa0000/);
-  // A stacked canvas on a background keeps some room inside it.
+  toned(framed, "light");
+  // No colour of the owner's anywhere on the frame.
+  assert.doesNotMatch(framed, /[;"]color:/);
+  // A stacked canvas on a picture keeps some room inside it.
   const stacked = layoutCanvasClass({ phone: "stack", background: dark });
   assert.ok(stacked.split(" ").includes("@max-3xl/profile:p-4"));
   assert.ok(
@@ -838,39 +868,19 @@ test("a toned frame scopes its theme and reads its text colour again", () => {
   );
 });
 
-test("a new text takes the theme's colour, and a shape one every theme can see", () => {
+test("a text is the theme's colour, and a new shape one every theme can see", () => {
   const text = createElement("text", "t", 0.5, {
     config: { text: "Olá" },
   });
-  assert.equal(text.config.color, null);
+  // No colour, background or corners of its own to start from.
+  for (const key of ["color", "background", "radius"])
+    assert.equal(key in text.config, false, key);
   const html = renderToStaticMarkup(
     h(TextElement, { element: text, data: "Olá" }),
   );
   // The theme's colour, read where it is drawn; no colour of the owner's.
   assert.match(html, /class="[^"]*\btext-fg\b/);
-  assert.doesNotMatch(html, /[;"]color:/);
-  assert.doesNotMatch(html, /data-tone/);
-  // On a background of its own, that colour's tone decides the theme.
-  const boxed = renderToStaticMarkup(
-    h(TextElement, {
-      element: { ...text, config: { ...text.config, background: "#fef3c7" } },
-      data: "Olá",
-    }),
-  );
-  assert.match(boxed, /data-tone="light"/);
-  assert.match(boxed, /background-color:#fef3c7/);
-  // An owner's colour is theirs: inline, no token, no tone.
-  const red = renderToStaticMarkup(
-    h(TextElement, {
-      element: {
-        ...text,
-        config: { ...text.config, color: "#ff0000", background: "#000000" },
-      },
-      data: "Olá",
-    }),
-  );
-  assert.match(red, /color:#ff0000/);
-  assert.doesNotMatch(red, /text-fg|data-tone/);
+  assert.doesNotMatch(html, /[;"]color:|background-color|data-tone/);
   const shapeElement = createElement("shape", "s", 0.5);
   assert.equal(shapeElement.config.fill, "#5865f2");
 });

@@ -15,10 +15,15 @@ import { ApiFailure } from "@/server/api/route";
  * through `profile_layout_media_for`. Nothing here decides who may do what.
  */
 
-/** Images an account may keep for its layout. The database counts the same. */
-export const LAYOUT_MEDIA_LIMIT = 40;
-/** Stored bytes an account's layout images may add up to. */
-export const LAYOUT_MEDIA_BYTES_LIMIT = 100 * 1024 * 1024;
+/**
+ * Images an account may keep for its layout; the database counts the same
+ * (0123). A still layout image is encoded towards 300 KB
+ * (`IMAGE_PRESETS.layout`), so 15 of them fit in the bytes limit with room
+ * left for an animation or two.
+ */
+export const LAYOUT_MEDIA_LIMIT = 15;
+/** Stored bytes an account's layout images may add up to (10485760 in SQL). */
+export const LAYOUT_MEDIA_BYTES_LIMIT = 10 * 1024 * 1024;
 /** A public id, the same shape as a screenshot's. */
 export const LAYOUT_MEDIA_ID = /^[0-9A-Za-z]{8,24}$/;
 

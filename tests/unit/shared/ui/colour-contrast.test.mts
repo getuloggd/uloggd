@@ -168,3 +168,56 @@ test("a toned part of a page redeclares every token its theme changes", async ()
       `${theme} tokens a light part keeps`,
     );
 });
+
+test("text in a dark-toned part reads over a darkened picture in every theme", async () => {
+  // A dark tone sits over a picture the owner darkened, not over a theme's
+  // surface, and onyx's muted grey (made for near-black) once read at 1.75:1
+  // there. The tone's own text colours are declared after every theme, so
+  // they hold in all four. They are checked against the lightest picture
+  // that still counts as dark: white darkened by half, the threshold where
+  // an automatic tone turns dark (DARK_DIM in the profile's layout grid),
+  // where nothing reaches 4.5:1 and all of them must reach 3:1; and white
+  // darkened by 60%, the poster's, where the text and its secondary colour
+  // must reach 4.5:1.
+  const css = await readProjectCss(
+    path.join(process.cwd(), "src/styles/globals.css"),
+  );
+  const selector = ':root[data-theme] [data-tone="dark"] {';
+  const at = css.indexOf(selector);
+  assert.ok(at >= 0, `could not find the rule ${selector}`);
+  // After every theme's own colours, so it wins wherever it applies.
+  for (const theme of ["light", "gray", "onyx"])
+    assert.ok(
+      css.indexOf(`:root[data-theme="${theme}"]`) < at,
+      `the ${theme} theme comes after the dark tone's text`,
+    );
+  const white = token(css, at, "screen-white");
+  const dim = token(css, at, "screen-dim");
+  const muted = token(css, at, "screen-muted");
+  const half = "#808080";
+  const poster = "#666666";
+  for (const [name, colour] of [
+    ["screen-white", white],
+    ["screen-dim", dim],
+    ["screen-muted", muted],
+  ] as const) {
+    const ratio = contrast(colour, half);
+    assert.ok(
+      ratio >= 3,
+      `--${name} is ${ratio.toFixed(2)}:1 over ${half}, needs 3:1`,
+    );
+  }
+  for (const [name, colour] of [
+    ["screen-white", white],
+    ["screen-dim", dim],
+  ] as const) {
+    const ratio = contrast(colour, poster);
+    assert.ok(
+      ratio >= AA_NORMAL,
+      `--${name} is ${ratio.toFixed(2)}:1 over ${poster}, needs ${AA_NORMAL}:1`,
+    );
+  }
+  // Still three colours: the text, then quieter, then quieter again.
+  assert.ok(luminance(white) > luminance(dim));
+  assert.ok(luminance(dim) > luminance(muted));
+});

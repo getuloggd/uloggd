@@ -182,6 +182,14 @@ export function elementOrderMessage(
 const MB = 1024 * 1024;
 
 /**
+ * How long an animation in a layout may run, as the server's layout preset
+ * says (`IMAGE_PRESETS.layout.duration` in `server/media/user-image.ts`,
+ * which the browser cannot import; a unit test holds the two together).
+ * The refusal carries no number, so the words need this one.
+ */
+export const LAYOUT_ANIMATION_SECONDS = 10;
+
+/**
  * Why an upload or a removal failed, in the reader's words. A quota says the
  * numbers; a refused picture says what to do instead; the rest say whether
  * trying again will help.
@@ -189,11 +197,19 @@ const MB = 1024 * 1024;
 export function mediaErrorMessage(lang: UiLang, error: LayoutMediaError) {
   switch (error.kind) {
     case "quota": {
+      // The numbers are the server's, as it counted them; without them the
+      // limit is said without numbers rather than with made-up ones.
       const quota = error.quota;
-      const count = quota?.count ?? 0;
-      const limit = quota?.limit ?? 40;
-      const bytes = Math.round((quota?.bytes ?? 0) / MB);
-      const bytesLimit = Math.round((quota?.bytes_limit ?? 100 * MB) / MB);
+      if (!quota)
+        return tri(
+          lang,
+          "Limite de imagens atingido. Remova alguma para enviar outra.",
+          "Image limit reached. Remove one to upload another.",
+          "Límite de imágenes alcanzado. Quita alguna para subir otra.",
+        );
+      const { count, limit } = quota;
+      const bytes = Math.round(quota.bytes / MB);
+      const bytesLimit = Math.round(quota.bytes_limit / MB);
       return tri(
         lang,
         `Limite de imagens atingido: ${count} de ${limit} imagens e ${bytes} de ${bytesLimit} MB. Remova alguma para enviar outra.`,
@@ -225,6 +241,48 @@ export function mediaErrorMessage(lang: UiLang, error: LayoutMediaError) {
         "Esse arquivo não é uma imagem que o uloggd aceita (JPG, PNG, WebP, GIF ou AVIF).",
         "That file is not an image uloggd accepts (JPG, PNG, WebP, GIF or AVIF).",
         "Ese archivo no es una imagen que uloggd acepte (JPG, PNG, WebP, GIF o AVIF).",
+      );
+    case "animation_too_long":
+      return tri(
+        lang,
+        `A animação é longa demais para um layout: use até ${LAYOUT_ANIMATION_SECONDS} segundos.`,
+        `The animation is too long for a layout: use up to ${LAYOUT_ANIMATION_SECONDS} seconds.`,
+        `La animación es demasiado larga para un diseño: usa hasta ${LAYOUT_ANIMATION_SECONDS} segundos.`,
+      );
+    case "too_many_frames":
+      return tri(
+        lang,
+        "A animação tem quadros demais. Use uma versão mais curta.",
+        "The animation has too many frames. Use a shorter version.",
+        "La animación tiene demasiados cuadros. Usa una versión más corta.",
+      );
+    case "too_many_pixels":
+      return tri(
+        lang,
+        "A imagem tem pixels demais para ser processada. Reduza as dimensões (ou, numa animação, a duração) e envie de novo.",
+        "The image has too many pixels to process. Reduce its dimensions (or, for an animation, its length) and upload it again.",
+        "La imagen tiene demasiados píxeles para procesarla. Reduce sus dimensiones (o, en una animación, su duración) y súbela de nuevo.",
+      );
+    case "too_heavy":
+      return tri(
+        lang,
+        "A imagem continua pesada demais mesmo otimizada. Se for uma animação, use uma mais curta ou menor.",
+        "The image is still too heavy once optimized. If it is an animation, use a shorter or smaller one.",
+        "La imagen sigue siendo demasiado pesada aun optimizada. Si es una animación, usa una más corta o más pequeña.",
+      );
+    case "unsupported_animation":
+      return tri(
+        lang,
+        "Essa animação não é compatível. Use um GIF ou um WebP animado.",
+        "That animation is not supported. Use an animated GIF or WebP.",
+        "Esa animación no es compatible. Usa un GIF o un WebP animado.",
+      );
+    case "unusable":
+      return tri(
+        lang,
+        "Essa imagem não pôde ser usada. Tente outra.",
+        "That image could not be used. Try another one.",
+        "Esa imagen no se pudo usar. Prueba con otra.",
       );
     case "busy": {
       const seconds = error.retryAfter ?? 5;
@@ -295,9 +353,9 @@ export function mediaErrorMessage(lang: UiLang, error: LayoutMediaError) {
 }
 
 /**
- * "3 de 40 imagens, 1,5 de 100 MB", in the reader's own numbers. Under a
- * tenth of a megabyte the space used is said in KB, so one small picture
- * does not read as "0 de 100 MB".
+ * "3 de 15 imagens, 1,5 de 10 MB", in the reader's own numbers and with
+ * the limits the server sent. Under a tenth of a megabyte the space used is
+ * said in KB, so one small picture does not read as "0 de 10 MB".
  */
 export function quotaText(
   lang: UiLang,

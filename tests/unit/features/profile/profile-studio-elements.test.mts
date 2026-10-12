@@ -14,6 +14,7 @@ import type {
   CanvasSection,
   ProfileLayout,
 } from "@/features/profile/layout/layout-blocks.ts";
+import { CASCADE_STEP } from "@/features/profile/layout/layout-canvas.ts";
 import type { Outcome } from "@/features/profile/layout/layout-operations.ts";
 import { MIN_ELEMENT_SIZE } from "@/features/profile/layout/profile-layout.ts";
 import {
@@ -24,7 +25,9 @@ import {
   elementsInRect,
   groupDelta,
   marqueeRect,
+  newElementBox,
   nextInCycle,
+  pictureSize,
   pointInCanvas,
   resizeBox,
   rotatedBounds,
@@ -33,6 +36,7 @@ import {
   toUnits,
   toggleInSelection,
   unrotateDelta,
+  visibleCanvasRect,
 } from "@/features/profile/studio/element-geometry.ts";
 import { shareUnchanged } from "@/features/profile/studio/layout-sharing.ts";
 import {
@@ -46,9 +50,11 @@ import {
   elementLabel,
   elementMovedMessage,
   elementRotatedMessage,
+  LAYOUT_ANIMATION_SECONDS,
   mediaErrorMessage,
   quotaText,
 } from "@/features/profile/studio/studio-element-text.ts";
+import { IMAGE_PRESETS } from "@/server/media/user-image.ts";
 import {
   holdStyles,
   type StyleLike,
@@ -379,6 +385,84 @@ test("a dropped picture lands centred on the pointer, in its shape, inside the c
   assert.ok(corner.y + corner.h <= 0.5);
 });
 
+test("the part of a canvas on screen, in its units", () => {
+  // An 800px canvas, 400px tall (aspect 0.5), whose top 100px are scrolled
+  // above the view and whose right 200px are past it.
+  const canvas = { left: 100, top: -100, width: 800, height: 400 };
+  const view = { left: 0, top: 0, right: 700, bottom: 900 };
+  assert.deepEqual(visibleCanvasRect(canvas, view), {
+    x: 0,
+    y: 0.125,
+    w: 0.75,
+    h: 0.375,
+  });
+  // Wholly in view: the whole canvas.
+  assert.deepEqual(
+    visibleCanvasRect(canvas, { left: 0, top: -200, right: 1000, bottom: 900 }),
+    { x: 0, y: 0, w: 1, h: 0.5 },
+  );
+  // Out of sight, or not drawn: nothing to centre on.
+  assert.equal(visibleCanvasRect({ ...canvas, top: 1000 }, view), null);
+  assert.equal(visibleCanvasRect({ ...canvas, width: 0 }, view), null);
+});
+
+test("a new element lands in the middle of what is on screen, never on top of another", () => {
+  const size = { w: 0.5, h: 0.1 };
+  const centre = (box: { x: number; y: number; w: number; h: number }) => ({
+    x: Math.round((box.x + box.w / 2) * 1e4) / 1e4,
+    y: Math.round((box.y + box.h / 2) * 1e4) / 1e4,
+  });
+  // No view: the canvas's middle.
+  const first = newElementBox(size, 0.5, []);
+  assert.deepEqual(first, { x: 0.25, y: 0.2, w: 0.5, h: 0.1 });
+  // The visible part's middle when the editor knows it.
+  const visible = { x: 0, y: 0.3, w: 0.5, h: 0.2 };
+  assert.deepEqual(centre(newElementBox(size, 0.5, [], visible)), {
+    x: 0.25,
+    y: 0.4,
+  });
+  // A run of additions steps down and across, each in a spot of its own.
+  const placed = [first];
+  for (let n = 0; n < 5; n++) placed.push(newElementBox(size, 0.5, placed));
+  for (let n = 1; n < placed.length; n++) {
+    assert.ok(
+      Math.abs(placed[n].x - placed[n - 1].x - CASCADE_STEP) < 1e-9,
+      `step ${n} across`,
+    );
+    assert.ok(
+      Math.abs(placed[n].y - placed[n - 1].y - CASCADE_STEP) < 1e-9,
+      `step ${n} down`,
+    );
+  }
+  // Something of another size centred there still moves the new one aside.
+  const image = newElementBox({ w: 0.3, h: 0.3 }, 0.5, [first]);
+  assert.notDeepEqual(centre(image), centre(first));
+  // A spot that is free is used, even with elements elsewhere.
+  assert.deepEqual(
+    newElementBox(size, 0.5, [{ x: 0, y: 0, w: 0.1, h: 0.1 }]),
+    first,
+  );
+  // Inside the canvas always: in a crowded corner the steps turn back.
+  const corner = { x: 0.9, y: 0.4, w: 0.1, h: 0.1 };
+  const cornerView = { x: 0.9, y: 0.4, w: 0.1, h: 0.1 };
+  const one = newElementBox({ w: 0.1, h: 0.1 }, 0.5, [corner], cornerView);
+  assert.ok(one.x + one.w <= 1 && one.y + one.h <= 0.5);
+  assert.ok(one.x < corner.x && one.y < corner.y, "stepped up and across");
+  // Too big for the canvas: as big as it is, at its origin.
+  assert.deepEqual(newElementBox({ w: 2, h: 2 }, 0.5, []), {
+    x: 0,
+    y: 0,
+    w: 1,
+    h: 0.5,
+  });
+  // A picked picture takes its own proportions, then the same place.
+  assert.deepEqual(pictureSize(0.5, { width: 1600, height: 900 }), {
+    w: 0.34,
+    h: 0.34 * (9 / 16),
+  });
+  assert.equal(pictureSize(0.2, { width: 100, height: 400 }).h, 0.2);
+});
+
 test("the aspect presets name their shapes, anything else is a number", () => {
   assert.deepEqual(
     ASPECT_PRESETS.map((one) => one.label),
@@ -548,6 +632,12 @@ test("elements, moves and uploads are said in all three languages", () => {
     "sensitive",
     "too_large",
     "invalid",
+    "animation_too_long",
+    "too_many_frames",
+    "too_many_pixels",
+    "too_heavy",
+    "unsupported_animation",
+    "unusable",
     "busy",
     "rate_limited",
     "in_use",
@@ -558,12 +648,42 @@ test("elements, moves and uploads are said in all three languages", () => {
     "unavailable",
     "unknown",
   ] as const;
+  // A picture refused for what it is says so in its own words: none of the
+  // reasons a GIF can meet reads as "not an image uloggd accepts".
+  const picture = new Set(
+    kinds
+      .filter((kind) =>
+        [
+          "invalid",
+          "animation_too_long",
+          "too_many_frames",
+          "too_many_pixels",
+          "too_heavy",
+          "unsupported_animation",
+          "unusable",
+        ].includes(kind),
+      )
+      .map((kind) =>
+        mediaErrorMessage("pt-BR", new LayoutMediaError(kind, "x", 400)),
+      ),
+  );
+  assert.equal(picture.size, 7, "each picture refusal has words of its own");
+  // The layout's own duration, the one the server's preset keeps.
+  assert.equal(LAYOUT_ANIMATION_SECONDS * 1000, IMAGE_PRESETS.layout.duration);
+  for (const lang of LANGS)
+    assert.match(
+      mediaErrorMessage(
+        lang,
+        new LayoutMediaError("animation_too_long", "x", 400),
+      ),
+      new RegExp(`\\b${LAYOUT_ANIMATION_SECONDS}\\b`),
+    );
   for (const kind of kinds) {
     const error = new LayoutMediaError(kind, "x", 400, {
-      limit: 40,
-      count: 40,
-      bytes_limit: 104857600,
-      bytes: 52428800,
+      limit: 15,
+      count: 15,
+      bytes_limit: 10485760,
+      bytes: 5242880,
     });
     const said = LANGS.map((lang) => mediaErrorMessage(lang, error));
     for (const text of said) {
@@ -572,49 +692,71 @@ test("elements, moves and uploads are said in all three languages", () => {
     }
     assert.equal(new Set(said).size, 3, `${kind} is not translated`);
   }
+  // The numbers are the server's: whatever limits it sends are the ones said.
   assert.match(
     mediaErrorMessage(
       "pt-BR",
       new LayoutMediaError("quota", "x", 409, {
-        limit: 40,
-        count: 40,
-        bytes_limit: 104857600,
-        bytes: 52428800,
+        limit: 15,
+        count: 15,
+        bytes_limit: 10485760,
+        bytes: 5242880,
       }),
     ),
-    /40 de 40 imagens e 50 de 100 MB/,
+    /15 de 15 imagens e 5 de 10 MB/,
   );
+  assert.match(
+    mediaErrorMessage(
+      "en",
+      new LayoutMediaError("quota", "x", 409, {
+        limit: 7,
+        count: 2,
+        bytes_limit: 3145728,
+        bytes: 3145728,
+      }),
+    ),
+    /2 of 7 images and 3 of 3 MB/,
+  );
+  // An answer without them says the limit without inventing numbers.
+  for (const lang of LANGS) {
+    const said = mediaErrorMessage(
+      lang,
+      new LayoutMediaError("quota", "x", 409),
+    );
+    assert.doesNotMatch(said, /\d/, lang);
+  }
+  assert.equal(new LayoutMediaError("quota", "x", 409).quota, null);
   assert.equal(
     quotaText("en", {
       count: 3,
-      limit: 40,
+      limit: 15,
       bytes: 1572864,
-      bytes_limit: 104857600,
+      bytes_limit: 10485760,
     }),
-    "3 of 40 images, 1.5 of 100 MB",
+    "3 of 15 images, 1.5 of 10 MB",
   );
   // In the reader's numbers, and a small picture is not "0 MB".
   assert.equal(
     quotaText("pt-BR", {
       count: 3,
-      limit: 40,
+      limit: 15,
       bytes: 1572864,
-      bytes_limit: 104857600,
+      bytes_limit: 10485760,
     }),
-    "3 de 40 imagens, 1,5 de 100 MB",
+    "3 de 15 imagens, 1,5 de 10 MB",
   );
   assert.equal(
     quotaText("es", {
       count: 1,
-      limit: 40,
+      limit: 15,
       bytes: 20480,
-      bytes_limit: 104857600,
+      bytes_limit: 10485760,
     }),
-    "1 de 40 imágenes, 20 KB de 100 MB",
+    "1 de 15 imágenes, 20 KB de 10 MB",
   );
   assert.equal(
-    quotaText("en", { count: 0, limit: 40, bytes: 0, bytes_limit: 104857600 }),
-    "0 of 40 images, 0 of 100 MB",
+    quotaText("en", { count: 0, limit: 15, bytes: 0, bytes_limit: 10485760 }),
+    "0 of 15 images, 0 of 10 MB",
   );
   // The size refusal says the limit the browser and the server both keep.
   for (const lang of LANGS)

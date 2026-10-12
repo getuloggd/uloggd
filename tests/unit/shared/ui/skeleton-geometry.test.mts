@@ -132,12 +132,13 @@ function blocks(css: string, selector: string) {
   }
   return found;
 }
+/** A length in CSS pixels, written in px or in rem (at the usual 16px root). */
 const px = (block: string, property: string) => {
-  const value = new RegExp(`(?:^|[;\\s])${property}: (-?[\\d.]+)px;`).exec(
-    block,
-  );
+  const value = new RegExp(
+    `(?:^|[;\\s])${property}: (-?[\\d.]+)(px|rem);`,
+  ).exec(block);
   assert.ok(value, `${property} in ${block}`);
-  return Number(value[1]);
+  return Number(value[1]) * (value[2] === "rem" ? 16 : 1);
 };
 // With LF line ends whatever the checkout has, so a rule written over two
 // lines can be named as it is written.
@@ -575,13 +576,15 @@ test("a profile's shortcuts and connections wait at their lines' heights", async
   const [icon] = blocks(sheet, ".profile-stat-icon");
   assert.equal(px(icon, "height"), 62);
   const shortcut = px(icon, "height") + px(label, "gap") + 11 * 1.5;
-  // The strip: its padding (16px, 10px on a phone) and its two rules.
+  // The strip: its padding (16px, 10px on a phone, written in rem) and its
+  // two rules.
   const strips = blocks(sheet, ".profile-stats").filter((block) =>
-    /padding: [\d]+px 0;/.test(block),
+    /padding: [\d.]+(px|rem) 0;/.test(block),
   );
-  const padding = strips.map((block) =>
-    Number(/padding: (\d+)px 0;/.exec(block)![1]),
-  );
+  const padding = strips.map((block) => {
+    const [, value, unit] = /padding: ([\d.]+)(px|rem) 0;/.exec(block)!;
+    return Number(value) * (unit === "rem" ? 16 : 1);
+  });
   assert.deepEqual(padding, [16, 10, 10]);
   assert.match(strips[0], /border-block: 1px solid/);
   assert.equal(shortcut + 2 * 16 + 2, 119.5);

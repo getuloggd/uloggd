@@ -5,10 +5,13 @@ import {
   MAX_IMAGE_INPUT_BYTES,
 } from "@/features/media/image-input.ts";
 import {
+  layoutMediaError,
+  layoutMediaErrorKind,
   layoutMediaRefusal,
   LayoutMediaError,
   uploadLayoutMedia,
 } from "@/features/profile/studio/layout-media-client.ts";
+import { ApiError } from "@/shared/api/api-client.ts";
 
 /**
  * The editor's upload helper refuses, without a request, the files the
@@ -129,4 +132,40 @@ test("a file the server takes is sent once, and its record comes back", async ()
       { method: "POST", url: "/api/v1/profile/layout/media" },
     ]);
   });
+});
+
+test("each reason the server refuses a picture for has a kind of its own", () => {
+  const refused = (reason?: unknown) =>
+    layoutMediaErrorKind(400, "invalid_request", reason);
+  // The reasons of the image pipeline (UserImageErrorCode).
+  assert.equal(refused("sensitive_image"), "sensitive");
+  assert.equal(refused("too_large"), "too_large");
+  assert.equal(refused("invalid_format"), "invalid");
+  assert.equal(refused("invalid_image"), "invalid");
+  assert.equal(refused("animation_too_long"), "animation_too_long");
+  assert.equal(refused("too_many_frames"), "too_many_frames");
+  assert.equal(refused("too_many_pixels"), "too_many_pixels");
+  assert.equal(refused("too_heavy"), "too_heavy");
+  assert.equal(refused("unsupported_animation"), "unsupported_animation");
+  // No reason: the request was not a picture at all.
+  assert.equal(refused(), "invalid");
+  assert.equal(refused(42), "invalid");
+  // A reason this build does not know is said in general terms, never as
+  // "not an image uloggd accepts", and never read off the prototype.
+  assert.equal(refused("brand_new_reason"), "unusable");
+  assert.equal(refused("constructor"), "unusable");
+  assert.equal(refused("toString"), "unusable");
+  // The rest of the statuses keep their meaning.
+  assert.equal(
+    layoutMediaErrorKind(409, "conflict", "quota_exceeded"),
+    "quota",
+  );
+  assert.equal(layoutMediaErrorKind(429, "rate_limited", "busy"), "busy");
+  assert.equal(layoutMediaErrorKind(503, "internal", undefined), "unavailable");
+  // And an API error reaches the editor with that kind.
+  const error = layoutMediaError(
+    new ApiError("invalid_request", "too heavy", 400, { reason: "too_heavy" }),
+  );
+  assert.equal(error.kind, "too_heavy");
+  assert.equal(error.status, 400);
 });

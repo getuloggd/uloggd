@@ -132,7 +132,9 @@ export const POST = apiRoute({
       if (error instanceof InvalidProfileImageError)
         throw new ApiFailure(
           "invalid_request",
-          "That image could not be read.",
+          error.code === "too_heavy"
+            ? "That image is still too heavy after optimization. Use a shorter or smaller animation."
+            : "That image could not be read.",
           {
             reason: error.code,
           },

@@ -1,10 +1,14 @@
 import {
+  cascadeBoxes,
   clampBox,
   normalizeRotation,
   roundUnit,
   type ElementBox,
 } from "@/features/profile/layout/layout-canvas";
-import { MIN_ELEMENT_SIZE } from "@/features/profile/layout/profile-layout";
+import {
+  MIN_BOX_SIZE,
+  MIN_ELEMENT_SIZE,
+} from "@/features/profile/layout/profile-layout";
 
 /**
  * The arithmetic behind editing elements on a canvas, in canvas units (1 is
@@ -57,7 +61,7 @@ export function unrotateDelta(dx: number, dy: number, degrees: number) {
 }
 
 /** Which point of an axis stays put while a box resizes along it. */
-type Anchor = "start" | "end" | "centre";
+export type Anchor = "start" | "end" | "centre";
 
 /** Where a side of `size` lands on an axis when the box there was `start`..`start + was`. */
 function placeFrom(anchor: Anchor, start: number, was: number, size: number) {
@@ -77,34 +81,58 @@ function roomFrom(anchor: Anchor, start: number, was: number, extent: number) {
 export type ResizeOptions = {
   /** The canvas's height over its width. */
   aspect: number;
-  /** Shift: the box keeps its proportions. */
+  /** Shift (or a picture's default): the box keeps its proportions. */
   keepRatio?: boolean;
   /** Alt: the opposite side moves too, so the centre stays put. */
   fromCentre?: boolean;
+  /**
+   * The proportions `keepRatio` keeps, width over height in canvas units:
+   * a picture's own rather than its frame's. The box's by default.
+   */
+  ratio?: number;
+  /**
+   * The element's rotation in degrees. The handle's delta is then in the
+   * element's own axes (`unrotateDelta`), and the side opposite the handle
+   * stays where it is on the page, not on the canvas's axes.
+   */
+  rotation?: number;
+  /** The smallest the box may get; `MIN_ELEMENT_SIZE` by default. */
+  min?: number;
 };
 
 /**
- * The box after dragging `handle` by (dx, dy) canvas units. The side under
- * the handle moves; the opposite side stays (or, from the centre, moves the
- * other way). A box never gets smaller than the minimum or leaves the
- * canvas: a drag past an edge stops there, which is what the operation keeps.
+ * The box after dragging `handle` by (dx, dy) canvas units (in the
+ * element's own axes when it is rotated). The side under the handle moves;
+ * the opposite side stays (or, from the centre, moves the other way). A box
+ * never gets smaller than the minimum or leaves the canvas: unrotated, a
+ * drag past an edge stops there, which is what the operation keeps; turned,
+ * the opposite side holds its place on the page and the box is then moved
+ * back inside if it must be.
  */
 export function resizeBox(
   box: ElementBox,
   handle: ResizeHandle,
   dx: number,
   dy: number,
-  { aspect, keepRatio = false, fromCentre = false }: ResizeOptions,
+  {
+    aspect,
+    keepRatio = false,
+    fromCentre = false,
+    ratio: kept,
+    rotation = 0,
+    min = MIN_ELEMENT_SIZE,
+  }: ResizeOptions,
 ): ElementBox {
   const west = handle.includes("w");
   const east = handle.includes("e");
   const north = handle.includes("n");
   const south = handle.includes("s");
   const factor = fromCentre ? 2 : 1;
+  const ratio = kept && kept > 0 ? kept : box.w / box.h;
+  const ratioHolds = keepRatio && box.w > 0 && box.h > 0 && ratio > 0;
   let w = box.w + (east ? dx : west ? -dx : 0) * factor;
   let h = box.h + (south ? dy : north ? -dy : 0) * factor;
-  if (keepRatio && box.w > 0 && box.h > 0) {
-    const ratio = box.w / box.h;
+  if (ratioHolds) {
     const corner = (east || west) && (north || south);
     // On a corner the larger change wins; on a side the other axis follows.
     if (corner) {
@@ -114,39 +142,49 @@ export function resizeBox(
     } else if (east || west) h = w / ratio;
     else w = h * ratio;
   }
-  w = Math.max(w, MIN_ELEMENT_SIZE);
-  h = Math.max(h, MIN_ELEMENT_SIZE);
+  w = Math.max(w, min);
+  h = Math.max(h, min);
   // What stays put on each axis: the side opposite the handle, or the centre
   // (from the centre, and a side handle with the ratio kept grows the other
   // axis around it).
   const alongX: Anchor =
-    fromCentre || (keepRatio && !(east || west))
+    fromCentre || (ratioHolds && !(east || west))
       ? "centre"
       : west
         ? "end"
         : "start";
   const alongY: Anchor =
-    fromCentre || (keepRatio && !(north || south))
+    fromCentre || (ratioHolds && !(north || south))
       ? "centre"
       : north
         ? "end"
         : "start";
-  if (keepRatio && box.w > 0 && box.h > 0) {
+  if (ratioHolds) {
     // The minimum may have broken the ratio on one axis; restore it on the other.
-    const ratio = box.w / box.h;
     if (w / h > ratio + 1e-9) h = w / ratio;
     else if (w / h < ratio - 1e-9) w = h * ratio;
     // At an edge both axes stop together: the largest box of these
     // proportions the anchored sides leave room for, so the ratio holds
-    // whichever axis runs out first.
-    const most = Math.min(
-      roomFrom(alongX, box.x, box.w, 1),
-      roomFrom(alongY, box.y, box.h, aspect) * ratio,
-    );
-    if (w > most) {
-      w = most;
-      h = w / ratio;
+    // whichever axis runs out first. A turned box is moved back instead.
+    if (!rotation) {
+      const most = Math.min(
+        roomFrom(alongX, box.x, box.w, 1),
+        roomFrom(alongY, box.y, box.h, aspect) * ratio,
+      );
+      if (w > most) {
+        w = most;
+        h = w / ratio;
+      }
     }
+  }
+  if (rotation) {
+    w = Math.min(w, 1);
+    h = Math.min(h, aspect);
+    return clampBox(
+      anchoredBox(box, w, h, alongX, alongY, rotation),
+      aspect,
+      min,
+    );
   }
   let x = placeFrom(alongX, box.x, box.w, w);
   let y = placeFrom(alongY, box.y, box.h, h);
@@ -162,7 +200,40 @@ export function resizeBox(
   }
   if (x + w > 1) w = 1 - x;
   if (y + h > aspect) h = aspect - y;
-  return clampBox({ x, y, w, h }, aspect);
+  return clampBox({ x, y, w, h }, aspect, min);
+}
+
+/** Where an anchor sits along an axis of a box, from its centre: -1 the start, 1 the end. */
+const ANCHOR_SIDE: Record<Anchor, number> = { start: -1, centre: 0, end: 1 };
+
+/**
+ * A turned box resized to w by h, placed so the point it is anchored by
+ * (the side or corner opposite the handle, or its centre) stays where it
+ * was on the page. The box turns around its centre, so a box that grows
+ * from one side moves its centre along its own axes, not the canvas's.
+ */
+export function anchoredBox(
+  box: ElementBox,
+  w: number,
+  h: number,
+  alongX: Anchor,
+  alongY: Anchor,
+  degrees: number,
+): ElementBox {
+  const angle = (degrees * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const turn = (x: number, y: number) => ({
+    x: x * cos - y * sin,
+    y: x * sin + y * cos,
+  });
+  const ax = ANCHOR_SIDE[alongX];
+  const ay = ANCHOR_SIDE[alongY];
+  const before = turn((ax * box.w) / 2, (ay * box.h) / 2);
+  const after = turn((ax * w) / 2, (ay * h) / 2);
+  const cx = box.x + box.w / 2 + before.x - after.x;
+  const cy = box.y + box.h / 2 + before.y - after.y;
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
 }
 
 /**
@@ -336,17 +407,67 @@ export function aspectPreset(aspect: number) {
   );
 }
 
+/** The size a placed picture takes: a third of the width, at its own proportions (16:9 when unknown). */
+export function pictureSize(
+  aspect: number,
+  image?: { width: number; height: number } | null,
+) {
+  const w = 0.34;
+  const ratio =
+    image && image.width > 0 && image.height > 0
+      ? image.height / image.width
+      : 9 / 16;
+  return { w, h: Math.min(w * ratio, aspect) };
+}
+
 /** A box where a dropped or pasted picture lands: centred on the pointer, a third of the width. */
 export function dropBox(
   at: { x: number; y: number },
   aspect: number,
   image?: { width: number; height: number } | null,
 ): ElementBox {
-  const w = 0.34;
-  const ratio =
-    image && image.width > 0 && image.height > 0
-      ? image.height / image.width
-      : 9 / 16;
-  const h = Math.min(w * ratio, aspect);
+  const { w, h } = pictureSize(aspect, image);
   return clampBox({ x: at.x - w / 2, y: at.y - h / 2, w, h }, aspect);
+}
+
+/**
+ * The part of a canvas on screen, in canvas units: its rectangle in pixels
+ * (`getBoundingClientRect`) cut by the view's, or null when none of it is
+ * in view.
+ */
+export function visibleCanvasRect(
+  canvas: { left: number; top: number; width: number; height: number },
+  view: { left: number; top: number; right: number; bottom: number },
+): UnitRect | null {
+  if (canvas.width <= 0 || canvas.height <= 0) return null;
+  const left = Math.max(canvas.left, view.left);
+  const right = Math.min(canvas.left + canvas.width, view.right);
+  const top = Math.max(canvas.top, view.top);
+  const bottom = Math.min(canvas.top + canvas.height, view.bottom);
+  if (right <= left || bottom <= top) return null;
+  return {
+    x: toUnits(left - canvas.left, canvas.width),
+    y: toUnits(top - canvas.top, canvas.width),
+    w: toUnits(right - left, canvas.width),
+    h: toUnits(bottom - top, canvas.width),
+  };
+}
+
+export function newElementBox(
+  size: { w: number; h: number },
+  aspect: number,
+  taken: readonly ElementBox[],
+  visible?: UnitRect | null,
+): ElementBox {
+  const area = visible ?? { x: 0, y: 0, w: 1, h: aspect };
+  // A line's height is its stroke, thinner than anything else may be.
+  const w = Math.min(Math.max(size.w, MIN_BOX_SIZE), 1);
+  const h = Math.min(Math.max(size.h, MIN_BOX_SIZE), aspect);
+  const centred = {
+    x: area.x + area.w / 2 - w / 2,
+    y: area.y + area.h / 2 - h / 2,
+    w,
+    h,
+  };
+  return cascadeBoxes([centred], aspect, taken)[0];
 }

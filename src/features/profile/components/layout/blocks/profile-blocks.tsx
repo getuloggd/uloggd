@@ -13,7 +13,12 @@ import {
 } from "./block-parts";
 
 /** The profile's own links: the header's squares, or a list with handles. */
-export function SocialBlock({ block, bundle, lang }: BlockViewProps<"social">) {
+export function SocialBlock({
+  block,
+  bundle,
+  lang,
+  placement,
+}: BlockViewProps<"social">) {
   // Not the header's "Redes sociais": both can be on the page at once, and
   // two navigation landmarks with one name cannot be told apart.
   const name = bundle.profile.display_name || `@${bundle.profile.username}`;
@@ -25,7 +30,15 @@ export function SocialBlock({ block, bundle, lang }: BlockViewProps<"social">) {
   );
   if (block.config.variant === "icons")
     return (
-      <SocialIcons profile={bundle.profile} lang={lang} flush label={title} />
+      <SocialIcons
+        profile={bundle.profile}
+        lang={lang}
+        flush
+        label={title}
+        // In a canvas the row lines up with the block's own alignment, so
+        // aligning the block to a side takes its marks there too.
+        align={placement.embedded ? block.style.align : undefined}
+      />
     );
   return (
     <nav aria-label={title}>
@@ -54,7 +67,7 @@ export function SocialBlock({ block, bundle, lang }: BlockViewProps<"social">) {
                 </span>
               </span>
               <ArrowUpRight
-                size={15}
+                size="0.9375rem"
                 aria-hidden
                 className="flex-none text-muted transition-colors duration-(--motion-quick) group-hover:text-brand-bright"
               />
@@ -180,7 +193,12 @@ export function libraryShelf(
 }
 
 /** Real counts from the profile summary, each a way into what it counts. */
-export function StatsBlock({ block, bundle, lang }: BlockViewProps<"stats">) {
+export function StatsBlock({
+  block,
+  bundle,
+  lang,
+  placement,
+}: BlockViewProps<"stats">) {
   const { title, metrics, variant } = block.config;
   const items = metrics.map((item) => ({
     item,
@@ -222,7 +240,12 @@ export function StatsBlock({ block, bundle, lang }: BlockViewProps<"stats">) {
               <Link
                 href={entry.href}
                 data-ui
-                className="group inline-flex items-baseline gap-1.5 text-11 text-muted no-underline hover:text-brand-bright"
+                className={cn(
+                  "group items-baseline gap-1.5 text-11 text-muted no-underline hover:text-brand-bright",
+                  // In a canvas a row of its own, without the line box an
+                  // inline one sits in, so its box ends where its numbers do.
+                  placement.embedded ? "flex" : "inline-flex",
+                )}
               >
                 <strong className="text-15 font-semibold text-fg tabular-nums group-hover:text-brand-bright">
                   {number.format(entry.value ?? 0)}

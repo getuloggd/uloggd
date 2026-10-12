@@ -296,8 +296,9 @@ export function scrollWithinCanvas(
  * Canvas arithmetic, in canvas units (1 is the canvas width; y and h run to
  * the canvas's aspect), the same units the document stores, so what the
  * editor previews while dragging is what `updateElementBox` and
- * `moveElements` will keep. Rotation is ignored: elements snap and align by
- * their unrotated boxes, as design tools do.
+ * `moveElements` will keep. These work on plain boxes; the editor aligns,
+ * distributes and snaps by what each element draws (its visual rect, turned
+ * when it is rotated) through `element-visual.ts`, which builds on them.
  */
 
 /** A guide line the editor draws while a snap holds: vertical at x, or horizontal at y. */
@@ -307,7 +308,7 @@ export type SnapGuide = { axis: "x" | "y"; at: number };
 export const SNAP_THRESHOLD = 0.01;
 
 /** One axis's candidates: the canvas's edges and centre, and the others' edges and centres. */
-function snapLines(
+export function snapLines(
   others: readonly ElementBox[],
   pick: (box: ElementBox) => [start: number, size: number],
   extent: number,
@@ -323,7 +324,7 @@ function snapLines(
 }
 
 /** The smallest move that puts one of the box's start, centre or end on a line, within the threshold. */
-function snapAxis(
+export function snapAxis(
   start: number,
   size: number,
   lines: readonly number[],

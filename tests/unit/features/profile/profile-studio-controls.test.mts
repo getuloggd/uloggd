@@ -18,8 +18,8 @@ import type { UiLang } from "@/shared/i18n/ui-text.ts";
 
 /**
  * The editor's small controls as they are drawn: a segmented row that wraps
- * rather than overlap, the corners as icons with their names, the text
- * colour's "automatic", the background's tone, and the notice's layer.
+ * rather than overlap, the corners as icons with their names, a shape's
+ * colour, the background's tone, and the notice's layer.
  */
 
 const noop = () => undefined;
@@ -91,55 +91,51 @@ test("the corners are icons, named in every language, the current one pressed", 
   assert.match(image, /lucide-circle/);
 });
 
-test("an automatic colour is named as such, with the theme's letter as its swatch", () => {
-  const words: Record<UiLang, [string, string]> = {
-    "pt-BR": ["Automática", "Usar a cor automática"],
-    en: ["Automatic", "Use the automatic colour"],
-    es: ["Automático", "Usar el color automático"],
-  };
+test("a shape's colour is a hex or none, on a checkerboard when none", () => {
   for (const lang of LANGS) {
-    const [placeholder, clear] = words[lang];
-    const empty = renderToStaticMarkup(
+    const clear = { "pt-BR": "Sem cor", en: "No colour", es: "Sin color" }[
+      lang
+    ];
+    const none = renderToStaticMarkup(
       h(ColorField, {
-        label: "Cor",
+        label: "Preenchimento",
         value: null,
-        auto: true,
+        nullable: true,
         lang,
         onChange: noop,
       }),
     );
-    assert.match(empty, new RegExp(`placeholder="${placeholder}"`), lang);
-    assert.match(empty, /lucide-baseline/, lang);
-    assert.match(empty, /\bbg-panel\b/, lang);
-    assert.doesNotMatch(empty, /repeating-conic-gradient/, lang);
-    // Nothing to clear while it is automatic.
-    assert.doesNotMatch(empty, new RegExp(`aria-label="${clear}"`), lang);
+    assert.match(none, /repeating-conic-gradient/, lang);
+    assert.match(none, /lucide-minus/, lang);
+    // Nothing to clear while there is none.
+    assert.doesNotMatch(none, new RegExp(`aria-label="${clear}"`), lang);
     const set = renderToStaticMarkup(
       h(ColorField, {
-        label: "Cor",
+        label: "Preenchimento",
         value: "#ff0000",
-        auto: true,
+        nullable: true,
         lang,
         onChange: noop,
       }),
     );
     assert.match(set, new RegExp(`aria-label="${clear}"`), lang);
+    assert.match(set, /background-color:#ff0000/, lang);
   }
-  // A plain nullable colour is still "none", on a checkerboard.
-  const none = renderToStaticMarkup(
+  const named = renderToStaticMarkup(
     h(ColorField, {
-      label: "Cor de fundo",
+      label: "Preenchimento",
       value: null,
       nullable: true,
       lang: "pt-BR",
       onChange: noop,
     }),
   );
-  assert.match(none, /placeholder="Nenhuma"/);
-  assert.match(none, /repeating-conic-gradient/);
+  assert.match(named, /placeholder="Nenhuma"/);
+  // There is no "automatic" colour any more: text is always the theme's.
+  assert.doesNotMatch(named, /Automátic|lucide-baseline/);
 });
 
-test("a background offers its tone once there is one", () => {
+test("a background is a picture: its tone once there is one, and no colour", () => {
   const pickImage = noop;
   const without = renderToStaticMarkup(
     h(BackgroundField, {
@@ -150,6 +146,20 @@ test("a background offers its tone once there is one", () => {
     }),
   );
   assert.doesNotMatch(without, /Tom do fundo/);
+  assert.doesNotMatch(without, /Cor de fundo|type="color"/);
+  // Waiting for its picture (a template's): only the picking, and the way
+  // out; a tone would change nothing yet.
+  const waiting = renderToStaticMarkup(
+    h(BackgroundField, {
+      value: { ...DEFAULT_BACKGROUND, dim: 60 },
+      lang: "pt-BR",
+      pickImage,
+      onChange: noop,
+    }),
+  );
+  assert.doesNotMatch(waiting, /Tom do fundo|Escurecer/);
+  assert.match(waiting, /Escolher/);
+  assert.match(waiting, /data-studio-no-background/);
   const names: Record<UiLang, string[]> = {
     "pt-BR": ["Tom do fundo", "Automático", "Claro", "Escuro"],
     en: ["Background tone", "Automatic", "Light", "Dark"],
@@ -158,13 +168,18 @@ test("a background offers its tone once there is one", () => {
   for (const lang of LANGS) {
     const html = renderToStaticMarkup(
       h(BackgroundField, {
-        value: { ...DEFAULT_BACKGROUND, color: "#101010", tone: "dark" },
+        value: {
+          ...DEFAULT_BACKGROUND,
+          media: { kind: "cover", slug: "celeste" },
+          tone: "dark",
+        },
         lang,
         pickImage,
         onChange: noop,
       }),
     );
     for (const name of names[lang]) assert.match(html, new RegExp(name), lang);
+    assert.doesNotMatch(html, /type="color"/, lang);
     // The owner's choice is the pressed one.
     assert.match(
       html,

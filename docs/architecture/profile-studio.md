@@ -19,18 +19,19 @@ section     one of two kinds
             background, elements[0..24]
 column      id, span (3..12 of 12, spans of a section add up to 12), blocks[0..12]
 block       id, type, visibility { mobile, tablet, desktop }, style, config
-element     id, type, box { x, y, w, h }, rotation (-180..180), opacity (0.1..1), locked,
-            visibility { mobile, tablet, desktop }, config
+element     id, type, box { x, y, w, h; w and h from 0.001 }, rotation (-180..180),
+            opacity (0.1..1), locked, visibility { mobile, tablet, desktop }, config
   image     source (an image source or null), alt (<=140), fit, radius, shadow
   text      text (<=500, line breaks kept), font (display|body|mono), size (0.01..0.2 of
-            the width, drawn no smaller than 12px), weight, align, color (hex, or null
-            for the theme's), background, radius, padding
-  shape     shape (rect|circle|line), fill, stroke, strokeWidth (0..8), radius
+            the width), weight, align, padding
+  shape     shape (rect|circle|line), fill, stroke (hex or null), strokeWidth (0..8 px,
+            a border), radius, thickness (a line's, 0.001..0.05 of the width; optional)
   block     block: one of stats, social, heading, shortcuts, image (a whole block)
-background  color (hex or null), media (an image source or null), fit (cover|contain),
-            position (center|top|bottom), dim (0..80), tone (auto|light|dark)
+background  media (an image source, or null while it waits for one), fit
+            (cover|contain), position (center|top|bottom), dim (0..80), tone
+            (auto|light|dark)
 style       surface, padding, align, height, background, radius, border (none|subtle|
-            strong), shadow (none|sm|md|lg), textColor (hex or null)
+            strong), shadow (none|sm|md|lg)
 source      { kind: "media", id } | { kind: "screenshot", id } | { kind: "cover", slug }
 ```
 
@@ -53,8 +54,9 @@ no reading order. A canvas counts as a section (twelve at most), holds up to
 
 A canvas may embed a few block types, the bounded ones (`stats`, `social`,
 `heading`, `shortcuts`, `image`): the block sits in the element's box,
-clipped to it, drawn by the same block view and reading the same data as it
-would in a column. Counts and singleton rules apply across the flow and
+laid out at the reference width and scaled with the canvas (see the
+canvas's rules below), its box hugging its height, drawn by the same block
+view and reading the same data as it would in a column. Counts and singleton rules apply across the flow and
 every canvas, so a profile still has one `shortcuts` wherever it is. An
 embedded block is configured and styled through the block operations with
 the block's own id; its place, its copy and its removal belong to its
@@ -95,15 +97,26 @@ one statement, then `readPublishedLayoutMedia`
 (`profile_layout_media_for(target => id)`) in the same transaction, kept
 only for the ids the document names.
 
-The page, every section and every block can have a background: a colour,
-an image source, or both, with the image darkened by `dim` percent. Blocks
-also gain corners, a border, a shadow and a text colour. Colours the owner
-picks are `#rrggbb` strings the schema validates and the renderer writes as
-inline style; the site's own chrome keeps its tokens. Backgrounds are
-resolved once for the whole document before the first pass
-(`resolveLayoutBackgrounds`), because a frame cannot wait on a read of its
-own without holding back what it frames; a background the read cannot
-resolve leaves its colour alone.
+The page, every section and every block can have a background: an image
+source, darkened by `dim` percent. Blocks also gain corners, a border and a
+shadow. Backgrounds are resolved once for the whole document before the
+first pass (`resolveLayoutBackgrounds`), because a frame cannot wait on a
+read of its own without holding back what it frames; a background the read
+cannot resolve draws nothing.
+
+There are no colours to pick for text or behind it (the owner's decision,
+after the first release offered them): a text element, a block and a
+background have no colour of their own, so every word on a profile is the
+theme's and reads in the light, dark, gray and onyx themes alike. The one
+colour left is a shape's fill and stroke, `#rrggbb` strings the schema
+validates and the renderer writes as inline style. Documents saved while
+colours existed still load, save and publish: `upgradeLayout` (every read,
+every save) takes out a background's `color`, a block style's `textColor`
+and a canvas text's `color`, `background` and `radius` (the corners of that
+background), and a background that had a colour and no image becomes null.
+That is not a schema step: taking keys away needs no version to know
+whether it applies, so it runs on every document, and an API client that
+still sends them has them dropped rather than refused.
 
 A background must not leave the site's own text unreadable: white text on a
 pale page in the dark theme, dark text on a darkened picture in the light
@@ -112,23 +125,35 @@ it takes that theme's tokens for everything inside (`data-tone`, scoped in
 `src/styles/tokens.css`; see `frontend-styling.md`), with `text-fg` on the
 frame because an inherited colour was resolved against the page's theme.
 `auto`, the default, decides from what is drawn (`backgroundTone` in
-`layout-grid.tsx`): an image darkened by 50 or more is dark, otherwise the
-colour's luminance is compared with the point where the site's two text
-colours read equally well; a background that draws nothing (no colour, an
-image the read did not resolve) has no tone, whatever it says. A tone that
-matches the visitor's theme changes nothing, and gray and onyx keep their
-own darks.
+`layout-grid.tsx`): an image darkened by 50 or more is dark; anything
+lighter leaves the visitor's theme alone, since nothing says which way an
+undarkened picture leans (`light` and `dark` can still be forced). A
+background that draws nothing (one waiting for its picture, an image the
+read did not resolve) has no tone, whatever it says. A tone that matches
+the visitor's theme changes nothing, and gray and onyx keep their own
+darks, except for the text: a dark-toned part sits over a darkened picture
+rather than a theme's surface, so in every theme its text, secondary and
+quiet colours are lighter ones of its own (`tokens.css`, checked by
+`colour-contrast.test.mts`; onyx's own quiet grey had read at 1.75:1
+there). What they can promise depends on the picture: over the lightest
+one that still counts as dark (white darkened by half) nothing reaches
+4.5:1, white itself reads at 3.95:1 and all three hold 3:1; from 60% (the
+poster's) the text and secondary text reach 4.5:1 and the quiet one 4.4:1.
 
-New elements start with values every theme can read: a text's `color` is
-null, the theme's text colour (`text-fg`, so it follows the tone too; on a
-text background of its own, that colour's tone decides), and a shape is the
-site's accent (#5865f2, over 3:1 on both pages). The two canvas templates
-whose words sit on a dark picture or card carry a dark backdrop toned dark,
-so their texts and embedded blocks stay light in the light theme.
+A text is always the theme's text colour (`text-fg`, read where it is
+drawn, so it follows the tone too), and a new shape is the site's accent
+(#5865f2, over 3:1 on both pages). A shape cannot tone what is over it, so
+the templates never put words on a solid one: the poster's picture is its
+canvas's background, waiting for the owner's image and already darkened by
+60% so the words turn light the moment one is chosen, and the card sits on
+a 12% tint of the accent that every theme's text reads over
+(`profile-layout-templates.test.mts` holds both rules).
 
 An image element with no source is a placeholder: the canvas templates ship
 them for the owner to fill, the editor draws them as such, and visitors see
-nothing in their place. Likewise an empty text element.
+nothing in their place. Likewise an empty text element, and a background
+whose `media` is still null (the poster's), which the editor marks in its
+canvas's corner.
 
 ### Responsive rules
 
@@ -154,14 +179,54 @@ and faded by their own values; the geometry is written as custom properties
 on the element (`--el-x`, `--el-y`, `--el-w`, `--el-h`, `--el-r`) that fixed
 classes read (`layout-grid.tsx`: `canvasElementStyle`, `canvasElementClass`),
 so the editor can move an element by rewriting a variable while a pointer
-drags, and a container query can still override the placement. A text's
-size is a fraction of the canvas width in `cqw`, never under 12px. On a
-phone (below the tablet width) a canvas in **scale** mode is the same
+drags, and a container query can still override the placement.
+
+What you see is what is placed, aligned and scaled, the same in the editor,
+the preview and the visitor's page at every width. Texts and embedded
+blocks are laid out at a reference canvas width (`CANVAS_REFERENCE_WIDTH`,
+1000px at the usual 16px root, written as 62.5rem): a box `--el-bw` as wide
+as the element is there, a text of size 0.05 at 50px, a block's views at
+their real size, and that box is scaled to the canvas as one picture
+(`canvasContentClass`: `scale: tan(atan2(100cqw, 62.5rem))`, the canvas's
+width over the reference as a number, from the top left; the canvas is the
+nearest container). So a text wraps and a block reflows in the same places
+on every screen, and the server's first paint is already right. Being in
+rem, the reference grows with a reader's larger text setting together with
+the blocks' rem type, so they wrap the same for everybody and only the
+final scale differs (which is why the rows a canvas embeds, the social
+marks and the shortcuts' circles, are sized in rem too: a size in px would
+not grow with the rest); and it is set in the site's own face (Inter, the
+`--interface-font-family` variable set again on the box, which the blocks'
+stylesheet also reads) whatever face the reader chose for the interface,
+so every editor measures, and every visitor sees, the same lines. (A text
+in the mono face uses the system's monospace, which no web font pins yet.)
+Its lines are the face's own height (`line-height: normal`), not the
+page's roomier leading, so a hugged heading or row of numbers ends where
+its letters do and aligns flush; a block that would scroll sideways under
+the header (the shortcuts' row) wraps inside its box instead, told by its
+placement (`embedded`). There is no 12px floor in this mode, since a floor
+breaks the picture's proportions and cut words; the editor marks a text
+that falls under 12px on the device on screen with a small sign just
+outside its left edge, in the chrome layer, where it covers neither its
+words nor those of a text under it. Their boxes hug their content (the editor
+measures its layout box, which a scale, a turn or the editor's zoom does
+not change, and keeps the height in step), an embedded block's frame fills
+its box with its content from the top and is clipped to it (only a stale
+height, before the editor has measured it, clips anything), and a text is
+not clipped at all, so no word is ever cut. A line is a stroke
+across its box, as thick as its `thickness` (a fraction of the width, so it
+scales too; a line saved before that field existed keeps its
+`strokeWidth` in pixels at the reference width), and its box hugs the
+stroke, which is why a box may be as thin as a thousandth of the width.
+
+On a phone (below the tablet width) a canvas in **scale** mode is the same
 picture, smaller; in **stack** mode it is a column instead: its elements
-follow each other at the page's width, in their order, an image keeping its
-box's shape, a text and a block their natural height, and its shapes
-(decoration placed around other elements) left out. Elements are hidden per
-device like blocks.
+follow each other at the page's width in the order they are seen (top to
+bottom, a row read left to right; `stackOrder`), not their layers, an image
+at its picture's own proportions (never taller than 70% of the screen), a
+text at 60% of its size at the reference width (12 to 40px) and a block at
+its real size, and its shapes (decoration placed around other elements)
+left out. Elements are hidden per device like blocks.
 
 Blocks follow their own width too. Every block frame is a `@container/block`,
 and each phone rule (`max-width: 620px`) that a block view reuses from the
@@ -258,6 +323,16 @@ still on the previous build reads a schema 2 document as unreadable, so until
 it is replaced it draws the default layout for every profile published in
 schema 2 (visitors it serves see the standard profile for those minutes, and
 nothing stored changes).
+The second release of schema 2 (colours removed, the box floor lowered to
+0.001, lines' `thickness`) has the same window without a new number: a
+replica still on the build before it reads a document the new build saved
+with its strict schemas, which still require the colour fields and the old
+floor, so it draws the default layout for that profile, and an autosave
+the owner's editor sends to it is refused with a 400 until the editor's
+next request reaches a new replica. That is accepted for the minute or so
+the two builds run side by side rather than writing documents the old
+build could read: nothing stored is lost, and the editor keeps the edit and
+retries.
 A value added at the end of an option list (a metric, a shortcut) needs
 neither: every stored document still parses, a replica that predates the
 value drops only the block that uses it, and the table's checks (0115) look
@@ -269,7 +344,9 @@ are there to pick.
 ## Validation and safety
 
 - **Writes** go through `validateLayout`: strict zod objects (unknown keys,
-  unknown block and element types, a colour that is not `#rrggbb` refused),
+  unknown block and element types, a shape colour that is not `#rrggbb`
+  refused; the colours that no longer exist are taken out before, by
+  `upgradeLayout`),
   then document rules (unique ids across sections, columns, blocks, elements
   and embedded blocks; spans adding to 12; every element's box inside its
   canvas, `y + h` no more than the aspect; the block total and per-type
@@ -295,8 +372,8 @@ are there to pick.
   (`src/shared/utils/css-url.ts`), which draws only https and same-site
   addresses and escapes whatever could end the CSS string, since a custom
   cover or a legacy screenshot address is not ours to vouch for.
-  Colours are validated hex strings written as inline style; shapes are
-  `aria-hidden`.
+  A shape's colours are validated hex strings written as inline style;
+  shapes are `aria-hidden`.
 - The database (`0115_profile_layouts.sql`, see `database.md`) is the
   structural backstop and the authority on who reads what: the draft is the
   owner's alone, the published copy follows the profile's visibility, blocks
@@ -341,8 +418,47 @@ when its first member reaches an edge, a canvas made shorter moves its
 elements up and shrinks what still does not fit. What cannot be clamped into
 sense is refused: a locked element answers `locked`, a move that changes
 nothing `edge`, a full canvas `limit`. The snap, align, distribute and nudge
-arithmetic the editor previews with is pure, in `studio-geometry.ts`, in the
-same canvas units the operations keep, so a drop lands where the drag showed.
+arithmetic the editor previews with is pure, in `studio-geometry.ts`,
+`element-geometry.ts` and `element-visual.ts`, in the same canvas units the
+operations keep, so a drop lands where the drag showed.
+
+Alignment, distribution and snapping follow what an element draws, its
+visual rect (`element-visual.ts`), not its box: a cover picture, a shape, a
+text and a block fill their (hugged) boxes; a picture shown whole is drawn
+at its own proportions in the middle of its frame (`drawnRect`, from the
+picture's size, which the canvas notes as it draws it); a line is its
+stroke; a turned element covers the upright rectangle around it
+(`rotatedBounds`). The box moves with the drawing, and when the box would
+have to leave the canvas for the drawing to reach an edge, it becomes the
+drawing, which looks the same (`placeAt`). One element aligns to the
+canvas, several to the rectangle around all of them; locked ones count for
+that rectangle and stay put (`alignItems`, `distributeItems`), so locking
+one is how to align the rest to it. Aligning a text to a side also sends
+its words to that side, and a block whose content can be narrower than its
+box (a heading, a row of numbers, the social marks, the shortcuts' row:
+`contentFollowsAlignment`) takes that alignment too, so what is seen meets
+the edge. A locked element is offered no alignment at all. Nothing on the
+element's own box is clipped, since the editor's handles hang from it; an
+embedded block is clipped by its frame inside.
+
+A picture chosen for an image (a new source, not an opened layout) brings
+its frame to the picture's proportions, keeping the frame's width and
+centre (`fitBoxToPicture`), and a resize then keeps the picture's
+proportions unless Shift frees them. Corrections that follow from what is
+on screen (a box hugging its content, a frame taking its picture's
+proportions) are not undo steps of their own: they amend the present
+(`amend` in `layout-history.ts`), so undo takes the edit back with them.
+Until the owner edits they are not saved: opening the editor saves
+nothing, and two editors open on different devices do not overwrite each
+other with their measurements. Once the owner has edited in that session
+they are saved like an edit (`afterCorrection`), so a height measured after
+the last change (a block resized, a picture arriving) is not left behind
+when the editor closes. Publishing always saves the document on screen
+first, corrections included, and publishes that (`publishPresent`), never
+an older stored copy. While nothing but corrections separates the document
+from the published copy, the editor counts it as published, so neither
+Publish nor leaving asks about changes nobody made; a publish clears that,
+since what was corrected then went live.
 
 Autosave (`studio/layout-saver.ts`) waits for a pause, keeps one request in
 flight, sends edits made meanwhile afterwards on the version the server
@@ -385,7 +501,11 @@ reading the same thing share one answer, and moving a block or undoing a
 removal does not refetch. A block with nothing to show draws an editor-only
 placeholder saying what will appear there; visitors and the preview see
 nothing in its place. The same goes for a canvas image without a source and
-for an empty canvas text (`elementIsEmpty`).
+for an empty canvas text (`elementIsEmpty`). On a canvas those placeholders
+fit whatever box they are given: the box is a size container, and the
+placeholder says as much as fits whole (the block's name and what will
+appear in a roomy box, the icon and the name, or the icon alone), never a
+sentence cut off at the box's edge.
 
 The public page's wait state (`profile-skeleton.tsx`) draws the default
 layout, as the route cannot know the profile's own; given a layout it draws
@@ -424,13 +544,14 @@ Whole layouts can start from a template (`layout-templates.ts`, offered in
 the editor's menu and, while the layout is still the default, at the top of
 the palette). Applying one keeps the owner's header and page settings and is
 one undo step. Two templates open with a canvas ("Pôster", a 2:1 artboard
-with a full-bleed picture, a line of text, the numbers and the social links;
-"Cartão", a 3:2 card with a square picture, two lines and the shortcuts,
-stacked on phones); their pictures are placeholders the owner fills, and
-their words are written in the language the editor is read in
-(`applyTemplate` takes the locale). A section can be copied in place (`duplicateSection`); one
-holding a block that may appear only once is refused whole, and the refusal
-names that block. The palette can be searched by name and description in
+whose background is the picture, a line of text, the numbers and the social
+links over it; "Cartão", a 3:2 card on a tint of the accent with a square
+picture, two lines and the shortcuts, stacked on phones); their pictures
+are placeholders the owner fills, and their words are written in the
+language the editor is read in (`applyTemplate` takes the locale). A
+section can be copied in place (`duplicateSection`); one holding a block
+that may appear only once is refused whole, and the refusal names that
+block. The palette can be searched by name and description in
 the reader's language, without accents or case, and "?" lists the keyboard
 shortcuts.
 
@@ -476,9 +597,12 @@ mouse or a pen (a tap there selects the canvas itself), and Ctrl+A selects
 every element of the canvas in use. The selected elements move together and
 stop when the first of them reaches an edge; the only selected one shows
 eight resize handles (Shift keeps its proportions, and at an edge both axes
-stop together; Alt resizes from the centre) and a rotation handle hanging
-below it (Shift goes 15 degrees at a time; the turn is the angle swept from
-where the handle was taken). Its toolbar sits above the selection, below it
+stop together; Alt resizes from the centre; a text, a block or a line, whose
+height is its content's, has only its two side handles) and a rotation
+handle hanging below it (Shift goes 15 degrees at a time; the turn is the
+angle swept from where the handle was taken). A turned element resizes
+along its own axes with the side opposite the handle held where it is on
+the page (`anchoredBox`), not on the canvas's axes. Its toolbar sits above the selection, below it
 once a half turn points the handle up, and slides back to stay inside the
 canvas; on a phone it keeps the grip, alignment, removal and the menu, and
 to a finger a box under 6rem drops its side handles. The pointer moves
@@ -486,9 +610,14 @@ write the boxes' custom properties directly after noting the values React
 drew, which go back on release (`holdStyles`), and React draws once, on the
 drop (`use-element-drag.ts`, `element-geometry.ts`). A finger selects on a tap and
 drags only from the selected element's grip, so a canvas never takes over
-scrolling; on a phone the properties and the layers do the rest. Removing a
-canvas that holds elements asks first, as removing a section with blocks
-does (`RemoveSectionDialog`, counting what goes with it).
+scrolling; on a phone the properties and the layers do the rest. Below lg a
+canvas's tab sits wholly above the canvas's edge, so it never covers the
+top of its elements. The properties of one element have an "Alinhar ao
+canvas" group (left, centre, right, top, middle, bottom), and a line has its
+own two fields, its colour and its thickness in % of the width, instead of
+a fill and a border. Removing a canvas that holds elements asks first, as
+removing a section with blocks does (`RemoveSectionDialog`, counting what
+goes with it).
 
 The element keys are `elementCommand` in `studio-keys.ts`, listened for on
 the window but only from the canvas, the layers, the element toolbar or
@@ -520,9 +649,22 @@ pointer, each a third of the canvas wide at its own proportions (`dropBox`).
 The palette has three tabs. "Blocos" holds the blocks for flow sections.
 "Canvas" holds a new canvas, the text, the picture frame and the shapes, and
 the blocks a canvas may embed; an element goes on the canvas in use, and the
-first one, with no canvas yet, makes one. "Imagens" is the media library
-inline: picking there places the image on the canvas in use, or adds an
-image block when there is none. Everything else that takes an image (an
+first one, with no canvas yet, makes one. It lands in the middle of the
+part of that canvas on screen (the whole canvas when none of it is), and
+when an element already sits in that spot it steps down and across by 3% of
+the width until the spot is free, inside the canvas always
+(`newElementBox` in `element-geometry.ts`, over `cascadeBoxes` in
+`layout-canvas.ts`), so several added in a row fan out instead of piling
+up. Copies follow the same rule: a duplicate sits a little off its
+original, and a paste under the pointer or, without one, a little off
+where it was copied from, and either steps further while that spot is
+taken (a second copy of the same element, a paste repeated at the same
+place, a copy held against the bottom right corner, which steps up and
+across instead), the group keeping its arrangement. A picture picked from a list lands the same way;
+a dropped one lands under the pointer, and so does a pasted one while the
+pointer is over the canvas. "Imagens" is the media library inline: picking
+there places the image on the canvas in use, or adds an image block when
+there is none. Everything else that takes an image (an
 image element, an image block, a page, section or block background) opens
 the one image picker (`ImagePickerDialog` in `studio-pickers.tsx`, through
 `PickImage`), with the same three sources: the owner's uploads, their
@@ -532,11 +674,14 @@ screenshots and the catalogue's covers by search. Picking answers an
 The media library (`studio-media-library.tsx`, speaking to
 `/api/v1/profile/layout/media` through `layout-media-client.ts`) keeps the
 owner's uploads for the session: an upload button and a drop zone, two files
-at a time with their progress, and the quota line, 40 images and 100 MB as
-the server counts them. An image is drawable the moment its upload lands,
-because the library feeds the canvas's `bundle.layoutMedia`. A refused
-upload (a sensitive picture, too large, over the quota, processing busy) is
-said in words and its line goes after a few seconds. Each line on its way
+at a time with their progress, and the quota line, with the limits and the
+counts the server sends (the client assumes no number of its own). An image
+is drawable the moment its upload lands, because the library feeds the
+canvas's `bundle.layoutMedia`. A refused
+upload (a sensitive picture, too large, over the quota, an animation too
+long, with too many frames or pixels, or still too heavy once optimized,
+processing busy) is said in words of its own, a reason this build does not
+know yet in general ones, and its line goes after a few seconds. Each line on its way
 has a cancel button (`pending-uploads.ts` holds the lines' rules), and
 leaving the editor cancels whatever is still going; a cancelled line goes
 without a word, and a file the server was already processing when it was
@@ -554,9 +699,12 @@ purpose is teaching the old build the prefix.
 
 The bar has two canvas aids, each the owner's choice on this device, kept
 like the panels (`canvas-aids.ts`, `uloggd:studio-aids`): "Guias", the
-snapping to the canvas's edges and centre and to the other elements' edges
-and centres, within a hundredth of the width, with guide lines (`snapBox`;
-Alt during a drag passes them), and the grid, an overlay of square cells a twentieth of
+snapping of what is drawn to the canvas's edges and centre and to what the
+other elements draw, edges and centres, within a hundredth of the width,
+with guide lines: a move snaps the outer edges of everything it moves
+(`snapRect`), a resize the edge under its handle (`snapResize`, upright
+elements only; Alt during a move passes them), and the grid, an overlay of
+square cells a twentieth of
 the canvas wide that guides the eye and is not a snap target. From xl they
 are toggles beside the device switch
 (`CanvasAids`); below xl, where the bar has no room, they are rows of the

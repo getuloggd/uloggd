@@ -347,15 +347,13 @@ export function normalizeHex(input: string): string | null {
 }
 
 /**
- * A background with neither a colour nor an image is no background: the
- * document keeps null, not a block of defaults, so the page stays light.
+ * A background without an image is no background: the document keeps
+ * null, not a block of defaults, so the page stays light.
  */
 export function settledBackground(
   background: LayoutBackground,
 ): LayoutBackground | null {
-  return background.color === null && background.media === null
-    ? null
-    : background;
+  return background.media === null ? null : background;
 }
 
 /** A background's working copy: the stored one, or the defaults to edit from. */

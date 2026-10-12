@@ -1,4 +1,5 @@
 import { mock } from "node:test";
+import { NextRequest } from "next/server";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 
@@ -53,10 +54,16 @@ mock.module("@/server/db/owned-database", {
       }),
   },
 });
+const KNOWN_CASE = `REVIEW:${"00000000-0000-4000-8000-0000000000b1"}`;
 mock.module("@/features/moderation/server/console-read", {
   namedExports: {
     readModerationStates: async () => [],
     readOpenReportCount: async () => 0,
+    // One case exists; any other key is the database's P0002.
+    readCaseDetail: async (_owner: unknown, key: string) => {
+      if (key === KNOWN_CASE) return { case: { case_key: key }, reports: [] };
+      throw Object.assign(new Error("case not found"), { code: "P0002" });
+    },
   },
 });
 
@@ -247,4 +254,221 @@ answers.bulkDeadlock = await post(
   },
 );
 
-console.log(JSON.stringify({ ids: { FIRST, GONE, THIRD }, answers }));
+// A case decided in one call: `moderate_reports` answers each report, and
+// the route turns its codes into the console's outcomes.
+answers.decideCase = await post(
+  {
+    do: "decide",
+    reports: [
+      { report: FIRST, expected: "OPEN" },
+      { report: GONE, expected: "REVIEWING" },
+      { report: THIRD, expected: null },
+    ],
+    status: "RESOLVED",
+    note: "três denúncias, um caso",
+  },
+  (sql) =>
+    sql.includes("moderate_reports")
+      ? [
+          {
+            report_id: FIRST,
+            ok: true,
+            code: null,
+            current_status: "RESOLVED",
+          },
+          { report_id: GONE, ok: false, code: "P0002", current_status: null },
+          {
+            report_id: THIRD,
+            ok: false,
+            code: "55006",
+            current_status: "DISMISSED",
+          },
+        ]
+      : [],
+);
+// "Devolver à fila" on a report another moderator took over meanwhile: the
+// database refuses it like any move that came too late (55006, with the
+// status it is in).
+answers.releaseTakenOver = await post(
+  {
+    do: "decide",
+    reports: [{ report: FIRST, expected: "REVIEWING" }],
+    status: "OPEN",
+  },
+  (sql) =>
+    sql.includes("moderate_reports")
+      ? [
+          {
+            report_id: FIRST,
+            ok: false,
+            code: "55006",
+            current_status: "REVIEWING",
+          },
+        ]
+      : [],
+);
+// Refused on every report: the request itself is refused.
+answers.decideAllRefused = await post(
+  {
+    do: "decide",
+    reports: [{ report: FIRST, expected: "OPEN" }],
+    status: "DISMISSED",
+  },
+  (sql) =>
+    sql.includes("moderate_reports")
+      ? [{ report_id: FIRST, ok: false, code: "42501", current_status: null }]
+      : [],
+);
+// A deadlock rolls the one call back whole: busy, nothing saved.
+answers.decideDeadlock = await post(
+  {
+    do: "decide",
+    reports: [{ report: FIRST, expected: "OPEN" }],
+    status: "REVIEWING",
+  },
+  () => failWith("40P01"),
+);
+// More than a decision may carry is refused before the database.
+answers.decideTooMany = await post({
+  do: "decide",
+  reports: Array.from({ length: 101 }, (_, index) => ({
+    report: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+    expected: "OPEN",
+  })),
+  status: "RESOLVED",
+});
+// A warning from a case names its reports, and says where they stand.
+answers.warnFromCase = await post(
+  {
+    do: "profile",
+    profile: THIRD,
+    action: "WARN",
+    reason: "spoilers sem aviso",
+    reports: [FIRST, GONE],
+  },
+  (sql) => {
+    if (sql.includes("moderate_profile")) return [{ value: {} }];
+    if (sql.startsWith("select status::text as status from public.reports"))
+      return [{ status: "RESOLVED" }, { status: "RESOLVED" }];
+    return [];
+  },
+);
+// The named reports come back in no particular order: one dismissed before
+// the warning does not make the case read as dismissed.
+answers.warnMixed = await post(
+  {
+    do: "profile",
+    profile: THIRD,
+    action: "WARN",
+    reason: "spoilers sem aviso",
+    reports: [FIRST, GONE],
+  },
+  (sql) => {
+    if (sql.includes("moderate_profile")) return [{ value: {} }];
+    if (sql.startsWith("select status::text as status from public.reports"))
+      return [{ status: "DISMISSED" }, { status: "RESOLVED" }];
+    return [];
+  },
+);
+// One still open, wherever it comes: the case is not closed.
+answers.warnLeftOpen = await post(
+  {
+    do: "profile",
+    profile: THIRD,
+    action: "WARN",
+    reason: "spoilers sem aviso",
+    reports: [FIRST, GONE],
+  },
+  (sql) => {
+    if (sql.includes("moderate_profile")) return [{ value: {} }];
+    if (sql.startsWith("select status::text as status from public.reports"))
+      return [{ status: "RESOLVED" }, { status: "OPEN" }];
+    return [];
+  },
+);
+// A case reported by a crowd: an action names up to 1000 of its reports,
+// which the database resolves with it, and more is refused before it.
+const crowd = (n: number) =>
+  Array.from(
+    { length: n },
+    (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+  );
+answers.warnCrowd = await post(
+  {
+    do: "profile",
+    profile: THIRD,
+    action: "WARN",
+    reason: "spam em massa",
+    reports: crowd(1000),
+  },
+  (sql) => {
+    if (sql.includes("moderate_profile")) return [{ value: {} }];
+    if (sql.startsWith("select status::text as status from public.reports"))
+      return [{ status: "RESOLVED" }];
+    return [];
+  },
+);
+answers.warnTooBig = await post({
+  do: "profile",
+  profile: THIRD,
+  action: "WARN",
+  reason: "spam em massa",
+  reports: crowd(1001),
+});
+answers.removeCrowd = await post(
+  {
+    do: "post",
+    kind: "REVIEW",
+    post: COMMENT,
+    reports: crowd(1000),
+    reason: "spam",
+  },
+  (sql) => {
+    if (sql.includes("moderate_post")) return [{ value: true }];
+    if (sql.startsWith("select status::text as status from public.reports"))
+      return [{ status: "RESOLVED" }];
+    return [];
+  },
+);
+// A warning from the accounts view names none, through the old form.
+answers.warnFromAccount = await post(
+  { do: "profile", profile: THIRD, action: "WARN", reason: "spoilers" },
+  () => [{ moderate_profile: {} }],
+);
+// A removal from a case resolves all of its reports.
+answers.removedFromCase = await post(
+  {
+    do: "post",
+    kind: "REVIEW",
+    post: COMMENT,
+    reports: [FIRST, THIRD],
+    reason: "ofensivo",
+  },
+  (sql) => {
+    if (sql.includes("moderate_post")) return [{ value: true }];
+    if (sql.startsWith("select status::text as status from public.reports"))
+      return [{ status: "RESOLVED" }, { status: "RESOLVED" }];
+    return [];
+  },
+);
+
+async function get(query: string) {
+  const response = await route.GET(
+    new NextRequest(`https://uloggd.com/api/moderation?${query}`),
+  );
+  return {
+    status: response.status,
+    retryAfter: response.headers.get("retry-after"),
+    body: (await response.json()) as Record<string, unknown>,
+    calls: [],
+  };
+}
+answers.caseKnown = await get(
+  `case=${encodeURIComponent(KNOWN_CASE.toLowerCase())}`,
+);
+answers.caseGone = await get(`case=PROFILE:${FIRST}`);
+answers.caseMalformed = await get("case=PROFILE:42");
+
+console.log(
+  JSON.stringify({ ids: { FIRST, GONE, THIRD, KNOWN_CASE }, answers }),
+);

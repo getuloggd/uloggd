@@ -45,7 +45,7 @@ test("a layout image is screened on the bytes it publishes, as an avatar is", as
   const result = await screenProfileImage(source, "layout", "image/jpeg");
   const metadata = await sharp(result.processed).metadata();
   assert.equal(metadata.format, "heif");
-  assert.ok((metadata.width ?? 0) <= 2048 && (metadata.height ?? 0) <= 2048);
+  assert.ok((metadata.width ?? 0) <= 1600 && (metadata.height ?? 0) <= 1600);
   assert.equal(result.image.animated, false);
   assert.equal(result.verdict.checked, true);
   assert.equal(result.verdict.sensitive, false);

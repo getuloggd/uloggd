@@ -300,14 +300,14 @@ answers.uploadQuota = await run(media.POST, LIST, {
   method: "POST",
   form: { image: png() },
   responder: uploadResponder({
-    quota: { count: 40, bytes: 5000 },
+    quota: { count: 15, bytes: 5000 },
     claim: failWith("22023", "quota exceeded", "quota_exceeded"),
   }),
 });
 answers.uploadBytesFull = await run(media.POST, LIST, {
   method: "POST",
   form: { image: png() },
-  responder: uploadResponder({ quota: { count: 12, bytes: 104_857_600 } }),
+  responder: uploadResponder({ quota: { count: 12, bytes: 10_485_760 } }),
 });
 answers.uploadRate = await run(media.POST, LIST, {
   method: "POST",
@@ -328,6 +328,15 @@ answers.uploadUnreadable = await run(media.POST, LIST, {
   screening: new InvalidProfileImageError("bad", "too_many_pixels"),
   responder: uploadResponder(),
 });
+answers.uploadTooHeavy = await run(media.POST, LIST, {
+  method: "POST",
+  form: { image: png() },
+  screening: new InvalidProfileImageError(
+    "optimized image exceeds hard limit",
+    "too_heavy",
+  ),
+  responder: uploadResponder(),
+});
 answers.uploadBusy = await run(media.POST, LIST, {
   method: "POST",
   form: { image: png() },
@@ -343,7 +352,7 @@ answers.uploadRecordRefused = await run(media.POST, LIST, {
   method: "POST",
   form: { image: png() },
   responder: uploadResponder({
-    quota: { count: 39, bytes: 9000 },
+    quota: { count: 14, bytes: 9000 },
     record: failWith("22023", "quota exceeded", "quota_exceeded"),
   }),
 });

@@ -42,23 +42,42 @@ espaço entre as seções (`density`) e um fundo opcional (`background`), e
   coluna com até 12 blocos, um embaixo do outro.
 - `canvas`: uma área de proporção fixa, com `aspect` (a altura sobre a
   largura, de 0.2 a 3) e `phone` (`scale` encolhe a área inteira no celular,
-  `stack` empilha os elementos). Ela guarda até 24 `elements` em posição
-  livre: `box` dá `x`, `y`, `w` e `h` em frações da largura da área, e nenhum
-  elemento passa da borda. Cada elemento tem `rotation`, `opacity`, `locked`,
-  `visibility` e um `type`: `image`, `text`, `shape` ou `block`, que embute um
-  bloco `stats`, `social`, `heading`, `shortcuts` ou `image`. A ordem da lista
-  é a ordem do desenho (o último fica por cima) e também a ordem em que um
-  leitor de tela lê.
+  `stack` empilha os elementos numa coluna na ordem em que aparecem: de cima
+  para baixo e, numa mesma linha, da esquerda para a direita). Ela guarda até
+  24 `elements` em posição livre: `box` dá `x`, `y`, `w` e `h` em frações da
+  largura da área, com `w` e `h` a partir de 0.001, e nenhum elemento passa
+  da borda (o editor mantém o que não é linha em 0.02 ou mais). Cada elemento
+  tem `rotation`, `opacity`, `locked`, `visibility` e um `type`: `image`,
+  `text`, `shape` ou `block`, que embute um bloco `stats`, `social`,
+  `heading`, `shortcuts` ou `image`. A ordem da lista é a ordem do desenho (o
+  último fica por cima) e também a ordem em que um leitor de tela lê.
 
-A página, uma seção e o `style` de um bloco podem ter `background`: `color`
-(`#rrggbb` ou `null`), `media` (uma imagem ou `null`), `fit`, `position`,
-`dim` (de 0 a 80, o quanto a imagem escurece para o texto continuar legível)
-e `tone` (`auto`, `light` ou `dark`: o tema que as cores do próprio site
-seguem por cima do fundo, para o texto continuar legível em qualquer tema;
-`auto` decide pela cor, e uma imagem com `dim` de 50 ou mais conta como
-`dark`). No elemento `text`, `color` também pode ser `null`: a cor do texto
-do tema, com a mesma regra do `tone`. Uma imagem nunca é uma URL, e sim uma
-referência:
+Textos e blocos embutidos são compostos numa largura de referência de 1000px
+e depois escalados junto com a área, como uma imagem: um `text` de `size`
+0.05 tem 50px nessa largura, e uma caixa de `w` 0.4 tem 400px. Assim eles
+quebram as linhas nos mesmos lugares em qualquer largura. Com `phone` `scale`,
+um texto encolhe com a área no celular, sem tamanho mínimo; com `stack`, ele
+volta a ser texto na largura da coluna, com 60% do tamanho que tem na largura
+de referência, entre 12px e 40px. O editor mantém a altura da caixa de um
+texto, de um bloco embutido e de uma linha ajustada ao que ela contém.
+
+Uma `shape` `line` é um traço no meio da sua caixa, com `thickness` opcional
+(de 0.001 a 0.05 da largura da área), que escala com a área e nunca fica
+abaixo de 1px. Uma linha salva antes de `thickness` existir continua usando
+`strokeWidth`, contado em pixels numa largura de 1000px. Num retângulo ou num
+círculo, `strokeWidth` é a borda, em pixels.
+
+A página, uma seção e o `style` de um bloco podem ter `background`, que é
+sempre uma imagem: `media` (a imagem, ou `null`, que não desenha nada),
+`fit`, `position`, `dim` (de 0 a 80, o quanto a imagem escurece para o texto
+continuar legível) e `tone` (`auto`, `light` ou `dark`: o tema que as cores
+do próprio site seguem por cima da imagem, para o texto continuar legível em
+qualquer tema). `light` e `dark` fixam esse tema; `auto` usa `dark` quando o
+`dim` é 50 ou mais e, abaixo disso, deixa o tema do visitante. Sem imagem
+desenhada, `tone` não muda nada. Não existe cor de fundo nem cor de texto: o
+texto, inclusive o de um elemento `text`, segue sempre o tema, e só uma
+`shape` tem cores próprias (`fill` e `stroke`, `#rrggbb` ou `null`). Uma
+imagem nunca é uma URL, e sim uma referência:
 `{ "kind": "media", "id": "..." }` para uma imagem enviada em Imagens do
 layout, `{ "kind": "screenshot", "id": "..." }` para uma captura do dono e
 `{ "kind": "cover", "slug": "..." }` para a capa de um jogo. Uma referência à
@@ -69,6 +88,13 @@ O perfil todo tem no máximo 40 blocos (os das colunas e os embutidos nas
 áreas livres e dos fundos, continua aceito num `PUT`: ele é convertido para o
 2 (cada seção vira `flow`, sem fundo, e o `screenshot` do bloco `image` vira
 `source`) e já é guardado assim, então o `GET` seguinte responde `schema` 2.
+
+Um `PUT` que ainda manda as cores de antes não é recusado: elas são
+descartadas, em qualquer `schema`. São `color` num `background` (um
+`background` que tinha cor e nenhuma `media` vira `null`), `textColor` no
+`style` de um bloco e `color`, `background` e `radius` no `config` de um
+elemento `text`. Um documento guardado com elas é lido sem elas, então
+nenhum `GET` as traz.
 
 ### Versões
 
@@ -122,13 +148,36 @@ pessoas e, quando se aplica, o `path` dentro do documento e o `type` do bloco:
 
 Um layout pode mostrar imagens que o dono enviou para ele, e o documento as
 cita pelo `id`, nunca por URL. `POST /api/v1/profile/layout/media` recebe o
-arquivo como `multipart/form-data` no campo `image`, reduz para caber em
-2048x2048, passa pela mesma verificação de conteúdo de um avatar (uma imagem
-sensível é recusada, porque uma página de perfil não tem como cobri-la),
-guarda na hospedagem de imagens e responde com o `id`, a `url`, `width`,
-`height`, `bytes` e `animated`. Uma conta guarda até 40 imagens e 100 MB; ao
-passar disso a resposta é `409` com `reason: "quota_exceeded"`, `limit`,
-`count`, `bytes_limit` e `bytes`.
+arquivo como `multipart/form-data` no campo `image` (JPEG, PNG, WebP, GIF ou
+AVIF, até 15 MB), reduz para caber em 1600x1600 e otimiza: uma imagem parada
+vira um AVIF de cerca de 300 KB, nunca acima de 1 MB, e uma animação (GIF ou
+WebP) vira um WebP de até 3 MB e 10 segundos. Depois passa pela mesma
+verificação de conteúdo de um avatar (uma imagem sensível é recusada, porque
+uma página de perfil não tem como cobri-la), guarda na hospedagem de imagens
+e responde com o `id`, a `url`, `width`, `height`, `bytes` e `animated`.
+
+Uma imagem recusada é `400 invalid_request` com um `reason`:
+`invalid_format`, `too_large`, `invalid_image`, `too_many_frames`,
+`too_many_pixels`, `animation_too_long`, `unsupported_animation`,
+`too_heavy` ou `sensitive_image` (a tabela acima diz o que cada um quer
+dizer). `too_heavy` é uma imagem que continua pesada demais mesmo depois de
+otimizada, quase sempre uma animação longa ou grande:
+
+```json
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "That image is still too heavy after optimization. Use a shorter or smaller animation.",
+    "reason": "too_heavy"
+  }
+}
+```
+
+Uma conta guarda até 15 imagens e 10 MB (`10485760` bytes); ao passar disso a
+resposta é `409` com `reason: "quota_exceeded"`, `limit`, `count`,
+`bytes_limit` e `bytes`. Uma conta que já tinha mais do que isso quando o
+limite baixou guarda tudo o que tem, mas só envia de novo depois de apagar o
+bastante para ficar abaixo.
 
 `GET /api/v1/profile/layout/media` lista as imagens com `in_use`, que diz se
 o rascunho ou o publicado cita o id, e a `quota` ao lado de `data`.

@@ -1,12 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import type { CSSProperties, Ref } from "react";
 import type { ElementOf } from "@/features/profile/layout/layout-blocks";
+import { lineThickness } from "@/features/profile/layout/layout-canvas";
+import type { CanvasSettings } from "@/features/profile/layout/profile-layout";
 import type { ResolvedImage } from "@/features/profile/layout/block-data";
 import type { UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { SpoilerVeil } from "./blocks/media-blocks";
-import { ELEVATION, backgroundToneProps, colorTone } from "./layout-grid";
+import { ELEVATION, canvasContentClass } from "./layout-grid";
 
 /**
  * How each kind of canvas element is drawn, from data already read: an
@@ -15,8 +17,8 @@ import { ELEVATION, backgroundToneProps, colorTone } from "./layout-grid";
  * and the Studio's canvas), so there is no view for it here.
  *
  * Like the block views, these fetch nothing and import nothing server-only.
- * They fill the box their frame gives them (`CanvasElementFrame`); the
- * owner's colours are inline style from the validated document.
+ * They fill the box their frame gives them (`CanvasElementFrame`); a
+ * shape's colours are inline style from the validated document.
  */
 
 const IMAGE_RADIUS: Record<ElementOf<"image">["config"]["radius"], string> = {
@@ -91,13 +93,6 @@ const ALIGN: Record<ElementOf<"text">["config"]["align"], string> = {
   end: "text-end",
 };
 
-const TEXT_RADIUS: Record<ElementOf<"text">["config"]["radius"], string> = {
-  none: "",
-  sm: "rounded-6",
-  md: "rounded-12",
-  lg: "rounded-16",
-};
-
 /** In em, so the room around the words follows their size. */
 const TEXT_PADDING: Record<ElementOf<"text">["config"]["padding"], string> = {
   none: "",
@@ -106,48 +101,49 @@ const TEXT_PADDING: Record<ElementOf<"text">["config"]["padding"], string> = {
 };
 
 /**
- * The owner's words, as text. The size is a fraction of the canvas width
- * (`cqw` of the canvas container) and never under 12px, so a poster that
- * shrinks to a phone keeps its words legible even when its layout cannot
- * keep them in their box. With no colour of its own, the text is the
- * theme's (`text-fg`), read where it is drawn, so it follows the visitor's
- * theme and the tone of the background it sits on; on a background colour
- * of its own, that colour's tone decides, as a section's would.
+ * The owner's words, as text. They are set at the reference width (the
+ * size is a fraction of it: 0.05 is 50px, written in rem like the width)
+ * in the site's own face, in a box as wide as the element is there, and
+ * that box is scaled to the canvas (`canvasContentClass`), so the words
+ * wrap in the same places at every width and for every reader, and the
+ * box, which the editor keeps hugging their height, fits them everywhere:
+ * a poster that shrinks to a phone is the same poster, smaller, and no word
+ * is cut. In a phone's stacked column they are real text again, in the
+ * reader's face, sized from the same fraction (60% of their size at the
+ * reference width, from 12px to 40px at the usual root).
+ * The colour is always the theme's (`text-fg`), read where it is drawn, so
+ * it follows the visitor's theme and the tone of the background behind it.
  */
 export function TextElement({
   element,
   data,
+  phone = "scale",
+  measureRef,
 }: {
   element: ElementOf<"text">;
   data: string;
+  phone?: CanvasSettings["phone"];
+  /** The editor measures the set text's height through this. */
+  measureRef?: Ref<HTMLDivElement>;
 }) {
   const config = element.config;
-  const tone =
-    config.color === null && config.background
-      ? colorTone(config.background)
-      : null;
   return (
-    <p
-      {...backgroundToneProps(tone)}
-      className={cn(
-        "m-0 size-full overflow-hidden text-[length:max(12px,calc(var(--el-s)*100cqw))] leading-[1.2] whitespace-pre-wrap [overflow-wrap:anywhere]",
-        FONT[config.font],
-        WEIGHT[config.weight],
-        ALIGN[config.align],
-        TEXT_RADIUS[config.radius],
-        TEXT_PADDING[config.padding],
-        config.color === null && "text-fg",
-      )}
-      style={
-        {
-          "--el-s": config.size,
-          color: config.color ?? undefined,
-          backgroundColor: config.background ?? undefined,
-        } as CSSProperties
-      }
-    >
-      {data}
-    </p>
+    <div ref={measureRef} className={canvasContentClass(phone)}>
+      <p
+        className={cn(
+          "m-0 text-[length:calc(var(--el-s)*62.5rem)] leading-[1.2] text-fg whitespace-pre-wrap [overflow-wrap:anywhere]",
+          phone === "stack" &&
+            "@max-3xl/profile:text-[length:clamp(0.75rem,calc(var(--el-s)*37.5rem),2.5rem)]",
+          FONT[config.font],
+          WEIGHT[config.weight],
+          ALIGN[config.align],
+          TEXT_PADDING[config.padding],
+        )}
+        style={{ "--el-s": config.size } as CSSProperties}
+      >
+        {data}
+      </p>
+    </div>
   );
 }
 
@@ -158,17 +154,24 @@ const SHAPE_RADIUS: Record<ElementOf<"shape">["config"]["radius"], string> = {
   lg: "rounded-16",
 };
 
-/** Decoration: a rectangle, a circle or a line across the box. Its frame is `aria-hidden`. */
+/**
+ * Decoration: a rectangle, a circle or a line. A line is a stroke across
+ * the middle of its box (which hugs it), as thick as its thickness, a
+ * fraction of the canvas width, so it scales with the canvas (never under a
+ * pixel). Its frame is `aria-hidden`.
+ */
 export function ShapeElement({ element }: { element: ElementOf<"shape"> }) {
   const { shape, fill, stroke, strokeWidth, radius } = element.config;
   if (shape === "line")
     return (
       <span
-        className="absolute top-1/2 left-0 block w-full -translate-y-1/2"
-        style={{
-          height: Math.max(strokeWidth, 1),
-          backgroundColor: stroke ?? fill ?? undefined,
-        }}
+        className="absolute top-1/2 left-0 block h-[max(1px,calc(var(--line-t)*100cqw))] w-full -translate-y-1/2"
+        style={
+          {
+            "--line-t": lineThickness(element.config),
+            backgroundColor: stroke ?? fill ?? undefined,
+          } as CSSProperties
+        }
       />
     );
   return (

@@ -16,25 +16,33 @@ Object URLs are released on cancellation, replacement and unmount.
 
 Static images become AVIF; animations become WebP. Input is limited to 15 MB,
 300 frames and 40 million aggregate decoded pixels. Avatars have a 4 MB output
-and 15-second animation limit; banners have a 6 MB output and 20-second limit.
+and 15-second animation limit; banners have a 6 MB output and 20-second limit;
+Profile Studio layout images, screened the same way, have a 3 MB output and
+10-second limit.
 The processor preserves frame count, delays, loop and alpha. When the native
 WebP encoder combines identical consecutive frames, bounded RIFF assembly
 retains their original logical timing rather than rejecting a valid GIF.
 
 XHR reports actual transferred bytes. After upload, NDJSON reports validating,
 cropping, optimizing, screening and publishing phases, followed by the result.
-Frame progress refers to actual analysis. Cancellation aborts the request;
-uncertain network failures tell the user to check the current image. Storage
-or profile-update failures preserve the previous image and compensate newly
-uploaded objects. JSON remains supported for existing callers.
+Frame progress counts the sampled frames as they are analysed. Cancellation
+aborts the request; uncertain network failures tell the user to check the
+current image. Storage or profile-update failures preserve the previous image
+and compensate newly uploaded objects. JSON remains supported for existing
+callers.
 
 ## Safety and resource limits
 
-NSFWJS uses packaged MobileNetV2 weights and TensorFlow.js WASM/SIMD. It checks
-all published animation frames with the existing seven-view policy; only exact
-pixel duplicates skip repeated inference. Small animations decode once; larger
-ones decode in blocks bounded to 32 MiB of raw pixels. View generation consumes
-raw pixels directly, avoiding intermediate PNG encoding and repeated decodes.
+NSFWJS uses packaged MobileNetV2 weights and TensorFlow.js WASM/SIMD. An
+animation is screened on a sample of its published frames, not on every frame:
+the first, the last and evenly spaced ones between them, at most six
+(`ANIMATION_SAMPLE_FRAMES` in `server-image-screening.ts`); a still image is its
+one frame. Each sampled frame is decoded on its own and checked with the
+existing seven-view policy; a sampled frame that repeats an earlier one pixel
+for pixel skips inference. Classifying every frame of a long GIF took minutes,
+so a sensitive frame between the samples is left to reports and moderation.
+View generation consumes raw pixels directly, avoiding intermediate PNG
+encoding and repeated decodes.
 A sensitive avatar/banner returns 422; unavailable screening fails closed.
 
 The versioned verdict cache retains at most 512 hashes for 15 minutes and

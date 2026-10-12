@@ -32,12 +32,23 @@ export function SensitiveCover({
     <details className="spoiler-content sensitive-cover">
       <summary>
         <EyeOff size={14} />
-        {tri(
-          lang,
-          "Conteúdo sensível. Toque para mostrar",
-          "Sensitive content. Tap to show",
-          "Contenido sensible. Toca para mostrar",
-        )}
+        {/* Said for the pointer in hand: "Toque" read wrong under a mouse. */}
+        <span className="pointer-fine:hidden">
+          {tri(
+            lang,
+            "Conteúdo sensível. Toque para mostrar",
+            "Sensitive content. Tap to show",
+            "Contenido sensible. Toca para mostrar",
+          )}
+        </span>
+        <span className="hidden pointer-fine:inline">
+          {tri(
+            lang,
+            "Conteúdo sensível. Clique para mostrar",
+            "Sensitive content. Click to show",
+            "Contenido sensible. Haz clic para mostrar",
+          )}
+        </span>
       </summary>
       {children}
     </details>

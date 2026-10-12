@@ -5,6 +5,7 @@ import type {
   ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
 import type { ResolvedImage } from "@/features/profile/layout/block-data";
+import { CANVAS_REFERENCE_REM } from "@/features/profile/layout/layout-canvas";
 import {
   imageSourceKey,
   type BlockStyle,
@@ -34,10 +35,10 @@ import { cn } from "@/shared/utils/utils";
  * thresholds are the ones `resolveSectionGrid` is written for: a tablet from
  * 48rem, a desktop from 64rem.
  *
- * What the owner chose freely (a colour, a picture, an element's place on a
- * canvas) is written as inline style from the validated document, never as
- * a class: Tailwind only generates the classes it can see, and user values
- * are not in the markup. The geometry goes into custom properties that fixed
+ * What the owner chose freely (a picture, a shape's colour, an element's
+ * place on a canvas) is written as inline style from the validated
+ * document, never as a class: Tailwind only generates the classes it can
+ * see, and user values are not in the markup. The geometry goes into custom properties that fixed
  * classes read (`--el-x`, `--canvas-aspect`), so a container query can still
  * override it, which is how a canvas stacks on a phone.
  */
@@ -54,78 +55,59 @@ function drawnImageUrl(background: LayoutBackground, images?: ResolvedImages) {
 }
 
 /**
- * A background as inline style: its colour, and its image when the read
- * resolved it, darkened by `dim` with a gradient layer over it (one
- * declaration, no overlay element to keep above the content). An image the
- * read did not resolve, or whose URL `cssUrl` refuses, leaves the colour
- * alone.
+ * A background as inline style: its image when the read resolved it,
+ * darkened by `dim` with a gradient layer over it (one declaration, no
+ * overlay element to keep above the content). An image the read did not
+ * resolve, or whose URL `cssUrl` refuses, draws nothing.
  */
 export function backgroundStyle(
   background: LayoutBackground | null | undefined,
   images?: ResolvedImages,
 ): CSSProperties | undefined {
   if (!background) return undefined;
-  const style: CSSProperties = {};
-  if (background.color) style.backgroundColor = background.color;
   const url = drawnImageUrl(background, images);
-  if (url) {
-    const dim = background.dim / 100;
-    style.backgroundImage =
+  if (!url) return undefined;
+  const dim = background.dim / 100;
+  return {
+    backgroundImage:
       dim > 0
         ? `linear-gradient(rgb(0 0 0 / ${dim}), rgb(0 0 0 / ${dim})), ${url}`
-        : url;
-    style.backgroundSize = background.fit;
-    style.backgroundPosition = background.position;
-    style.backgroundRepeat = "no-repeat";
-  }
-  return Object.keys(style).length ? style : undefined;
-}
-
-/** WCAG relative luminance of a `#rrggbb` colour, from 0 (black) to 1 (white). */
-export function colorLuminance(hex: string) {
-  const channel = (offset: number) => {
-    const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        : url,
+    backgroundSize: background.fit,
+    backgroundPosition: background.position,
+    backgroundRepeat: "no-repeat",
   };
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
 /**
- * Where a colour stops being dark: below this luminance light text has more
- * contrast on it than dark text, above it the other way round. It is the
- * point where the site's two text colours (#f4f2f6, luminance 0.894, and
- * #17191e, 0.0097) are equally legible, so whichever side a colour falls
- * on, the theme chosen for it is the more readable one.
+ * Whether a background names a picture, which is what the frames make room
+ * for; one still waiting for its picture (a template's) changes nothing.
  */
-const DARK_BELOW = 0.187;
+function hasPicture(background: LayoutBackground | null | undefined) {
+  return Boolean(background?.media);
+}
 
 /** An image darkened by this much or more counts as a dark background. */
 const DARK_DIM = 50;
 
 export type BackgroundTone = "light" | "dark";
 
-/** Whether a colour is light or dark, for the text the site draws on it. */
-export function colorTone(hex: string): BackgroundTone {
-  return colorLuminance(hex) < DARK_BELOW ? "dark" : "light";
-}
-
 /**
  * Which theme the site's own colours take over a background: the owner's
- * choice, or, on `auto`, what is drawn decides (an image darkened by half or
- * more is dark; otherwise the colour's luminance). Only a background that
- * draws something has a tone: an image the read did not resolve and no
- * colour leave the visitor's theme alone, whatever the choice says.
+ * choice, or, on `auto`, what is drawn decides: an image darkened by half
+ * or more is dark, and anything lighter leaves the visitor's theme alone,
+ * since nothing says which way an undarkened picture leans. Only a
+ * background that draws something has a tone: one waiting for its picture,
+ * or whose image the read did not resolve, leaves the theme alone whatever
+ * the choice says.
  */
 export function backgroundTone(
   background: LayoutBackground | null | undefined,
   images?: ResolvedImages,
 ): BackgroundTone | null {
-  if (!background) return null;
-  const image = drawnImageUrl(background, images) !== null;
-  if (!image && !background.color) return null;
+  if (!background || drawnImageUrl(background, images) === null) return null;
   if (background.tone !== "auto") return background.tone;
-  if (image && background.dim >= DARK_DIM) return "dark";
-  return background.color ? colorTone(background.color) : null;
+  return background.dim >= DARK_DIM ? "dark" : null;
 }
 
 /**
@@ -228,7 +210,7 @@ export function layoutPageBackgroundClass(
   page: Pick<LayoutPage, "background">,
 ) {
   return cn(
-    page.background &&
+    hasPicture(page.background) &&
       "mx-[calc(var(--profile-page-gutter,0px)*-1)] px-[var(--profile-page-gutter,0px)] py-6 @3xl/profile:py-8",
   );
 }
@@ -238,7 +220,7 @@ export function layoutPageBackgroundClass(
  * tablet up. Twelve tracks on a phone would still carry eleven gaps between
  * them, 440px of them at the large gap, wider than the phone itself. A
  * section with a background of its own but no surface takes the panel's
- * room and corners, so its content does not touch the colour's edge.
+ * room and corners, so its content does not touch the picture's edge.
  */
 export function layoutSectionClass(
   section: Pick<SectionSettings, "gap" | "valign" | "surface"> & {
@@ -252,7 +234,7 @@ export function layoutSectionClass(
     section.surface === "panel" &&
       "rounded-12 border border-line bg-panel p-4 @3xl/profile:p-6",
     section.surface !== "panel" &&
-      section.background &&
+      hasPicture(section.background) &&
       "rounded-12 p-4 @3xl/profile:p-6",
   );
 }
@@ -364,7 +346,7 @@ export const ELEVATION: Record<BlockStyle["shadow"], string> = {
  * query container of its own (`block`), so a view adapts to the column it
  * was put in: a games shelf in a third of the page lays out for a third of
  * the page. A frame with a background of its own and no padding gets the
- * small padding, so its content does not sit on the colour's edge.
+ * small padding, so its content does not sit on the picture's edge.
  */
 export function blockFrameClass(
   style: BlockStyle,
@@ -374,7 +356,7 @@ export function blockFrameClass(
     "@container/block min-w-0",
     SURFACE[style.surface],
     PADDING[style.padding],
-    style.background && style.padding === "none" && PADDING.sm,
+    hasPicture(style.background) && style.padding === "none" && PADDING.sm,
     ALIGN[style.align],
     HEIGHT[style.height],
     RADIUS[style.radius],
@@ -384,14 +366,12 @@ export function blockFrameClass(
   );
 }
 
-/** The frame's inline part: the owner's background and text colour. */
+/** The frame's inline part: the owner's background picture. */
 export function blockFrameStyle(
-  style: Pick<BlockStyle, "background" | "textColor">,
+  style: Pick<BlockStyle, "background">,
   images?: ResolvedImages,
 ): CSSProperties | undefined {
-  const background = backgroundStyle(style.background, images);
-  if (!background && !style.textColor) return undefined;
-  return { ...background, ...(style.textColor && { color: style.textColor }) };
+  return backgroundStyle(style.background, images);
 }
 
 /**
@@ -401,7 +381,7 @@ export function blockFrameStyle(
  * column instead: its elements follow each other at the page's width, in
  * their order, and its shapes (decoration placed around other elements)
  * are left out. A stacked column on a background of its own keeps some room
- * inside it, as a section's does, so its words do not touch the colour's
+ * inside it, as a section's does, so its words do not touch the picture's
  * edge.
  */
 export function layoutCanvasClass(
@@ -413,7 +393,9 @@ export function layoutCanvasClass(
     "@container/canvas relative w-full min-w-0 overflow-hidden rounded-12 aspect-(--canvas-aspect)",
     section.phone === "stack" &&
       "@max-3xl/profile:flex @max-3xl/profile:flex-col @max-3xl/profile:gap-3 @max-3xl/profile:overflow-visible @max-3xl/profile:aspect-auto",
-    section.phone === "stack" && section.background && "@max-3xl/profile:p-4",
+    section.phone === "stack" &&
+      hasPicture(section.background) &&
+      "@max-3xl/profile:p-4",
   );
 }
 
@@ -432,33 +414,62 @@ export function layoutCanvasStyle(
 const percent = (fraction: number) =>
   `${Math.round(fraction * 100000) / 1000}%`;
 
+/** A length in canvas units at the reference width, in rem. */
+export const referenceLength = (fraction: number) =>
+  `${Math.round(fraction * CANVAS_REFERENCE_REM * 10000) / 10000}rem`;
+
+/** What an element frame may know beyond the document: a picture's own size, its place in a stacked column. */
+export type ElementFrameExtras = {
+  /** The picture's size in pixels, whose proportions a stacked column keeps. */
+  natural?: { width: number; height: number } | null;
+  /** Its place in the phone's stacked column (`stackOrder`). */
+  order?: number;
+};
+
 /**
  * Where an element sits, as the variables the classes below read: its box
  * in percentages of the canvas (y and h over the aspect, since the canvas's
- * height is aspect times its width), its rotation, and its own aspect for
- * the stacked phone column.
+ * height is aspect times its width), its rotation, its size at the
+ * reference width (`--el-bw`, `--el-bh`, which texts and blocks are set
+ * in), and, for the stacked phone column, its proportions (the picture's own
+ * when known) and its place.
  */
 export function canvasElementStyle(
   element: Pick<CanvasElement, "box" | "rotation" | "opacity">,
   aspect: number,
+  { natural, order }: ElementFrameExtras = {},
 ): CSSProperties {
   const { x, y, w, h } = element.box;
+  const picture =
+    natural && natural.width > 0 && natural.height > 0 ? natural : null;
   return {
     "--el-x": percent(x),
     "--el-y": percent(y / aspect),
     "--el-w": percent(w),
     "--el-h": percent(h / aspect),
     "--el-r": `${element.rotation}deg`,
-    "--el-a": `${w} / ${h}`,
+    "--el-bw": referenceLength(w),
+    "--el-bh": referenceLength(h),
+    "--el-a": picture ? `${picture.width} / ${picture.height}` : `${w} / ${h}`,
+    ...(picture && {
+      "--el-ar": Math.round((picture.width / picture.height) * 1000) / 1000,
+    }),
+    ...(order !== undefined && { "--el-o": order }),
     ...(element.opacity < 1 && { opacity: element.opacity }),
   } as CSSProperties;
 }
 
 /**
  * An element's box: absolute at its variables, rotated around its centre,
- * hidden on the devices the owner turned it off for. In the stacked phone
- * column it is static and as wide as the page: an image keeps its box's
- * shape, a text and a block take their natural height, a shape is left out.
+ * hidden on the devices the owner turned it off for. Nothing is clipped
+ * here: the editor's handles hang from the same box. An embedded block is
+ * clipped by its own frame inside (`EMBEDDED_FRAME_CLASS`), to a box that
+ * hugs its content once the editor has measured it; a text is not clipped
+ * at all, so no word is ever cut. In the stacked phone column
+ * it is static and as wide as the page, in the order it is seen
+ * (`--el-o`): an image at its picture's proportions, never taller than most
+ * of the screen, a text and a block at their natural height, a shape left
+ * out.
  */
 export function canvasElementClass(
   element: Pick<CanvasElement, "type" | "visibility">,
@@ -470,9 +481,57 @@ export function canvasElementClass(
     stacked &&
       (element.type === "shape"
         ? "@max-3xl/profile:hidden"
-        : "@max-3xl/profile:static @max-3xl/profile:h-auto @max-3xl/profile:w-full @max-3xl/profile:rotate-none"),
-    stacked && element.type === "image" && "@max-3xl/profile:aspect-(--el-a)",
+        : "@max-3xl/profile:static @max-3xl/profile:order-(--el-o) @max-3xl/profile:h-auto @max-3xl/profile:w-full @max-3xl/profile:rotate-none"),
+    stacked &&
+      element.type === "image" &&
+      "@max-3xl/profile:mx-auto @max-3xl/profile:aspect-(--el-a) @max-3xl/profile:max-w-[calc(70svh*var(--el-ar,1))]",
     blockVisibilityClass(element.visibility),
+  );
+}
+
+/**
+ * What a text or an embedded block is drawn in on a canvas: a box as wide
+ * as its element at the reference width (`--el-bw`, in rem), where it is
+ * laid out (a text at its size times that width, a block's views at their
+ * real size), scaled as one picture to the canvas's width: `100cqw` over the
+ * reference, as a number (`tan(atan2())` divides two lengths), from the top
+ * left. So a text wraps and a block reflows the same way in the editor, the
+ * preview and the visitor's page at every width, and the server's first
+ * paint is already right. The canvas is the nearest container (nothing
+ * between it and this box is one).
+ *
+ * Its type is the site's own face (Inter) whatever face the reader chose
+ * for the interface: the boxes hug what is laid out, so it has to be laid
+ * out the same for every editor and every visitor. The interface's face is
+ * a variable the blocks' stylesheet reads too, so it is set again here. Its
+ * lines are the face's own height (`line-height: normal`, which for Inter
+ * is the height of its letters), not the page's roomier leading, so a box
+ * that hugs a heading or a row of numbers ends where their letters do and
+ * lines up flush. In the phone's stacked column it is real text at the
+ * column's width instead, in the reader's own face and the page's leading.
+ */
+export function canvasContentClass(phone: CanvasSettings["phone"]) {
+  return cn(
+    "w-(--el-bw) origin-top-left [scale:tan(atan2(100cqw,62.5rem))] [--interface-font-family:var(--font-inter),sans-serif] font-(family-name:--interface-font-family) [line-height:normal]",
+    phone === "stack" &&
+      "@max-3xl/profile:w-full @max-3xl/profile:scale-none @max-3xl/profile:[--interface-font-family:inherit] @max-3xl/profile:[line-height:inherit]",
+  );
+}
+
+/** An embedded block's frame on the page: the whole box, its content from the top, clipped. */
+export const EMBEDDED_FRAME_CLASS = "h-full overflow-hidden";
+
+/**
+ * An embedded block's box at the reference width: as tall as its element
+ * (`--el-bh`), so a block with a surface of its own fills its box, its
+ * content from the top, clipped, as it always was; the editor keeps the box
+ * as tall as the content. In the stacked column, its own height.
+ */
+export function canvasBlockClass(phone: CanvasSettings["phone"]) {
+  return cn(
+    canvasContentClass(phone),
+    "h-(--el-bh)",
+    phone === "stack" && "@max-3xl/profile:h-auto",
   );
 }
 
@@ -573,26 +632,32 @@ export function CanvasElementFrame({
   element,
   aspect,
   phone,
+  natural,
+  order,
   className,
   style,
   ref,
   ...props
-}: Div & {
-  element: Pick<
-    CanvasElement,
-    "id" | "type" | "box" | "rotation" | "opacity" | "visibility"
-  >;
-  aspect: number;
-  phone: CanvasSettings["phone"];
-  ref?: Ref<HTMLDivElement>;
-}) {
+}: Div &
+  ElementFrameExtras & {
+    element: Pick<
+      CanvasElement,
+      "id" | "type" | "box" | "rotation" | "opacity" | "visibility"
+    >;
+    aspect: number;
+    phone: CanvasSettings["phone"];
+    ref?: Ref<HTMLDivElement>;
+  }) {
   return (
     <div
       ref={ref}
       data-layout-element={element.type}
       {...props}
       className={cn(canvasElementClass(element, phone), className)}
-      style={{ ...canvasElementStyle(element, aspect), ...style }}
+      style={{
+        ...canvasElementStyle(element, aspect, { natural, order }),
+        ...style,
+      }}
     />
   );
 }
@@ -667,7 +732,11 @@ export type PlacementLayout = {
 };
 
 /** Where a block embedded in a canvas sits: in its own box, never full width, never the page's top. */
-export const EMBEDDED_PLACEMENT = { fullWidth: false, pageBanner: false };
+export const EMBEDDED_PLACEMENT = {
+  fullWidth: false,
+  pageBanner: false,
+  embedded: true,
+};
 
 export function blockPlacement(
   layout: PlacementLayout,

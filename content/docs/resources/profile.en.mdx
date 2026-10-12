@@ -41,22 +41,42 @@ and `sections` holds 1 to 12 sections, each of a `kind`:
   each column holding up to 12 blocks, one under the other.
 - `canvas`: an area of fixed proportions, with `aspect` (height over width,
   from 0.2 to 3) and `phone` (`scale` shrinks the whole area on a phone,
-  `stack` stacks its elements). It holds up to 24 freely placed `elements`:
-  `box` gives `x`, `y`, `w` and `h` as fractions of the area's width, and no
-  element crosses its edge. Every element has `rotation`, `opacity`, `locked`,
-  `visibility` and a `type`: `image`, `text`, `shape` or `block`, which embeds
-  a `stats`, `social`, `heading`, `shortcuts` or `image` block. The list's
-  order is the drawing order (the last one sits on top) and also the order a
-  screen reader reads them in.
+  `stack` stacks its elements in a column in the order they are seen: top to
+  bottom and, along a row, left to right). It holds up to 24 freely placed
+  `elements`: `box` gives `x`, `y`, `w` and `h` as fractions of the area's
+  width, with `w` and `h` from 0.001, and no element crosses its edge (the
+  editor keeps anything that is not a line at 0.02 or more). Every element
+  has `rotation`, `opacity`, `locked`, `visibility` and a `type`: `image`,
+  `text`, `shape` or `block`, which embeds a `stats`, `social`, `heading`,
+  `shortcuts` or `image` block. The list's order is the drawing order (the
+  last one sits on top) and also the order a screen reader reads them in.
 
-The page, a section and a block's `style` may have a `background`: `color`
-(`#rrggbb` or `null`), `media` (an image or `null`), `fit`, `position`,
-`dim` (0 to 80, how much the image is darkened so text stays readable) and
-`tone` (`auto`, `light` or `dark`: the theme the site's own colours take over
-the background, so text stays readable in any theme; `auto` decides from the
-colour, and an image with a `dim` of 50 or more counts as `dark`). On a
-`text` element, `color` may be `null` too: the theme's text colour, under
-the same `tone` rule. An image is never a URL but a reference:
+Texts and embedded blocks are laid out at a reference width of 1000px and
+then scaled with the area, as one picture: a `text` of `size` 0.05 is 50px at
+that width, and a box with a `w` of 0.4 is 400px. So they break their lines
+in the same places at every width. Under `phone` `scale`, a text shrinks with
+the area on a phone, with no minimum size; under `stack`, it becomes text at
+the column's width again, at 60% of its size at the reference width, between
+12px and 40px. The editor keeps the height of a text's, an embedded block's
+and a line's box fitted to what it holds.
+
+A `line` `shape` is a stroke across the middle of its box, with an optional
+`thickness` (0.001 to 0.05 of the area's width), which scales with the area
+and is never thinner than 1px. A line saved before `thickness` existed keeps
+using `strokeWidth`, counted in pixels at a width of 1000px. On a rectangle
+or a circle, `strokeWidth` is the border, in pixels.
+
+The page, a section and a block's `style` may have a `background`, which is
+always an image: `media` (the image, or `null`, which draws nothing), `fit`,
+`position`, `dim` (0 to 80, how much the image is darkened so text stays
+readable) and `tone` (`auto`, `light` or `dark`: the theme the site's own
+colours take over the image, so text stays readable in any theme). `light`
+and `dark` fix that theme; `auto` takes `dark` when `dim` is 50 or more and,
+below that, leaves the visitor's theme alone. With no image drawn, `tone`
+changes nothing. There is no background colour and no text colour: text, a
+`text` element's included, always follows the theme, and only a `shape` has
+colours of its own (`fill` and `stroke`, `#rrggbb` or `null`). An image is
+never a URL but a reference:
 `{ "kind": "media", "id": "..." }` for an image uploaded under Layout images,
 `{ "kind": "screenshot", "id": "..." }` for one of the owner's screenshots and
 `{ "kind": "cover", "slug": "..." }` for a game's cover. A reference to
@@ -68,6 +88,13 @@ free areas and backgrounds, is still accepted by a `PUT`: it is upgraded to 2
 (every section becomes `flow`, with no background, and the `image` block's
 `screenshot` becomes its `source`) and stored that way, so the next `GET`
 answers `schema` 2.
+
+A `PUT` that still sends the colours of before is not refused: they are
+dropped, under either `schema`. They are `color` on a `background` (a
+`background` that had a colour and no `media` becomes `null`), `textColor` on
+a block's `style`, and `color`, `background` and `radius` on a `text`
+element's `config`. A document stored with them is read without them, so no
+`GET` carries them.
 
 ### Versions
 
@@ -122,13 +149,36 @@ the document and the block `type`:
 
 A layout can show images the owner uploaded for it, and the document names
 them by `id`, never by URL. `POST /api/v1/profile/layout/media` takes the
-file as `multipart/form-data` in the `image` field, shrinks it to fit
-2048x2048, runs it through the same content check as an avatar (a sensitive
-image is refused, since a profile page has no way to veil it), stores it on
-the image host and answers with the `id`, the `url`, `width`, `height`,
-`bytes` and `animated`. An account keeps up to 40 images and 100 MB; past
-that the answer is `409` with `reason: "quota_exceeded"`, `limit`, `count`,
-`bytes_limit` and `bytes`.
+file as `multipart/form-data` in the `image` field (JPEG, PNG, WebP, GIF or
+AVIF, up to 15 MB), shrinks it to fit 1600x1600 and optimizes it: a still
+image becomes an AVIF of about 300 KB, never over 1 MB, and an animation (GIF
+or WebP) a WebP of up to 3 MB and 10 seconds. Then it runs it through the
+same content check as an avatar (a sensitive image is refused, since a
+profile page has no way to veil it), stores it on the image host and answers
+with the `id`, the `url`, `width`, `height`, `bytes` and `animated`.
+
+A refused image is `400 invalid_request` with a `reason`: `invalid_format`,
+`too_large`, `invalid_image`, `too_many_frames`, `too_many_pixels`,
+`animation_too_long`, `unsupported_animation`, `too_heavy` or
+`sensitive_image` (the table above says what each one means). `too_heavy` is
+an image still too heavy after optimization, nearly always a long or large
+animation:
+
+```json
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "That image is still too heavy after optimization. Use a shorter or smaller animation.",
+    "reason": "too_heavy"
+  }
+}
+```
+
+An account keeps up to 15 images and 10 MB (`10485760` bytes); past that the
+answer is `409` with `reason: "quota_exceeded"`, `limit`, `count`,
+`bytes_limit` and `bytes`. An account that already held more when the limit
+came down keeps everything it has, but uploads again only once it has removed
+enough to be under it.
 
 `GET /api/v1/profile/layout/media` lists the images with `in_use`, which says
 whether the draft or the published layout names the id, and the `quota`

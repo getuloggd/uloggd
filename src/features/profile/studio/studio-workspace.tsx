@@ -31,6 +31,9 @@ import {
   addElement as addElementOp,
   copyElements as copyElementsOp,
   duplicateElements as duplicateElementsOp,
+  fitImageToPicture,
+  hugElement as hugElementOp,
+  setLineThickness,
   moveElements as moveElementsOp,
   pasteElements as pasteElementsOp,
   removeElements as removeElementsOp,
@@ -41,6 +44,7 @@ import {
   setElementLocked,
   setElementOpacity as setElementOpacityOp,
   updateElementBox,
+  updateElementConfig,
   type CanvasClipboard,
   type NewElementSpec,
 } from "@/features/profile/layout/canvas-operations";
@@ -51,6 +55,12 @@ import {
   type BlockType,
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
+import {
+  DEFAULT_ELEMENT_BOX,
+  LINE_THICKNESS,
+  isLine,
+  type ElementBox,
+} from "@/features/profile/layout/layout-canvas";
 import {
   addBlock,
   addSection,
@@ -69,6 +79,7 @@ import {
   stepBlock,
   stepSection,
   updateBlockConfig,
+  updateBlockStyle,
   type ElementPlace,
   type Outcome,
 } from "@/features/profile/layout/layout-operations";
@@ -92,7 +103,15 @@ import {
   readCanvasAids,
   subscribeCanvasAids,
 } from "./canvas-aids";
-import { dropBox, nextInCycle, toggleInSelection } from "./element-geometry";
+import {
+  dropBox,
+  newElementBox,
+  nextInCycle,
+  pictureSize,
+  toggleInSelection,
+  visibleCanvasRect,
+  type UnitRect,
+} from "./element-geometry";
 import { BLOCK_HINT_ID, StudioCanvas, UNZOOM_VAR } from "./studio-canvas";
 import {
   IncompleteNotice,
@@ -162,13 +181,22 @@ import {
 import { hasAuthoredContent, hiddenEverywhere } from "./studio-blocks";
 import {
   NUDGE_UNIT,
-  alignBoxes,
   canvasFrame,
   deviceForWidth,
-  distributeBoxes,
   pageGutter,
+  type Alignment,
   type ZoomChoice,
 } from "./studio-geometry";
+import { differsFromPublished } from "./layout-history";
+import {
+  alignItems,
+  contentFollowsAlignment,
+  distributeItems,
+  naturalSizes,
+  textAlignFor,
+  visualItem,
+  type VisualItem,
+} from "./element-visual";
 import {
   elementCommand,
   escapeAction,
@@ -396,6 +424,7 @@ export function StudioWorkspace({
     setSelection,
     status,
     run,
+    amend,
     say,
     published,
     undo,
@@ -611,7 +640,13 @@ export function StudioWorkspace({
   );
   const defaultKey = useMemo(() => layoutKey(defaultLayout()), []);
   const currentKey = useMemo(() => layoutKey(layout), [layout]);
-  const differs = currentKey !== publishedKey;
+  // The editor's own corrections (a box hugging its content) are not a
+  // difference from what visitors see.
+  const differs = differsFromPublished(
+    currentKey,
+    publishedKey,
+    studio.corrected,
+  );
   const untouched = currentKey === defaultKey;
 
   const selectedPlace =
@@ -774,6 +809,27 @@ export function StudioWorkspace({
     );
   }, []);
 
+  /**
+   * The part of a canvas the owner can see, in its units: the artboard cut
+   * by the scrolling room and the window. Null when it is out of sight or
+   * not drawn yet (a canvas made in the same step), and new elements then
+   * go to the canvas's middle.
+   */
+  const visiblePart = useCallback((sectionId: string): UnitRect | null => {
+    const artboard = document.querySelector<HTMLElement>(
+      `[data-studio-canvas="${sectionId}"]`,
+    );
+    const scroller = scrollerRef.current;
+    if (!artboard || !scroller) return null;
+    const room = scroller.getBoundingClientRect();
+    return visibleCanvasRect(artboard.getBoundingClientRect(), {
+      left: Math.max(room.left, 0),
+      top: Math.max(room.top, 0),
+      right: Math.min(room.right, window.innerWidth),
+      bottom: Math.min(room.bottom, window.innerHeight),
+    });
+  }, []);
+
   const revealSection = useCallback((id: string) => {
     requestAnimationFrame(() =>
       document.querySelector(`[data-section-id="${id}"]`)?.scrollIntoView({
@@ -848,6 +904,31 @@ export function StudioWorkspace({
       focusAfter.current = focus ?? `[data-element-id="${ids[0]}"]`;
       revealElement(ids[0]);
     };
+    /**
+     * A new element's place, when the caller gave only its size (the
+     * palette, a picked image): centred on the part of the canvas on
+     * screen, stepped aside from an element already there
+     * (`newElementBox`). Worked out on the document the operation gets, so
+     * several added in one go (a few uploads landing) each see the others.
+     */
+    const placed = (
+      doc: ProfileLayout,
+      sectionId: string,
+      spec: NewElementSpec,
+      visible: UnitRect | null,
+    ): NewElementSpec => {
+      if (spec.box?.x !== undefined && spec.box.y !== undefined) return spec;
+      const section = doc.sections.find((one) => one.id === sectionId);
+      if (section?.kind !== "canvas") return spec;
+      const size = { ...DEFAULT_ELEMENT_BOX[spec.type], ...spec.box };
+      const box = newElementBox(
+        size,
+        section.aspect,
+        section.elements.map((element) => element.box),
+        visible,
+      );
+      return { ...spec, box };
+    };
     /** An element on a canvas, or on a new canvas made in the same step. */
     const addElementTo = (
       sectionId: string | null,
@@ -855,12 +936,22 @@ export function StudioWorkspace({
       focus?: string,
     ) => {
       const language = latest.current.lang;
+      const visible = sectionId ? visiblePart(sectionId) : null;
       const outcome = run(
         (doc) => {
-          if (sectionId) return addElementOp(doc, sectionId, spec);
+          if (sectionId)
+            return addElementOp(
+              doc,
+              sectionId,
+              placed(doc, sectionId, spec, visible),
+            );
           const made = addCanvasSection(doc);
           if (!made.ok || !made.focus) return made;
-          return addElementOp(made.layout, made.focus, spec);
+          return addElementOp(
+            made.layout,
+            made.focus,
+            placed(made.layout, made.focus, spec, null),
+          );
         },
         {
           type: spec.type === "block" ? spec.block : undefined,
@@ -891,10 +982,12 @@ export function StudioWorkspace({
         ? current.sections.find((one) => one.id === sectionId)
         : undefined;
       if (canvas?.kind === "canvas") {
-        const at = options.at ?? { x: 0.5, y: canvas.aspect / 2 };
+        // Where it was dropped, or, picked from a list, where new elements go.
         addElementTo(canvas.id, {
           type: "image",
-          box: dropBox(at, canvas.aspect, options.size),
+          box: options.at
+            ? dropBox(options.at, canvas.aspect, options.size)
+            : pictureSize(canvas.aspect, options.size),
           config: { source },
         });
         return;
@@ -951,33 +1044,53 @@ export function StudioWorkspace({
       setHasClipboard(true);
       return true;
     };
-    /** Moves boxes computed from the current ones (align, distribute), as one step. */
-    const placeBoxes = (
+    /**
+     * Moves elements to boxes worked out from what they draw (align,
+     * distribute), as one step. Locked ones count and stay. Aligned to a
+     * side, a text's words, and the content of a block that can be
+     * narrower than its box (`contentFollowsAlignment`), go there too.
+     */
+    const arrangeElements = (
       ids: readonly string[],
-      arrange: (
-        boxes: ElementPlace["element"]["box"][],
-        aspect: number,
-      ) => ElementPlace["element"]["box"][],
+      arrange: (items: VisualItem[], aspect: number) => Map<string, ElementBox>,
+      how?: Alignment,
     ) => {
-      const places = placesOf(latest.current.layout, ids).filter(
-        (place) => !place.element.locked,
-      );
-      if (!places.length) {
+      const places = placesOf(latest.current.layout, ids);
+      if (!places.length) return;
+      if (places.every((place) => place.element.locked)) {
         say(refusalMessage(latest.current.lang, "locked"), "error");
         return;
       }
       const boxes = arrange(
-        places.map((place) => place.element.box),
+        places.map(({ element }) =>
+          visualItem(element, naturalSizes.get(element.id)),
+        ),
         places[0].section.aspect,
       );
+      const words = how ? textAlignFor(how) : null;
       run((doc) =>
-        chain(doc, places, (current, place) =>
-          updateElementBox(
-            current,
-            place.element.id,
-            boxes[places.indexOf(place)],
-          ),
-        ),
+        chain(doc, places, (current, { element }) => {
+          const box = boxes.get(element.id);
+          let outcome: Outcome = box
+            ? updateElementBox(current, element.id, box)
+            : { ok: true, layout: current };
+          if (!outcome.ok || !words || element.locked) return outcome;
+          if (element.type === "text" && element.config.align !== words)
+            outcome = updateElementConfig(outcome.layout, element.id, {
+              align: words,
+            });
+          else if (
+            element.type === "block" &&
+            contentFollowsAlignment(element.config.block) &&
+            element.config.block.style.align !== words
+          )
+            outcome = updateBlockStyle(
+              outcome.layout,
+              element.config.block.id,
+              { align: words },
+            );
+          return outcome;
+        }),
       );
     };
     const addAt = (
@@ -1404,11 +1517,26 @@ export function StudioWorkspace({
         });
       },
       alignElements: (ids, how) =>
-        placeBoxes(ids, (boxes, aspect) => alignBoxes(boxes, how, aspect)),
-      distributeElements: (ids, axis) =>
-        placeBoxes(ids, (boxes, aspect) =>
-          distributeBoxes(boxes, axis, aspect),
+        arrangeElements(
+          ids,
+          (items, aspect) => alignItems(items, how, aspect),
+          how,
         ),
+      distributeElements: (ids, axis) =>
+        arrangeElements(ids, (items, aspect) =>
+          distributeItems(items, axis, aspect),
+        ),
+      hugElement: (id, height) =>
+        amend((doc) => {
+          // A line hugs its stroke around its middle, and keeps the
+          // thickness as its own from then on.
+          const place = findElement(doc, id);
+          return place && isLine(place.element)
+            ? setLineThickness(doc, id, height)
+            : hugElementOp(doc, id, height);
+        }),
+      fitImage: (id, natural) =>
+        amend((doc) => fitImageToPicture(doc, id, natural)),
       cycleElement: (id, direction) => {
         const place = findElement(latest.current.layout, id);
         if (!place) return;
@@ -1433,6 +1561,8 @@ export function StudioWorkspace({
     removeNow,
     removeSectionNow,
     canvasForInsert,
+    visiblePart,
+    amend,
   ]);
 
   const insertClick = useCallback(
@@ -1555,22 +1685,15 @@ export function StudioWorkspace({
     [startMove, startResize, startRotate, startMarquee],
   );
 
-  /** A choice from the palette's "Canvas" tab, on the canvas it names. */
+  /**
+   * A choice from the palette's "Canvas" tab, on the canvas it names, in
+   * the size it starts at; where it lands is the workspace's
+   * (`newElementBox`: the middle of what is on screen, stepped aside from
+   * whatever is already there).
+   */
   const addFromPalette = useCallback(
     (choice: NewElementChoice) => {
       const target = canvasForInsert();
-      const section = target
-        ? latest.current.layout.sections.find((one) => one.id === target)
-        : undefined;
-      // New elements step down and across a little, so several added in a
-      // row are not one on top of another.
-      const count = section?.kind === "canvas" ? section.elements.length : 0;
-      const shift = (count % 6) * 0.03;
-      const at = (box: { w: number; h: number }) => ({
-        x: 0.05 + shift,
-        y: 0.05 + shift,
-        ...box,
-      });
       if (choice.type === "text") {
         // On a desktop the keyboard goes straight into its field, which the
         // properties draw in the same pass as the selection; a phone's sheet
@@ -1579,28 +1702,31 @@ export function StudioWorkspace({
           createdFocus.current = "[data-studio-element-text]";
         actions.addElement(target, {
           type: "text",
-          box: at({ w: 0.5, h: 0.1 }),
+          box: { w: 0.5, h: 0.1 },
         });
       } else if (choice.type === "image")
         actions.addElement(target, {
           type: "image",
-          box: at({ w: 0.3, h: 0.3 }),
+          box: { w: 0.3, h: 0.3 },
         });
       else if (choice.type === "shape")
         actions.addElement(target, {
           type: "shape",
-          box: at(
+          // A line's box is its stroke.
+          box:
             choice.shape === "line"
-              ? { w: 0.4, h: 0.02 }
+              ? { w: 0.4, h: LINE_THICKNESS.default }
               : { w: 0.25, h: 0.25 },
-          ),
-          config: { shape: choice.shape },
+          config:
+            choice.shape === "line"
+              ? { shape: "line", thickness: LINE_THICKNESS.default }
+              : { shape: choice.shape },
         });
       else
         actions.addElement(target, {
           type: "block",
           block: choice.block,
-          box: at({ w: 0.4, h: 0.25 }),
+          box: { w: 0.4, h: 0.25 },
         });
       // A new text waits for its words: the field is ready for them.
       if (choice.type === "text") {
@@ -2446,7 +2572,7 @@ export function StudioWorkspace({
               lang={lang}
               onConfirm={() => {
                 const thenLeave = leaveAfterPublish;
-                void studio.publish({ rewrite: true }).then((done) => {
+                void studio.publish().then((done) => {
                   if (done && thenLeave) void goToProfile();
                 });
               }}

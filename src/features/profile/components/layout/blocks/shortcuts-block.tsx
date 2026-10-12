@@ -133,13 +133,24 @@ function shortcut(
 }
 
 /**
+ * The row's container as a canvas draws it: the same circles, wrapping into
+ * rows inside the box instead of scrolling sideways, without the side inset
+ * the row keeps under the header, and laid out along the block's own
+ * alignment. Written inline because the row's rules in profile.css are
+ * unlayered and would win over any utility.
+ */
+const ALIGNED = { start: "flex-start", center: "center", end: "flex-end" };
+
+/**
  * The profile's workspaces with their counts: the row of circles under the
- * header (profile.css), or a grid of tiles for a column.
+ * header (profile.css), or a grid of tiles for a column. In a canvas the
+ * row wraps, so every item fits the element's box.
  */
 export function ShortcutsBlock({
   block,
   bundle,
   lang,
+  placement,
 }: BlockViewProps<"shortcuts">) {
   const items = block.config.items.map((item) => ({
     item,
@@ -153,7 +164,20 @@ export function ShortcutsBlock({
   );
   if (block.config.variant === "row")
     return (
-      <nav className="profile-stats" aria-label={label}>
+      <nav
+        className="profile-stats"
+        aria-label={label}
+        style={
+          placement.embedded
+            ? {
+                flexWrap: "wrap",
+                overflowX: "visible",
+                marginInline: 0,
+                justifyContent: ALIGNED[block.style.align],
+              }
+            : undefined
+        }
+      >
         {items.map((entry) => (
           <Link key={entry.item} href={entry.href}>
             <span className="profile-stat-label">

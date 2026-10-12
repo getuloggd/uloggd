@@ -114,6 +114,16 @@ export type ResolvedImage = {
   sensitive: boolean;
 };
 
+/** A resolved picture's own size, when its source knows it, for its proportions. */
+export function naturalSize(image: {
+  width: number | null;
+  height: number | null;
+}): { width: number; height: number } | null {
+  return image.width && image.height && image.width > 0 && image.height > 0
+    ? { width: image.width, height: image.height }
+    : null;
+}
+
 /** The reads behind a ProfileBundle, by name. */
 export function profileBundleRequests(
   username: string,
@@ -717,7 +727,7 @@ export function layoutBackgrounds(
  * page and keyed by `imageSourceKey`, so the frames (which cannot wait on a
  * read of their own without holding back what they frame) draw them from
  * the map. A background the read cannot resolve is left out and the frame
- * draws its colour alone.
+ * draws nothing behind its content.
  */
 export async function resolveLayoutBackgrounds(
   layout: ProfileLayout,

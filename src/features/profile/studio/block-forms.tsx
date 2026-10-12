@@ -21,7 +21,6 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import {
   BackgroundField,
   ChoiceChips,
-  ColorField,
   CornersField,
   Field,
   ImageSourceField,
@@ -685,8 +684,8 @@ const BLOCK_RADII = ["none", "sm", "md", "lg", "xl"] as const;
 
 /**
  * A block's look, whatever its type: its surface and spacing as before, and
- * what schema 2 added (a background of its own, corners, a border, a shadow
- * and a text colour). Colours are the owner's, kept as hex in the document.
+ * what schema 2 added (a background picture of its own, corners, a border
+ * and a shadow). Its text is always the theme's colour.
  */
 export function BlockStyleForm({
   style,
@@ -776,19 +775,6 @@ export function BlockStyleForm({
           { value: "lg", label: tri(lang, "Forte", "Strong", "Fuerte") },
         ]}
         onChange={(shadow) => onChange({ shadow })}
-      />
-      <ColorField
-        label={tri(lang, "Cor do texto", "Text colour", "Color del texto")}
-        value={style.textColor}
-        auto
-        lang={lang}
-        hint={tri(
-          lang,
-          "Automática segue o tema de quem visita e o fundo por trás.",
-          "Automatic follows the visitor's theme and the background behind it.",
-          "Automático sigue el tema de quien visita y el fondo de detrás.",
-        )}
-        onChange={(textColor) => onChange({ textColor })}
       />
       <BackgroundField
         value={style.background}

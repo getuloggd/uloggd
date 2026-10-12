@@ -100,11 +100,15 @@ test("the canvas templates place placeholders, words in the reader's language an
     const built = template.build(id, "es");
     const canvas = built.sections.find((section) => section.kind === "canvas");
     assert.ok(canvas && canvas.kind === "canvas", template.id);
-    // Images are placeholders the owner fills: no source, nothing drawn.
+    // Pictures are placeholders the owner fills (an image with no source,
+    // or a canvas background with no image yet): nothing drawn until then.
     const images = canvas.elements.filter(
       (element) => element.type === "image",
     );
-    assert.ok(images.length >= 1, template.id);
+    assert.ok(
+      images.length >= 1 || canvas.background?.media === null,
+      template.id,
+    );
     for (const image of images)
       if (image.type === "image") assert.equal(image.config.source, null);
     // Every box lies inside the canvas.
@@ -130,21 +134,54 @@ test("the canvas templates place placeholders, words in the reader's language an
           : [],
       );
     assert.notDeepEqual(words, portuguese, `${template.id} is translated`);
-    // A text left at the theme's colour sits on a backdrop toned dark, so
-    // it is drawn light in the light theme too, as the dark picture or card
-    // under it needs.
-    const automatic = canvas.elements.filter(
-      (element) => element.type === "text" && element.config.color === null,
-    );
-    if (automatic.length) {
-      assert.ok(canvas.background?.color, template.id);
-      assert.equal(canvas.background?.tone, "dark", template.id);
-    }
     // The embedded blocks count like any other: one of each here.
     const embedded = [...layoutElements(built)].filter(
       ({ element }) => element.type === "block",
     );
     assert.ok(embedded.length >= 1, template.id);
+  }
+});
+
+/** Whether two boxes overlap at all. */
+const overlap = (
+  a: { x: number; y: number; w: number; h: number },
+  b: { x: number; y: number; w: number; h: number },
+) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+test("every canvas template reads in every theme, with or without its pictures", () => {
+  // Text has no colour of its own: it is the theme's, turned light only by
+  // a background picture darkened enough. So no words sit on a shape that
+  // is more than a faint tint (a shape cannot tone what is over it), and a
+  // background waiting for its picture is already darkened past the half
+  // that tones it dark, so the words turn light the moment one is chosen
+  // and read as on the page until then.
+  for (const template of CANVAS_TEMPLATES) {
+    let counter = 0;
+    const built = template.build(
+      () => `r${String(++counter).padStart(5, "0")}`,
+      "pt-BR",
+    );
+    for (const section of built.sections) {
+      if (section.kind !== "canvas") continue;
+      if (section.background) {
+        assert.equal(section.background.tone, "auto", template.id);
+        assert.ok(section.background.dim >= 50, template.id);
+      }
+      section.elements.forEach((element, index) => {
+        if (element.type !== "text" && element.type !== "block") return;
+        if (element.type === "text")
+          for (const key of ["color", "background"])
+            assert.equal(key in element.config, false, `${template.id} ${key}`);
+        for (const under of section.elements.slice(0, index)) {
+          if (under.type !== "shape" || !overlap(under.box, element.box))
+            continue;
+          assert.ok(
+            under.config.fill === null || under.opacity <= 0.2,
+            `${template.id}: words over a solid shape`,
+          );
+        }
+      });
+    }
   }
 });
 

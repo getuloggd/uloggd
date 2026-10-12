@@ -139,7 +139,7 @@ function render(actions: ModerationAction[]) {
   ).replace(/<!-- -->/g, "");
 }
 
-test("an audit line offers its report and its content", () => {
+test("an audit line offers its case and its content", () => {
   const html = render([
     line({
       report_id: REPORT,
@@ -151,7 +151,8 @@ test("an audit line offers its report and its content", () => {
       },
     }),
   ]);
-  assert.match(html, />Ver a denúncia</);
+  // The report it decided is opened as its case, beside the queue.
+  assert.match(html, />Ver o caso</);
   // In a new tab, like every other link out of the console.
   assert.match(
     html,
@@ -159,31 +160,31 @@ test("an audit line offers its report and its content", () => {
   );
   // A decision about an account has neither.
   const account = render([line({ action: "USER_WARNED" })]);
-  assert.doesNotMatch(account, /Ver a denúncia|Abrir o conteúdo/);
+  assert.doesNotMatch(account, /Ver o caso|Abrir o conteúdo/);
 });
 
-test("the console reads 'Minhas' and a report by id from the database", async () => {
+test("the console reads 'Meus' and a report's case from the database", async () => {
   const source = await readFile(
     path.join(process.cwd(), "src/features/moderation/server/console-read.ts"),
     "utf8",
   );
+  // "Meus" is the database's MINE, beside the tab it narrows.
+  assert.match(source, /case_status=>\$\{caseStatusParam\(state\)\}::text/);
+  const filters = await readFile(
+    path.join(process.cwd(), "src/features/moderation/queue-filters.ts"),
+    "utf8",
+  );
+  assert.match(filters, /return state\.mine \? "MINE" : state\.status;/);
+  // A named report is read in whatever state it is, whatever reason or kind
+  // the address still names, so a filter left on cannot make it read as gone,
+  // and its case opens beside the list.
   assert.match(
     source,
-    /taken_by_me=>\$\{state\.mine && !state\.report\}::boolean/,
+    /moderation_reports\(report_status=>\$\{"ALL"\}::text,page_limit=>\$\{1\},page_offset=>\$\{0\},report_ids=>\$\{sql\.param\(\[report\]\)\}::uuid\[\]\)/,
   );
   assert.match(
     source,
-    /report_ids=>\$\{state\.report \? sql\.param\(\[state\.report\]\) : null\}::uuid\[\]/,
-  );
-  assert.match(
-    source,
-    /select status, report_count, mine from public\.moderation_report_counts/,
-  );
-  // A named report is read whatever reason or kind the address still names,
-  // so a filter left on cannot make it read as gone.
-  assert.match(
-    source,
-    /report_reason=>\$\{named \? null : state\.reason\}::text,target_kind=>\$\{named \? null : state\.kind\}::text/,
+    /state\.caseKey \?\?\s+\(state\.report \? await caseOfReport\(db, state\.report\) : null\)/,
   );
   const consoleSource = await readFile(
     path.join(
@@ -194,6 +195,6 @@ test("the console reads 'Minhas' and a report by id from the database", async ()
   );
   assert.match(
     consoleSource,
-    /function openReport\(reportId: string\) \{[\s\S]{0,300}reason: null,\s*kind: null,/,
+    /function openReport\(reportId: string\) \{[\s\S]{0,200}report: reportId, caseKey: null/,
   );
 });
