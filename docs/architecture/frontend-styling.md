@@ -224,7 +224,11 @@ away, never the loudest control; `consolePanelClass`,
 `moderation-console.tsx` (`queue-view.tsx`, `account-panel.tsx`,
 `audit-log.tsx`), and its placeholders are shared with the route's
 `loading.tsx` (`console-skeletons.tsx`, `consoleFrameClass`), so the two
-cannot drift. From `lg` the queue is two panes as tall as the window
+cannot drift. The fourth view, `arcade` (the review queue, the published
+games and, for admins, who may publish and review), lives with its feature in
+`src/features/arcade/components/moderation/`, its controls on the same
+console classes; `console-skeletons.tsx` draws its placeholder from that
+folder's `arcade-skeletons.tsx`. From `lg` the queue is two panes as tall as the window
 (`lg:h-[calc(100dvh-8rem)]`) that scroll on their own, the list of cases
 beside the open case, with the filter bar across both; below `lg` the case
 opens in a sheet (`case-sheet.tsx`: the whole screen on a phone, a panel from

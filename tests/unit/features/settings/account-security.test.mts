@@ -259,7 +259,7 @@ test("the skeleton draws the tab that was asked for", () => {
   const general = renderToStaticMarkup(
     createElement(SettingsSkeleton, { tab: "general" }),
   );
-  // Nine tab slots in the real tab's box, not ten pills.
+  // One slot per tab in the real tab's box, not a row of pills.
   assert.equal(general.match(/min-h-10\.5/g)?.length, SETTINGS_TABS.length);
   assert.doesNotMatch(general, /rounded-7/);
   assert.match(general, /md:grid-cols-2/);

@@ -67,6 +67,13 @@ next-env.d.ts
 __pycache__/
 .visual/
 
+# The Arcade SDK's build output (npm run arcade-sdk:build), and what
+# installing or building its template writes
+/packages/arcade-sdk/dist/
+/packages/arcade-sdk/node_modules/
+/packages/arcade-sdk/template/node_modules/
+/packages/arcade-sdk/template/dist/
+
 # Qirvox snapshots and indexes (rebuildable from the catalogue)
 .qirvox/
 qirvox/target/

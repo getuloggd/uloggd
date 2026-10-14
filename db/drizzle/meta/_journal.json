@@ -15,6 +15,13 @@
       "when": 1791057511831,
       "tag": "0001_identity_metadata",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791859449849,
+      "tag": "0002_passkey_sessions",
+      "breakpoints": true
     }
   ]
 }

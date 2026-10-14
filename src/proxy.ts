@@ -1,7 +1,7 @@
-import { sessionFromHeaders } from "@/server/auth/session";
+import { sessionFromHeaders, type AuthSession } from "@/server/auth/session";
 import { NextResponse, type NextRequest } from "next/server";
 import { defaultLocale, locales } from "@/shared/i18n/dictionaries";
-import { apiReader, orderedOrigins } from "@/server/api/api-origin";
+import { apiReader, orderedOrigins, reachApi } from "@/server/api/api-origin";
 import type { AccountState } from "@/features/auth/account-types";
 import type { OwnAgeProfile } from "@/features/age/own-age-profile";
 import { hasAuthSessionCookie } from "@/integrations/better-auth/cookies";
@@ -9,6 +9,17 @@ import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { E2E_ENABLED } from "@/server/testing/e2e";
 import { DOCS_SECTIONS } from "@/features/docs/api-reference";
 import { maintenanceBlocked } from "@/server/runtime/maintenance";
+import { arcadeE2eOrigins } from "@/features/arcade/url-rules";
+import {
+  OPENER_POLICY,
+  PINNED_ORIGIN_HEADER,
+  PLAYER_PATH_PATTERNS,
+  PLAYER_PATH_SHAPE,
+  mediaOriginOf,
+  pinnableFrameOrigin,
+  playerContentSecurityPolicy,
+  playerPermissionsPolicy,
+} from "@/shared/security/content-security-policy";
 
 const ONBOARDED_COOKIE = "uloggd-onboarded";
 const ACTIVE_COOKIE = "uloggd-active";
@@ -61,6 +72,9 @@ const publicSegments = new Set([
   // link that unfurls as nothing.
   "opengraph-image",
   "twitter-image",
+  // The Arcade directory and store pages. The player documents under it are
+  // answered by the player branch below, before this list is ever read.
+  "arcade",
 ]);
 // Every top-level segment the app actually serves. A path outside this set has
 // no page behind it, and the proxy is the only place that can still set a real
@@ -114,6 +128,168 @@ async function checked<T>(read: Promise<T>): Promise<T | null> {
   }
 }
 
+/** The cookies the request carried, as one header for our own API. */
+function cookieHeader(request: NextRequest) {
+  return request.cookies
+    .getAll()
+    .map(({ name, value }) => `${name}=${value}`)
+    .join("; ");
+}
+
+/** The E2E fixture origins, honoured only under ULOGGD_E2E=1 (arcade.md 9.7). */
+const e2eOrigins = () => arcadeE2eOrigins(process.env);
+
+/**
+ * Every header of an Arcade player document (arcade.md 4.2). Each response
+ * the player branch returns goes through here, so the one that forgot its
+ * origin frames nothing: `frame-src 'none'` unless an origin is given, and
+ * the builder refuses any origin that is not a plain public https host (or
+ * an exact E2E origin). The static site policy never reaches these paths
+ * (`SITE_DOCUMENT_SOURCE` in next.config.ts), so this is the one CSP header
+ * the document gets.
+ */
+function withPlayerHeaders(response: NextResponse, origin: string | null) {
+  response.headers.set(
+    "Content-Security-Policy",
+    playerContentSecurityPolicy(
+      mediaOriginOf(process.env.NEXT_PUBLIC_MEDIA_BASE_URL),
+      origin,
+      { e2eOrigins: e2eOrigins() },
+    ),
+  );
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Permissions-Policy", playerPermissionsPolicy());
+  response.headers.set("Cross-Origin-Opener-Policy", OPENER_POLICY);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
+
+type PlayerDocument = {
+  kind: keyof typeof PLAYER_PATH_PATTERNS;
+  /** The slug (live) or the release id (review, test) the policy is asked about. */
+  target: string;
+  /** The app the test page names, which the policy's answer must match. */
+  app: string | null;
+};
+
+function playerDocumentOf(pathname: string): PlayerDocument | null {
+  for (const kind of ["live", "review", "test"] as const) {
+    const groups = PLAYER_PATH_PATTERNS[kind].exec(pathname)?.groups;
+    if (groups)
+      return {
+        kind,
+        target: kind === "live" ? groups.slug : groups.release,
+        app: groups.app ?? null,
+      };
+  }
+  return null;
+}
+
+/**
+ * The origin this document may frame, from `GET /api/arcade/frame-policy`.
+ *
+ * The one read in this file that never fails open: anything but a 200 whose
+ * origin passes the builder's grammar (and, for review and test, names the
+ * release and app in the path) pins nothing, and the document gets
+ * `frame-src 'none'`. `reachApi` rather than `apiReader`, which would put the
+ * path under /api/v1. The kind comes from the matched path, never from the
+ * request, and the query is built from the validated segments.
+ */
+async function pinnedOrigin(request: NextRequest, player: PlayerDocument) {
+  const query = new URLSearchParams({
+    kind: player.kind,
+    target: player.target,
+  });
+  try {
+    const response = await reachApi(
+      orderedOrigins(request.nextUrl.host),
+      `/api/arcade/frame-policy?${query}`,
+      { headers: { cookie: cookieHeader(request) }, cache: "no-store" },
+    );
+    if (response.status !== 200) return null;
+    const policy = (await response.json().catch(() => null)) as {
+      origin?: unknown;
+      app_id?: unknown;
+      release_id?: unknown;
+    } | null;
+    const origin = pinnableFrameOrigin(
+      typeof policy?.origin === "string" ? policy.origin : null,
+      e2eOrigins(),
+    );
+    if (!origin) return null;
+    if (
+      player.kind !== "live" &&
+      (policy?.release_id !== player.target ||
+        (player.app !== null && policy?.app_id !== player.app))
+    )
+      return null;
+    return origin;
+  } catch (reason) {
+    console.error(
+      "[proxy] the frame policy could not be read; this player frames nothing:",
+      reason instanceof Error ? reason.message : reason,
+    );
+    return null;
+  }
+}
+
+/**
+ * The Arcade player documents: the live, review and test pages (arcade.md
+ * 4.1 and 4.2). A path shaped like one that fails the exact patterns is a
+ * 404; a valid one needs a session (review and test an MFA-verified one),
+ * and gets a policy whose `frame-src` is exactly the origin the database
+ * pins.
+ *
+ * The pinned origin travels to the page in `PINNED_ORIGIN_HEADER`. Whatever
+ * arrived under that name is dropped first, on every answer, so the page can
+ * trust the header to be this proxy's word; the page mounts no frame without
+ * it, which covers every way a render could skip this branch (a dotted path
+ * never reaches the proxy at all).
+ */
+async function playerDocument(request: NextRequest, lang: string) {
+  const { pathname } = request.nextUrl;
+  const headers = new Headers(request.headers);
+  headers.delete(PINNED_ORIGIN_HEADER);
+  const player = playerDocumentOf(pathname);
+  if (!player)
+    return withPlayerHeaders(
+      NextResponse.rewrite(new URL(`/${lang}/not-found`, request.url), {
+        status: 404,
+        request: { headers },
+      }),
+      null,
+    );
+  let current: AuthSession | null = null;
+  if (hasAuthSessionCookie(request.headers.get("cookie")))
+    try {
+      current = await sessionFromHeaders(request.headers);
+    } catch (reason) {
+      // Unknown is not signed out: the page renders and frames nothing.
+      console.error(
+        "[proxy] the session could not be read; this player frames nothing:",
+        reason instanceof Error ? reason.message : reason,
+      );
+      return withPlayerHeaders(
+        NextResponse.next({ request: { headers } }),
+        null,
+      );
+    }
+  if (!current) {
+    const url = new URL(`/${lang}/login`, request.url);
+    // The query too, like every other way to the login page.
+    url.searchParams.set("next", pathname + request.nextUrl.search);
+    return withPlayerHeaders(NextResponse.redirect(url), null);
+  }
+  if (player.kind !== "live" && mfaChallengeRequired(current)) {
+    const url = new URL(`/${lang}/auth/mfa`, request.url);
+    url.searchParams.set("next", pathname + request.nextUrl.search);
+    return withPlayerHeaders(NextResponse.redirect(url), null);
+  }
+  const origin = await pinnedOrigin(request, player);
+  if (origin) headers.set(PINNED_ORIGIN_HEADER, origin);
+  return withPlayerHeaders(NextResponse.next({ request: { headers } }), origin);
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (maintenanceBlocked(request.headers)) {
@@ -151,6 +327,10 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname = `/${detected}${pathname}`;
     return NextResponse.redirect(request.nextUrl);
   }
+  // First of everything once the locale is known: ahead of the redirects
+  // below, the E2E early return and the signout return, so no path skips the
+  // player policy (arcade.md 4.2).
+  if (PLAYER_PATH_SHAPE.test(pathname)) return playerDocument(request, lang);
   const segment = pathname.slice(lang.length + 2).split("/")[0] || "";
   // The profile's galleries moved to workspaces of their own. Redirected here
   // rather than from the pages, because `permanentRedirect` in a component
@@ -261,10 +441,7 @@ export async function proxy(request: NextRequest) {
   // runtime, so it finds its own address exactly the way a page does.
   const siteApi = apiReader(
     orderedOrigins(request.nextUrl.host),
-    request.cookies
-      .getAll()
-      .map(({ name, value }) => `${name}=${value}`)
-      .join("; "),
+    cookieHeader(request),
   );
   const onboarding = pathname.startsWith(`/${lang}/onboarding`);
   // The library step is an offer, not a gate. It has to stay reachable after
@@ -281,9 +458,11 @@ export async function proxy(request: NextRequest) {
   if (signout) return response;
   const suspendedScreen = pathname === `/${lang}/suspended`;
 
-  // A suspended account is locked out of the whole site, so this runs before
-  // onboarding and MFA. Signing out stays reachable, otherwise they would have
-  // no way to leave the account. Reads their own row, allowed by RLS.
+  // A suspended account is locked out of every page that reaches this, so it
+  // runs before onboarding and MFA. The Arcade player documents answer
+  // earlier, and their launch refuses a suspended caller itself (arcade.md
+  // 4.5). Signing out stays reachable, otherwise they would have no way to
+  // leave the account. Reads their own row, allowed by RLS.
   if (!signout && !callback) {
     const knownActive =
       !suspendedScreen && request.cookies.get(ACTIVE_COOKIE)?.value === user.id;
@@ -339,11 +518,15 @@ export async function proxy(request: NextRequest) {
   }
   // Profile Studio is here too: the database refuses profile writes from a
   // session that owes its second factor, so the editor would open and then
-  // fail every save.
+  // fail every save. So is an app's Arcade section, whose every write the
+  // database refuses without an MFA-verified session.
   const mfaProtected =
     pathname.startsWith(`/${lang}/settings`) ||
     pathname.startsWith(`/${lang}/studio`) ||
-    pathname.startsWith(`/${lang}/moderation`);
+    pathname.startsWith(`/${lang}/moderation`) ||
+    new RegExp(`^/${lang}/developers/applications/[^/]+/arcade(?:/|$)`).test(
+      pathname,
+    );
   if (mfaProtected) {
     const challenge = mfaChallengeRequired(current);
     if (challenge === true) {

@@ -1,0 +1,56 @@
+{
+  "name": "@uloggd/arcade-sdk",
+  "version": "0.1.0",
+  "description": "The SDK for games on Uloggd Arcade: the in-game client, a mock for local development, and identity token verification for game servers.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js",
+      "default": "./dist/client.js"
+    },
+    "./mock": {
+      "types": "./dist/mock.d.ts",
+      "import": "./dist/mock.js",
+      "default": "./dist/mock.js"
+    },
+    "./host": {
+      "types": "./dist/host.d.ts",
+      "import": "./dist/host.js",
+      "default": "./dist/host.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js",
+      "default": "./dist/server/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "keywords": [
+    "uloggd",
+    "arcade",
+    "games",
+    "sdk",
+    "iframe"
+  ],
+  "homepage": "https://uloggd.com/en/developers/docs/arcade",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/uesleibros/uloggd.git",
+    "directory": "packages/arcade-sdk"
+  },
+  "bugs": {
+    "url": "https://uloggd.com/en/developers/docs/arcade"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  }
+}

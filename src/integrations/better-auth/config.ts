@@ -96,7 +96,23 @@ export const recentSignInPaths = new Set([
   "/passkey/verify-registration",
 ]);
 
-/** Runs after the official 2FA plugin; pending password challenges have no newSession. */
+/**
+ * Runs after the official 2FA plugin; pending password challenges have no
+ * newSession.
+ *
+ * It also records how a session signed in. A passkey sign-in ends at
+ * /passkey/verify-authentication, which creates the session it answers with
+ * (`newSession`), and only that session is marked: a passkey ceremony run
+ * while another session is open never upgrades the open one. The mark then
+ * stays with that session row for its life. An account with two-factor still
+ * owes its code afterwards (`mfaChallengeRequired`), and /two-factor/verify-totp
+ * on a signed-in session answers with the same session rather than a new one,
+ * so the code keeps the mark. Every session Better Auth creates anywhere else
+ * starts unmarked: a password sign-in finished with a code is a new session
+ * made by the two-factor plugin, and finishing a two-factor enrolment or
+ * turning two-factor off rotates to a new session, each from the field's
+ * default.
+ */
 export function assurancePlugin(
   database: NodePgDatabase<typeof schema>,
 ): BetterAuthPlugin {
@@ -155,9 +171,26 @@ export function assurancePlugin(
             context.path === "/sign-in/email" ||
             context.path === "/two-factor/enable" ||
             context.path === "/two-factor/disable" ||
-            context.path === "/passkey/verify-registration",
+            context.path === "/passkey/verify-registration" ||
+            context.path === "/passkey/verify-authentication",
           handler: createAuthMiddleware(async (context) => {
             if (isAPIError(context.context.returned)) return;
+            if (context.path === "/passkey/verify-authentication") {
+              // Only the session this sign-in created, never the one the
+              // request may have arrived with.
+              const signedIn = context.context.newSession;
+              if (!signedIn) return;
+              await database
+                .update(schema.session)
+                .set({ passkeyVerified: true })
+                .where(
+                  and(
+                    eq(schema.session.id, signedIn.session.id),
+                    eq(schema.session.userId, signedIn.user.id),
+                  ),
+                );
+              return;
+            }
             const current =
               context.context.newSession ?? context.context.session;
             if (!current) return;
@@ -399,6 +432,12 @@ export function createUloggdAuth(
       cookieCache: { enabled: false },
       additionalFields: {
         mfaVerified: { type: "boolean", input: false, defaultValue: false },
+        // Set only by the assurance plugin after a passkey sign-in.
+        passkeyVerified: {
+          type: "boolean",
+          input: false,
+          defaultValue: false,
+        },
       },
     },
     account: {

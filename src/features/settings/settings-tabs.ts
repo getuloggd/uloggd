@@ -9,7 +9,10 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
  *
  * Data is last, after Security, on purpose: it holds the buttons that cannot
  * be undone (clearing data, deleting the account), and they should not sit
- * next to the sections people open by habit.
+ * next to the sections people open by habit. Arcade sits beside Conexões:
+ * both are about what an outside service knows of the account. The consent
+ * dialog sends players to "Configurações > Arcade", so it is a tab of its
+ * own with that name.
  */
 export const SETTINGS_TABS = [
   "general",
@@ -18,6 +21,7 @@ export const SETTINGS_TABS = [
   "privacy",
   "appearance",
   "connections",
+  "arcade",
   "import",
   "security",
   "data",
@@ -46,6 +50,8 @@ export function settingsTabLabel(tab: SettingsTab, lang: UiLang) {
       return tri(lang, "Aparência", "Appearance", "Apariencia");
     case "connections":
       return t.connections;
+    case "arcade":
+      return "Arcade";
     case "import":
       return tri(lang, "Importar", "Import", "Importar");
     case "security":

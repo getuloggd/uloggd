@@ -231,5 +231,19 @@ export async function resolvePushTarget(
       // The one moderation notice with somewhere to go, and the only page a
       // suspended account is allowed to open anyway.
       return `/${lang}/suspended`;
+
+    case "arcade_release_decided":
+    case "arcade_listing_decided":
+    case "arcade_app_suspended":
+    case "arcade_app_restored":
+    case "arcade_app_hidden":
+      // The game's Arcade page in the portal, where the decision, its reasons
+      // and the timeline are. The target is the Arcade app, whose id is the
+      // developer app's it was enabled on; anything else opens the list.
+      return target && UUID.test(target)
+        ? `/${lang}/developers/applications/${target}/arcade`
+        : `/${lang}/developers/applications`;
   }
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

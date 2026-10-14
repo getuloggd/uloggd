@@ -15,6 +15,7 @@ src/
     cache/             Bounded cache policy, store, background work, Next handler
     media/             Sharp processing, screening, download, cleanup, migration
     logging/           Server diagnostics
+    net/               The SSRF-safe fetcher for developer URLs (Arcade checks)
     runtime/           Plain Node worker memory plan and guard
     seo/               Share-card rendering, metadata and render cache
     testing/           Explicitly gated browser fixture mode
@@ -36,16 +37,19 @@ src/
     constants/         Site config, fonts, motion and country constants
     hooks/             Generic browser hooks
     i18n/              UI text and server-loaded dictionaries
+    security/          The CSP, Permissions-Policy and COOP builder
     navigation/        URL, scroll and chunk-recovery helpers
     text/              Emoji and Markdown text utilities
     utils/             Dates, IDs, class names and synchronized toggles
   styles/              Global entrypoint, tokens, resets and shared rules
 scripts/
-  db/ media/ catalog/ e2e/ deploy/ integrations/ maintenance/ qirvox/ testing/
+  arcade/ db/ media/ catalog/ e2e/ deploy/ integrations/ maintenance/ qirvox/ testing/
 tests/
-  unit/features/ unit/server/ unit/integrations/ unit/shared/ unit/scripts/
+  unit/features/ unit/server/ unit/integrations/ unit/shared/ unit/scripts/ unit/packages/
   db/ e2e/ helpers/
 qirvox/                Qirvox search engine (Rust workspace): core/, node/, server/, bench/
+packages/
+  arcade-sdk/          @uloggd/arcade-sdk (MIT, published by the owner): src/, template/, scripts/
 docs/
   architecture/ operations/ product/ legal/ development/ qirvox/
 supabase/migrations/   Existing migration history, unchanged
@@ -53,7 +57,7 @@ content/docs/          Fumadocs source, unchanged
 public/                Public asset URLs, unchanged
 ```
 
-Only folders with actual responsibilities and files are created. Feature names follow the product, including auth, age, activity, awards, catalog, comments, connections, cookies, drafts, games, home, imports, install, journal, legal, library, lists, moderation, notifications, play, privacy, profile, reviews, screenshots, search, series, settings, stats, tierlists and wallet. Developer documentation has its own `docs` feature.
+Only folders with actual responsibilities and files are created. Feature names follow the product, including auth, age, activity, arcade, awards, catalog, comments, connections, cookies, drafts, games, home, imports, install, journal, legal, library, lists, moderation, notifications, play, privacy, profile, reviews, screenshots, search, series, settings, stats, tierlists and wallet. Developer documentation has its own `docs` feature.
 
 ## Dependency rules
 
@@ -79,6 +83,7 @@ Domain readers use the existing API and PostgreSQL queries. Better Auth verifies
 - **Hook:** Domain hooks stay in that feature; generic clock/motion/API hooks belong to `shared/hooks`.
 - **Type:** Domain contracts live outside component implementation files. For example, activity entries and connection people are in their domain's `types.ts`; settings profile shapes are in settings contracts. Provider declarations live beside the provider, including Backloggd's parser declaration and IGDB's plain Node clients.
 - **Script:** Database checks in `scripts/db`, media maintenance in `scripts/media`, deployment in `scripts/deploy`, the search engine's export, indexer and benchmarks in `scripts/qirvox`. Keep the existing npm command as the stable entrypoint.
+- **Published package:** `packages/arcade-sdk` is the Arcade SDK games install from npm, under MIT while the repository stays GPL-3.0. It imports nothing from `src`; uloggd imports its `src` through the `@arcade-sdk/*` alias, and only from `src/features/arcade`, the Arcade fixture server and tests (`check:architecture` enforces both). It is built with `npm run arcade-sdk:build` and published only by the owner (`docs/architecture/arcade.md` 6.1).
 - **Search engine:** Qirvox's Rust code lives in `qirvox/` (see `docs/qirvox/README.md`). `qirvox/core` stays free of Node, HTTP and database code; adapters (`qirvox/node`, `qirvox/server`) wrap it. Product rules for a kind of document (games today) live in its adapter on the TypeScript side, not in the engine.
 - **Style:** Tailwind utilities in the component (see `frontend-styling.md`). Tokens, reset, base and motion in `src/styles`; a stylesheet only for what CSS does better, beside its component.
 

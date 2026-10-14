@@ -1,0 +1,67 @@
+---
+title: Arcade
+icon: Joystick
+description: O diretório, as páginas da loja e as chaves de identidade, e as rotas só para sessão por trás do portal e das Configurações.
+full: true
+---
+
+Três tipos de rota moram aqui. Como o Arcade funciona, e como fazer um jogo
+para ele, está nos [guias do Arcade](/developers/docs/arcade).
+
+- **Públicas**: o diretório, uma página da loja e as chaves de identidade
+  respondem a qualquer um, sem chave e sem sessão.
+- **As do desenvolvedor**, em `/api/v1/account/apps/{id}/arcade`: a página da
+  loja e os lançamentos de um jogo. Só para sessão, e o banco não muda nada
+  para uma sessão que não passou pela verificação em duas etapas (`403` com
+  `reason` `mfa_required`). Enviar um lançamento ou a página da loja, tornar
+  um lançamento ao vivo e remover o jogo exigem também uma sessão que entrou
+  nos últimos 15 minutos: uma mais antiga recebe `403 forbidden` com `reason`
+  `reauthentication_required`, e o caminho é entrar de novo.
+- **As do jogador**, em `/api/v1/account/arcade/grants`: os jogos que o
+  jogador deixou saber quem ele é. Só para sessão.
+
+Uma chave recebe `403 forbidden` em toda rota só para sessão: nesta fase,
+nenhum escopo abre a uma chave um jogo, ou os jogos de um jogador.
+
+Toda resposta vem em `data`, como no resto da API. O diretório acrescenta
+`next`, o cursor dele; o conjunto de chaves é a única exceção, um JSON Web Key
+Set comum que qualquer verificador lê.
+
+<Resource slug="arcade" />
+
+## Recusas
+
+Uma recusa do Arcade traz um `reason`, uma palavra para agir, ao lado do
+`code` de sempre:
+
+```json
+{
+  "error": {
+    "code": "conflict",
+    "message": "Another app already uses that origin.",
+    "reason": "origin_in_use"
+  }
+}
+```
+
+| Status | `code`            | `reason` nestas rotas                                                                                                                                                                                                                                 |
+| ------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 403    | `forbidden`       | `not_owner`, `not_allowlisted`, `two_factor_required`, `mfa_required`, `email_unverified`, `account_too_new`, `adult_required`, `terms_required`, `banned`, `grant_required`, `reauthentication_required`                                             |
+| 404    | `not_found`       | `app_not_found`, `release_not_found`, `listing_not_found`, `check_not_found`                                                                                                                                                                          |
+| 400    | `invalid_request` | `slug_invalid`, `slug_reserved`, `url_invalid`, `url_denied`, `data_events_url_required`, `nickname_invalid`, `fields_invalid` (com `field`, o nome de um campo, também nos de URL), `media_invalid` (com `detail`)                                   |
+| 409    | `conflict`        | `slug_taken`, `already_enabled`, `origin_in_use`, `release_locked`, `listing_locked`, `release_not_approved`, `check_required`, `check_failed`, `check_stale`, `approval_too_old`, `provider_changed`, `rollback_too_far`, `remove_from_arcade_first` |
+| 429    | `rate_limited`    | `rate_limited`, com `retry_after` em segundos                                                                                                                                                                                                         |
+| 503    | `unavailable`     | `identity_unavailable`, do conjunto de chaves enquanto nenhuma chave está configurada                                                                                                                                                                 |
+
+Motivos novos podem aparecer. Um cliente que encontra um que não conhece deve
+agir pelo `code`.
+
+## Limites
+
+| O quê                                          | Limite                                                                 |
+| ---------------------------------------------- | ---------------------------------------------------------------------- |
+| Ativar o Arcade                                | 5 por conta por dia                                                    |
+| Verificações de URL                            | 20 por aplicativo por dia, contando as do envio e as de tornar ao vivo |
+| Envios de lançamento, envios da página da loja | 5 de cada por aplicativo por dia                                       |
+| Envios de imagem                               | 30 por aplicativo por dia                                              |
+| Trocas de apelido                              | 10 por conta por dia                                                   |

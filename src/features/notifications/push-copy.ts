@@ -32,7 +32,12 @@ export type PushKind =
   | "moderation_list_removed"
   | "moderation_warning"
   | "moderation_suspended"
-  | "moderation_reinstated";
+  | "moderation_reinstated"
+  | "arcade_release_decided"
+  | "arcade_listing_decided"
+  | "arcade_app_suspended"
+  | "arcade_app_restored"
+  | "arcade_app_hidden";
 
 type Copy = { pt: string; en: string; es: string };
 
@@ -147,12 +152,39 @@ const BODY: Record<PushKind, Copy> = {
     en: "Your account has been reinstated",
     es: "Tu cuenta fue restablecida",
   },
+  arcade_release_decided: {
+    pt: "Um lançamento do seu jogo no Arcade foi revisado",
+    en: "A release of your Arcade game was reviewed",
+    es: "Un lanzamiento de tu juego en Arcade fue revisado",
+  },
+  arcade_listing_decided: {
+    pt: "A página da loja do seu jogo no Arcade foi revisada",
+    en: "Your Arcade game's store page was reviewed",
+    es: "La página de la tienda de tu juego en Arcade fue revisada",
+  },
+  arcade_app_suspended: {
+    pt: "Seu jogo foi suspenso no Arcade",
+    en: "Your game was suspended on Arcade",
+    es: "Tu juego fue suspendido en Arcade",
+  },
+  arcade_app_restored: {
+    pt: "Seu jogo voltou ao Arcade",
+    en: "Your game is back on Arcade",
+    es: "Tu juego volvió a Arcade",
+  },
+  arcade_app_hidden: {
+    pt: "Seu jogo saiu do ar no Arcade. O motivo está no portal",
+    en: "Your game was hidden on Arcade. The portal says why",
+    es: "Tu juego se ocultó en Arcade. El portal dice por qué",
+  },
 };
 
 /**
- * Notices from moderation, which are about the account rather than about
- * something somebody did to it. They are the whole sentence on their own: a
- * moderator's name never appears in front of one.
+ * Notices from moderation and from Arcade, which are about the account or its
+ * game rather than about something somebody did to it. They are the whole
+ * sentence on their own: a moderator's name or face never appears with one
+ * (the reviewer of a game stays unnamed to its developer, and a suspension
+ * should not point at the person who decided it).
  */
 const SYSTEM = new Set<PushKind>([
   "moderation_comment_removed",
@@ -163,7 +195,29 @@ const SYSTEM = new Set<PushKind>([
   "moderation_warning",
   "moderation_suspended",
   "moderation_reinstated",
+  "arcade_release_decided",
+  "arcade_listing_decided",
+  "arcade_app_suspended",
+  "arcade_app_restored",
+  "arcade_app_hidden",
 ]);
+
+/** Arcade's notices to a developer, which open the game in the portal. */
+export const ARCADE_PUSH_KINDS = [
+  "arcade_release_decided",
+  "arcade_listing_decided",
+  "arcade_app_suspended",
+  "arcade_app_restored",
+  "arcade_app_hidden",
+] as const satisfies readonly PushKind[];
+
+/**
+ * Whether a kind is a system notice: no actor's name in its sentence, and
+ * no actor's avatar beside it in the inbox or on a push.
+ */
+export function isSystemPushKind(kind: string) {
+  return SYSTEM.has(kind as PushKind);
+}
 
 /** Kinds that describe an action by another account rather than a system event. */
 const HAS_ACTOR = new Set<PushKind>(

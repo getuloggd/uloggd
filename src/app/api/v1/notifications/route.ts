@@ -2,6 +2,7 @@ import { countedLimit } from "@/server/api/paging";
 import { apiRoute } from "@/server/api/route";
 import { series } from "@/features/series/server/api/series";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
+import { isSystemPushKind } from "@/features/notifications/push-copy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -98,6 +99,16 @@ function pathOf(row: Row) {
         : null;
     case "journal_like":
       return row.entry_public_id ? `entry/${row.entry_public_id}` : null;
+    // An Arcade app's id is its developer app's id, so the notice opens the
+    // portal's Arcade section for that app.
+    case "arcade_release_decided":
+    case "arcade_listing_decided":
+    case "arcade_app_suspended":
+    case "arcade_app_restored":
+    case "arcade_app_hidden":
+      return row.target_id
+        ? `developers/applications/${row.target_id}/arcade`
+        : null;
     default:
       return null;
   }
@@ -220,13 +231,18 @@ export const GET = apiRoute({
           read_at: row.read_at,
           target_title:
             names.get(Number(row.target_igdb_id)) ?? row.target_title,
-          actor: row.actor_username
-            ? {
-                username: row.actor_username,
-                display_name: row.actor_display_name,
-                avatar_url: row.actor_avatar_url,
-              }
-            : null,
+          // A notice from moderation or from Arcade is about the account's
+          // own things, and its sentence stands alone: whoever decided it is
+          // never named or pictured, even where the row still records them
+          // (the moderation_* kinds always have).
+          actor:
+            row.actor_username && !isSystemPushKind(row.kind)
+              ? {
+                  username: row.actor_username,
+                  display_name: row.actor_display_name,
+                  avatar_url: row.actor_avatar_url,
+                }
+              : null,
           path: pathOf(row),
           is_reply: Boolean(row.wall_is_reply || row.post_comment_is_reply),
         })),

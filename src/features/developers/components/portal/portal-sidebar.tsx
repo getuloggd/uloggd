@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   AppWindow,
@@ -11,6 +11,7 @@ import {
   Check,
   ChevronDown,
   ChevronsUpDown,
+  Gamepad2,
   House,
   KeyRound,
   LayoutGrid,
@@ -59,24 +60,55 @@ function NavLink({
   );
 }
 
-/** A heading that folds its links away, open by default. */
+/** `md`: where the sidebar stands beside the page rather than above it. */
+const BESIDE = "(min-width: 48rem)";
+
+function subscribeBeside(listener: () => void) {
+  const query = window.matchMedia(BESIDE);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
+
+/** The server draws the sidebar beside the page; a phone says otherwise. */
+function useSidebarBeside() {
+  return useSyncExternalStore(
+    subscribeBeside,
+    () => window.matchMedia(BESIDE).matches,
+    () => true,
+  );
+}
+
+/**
+ * A heading that folds its links away. Until the reader folds or opens it,
+ * it is open beside the page; on a phone, where the sidebar sits above the
+ * page, only the section holding the current page starts open, or the
+ * sections' links pushed the page itself below the fold. CSS draws that
+ * first paint, so nothing moves when the script learns the width, which
+ * only sets the attributes (`aria-expanded`, `inert`) to match.
+ */
 function Section({
   icon: Icon,
   title,
+  current,
   children,
 }: {
   icon: LucideIcon;
   title: string;
+  /** Whether the page being read is one of this section's links. */
+  current: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(true);
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const beside = useSidebarBeside();
+  const open = choice ?? (current || beside);
+  const byWidth = choice === null && !current;
   return (
     <div className="flex flex-col border-b border-line pb-2 last:border-b-0">
       <button
         type="button"
         className="flex min-h-11 cursor-pointer items-center gap-3 rounded-10 px-3 text-14 font-semibold text-fg transition-colors duration-(--motion-quick) hover:bg-quiet-hover"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setChoice(!open)}
         data-ui
       >
         <Icon size={18} aria-hidden />
@@ -85,7 +117,7 @@ function Section({
           size={16}
           className={cn(
             "text-muted transition-transform duration-(--motion-quick)",
-            open && "rotate-180",
+            byWidth ? "md:rotate-180" : open && "rotate-180",
           )}
           aria-hidden
         />
@@ -94,7 +126,11 @@ function Section({
       <div
         className={cn(
           "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
-          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+          byWidth
+            ? "invisible grid-rows-[0fr] opacity-0 md:visible md:grid-rows-[1fr] md:opacity-100"
+            : open
+              ? "grid-rows-[1fr] opacity-100"
+              : "grid-rows-[0fr] opacity-0",
         )}
       >
         <div
@@ -175,7 +211,9 @@ function AppSwitcher({ lang, appId }: { lang: UiLang; appId: string }) {
 /**
  * The portal's navigation. On its own pages, Início and Aplicativos; inside
  * an app, the app (switchable) and its pages, folded into sections the way
- * the portal's apps are organised. A row of links on a phone.
+ * the portal's apps are organised: its settings, its Arcade game, and the
+ * documentation. On a phone, the portal's own pages are a row of links, and
+ * an app's sections start folded but for the current page's.
  */
 export function PortalSidebar({ lang }: { lang: UiLang }) {
   const pathname = usePathname();
@@ -202,6 +240,7 @@ export function PortalSidebar({ lang }: { lang: UiLang }) {
 
   const base = `${list}/${appId}`;
   const docs = `/${lang}/developers/docs`;
+  const arcade = pathname.startsWith(`${base}/arcade`);
   return (
     <nav
       className="flex flex-col gap-3"
@@ -215,6 +254,7 @@ export function PortalSidebar({ lang }: { lang: UiLang }) {
         <Section
           icon={Settings2}
           title={t("Visão geral", "Overview", "Visión general")}
+          current={!arcade}
         >
           <NavLink href={base} nested active={pathname === base}>
             {t(
@@ -238,7 +278,43 @@ export function PortalSidebar({ lang }: { lang: UiLang }) {
             {t("Chaves", "Keys", "Llaves")}
           </NavLink>
         </Section>
-        <Section icon={Library} title={t("Recursos", "Resources", "Recursos")}>
+        <Section icon={Gamepad2} title="Arcade" current={arcade}>
+          <NavLink
+            href={`${base}/arcade`}
+            nested
+            active={pathname === `${base}/arcade`}
+          >
+            {t("Visão geral", "Overview", "Visión general")}
+          </NavLink>
+          <NavLink
+            href={`${base}/arcade/listing`}
+            nested
+            active={pathname === `${base}/arcade/listing`}
+          >
+            {t("Página da loja", "Store page", "Página de la tienda")}
+          </NavLink>
+          <NavLink
+            href={`${base}/arcade/releases`}
+            nested
+            active={pathname === `${base}/arcade/releases`}
+          >
+            {t("Lançamentos", "Releases", "Lanzamientos")}
+          </NavLink>
+          <NavLink
+            href={`${base}/arcade/players`}
+            nested
+            active={pathname === `${base}/arcade/players`}
+          >
+            {t("Dados dos jogadores", "Player data", "Datos de los jugadores")}
+          </NavLink>
+        </Section>
+        {/* Its links leave for the documentation: never the section of the
+            page being read. */}
+        <Section
+          icon={Library}
+          title={t("Recursos", "Resources", "Recursos")}
+          current={false}
+        >
           <NavLink href={docs} icon={BookOpen} active={false}>
             {t("Documentação", "Documentation", "Documentación")}
           </NavLink>

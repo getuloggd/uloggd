@@ -13,6 +13,7 @@ import {
   Bell,
   BellOff,
   CheckCheck,
+  Gamepad2,
   Gem,
   Heart,
   LoaderCircle,
@@ -34,7 +35,10 @@ import { COMMENT_REVEAL_EVENT } from "@/features/comments/components/comment-anc
 import { moderationReasonText } from "@/features/moderation/infractions";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { RelativeTime } from "@/components/shared/relative-time";
-import type { PushKind } from "@/features/notifications/push-copy";
+import {
+  isSystemPushKind,
+  type PushKind,
+} from "@/features/notifications/push-copy";
 
 type Labels = Dictionary["notifications"];
 
@@ -239,6 +243,50 @@ function moderationCopy(kind: string, lang: Locale) {
       };
   }
 }
+/**
+ * Arcade's notices to a developer about their game: a release or the store
+ * page reviewed, the game suspended, restored or hidden. Like moderation's,
+ * they carry nobody's name (the reviewer stays unnamed to the developer, 9.4
+ * of the Arcade design); unlike them, they open the game's Arcade page in
+ * the portal, where the decision and its reasons are.
+ */
+function arcadeLine(kind: string, lang: Locale) {
+  switch (kind) {
+    case "arcade_release_decided":
+      return tri(
+        lang,
+        "revisou um lançamento do seu jogo",
+        "reviewed a release of your game",
+        "revisó un lanzamiento de tu juego",
+      );
+    case "arcade_listing_decided":
+      return tri(
+        lang,
+        "revisou a página da loja do seu jogo",
+        "reviewed the store page of your game",
+        "revisó la página de la tienda de tu juego",
+      );
+    case "arcade_app_suspended":
+      return tri(
+        lang,
+        "suspendeu seu jogo",
+        "suspended your game",
+        "suspendió tu juego",
+      );
+    case "arcade_app_restored":
+      return tri(
+        lang,
+        "devolveu ao ar seu jogo",
+        "restored your game",
+        "restableció tu juego",
+      );
+    case "arcade_app_hidden":
+      return tri(lang, "ocultou seu jogo", "hid your game", "ocultó tu juego");
+    default:
+      return null;
+  }
+}
+
 type NotificationKind = PushKind;
 type Actor = {
   username: string | null;
@@ -508,7 +556,12 @@ export function NotificationCenter({
                   </div>
                 )}
                 {items.map((item) => {
-                  const actor = item.actor;
+                  // A system notice shows nobody: whatever actor a row from
+                  // an older server still carries, its face and name stay
+                  // out of the inbox.
+                  const system = isSystemPushKind(item.kind);
+                  const actor = system ? null : item.actor;
+                  const arcade = arcadeLine(item.kind, lang);
                   const name =
                     actor?.display_name ||
                     actor?.username ||
@@ -520,29 +573,35 @@ export function NotificationCenter({
                   // The words still stand; only the link falls back.
                   const href = item.path
                     ? `/${lang}/${item.path}`
-                    : actorProfile;
+                    : arcade
+                      ? `/${lang}/developers/applications`
+                      : actorProfile;
                   const moderation = MODERATION_KINDS.has(item.kind)
                     ? moderationCopy(item.kind, lang)
                     : null;
                   const Icon = moderation
                     ? moderation.icon
-                    : item.kind === "mineral_transfer"
-                      ? Gem
-                      : item.kind === "follow"
-                        ? UserPlus
-                        : item.kind === "list_collaborator"
-                          ? Users
-                          : item.kind === "profile_comment" ||
-                              item.kind === "screenshot_comment" ||
-                              item.kind === "post_comment"
-                            ? MessageCircle
-                            : item.kind.endsWith("_like")
-                              ? Heart
-                              : Bell;
+                    : arcade
+                      ? Gamepad2
+                      : item.kind === "mineral_transfer"
+                        ? Gem
+                        : item.kind === "follow"
+                          ? UserPlus
+                          : item.kind === "list_collaborator"
+                            ? Users
+                            : item.kind === "profile_comment" ||
+                                item.kind === "screenshot_comment" ||
+                                item.kind === "post_comment"
+                              ? MessageCircle
+                              : item.kind.endsWith("_like")
+                                ? Heart
+                                : Bell;
                   const content = (
                     <>
                       <span className="notification-avatar">
-                        {actor?.avatar_url ? (
+                        {system ? (
+                          <img src="/icons/icon-192.png" alt="" />
+                        ) : actor?.avatar_url ? (
                           <img src={getMediaUrl(actor.avatar_url)} alt="" />
                         ) : (
                           avatarInitial(actor)
@@ -564,6 +623,16 @@ export function NotificationCenter({
                                 )}
                               </strong>{" "}
                               {moderation.line}
+                            </>
+                          ) : arcade ? (
+                            <>
+                              <strong>Arcade</strong> {arcade}
+                              {item.target_title && (
+                                <>
+                                  {" "}
+                                  <b>{item.target_title}</b>
+                                </>
+                              )}
                             </>
                           ) : (
                             <>

@@ -1,0 +1,413 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import path from "node:path";
+import test from "node:test";
+
+/**
+ * The Arcade worker claims due re-checks and data events in PostgreSQL and
+ * hands each claim to its own replica's routes. It must do nothing at all
+ * without its secret, post exactly what it claimed, and keep going through a
+ * database outage. The pool and the network are replaced; the worker is the
+ * real CommonJS module the launcher requires.
+ */
+const require = createRequire(import.meta.url);
+const ROOT = process.cwd();
+const { startArcadeWorker } = require(
+  path.join(ROOT, "src/server/runtime/arcade-worker.js"),
+) as {
+  startArcadeWorker(options: Record<string, unknown>): {
+    stop(): Promise<void>;
+  };
+};
+
+const SECRET = "s".repeat(48);
+const CHECKS = [
+  {
+    check_id: "aaaaaaaa-0000-4000-8000-000000000001",
+    check_token: "bbbbbbbb-0000-4000-8000-000000000001",
+  },
+  {
+    check_id: "aaaaaaaa-0000-4000-8000-000000000002",
+    check_token: "bbbbbbbb-0000-4000-8000-000000000002",
+  },
+];
+const EVENTS = [
+  {
+    event_id: "cccccccc-0000-4000-8000-000000000001",
+    lease_token: "dddddddd-0000-4000-8000-000000000001",
+  },
+];
+
+type Call = { url: string; init: RequestInit };
+
+function harness({
+  env = {} as Record<string, string>,
+  fail = false,
+  status = 204,
+} = {}) {
+  const queries: string[] = [];
+  const calls: Call[] = [];
+  let ended = false;
+  const pool = {
+    async query(sql: string) {
+      queries.push(sql);
+      if (fail) throw new Error("database unavailable");
+      if (sql.includes("claim_arcade_rechecks"))
+        return {
+          rows: queries.filter((q) => q === sql).length === 1 ? CHECKS : [],
+        };
+      if (sql.includes("claim_arcade_data_events"))
+        return {
+          rows: queries.filter((q) => q === sql).length === 1 ? EVENTS : [],
+        };
+      return { rows: [] };
+    },
+    async end() {
+      ended = true;
+    },
+  };
+  const fetcher = async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    return new Response(null, { status });
+  };
+  return {
+    queries,
+    calls,
+    pool,
+    fetcher,
+    env,
+    get ended() {
+      return ended;
+    },
+  };
+}
+
+const settle = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("it does nothing without its secret or its database", async () => {
+  for (const env of [
+    { DATABASE_URL: "postgres://x" },
+    { ARCADE_DISPATCH_SECRET: SECRET },
+    {},
+  ]) {
+    const h = harness();
+    const worker = startArcadeWorker({
+      port: 3000,
+      env,
+      pool: h.pool,
+      fetcher: h.fetcher,
+      startDelayMs: 0,
+      intervalMs: 5,
+    });
+    await settle();
+    await worker.stop();
+    assert.deepEqual(h.queries, [], JSON.stringify(env));
+    assert.deepEqual(h.calls, []);
+  }
+});
+
+test("it posts each claimed re-check and data event to its own replica", async () => {
+  const h = harness();
+  const worker = startArcadeWorker({
+    port: 3456,
+    env: {
+      DATABASE_URL: "postgres://x",
+      ARCADE_DISPATCH_SECRET: SECRET,
+      ARCADE_ID_KEYS: "[]",
+    },
+    pool: h.pool,
+    fetcher: h.fetcher,
+    startDelayMs: 0,
+    intervalMs: 60_000,
+  });
+  await settle();
+  await worker.stop();
+  assert.equal(h.ended, true);
+
+  assert.deepEqual(h.queries, [
+    "select * from private.claim_arcade_rechecks(4)",
+    "select * from private.claim_arcade_data_events(10)",
+    "select private.prune_arcade()",
+  ]);
+  assert.deepEqual(
+    h.calls.map(({ url, init }) => ({
+      url,
+      method: init.method,
+      secret: (init.headers as Record<string, string>)["x-arcade-secret"],
+      type: (init.headers as Record<string, string>)["content-type"],
+      body: JSON.parse(String(init.body)),
+    })),
+    [
+      ...CHECKS.map((row) => ({
+        url: "http://127.0.0.1:3456/api/arcade/recheck",
+        method: "POST",
+        secret: SECRET,
+        type: "application/json",
+        body: { id: row.check_id, token: row.check_token },
+      })),
+      ...EVENTS.map((row) => ({
+        url: "http://127.0.0.1:3456/api/arcade/deliver-event",
+        method: "POST",
+        secret: SECRET,
+        type: "application/json",
+        body: { id: row.event_id, token: row.lease_token },
+      })),
+    ],
+  );
+  // Within the 512-byte body cap of the routes.
+  for (const { init } of h.calls)
+    assert.ok(Buffer.byteLength(String(init.body)) <= 512);
+});
+
+/** What undici throws when nothing listens at an address. */
+function refused() {
+  return Object.assign(new TypeError("fetch failed"), {
+    cause: Object.assign(new Error("connect ECONNREFUSED"), {
+      code: "ECONNREFUSED",
+    }),
+  });
+}
+
+test("it posts where the web workers listen: the bound hostname before the loopback", async () => {
+  const cases: [Record<string, string>, string][] = [
+    // Square Cloud binds the web workers to the container's hostname, and
+    // nothing listens on 127.0.0.1 there.
+    [{ HOSTNAME: "replica-host" }, "http://replica-host:3456"],
+    [{ HOSTNAME: "0.0.0.0" }, "http://127.0.0.1:3456"],
+    [{ HOSTNAME: "::" }, "http://127.0.0.1:3456"],
+    [
+      {
+        HOSTNAME: "replica-host",
+        ULOGGD_INTERNAL_ORIGIN: "http://internal.example:8080/",
+      },
+      "http://internal.example:8080",
+    ],
+  ];
+  for (const [extra, origin] of cases) {
+    const h = harness();
+    const worker = startArcadeWorker({
+      port: 3456,
+      env: {
+        DATABASE_URL: "postgres://x",
+        ARCADE_DISPATCH_SECRET: SECRET,
+        ...extra,
+      },
+      pool: h.pool,
+      fetcher: h.fetcher,
+      startDelayMs: 0,
+      intervalMs: 60_000,
+    });
+    await settle();
+    await worker.stop();
+    assert.deepEqual(
+      h.calls.map(({ url }) => url),
+      CHECKS.map(() => `${origin}/api/arcade/recheck`),
+      JSON.stringify(extra),
+    );
+  }
+});
+
+test("a refused address is skipped for the next", async () => {
+  const h = harness();
+  const tried: string[] = [];
+  const worker = startArcadeWorker({
+    port: 3456,
+    env: {
+      DATABASE_URL: "postgres://x",
+      ARCADE_DISPATCH_SECRET: SECRET,
+      HOSTNAME: "localhost",
+    },
+    pool: h.pool,
+    // Next bound localhost to ::1 alone, as it does on Windows.
+    fetcher: async (url: string, init: RequestInit) => {
+      tried.push(url);
+      if (!url.startsWith("http://[::1]:3456/")) throw refused();
+      return h.fetcher(url, init);
+    },
+    startDelayMs: 0,
+    intervalMs: 60_000,
+  });
+  await settle();
+  await worker.stop();
+  // Both checks are posted at once, so each walks the list.
+  const route = "/api/arcade/recheck";
+  assert.deepEqual(
+    [...new Set(tried)],
+    ["http://localhost:3456", "http://127.0.0.1:3456", "http://[::1]:3456"].map(
+      (origin) => `${origin}${route}`,
+    ),
+  );
+  assert.equal(tried.length, 3 * CHECKS.length);
+  assert.deepEqual(
+    h.calls.map(({ url }) => url),
+    CHECKS.map(() => `http://[::1]:3456${route}`),
+  );
+});
+
+test("a failure after connecting is not retried elsewhere: the route may have started", async () => {
+  const h = harness();
+  const tried: string[] = [];
+  const worker = startArcadeWorker({
+    port: 3456,
+    env: { DATABASE_URL: "postgres://x", ARCADE_DISPATCH_SECRET: SECRET },
+    pool: h.pool,
+    fetcher: async (url: string) => {
+      tried.push(url);
+      throw Object.assign(new TypeError("fetch failed"), {
+        cause: Object.assign(new Error("socket hang up"), {
+          code: "ECONNRESET",
+        }),
+      });
+    },
+    startDelayMs: 0,
+    intervalMs: 60_000,
+  });
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    await settle();
+    await worker.stop();
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(
+    tried,
+    CHECKS.map(() => "http://127.0.0.1:3456/api/arcade/recheck"),
+  );
+});
+
+test("stop() mid-tick claims nothing more, posts nothing more and does not prune", async () => {
+  const h = harness();
+  let stopping: Promise<void> | undefined;
+  const worker: { stop(): Promise<void> } = startArcadeWorker({
+    port: 3000,
+    env: {
+      DATABASE_URL: "postgres://x",
+      ARCADE_DISPATCH_SECRET: SECRET,
+      ARCADE_ID_KEYS: "[]",
+    },
+    pool: h.pool,
+    // Each re-check hangs until aborted; the first one stops the worker.
+    fetcher: (url: string, init: RequestInit) => {
+      h.calls.push({ url, init });
+      const answer = new Promise<Response>((_, reject) =>
+        init.signal!.addEventListener("abort", () =>
+          reject(new DOMException("aborted", "AbortError")),
+        ),
+      );
+      stopping ??= worker.stop();
+      return answer;
+    },
+    startDelayMs: 0,
+    intervalMs: 5,
+  });
+  const warnings: unknown[] = [];
+  const warn = console.warn;
+  console.warn = (...args: unknown[]) => warnings.push(args);
+  try {
+    await settle();
+    await stopping;
+    await settle(30);
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(h.ended, true);
+  assert.deepEqual(h.queries, [
+    "select * from private.claim_arcade_rechecks(4)",
+  ]);
+  // The first post stopped the worker before the second started.
+  assert.deepEqual(
+    h.calls.map(({ url }) => url),
+    ["http://127.0.0.1:3000/api/arcade/recheck"],
+  );
+  assert.deepEqual(warnings, [], "an abort on the way out is not a refusal");
+});
+
+test("without signing keys, data events are left unclaimed", async () => {
+  const h = harness();
+  const worker = startArcadeWorker({
+    port: 3000,
+    env: { DATABASE_URL: "postgres://x", ARCADE_DISPATCH_SECRET: SECRET },
+    pool: h.pool,
+    fetcher: h.fetcher,
+    startDelayMs: 0,
+    intervalMs: 60_000,
+  });
+  await settle();
+  await worker.stop();
+  assert.ok(!h.queries.some((sql) => sql.includes("claim_arcade_data_events")));
+  assert.equal(h.calls.length, CHECKS.length);
+});
+
+test("pruning runs hourly, not every minute", async () => {
+  const h = harness();
+  let clock = 0;
+  const worker = startArcadeWorker({
+    port: 3000,
+    env: { DATABASE_URL: "postgres://x", ARCADE_DISPATCH_SECRET: SECRET },
+    pool: h.pool,
+    fetcher: h.fetcher,
+    startDelayMs: 0,
+    intervalMs: 10,
+    now: () => clock,
+  });
+  await settle(80);
+  const early = h.queries.filter((sql) => sql.includes("prune_arcade")).length;
+  clock = 60 * 60_000;
+  await settle(80);
+  await worker.stop();
+  const later = h.queries.filter((sql) => sql.includes("prune_arcade")).length;
+  assert.equal(early, 1);
+  assert.equal(later, 2);
+});
+
+test("a database outage is survived and retried, quietly", async () => {
+  const h = harness({ fail: true });
+  const warnings: unknown[] = [];
+  const warn = console.warn;
+  console.warn = (...args: unknown[]) => warnings.push(args);
+  try {
+    const worker = startArcadeWorker({
+      port: 3000,
+      env: { DATABASE_URL: "postgres://x", ARCADE_DISPATCH_SECRET: SECRET },
+      pool: h.pool,
+      fetcher: h.fetcher,
+      startDelayMs: 0,
+      intervalMs: 10,
+    });
+    await settle(100);
+    await worker.stop();
+  } finally {
+    console.warn = warn;
+  }
+  assert.ok(h.queries.length >= 3, "it kept trying");
+  assert.equal(warnings.length, 1, "one warning per outage, not per try");
+  assert.deepEqual(h.calls, []);
+});
+
+test("its own pool acts as uloggd_backend, and the launcher starts it", async () => {
+  const source = await readFile(
+    path.join(ROOT, "src/server/runtime/arcade-worker.js"),
+    "utf8",
+  );
+  assert.match(source, /set role uloggd_backend/);
+  const launcher = await readFile(path.join(ROOT, "server.js"), "utf8");
+  assert.match(
+    launcher,
+    /process\.env\.ULOGGD_MAINTENANCE === "1"\s*\?\s*\{ stop: \(\) => \{\} \}\s*:\s*startArcadeWorker\(\{ port \}\)/,
+  );
+  assert.match(launcher, /void arcadeWorker\.stop\(\)/);
+  const verify = await readFile(
+    path.join(ROOT, "scripts/deploy/verify-deploy-tree.sh"),
+    "utf8",
+  );
+  assert.match(verify, /^src\/server\/runtime\/arcade-worker\.js$/m);
+  // Required by both workers: a deploy tree without it boots no launcher.
+  assert.match(verify, /^src\/server\/runtime\/internal-origin\.js$/m);
+  const packaging = await readFile(
+    path.join(ROOT, "scripts/deploy/package-square.sh"),
+    "utf8",
+  );
+  assert.match(packaging, /src\/server\/runtime\/internal-origin\.js/);
+});

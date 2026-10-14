@@ -9,6 +9,7 @@ import {
   setAppScopes,
 } from "@/features/developers/server/apps";
 import { KNOWN_SCOPES } from "@/features/developers/app-scopes";
+import { arcadeRefusal } from "@/features/arcade/server/refusals";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,10 +68,24 @@ export const PATCH = apiRoute({
   },
 });
 
+/**
+ * An app with a game still on Arcade cannot go: its developer removes the
+ * game first ("Remova do Arcade primeiro"), so the evidence an Arcade app
+ * keeps cannot be shed by deleting what it hangs from. The database refuses;
+ * this only says it as the conflict it is, with the reason.
+ */
+function arcadeFirst(error: unknown) {
+  const refusal = arcadeRefusal(error);
+  return refusal?.extra?.reason === "remove_from_arcade_first"
+    ? new ApiFailure("conflict", refusal.detail, refusal.extra)
+    : null;
+}
+
 /** The app and every key it holds: they stop working on the next request. */
 export const DELETE = apiRoute({
   sessionOnly: true,
   bucket: "write",
+  refusal: arcadeFirst,
   handle: async ({ request, db }) => {
     const id = lastSegment(request, "app id", UUID);
     const deleted = await db((client) => deleteApp(client, id));

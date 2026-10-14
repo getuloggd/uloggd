@@ -1,0 +1,221 @@
+---
+title: SDK
+icon: Package
+description: "@uloggd/arcade-sdk: el cliente, cada comando, evento, error y código de cierre, y el simulador."
+---
+
+```bash
+npm install @uloggd/arcade-sdk
+```
+
+- Licencia MIT, sin dependencias en tiempo de ejecución. Apunta a ES2020 y se
+  puede importar durante el renderizado en el servidor.
+- Viene como módulos ES con declaraciones de tipos. Sin un bundler, copia la
+  carpeta `dist` del paquete junto al juego e importa `dist/client.js` desde
+  un `<script type="module">`.
+- `@uloggd/arcade-sdk` es el cliente, `@uloggd/arcade-sdk/mock` el simulador,
+  y `@uloggd/arcade-sdk/server` la verificación de tokens para Node 20.19 o
+  posterior, Deno, Bun y Workers (consulta [Identidad](/developers/docs/arcade/identity)).
+- uloggd nunca sirve el SDK a los juegos: lo empaquetas tú, o lo alojas junto
+  al juego.
+
+## Crear el cliente
+
+```ts
+import { createArcadeSDK, ArcadeSDKError } from "@uloggd/arcade-sdk";
+
+const arcade = createArcadeSDK({
+  appId: "ID_DE_TU_APLICACION",
+  mockWhenStandalone: true,
+});
+
+try {
+  const { context } = await arcade.ready();
+  // context: { appId, instanceId, mode, locale, platform, layout, game }
+  startGame(context);
+} catch (error) {
+  if (error instanceof ArcadeSDKError && error.code === "not_embedded") {
+    showMessage("Juega a este juego en uloggd.com");
+  }
+}
+```
+
+| Opción               |                                                                                                                                                                                                                                                                  |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `appId`              | El id de tu aplicación, tal como lo muestra el portal: un uuid en minúsculas.                                                                                                                                                                                    |
+| `hostOrigin`         | Dónde se ejecuta uloggd. `https://uloggd.com` por defecto; un origen `http://` solo se acepta cuando el propio juego se ejecuta en un origen de loopback.                                                                                                        |
+| `mockWhenStandalone` | Abierto directamente en un origen de loopback (`localhost`), fuera de cualquier frame, el cliente es el simulador. En cualquier otro sitio fuera de uloggd, `ready()` se rechaza con `not_embedded`, así que un juego desplegado donde no toca falla a la vista. |
+
+`createArcadeSDK` lanza `invalid_args` al instante para un `appId` o un
+`hostOrigin` mal formado.
+
+| Miembro                                |                                                                                                                                                                                                    |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ready()`                              | Se resuelve una vez, tras el handshake, con `{ protocol, commands, context }`. Se rechaza con `not_embedded`, con `timeout` cuando uloggd no responde al handshake en 10 segundos, o con `closed`. |
+| `context`                              | El mismo contexto, o `null` antes de que `ready()` se resuelva.                                                                                                                                    |
+| `commands`                             | Los comandos de abajo.                                                                                                                                                                             |
+| `subscribe(event, listener, onError?)` | Escucha un evento y devuelve la función que deja de escucharlo.                                                                                                                                    |
+| `supports(command)`                    | Si uloggd anunció el comando en `READY`. Compruébalo antes de usar un comando más nuevo que el SDK que publicaste.                                                                                 |
+| `close({ code, message? })`            | Termina la sesión, con uno de los códigos de cierre de abajo.                                                                                                                                      |
+| `destroy()`                            | Termina la sesión normalmente, con el código `1000`, como haría `close`, y rechaza todo lo pendiente. Para la limpieza de un efecto o un hot reload.                                               |
+
+## Comandos
+
+Todo comando devuelve una promesa y tiene un plazo: 10 segundos, o 5 minutos
+para `authorize`, que espera al jugador.
+
+| Comando             | Argumentos                 | Resultado               | Exige      |
+| ------------------- | -------------------------- | ----------------------- | ---------- |
+| `authorize`         | `{ scopes: ["identify"] }` | `{ scopes }`            |            |
+| `getPlayer`         | ninguno                    | `{ id, nickname }`      | `identify` |
+| `getIdentityToken`  | `{ nonce }`                | `{ token, expiresAt }`  | `identify` |
+| `getGame`           | ninguno                    | `{ appId, slug, name }` |            |
+| `requestFullscreen` | ninguno                    | `{ fullscreen }`        | un gesto   |
+| `exitFullscreen`    | ninguno                    | `{ fullscreen }`        |            |
+
+- **`authorize`** abre el diálogo de consentimiento del propio uloggd, fuera
+  del frame, donde el jugador elige el apodo que verá tu juego (uno generado,
+  por defecto). Sin la capacidad `pointer-lock`, el diálogo se abre
+  directamente, o en cuanto la pestaña vuelva a mostrarse, si está oculta. Con
+  ella, el diálogo no se abre solo, porque uloggd no ve un bloqueo que tu
+  juego mantiene: la barra del jugador muestra la petición con un botón
+  Responder, y el diálogo se abre desde ese clic. Pide solo permisos que el lanzamiento declaró, o falla con
+  `invalid_args`. Si el jugador cancela, falla con `user_cancelled`, y pedirlo
+  de nuevo sigue fallando hasta que el jugador vuelva a abrir el juego. Pídelo
+  tras un clic tuyo, como "Guardar mi progreso", y no al cargar. A un jugador
+  que ya aceptó tu juego no se le vuelve a preguntar.
+- **`getPlayer`** devuelve el id por juego y el apodo del jugador, sin
+  verificar. Muéstralos; nunca confíes en ellos en tu servidor.
+- **`getIdentityToken`** devuelve un token firmado por uloggd, para que lo
+  verifique tu servidor. El nonce viene de tu servidor: de 16 a 128
+  caracteres entre letras, dígitos, `_` y `-`. Un token cada 3 segundos, y 30
+  por jugador por hora.
+- **`getGame`** devuelve el nombre y el slug aprobados. El slug es `null`
+  mientras la aplicación aún no tiene página en la tienda, en tus propias
+  pruebas.
+- **`requestFullscreen`** y **`exitFullscreen`** actúan sobre el contenedor de
+  uloggd, con su barra visible. Llama a `requestFullscreen` desde un clic o
+  una tecla, o falla con `requires_gesture`.
+
+```ts
+document.querySelector("#guardar")!.addEventListener("click", async () => {
+  await arcade.commands.authorize({ scopes: ["identify"] });
+  const { nonce } = await fetch("/session/nonce", { method: "POST" }).then(
+    (r) => r.json(),
+  );
+  const { token } = await arcade.commands.getIdentityToken({ nonce });
+  await fetch("/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+});
+```
+
+## Eventos
+
+```ts
+const off = arcade.subscribe("LAYOUT_UPDATE", (layout) => {
+  resize(layout.width, layout.height);
+});
+// más tarde
+off();
+```
+
+| Evento              | Datos                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------ |
+| `READY`             | `{ protocol: 1, commands, context }`. Se envía una vez, sin suscribirse; `ready()` se resuelve con él. |
+| `VISIBILITY_UPDATE` | `{ visible }`                                                                                          |
+| `LAYOUT_UPDATE`     | `{ width, height, fullscreen, safeArea: { top, right, bottom, left } }`                                |
+| `LOCALE_UPDATE`     | `{ locale }`                                                                                           |
+| `CLOSING`           | `{ reason, deadlineMs }`, donde `reason` es `user`, `hidden` o `suspended`.                            |
+| `GRANT_UPDATE`      | `{ scopes }`                                                                                           |
+
+- El primer oyente de un evento hace la suscripción, y el último `off()` la
+  deshace. Una suscripción que uloggd rechaza quita sus oyentes y llama a
+  `onError`.
+- El SDK también escribe el área segura en `:root`, como
+  `--uloggd-safe-area-inset-top`, `-right`, `-bottom` y `-left`.
+- `CLOSING` te deja hasta `deadlineMs` para guardar.
+- `GRANT_UPDATE` llega cuando el jugador revoca el acceso de tu juego en
+  Ajustes. Deja de llamar a `getPlayer` y `getIdentityToken`, y trata al
+  jugador como desconectado de tu servidor.
+
+## Errores
+
+Todo rechazo es un `ArcadeSDKError`, con un `code`:
+
+| Código             | Significa                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `not_embedded`     | Fuera de uloggd, y fuera del simulador.                                                                            |
+| `unknown_command`  | uloggd no conoce el comando; comprueba `supports()` antes.                                                         |
+| `invalid_args`     | Se rechazaron los argumentos: un permiso que el lanzamiento no declaró, un nonce mal formado, una clave de más.    |
+| `missing_scope`    | El jugador no concedió el permiso que necesita el comando.                                                         |
+| `user_cancelled`   | El jugador cerró el diálogo de uloggd.                                                                             |
+| `requires_gesture` | El comando necesita antes un clic o una tecla en el juego.                                                         |
+| `rate_limited`     | Demasiados comandos, o demasiados tokens.                                                                          |
+| `timeout`          | Sin respuesta a tiempo.                                                                                            |
+| `closed`           | La sesión se cerró antes de la respuesta. Cuando la terminó un código de cierre, el error lo lleva en `closeCode`. |
+| `unavailable`      | uloggd no puede hacerlo ahora, como emitir tokens mientras la identidad está desactivada.                          |
+| `internal`         | Algo falló del lado de uloggd.                                                                                     |
+
+## Códigos de cierre
+
+uloggd termina la sesión con uno de estos, y quita el frame:
+
+| Código | Significa                              |
+| ------ | -------------------------------------- |
+| `4000` | Frame o aplicación no válidos.         |
+| `4001` | Origen no válido.                      |
+| `4002` | Demasiados mensajes.                   |
+| `4003` | El jugador revocó el acceso del juego. |
+| `4004` | Versión de protocolo no admitida.      |
+| `4010` | El juego fue suspendido o desactivado. |
+
+El juego puede cerrar con `1000` (normal) o con un código propio de `4500` a
+`4599`. El `message`, de hasta 200 caracteres, llega a la consola del
+navegador solo en modo de prueba: los jugadores solo ven las palabras del
+propio uloggd.
+
+## Límites
+
+El SDK te mantiene dentro de ellos, pero importan si envías muchos comandos a
+la vez: cada mensaje tiene hasta 64 KiB, como mucho 32 comandos esperan
+respuesta al mismo tiempo, y los comandos se limitan a 20 por segundo, con
+picos de 50. Pasado eso, uloggd termina la sesión con `4002`.
+
+## El simulador
+
+En `localhost`, con `mockWhenStandalone: true`, el cliente es un
+`ArcadeSDKMock`, que tiene la misma interfaz:
+
+- todos los comandos responden con datos fijos. `authorize` concede al
+  instante, como un jugador que acepta, y hasta entonces `getPlayer` y
+  `getIdentityToken` fallan con `missing_scope`, como dentro de uloggd;
+- `?mock_player=2` en la dirección de la página da un segundo jugador, así que
+  dos pestañas pueden ser dos jugadores;
+- los tokens de identidad se firman con una llave desechable e
+  `iss: "mock"`, que los verificadores del servidor rechazan salvo que pases
+  `allowMock: true`.
+
+En las pruebas, crea tú el simulador y dirígelo. Además de `appId`, acepta
+`mode`, `locale`, `platform`, `player` y `scopes`, para un jugador que ya
+aceptó:
+
+```ts
+import { ArcadeSDKError } from "@uloggd/arcade-sdk";
+import { ArcadeSDKMock } from "@uloggd/arcade-sdk/mock";
+
+const arcade = new ArcadeSDKMock({
+  appId: "ID_DE_TU_APLICACION",
+  scopes: ["identify"],
+});
+arcade.setPlayer({
+  id: "6d0c0d6e-3f7a-4d4b-9d61-2f1f5b0a8c11",
+  nickname: "Ada",
+});
+arcade.overrideCommand("authorize", async () => {
+  throw new ArcadeSDKError("user_cancelled");
+});
+arcade.emit("VISIBILITY_UPDATE", { visible: false });
+```

@@ -1,6 +1,12 @@
 import { fileURLToPath } from "node:url";
 import { createMDX } from "fumadocs-mdx/next";
 import type { NextConfig } from "next";
+import {
+  OPENER_POLICY,
+  SITE_DOCUMENT_SOURCE,
+  mediaOriginOf,
+  siteContentSecurityPolicy,
+} from "./src/shared/security/content-security-policy";
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -64,13 +70,47 @@ const nextConfig: NextConfig = {
       {
         // Document and RSC requests use the same explicit browser connections.
         // No default/script directive is added: Next inline hydration remains intact.
-        source: "/:lang(pt-BR|en|es)/:path*",
+        // Every locale page except the three Arcade player documents, which
+        // get their whole policy from the proxy: a second CSP header can only
+        // narrow the first, so the site's frame-src must never reach them.
+        // The builder holds both policies (arcade.md 4.2).
+        source: SITE_DOCUMENT_SOURCE,
         headers: [
           {
             key: "Content-Security-Policy",
-            value: `base-uri 'self'; object-src 'none'; frame-ancestors 'self'; connect-src 'self' blob: https://challenges.cloudflare.com https://cdn.jsdelivr.net ${new URL(process.env.NEXT_PUBLIC_MEDIA_BASE_URL || "https://media.uloggd.com").origin} https://blob.squarecloud.dev https://images.igdb.com https://cloudflareinsights.com`,
+            value: siteContentSecurityPolicy(
+              mediaOriginOf(process.env.NEXT_PUBLIC_MEDIA_BASE_URL),
+            ),
           },
         ],
+      },
+      {
+        // Nothing under /api is a page, so nothing may frame it. A framed
+        // JSON answer is how a page elsewhere would get one drawn with the
+        // visitor's cookies.
+        source: "/api/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+      {
+        // The Arcade directory and store pages, and signing in: a page on
+        // another site that opened one of these keeps no handle to send the
+        // tab to a look-alike later. No sign-in flow needs an opener (the
+        // providers redirect the tab, passkeys and Turnstile run in it). The
+        // player documents set the same value from the proxy, so this rule
+        // stops at one segment after /arcade and never doubles their header.
+        source: "/:lang(pt-BR|en|es)/arcade/:slug?",
+        headers: [{ key: "Cross-Origin-Opener-Policy", value: OPENER_POLICY }],
+      },
+      {
+        source: "/:lang(pt-BR|en|es)/login",
+        headers: [{ key: "Cross-Origin-Opener-Policy", value: OPENER_POLICY }],
+      },
+      {
+        source: "/:lang(pt-BR|en|es)/auth/:path*",
+        headers: [{ key: "Cross-Origin-Opener-Policy", value: OPENER_POLICY }],
       },
       {
         // Served from `public/`, so the content type has to be stated: a

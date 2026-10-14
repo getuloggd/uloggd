@@ -1,0 +1,101 @@
+---
+title: Review policy
+icon: ShieldCheck
+description: What a reviewer checks before a release or a store page reaches players, the reasons for a refusal, and what ends an account.
+---
+
+Every release and every change to a store page is reviewed by a named
+moderator before players see it. The reviewer plays the game for at least
+three minutes as an ordinary player, with a fresh identity for each review,
+from networks you cannot single out. Nobody reviews their own game, and you
+are never told who reviewed yours.
+
+## What reviewers check
+
+- The game plays as described, and its rating is honest.
+- No login, credential, two-factor or payment forms, including ones drawn on
+  a canvas.
+- No instructions to run commands, paste into the system, or install software
+  or browser extensions.
+- No loot boxes, ads, trackers, session replay or fingerprinting.
+- No free text, voice, video or content exchange between players.
+- Every capability, scope and third party has a reason to be there.
+- The privacy policy, the controller details and the data events URL work.
+- No deceptive use of trademarks or of uloggd's identity, and no unlicensed
+  intellectual property.
+
+Any password or two-factor prompt inside a game under review is a refusal,
+and a flag on the app.
+
+## Rules for minors
+
+uloggd accounts start at 12, and games never learn a player's age, so every
+game is made for a possible 12-year-old, as Brazil's ECA Digital (Lei
+15.211/2025) requires:
+
+- **Never**, in any version: loot boxes, and any paid random item.
+- **Not allowed**: behavioural or targeted ads, ad SDKs, session-replay tools
+  and fingerprinting libraries.
+- **Not in v1**, until uloggd has parental controls: free text, voice, video
+  or content exchange between players. Fixed phrases and emotes are fine.
+
+During the preview only players aged 16 or more can play Arcade games, and
+each game carries a ClassInd self-rating from L to 16, enforced at launch. A
+higher rating takes effect as soon as you submit the store page; a lower one
+waits for review.
+
+## Names
+
+Names, slugs and taglines cannot contain "uloggd" in any form, nor
+"oficial", "official", "verificado", "verified", "suporte", "support",
+"login", "admin", "moderação" or "moderator". The slug `arcade` and the words
+uloggd uses in its own addresses are reserved. "Arcade" as an ordinary word in
+a game's name is fine.
+
+## Refusal reasons
+
+A refusal names one or more of these reasons, with a note from the reviewer:
+
+| Reason                                 | Means                                                                      |
+| -------------------------------------- | -------------------------------------------------------------------------- |
+| `credential_or_payment_form`           | A login, credential, two-factor or payment form.                           |
+| `clickfix_or_install`                  | Instructions to run commands, paste into the system, or install something. |
+| `loot_box_or_paid_random`              | A loot box, or a paid random item.                                         |
+| `ads_tracking_or_fingerprinting`       | Ads, trackers, session replay or fingerprinting.                           |
+| `user_chat_or_ugc`                     | Free text, voice, video or content exchange between players.               |
+| `undeclared_third_party`               | The game loads a third party the release does not declare.                 |
+| `rating_mismatch`                      | The rating does not match the content.                                     |
+| `sexual_content`                       | Sexual content.                                                            |
+| `child_safety`                         | Anything that puts children at risk.                                       |
+| `impersonation_or_uloggd_lookalike`    | It passes itself off as uloggd, or as someone else.                        |
+| `unlicensed_ip`                        | Someone else's intellectual property, without a licence.                   |
+| `broken_or_not_as_described`           | It does not work, or is not what the store page says.                      |
+| `privacy_policy_or_controller_missing` | The privacy policy or the controller details are missing or do not work.   |
+| `scope_or_capability_unjustified`      | A scope or a capability without a reason to have it.                       |
+| `other`                                | Explained in the note.                                                     |
+
+Fix what the note says, then submit a new release or a new revision of the
+store page.
+
+## After approval
+
+- uloggd checks the URL every day, and after every player report (see
+  [Hosting](/developers/docs/arcade/hosting)).
+- Moderators can schedule a new review at any time, done by a different
+  reviewer. It is not announced: if it finds nothing, you hear nothing; if it
+  suspends the game, that reaches you as a suspension, with the reason.
+- Players report games from the player and from the store page. Reports about
+  child safety, sexual content and scams are handled first.
+- A moderator can suspend a game at once: launches stop immediately, and
+  running games close within a minute.
+- Decisions reach you as notifications and emails, which never name the
+  reviewer.
+
+## What ends an account
+
+- Cloaking: serving reviewers, or uloggd's checks, something different from
+  what players get.
+- Switching the game's behaviour after approval.
+- Instructions to run commands, paste into the system, or install software or
+  extensions.
+- Abuse of minors.

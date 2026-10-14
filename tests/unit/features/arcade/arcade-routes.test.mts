@@ -1,0 +1,694 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
+import path from "node:path";
+import test from "node:test";
+import { promisify } from "node:util";
+import { arcadeConsentText } from "@/features/arcade/consent";
+import { arcadeModerationActionSchema } from "@/features/arcade/contracts";
+
+/**
+ * What Arcade's routes answer, and what they ask the database.
+ *
+ * The handlers run for real in a child process (see the probe), with only
+ * identity, the sign-in time, the transaction, the backend pool, Redis, the
+ * signing keys and the network replaced, so the refusals, the envelopes and
+ * the statements here are the ones a request meets. What the definer
+ * functions then do with real rows is tested in tests/db.
+ */
+const run = promisify(execFile);
+const PROBE = path.join(
+  process.cwd(),
+  "tests/unit/fixtures/arcade-route-probe.mts",
+);
+
+type Answer = {
+  status: number;
+  cache: string | null;
+  body: {
+    data?: unknown;
+    error?: {
+      code: string;
+      message: string;
+      reason?: string;
+      retry_after?: number;
+      field?: string;
+    };
+    [key: string]: unknown;
+  } | null;
+  calls: { sql: string; values: unknown[]; backend: boolean }[];
+};
+type Section = Record<string, Answer>;
+type Mail = { subject: string; paragraphs: string[] };
+type Probed = {
+  ids: {
+    viewer: string;
+    app: string;
+    release: string;
+    instance: string;
+    foreign: string;
+  };
+  staff: Section;
+  staffMails: Record<string, Mail[]>;
+  cacheState: {
+    rememberedAtLaunch: Record<string, unknown>;
+    rememberedAfterEnd: boolean;
+    stateAfterEndedBeat: unknown;
+    stateAfterReviewer: unknown;
+    stateAfterReviewerOpen: unknown;
+    roleAfterNoRole: unknown;
+    scopesAfterConsentRace: unknown;
+    rememberedAfterRevoke: boolean;
+    stateAfterGlobalFlag: unknown;
+  };
+  signals: { afterForeign: number; logged: Record<string, unknown>[] };
+  claimIdentity: { passkeyVerified?: boolean } | null;
+  withKey: Section;
+  recent: Section;
+  reasons: Section;
+  workers: Section;
+  player: Section;
+  other: Section;
+};
+
+let probed: Promise<Probed>;
+function probe() {
+  probed ??= run(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--conditions=react-server",
+      "--experimental-test-module-mocks",
+      "--no-warnings",
+      PROBE,
+    ],
+    {
+      env: { ...process.env, NODE_ENV: "test" },
+      timeout: 120_000,
+      maxBuffer: 16 * 1024 * 1024,
+    },
+  ).then(({ stdout }) => JSON.parse(stdout.trim().split("\n").pop()!));
+  return probed;
+}
+
+async function section(
+  name: Exclude<
+    keyof Probed,
+    "ids" | "claimIdentity" | "staffMails" | "cacheState" | "signals"
+  >,
+) {
+  return (await probe())[name];
+}
+
+function refused(found: Answer, status: number, code: string, reason?: string) {
+  assert.equal(found.status, status, JSON.stringify(found.body));
+  assert.equal(found.body?.error?.code, code);
+  if (reason !== undefined) assert.equal(found.body?.error?.reason, reason);
+}
+
+/** The Arcade routes anyone may read, with or without a key. */
+const PUBLIC = new Set([
+  "GET /api/v1/arcade/apps",
+  "GET /api/v1/arcade/apps/good-game",
+  "GET /api/v1/arcade/jwks",
+]);
+/** The worker's routes, which take its secret and never a session or a key. */
+const WORKER = new Set([
+  "POST /api/arcade/recheck",
+  "POST /api/arcade/deliver-event",
+]);
+
+test("every Arcade route refuses an API key before it reaches the database, except the public reads", async () => {
+  const withKey = await section("withKey");
+  const names = Object.keys(withKey);
+  assert.ok(names.length >= 30, `the probe found ${names.length} handlers`);
+  for (const name of names) {
+    const found = withKey[name];
+    if (PUBLIC.has(name)) {
+      assert.notEqual(found.status, 403, `${name} refused a key`);
+      continue;
+    }
+    if (WORKER.has(name)) {
+      assert.ok([401, 503].includes(found.status), `${name}: ${found.status}`);
+      assert.equal(found.calls.length, 0, `${name} reached the database`);
+      continue;
+    }
+    refused(found, 403, "forbidden");
+    assert.equal(found.calls.length, 0, `${name} reached the database`);
+  }
+  for (const name of PUBLIC)
+    assert.ok(names.includes(name), `${name} was not probed`);
+});
+
+test("a game reported with a key is refused; the website's session files it", async () => {
+  const other = await section("other");
+  refused(other.reportGameWithKey, 403, "forbidden");
+  assert.equal(other.reportGameWithKey.calls.length, 0);
+  assert.equal(other.reportGame.status, 201);
+  assert.deepEqual(other.reportGame.body, {
+    data: { id: "report-1", received: true },
+  });
+  assert.match(other.reportGame.calls[0].sql, /public\.report_arcade_app\(/);
+  const { app, instance } = (await probe()).ids;
+  assert.deepEqual(other.reportGame.calls[0].values, [
+    app,
+    "SCAM",
+    null,
+    instance,
+  ]);
+  refused(other.reportOwnGame, 403, "forbidden", "own_app");
+  refused(other.scamOnProfile, 400, "invalid_request");
+  assert.equal(other.scamOnProfile.calls.length, 0);
+});
+
+test("the sensitive developer writes refuse a session that did not sign in recently", async () => {
+  const recent = await section("recent");
+  const old = Object.keys(recent).filter((name) => name.startsWith("old "));
+  assert.equal(old.length, 4);
+  for (const name of old) {
+    refused(recent[name], 403, "forbidden", "reauthentication_required");
+    assert.equal(recent[name].calls.length, 0, `${name} reached the database`);
+    const fresh = recent[name.replace(/^old /, "new ")];
+    assert.ok(fresh.calls.length > 0, `${name} with a fresh sign-in`);
+    assert.notEqual(fresh.body?.error?.reason, "reauthentication_required");
+  }
+});
+
+test("a definer's refusal is answered with its class and its reason", async () => {
+  const reasons = await section("reasons");
+  refused(reasons.locked, 409, "conflict", "release_locked");
+  refused(reasons.missing, 404, "not_found", "release_not_found");
+  refused(reasons.owner, 403, "forbidden", "not_owner");
+  refused(reasons.prefixed, 403, "forbidden", "not_owner");
+  refused(reasons.invalid, 400, "invalid_request", "url_denied");
+  assert.equal(reasons.invalid.body?.error?.field, "entry_url");
+  refused(reasons.limited, 429, "rate_limited", "rate_limited");
+  assert.equal(reasons.limited.body?.error?.retry_after, 120);
+});
+
+test("a refusal nobody planned says its class and nothing about the schema", async () => {
+  const reasons = await section("reasons");
+  refused(reasons.unplanned, 403, "forbidden");
+  assert.equal(reasons.unplanned.body?.error?.reason, undefined);
+  assert.doesNotMatch(reasons.unplanned.body!.error!.message, /arcade_/);
+  refused(reasons.unplannedConflict, 409, "conflict");
+  assert.equal(reasons.unplannedConflict.body?.error?.reason, undefined);
+  assert.doesNotMatch(
+    reasons.unplannedConflict.body!.error!.message,
+    /internal state/,
+  );
+});
+
+test("deleting an app still on Arcade is a conflict that says why; other refusals keep their old answer", async () => {
+  const reasons = await section("reasons");
+  refused(reasons.deleteFirst, 409, "conflict", "remove_from_arcade_first");
+  refused(reasons.deleteOther, 403, "forbidden");
+  assert.equal(reasons.deleteOther.body?.error?.message, "not the owner");
+});
+
+test("a release's URLs go through the rules before the database sees them", async () => {
+  const reasons = await section("reasons");
+  refused(reasons.badRelease, 400, "invalid_request", "url_denied");
+  assert.equal(reasons.badRelease.calls.length, 0);
+  refused(
+    reasons.identifyWithoutEvents,
+    400,
+    "invalid_request",
+    "data_events_url_required",
+  );
+  assert.equal(reasons.identifyWithoutEvents.calls.length, 0);
+  refused(reasons.extraField, 400, "invalid_request", "fields_invalid");
+  refused(reasons.badNickname, 400, "invalid_request", "nickname_invalid");
+});
+
+test("a refused field is named once, as field, whether the route or the database refused it", async () => {
+  const reasons = await section("reasons");
+  const player = await section("player");
+  assert.equal(reasons.badRelease.body?.error?.field, "entry_url");
+  assert.equal(
+    reasons.identifyWithoutEvents.body?.error?.field,
+    "data_events_url",
+  );
+  assert.equal(typeof reasons.extraField.body?.error?.field, "string");
+  assert.equal(reasons.badNickname.body?.error?.field, "nickname");
+  assert.equal(player.consentOldVersion.body?.error?.field, "consent_version");
+  assert.equal(player.framePolicyBadTarget.body?.error?.field, "target");
+  for (const found of [
+    reasons.badRelease,
+    reasons.identifyWithoutEvents,
+    reasons.extraField,
+    reasons.badNickname,
+    reasons.invalid,
+    player.consentOldVersion,
+    player.framePolicyBadTarget,
+  ])
+    assert.equal(
+      (found.body?.error as Record<string, unknown> | undefined)?.fields,
+      undefined,
+    );
+});
+
+test("the worker routes refuse a missing or wrong secret, an oversized body and any extra field", async () => {
+  const workers = await section("workers");
+  assert.equal(workers.unset.status, 503);
+  for (const name of ["noSecret", "wrongSecret", "shortSecret"])
+    assert.equal(workers[name].status, 401, name);
+  assert.equal(workers.oversized.status, 413);
+  assert.equal(workers.eventOversized.status, 413);
+  assert.equal(workers.extraField.status, 400);
+  assert.equal(workers.eventExtraField.status, 400);
+  assert.equal(workers.notJson.status, 400);
+  for (const name of [
+    "unset",
+    "noSecret",
+    "wrongSecret",
+    "shortSecret",
+    "oversized",
+    "eventOversized",
+    "extraField",
+    "eventExtraField",
+    "notJson",
+  ])
+    assert.equal(workers[name].calls.length, 0, `${name} reached the database`);
+  for (const name of Object.keys(workers).filter(
+    (one) => one !== "identity" && one !== "jwks",
+  ))
+    assert.equal(workers[name].cache, "no-store", name);
+});
+
+test("the worker routes act only on a live lease, through the backend role", async () => {
+  const workers = await section("workers");
+  assert.equal(workers.leaseLost.status, 409);
+  assert.ok(workers.leaseLost.calls.every((call) => call.backend));
+  assert.match(
+    workers.leaseLost.calls[0].sql,
+    /private\.arcade_check_target\(/,
+  );
+  assert.equal(workers.eventLeaseLost.status, 409);
+  assert.equal(workers.eventDelivered.status, 204);
+  assert.ok(workers.eventDelivered.calls.every((call) => call.backend));
+  assert.deepEqual(workers.eventDelivered.calls[1].values.slice(2), [
+    true,
+    null,
+  ]);
+  // No key on this replica: nothing is claimed or completed.
+  assert.equal(workers.eventNoKeys.status, 503);
+  assert.equal(workers.eventNoKeys.calls.length, 0);
+});
+
+test("the JWKS is cached by shared caches for five minutes, and a missing key set never is", async () => {
+  const workers = await section("workers");
+  assert.equal(workers.jwks.status, 200);
+  assert.equal(
+    workers.jwks.cache,
+    "public, max-age=300, stale-while-revalidate=60",
+  );
+  assert.ok(Array.isArray((workers.jwks.body as { keys?: unknown }).keys));
+  refused(workers.jwksNoKeys, 503, "unavailable", "identity_unavailable");
+  assert.equal(workers.jwksNoKeys.cache, "no-store");
+});
+
+test("identity tokens are signed from the database's claims, or 503 without a key", async () => {
+  const workers = await section("workers");
+  refused(workers.identityNoKeys, 503, "unavailable", "identity_unavailable");
+  assert.equal(workers.identityNoKeys.calls.length, 0);
+  assert.equal(workers.identity.status, 200);
+  const body = workers.identity.body as { token: string; expires_at: string };
+  const claims = JSON.parse(
+    Buffer.from(body.token.split(".")[1], "base64url").toString(),
+  );
+  assert.equal(claims.scope, "identify");
+  assert.equal(claims.nonce, "n".repeat(20));
+  assert.equal(claims.exp - claims.iat, 300);
+  assert.equal(new Date(body.expires_at).getTime(), claims.exp * 1000);
+});
+
+test("a launch adds the frame's ceiling, and a URL the rules now refuse rolls it back", async () => {
+  const player = await section("player");
+  assert.equal(player.launch.status, 200);
+  const launch = player.launch.body as unknown as {
+    sandbox: string[];
+    allow: string[];
+    heartbeat_seconds: number;
+    entry_url: string;
+    platform: string;
+    locale: string;
+  };
+  assert.deepEqual(launch.sandbox, [
+    "allow-scripts",
+    "allow-same-origin",
+    "allow-forms",
+    "allow-pointer-lock",
+  ]);
+  assert.deepEqual(launch.allow.slice(0, 2), ["autoplay", "gamepad"]);
+  assert.ok(launch.allow.slice(2).every((entry) => entry.endsWith(" 'none'")));
+  assert.equal(launch.heartbeat_seconds, 30);
+  assert.equal(launch.platform, "desktop");
+  assert.equal(launch.locale, "pt-BR");
+  assert.equal(player.launch.cache, "no-store");
+  refused(player.launchDenied, 403, "forbidden", "not_playable");
+});
+
+test("consent stores the hash of exactly the text the dialog renders", async () => {
+  const player = await section("player");
+  assert.equal(player.consent.status, 200);
+  const grant = player.consent.calls.find((call) =>
+    call.sql.includes("grant_arcade_scopes"),
+  )!;
+  const text = arcadeConsentText("en", {
+    game_name: "Bom Jogo",
+    controller_name: "Acme",
+    controller_country: "US",
+    mode: "test",
+  });
+  assert.equal(grant.values[3], "2026-10-13");
+  assert.equal(
+    grant.values[4],
+    createHash("sha256").update(text, "utf8").digest("hex"),
+  );
+  refused(player.consentOldVersion, 400, "invalid_request", "fields_invalid");
+  assert.equal(player.consentOldVersion.calls.length, 0);
+});
+
+test("the host routes answer no-store, with real 204s and the kill as CLOSE 4010", async () => {
+  const player = await section("player");
+  const { cacheState } = await probe();
+  assert.equal(player.end.status, 204);
+  assert.equal(player.end.cache, "no-store");
+  assert.deepEqual(player.end.calls[0].values.slice(2), [30]);
+  // Fechar forgets the play: a beat after it is the database's to answer,
+  // and its closed state is not written as the game's.
+  assert.equal(cacheState.rememberedAfterEnd, false);
+  assert.deepEqual(player.heartbeatClosed.body, {
+    state: "closed",
+    close_code: 4010,
+    scopes: [],
+  });
+  assert.ok(
+    player.heartbeatClosed.calls.some((call) =>
+      call.sql.includes("touch_arcade_play"),
+    ),
+  );
+  assert.equal(cacheState.stateAfterEndedBeat, null);
+  refused(
+    player.framePolicyBadTarget,
+    400,
+    "invalid_request",
+    "fields_invalid",
+  );
+  assert.equal(player.framePolicyBadTarget.calls.length, 0);
+  assert.deepEqual(player.framePolicyNone.body, {
+    origin: null,
+    app_id: null,
+    release_id: null,
+  });
+});
+
+test("a notice from moderation or Arcade never names or pictures who decided it", async () => {
+  const { notifications } = await section("other");
+  const rows = (
+    notifications.body as { data: { kind: string; actor: unknown }[] }
+  ).data;
+  const actor = Object.fromEntries(rows.map((row) => [row.kind, row.actor]));
+  assert.deepEqual(actor.review_like, {
+    username: "somebody",
+    display_name: "Somebody",
+    avatar_url: null,
+  });
+  for (const kind of [
+    "moderation_warning",
+    "moderation_suspended",
+    "arcade_release_decided",
+    "arcade_app_hidden",
+  ])
+    assert.equal(actor[kind], null, kind);
+  const { app } = (await probe()).ids;
+  const paths = Object.fromEntries(
+    (
+      notifications.body as { data: { kind: string; path: unknown }[] }
+    ).data.map((row) => [row.kind, row.path]),
+  );
+  for (const kind of [
+    "arcade_release_decided",
+    "arcade_listing_decided",
+    "arcade_app_suspended",
+    "arcade_app_restored",
+    "arcade_app_hidden",
+  ])
+    assert.equal(paths[kind], `developers/applications/${app}/arcade`, kind);
+});
+
+test("the console's Arcade actions carry the passkey sign-in and say why they were refused", async () => {
+  const staff = await section("staff");
+  assert.equal(staff.claimWithoutPasskey.status, 403);
+  assert.deepEqual(staff.claimWithoutPasskey.body, {
+    error: "refused",
+    reason: "passkey_required",
+  });
+  assert.equal((await probe()).claimIdentity?.passkeyVerified, true);
+  assert.equal(staff.claimExtraField.status, 400);
+  assert.equal(staff.claimExtraField.calls.length, 0);
+});
+
+test("a suspension never sends the staff note to the developer, and answers the app's new state", async () => {
+  const staff = await section("staff");
+  assert.equal(staff.suspend.status, 200);
+  assert.deepEqual((staff.suspend.body as { data: unknown }).data, {
+    id: (await probe()).ids.app,
+    slug: "good-game",
+    status: "suspended",
+  });
+  const call = staff.suspend.calls.find((one) =>
+    one.sql.includes("moderate_arcade_app"),
+  )!;
+  assert.deepEqual(call.values.slice(1, 4), [
+    "suspend",
+    "Fake login form on level 2",
+    "seen in review",
+  ]);
+  const [mail, ...more] = (await probe()).staffMails.suspend;
+  assert.equal(more.length, 0);
+  assert.match(mail.subject, /was suspended on Arcade/);
+  const words = mail.paragraphs.join("\n");
+  assert.match(words, /Fake login form on level 2/);
+  assert.doesNotMatch(words, /seen in review/);
+});
+
+test("a suspension, a restore or a flag that changed nothing mails nothing", async () => {
+  const { staffMails, staff } = await probe();
+  assert.equal(staff.suspendAgain.status, 200);
+  assert.deepEqual(staffMails.suspendAgain, []);
+  // An app flag is a suspension to the developer, mailed once with its reason.
+  assert.equal(staffMails.flagApp.length, 1);
+  assert.match(staffMails.flagApp[0].subject, /was suspended on Arcade/);
+  assert.match(staffMails.flagApp[0].paragraphs.join(" "), /Phishing reported/);
+  // Clearing the flag of a game still suspended does not say it is back.
+  assert.deepEqual(staffMails.unflagSuspended, []);
+  // A global kill tells nobody, and forgets every live game's state at once.
+  assert.deepEqual(staffMails.flagGlobal, []);
+  assert.equal((await probe()).cacheState.stateAfterGlobalFlag, null);
+});
+
+test("two staff actions on one game at once take turns before reading where it stands", async () => {
+  const { staff, ids } = await probe();
+  // The action's own row lock comes after the first read, so two at once
+  // would both read the old state and both mail; the game's lock comes first.
+  for (const name of [
+    "suspend",
+    "suspendAgain",
+    "flagApp",
+    "unflagSuspended",
+    "rereview_passed",
+    "rereview_suspended",
+    "rereview_suspendedAgain",
+  ]) {
+    const sqls = staff[name].calls.map((call) => call.sql);
+    const lock = sqls.findIndex((sql) => sql.includes("pg_advisory_xact_lock"));
+    const read = sqls.findIndex((sql) =>
+      sql.includes("arcade_app_moderation_state"),
+    );
+    const act = sqls.findIndex((sql) =>
+      /moderate_arcade_app|set_arcade_flag|decide_arcade_rereview/.test(sql),
+    );
+    assert.ok(lock >= 0, `${name} took no lock`);
+    assert.ok(lock < read && read < act, `${name} read before the lock`);
+    assert.deepEqual(staff[name].calls[lock].values, [ids.app]);
+  }
+});
+
+test("a re-review that passes says nothing to the developer; one that suspends is mailed as a suspension", async () => {
+  const { staffMails, staff } = await probe();
+  assert.equal(staff.rereview_passed.status, 200);
+  assert.deepEqual(staffMails.rereview_passed, []);
+  assert.equal(staffMails.rereview_suspended.length, 1);
+  const [mail] = staffMails.rereview_suspended;
+  assert.match(mail.subject, /was suspended on Arcade/);
+  assert.doesNotMatch(mail.subject + mail.paragraphs.join(" "), /re-review/i);
+  assert.match(mail.paragraphs.join(" "), /Asks for a password/);
+  // One that suspends a game already suspended moved nothing, and says so
+  // by saying nothing.
+  assert.equal(staff.rereview_suspendedAgain.status, 200);
+  assert.deepEqual(staffMails.rereview_suspendedAgain, []);
+});
+
+test("a check that hides a game mails why, under the game's approved name", async () => {
+  const { staffMails, staff } = await probe();
+  assert.equal(staff.hiddenByCheck.status, 204);
+  assert.equal(staffMails.hiddenByCheck.length, 1);
+  const [mail] = staffMails.hiddenByCheck;
+  assert.equal(mail.subject, "Bom Jogo was hidden from Arcade");
+  assert.match(
+    mail.paragraphs.join(" "),
+    /hosting and the certificate changed at once/,
+  );
+});
+
+test("a check that lists a hidden game again mails that it is back, without naming moderation", async () => {
+  const { staffMails, staff } = await probe();
+  assert.equal(staff.relistedByCheck.status, 204);
+  assert.equal(staffMails.relistedByCheck.length, 1);
+  const [mail] = staffMails.relistedByCheck;
+  assert.equal(mail.subject, "Bom Jogo is back on Arcade");
+  assert.match(mail.paragraphs.join(" "), /automatic checks of Bom Jogo pass/);
+  assert.doesNotMatch(mail.paragraphs.join(" "), /Moderation/);
+});
+
+test("a game listed again while a flag still holds it gets no back-on-Arcade email", async () => {
+  const { staffMails, staff } = await probe();
+  assert.equal(staff.relistedUnderFlag.status, 204);
+  assert.equal(staffMails.relistedUnderFlag.length, 0);
+});
+
+test("a release decision's email names the release", async () => {
+  const { staffMails } = await probe();
+  assert.equal(staffMails.releaseDecided.length, 1);
+  assert.match(staffMails.releaseDecided[0].subject, /Release #4 approved/);
+});
+
+test("the console's Arcade reads answer the definer's JSON, no-store, and a refusal says why", async () => {
+  const staff = await section("staff");
+  assert.equal(staff.queue.status, 200);
+  assert.deepEqual(staff.queue.body, { data: [], next: null });
+  assert.equal(staff.queue.cache, "private, no-store");
+  assert.deepEqual(staff.queue.calls[0].values, ["pending", null, 50]);
+  refused(staff.itemWithoutTarget, 400, "invalid_request", "fields_invalid");
+  assert.equal(staff.itemWithoutTarget.calls.length, 0);
+  refused(staff.itemMissing, 404, "not_found", "app_not_found");
+});
+
+test("a heartbeat between writes touches nothing, and the next write credits every second", async () => {
+  const player = await section("player");
+  const touched = (found: Answer) =>
+    found.calls.filter((call) => call.sql.includes("touch_arcade_play"));
+  for (const name of ["heartbeatHit", "heartbeatHit2"]) {
+    assert.deepEqual(player[name].body, {
+      state: "ok",
+      close_code: null,
+      scopes: ["identify"],
+    });
+    assert.equal(touched(player[name]).length, 0, name);
+  }
+  // The first read of the game's state fills the shared key; after it, a
+  // beat between writes asks the database nothing.
+  assert.equal(player.heartbeatHit2.calls.length, 0);
+  // 30 + 30 kept, plus this beat's 30.
+  const write = touched(player.heartbeatDue);
+  assert.equal(write.length, 1);
+  assert.equal(write[0].values[2], 90);
+  // Another frame's beat is not this play's: the database decides.
+  assert.equal(touched(player.heartbeatOtherFrame).length, 1);
+});
+
+test("a launch remembers the play's role and its game's slug", async () => {
+  const { rememberedAtLaunch } = (await probe()).cacheState;
+  assert.equal(rememberedAtLaunch.role, "player");
+  assert.equal(rememberedAtLaunch.slug, "good-game");
+});
+
+test("one play's own state never becomes the game's, either way", async () => {
+  const player = await section("player");
+  const { cacheState } = await probe();
+  const touched = (found: Answer) =>
+    found.calls.some((call) => call.sql.includes("touch_arcade_play"));
+  // A reviewer whose claim lapsed is closed, by the database, alone.
+  assert.equal(player.heartbeatReviewerLapsed.body?.state, "closed");
+  assert.ok(touched(player.heartbeatReviewerLapsed));
+  assert.equal(cacheState.stateAfterReviewer, null);
+  assert.deepEqual(player.heartbeatPlayerAfterReviewer.body, {
+    state: "ok",
+    close_code: null,
+    scopes: ["identify"],
+  });
+  // A reviewer may still open a suspended game; players are closed all the same.
+  assert.equal(player.heartbeatReviewerOpen.body?.state, "ok");
+  assert.ok(touched(player.heartbeatReviewerOpen));
+  assert.equal(cacheState.stateAfterReviewerOpen, null);
+  assert.deepEqual(player.heartbeatPlayerSuspended.body, {
+    state: "closed",
+    close_code: 4010,
+    scopes: [],
+  });
+  assert.ok(!touched(player.heartbeatPlayerSuspended));
+  // A memory without a role is answered by the database, which gives it back.
+  assert.ok(touched(player.heartbeatNoRole));
+  assert.equal(cacheState.roleAfterNoRole, "player");
+});
+
+test("a beat never writes back scopes a consent changed under it", async () => {
+  const player = await section("player");
+  assert.deepEqual(player.heartbeatDuringConsent.body?.scopes, ["identify"]);
+  assert.deepEqual((await probe()).cacheState.scopesAfterConsentRace, [
+    "identify",
+  ]);
+});
+
+test("Revogar reaches a running game at its next heartbeat", async () => {
+  const player = await section("player");
+  assert.equal(player.revoke.status, 200);
+  assert.ok(
+    player.revoke.calls.some((call) =>
+      call.sql.includes("revoke_arcade_grant"),
+    ),
+  );
+  assert.equal((await probe()).cacheState.rememberedAfterRevoke, false);
+  assert.deepEqual(player.heartbeatAfterRevoke.body, {
+    state: "ok",
+    close_code: null,
+    scopes: [],
+  });
+});
+
+test("a violation is logged only about the caller's own play, and names the caller", async () => {
+  const player = await section("player");
+  const { signals, ids } = await probe();
+  assert.equal(player.violationForeign.status, 204);
+  assert.equal(signals.afterForeign, 0);
+  assert.equal(player.violationOwn.status, 204);
+  assert.equal(signals.logged[0].profile_id, ids.viewer);
+  assert.equal(signals.logged[0].instance_id, ids.instance);
+  // The refused report was not remembered: the same one, found to be the
+  // caller's, is logged rather than taken for a repeat.
+  assert.equal(player.violationLater.status, 204);
+  assert.equal(signals.logged.length, 2);
+  assert.equal(signals.logged[1].instance_id, ids.foreign);
+});
+
+test("the kill switch body the browser specs post is the console's action, exactly", () => {
+  const app = "00000000-0000-4000-8000-000000000002";
+  const body = {
+    do: "arcade_flag",
+    level: "app",
+    app_id: app,
+    active: true,
+    reason: "E2E kill switch",
+  };
+  assert.ok(arcadeModerationActionSchema.safeParse(body).success);
+  assert.ok(
+    !arcadeModerationActionSchema.safeParse({ ...body, extra: 1 }).success,
+  );
+  assert.ok(
+    !arcadeModerationActionSchema.safeParse({ ...body, level: "everything" })
+      .success,
+  );
+});

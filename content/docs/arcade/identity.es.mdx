@@ -1,0 +1,210 @@
+---
+title: Identidad
+icon: BadgeCheck
+description: Sabe quién está jugando, con un token de cinco minutos firmado por uloggd y verificado por tu servidor, sin conexión.
+---
+
+El cliente de un juego puede afirmar cualquier cosa sobre quién juega. Tu
+servidor necesita una prueba, y la recibe como un token de identidad: un JWT
+firmado por uloggd para un jugador, una aplicación y un nonce que emitió tu
+servidor, válido durante cinco minutos. Tu servidor lo verifica sin conexión,
+con las llaves públicas de uloggd. No hay API de uloggd que llamar ni secreto
+que guardar.
+
+## El flujo
+
+1. Tu servidor emite un nonce, lo ata a la sesión que recibirá el token y lo
+   guarda.
+2. El juego llama a `authorize({ scopes: ["identify"] })` una vez, y después a
+   `getIdentityToken({ nonce })`.
+3. El juego envía el token a tu servidor.
+4. Tu servidor lo verifica, gasta el nonce y abre su propia sesión para el
+   `sub`.
+
+Verifica de nuevo en cada inicio de sesión, y mantén tus sesiones en 24 horas
+como máximo. Un jugador que revoca el acceso de tu juego deja de recibir
+tokens al instante, pero las sesiones que tu servidor ya abrió te toca
+cerrarlas a ti: el [evento de datos](/developers/docs/arcade/data-events)
+`grant_revoked` te avisa de cuándo.
+
+## El token
+
+```
+header  { "alg": "ES256", "typ": "uloggd-arcade-id+jwt", "kid": "arc-2026-10" }
+payload {
+  "iss": "https://uloggd.com",
+  "aud": "ID_DE_TU_APLICACION",
+  "sub": "4f1c2b7e-...",   el id del jugador en tu juego
+  "nickname": "Ada",
+  "scope": "identify",
+  "iid": "0b7e9a31-...",   la partida, como instance_id en la URL de apertura
+  "mode": "live",          o "test"
+  "nonce": "...",          el que emitió tu servidor
+  "iat": 1791860000,
+  "exp": 1791860300,       iat + 300
+  "jti": "9d2e5f60-..."
+}
+```
+
+- `sub` es un uuid exclusivo de este jugador en este juego; otro juego ve uno
+  distinto para la misma persona. Es el mismo de una partida a otra, y solo
+  cambia cuando el jugador elige **Olvidar este juego**.
+- `nickname` es el apodo que el jugador eligió para tu juego. Puede cambiar, y
+  el evento de datos `nickname_changed` te avisa.
+- `mode` es `test` cuando juegas un lanzamiento tuyo en modo de prueba. Quien
+  revisa juega en `live`, con un `sub` y un apodo nuevos en cada revisión.
+- Nunca vienen en él: el correo, los ids internos de uloggd, la fecha de
+  nacimiento, la edad, la dirección IP.
+
+## Verificar en Node
+
+```ts
+import {
+  verifyIdentityToken,
+  ArcadeTokenError,
+} from "@uloggd/arcade-sdk/server";
+
+app.post("/session", express.json(), async (req, res) => {
+  const nonce = takeNonce(req); // el nonce emitido para esta sesión; vale una vez
+  try {
+    const player = await verifyIdentityToken(req.body.token, {
+      appId: process.env.ULOGGD_APP_ID,
+      nonce,
+    });
+    // { subject, nickname, scopes, instanceId, mode, id, issuedAt, expiresAt }
+    if (!(await rememberOnce(player.id))) return res.status(409).end();
+    res.json({ session: await openSession(player.subject, player.nickname) });
+  } catch (error) {
+    if (error instanceof ArcadeTokenError)
+      return res.status(401).json({ error: error.code });
+    throw error;
+  }
+});
+```
+
+| Opción              |                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| `appId`             | El id de tu aplicación. Obligatorio.                                                    |
+| `nonce`             | El nonce que emitió tu servidor. Obligatorio.                                           |
+| `allowTestMode`     | `false` rechaza los tokens del modo de prueba (`mode: "test"`). Por defecto se aceptan. |
+| `allowMock`         | Acepta los tokens del simulador (`iss: "mock"`). Solo en desarrollo local.              |
+| `clockSkewSeconds`  | La diferencia de reloj que se acepta; 60 por defecto.                                   |
+| `fetch`             | Un `fetch` tuyo, para el conjunto de llaves.                                            |
+| `jwksUrl`, `issuer` | Solo `https://uloggd.com`, o un origen de loopback en las pruebas. Déjalos fuera.       |
+
+Un rechazo es un `ArcadeTokenError` con un `code`: `malformed`,
+`unsupported_header`, `unknown_key`, `bad_signature`, `wrong_type`,
+`wrong_issuer`, `wrong_audience`, `expired`, `not_yet_valid`, `too_old`,
+`nonce_mismatch`, `mock_refused`, `test_refused` o `jwks_unavailable`.
+
+El verificador guarda las llaves 5 minutos como máximo, digan lo que digan las
+cabeceras de la respuesta, y las vuelve a pedir ante un `kid` desconocido como
+mucho una vez por minuto. Sin llaves vigentes, una petición fallida lo hace
+esperar 10 segundos antes de volver a pedirlas y, mientras tanto, rechaza con
+`jwks_unavailable`.
+
+## Verificar en cualquier lenguaje
+
+Cualquier biblioteca JOSE que permita fijar el algoritmo sirve, siempre que se
+compruebe cada regla de abajo:
+
+1. **Forma.** Tres segmentos base64url separados por puntos. Decodifica los
+   dos primeros como JSON.
+2. **Cabecera.** Exactamente `alg`, `typ` y `kid`, y nada más. `alg` es
+   `ES256`: fíjalo en tu código, nunca dejes que el token lo elija. `typ` es
+   `uloggd-arcade-id+jwt`. Rechaza `jku`, `jwk`, `x5u`, `x5c`, `crit` y
+   cualquier otro miembro.
+3. **Llave.** Busca el `kid` en el conjunto de llaves de
+   `https://uloggd.com/api/v1/arcade/jwks`. Un `kid` desconocido puede
+   provocar una nueva descarga, como mucho una vez por minuto.
+4. **Firma.** ECDSA sobre P-256 con SHA-256, sobre los bytes de los dos
+   primeros segmentos tal como llegaron, unidos por un punto. La firma son los
+   64 bytes en bruto de `r` y luego `s`; rechaza una en DER, y conviértela si
+   tu biblioteca quiere DER.
+5. **`iss`** es exactamente `https://uloggd.com`.
+6. **`aud`** es exactamente el id de tu aplicación.
+7. **Tiempo.** Aceptando 60 segundos de diferencia de reloj: `exp` no ha
+   pasado, `iat` no está en el futuro, e `iat` tiene como mucho 300 segundos.
+8. **`nonce`** es el que tu servidor emitió para esta sesión, sin usar antes.
+   Márcalo como usado.
+9. **`scope`** incluye `identify`.
+10. **`mode`** es `live` o `test`. Decide dónde pueden entrar tus partidas de
+    prueba, y rechaza `test` en todo lo demás.
+11. **Repetición.** Guarda cada `jti` y cada nonce durante más tiempo del que
+    vive un token, y rechaza una repetición. Elimina duplicados por `jti` y
+    nonce, nunca por el texto del token: las firmas ECDSA son maleables, así
+    que los mismos datos pueden llegar con otra firma.
+
+Hay ejemplos completos en otros lenguajes previstos.
+
+## El conjunto de llaves
+
+`GET https://uloggd.com/api/v1/arcade/jwks` responde un JSON Web Key Set
+público, con `Cache-Control: public, max-age=300, stale-while-revalidate=60`.
+Lista la llave que firma hoy y cualquier llave a punto de firmar o de salida.
+
+```json
+{
+  "keys": [
+    {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "...",
+      "y": "...",
+      "kid": "arc-2026-10",
+      "alg": "ES256",
+      "use": "sig"
+    }
+  ]
+}
+```
+
+- Guárdalo en caché 10 minutos como máximo. Cuanto más tiempo guarda las
+  llaves un verificador, más tiempo sigue valiendo para él una llave retirada.
+- Descárgalo solo de `https://uloggd.com`. Nunca de una dirección
+  `*.squareweb.app`: esos nombres son del proveedor de alojamiento de uloggd,
+  y otro cliente puede tomar un nombre que quede libre allí y servir sus
+  propias llaves.
+- Fijar en tu verificador las llaves de abajo, en lugar de descargarlas, es
+  un uso admitido, siempre que sigas el calendario de cambio.
+
+## Cambio de llaves
+
+Las llaves se llaman `arc-AAAA-MM` y se cambian cada 6 meses:
+
+1. La llave nueva entra en el conjunto, solo para verificar.
+2. 48 horas después empieza a firmar, y esta página se actualiza.
+3. 24 horas después de eso, la llave antigua sale del conjunto.
+
+Un verificador que descarga el conjunto al menos cada 10 minutos ni lo nota.
+Un verificador con llaves fijas debe añadir la llave nueva dentro de esas 48
+horas.
+
+Si una llave llegara a comprometerse, sale del conjunto al instante, y todo
+desarrollador de Arcade recibe un correo.
+
+## Llaves públicas actuales
+
+<Callout>
+  Todavía no se publicó ninguna llave. Las genera el dueño de uloggd; aparecen
+  aquí, con sus fechas, cuando existan. Hasta entonces la identidad está
+  desactivada, y `getIdentityToken` falla.
+</Callout>
+
+| `kid`           | Firma desde | Sale del conjunto |
+| --------------- | ----------- | ----------------- |
+| ninguna todavía |             |                   |
+
+Cada llave se publicará con esta forma:
+
+```json
+{
+  "kty": "EC",
+  "crv": "P-256",
+  "x": "<43 caracteres base64url>",
+  "y": "<43 caracteres base64url>",
+  "kid": "arc-AAAA-MM",
+  "alg": "ES256",
+  "use": "sig"
+}
+```

@@ -30,3 +30,33 @@ test("MFA is granted only by an explicit verified server value", () => {
     /Invalid database identity/,
   );
 });
+
+test("a passkey sign-in reaches the database only from the verified session", () => {
+  const profileId = "39d6db82-58f5-44b9-9605-a2e3792dabda";
+  assert.match(
+    identityTransactionSql(null),
+    /set_config\('uloggd.passkey_verified', 'false', true\)/,
+  );
+  assert.match(
+    identityTransactionSql({
+      profileId,
+      mfaVerified: true,
+      passkeyVerified: true,
+    }),
+    /passkey_verified', 'true', true/,
+  );
+  // Saying nothing (an API key, a background job) is false.
+  assert.match(
+    identityTransactionSql({ profileId, mfaVerified: true }),
+    /passkey_verified', 'false', true/,
+  );
+  // Only a real boolean true counts.
+  assert.match(
+    identityTransactionSql({
+      profileId,
+      mfaVerified: true,
+      passkeyVerified: "true" as unknown as boolean,
+    }),
+    /passkey_verified', 'false', true/,
+  );
+});

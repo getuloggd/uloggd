@@ -1,0 +1,60 @@
+---
+title: Testing
+icon: FlaskConical
+description: Develop offline on the mock, then play your own release inside uloggd before anyone reviews it.
+---
+
+## On the mock, offline
+
+The template's `npm run dev` serves the game on `localhost`, where
+`createArcadeSDK({ appId, mockWhenStandalone: true })` gives you the mock: no
+uloggd, no network, every command answered. Open a second tab with
+`?mock_player=2` in the address to be a second player. The
+[SDK reference](/developers/docs/arcade/sdk) shows how to steer the mock in
+your own tests.
+
+Your server accepts the mock's tokens only with `allowMock: true`. Keep that
+in your development configuration: a production verifier must refuse them.
+
+A game on `localhost` cannot be opened inside uloggd yet. Testing inside
+uloggd needs a deployed HTTPS URL that passes **Check URL**; a way to test a
+local or tunnelled URL is planned.
+
+## Test mode, inside uloggd
+
+**Test**, on a release in the portal, opens it in the real player, on a page
+only you can open: `/developers/applications/{id}/arcade/test/{releaseId}`.
+
+- Any release of your app can be tested, draft, submitted, in review or
+  approved, as long as its last URL check passed in the last 24 hours. Press
+  **Check URL** again when it is older.
+- It needs a session signed in with two-factor. Test plays count toward the
+  60 games an account may open per hour, and the age rules apply as they do
+  to any player.
+- Test plays are never counted as plays of your game.
+
+Test mode is marked everywhere, so it cannot pass for the real thing:
+
+- a striped bar above the game says it is test mode, that the version was not
+  reviewed, that only you see it, and not to type passwords;
+- the launch URL carries `mode=test`, and identity tokens `"mode": "test"`;
+- the consent dialog adds that the version was not reviewed.
+
+The SDK, consent, identity tokens and data events all work in test mode.
+`verifyIdentityToken` accepts test tokens unless you pass
+`allowTestMode: false`: pass it on any server where an unreviewed version must
+not sign anyone in.
+
+## Before you submit
+
+- **Check URL** passes: the proof file, no redirect, framing allowed.
+- The page creates the SDK first, and shows its own loading screen.
+- `ready()` resolves in test mode, with `context.mode` equal to `test`.
+- Nothing navigates the frame: no links, no reloads, no second page.
+- Fullscreen goes through `requestFullscreen`, from a click.
+- `authorize` follows a click of the player's, and a cancel leaves the game
+  playable.
+- Your server verifies a test token and refuses a replayed one.
+- The data events URL answers 2xx to a verified token.
+- Every third party the game loads is declared in the release.
+- On a phone, the layout follows `LAYOUT_UPDATE` and the safe area.

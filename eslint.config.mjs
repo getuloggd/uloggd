@@ -22,6 +22,10 @@ const eslintConfig = defineConfig([
     // Written by napi-rs on every build of the Qirvox module.
     "qirvox/node/index.d.ts",
     "qirvox/node/node_modules/**",
+    // The SDK's build output, and the developers' starter project, which
+    // depends on the published package and has its own toolchain.
+    "packages/arcade-sdk/dist/**",
+    "packages/arcade-sdk/template/**",
   ]),
   {
     // The launcher and its modules run under plain Node before

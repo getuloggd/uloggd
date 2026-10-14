@@ -84,6 +84,15 @@ export function PlatformNavigation({
       href: `/${lang}/search`,
       requiresAuth: false,
     },
+    // Open to visitors like Search: the directory and the store pages are
+    // public, and only playing asks for an account.
+    {
+      key: "arcade",
+      icon: "arcade",
+      label: d.nav.arcade,
+      href: `/${lang}/arcade`,
+      requiresAuth: false,
+    },
     {
       key: "library",
       icon: "library",
@@ -193,6 +202,7 @@ export function PlatformNavigation({
             menu: d.actions.menu,
             close: d.actions.close,
             home: d.nav.home,
+            arcade: d.nav.arcade,
             library: d.nav.library,
             reviews: d.nav.reviews,
             lists: d.nav.lists,

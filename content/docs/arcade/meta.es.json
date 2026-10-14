@@ -1,0 +1,18 @@
+{
+  "title": "Arcade",
+  "description": "Juegos web en uloggd: alojamiento, SDK, identidad y revisión.",
+  "icon": "Joystick",
+  "root": true,
+  "pages": [
+    "index",
+    "hosting",
+    "frame",
+    "sdk",
+    "identity",
+    "data-events",
+    "testing",
+    "review",
+    "privacy",
+    "engines"
+  ]
+}

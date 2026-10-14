@@ -1,0 +1,104 @@
+---
+title: Política de revisão
+icon: ShieldCheck
+description: O que quem revisa confere antes de um lançamento ou de uma página da loja chegar aos jogadores, os motivos de uma recusa e o que encerra uma conta.
+---
+
+Todo lançamento e toda mudança numa página da loja passam pela revisão de um
+moderador nomeado antes de os jogadores verem. Quem revisa joga o jogo por
+pelo menos três minutos como um jogador comum, com uma identidade nova a cada
+revisão, de redes que você não consegue distinguir. Ninguém revisa o próprio
+jogo, e você nunca fica sabendo quem revisou o seu.
+
+## O que quem revisa confere
+
+- O jogo funciona como descrito, e a classificação é honesta.
+- Nenhum formulário de login, de credenciais, de verificação em duas etapas ou
+  de pagamento, inclusive os desenhados num canvas.
+- Nenhuma instrução para rodar comandos, colar algo no sistema ou instalar
+  programas ou extensões do navegador.
+- Nenhuma caixa de recompensa, anúncio, rastreador, gravação de sessão ou
+  impressão digital do navegador.
+- Nenhum texto livre, voz, vídeo ou troca de conteúdo entre jogadores.
+- Toda capacidade, todo escopo e todo terceiro tem motivo para estar ali.
+- A política de privacidade, os dados do controlador e a URL de eventos de
+  dados funcionam.
+- Nenhum uso enganoso de marcas ou da identidade do uloggd, e nenhuma
+  propriedade intelectual sem licença.
+
+Qualquer pedido de senha ou de código de verificação dentro de um jogo em
+revisão é uma recusa, e uma marcação no aplicativo.
+
+## Regras para menores
+
+As contas do uloggd começam aos 12 anos, e os jogos nunca ficam sabendo a
+idade de um jogador, então todo jogo é feito para um possível jogador de 12
+anos, como exige o ECA Digital (Lei 15.211/2025):
+
+- **Nunca**, em versão nenhuma: caixas de recompensa e qualquer item aleatório
+  pago.
+- **Proibidos**: anúncios comportamentais ou direcionados, SDKs de anúncios,
+  ferramentas de gravação de sessão e bibliotecas de impressão digital.
+- **Fora da v1**, até o uloggd ter controle parental: texto livre, voz, vídeo
+  ou troca de conteúdo entre jogadores. Frases prontas e emotes podem.
+
+Durante a prévia, só jogadores com 16 anos ou mais jogam no Arcade, e cada
+jogo tem uma autoclassificação ClassInd de L a 16, aplicada na abertura. Uma
+classificação mais alta vale assim que você envia a página da loja; uma mais
+baixa espera a revisão.
+
+## Nomes
+
+Nomes, slugs e frases de apresentação não podem conter "uloggd" em forma
+nenhuma, nem "oficial", "official", "verificado", "verified", "suporte",
+"support", "login", "admin", "moderação" ou "moderator". O slug `arcade` e as
+palavras que o uloggd usa nos próprios endereços são reservados. "Arcade" como
+palavra comum no nome de um jogo pode.
+
+## Motivos de recusa
+
+Uma recusa cita um ou mais destes motivos, com uma nota de quem revisou:
+
+| Motivo                                 | Significa                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------- |
+| `credential_or_payment_form`           | Um formulário de login, credenciais, verificação em duas etapas ou pagamento.   |
+| `clickfix_or_install`                  | Instruções para rodar comandos, colar algo no sistema ou instalar alguma coisa. |
+| `loot_box_or_paid_random`              | Uma caixa de recompensa, ou um item aleatório pago.                             |
+| `ads_tracking_or_fingerprinting`       | Anúncios, rastreadores, gravação de sessão ou impressão digital do navegador.   |
+| `user_chat_or_ugc`                     | Texto livre, voz, vídeo ou troca de conteúdo entre jogadores.                   |
+| `undeclared_third_party`               | O jogo carrega um terceiro que o lançamento não declara.                        |
+| `rating_mismatch`                      | A classificação não corresponde ao conteúdo.                                    |
+| `sexual_content`                       | Conteúdo sexual.                                                                |
+| `child_safety`                         | Qualquer coisa que ponha crianças em risco.                                     |
+| `impersonation_or_uloggd_lookalike`    | Ele se passa pelo uloggd, ou por outra pessoa.                                  |
+| `unlicensed_ip`                        | Propriedade intelectual de outra pessoa, sem licença.                           |
+| `broken_or_not_as_described`           | Não funciona, ou não é o que a página da loja diz.                              |
+| `privacy_policy_or_controller_missing` | A política de privacidade ou os dados do controlador faltam ou não funcionam.   |
+| `scope_or_capability_unjustified`      | Um escopo ou uma capacidade sem motivo para existir.                            |
+| `other`                                | Explicado na nota.                                                              |
+
+Corrija o que a nota diz, e então envie um lançamento novo ou uma nova revisão
+da página da loja.
+
+## Depois da aprovação
+
+- O uloggd verifica a URL todo dia, e depois de cada denúncia de jogador (veja
+  [Hospedagem](/developers/docs/arcade/hosting)).
+- Os moderadores podem agendar uma nova revisão a qualquer momento, feita por
+  outra pessoa. Ela não é anunciada: se não encontra nada, você não fica
+  sabendo; se suspende o jogo, isso chega como uma suspensão, com o motivo.
+- Os jogadores denunciam jogos pelo player e pela página da loja. Denúncias
+  sobre segurança infantil, conteúdo sexual e golpes são tratadas primeiro.
+- Um moderador pode suspender um jogo na hora: as aberturas param no mesmo
+  instante, e os jogos em execução fecham em até um minuto.
+- As decisões chegam a você como notificações e e-mails, que nunca dizem quem
+  revisou.
+
+## O que encerra uma conta
+
+- Cloaking: servir a quem revisa, ou às verificações do uloggd, algo diferente
+  do que os jogadores recebem.
+- Trocar o comportamento do jogo depois da aprovação.
+- Instruções para rodar comandos, colar algo no sistema ou instalar programas
+  ou extensões.
+- Abuso de menores.

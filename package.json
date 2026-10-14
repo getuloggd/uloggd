@@ -30,6 +30,8 @@
     "media:cleanup": "node --conditions=react-server --import tsx scripts/media/cleanup-user-media.ts",
     "check:architecture": "node scripts/maintenance/check-architecture.mjs",
     "check:independence": "node scripts/maintenance/check-provider-independence.mjs",
+    "arcade-sdk:build": "node packages/arcade-sdk/scripts/build.mjs",
+    "arcade:key": "node scripts/arcade/generate-identity-key.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",

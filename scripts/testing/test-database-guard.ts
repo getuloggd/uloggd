@@ -189,6 +189,11 @@ export const WITHHELD_CREDENTIALS: Readonly<Record<string, string>> = {
   // Signs pushes to real devices; the dispatch route and worker need both.
   VAPID_PRIVATE_KEY: "",
   PUSH_DISPATCH_SECRET: "",
+  // Arcade's signing keys mint identity tokens real game servers accept, and
+  // the dispatch secret drives its worker routes. E2E runs get throwaway
+  // ones (`arcadeE2EEnvironment` in load-test-environment.ts).
+  ARCADE_ID_KEYS: "",
+  ARCADE_DISPATCH_SECRET: "",
   // The production key's Steam Web API quota; the feature is optional.
   STEAM_API_KEY: "",
   // Deploys and replica environments, the edge, and legacy hosts that still

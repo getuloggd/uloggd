@@ -1,9 +1,15 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { apiPool } from "@/server/db/pool";
 import { ownedDatabase } from "@/server/db/owned-database";
 import { deliverPush, type PushDevice } from "@/integrations/web-push/delivery";
 import { pushTopic } from "@/integrations/web-push/topic";
-import { isPushKind, pushMessage } from "../push-copy";
+import {
+  ARCADE_PUSH_KINDS,
+  isPushKind,
+  isSystemPushKind,
+  pushMessage,
+} from "../push-copy";
 import { pushTargetGameId, resolvePushTarget } from "../push-target";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import { getMediaUrl } from "@/features/media/media-url";
@@ -26,6 +32,37 @@ type Delivery = {
   } | null;
   subscriptions: PushDevice[];
 };
+
+/**
+ * The site's own icon, the one the service worker falls back to. System
+ * notices (moderation, Arcade's review and safety decisions; see
+ * `isSystemPushKind`) are delivered with it and with no actor at all: the
+ * moderator or reviewer who acted is never shown to the person acted on
+ * (docs/architecture/arcade.md 8.1 and 9.4), whatever the row still carries.
+ */
+const SITE_ICON = "/icons/icon-192.png";
+
+const ARCADE_KINDS = new Set<string>(ARCADE_PUSH_KINDS);
+
+/**
+ * What a push replaces on the device (its tag) and at the push service (its
+ * topic). Usually the notification itself, so a retry replaces its own copy.
+ * An Arcade notice replaces the older one of the same kind about the same
+ * game in the inbox (private.arcade_notify inserts it anew), so its tag and
+ * topic come from that pair and the phone keeps one as well. The topic is a
+ * hash of it: the header takes 32 URL-safe characters.
+ */
+function replaces(notification: Delivery["notification"]) {
+  if (!ARCADE_KINDS.has(notification.kind) || !notification.target_id)
+    return { tag: notification.id, topic: pushTopic(notification.id) };
+  const tag = `arcade:${notification.kind}:${notification.target_id}`;
+  return {
+    tag,
+    topic: pushTopic(
+      createHash("sha256").update(tag).digest("base64url").slice(0, 32),
+    ),
+  };
+}
 
 export async function dispatchClaimedPush(
   notificationId: string,
@@ -62,24 +99,30 @@ export async function dispatchClaimedPush(
   const gameName = gameId
     ? ((await getGamesByIds([gameId]).catch(() => []))[0]?.name ?? null)
     : null;
+  const system = isSystemPushKind(notification.kind);
+  const actor = system ? null : data.actor;
   const copy = pushMessage(
     notification.kind,
-    data.actor?.display_name ||
-      (data.actor?.username ? `@${data.actor.username}` : null),
+    actor?.display_name || (actor?.username ? `@${actor.username}` : null),
     gameName ?? notification.target_title,
     lang,
   );
+  const { tag, topic } = replaces(notification);
   const result = await deliverPush(
     data.subscriptions,
     JSON.stringify({
       ...copy,
       url,
-      tag: notification.id,
-      icon: data.actor?.avatar_url ? getMediaUrl(data.actor.avatar_url) : null,
+      tag,
+      icon: system
+        ? SITE_ICON
+        : actor?.avatar_url
+          ? getMediaUrl(actor.avatar_url)
+          : null,
     }),
-    // The notification's own id: a retry after a lost acknowledgement
+    // A retry after a lost acknowledgement, or a newer Arcade notice,
     // replaces the copy the push service still holds.
-    pushTopic(notification.id),
+    topic,
   );
   if (result.expired.length)
     await apiPool().query(

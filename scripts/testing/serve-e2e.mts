@@ -1,7 +1,11 @@
 import { spawn } from "node:child_process";
 import { cpSync, existsSync } from "node:fs";
 import net from "node:net";
-import { loadTestEnvironment } from "./load-test-environment";
+import {
+  arcadeE2EEnvironment,
+  forgetArcadeE2EShare,
+  loadTestEnvironment,
+} from "./load-test-environment";
 
 /**
  * Serves the last production build on port 3100 in browser-test mode, so
@@ -62,6 +66,16 @@ if (busy) {
 
 cpSync(".next/static", ".next/standalone/.next/static", { recursive: true });
 cpSync("public", ".next/standalone/public", { recursive: true });
+
+// Throwaway Arcade signing key and dispatch secret for this server only, plus
+// the fixture origins and the short heartbeat. The secret is left in the
+// system's temporary directory for a Playwright run in another terminal, and
+// removed when this server stops; the key stays in this process tree.
+Object.assign(
+  process.env,
+  arcadeE2EEnvironment(process.env, { share: "write" }),
+);
+process.on("exit", () => forgetArcadeE2EShare());
 
 const child = spawn(process.execPath, [".next/standalone/server.js"], {
   stdio: "inherit",

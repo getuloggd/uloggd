@@ -223,6 +223,19 @@ export function caseTitle(
         ? `“${words}”`
         : tri(lang, "Comentário", "Comment", "Comentario");
     }
+    // The approved name, which is what players saw; the developer's draft
+    // never reaches a case.
+    case "ARCADE_APP": {
+      const name = firstLine(target.title, 70) || target.slug;
+      return name
+        ? tri(
+            lang,
+            `Jogo “${name}” no Arcade`,
+            `Arcade game “${name}”`,
+            `Juego “${name}” en Arcade`,
+          )
+        : tri(lang, "Jogo do Arcade", "Arcade game", "Juego de Arcade");
+    }
     default:
       return kind;
   }

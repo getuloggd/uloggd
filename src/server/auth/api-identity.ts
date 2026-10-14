@@ -43,6 +43,7 @@ export async function identifyRequest(
         profileId: current.user.id,
         sessionId: current.user.sessionId,
         mfaVerified: current.user.mfaVerified,
+        passkeyVerified: current.user.passkeyVerified,
       }
     : null;
 }

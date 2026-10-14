@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 import { PortalDataProvider, usePortalData } from "./portal-data";
 import { PortalAccountMenu } from "./portal-account-menu";
 import { PortalSidebar } from "./portal-sidebar";
@@ -18,6 +19,21 @@ function NeedsUsername({ lang }: { lang: UiLang }) {
     if (me && !me.username) router.replace(`/${lang}/onboarding/username`);
   }, [me, lang, router]);
   return null;
+}
+
+/** An app's Arcade section, whichever of its four pages is open. */
+const ARCADE_SECTION =
+  /^(\/[^/]+\/developers\/applications\/[^/]+\/arcade)(?:\/(?:listing|releases|players))?\/?$/;
+
+/**
+ * What the page area is keyed on: the address, except that the four Arcade
+ * pages of an app are one key. The section's layout holds the one read of
+ * the app's Arcade state its pages share, and a new key would mount it again
+ * and read it again on every move between them; those pages rise on their
+ * own instead (`ArcadeScreen`).
+ */
+export function portalFrameKey(pathname: string) {
+  return ARCADE_SECTION.exec(pathname)?.[1] ?? pathname;
 }
 
 /**
@@ -36,6 +52,7 @@ export function PortalShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const arcade = ARCADE_SECTION.test(pathname);
   return (
     <PortalDataProvider>
       <NeedsUsername lang={lang} />
@@ -82,8 +99,12 @@ export function PortalShell({
             <PortalSidebar lang={lang} />
           </aside>
           <main
-            key={pathname}
-            className="min-w-0 flex-1 animate-[portal-in_240ms_cubic-bezier(0.2,0.8,0.2,1)_both] px-3 py-5 motion-reduce:animate-none sm:px-6 lg:px-12 lg:py-10"
+            key={portalFrameKey(pathname)}
+            className={cn(
+              "min-w-0 flex-1 px-3 py-5 sm:px-6 lg:px-12 lg:py-10",
+              !arcade &&
+                "animate-[portal-in_240ms_cubic-bezier(0.2,0.8,0.2,1)_both] motion-reduce:animate-none",
+            )}
           >
             <div className="mx-auto w-full max-w-[1120px]">{children}</div>
           </main>

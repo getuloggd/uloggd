@@ -1,5 +1,11 @@
 import type { Root } from "fumadocs-core/page-tree";
-import { Cookie, FileText, LockKeyhole, ShieldCheck } from "lucide-react";
+import {
+  Cookie,
+  FileText,
+  Gamepad2,
+  LockKeyhole,
+  ShieldCheck,
+} from "lucide-react";
 import { getDictionary } from "@/shared/i18n/dictionaries";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -32,6 +38,17 @@ export async function legalPageTree(lang: UiLang): Promise<Root> {
         <Cookie />,
       ),
       page("child-safety", d.legal.safety, <ShieldCheck />),
+      // Last: it binds the developers who publish on Arcade, not every reader.
+      page(
+        "arcade-developer-terms",
+        tri(
+          lang,
+          "Termos do Arcade para Desenvolvedores",
+          "Arcade Developer Terms",
+          "Términos de Arcade para Desarrolladores",
+        ),
+        <Gamepad2 />,
+      ),
     ],
   };
 }

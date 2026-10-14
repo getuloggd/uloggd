@@ -10,6 +10,8 @@ export type AuthUser = {
   email: string | null;
   sessionId: string;
   mfaVerified: boolean;
+  /** This session signed in with a passkey (Arcade staff review needs it). */
+  passkeyVerified: boolean;
 };
 export type AuthSession = {
   user: AuthUser;
@@ -32,6 +34,7 @@ export async function sessionFromHeaders(
       email: current.user.email,
       sessionId: current.session.id,
       mfaVerified: current.session.mfaVerified === true,
+      passkeyVerified: current.session.passkeyVerified === true,
     },
     twoFactorEnabled: current.user.twoFactorEnabled === true,
     legacyMfaReenrollment: current.user.legacyMfaReenrollment === true,

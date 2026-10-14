@@ -1,0 +1,125 @@
+---
+title: Motores
+icon: Cpu
+description: Lo que funciona tal cual, lo que necesita un ajuste y lo que la v1 no admite.
+---
+
+Cualquier motor que exporte un build web de una sola página, sin hilos,
+funciona. Las restricciones vienen del frame: un documento de principio a fin,
+ningún aislamiento de origen cruzado y la pantalla completa a través del SDK.
+
+| Motor                                | En la v1                                                          |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| Phaser                               | Funciona tal cual.                                                |
+| Construct 3                          | Funciona tal cual.                                                |
+| HTML y JavaScript puros, Vite        | Funciona tal cual.                                                |
+| Godot 4.3 o posterior                | Exportado sin hilos.                                              |
+| Unity                                | WebGL de un solo hilo, con la pantalla completa a través del SDK. |
+| Builds con hilos (SharedArrayBuffer) | No se admiten.                                                    |
+| Juegos de varias páginas             | No se admiten.                                                    |
+
+## Sin un bundler
+
+El SDK viene como módulos ES. La página HTML de un motor puede cargarlo desde
+una copia de la carpeta `dist` del paquete, servida con el juego, y pasárselo
+al motor con una variable global:
+
+```html
+<script type="module">
+  import { createArcadeSDK } from "./arcade-sdk/client.js";
+
+  window.uloggdArcade = createArcadeSDK({ appId: "ID_DE_TU_APLICACION" });
+  window.uloggdArcade.ready().catch(() => {});
+</script>
+```
+
+## Vite y JavaScript puro
+
+La plantilla es un proyecto Vite. Si un build se sirve desde una ruta y no
+desde la raíz del origen (consulta las
+[URLs de despliegue inmutables](/developers/docs/arcade/hosting)), pon el
+`base` de Vite en `"./"` para que los archivos se encuentren junto a la
+página. El archivo de prueba debe seguir en la raíz del origen.
+
+## Phaser
+
+El `this.scale.startFullscreen()` del propio Phaser pide pantalla completa al
+navegador dentro del frame, y se le niega. Llama al SDK desde un manejador de
+entrada:
+
+```ts
+this.input.keyboard?.on("keydown-F", () => {
+  arcade.commands.requestFullscreen().catch(() => {});
+});
+```
+
+El modo de escala `RESIZE` sigue el tamaño del frame; `LAYOUT_UPDATE` además
+te da el área segura.
+
+## Construct 3
+
+Exporta con **Web (HTML5)**. Carga el SDK como arriba y llama a
+`window.uloggdArcade` desde los scripts JavaScript de Construct. La petición
+de pantalla completa del objeto Browser se niega dentro del frame: llévala a
+`requestFullscreen`.
+
+## Godot 4
+
+Godot 4.3 y posteriores exportan para la web sin hilos.
+
+- En el preset de exportación Web, desactiva **Thread Support**. Una
+  exportación con hilos necesita aislamiento de origen cruzado, que el
+  reproductor de uloggd no ofrece.
+- Deja **Progressive Web App** desactivado. Su service worker existe para
+  simular el aislamiento de origen cruzado, y guardaría tu build en el
+  almacenamiento de uloggd.
+- Carga el SDK en un shell HTML propio, como arriba, y llámalo desde GDScript
+  con `JavaScriptBridge`. Lleva la pantalla completa al SDK en lugar de
+  `DisplayServer.window_set_mode`:
+
+```gdscript
+func request_fullscreen() -> void:
+    JavaScriptBridge.eval("window.uloggdArcade && window.uloggdArcade.commands.requestFullscreen()")
+```
+
+## Unity
+
+- Compila para la plataforma Web (WebGL) sin multihilo.
+- `Screen.fullScreen` pide pantalla completa al navegador dentro del frame, y
+  se le niega. Llama al SDK con un plugin `.jslib`, con el SDK cargado como
+  `window.uloggdArcade` en tu plantilla WebGL:
+
+```js
+// Assets/Plugins/WebGL/UloggdArcade.jslib
+mergeInto(LibraryManager.library, {
+  UloggdRequestFullscreen: function () {
+    if (window.uloggdArcade) window.uloggdArcade.commands.requestFullscreen();
+  },
+});
+```
+
+```csharp
+using System.Runtime.InteropServices;
+
+public static class UloggdArcade
+{
+    [DllImport("__Internal")]
+    public static extern void UloggdRequestFullscreen();
+}
+```
+
+- Un build comprimido necesita que sus archivos `.br` o `.gz` se sirvan con el
+  `Content-Encoding` correspondiente, o que **Decompression Fallback** esté
+  activado.
+
+## Fuera de la v1
+
+- **Hilos y SharedArrayBuffer.** Necesitan aislamiento de origen cruzado en la
+  página de uloggd, que la v1 no ofrece.
+- **Juegos de varias páginas, recargas y redirecciones.** Cualquier navegación
+  del frame termina la partida.
+- **Ventanas emergentes, pestañas nuevas, descargas, `alert` y `confirm`.**
+- **Abrir enlaces.** Previsto para una versión futura del SDK.
+- **Cámara, micrófono, geolocalización, pagos y WebAuthn.**
+- **Bloquear la orientación de la pantalla.** Declara en el lanzamiento la
+  orientación que necesita el juego.

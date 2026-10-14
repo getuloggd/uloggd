@@ -1,4 +1,5 @@
 import { TabBarSkeleton } from "@/components/ui/tabs";
+import { ArcadeGrantRowsSkeleton } from "@/features/arcade/components/settings/grant-rows-skeleton";
 import {
   SETTINGS_TABS,
   type SettingsTab,
@@ -9,7 +10,7 @@ import { cn } from "@/shared/utils/utils";
 /**
  * Settings while it loads, in the shape of the tab that was asked for.
  *
- * The row of tabs is the real row's frame (nine tabs, the same margin), and
+ * The row of tabs is the real row's frame (one per tab, the same margin), and
  * the body is the section's own layout: General's grid of short cards,
  * Security's summary strip over its stack, and so on. The old skeleton drew
  * ten pills and a column of tall cards for every tab, so the page jumped when
@@ -112,6 +113,13 @@ function Body({ tab }: { tab: SettingsTab }) {
       );
     case "connections":
       return <CardSkeleton rows={2} />;
+    case "arcade":
+      // The grants card, with the rows the card itself draws while it reads.
+      return (
+        <CardSkeleton>
+          <ArcadeGrantRowsSkeleton />
+        </CardSkeleton>
+      );
     case "import":
       return <CardSkeleton block="h-40" />;
     case "data":

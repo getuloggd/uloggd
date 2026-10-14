@@ -53,6 +53,7 @@ export const session = uloggdAuthSchema.table(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     mfaVerified: boolean("mfa_verified").default(false).notNull(),
+    passkeyVerified: boolean("passkey_verified").default(false).notNull(),
   },
   (table) => [index("session_userId_idx").on(table.userId)],
 );

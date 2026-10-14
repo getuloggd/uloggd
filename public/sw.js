@@ -148,6 +148,20 @@ self.addEventListener("push", (event) => {
         data = {};
       }
       const title = data.title || "uloggd";
+      // An Arcade notice shares its tag with the older notice of the same kind
+      // about the same game, which it replaces. A replacement does not alert
+      // again: Chromium would need `renotify`, and Firefox and Safari have no
+      // such option. Closing the shown copy first makes the newer notice a new
+      // one on every engine. Best effort: it is shown whatever happens here.
+      const tag = data.tag;
+      if (typeof tag === "string" && tag.startsWith("arcade:")) {
+        try {
+          for (const n of await self.registration.getNotifications({ tag }))
+            n.close();
+        } catch {
+          // Shown as a replacement instead, silently, as before.
+        }
+      }
       await self.registration.showNotification(title, {
         body: data.body || "",
         // Whoever caused the notification, when the payload carries them.

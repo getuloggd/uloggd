@@ -1,4 +1,5 @@
 import { TabBarSkeleton } from "@/components/ui/tabs";
+import { ArcadeViewSkeleton } from "@/features/arcade/components/moderation/arcade-skeletons";
 import type { ModerationView } from "@/features/moderation/queue-filters";
 import { cn } from "@/shared/utils/utils";
 import { consolePanelClass } from "./console-classes";
@@ -21,7 +22,7 @@ export function consoleFrameClass(view: ModerationView) {
   );
 }
 
-/** The title row and the three sections, as `ConsoleHeader` draws them. */
+/** The title row and the four sections, as `ConsoleHeader` draws them. */
 export function ConsoleHeaderSkeleton() {
   return (
     <div className="flex min-w-0 flex-none flex-wrap items-center gap-x-3 border-b border-line">
@@ -31,7 +32,7 @@ export function ConsoleHeaderSkeleton() {
       <span className="skeleton-block h-5 w-20 rounded-full" />
       <span className="skeleton-block ml-auto size-9 rounded-8 lg:order-last" />
       <TabBarSkeleton
-        count={3}
+        count={4}
         className="order-last w-full border-b-0 lg:order-none lg:ml-4 lg:w-auto"
       />
     </div>
@@ -189,6 +190,8 @@ export function ViewSkeleton({ view }: { view: ModerationView }) {
     <QueueSkeleton />
   ) : view === "accounts" ? (
     <AccountsSkeleton />
+  ) : view === "arcade" ? (
+    <ArcadeViewSkeleton />
   ) : (
     <AuditSkeleton />
   );

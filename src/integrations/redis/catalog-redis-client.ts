@@ -1,44 +1,14 @@
 import "server-only";
-import { readFileSync } from "node:fs";
 import { createClient } from "redis";
 import type { CatalogRedis } from "./redis-catalog-cache";
+import { connectWithin, redisOptions, withinDeadline } from "./redis-client";
 
 /**
- * How many commands may wait on the connection at once.
- *
- * It was 4. One connection to Redis is a pipeline: twelve commands sent
- * together come back in one round trip, which is the whole reason to keep a
- * single connection per worker. With room for only four, the fifth lookup a
- * page made either waited behind the others or failed with "The queue is
- * full", and the page then went to PostgreSQL anyway, having paid for the
- * wait first. That is the shape of a cache that makes the site slower.
+ * The connection options, shared with every Redis cache (redis-client.ts):
+ * TLS verified, no offline queue, room for a page's lookups to pipeline.
  */
-const QUEUE_LIMIT = 256;
-
-/** Keep TLS verification enabled, including for the provider's own certificate. */
 export function catalogRedisOptions(env: NodeJS.ProcessEnv = process.env) {
-  const ca =
-    env.REDIS_CA_CERT?.replace(/\\n/g, "\n") ||
-    (env.REDIS_CA_CERT_PATH
-      ? readFileSync(env.REDIS_CA_CERT_PATH, "utf8")
-      : undefined);
-  return {
-    url: env.REDIS_URL,
-    socket: {
-      connectTimeout: 1500,
-      reconnectStrategy: false as const,
-      ...(env.REDIS_URL?.startsWith("rediss:")
-        ? {
-            tls: true as const,
-            rejectUnauthorized: true,
-            ...(ca ? { ca } : {}),
-          }
-        : {}),
-    },
-    disableOfflineQueue: true,
-    commandsQueueMaxLength: QUEUE_LIMIT,
-    commandOptions: { timeout: 800 },
-  };
+  return redisOptions(env);
 }
 
 /**
@@ -96,17 +66,11 @@ export function createCatalogRedisClient(
     const current = client;
     if (!current.isReady) {
       if (!connecting) {
-        // Also bound DNS and the entire handshake, not just socket opening.
-        connecting = new Promise<void>((resolve, reject) => {
-          const timer = setTimeout(() => {
-            if (current.isOpen) current.destroy();
-            reject(new Error("Redis catalogue connection timeout"));
-          }, 1800);
-          current
-            .connect()
-            .then(() => resolve(), reject)
-            .finally(() => clearTimeout(timer));
-        }).finally(() => {
+        connecting = connectWithin(
+          current,
+          1800,
+          "Redis catalogue connection timeout",
+        ).finally(() => {
           connecting = undefined;
         });
       }
@@ -115,15 +79,8 @@ export function createCatalogRedisClient(
     return current;
   }
 
-  /** Driver timeouts stop at dispatch. This bounds the reply as well. */
   function within<T>(work: Promise<T>, ms: number) {
-    return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error("Redis catalogue response timeout")),
-        ms,
-      );
-      work.then(resolve, reject).finally(() => clearTimeout(timer));
-    });
+    return withinDeadline(work, ms, "Redis catalogue response timeout");
   }
 
   async function acquireWrite() {

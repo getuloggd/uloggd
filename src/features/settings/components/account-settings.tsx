@@ -8,6 +8,7 @@ import {
   CalendarDays,
   CloudDownload,
   CircleUserRound,
+  Gamepad2,
   Link2,
   SlidersHorizontal,
   Database,
@@ -63,6 +64,7 @@ import { LoginMethods } from "./login-methods";
 import { EmailSettings } from "./email-settings";
 import { PasswordSettings } from "./password-settings";
 import { ConnectionSettings } from "./connection-settings";
+import { ArcadeGrantsSettings } from "@/features/arcade/components/settings/grants-settings";
 import { SecurityOverview, type SecurityFacts } from "./security-overview";
 import { ONE_VISIT_PARAMS, revealSettingsCard } from "./settings-search";
 import { SettingsTabDirtyContext } from "./settings-tab-state";
@@ -88,6 +90,7 @@ const TAB_ICONS: Record<SettingsTab, LucideIcon> = {
   // Beside appearance rather than under privacy: connecting an account is
   // something you set up once, not a decision about who sees what.
   connections: Link2,
+  arcade: Gamepad2,
   import: CloudDownload,
   security: ShieldCheck,
   data: Database,
@@ -427,6 +430,8 @@ export function AccountSettings({
             lang={lang}
           />
         );
+      case "arcade":
+        return <ArcadeGrantsSettings lang={lang} />;
       case "import":
         return (
           <BackloggdImportSettings lang={lang} username={profile.username} />

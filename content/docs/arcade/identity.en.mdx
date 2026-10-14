@@ -1,0 +1,206 @@
+---
+title: Identity
+icon: BadgeCheck
+description: Know who is playing, from a five-minute token signed by uloggd and verified by your server, offline.
+---
+
+A game's client can claim anything about who is playing. Your server needs
+proof, and gets it as an identity token: a JWT signed by uloggd for one
+player, one app and one nonce your server issued, valid for five minutes.
+Your server verifies it offline, against uloggd's public keys. There is no
+uloggd API to call and no secret to keep.
+
+## The flow
+
+1. Your server issues a nonce, ties it to the session that will receive the
+   token, and remembers it.
+2. The game calls `authorize({ scopes: ["identify"] })` once, then
+   `getIdentityToken({ nonce })`.
+3. The game sends the token to your server.
+4. Your server verifies it, spends the nonce, and opens its own session for
+   `sub`.
+
+Verify again at every session start, and keep your sessions to 24 hours at
+most. A player who revokes your game's access stops getting tokens at once,
+but the sessions your server already opened are yours to end: the
+`grant_revoked` [data event](/developers/docs/arcade/data-events) tells you
+when.
+
+## The token
+
+```
+header  { "alg": "ES256", "typ": "uloggd-arcade-id+jwt", "kid": "arc-2026-10" }
+payload {
+  "iss": "https://uloggd.com",
+  "aud": "YOUR_APP_ID",
+  "sub": "4f1c2b7e-...",   the player's id in your game
+  "nickname": "Ada",
+  "scope": "identify",
+  "iid": "0b7e9a31-...",   the play, as instance_id in the launch URL
+  "mode": "live",          or "test"
+  "nonce": "...",          the one your server issued
+  "iat": 1791860000,
+  "exp": 1791860300,       iat + 300
+  "jti": "9d2e5f60-..."
+}
+```
+
+- `sub` is a uuid unique to this player in this game; another game sees a
+  different one for the same person. It stays the same across plays, and
+  changes only when the player chooses **Forget this game**.
+- `nickname` is the one the player chose for your game. It can change, and
+  the `nickname_changed` data event tells you.
+- `mode` is `test` when you play your own release in test mode. Reviewers
+  play in `live`, with a fresh `sub` and nickname for each review.
+- Never in it: the email, uloggd's own ids, the birth date, the age, the IP
+  address.
+
+## Verify it in Node
+
+```ts
+import {
+  verifyIdentityToken,
+  ArcadeTokenError,
+} from "@uloggd/arcade-sdk/server";
+
+app.post("/session", express.json(), async (req, res) => {
+  const nonce = takeNonce(req); // the nonce issued to this session; usable once
+  try {
+    const player = await verifyIdentityToken(req.body.token, {
+      appId: process.env.ULOGGD_APP_ID,
+      nonce,
+    });
+    // { subject, nickname, scopes, instanceId, mode, id, issuedAt, expiresAt }
+    if (!(await rememberOnce(player.id))) return res.status(409).end();
+    res.json({ session: await openSession(player.subject, player.nickname) });
+  } catch (error) {
+    if (error instanceof ArcadeTokenError)
+      return res.status(401).json({ error: error.code });
+    throw error;
+  }
+});
+```
+
+| Option              |                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `appId`             | Your app id. Required.                                                                |
+| `nonce`             | The nonce your server issued. Required.                                               |
+| `allowTestMode`     | `false` refuses tokens from test mode (`mode: "test"`). They are accepted by default. |
+| `allowMock`         | Accept the mock's tokens (`iss: "mock"`). Local development only.                     |
+| `clockSkewSeconds`  | The clock skew to allow; 60 by default.                                               |
+| `fetch`             | A `fetch` of your own, for the key set.                                               |
+| `jwksUrl`, `issuer` | Only `https://uloggd.com`, or a loopback origin in tests. Leave them out.             |
+
+A refusal is an `ArcadeTokenError` with a `code`: `malformed`,
+`unsupported_header`, `unknown_key`, `bad_signature`, `wrong_type`,
+`wrong_issuer`, `wrong_audience`, `expired`, `not_yet_valid`, `too_old`,
+`nonce_mismatch`, `mock_refused`, `test_refused` or `jwks_unavailable`.
+
+The verifier keeps the keys for 5 minutes at most, whatever the response
+headers say, and refetches them on an unknown `kid` at most once a minute.
+Without current keys, a failed fetch makes it wait 10 seconds before asking
+again, refusing with `jwks_unavailable` meanwhile.
+
+## Verify it in any language
+
+Any JOSE library that lets you pin the algorithm will do, as long as every
+rule below is checked:
+
+1. **Shape.** Three base64url segments separated by dots. Decode the first two
+   as JSON.
+2. **Header.** Exactly `alg`, `typ` and `kid`, and nothing else. `alg` is
+   `ES256`: pin it in your code, never let the token choose. `typ` is
+   `uloggd-arcade-id+jwt`. Refuse `jku`, `jwk`, `x5u`, `x5c`, `crit` and any
+   other member.
+3. **Key.** Find `kid` in the key set at
+   `https://uloggd.com/api/v1/arcade/jwks`. An unknown `kid` may trigger one
+   refetch, at most once a minute.
+4. **Signature.** ECDSA over P-256 with SHA-256, over the bytes of the first
+   two segments as received, joined by a dot. The signature is the raw 64
+   bytes of `r` then `s`; refuse a DER-encoded one, and convert if your
+   library wants DER.
+5. **`iss`** is exactly `https://uloggd.com`.
+6. **`aud`** is exactly your app id.
+7. **Time.** Allowing 60 seconds of clock skew: `exp` has not passed, `iat` is
+   not in the future, and `iat` is at most 300 seconds old.
+8. **`nonce`** is the one your server issued to this session, not used
+   before. Mark it used.
+9. **`scope`** includes `identify`.
+10. **`mode`** is `live` or `test`. Decide where your own test plays may
+    sign in, and refuse `test` everywhere else.
+11. **Replay.** Remember each `jti` and each nonce for longer than a token
+    lives, and refuse a repeat. Deduplicate by `jti` and nonce, never by the
+    token's text: ECDSA signatures are malleable, so the same claims can
+    arrive with a different signature.
+
+Worked examples in other languages are planned.
+
+## The key set
+
+`GET https://uloggd.com/api/v1/arcade/jwks` answers a public JSON Web Key Set,
+with `Cache-Control: public, max-age=300, stale-while-revalidate=60`. It lists
+the key that signs today and any key that is about to sign or on its way out.
+
+```json
+{
+  "keys": [
+    {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "...",
+      "y": "...",
+      "kid": "arc-2026-10",
+      "alg": "ES256",
+      "use": "sig"
+    }
+  ]
+}
+```
+
+- Keep it cached for 10 minutes at most. The longer a verifier holds the
+  keys, the longer a withdrawn key keeps working for it.
+- Fetch it from `https://uloggd.com` only. Never from a `*.squareweb.app`
+  address: those names belong to uloggd's hosting provider, and a name
+  released there can be claimed by another customer serving keys of its own.
+- Pinning the keys below in your verifier, instead of fetching them, is
+  supported, as long as you follow the rotation calendar.
+
+## Rotation
+
+Keys are named `arc-YYYY-MM` and rotate every 6 months:
+
+1. The new key joins the set, for verifying only.
+2. 48 hours later it starts signing, and this page is updated.
+3. 24 hours after that, the old key leaves the set.
+
+A verifier that refetches the set at least every 10 minutes never notices. A
+pinned verifier must add the new key within those 48 hours.
+
+If a key is ever compromised, it leaves the set at once, and every Arcade
+developer gets an email.
+
+## Current public keys
+
+<Callout>
+  No key has been published yet. uloggd's owner generates the keys; they appear
+  here, with their dates, when they exist. Until then identity is switched off,
+  and `getIdentityToken` fails.
+</Callout>
+
+| `kid`    | Signing since | Leaves the set |
+| -------- | ------------- | -------------- |
+| none yet |               |                |
+
+Each key will be published in this form:
+
+```json
+{
+  "kty": "EC",
+  "crv": "P-256",
+  "x": "<43 base64url characters>",
+  "y": "<43 base64url characters>",
+  "kid": "arc-YYYY-MM",
+  "alg": "ES256",
+  "use": "sig"
+}
+```

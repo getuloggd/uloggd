@@ -23,7 +23,7 @@ import {
   type QueueTab,
 } from "@/features/moderation/queue-filters";
 import {
-  REPORT_REASONS,
+  MODERATION_REPORT_REASONS,
   reportReasonIcon,
   reportReasonLabel,
 } from "@/features/moderation/report-reasons";
@@ -140,7 +140,7 @@ export function QueueToolbar({
       className={className}
       options={[
         { value: ANY, label: t.all },
-        ...REPORT_REASONS.map((reason) => {
+        ...MODERATION_REPORT_REASONS.map((reason) => {
           const Icon = reportReasonIcon(reason);
           return {
             value: reason,

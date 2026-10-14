@@ -12,6 +12,8 @@ import {
   ExternalLink,
   FileX2,
   Flag,
+  Gamepad2,
+  KeyRound,
   MessageSquareOff,
   RotateCcw,
   Search,
@@ -26,7 +28,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Pagination } from "@/components/shared/pagination";
 import {
-  MODERATION_ACTIONS,
+  AUDIT_ACTIONS,
   deletedAccountLabel,
   moderationActionLabel,
   type ModerationActionType,
@@ -73,6 +75,17 @@ const ACTION_MARK: Record<string, { icon: LucideIcon; tone: string }> = {
   LIST_REMOVED: { icon: FileX2, tone: "text-danger" },
   SPOILER_MARKED: { icon: BookOpen, tone: "text-warning" },
   SPOILER_UNMARKED: { icon: BookOpen, tone: "text-muted" },
+  ARCADE_RELEASE_APPROVED: { icon: Gamepad2, tone: "text-success" },
+  ARCADE_RELEASE_REJECTED: { icon: Gamepad2, tone: "text-danger" },
+  ARCADE_LISTING_APPROVED: { icon: Gamepad2, tone: "text-success" },
+  ARCADE_LISTING_REJECTED: { icon: Gamepad2, tone: "text-danger" },
+  ARCADE_REREVIEW_PASSED: { icon: Gamepad2, tone: "text-success" },
+  ARCADE_REREVIEW_SCHEDULED: { icon: Clock3, tone: "text-brand-bright" },
+  ARCADE_APP_SUSPENDED: { icon: Ban, tone: "text-danger" },
+  ARCADE_APP_RESTORED: { icon: RotateCcw, tone: "text-success" },
+  ARCADE_FLAG_SET: { icon: Flag, tone: "text-danger" },
+  ARCADE_FLAG_CLEARED: { icon: Flag, tone: "text-muted" },
+  ARCADE_ACCESS_CHANGED: { icon: KeyRound, tone: "text-brand-bright" },
 };
 
 export type AuditFilters = {
@@ -172,7 +185,7 @@ export function AuditLog({
             value={filters.action ?? ALL}
             options={[
               { value: ALL, label: t.allFeminine },
-              ...MODERATION_ACTIONS.map((action) => ({
+              ...AUDIT_ACTIONS.map((action) => ({
                 value: action,
                 label: moderationActionLabel(action, lang),
               })),

@@ -16,9 +16,10 @@ const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
 test("the console's skeleton draws its sections, the queue's tabs and the view asked for", async () => {
   const loading = await read(`${APP}/moderation/loading.tsx`);
   const skeletons = await read(`${COMPONENTS}/console-skeletons.tsx`);
-  // The three sections in the title row, then the six tabs of the queue
-  // (four states, "Meus" and "Todos"), as the shared tab boxes.
-  assert.match(skeletons, /<TabBarSkeleton\s+count=\{3\}/);
+  // The four sections in the title row (reports, accounts, audit and
+  // Arcade), then the six tabs of the queue (four states, "Meus" and
+  // "Todos"), as the shared tab boxes.
+  assert.match(skeletons, /<TabBarSkeleton\s+count=\{4\}/);
   assert.match(skeletons, /<TabBarSkeleton count=\{6\}/);
   // It reads the view from the address, like the page, and draws that one.
   assert.match(loading, /parseQueueState\(useSearchParams\(\)\)\.view/);

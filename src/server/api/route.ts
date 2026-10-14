@@ -12,6 +12,7 @@ import {
   type RateBucket,
 } from "./limit";
 import { asOwner } from "./owner";
+import { RECENT_SIGN_IN_MESSAGE, signedInRecently } from "./presence-rules";
 
 export type ApiContext = {
   request: Request;
@@ -120,6 +121,27 @@ type RouteOptions = {
    * and a shared cache would hand those to somebody else.
    */
   browserCache?: (request: Request) => number | null;
+  /**
+   * Refuses a session that did not start in the last few minutes, with
+   * `reason: "reauthentication_required"`, as the password route does.
+   *
+   * For the few writes whose damage outlives the session that made them:
+   * putting a new site in front of players, or taking a game away from them.
+   * A cookie copied weeks ago is enough to read and to edit a draft, and not
+   * enough for those. Implies `sessionOnly`, since a key has no sign-in.
+   */
+  recentSignIn?: boolean;
+  /**
+   * A feature's own reading of a database refusal, consulted before the
+   * generic one: Arcade's definers raise a reason the answer carries as
+   * `error.reason` (`features/arcade/server/refusals.ts`). Null falls through.
+   */
+  refusal?: (error: unknown) => ApiFailure | null;
+  /**
+   * Every answer, refusals included, says `Cache-Control: no-store`: for the
+   * routes outside v1 whose answers are one play's state at one moment.
+   */
+  noStore?: boolean;
 };
 export function apiRoute(
   options: RouteOptions & {
@@ -141,18 +163,36 @@ export function apiRoute(
       | ((context: PublicContext) => Promise<unknown>);
   },
 ) {
-  return async function handler(request: Request) {
+  async function answer(request: Request) {
     const identity = await identifyRequest(request);
     if (!identity && (!options.public || request.headers.get("authorization")))
       return request.headers.get("authorization")
         ? apiError("invalid_key", "This key is unknown, revoked or expired.")
         : apiError("unauthorized", "This request carries no identity.");
 
-    if (options.sessionOnly && identity?.kind !== "session")
+    if (
+      (options.sessionOnly || options.recentSignIn) &&
+      identity?.kind !== "session"
+    )
       return apiError(
         "forbidden",
         "This is only reachable while signed in, never with a key.",
       );
+
+    // The identity above says who, not when they signed in, so the session
+    // is read once more, only on the routes that ask. Imported here because
+    // the session module brings Better Auth with it, which no other route
+    // needs to load for this.
+    if (options.recentSignIn) {
+      const { sessionFromHeaders } = await import("@/server/auth/session");
+      const current = await sessionFromHeaders(request.headers).catch(
+        () => null,
+      );
+      if (!current || !signedInRecently(current.signedInAt))
+        return apiError("forbidden", RECENT_SIGN_IN_MESSAGE, {
+          reason: "reauthentication_required",
+        });
+    }
 
     if (options.scope && identity && !holdsScope(identity, options.scope))
       return apiError(
@@ -212,9 +252,13 @@ export function apiRoute(
             identity?.profileId ?? null,
             run,
             identity?.kind === "session" && identity.mfaVerified,
+            identity?.kind === "session" && identity.passkeyVerified,
           ),
       });
       if (!read) scheduleMediaCleanup();
+      // An answer with no body (a 204) or a status of its own (a 503) is
+      // built by the handler and passed on as it is.
+      if (body instanceof Response) return body;
       return Response.json(resolveMediaValues(body), {
         status: options.status ?? 200,
         // Only the answer, never a failure: a cached error would outlive
@@ -235,6 +279,8 @@ export function apiRoute(
     } catch (error) {
       if (error instanceof ApiFailure)
         return apiError(error.code, error.detail, error.extra, headers);
+      const own = options.refusal?.(error);
+      if (own) return apiError(own.code, own.detail, own.extra, headers);
       const translated = fromDatabase(error, headers);
       if (translated) return translated;
       return apiError(
@@ -244,5 +290,11 @@ export function apiRoute(
         headers,
       );
     }
+  }
+
+  return async function handler(request: Request) {
+    const response = await answer(request);
+    if (options.noStore) response.headers.set("Cache-Control", "no-store");
+    return response;
   };
 }

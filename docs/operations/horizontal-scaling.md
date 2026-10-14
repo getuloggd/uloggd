@@ -37,6 +37,8 @@ a second replica safe to add; adding it is a manual step (the last section).
 | Catalogue sync jobs                         | Redis lease + `catalog.sync_checkpoints` | A     | One runner at a time across all replicas                                                                    |
 | IGDB webhook inbox                          | PostgreSQL, `FOR UPDATE SKIP LOCKED`     | A     |                                                                                                             |
 | Push outbox                                 | PostgreSQL, claim with lease and token   | A     | At least once; see "Push"                                                                                   |
+| Arcade re-checks and data events            | PostgreSQL, claim with lease and token   | A     | Claimed by every replica's Arcade worker; see "Background work"                                             |
+| Arcade caches (`arcade:*`)                  | Redis, 30 s (10 min for plays)           | A     | Cache only: every reader falls back to PostgreSQL; playability changes delete the keys                      |
 | Catalogue cache L2                          | Redis, with claims                       | A     |                                                                                                             |
 | Catalogue cache L1                          | Process memory (24 MB LRU)               | B     | Public answers only, time-bounded; never authorisation                                                      |
 | Next data cache, `unstable_cache`           | Process memory                           | B     | Time-based only; nothing calls `revalidateTag`/`revalidatePath`, so there is no cross-replica purge to miss |
@@ -78,6 +80,31 @@ shared stores, not through knowing about each other.
 - **Push**: `claim_push_jobs` claims with `SKIP LOCKED` and a 120 s lease;
   completion and failure are fenced by the lease token; an expired lease is
   re-claimed.
+- **Arcade** (`src/server/runtime/arcade-worker.js`, every 60 s, only with
+  `DATABASE_URL` and `ARCADE_DISPATCH_SECRET`): claims due URL re-checks
+  (`private.claim_arcade_rechecks`) and, with `ARCADE_ID_KEYS`, data events
+  (`private.claim_arcade_data_events`), each with a token and a lease, and
+  posts each claim to its own replica's `/api/arcade/recheck` or
+  `/api/arcade/deliver-event`, which do the work and complete the claim. An
+  expired claim is taken again by any replica, so a check can run twice and a
+  data event can be delivered twice, which is harmless: a check only records
+  what it saw, and acting on a revocation, a deletion or a new nickname twice
+  leaves the developer where once did.
+  Hourly, `private.prune_arcade()`, which is safe to run on every replica.
+  Its Redis keys (`arcade:frame:live:<slug>`, `arcade:state:<app id>`,
+  `arcade:play:<instance id>`) are shared caches with a database fallback,
+  never the record; a global flag change deletes every live game's keys.
+  `docs/operations/arcade.md` has the runbook.
+
+The push and Arcade workers post to their own replica at its internal origin
+(`src/server/runtime/internal-origin.js`), never to another replica. They try,
+in this order: `ULOGGD_INTERNAL_ORIGIN` when the deployment sets it;
+`http://<HOSTNAME>:<port>` unless `HOSTNAME` is a wildcard (`0.0.0.0`, `::`),
+because the launcher binds the web workers to it and on Square Cloud nothing
+then listens on the loopback; then `http://127.0.0.1:<port>` and
+`http://[::1]:<port>`. The next address is tried only when a request reached
+no server (refused, unresolved, no connection), so the fallback never starts a
+claim's work twice, and the address that answered is tried first next time.
 
 ### Push: at least once, and how duplicates are absorbed
 
@@ -88,6 +115,17 @@ each send carries the Web Push `Topic` (the notification id without hyphens),
 so the push service replaces a copy still waiting for the device; and the
 service worker shows notifications with `tag = notification id`, so a copy
 that does arrive replaces the first on screen.
+
+Arcade notices (the five `arcade_*` kinds, which name a game) are keyed by
+kind and game instead, because `private.arcade_notify` replaces the older
+notice of the same kind about the same game in the inbox with a new row: the
+tag is `arcade:{kind}:{target_id}`, and the topic is a hash of that same
+string (its SHA-256 in base64url, cut to 32 characters, hyphens dropped as
+for any topic). A retry and a newer notice both replace the copy the push
+service still holds. On the device, the service worker closes a shown
+notification with that tag before showing the new one, so the newer notice
+alerts as new on every engine instead of silently replacing the older
+(`renotify` would do it only in Chromium, and is not used).
 
 ### IGDB: Redis down
 

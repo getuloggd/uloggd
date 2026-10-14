@@ -1,0 +1,123 @@
+---
+title: Arcade
+icon: Rocket
+description: Put a web game you host in front of uloggd's players, inside uloggd, with a verified identity for each player who agrees.
+---
+
+Arcade plays web games on uloggd.com. You host the game on your own HTTPS
+origin; uloggd lists it, frames that URL on a page built for it alone, and,
+when the player agrees, gives the game a short-lived identity signed by
+uloggd. uloggd never hosts, proxies or serves a game's files.
+
+<Callout type="warn">
+  Arcade is an invite-only preview. Publishing is open to the accounts on the
+  preview list. The docs, the SDK and the template are open to everyone, so a
+  game can be built and tested on the mock before its developer is invited.
+</Callout>
+
+## How it fits together
+
+- **The game** is your site, on its own origin: one subdomain per game. It
+  runs in a sandboxed frame on `https://uloggd.com/{lang}/arcade/{slug}/play`,
+  cross-site to uloggd.
+- **The SDK**, `@uloggd/arcade-sdk`, talks to the uloggd page around the
+  frame. It learns the context, asks the player for consent, gets identity
+  tokens, goes fullscreen, and hears when the game is about to close.
+- **Your server** verifies identity tokens offline, against uloggd's public
+  keys, and receives data events when a player revokes, forgets the game,
+  changes the nickname or deletes the account.
+- **The portal**, in your app's Arcade section, holds the store page and the
+  releases. Every change to the store page and every new URL is reviewed by a
+  named moderator before players see it.
+
+## What players see, and what you receive
+
+- Players must be signed in to play. During the preview an Arcade player is
+  at least 16, and every game carries a ClassInd self-rating from L to 16,
+  enforced at launch.
+- The game receives a per-game id (`sub`), different in every game, and a
+  nickname the player chooses. Never the email, the uloggd account, the age
+  or a birth date.
+- Your servers see the player's IP address and browser, as any site does. The
+  store page and the first-play notice tell the player so.
+- There is no monetization in v1: no purchases and no ads.
+
+## Who can publish
+
+The database checks every condition when you enable Arcade on an app:
+
+- the account is on the preview list;
+- two-factor authentication is on, and this session signed in with it;
+- the email is verified, and the account is at least 30 days old;
+- you are 18 or older;
+- you accepted the current Arcade developer terms;
+- the account is not banned from the site.
+
+An Arcade app is one of your developer apps, so it counts toward the 10 apps
+an account may have. Enabling Arcade reserves the app's slug, the address of
+its store page.
+
+## Quick start
+
+1. **Start from the template**, `packages/arcade-sdk/template` in the uloggd
+   repository: a Vite game wired to the SDK, the proof file
+   `public/.well-known/uloggd-arcade.json`, and a small Node server that
+   verifies identity tokens and receives data events.
+2. **Run `npm run dev`.** Opened directly on `localhost`, the SDK runs on its
+   mock, offline: a fake player, fake tokens, every command answered. See
+   [Testing](/developers/docs/arcade/testing).
+3. **Deploy to any HTTPS host**, one origin per game, sending
+   `Content-Security-Policy: frame-ancestors https://uloggd.com 'self'`, with
+   your app id in the proof file. See [Hosting](/developers/docs/arcade/hosting).
+4. **In the portal**, open the app's Arcade section, fill in the store page,
+   and create a release with the URL. Then **Check URL**, **Test** and
+   **Submit for review**.
+5. **After approval**, **Make live**. Players find the game once its store
+   page is approved and a release is live.
+
+```ts
+import { createArcadeSDK } from "@uloggd/arcade-sdk";
+
+const arcade = createArcadeSDK({
+  appId: "YOUR_APP_ID",
+  mockWhenStandalone: true,
+});
+const { context } = await arcade.ready();
+console.log(context.mode, context.locale);
+```
+
+## The store page and releases
+
+- **The store page** holds the name, tagline, description, images, tags,
+  rating, and who answers for the players' data. There is one draft at a
+  time, and players keep seeing the approved version until a moderator
+  approves the next. Only a higher rating takes effect as soon as you submit.
+- **Releases** are what a moderator reviews: the entry URL, the capabilities,
+  the scopes, the orientation and platforms, the third parties the game loads
+  and why, the data events URL, and notes for the reviewer. A draft release
+  can be edited; a submitted one never changes. A new URL, scope, capability,
+  third party or data events URL is a new release, and the live release keeps
+  playing meanwhile. **Withdraw** takes a submitted release back out of the
+  queue.
+- **Make live** puts an approved release in front of players. It checks the
+  URL again first, and refuses when the hosting provider changed since the
+  approval or the approval is more than 90 days old. To roll back, make the
+  previous live release live again; anything older goes back through review,
+  with **Resubmit as a new release**.
+- **Remove from Arcade** ends the listing for good. The slug and the origin
+  are never given to anyone else, and the evidence is kept for 180 days. A
+  developer app with an Arcade app cannot be deleted until it is removed from
+  Arcade.
+
+Submitting a release, making one live, submitting the store page and removing
+the app need a session that signed in recently, with two-factor, and each one
+sends you an email. An older session gets `403 forbidden` with `reason`
+`reauthentication_required`: sign in again.
+
+## The API behind the portal
+
+The portal reads and writes through the `/api/v1` routes documented in
+[Resources: Arcade](/developers/docs/resources/arcade). Every route that
+touches your apps or a player's games is session only, and refuses a key with
+`403 forbidden`. The directory, the store pages and the identity keys are
+public.

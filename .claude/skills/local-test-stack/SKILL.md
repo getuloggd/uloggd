@@ -94,6 +94,14 @@ id; and an enum column takes a plain string in `VALUES (...)` but not in
 `SELECT`, so insert with `VALUES` (use `(select $2::uuid where $1::uuid is not
 null)` to bind the owner when the row is keyed on something else).
 
+**Arcade specs** also need the fixture game origins:
+
+- **The fixture server**: `scripts/testing/arcade-fixture-server.ts` serves the developer origin at `http://arcade-fixture.localhost:3201` and the attacker origin at `http://arcade-evil.localhost:3202`. Playwright starts it as the second `webServer` entry, or reuses one already running.
+- **The variables**: `npm run e2e:serve` generates a throwaway identity key and dispatch secret per run and sets `ARCADE_E2E_ORIGINS` and `ARCADE_E2E_HEARTBEAT_SECONDS=5`. These are honoured only under `ULOGGD_E2E=1`.
+- **The shared secret**: the dispatch secret is shared with a Playwright run in another terminal through `uloggd-e2e-arcade.json` in the system temp directory, which is removed when the server stops.
+- **The helpers**: `tests/e2e/fixtures/arcade.ts` seeds apps, switches the fixture's behaviour per scenario and reads what it recorded.
+- **Migrations**: Arcade needs 0125 to 0128 applied to the local test database.
+
 Every account a spec creates is destroyed in a `finally` (a unit test checks
 this for committed specs). The cookie banner appears after hydration and
 covers the foot of the page:

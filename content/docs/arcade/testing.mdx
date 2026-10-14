@@ -1,0 +1,68 @@
+---
+title: Testes
+icon: FlaskConical
+description: Desenvolva offline no simulador, e depois jogue o seu próprio lançamento dentro do uloggd antes de alguém revisá-lo.
+---
+
+## No simulador, offline
+
+O `npm run dev` do modelo serve o jogo em `localhost`, onde
+`createArcadeSDK({ appId, mockWhenStandalone: true })` entrega o simulador:
+sem uloggd, sem rede, todo comando respondido. Abra uma segunda aba com
+`?mock_player=2` no endereço para ser um segundo jogador. A
+[referência do SDK](/developers/docs/arcade/sdk) mostra como conduzir o
+simulador nos seus próprios testes.
+
+O seu servidor só aceita os tokens do simulador com `allowMock: true`. Deixe
+isso na configuração de desenvolvimento: um verificador em produção precisa
+recusá-los.
+
+Um jogo em `localhost` ainda não pode ser aberto dentro do uloggd. Testar
+dentro do uloggd exige uma URL HTTPS publicada que passe em **Verificar URL**;
+um jeito de testar uma URL local ou por túnel está planejado.
+
+## Modo de teste, dentro do uloggd
+
+**Testar**, num lançamento do portal, abre-o no player de verdade, numa
+página que só você abre: `/developers/applications/{id}/arcade/test/{releaseId}`.
+
+- Qualquer lançamento do seu aplicativo pode ser testado, em rascunho,
+  enviado, em revisão ou aprovado, desde que a última verificação de URL dele
+  tenha passado nas últimas 24 horas. Aperte **Verificar URL** de novo quando
+  ela for mais antiga.
+- Exige uma sessão que entrou com a verificação em duas etapas. Partidas de
+  teste contam para os 60 jogos que uma conta pode abrir por hora, e as
+  regras de idade valem como para qualquer jogador.
+- Partidas de teste nunca contam como partidas do seu jogo.
+
+O modo de teste é marcado em todo lugar, para nunca se passar pelo de
+verdade:
+
+- uma barra listrada acima do jogo: "Modo de teste: versão não revisada, só
+  você vê isto. Não digite senhas.";
+- a URL de abertura leva `mode=test`, e os tokens de identidade
+  `"mode": "test"`;
+- o diálogo de consentimento acrescenta "Versão não revisada.".
+
+O SDK, o consentimento, os tokens de identidade e os eventos de dados
+funcionam todos no modo de teste. `verifyIdentityToken` aceita tokens de
+teste a não ser que você passe `allowTestMode: false`: passe em todo servidor
+onde uma versão não revisada não pode deixar ninguém entrar.
+
+## Antes de enviar
+
+- **Verificar URL** passa: o arquivo de prova, nenhum redirecionamento, o
+  frame permitido.
+- A página cria o SDK antes de tudo, e mostra a própria tela de
+  carregamento.
+- `ready()` resolve no modo de teste, com `context.mode` igual a `test`.
+- Nada navega o frame: nenhum link, nenhum recarregamento, nenhuma segunda
+  página.
+- A tela cheia passa por `requestFullscreen`, a partir de um clique.
+- `authorize` vem depois de um clique do jogador, e um cancelamento deixa o
+  jogo jogável.
+- O seu servidor verifica um token de teste e recusa um
+  repetido.
+- A URL de eventos de dados responde 2xx a um token verificado.
+- Todo terceiro que o jogo carrega está declarado no lançamento.
+- Num celular, o layout acompanha `LAYOUT_UPDATE` e a área segura.

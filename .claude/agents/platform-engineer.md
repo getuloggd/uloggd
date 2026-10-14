@@ -1,6 +1,6 @@
 ---
 name: platform-engineer
-description: Owns how uloggd runs and ships. Use for the root server.js launcher and its workers (src/server/runtime), memory limits, the Next cache handler and caches (src/server/cache), the Redis adapter, user media (Sharp processing, screening, Square Cloud Blob, cleanup), web push delivery, health endpoints, replica invariants, environment specification (scripts/deploy/production-env.mjs), Square packaging, the local CI and deploy scripts (scripts/local, scripts/deploy) and the GitHub workflows. Use it to diagnose production incidents and failed deploys.
+description: Owns how uloggd runs and ships. Use for the root server.js launcher and its workers (src/server/runtime), memory limits, the Next cache handler and caches (src/server/cache), the Redis adapter, user media (Sharp processing, screening, Square Cloud Blob, cleanup), web push delivery, health endpoints, replica invariants, environment specification (scripts/deploy/production-env.mjs), Square packaging, the local CI and deploy scripts (scripts/local, scripts/deploy) and the GitHub workflows; and, for Arcade, the security headers (src/shared/security, the next.config headers and the proxy's player branch), the @uloggd/arcade-sdk package (packages/arcade-sdk) and its bridge (src/features/arcade/bridge), the SSRF-safe fetcher (src/server/net), the URL checker and the Arcade worker. Use it to diagnose production incidents and failed deploys.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 skills:
   - verify-change

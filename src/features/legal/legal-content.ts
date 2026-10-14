@@ -1,6 +1,26 @@
 import { getSiteConfig } from "@/shared/constants/site-config";
 
-export type LegalDocument = "terms" | "privacy" | "cookies" | "child-safety";
+export type LegalDocument =
+  "terms" | "privacy" | "cookies" | "child-safety" | "arcade-developer-terms";
+
+/**
+ * The version of the Arcade developer terms a publisher accepts. The database
+ * stores it with the sha256 of the document's text in both languages
+ * (`features/arcade/server/terms.ts`), so any change to the wording below is
+ * a new version and a new acceptance.
+ *
+ * DRAFT: the Arcade developer terms, and the Arcade paragraphs added to the
+ * Privacy Policy, the Cookie Policy and the Terms of Use on 2026-10-13, were
+ * written from `docs/architecture/arcade.md` (5.6, 5.7 and 10.2) for the owner
+ * and counsel to review before the preview opens to any publisher.
+ *
+ * Missing before any publisher accepts: section 7 names the ANPD standard
+ * contractual clauses as an annex, and the annex is not written yet. The
+ * owner and counsel add it as a section of this document, so its text falls
+ * inside the hash, and bump the version; until then no publisher whose
+ * controller is outside Brazil is approved.
+ */
+export const ARCADE_DEVELOPER_TERMS_VERSION = "2026-10-13";
 
 type Section = { title: string; paragraphs: string[]; bullets?: string[] };
 export type LegalContent = {
@@ -17,13 +37,14 @@ const pt: Record<LegalDocument, LegalContent> = {
     title: "Política de Cookies",
     intro:
       "Esta política descreve os cookies e armazenamentos realmente utilizados pelo uloggd.",
-    updated: "Última atualização: 13 de julho de 2026",
+    updated: "Última atualização: 13 de outubro de 2026",
     sections: [
       {
         title: "1. Uso atual",
         paragraphs: [
           "Atualmente, o uloggd usa cookies estritamente necessários da própria aplicação para manter a sessão de autenticação. O Cloudflare Turnstile pode usar dados técnicos e armazenamento necessário para prevenção de abuso. A interface também pode usar armazenamento local para preferências funcionais.",
           "O player opcional do spawnd.gg não é carregado automaticamente. Ao selecionar “Carregar e jogar”, seu navegador se conecta ao spawnd, que pode usar armazenamento e dados técnicos conforme a própria política.",
+          "Os jogos do Arcade são carregados do site de cada desenvolvedor, nunca do uloggd, e só depois que você escolhe Jogar. Dentro de um jogo, o site do desenvolvedor e os serviços de terceiros que ele usa podem usar cookies e armazenamento no seu navegador conforme as próprias políticas; o uloggd não controla nem lê esses dados. O que um jogo guarda no armazenamento do navegador enquanto roda no uloggd fica separado do que ele guarda no próprio site e é apagado quando você limpa os dados do uloggd no navegador. Os cookies não ficam separados assim: em alguns navegadores, como o Chrome, os cookies do desenvolvedor e dos terceiros dele são os mesmos dentro do jogo e no site do próprio desenvolvedor, o que pode permitir que o jogo reconheça seu navegador entre os dois sites.",
         ],
       },
       {
@@ -48,7 +69,7 @@ const pt: Record<LegalDocument, LegalContent> = {
     title: "Termos de Uso",
     intro:
       "Estes termos definem as regras para usar o uloggd e manter a comunidade segura e útil para quem gosta de jogos.",
-    updated: "Última atualização: 12 de julho de 2026",
+    updated: "Última atualização: 13 de outubro de 2026",
     sections: [
       {
         title: "1. Aceitação e elegibilidade",
@@ -88,13 +109,21 @@ const pt: Record<LegalDocument, LegalContent> = {
         ],
       },
       {
-        title: "6. Disponibilidade e responsabilidade",
+        title: "6. Arcade",
+        paragraphs: [
+          "Os jogos do Arcade são feitos e hospedados por desenvolvedores independentes, cada um no próprio site, e aparecem dentro do uloggd. O uloggd revisa cada jogo e cada mudança de endereço antes de publicar, mas o site do desenvolvedor pode mudar depois da revisão. A barra do uloggd acima do jogo mostra o nome dele e o site que o hospeda.",
+          "Para jogar, é preciso entrar na sua conta e ter a idade mínima do jogo e do Arcade. Um jogo só fica sabendo quem você é se você permitir, e você pode revogar essa permissão a qualquer momento em Configurações > Arcade.",
+          "O uloggd nunca pede sua senha dentro de um jogo. Não digite senhas, códigos de verificação ou dados de pagamento em um jogo, e denuncie pela barra do jogo qualquer jogo que peça isso, que mande você rodar comandos ou instalar programas, ou que coloque alguém em risco.",
+        ],
+      },
+      {
+        title: "7. Disponibilidade e responsabilidade",
         paragraphs: [
           "O uloggd é fornecido conforme disponível. Trabalhamos para manter o serviço seguro e confiável, mas não garantimos funcionamento ininterrupto. Nada nestes termos exclui direitos obrigatórios previstos na legislação brasileira.",
         ],
       },
       {
-        title: "7. Alterações e contato",
+        title: "8. Alterações e contato",
         paragraphs: [
           `Podemos atualizar estes termos para refletir mudanças no serviço ou na lei. Alterações relevantes serão comunicadas de forma clara. Dúvidas podem ser enviadas para ${contact}.`,
         ],
@@ -105,7 +134,7 @@ const pt: Record<LegalDocument, LegalContent> = {
     title: "Política de Privacidade",
     intro:
       "Esta política explica quais dados o uloggd usa, para quê e quais escolhas você tem.",
-    updated: "Última atualização: 28 de julho de 2026",
+    updated: "Última atualização: 13 de outubro de 2026",
     sections: [
       {
         title: "1. Dados tratados",
@@ -114,6 +143,7 @@ const pt: Record<LegalDocument, LegalContent> = {
           "No cadastro, coletamos sua data de nascimento para aplicar proteção etária conforme a Classificação Indicativa brasileira. Ela não aparece no perfil e, como medida de integridade, não pode ser alterada depois da confirmação. A data informada pelo usuário é uma autodeclaração e poderá ser complementada por métodos de aferição adequados ao risco.",
           "A autenticação é gerenciada pelo uloggd com Better Auth; o PostgreSQL atualmente hospedado no Supabase armazena os dados da conta; Resend entrega e-mails transacionais; Cloudflare Turnstile previne abuso; e Square Cloud Blob hospeda avatares, banners e imagens enviados voluntariamente. Google, Discord ou Twitch tratam dados quando você escolhe o respectivo login. Dados de catálogo vêm da IGDB.",
           "Quando você escolhe carregar uma demo incorporada, o player do spawnd.gg é conectado e pode tratar endereço IP, dados técnicos, cookies e informações da sessão de jogo conforme os termos e a política do próprio spawnd. O player permanece bloqueado até essa ação explícita.",
+          "Quando você abre um jogo do Arcade, ele é carregado direto do site do desenvolvedor, fora do uloggd. Seu navegador se conecta aos servidores do desenvolvedor, que recebem seu endereço IP e dados técnicos do navegador e podem usar cookies, armazenamento e serviços de terceiros conforme a política de privacidade dele; o desenvolvedor é o controlador desses dados. Em alguns navegadores, como o Chrome, os cookies do desenvolvedor e dos terceiros dele são compartilhados com o site do próprio desenvolvedor, o que pode permitir que ele reconheça seu navegador fora do uloggd. O uloggd só informa a um jogo um identificador exclusivo daquele jogo e o apelido que você escolher, e só com a sua permissão; nunca envia seu e-mail, sua conta ou sua idade. Você pode revogar essa permissão em Configurações > Arcade, e avisamos o desenvolvedor quando você revoga, pede para esquecer o jogo, troca o apelido ou exclui a conta. Registramos as partidas (jogo, horário e duração) para segurança e moderação e as apagamos após 90 dias.",
           "Quando você solicita uma importação do Backloggd, enviamos ao serviço apenas a requisição necessária para ler a coleção pública indicada. Processamos somente links de jogos, validamos as correspondências com a IGDB e mantemos a prévia temporária pelo período necessário para sua confirmação; não coletamos credenciais, avaliações, notas ou diário do Backloggd.",
           "Usamos cookies de sessão necessários e armazenamento funcional conforme descrito na Política de Cookies. Não usamos atualmente analytics ou marketing.",
         ],
@@ -211,6 +241,106 @@ const pt: Record<LegalDocument, LegalContent> = {
       },
     ],
   },
+  // DRAFT for the owner and counsel (see ARCADE_DEVELOPER_TERMS_VERSION).
+  "arcade-developer-terms": {
+    title: "Termos do Arcade para Desenvolvedores",
+    intro:
+      "Estes termos valem para quem publica jogos no Arcade do uloggd. Eles se somam aos Termos de Uso e à Política de Privacidade, e você os aceita no portal de desenvolvedores antes de ativar o Arcade em um aplicativo.",
+    updated: "Versão 2026-10-13 · Última atualização: 13 de outubro de 2026",
+    sections: [
+      {
+        title: "1. Como o Arcade funciona",
+        paragraphs: [
+          "Você hospeda o jogo no seu próprio site, em HTTPS, e cadastra o endereço dele no portal. O uloggd exibe esse endereço dentro de uma página própria, com a barra do uloggd sempre visível acima do jogo. O uloggd nunca hospeda, copia nem repassa os arquivos do jogo: o site, o que ele carrega e o que ele faz são de sua responsabilidade.",
+          "Cada jogo usa uma origem só dele (na prática, um subdomínio), comprovada pelo arquivo /.well-known/uloggd-arcade.json, sem redirecionamentos e com framing permitido para o uloggd. Nenhum endereço pode estar no uloggd ou imitar o nome dele.",
+        ],
+      },
+      {
+        title: "2. Quem pode publicar",
+        paragraphs: [
+          "Durante a prévia, só contas convidadas publicam. Além do convite, a conta precisa ter verificação em duas etapas ativa, e-mail verificado, pelo menos 30 dias de existência, nenhuma suspensão no site e pertencer a uma pessoa com 18 anos ou mais. O uloggd registra a versão destes termos que você aceitou e o resumo (sha256) do texto aceito.",
+        ],
+      },
+      {
+        title: "3. Revisão e o que pode mudar",
+        paragraphs: [
+          "Cada lançamento (endereço, permissões, capacidades, terceiros declarados e endereço de eventos de dados) e cada mudança da página da loja passam por revisão de uma pessoa da equipe antes de valer. A revisão certifica um momento: o uloggd verifica o endereço todos os dias, pode revisar o jogo de novo a qualquer momento e recebe denúncias dos jogadores.",
+          "Sem um novo lançamento, você pode publicar correções e atualizações de conteúdo que caibam na descrição, na classificação, nas permissões e nos terceiros já revisados. Uma mudança de classificação vai pela página da loja. Precisam de um novo lançamento, e são avaliados pela seção 4, que proíbe alguns deles: nova coleta de dados, um novo terceiro, monetização, fluxos de login e qualquer comunicação entre usuários.",
+          "Mostrar ao revisor ou à verificação um conteúdo diferente do que os jogadores recebem, ou mudar o comportamento do jogo depois da revisão para escapar dela, encerra a conta.",
+        ],
+      },
+      {
+        title: "4. Regras de conteúdo",
+        paragraphs: [
+          "Todo jogador do Arcade é tratado como alguém que pode ter 12 anos. Por isso, os jogos seguem estas regras:",
+        ],
+        bullets: [
+          "O jogo funciona como descrito, e a autoclassificação indicativa (de L a 16 durante a prévia) é honesta.",
+          "Nenhum formulário de login, senha, código de verificação ou pagamento, nem desenhado na tela do jogo. Qualquer pedido desses em um jogo leva à recusa e a uma sinalização da conta.",
+          "Nenhuma instrução para rodar comandos, colar algo no sistema ou instalar programas ou extensões.",
+          "Nenhuma caixa de recompensa ou item aleatório pago, nunca.",
+          "Nenhum rastreador entre sites, anúncio comportamental ou direcionado, SDK de anúncios, ferramenta de gravação de sessão ou biblioteca de fingerprinting.",
+          "Por enquanto, nenhum texto livre, voz, vídeo ou troca de conteúdo entre usuários. Mensagens prontas e emotes são permitidos.",
+          "Nenhuma monetização durante a primeira fase do Arcade.",
+          "Cada capacidade, permissão e serviço de terceiro tem justificativa, e todo terceiro que o jogo carrega está declarado no lançamento.",
+          "Nenhum uso enganoso de marcas ou da identidade do uloggd, e nenhuma propriedade intelectual sem licença.",
+          "Nenhum conteúdo sexual, nem nada que coloque crianças ou adolescentes em risco.",
+        ],
+      },
+      {
+        title: "5. Crianças e adolescentes",
+        paragraphs: [
+          "Você trata os dados dos jogadores sempre no melhor interesse da criança e do adolescente (art. 14 da LGPD) e respeita o Estatuto Digital da Criança e do Adolescente (Lei 15.211/2025). Como o jogo nunca sabe a idade de quem joga, essas proteções valem para todos os jogadores.",
+        ],
+      },
+      {
+        title: "6. Dados dos jogadores",
+        paragraphs: [
+          "O uloggd e você são controladores independentes: nenhum dos dois trata dados em nome do outro. Com o consentimento do jogador, o uloggd informa ao jogo apenas um identificador exclusivo daquele jogo e o apelido que o jogador escolheu. O que o seu site coleta por conta própria (endereço IP, dados de jogo, métricas) é tratamento seu.",
+        ],
+        bullets: [
+          "Mantenha uma política de privacidade acessível que indique as bases legais, o controlador (nome e país) e o contato de privacidade informados na página da loja.",
+          "Responda às solicitações dos titulares em até 15 dias.",
+          "Ao pedir o identificador do jogador, informe um endereço de eventos de dados e aja em até 15 dias sobre cada evento (revogação, pedido para esquecer, troca de apelido e exclusão de conta).",
+          "Verifique o token de identidade no seu servidor a cada início de sessão, e mantenha sessões de no máximo 24 horas.",
+          "Não ligue os identificadores de jogos diferentes entre si nem a contas do uloggd, e não venda dados de jogadores.",
+          "Avise o uloggd e a ANPD em até 3 dias úteis sobre qualquer incidente de segurança com dados de jogadores (Resolução CD/ANPD 15/2024) e coopere com a ANPD.",
+          "Apague os dados dos jogadores quando o jogo for removido do Arcade, salvo obrigação legal de guardá-los.",
+        ],
+      },
+      {
+        title: "7. Transferência internacional",
+        paragraphs: [
+          "Se o controlador indicado na página da loja estiver fora do Brasil, os jogadores são avisados disso antes de consentir, e as cláusulas-padrão contratuais da ANPD (Resolução CD/ANPD 19/2024) passam a fazer parte destes termos como anexo, regendo os dados que o uloggd informa ao jogo.",
+        ],
+      },
+      {
+        title: "8. Suspensão, remoção e encerramento",
+        paragraphs: [
+          "O uloggd pode ocultar, suspender ou parar de exibir um jogo a qualquer momento, inclusive sem aviso prévio em situações de risco. Você pode remover o jogo do Arcade pelo portal. Depois da remoção, o uloggd guarda as evidências por 180 dias, e o nome do jogo no endereço e a origem dele não são reutilizados por ninguém.",
+          "Mostrar conteúdo diferente para a revisão, mudar o comportamento do jogo para escapar dela e qualquer abuso contra crianças ou adolescentes encerram a conta.",
+        ],
+      },
+      {
+        title: "9. Marcas e conteúdo",
+        paragraphs: [
+          `Você mantém os direitos sobre o jogo e concede ao uloggd licença para exibir o nome, as imagens e os textos da página da loja dentro do serviço. Avisos de violação de direitos autorais podem ser enviados para ${contact}.`,
+        ],
+      },
+      {
+        title: "10. Responsabilidade",
+        paragraphs: [
+          "Você responde pelo seu site, pelo jogo e pelos dados que trata. O Arcade é oferecido conforme disponível, e o uloggd não garante funcionamento ininterrupto. Nada nestes termos exclui direitos obrigatórios previstos na legislação brasileira.",
+        ],
+      },
+      {
+        title: "11. Alterações e contato",
+        paragraphs: [
+          `Uma nova versão destes termos é apresentada no portal e precisa ser aceita para continuar publicando. Dúvidas podem ser enviadas para ${contact}.`,
+        ],
+      },
+    ],
+  },
 };
 
 const en: Record<LegalDocument, LegalContent> = {
@@ -218,13 +348,14 @@ const en: Record<LegalDocument, LegalContent> = {
     title: "Cookie Policy",
     intro:
       "This policy describes the cookies and storage uloggd actually uses.",
-    updated: "Last updated: July 13, 2026",
+    updated: "Last updated: October 13, 2026",
     sections: [
       {
         title: "1. Current use",
         paragraphs: [
           "uloggd currently uses strictly necessary application cookies to maintain authentication sessions. Cloudflare Turnstile may use technical data and necessary storage to prevent abuse. The interface may also use local storage for functional preferences.",
           "The optional spawnd.gg player is not loaded automatically. When you select “Load and play,” your browser connects to spawnd, which may use storage and technical data under its own policy.",
+          "Arcade games load from each developer's own site, never from uloggd, and only after you choose Play. Inside a game, the developer's site and the third-party services it uses may use cookies and storage in your browser under their own policies; uloggd neither controls nor reads that data. What a game keeps in browser storage while it runs on uloggd stays separate from what it keeps on its own site and is deleted when you clear uloggd's data in your browser. Cookies are not kept apart in the same way: in some browsers, such as Chrome, the cookies of the developer and its third parties are the same inside the game and on the developer's own site, which can let the game recognize your browser across the two sites.",
         ],
       },
       {
@@ -249,7 +380,7 @@ const en: Record<LegalDocument, LegalContent> = {
     title: "Terms of Use",
     intro:
       "These terms set the rules for using uloggd and keeping the community safe and useful for people who enjoy games.",
-    updated: "Last updated: July 12, 2026",
+    updated: "Last updated: October 13, 2026",
     sections: [
       {
         title: "1. Acceptance and eligibility",
@@ -289,13 +420,21 @@ const en: Record<LegalDocument, LegalContent> = {
         ],
       },
       {
-        title: "6. Availability and liability",
+        title: "6. Arcade",
+        paragraphs: [
+          "Arcade games are made and hosted by independent developers, each on their own site, and appear inside uloggd. uloggd reviews every game and every change of address before it is published, but a developer's site can change after review. The uloggd bar above the game shows its name and the site that hosts it.",
+          "To play, you must be signed in and meet the minimum age of the game and of Arcade. A game only learns who you are if you allow it, and you can revoke that permission at any time in Settings > Arcade.",
+          "uloggd never asks for your password inside a game. Do not type passwords, verification codes or payment details into a game, and report from the game's bar any game that asks for them, tells you to run commands or install software, or puts anyone at risk.",
+        ],
+      },
+      {
+        title: "7. Availability and liability",
         paragraphs: [
           "uloggd is provided as available. We work to keep the service safe and reliable but do not guarantee uninterrupted operation. Nothing in these terms excludes mandatory rights under Brazilian law.",
         ],
       },
       {
-        title: "7. Changes and contact",
+        title: "8. Changes and contact",
         paragraphs: [
           `We may update these terms to reflect changes to the service or the law. Material changes will be communicated clearly. Questions may be sent to ${contact}.`,
         ],
@@ -306,7 +445,7 @@ const en: Record<LegalDocument, LegalContent> = {
     title: "Privacy Policy",
     intro:
       "This policy explains which data uloggd uses, why it is used, and the choices available to you.",
-    updated: "Last updated: July 28, 2026",
+    updated: "Last updated: October 13, 2026",
     sections: [
       {
         title: "1. Data we process",
@@ -315,6 +454,7 @@ const en: Record<LegalDocument, LegalContent> = {
           "During registration, we collect your birth date to apply age protection based on Brazil's age-rating system. It is not shown on your profile and, as an integrity measure, cannot be changed after confirmation. The date entered by the user is self-declared and may be supplemented by risk-appropriate age-assurance methods.",
           "uloggd manages authentication with Better Auth; PostgreSQL currently hosted on Supabase stores account data; Resend delivers transactional email; Cloudflare Turnstile prevents abuse; and Square Cloud Blob hosts avatars, banners, and images you voluntarily upload. Google, Discord, or Twitch process data when you choose that sign-in provider. Catalog data comes from IGDB.",
           "When you choose to load an embedded demo, the spawnd.gg player connects and may process your IP address, technical data, cookies, and play-session information under spawnd's own terms and privacy policy. The player remains blocked until that explicit action.",
+          "When you open an Arcade game, it loads directly from the developer's site, outside uloggd. Your browser connects to the developer's servers, which receive your IP address and technical browser data and may use cookies, storage, and third-party services under the developer's own privacy policy; the developer is the controller of that data. In some browsers, such as Chrome, the cookies of the developer and its third parties are shared with the developer's own site, which can let the developer recognize your browser outside uloggd. uloggd tells a game only an identifier unique to that game and the nickname you choose, and only with your permission; it never sends your email, your account, or your age. You can revoke that permission in Settings > Arcade, and we notify the developer when you revoke it, ask to forget the game, change the nickname, or delete your account. We record plays (game, time, and duration) for security and moderation and delete them after 90 days.",
           "When you request a Backloggd import, we send only the request needed to read the public collection you identify. We process game links only, validate matches against IGDB, and retain the temporary preview only as long as needed for your confirmation; we do not collect Backloggd credentials, reviews, notes, or journal data.",
           "We use necessary session cookies and functional storage as described in the Cookie Policy. We do not currently use analytics or marketing.",
         ],
@@ -412,6 +552,106 @@ const en: Record<LegalDocument, LegalContent> = {
       },
     ],
   },
+  // DRAFT for the owner and counsel (see ARCADE_DEVELOPER_TERMS_VERSION).
+  "arcade-developer-terms": {
+    title: "Arcade Developer Terms",
+    intro:
+      "These terms apply to anyone who publishes games on uloggd Arcade. They add to the Terms of Use and the Privacy Policy, and you accept them in the developer portal before enabling Arcade on an app.",
+    updated: "Version 2026-10-13 · Last updated: October 13, 2026",
+    sections: [
+      {
+        title: "1. How Arcade works",
+        paragraphs: [
+          "You host the game on your own site, over HTTPS, and register its address in the portal. uloggd shows that address inside a page of its own, with the uloggd bar always visible above the game. uloggd never hosts, copies, or relays the game's files: the site, what it loads, and what it does are your responsibility.",
+          "Each game uses an origin of its own (in practice, a subdomain), proven by the /.well-known/uloggd-arcade.json file, with no redirects and with framing allowed for uloggd. No address may be on uloggd or imitate its name.",
+        ],
+      },
+      {
+        title: "2. Who can publish",
+        paragraphs: [
+          "During the preview, only invited accounts can publish. Beyond the invitation, the account must have two-step verification turned on, a verified email, at least 30 days of age, and no site suspension, and must belong to a person aged 18 or over. uloggd records the version of these terms you accepted and the digest (sha256) of the text you accepted.",
+        ],
+      },
+      {
+        title: "3. Review and what may change",
+        paragraphs: [
+          "Every release (address, permissions, capabilities, declared third parties, and data events address) and every change to the store page is reviewed by a person on the team before it takes effect. A review certifies a moment: uloggd checks the address every day, may review the game again at any time, and receives reports from players.",
+          "Without a new release, you may publish fixes and content updates that fit the description, rating, permissions, and third parties already reviewed. A rating change goes through the store page. A new release is needed for new data collection, a new third party, monetization, sign-in flows, and any communication between users, and these are judged against section 4, which forbids some of them.",
+          "Showing the reviewer or the check different content from what players receive, or changing the game's behavior after review to escape it, ends the account.",
+        ],
+      },
+      {
+        title: "4. Content rules",
+        paragraphs: [
+          "Every Arcade player is treated as someone who may be 12 years old. Games therefore follow these rules:",
+        ],
+        bullets: [
+          "The game works as described, and its self-assessed age rating (L to 16 during the preview) is honest.",
+          "No sign-in, password, verification code, or payment form, not even drawn on the game's canvas. Any such request in a game leads to rejection and a flag on the account.",
+          "No instructions to run commands, paste anything into the system, or install software or extensions.",
+          "No loot boxes or paid random items, ever.",
+          "No cross-site trackers, behavioral or targeted advertising, ad SDKs, session-replay tools, or fingerprinting libraries.",
+          "For now, no free text, voice, video, or content exchange between users. Preset messages and emotes are allowed.",
+          "No monetization during Arcade's first phase.",
+          "Every capability, permission, and third-party service has a reason, and every third party the game loads is declared in the release.",
+          "No deceptive use of trademarks or of uloggd's identity, and no unlicensed intellectual property.",
+          "No sexual content, and nothing that puts children or teenagers at risk.",
+        ],
+      },
+      {
+        title: "5. Children and teenagers",
+        paragraphs: [
+          "You always process players' data in the best interest of children and teenagers (LGPD art. 14) and comply with Brazil's Digital Statute of Children and Adolescents (Law 15,211/2025). Because a game never knows a player's age, these protections apply to every player.",
+        ],
+      },
+      {
+        title: "6. Player data",
+        paragraphs: [
+          "uloggd and you are independent controllers: neither processes data on the other's behalf. With the player's consent, uloggd tells the game only an identifier unique to that game and the nickname the player chose. What your site collects on its own (IP address, gameplay data, metrics) is your own processing.",
+        ],
+        bullets: [
+          "Keep an accessible privacy policy that states the legal bases, the controller (name and country), and the privacy contact given on the store page.",
+          "Answer data-subject requests within 15 days.",
+          "When you ask for the player's identifier, provide a data events address and act on each event (revocation, a request to forget, a nickname change, and account deletion) within 15 days.",
+          "Verify the identity token on your server at every session start, and keep sessions to at most 24 hours.",
+          "Do not link the identifiers of different games to each other or to uloggd accounts, and do not sell player data.",
+          "Notify uloggd and the ANPD within 3 working days of any security incident involving player data (ANPD Resolution CD/ANPD 15/2024), and cooperate with the ANPD.",
+          "Delete players' data when the game is removed from Arcade, unless the law requires you to keep it.",
+        ],
+      },
+      {
+        title: "7. International transfer",
+        paragraphs: [
+          "If the controller named on the store page is outside Brazil, players are told so before they consent, and the ANPD standard contractual clauses (Resolution CD/ANPD 19/2024) become part of these terms as an annex, governing the data uloggd tells the game.",
+        ],
+      },
+      {
+        title: "8. Suspension, removal, and termination",
+        paragraphs: [
+          "uloggd may hide, suspend, or stop showing a game at any time, including without prior notice when there is a risk. You can remove the game from Arcade in the portal. After removal, uloggd keeps the evidence for 180 days, and nobody reuses the game's name in the address or its origin.",
+          "Showing different content to the review, changing the game's behavior to escape it, and any abuse of children or teenagers end the account.",
+        ],
+      },
+      {
+        title: "9. Trademarks and content",
+        paragraphs: [
+          `You keep the rights to the game and grant uloggd a license to show the store page's name, images, and text within the service. Copyright notices may be sent to ${contact}.`,
+        ],
+      },
+      {
+        title: "10. Liability",
+        paragraphs: [
+          "You are responsible for your site, the game, and the data you process. Arcade is provided as available, and uloggd does not guarantee uninterrupted operation. Nothing in these terms excludes mandatory rights under Brazilian law.",
+        ],
+      },
+      {
+        title: "11. Changes and contact",
+        paragraphs: [
+          `A new version of these terms is presented in the portal and must be accepted to keep publishing. Questions may be sent to ${contact}.`,
+        ],
+      },
+    ],
+  },
 };
 
 export function isLegalDocument(value: string): value is LegalDocument {
@@ -419,7 +659,8 @@ export function isLegalDocument(value: string): value is LegalDocument {
     value === "terms" ||
     value === "privacy" ||
     value === "cookies" ||
-    value === "child-safety"
+    value === "child-safety" ||
+    value === "arcade-developer-terms"
   );
 }
 

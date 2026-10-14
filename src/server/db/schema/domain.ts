@@ -557,7 +557,9 @@ export const notificationPreferences = pgTable("notification_preferences", {
 export const notifications = pgTable("notifications", {
   id: uuid("id").defaultRandom().primaryKey().notNull(),
   recipientId: uuid("recipient_id").notNull(),
-  actorId: uuid("actor_id").notNull(),
+  // Null for a system notice (0128): Arcade and moderation kinds are from
+  // nobody.
+  actorId: uuid("actor_id"),
   kind: text("kind").notNull(),
   targetId: uuid("target_id"),
   targetTitle: text("target_title"),

@@ -1,12 +1,23 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { config } from "dotenv";
-import { loadTestEnvironment } from "../../../../scripts/testing/load-test-environment";
+import {
+  ARCADE_E2E_SHARED_FILE,
+  arcadeE2EEnvironment,
+  forgetArcadeE2EShare,
+  loadTestEnvironment,
+} from "../../../../scripts/testing/load-test-environment";
 import {
   GUARDED_CONNECTION_VARIABLES,
   INERT_CREDENTIAL,
@@ -192,4 +203,59 @@ test("with no env files at all nothing is withheld and nothing is said", () => {
   assert.equal(process.env.SQUARE_BLOB_ACCESS_KEY_ID, "");
   assert.equal(process.env.RESEND_API_KEY, INERT_CREDENTIAL);
   assert.deepEqual(notices, []);
+});
+
+test("an E2E run gets throwaway Arcade keys and a secret, never production's", () => {
+  envFile(".env.local", {
+    ...production,
+    ARCADE_ID_KEYS: "production-arcade-keys",
+    ARCADE_DISPATCH_SECRET: "production-arcade-secret",
+  });
+  envFile(".env.test.local", testDatabase);
+  loadTestEnvironment({ requireFlag: true });
+  assert.equal(process.env.ARCADE_ID_KEYS, "");
+  assert.equal(process.env.ARCADE_DISPATCH_SECRET, "");
+
+  const shared = join(directory, "shared.json");
+  const first = arcadeE2EEnvironment(process.env, {
+    share: "write",
+    sharedFile: shared,
+  });
+  const keys = JSON.parse(first.ARCADE_ID_KEYS);
+  assert.equal(keys.length, 1);
+  assert.equal(keys[0].state, "sign");
+  assert.match(keys[0].kid, /^arc-[0-9]{4}-(0[1-9]|1[0-2])-e2e$/);
+  for (const part of ["d", "x", "y"])
+    assert.match(keys[0][part], /^[A-Za-z0-9_-]{43}$/);
+  assert.ok(first.ARCADE_DISPATCH_SECRET.length >= 32);
+  assert.notEqual(first.ARCADE_DISPATCH_SECRET, "production-arcade-secret");
+  assert.equal(
+    first.ARCADE_E2E_ORIGINS,
+    "http://arcade-fixture.localhost:3201,http://arcade-evil.localhost:3202",
+  );
+  assert.equal(first.ARCADE_E2E_HEARTBEAT_SECONDS, "5");
+
+  // Only the dispatch secret is shared with a test runner elsewhere, never
+  // the key, and only outside the repository.
+  assert.deepEqual(JSON.parse(readFileSync(shared, "utf8")), {
+    ARCADE_DISPATCH_SECRET: first.ARCADE_DISPATCH_SECRET,
+  });
+  const reader = arcadeE2EEnvironment(
+    { ...process.env, ARCADE_ID_KEYS: "", ARCADE_DISPATCH_SECRET: "" },
+    { share: "read", sharedFile: shared },
+  );
+  assert.equal(reader.ARCADE_DISPATCH_SECRET, first.ARCADE_DISPATCH_SECRET);
+  assert.notEqual(reader.ARCADE_ID_KEYS, first.ARCADE_ID_KEYS);
+  assert.ok(!ARCADE_E2E_SHARED_FILE.startsWith(startingDirectory));
+
+  // A worker or a child that already holds the run's values keeps them.
+  const child = arcadeE2EEnvironment({ ...process.env, ...first });
+  assert.deepEqual(child, first);
+  // Two runs never share a key.
+  assert.notEqual(
+    arcadeE2EEnvironment(process.env).ARCADE_ID_KEYS,
+    first.ARCADE_ID_KEYS,
+  );
+  forgetArcadeE2EShare(shared);
+  assert.equal(existsSync(shared), false);
 });

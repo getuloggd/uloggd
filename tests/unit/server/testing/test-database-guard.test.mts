@@ -165,6 +165,28 @@ test("the production value is refused however it was set, and never printed", ()
   }
 });
 
+test("Arcade's signing keys and dispatch secret never reach a test run", () => {
+  // Keys that sign identity tokens real game servers accept, and the secret
+  // that drives the Arcade worker's routes (arcade.md 5.3 and 9.7).
+  for (const name of ["ARCADE_ID_KEYS", "ARCADE_DISPATCH_SECRET"]) {
+    assert.equal(WITHHELD_CREDENTIALS[name], "", name);
+    const { values, withheld } = withheldCredentials({}, [
+      { [name]: "production-value" },
+    ]);
+    assert.equal(values[name], "");
+    assert.deepEqual(withheld, [name]);
+    assert.throws(
+      () =>
+        withheldCredentials({ [name]: "production-value" }, [
+          { [name]: "production-value" },
+        ]),
+      (error: Error) =>
+        error.message.startsWith(`${TEST_CREDENTIAL_REFUSAL} ${name} `) &&
+        !error.message.includes("production-value"),
+    );
+  }
+});
+
 test("every production secret is withheld, guarded or kept for a stated reason", () => {
   // Kept in a test run, because none writes to or spends from a service:
   const kept: Record<string, string> = {
@@ -227,6 +249,7 @@ test("every entry point that can write runs the guard first", async () => {
   for (const [file, call] of [
     ["playwright.config.ts", "loadTestEnvironment()"],
     ["tests/e2e/fixtures/account.ts", "loadTestEnvironment()"],
+    ["tests/e2e/fixtures/arcade.ts", "loadTestEnvironment()"],
     ["tests/db/harness.mts", "loadTestEnvironment({ requireFlag: true })"],
     [
       "tests/helpers/real-redis.mts",

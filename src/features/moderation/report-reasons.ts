@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import {
+  BadgeAlert,
   BookOpen,
   CircleHelp,
   EyeOff,
@@ -30,6 +31,7 @@ const REASON_ICON: Record<string, ComponentType<{ size?: number }>> = {
   VIOLENCE: Swords,
   PRIVACY: Lock,
   SPOILER: BookOpen,
+  SCAM: BadgeAlert,
   OTHER: CircleHelp,
 };
 
@@ -80,6 +82,13 @@ export function reportReasonLabel(value: string, lang: UiLang) {
         "Unmarked spoiler",
         "Spoiler sin aviso",
       );
+    case "SCAM":
+      return tri(
+        lang,
+        "Golpe ou phishing",
+        "Scam or phishing",
+        "Estafa o phishing",
+      );
     case "OTHER":
       return uiText(lang).other;
     default:
@@ -96,7 +105,12 @@ export function reportReasonOptions(codes: readonly string[], lang: UiLang) {
   }));
 }
 
-/** Every value of the database's `ReportReason`, in the order the console lists them. */
+/**
+ * The reasons the site's own posts, comments and accounts can be reported
+ * for, in the order the console lists them: every value of the database's
+ * `ReportReason` but SCAM, which phase 1 accepts only about an Arcade game.
+ * Each has a rule of its own in the community guidelines.
+ */
 export const REPORT_REASONS = [
   "CHILD_SAFETY",
   "SELF_HARM",
@@ -112,6 +126,49 @@ export const REPORT_REASONS = [
 ] as const;
 
 export type ReportReason = (typeof REPORT_REASONS)[number];
+
+/**
+ * Every value of the database's `ReportReason`, in the order the console
+ * lists them, for its reason filter: a scam waits right after what cannot
+ * wait, as the queue weighs it.
+ */
+export const MODERATION_REPORT_REASONS = [
+  "CHILD_SAFETY",
+  "SELF_HARM",
+  "VIOLENCE",
+  "SCAM",
+  "HARASSMENT",
+  "HATE_SPEECH",
+  "SEXUAL_CONTENT",
+  "IMPERSONATION",
+  "PRIVACY",
+  "SPOILER",
+  "SPAM",
+  "OTHER",
+] as const satisfies readonly (ReportReason | "SCAM")[];
+
+export type ModerationReportReason = (typeof MODERATION_REPORT_REASONS)[number];
+
+/**
+ * What a player can say about an Arcade game, most likely first: a game is
+ * a live site, so a scam (a fake sign-in, an instruction to run a command, a
+ * download) is the first thing to name. Impersonation is here because a game
+ * can pass itself off as a brand or as uloggd; a spoiler is not, since a
+ * game is not a post about one.
+ */
+export const ARCADE_REPORT_REASONS = [
+  "SCAM",
+  "SEXUAL_CONTENT",
+  "VIOLENCE",
+  "CHILD_SAFETY",
+  "SELF_HARM",
+  "HATE_SPEECH",
+  "HARASSMENT",
+  "IMPERSONATION",
+  "PRIVACY",
+  "SPAM",
+  "OTHER",
+] as const satisfies readonly ModerationReportReason[];
 
 /**
  * The reasons that cannot wait. The queue puts them above everything else,
@@ -135,6 +192,12 @@ export const REPORT_KINDS = [
 ] as const;
 
 export type ReportKind = (typeof REPORT_KINDS)[number];
+
+/** An Arcade game, reported from the player bar or its store page (`on: "ARCADE_APP"`). */
+export const ARCADE_REPORT_KIND = "ARCADE_APP";
+
+/** Everything the reports API takes in `on`. */
+export type ReportSubjectKind = ReportKind | typeof ARCADE_REPORT_KIND;
 
 const WRITTEN = [
   "SPOILER",
@@ -214,8 +277,16 @@ const REASONS_BY_KIND: Record<ReportKind, readonly ReportReason[]> = {
   ],
 };
 
-export function reportReasonsFor(kind: ReportKind): readonly ReportReason[] {
-  return REASONS_BY_KIND[kind];
+export function reportReasonsFor(kind: ReportKind): readonly ReportReason[];
+export function reportReasonsFor(
+  kind: ReportSubjectKind,
+): readonly ModerationReportReason[];
+export function reportReasonsFor(
+  kind: ReportSubjectKind,
+): readonly ModerationReportReason[] {
+  return kind === ARCADE_REPORT_KIND
+    ? ARCADE_REPORT_REASONS
+    : REASONS_BY_KIND[kind];
 }
 
 /** One limit for every report, the one the API stores. */

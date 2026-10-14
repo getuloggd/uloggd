@@ -56,6 +56,7 @@ cp "${root}/src/server/runtime/server-memory.js" "${out}/src/server/runtime/serv
 cp "${root}/src/server/runtime/worker-guard.js" "${out}/src/server/runtime/worker-guard.js"
 cp "${root}/src/server/runtime/internal-origin.js" "${out}/src/server/runtime/internal-origin.js"
 cp "${root}/src/server/runtime/push-worker.js" "${out}/src/server/runtime/push-worker.js"
+cp "${root}/src/server/runtime/arcade-worker.js" "${out}/src/server/runtime/arcade-worker.js"
 cp "${root}/src/server/runtime/catalog-worker.js" "${out}/src/server/runtime/catalog-worker.js"
 node scripts/deploy/build-catalog-runner.mjs
 mkdir -p "${out}/src/server/db"

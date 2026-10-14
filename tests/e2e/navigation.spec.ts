@@ -1,4 +1,10 @@
 import { expect, test } from "@playwright/test";
+import {
+  canSignIn,
+  createAccount,
+  destroyAccount,
+  signIn,
+} from "./fixtures/account";
 
 test("desktop sidebar resizes, persists and keeps collapse working", async ({
   page,
@@ -94,64 +100,76 @@ test("provider branding and verification controls follow the flat design", async
 
 test("sidebar identity aligns with the header and its divider reaches both edges", async ({
   page,
+  context,
 }, testInfo) => {
-  await page.goto("/pt-BR/search");
+  // The account slot and its divider exist only for a signed-in reader,
+  // and signed out the drawer shows Premiações locked, not as a link.
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+  const reader = await createAccount("sidebar");
+  try {
+    await signIn(context, reader);
+    await page.goto("/pt-BR/search");
 
-  if (testInfo.project.name.startsWith("mobile")) {
-    await page.locator(".mobile-menu-button").click();
-    const drawer = page.locator(".mobile-drawer nav");
-    await expect(drawer).toBeVisible();
+    if (testInfo.project.name.startsWith("mobile")) {
+      await page.locator(".mobile-menu-button").click();
+      const drawer = page.locator(".mobile-drawer nav");
+      await expect(drawer).toBeVisible();
+      await expect(
+        drawer.getByRole("link", { name: "Premiações", exact: true }),
+      ).toBeVisible();
+      await expect(drawer.getByText("Carteira")).toHaveCount(0);
+      return;
+    }
+
     await expect(
-      drawer.getByRole("link", { name: "Premiações", exact: true }),
+      page.locator('.sidebar a[aria-label="uloggd, página inicial"] img'),
     ).toBeVisible();
-    await expect(drawer.getByText("Carteira")).toHaveCount(0);
-    return;
+    await expect(
+      page.locator('.sidebar a[aria-label="uloggd, página inicial"] span'),
+    ).toHaveCount(0);
+    const layout = await page.evaluate(() => {
+      const sidebar = document
+        .querySelector(".sidebar")!
+        .getBoundingClientRect();
+      const logo = document
+        .querySelector('.sidebar a[aria-label="uloggd, página inicial"] img')!
+        .getBoundingClientRect();
+      const collapse = document
+        .querySelector('button[aria-label$=" sidebar"]')!
+        .getBoundingClientRect();
+      const slot = document.querySelector(".sidebar [data-account]")!;
+      const account = slot.getBoundingClientRect();
+      const divider = getComputedStyle(slot, "::before");
+      return {
+        accountTop: account.top,
+        logoCenter: logo.top + logo.height / 2,
+        collapseCenter: collapse.top + collapse.height / 2,
+        dividerLeft: account.left + Number.parseFloat(divider.left),
+        dividerRight: account.right - Number.parseFloat(divider.right),
+        dividerTop: account.top + Number.parseFloat(divider.top),
+        sidebarLeft: sidebar.left,
+        sidebarRight: sidebar.right,
+      };
+    });
+    const handle = (await page
+      .getByRole("separator", { name: "Largura da barra lateral" })
+      .boundingBox())!;
+    expect(handle.y).toBe(0);
+    expect(handle.height).toBeGreaterThanOrEqual(
+      await page.evaluate(() => innerHeight - 1),
+    );
+    expect(layout.logoCenter).toBe(32);
+    expect(layout.collapseCenter).toBe(32);
+    expect(
+      Math.abs(layout.dividerLeft - layout.sidebarLeft),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(layout.dividerRight - layout.sidebarRight),
+    ).toBeLessThanOrEqual(1);
+    expect(layout.accountTop - layout.dividerTop).toBeGreaterThanOrEqual(8);
+  } finally {
+    await destroyAccount(reader);
   }
-
-  await expect(
-    page.locator('.sidebar a[aria-label="uloggd, página inicial"] img'),
-  ).toBeVisible();
-  await expect(
-    page.locator('.sidebar a[aria-label="uloggd, página inicial"] span'),
-  ).toHaveCount(0);
-  const layout = await page.evaluate(() => {
-    const sidebar = document.querySelector(".sidebar")!.getBoundingClientRect();
-    const logo = document
-      .querySelector('.sidebar a[aria-label="uloggd, página inicial"] img')!
-      .getBoundingClientRect();
-    const collapse = document
-      .querySelector('button[aria-label$=" sidebar"]')!
-      .getBoundingClientRect();
-    const slot = document.querySelector(".sidebar [data-account]")!;
-    const account = slot.getBoundingClientRect();
-    const divider = getComputedStyle(slot, "::before");
-    return {
-      accountTop: account.top,
-      logoCenter: logo.top + logo.height / 2,
-      collapseCenter: collapse.top + collapse.height / 2,
-      dividerLeft: account.left + Number.parseFloat(divider.left),
-      dividerRight: account.right - Number.parseFloat(divider.right),
-      dividerTop: account.top + Number.parseFloat(divider.top),
-      sidebarLeft: sidebar.left,
-      sidebarRight: sidebar.right,
-    };
-  });
-  const handle = (await page
-    .getByRole("separator", { name: "Largura da barra lateral" })
-    .boundingBox())!;
-  expect(handle.y).toBe(0);
-  expect(handle.height).toBeGreaterThanOrEqual(
-    await page.evaluate(() => innerHeight - 1),
-  );
-  expect(layout.logoCenter).toBe(32);
-  expect(layout.collapseCenter).toBe(32);
-  expect(Math.abs(layout.dividerLeft - layout.sidebarLeft)).toBeLessThanOrEqual(
-    1,
-  );
-  expect(
-    Math.abs(layout.dividerRight - layout.sidebarRight),
-  ).toBeLessThanOrEqual(1);
-  expect(layout.accountTop - layout.dividerTop).toBeGreaterThanOrEqual(8);
 });
 
 test("header joins the sidebar and viewport without floating chrome", async ({

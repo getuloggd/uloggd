@@ -104,6 +104,7 @@ export const MODERATION_CONTENT_TYPES = [
   "SCREENSHOT",
   "PROFILE_COMMENT",
   "CONTENT_COMMENT",
+  "ARCADE_APP",
 ] as const;
 
 export type ModerationContentType = (typeof MODERATION_CONTENT_TYPES)[number];
@@ -137,6 +138,8 @@ export function reportContentLabel(value: string | null, lang: UiLang) {
       return tri(lang, "Sessão", "Session", "Sesión");
     case "LIST":
       return t.list;
+    case "ARCADE_APP":
+      return tri(lang, "Jogo do Arcade", "Arcade game", "Juego de Arcade");
     case "PROFILE":
     case null:
       return t.profile;
@@ -310,6 +313,83 @@ export function moderationActionLabel(value: string, lang: UiLang) {
         "Removed a list",
         "Eliminó una lista",
       );
+    case "ARCADE_RELEASE_APPROVED":
+      return tri(
+        lang,
+        "Aprovou um lançamento do Arcade",
+        "Approved an Arcade release",
+        "Aprobó un lanzamiento de Arcade",
+      );
+    case "ARCADE_RELEASE_REJECTED":
+      return tri(
+        lang,
+        "Recusou um lançamento do Arcade",
+        "Rejected an Arcade release",
+        "Rechazó un lanzamiento de Arcade",
+      );
+    case "ARCADE_LISTING_APPROVED":
+      return tri(
+        lang,
+        "Aprovou uma página da loja do Arcade",
+        "Approved an Arcade store page",
+        "Aprobó una página de la tienda de Arcade",
+      );
+    case "ARCADE_LISTING_REJECTED":
+      return tri(
+        lang,
+        "Recusou uma página da loja do Arcade",
+        "Rejected an Arcade store page",
+        "Rechazó una página de la tienda de Arcade",
+      );
+    case "ARCADE_REREVIEW_PASSED":
+      return tri(
+        lang,
+        "Aprovou uma re-revisão do Arcade",
+        "Passed an Arcade re-review",
+        "Aprobó una nueva revisión de Arcade",
+      );
+    case "ARCADE_REREVIEW_SCHEDULED":
+      return tri(
+        lang,
+        "Agendou uma re-revisão do Arcade",
+        "Scheduled an Arcade re-review",
+        "Programó una nueva revisión de Arcade",
+      );
+    case "ARCADE_APP_SUSPENDED":
+      return tri(
+        lang,
+        "Suspendeu um jogo do Arcade",
+        "Suspended an Arcade game",
+        "Suspendió un juego de Arcade",
+      );
+    case "ARCADE_APP_RESTORED":
+      return tri(
+        lang,
+        "Restaurou um jogo do Arcade",
+        "Restored an Arcade game",
+        "Restableció un juego de Arcade",
+      );
+    case "ARCADE_FLAG_SET":
+      return tri(
+        lang,
+        "Ativou um bloqueio do Arcade",
+        "Set an Arcade kill switch",
+        "Activó un bloqueo de Arcade",
+      );
+    case "ARCADE_FLAG_CLEARED":
+      return tri(
+        lang,
+        "Retirou um bloqueio do Arcade",
+        "Cleared an Arcade kill switch",
+        "Quitó un bloqueo de Arcade",
+      );
+    case "ARCADE_ACCESS_CHANGED":
+      return tri(
+        lang,
+        "Mudou o acesso ao Arcade",
+        "Changed Arcade access",
+        "Cambió el acceso a Arcade",
+      );
     default:
       return value.replaceAll("_", " ").toLowerCase();
   }
@@ -393,10 +473,35 @@ export const MODERATION_ACTIONS = [
   "SPOILER_UNMARKED",
 ] as const;
 
-export type ModerationActionType = (typeof MODERATION_ACTIONS)[number];
+/**
+ * What Arcade's staff functions write to the same log (0128): decisions on
+ * releases, store pages and re-reviews, a game suspended or restored, the
+ * kill switches and access. Kept apart from `MODERATION_ACTIONS`, which is
+ * held equal to 0116's constraint; `AUDIT_ACTIONS` is both, for the filter.
+ */
+export const ARCADE_MODERATION_ACTIONS = [
+  "ARCADE_RELEASE_APPROVED",
+  "ARCADE_RELEASE_REJECTED",
+  "ARCADE_LISTING_APPROVED",
+  "ARCADE_LISTING_REJECTED",
+  "ARCADE_REREVIEW_PASSED",
+  "ARCADE_REREVIEW_SCHEDULED",
+  "ARCADE_APP_SUSPENDED",
+  "ARCADE_APP_RESTORED",
+  "ARCADE_FLAG_SET",
+  "ARCADE_FLAG_CLEARED",
+  "ARCADE_ACCESS_CHANGED",
+] as const;
+
+export const AUDIT_ACTIONS = [
+  ...MODERATION_ACTIONS,
+  ...ARCADE_MODERATION_ACTIONS,
+] as const;
+
+export type ModerationActionType = (typeof AUDIT_ACTIONS)[number];
 
 export function isModerationAction(
   value: string,
 ): value is ModerationActionType {
-  return (MODERATION_ACTIONS as readonly string[]).includes(value);
+  return (AUDIT_ACTIONS as readonly string[]).includes(value);
 }

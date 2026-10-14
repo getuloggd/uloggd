@@ -1,0 +1,30 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #101014;
+  color: #f2f2f5;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  /* The SDK keeps these in step with the player's safe area. */
+  padding: var(--uloggd-safe-area-inset-top, 0)
+    var(--uloggd-safe-area-inset-right, 0)
+    var(--uloggd-safe-area-inset-bottom, 0)
+    var(--uloggd-safe-area-inset-left, 0);
+}
+
+main {
+  text-align: center;
+}
+
+button {
+  font: inherit;
+  padding: 0.6em 1.2em;
+  border-radius: 0.5em;
+  border: 0;
+  cursor: pointer;
+}
