@@ -570,7 +570,12 @@ export function createUloggdAuth(
           "/sign-in/email",
           "/request-password-reset",
           "/send-verification-email",
-          "/passkey/generate-authenticate-options",
+          // The passkey sign-in is checked where it creates the session. The
+          // client's signIn.passkey sends its fetchOptions (and with them
+          // x-captcha-response) only to this call, never to
+          // /passkey/generate-authenticate-options, so guarding that one
+          // refused every passkey sign-in with MISSING_RESPONSE.
+          "/passkey/verify-authentication",
         ],
       }),
       assurancePlugin(database),
