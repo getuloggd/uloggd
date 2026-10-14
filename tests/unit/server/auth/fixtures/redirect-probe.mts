@@ -9,7 +9,8 @@ import { mock } from "node:test";
  * `namedExports` rather than `exports`: CI runs Node 22, which has only the
  * former.
  */
-const scenario = process.argv[2] as "signed-out" | "signed-in" | "new-account";
+const scenario = process.argv[2] as
+  "signed-out" | "signed-in" | "new-account" | "owes-mfa" | "bootstrap-fails";
 const session =
   scenario === "signed-out"
     ? null
@@ -24,9 +25,18 @@ mock.module("@/server/auth/session", {
 mock.module("@/server/api/api-server", {
   namedExports: {
     serverApi: {
-      post: async () => ({
-        data: { username: scenario === "new-account" ? null : "someone" },
-      }),
+      post: async () => {
+        // What the database answers a session it refuses: the account API
+        // throws, as it did in production for a session owing its code.
+        if (scenario === "bootstrap-fails" || scenario === "owes-mfa")
+          throw Object.assign(new Error("The rules refuse this."), {
+            code: "forbidden",
+            status: 403,
+          });
+        return {
+          data: { username: scenario === "new-account" ? null : "someone" },
+        };
+      },
     },
   },
 });
@@ -38,7 +48,7 @@ mock.module("@/server/auth/auth", {
   },
 });
 mock.module("@/features/auth/mfa-challenge", {
-  namedExports: { mfaChallengeRequired: () => false },
+  namedExports: { mfaChallengeRequired: () => scenario === "owes-mfa" },
 });
 
 process.env.BETTER_AUTH_URL = "https://uloggd.com";

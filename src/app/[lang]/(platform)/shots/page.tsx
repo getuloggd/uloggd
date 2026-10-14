@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { serverApi, settleServer } from "@/server/api/api-server";
+import { ownUsername } from "@/server/auth/own-username";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { privatePageMetadata } from "@/server/seo/seo";
 
@@ -20,18 +20,12 @@ export default async function ScreenshotsPage({ params, searchParams }: Props) {
   if (!hasLocale(lang)) notFound();
   // `/me` answers for whoever the request belongs to, so no answer and
   // being signed out are the same thing here.
-  const { data: me } = await settleServer(
-    serverApi.get<{ owner: { username: string | null } }>("/me"),
-  );
-  if (!me) redirect(`/${lang}/login?next=/${lang}/shots`);
-  if (!me.owner.username) redirect(`/${lang}/onboarding/username`);
+  const username = await ownUsername(lang, `/${lang}/shots`);
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(requested)) {
     if (typeof value === "string") query.set(key, value);
     else if (Array.isArray(value))
       value.forEach((item) => query.append(key, item));
   }
-  redirect(
-    `/${lang}/shots/${me.owner.username}${query.size ? `?${query}` : ""}`,
-  );
+  redirect(`/${lang}/shots/${username}${query.size ? `?${query}` : ""}`);
 }

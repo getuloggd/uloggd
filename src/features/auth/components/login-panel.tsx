@@ -372,7 +372,7 @@ export function LoginPanel({
       const { error: authError } = await authClient.signIn.social({
         provider,
         callbackURL: redirectTo,
-        errorCallbackURL: `${window.location.origin}/${lang}/login?error=oauth`,
+        errorCallbackURL: `${window.location.origin}/${lang}/login?error=oauth&next=${encodeURIComponent(next)}`,
       });
       if (authError) {
         setError(d.auth.oauthError.replace("{provider}", label));
@@ -401,10 +401,13 @@ export function LoginPanel({
       });
       if (!authError) {
         rememberSignInMethod("passkey");
-        router.replace(
+        // A full load: the callback is a route handler that answers with a
+        // redirect (to the second factor when the account owes one), not a
+        // page the client router can render. Replace, so going back does not
+        // land on the sign-in form again.
+        window.location.replace(
           `/${lang}/auth/callback?next=${encodeURIComponent(safeInternalNext(searchParams.get("next"), lang))}`,
         );
-        router.refresh();
         return;
       }
       const errorCode = "code" in authError ? authError.code : undefined;
@@ -464,7 +467,10 @@ export function LoginPanel({
         );
         router.refresh();
       } else if (mode === "signup") {
-        const redirect = `${window.location.origin}/${lang}/auth/callback`;
+        // The link in the verification email goes through the callback,
+        // which sends a new account to onboarding; the destination rides
+        // along for an account that already has a profile.
+        const redirect = `${window.location.origin}/${lang}/auth/callback?next=${encodeURIComponent(safeInternalNext(searchParams.get("next"), lang))}`;
         const { error: authError } = await authClient.signUp.email({
           email: submittedEmail,
           password,
@@ -513,7 +519,7 @@ export function LoginPanel({
     try {
       const { error: resendError } = await authClient.sendVerificationEmail({
         email,
-        callbackURL: `${window.location.origin}/${lang}/auth/callback`,
+        callbackURL: `${window.location.origin}/${lang}/auth/callback?next=${encodeURIComponent(safeInternalNext(searchParams.get("next"), lang))}`,
         fetchOptions: { headers: { "x-captcha-response": captchaToken } },
       });
       if (resendError) {

@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { serverApi, settleServer } from "@/server/api/api-server";
+import { ownUsername } from "@/server/auth/own-username";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { privatePageMetadata } from "@/server/seo/seo";
 
@@ -16,10 +16,6 @@ export default async function AwardsPage({
 }: PageProps<"/[lang]/awards">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const { data: me } = await settleServer(
-    serverApi.get<{ owner: { username: string | null } }>("/me"),
-  );
-  if (!me) redirect(`/${lang}/login?next=/${lang}/awards`);
-  if (!me.owner.username) redirect(`/${lang}/onboarding/username`);
-  redirect(`/${lang}/awards/${me.owner.username}`);
+  const username = await ownUsername(lang, `/${lang}/awards`);
+  redirect(`/${lang}/awards/${username}`);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Check, Copy, ImageUp, LoaderCircle, Trash2 } from "lucide-react";
@@ -8,6 +9,7 @@ import { ApiError, api } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import type { DeveloperApp } from "@/features/developers/app-types";
+import { arcadeRefusalFrom } from "@/features/arcade/refusal-messages";
 import { AppIcon } from "./app-icon";
 import { usePortalData } from "./portal-data";
 import {
@@ -36,6 +38,9 @@ export function AppGeneralForm({
   const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
   const router = useRouter();
   const { storeApp, forgetApp } = usePortalData();
+  const [deleteRefusal, setDeleteRefusal] = useState<
+    "arcade" | "refused" | "network" | null
+  >(null);
   const [name, setName] = useState(app.name);
   const [description, setDescription] = useState(app.description);
   const [icon, setIcon] = useState(app.icon_url);
@@ -128,18 +133,22 @@ export function AppGeneralForm({
   async function remove() {
     if (confirm.trim() !== app.name || deleting) return;
     setDeleting(true);
+    setDeleteRefusal(null);
     try {
       await api.delete(`/account/apps/${app.id}`);
       forgetApp(app.id);
       router.push(`/${lang}/developers/applications`);
-    } catch {
+    } catch (reason) {
       setDeleting(false);
-      setError(
-        t(
-          "Não deu para excluir o aplicativo.",
-          "The app could not be deleted.",
-          "No se pudo eliminar la aplicación.",
-        ),
+      // Said inside the dialog, which stays open: the form's own error line
+      // sits behind it. A game on Arcade is the refusal people meet, and it
+      // has one way out, so it gets its own words and that way.
+      setDeleteRefusal(
+        arcadeRefusalFrom(reason).reason === "remove_from_arcade_first"
+          ? "arcade"
+          : reason instanceof ApiError
+            ? "refused"
+            : "network",
       );
     }
   }
@@ -308,7 +317,13 @@ export function AppGeneralForm({
             )}
           </p>
         </div>
-        <Dialog.Root onOpenChange={(open) => open && setConfirm("")}>
+        <Dialog.Root
+          onOpenChange={(open) => {
+            if (!open) return;
+            setConfirm("");
+            setDeleteRefusal(null);
+          }}
+        >
           <Dialog.Trigger asChild>
             <button
               type="button"
@@ -347,6 +362,40 @@ export function AppGeneralForm({
                   "Nombre de la aplicación",
                 )}
               />
+              {deleteRefusal === "arcade" && (
+                <p className={formError} role="alert">
+                  {t(
+                    "Este aplicativo tem um jogo no Arcade. Remova o jogo do Arcade primeiro e depois exclua o aplicativo.",
+                    "This app has a game on Arcade. Remove the game from Arcade first, then delete the app.",
+                    "Esta aplicación tiene un juego en Arcade. Quita el juego de Arcade primero y después elimina la aplicación.",
+                  )}{" "}
+                  <Link
+                    className="font-semibold text-fg underline underline-offset-3"
+                    href={`/${lang}/developers/applications/${app.id}/arcade`}
+                    data-ui
+                  >
+                    {t("Abrir o Arcade", "Open Arcade", "Abrir Arcade")}
+                  </Link>
+                </p>
+              )}
+              {deleteRefusal === "refused" && (
+                <p className={formError} role="alert">
+                  {t(
+                    "Não deu para excluir o aplicativo. Recarregue a página e tente de novo.",
+                    "The app could not be deleted. Reload the page and try again.",
+                    "No se pudo eliminar la aplicación. Recarga la página e inténtalo de nuevo.",
+                  )}
+                </p>
+              )}
+              {deleteRefusal === "network" && (
+                <p className={formError} role="alert">
+                  {t(
+                    "A conexão caiu antes da resposta. Confira a internet e tente de novo.",
+                    "The connection dropped before the answer. Check your internet and try again.",
+                    "La conexión se cayó antes de la respuesta. Revisa tu internet e inténtalo de nuevo.",
+                  )}
+                </p>
+              )}
               <div className="flex justify-end gap-2">
                 <Dialog.Close asChild>
                   <button type="button" className={portalSecondary} data-ui>

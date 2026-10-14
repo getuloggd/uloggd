@@ -438,7 +438,7 @@ test("anything but a clean answer frames nothing, and the incoming header is sti
   assert.deepEqual(answers["session unreadable"].reached, []);
 });
 
-test("the rest of the site is unchanged: no player headers, and the portal's Arcade section asks for the second factor", async () => {
+test("the rest of the site is unchanged: no player headers, and the whole developer portal asks for the second factor", async () => {
   const { answers } = await probe([
     { name: "store signed out", path: "/en/arcade/star-hopper" },
     { name: "directory signed out", path: "/en/arcade" },
@@ -461,6 +461,22 @@ test("the rest of the site is unchanged: no player headers, and the portal's Arc
       headers: COOKIE,
       session: "owes-mfa",
     },
+    // Every page of the portal writes through the database, which refuses a
+    // session that owes its code: deleting an app from such a session failed
+    // with nothing said about why.
+    {
+      name: "portal list",
+      path: "/en/developers/applications",
+      headers: COOKIE,
+      session: "owes-mfa",
+    },
+    {
+      name: "portal home",
+      path: "/en/developers/home",
+      headers: COOKIE,
+      session: "owes-mfa",
+    },
+    { name: "developers landing", path: "/en/developers" },
   ]);
   for (const name of [
     "store signed out",
@@ -471,7 +487,13 @@ test("the rest of the site is unchanged: no player headers, and the portal's Arc
     assert.equal(answers[name].csp, null, name);
     assert.equal(answers[name].opener, null, name);
   }
-  for (const name of ["portal arcade", "portal releases"]) {
+  for (const name of [
+    "portal arcade",
+    "portal releases",
+    "portal app",
+    "portal list",
+    "portal home",
+  ]) {
     assert.equal(answers[name].status, 307, name);
     assert.equal(
       new URL(answers[name].location!).pathname,
@@ -480,5 +502,35 @@ test("the rest of the site is unchanged: no player headers, and the portal's Arc
     );
     assert.equal(answers[name].csp, null, name);
   }
-  assert.equal(answers["portal app"].next, "1");
+  // The public landing is not the portal.
+  assert.equal(answers["developers landing"].next, "1");
+});
+
+test("a signed-in visit to the login page goes on to its next, never back to the login page", async () => {
+  const { answers } = await probe([
+    {
+      name: "next",
+      path: "/en/login?next=%2Fen%2Fdevelopers%2Fapplications",
+      headers: COOKIE,
+      session: "signed-in",
+    },
+    {
+      name: "itself",
+      path: "/en/login?next=%2Fen%2Flogin%3Fnext%3D%252Fen",
+      headers: COOKIE,
+      session: "signed-in",
+    },
+    {
+      name: "elsewhere",
+      path: "/en/login?next=https%3A%2F%2Fevil.example%2F",
+      headers: COOKIE,
+      session: "signed-in",
+    },
+  ]);
+  const at = (name: string) => new URL(answers[name].location!);
+  assert.equal(answers.next.status, 307);
+  assert.equal(at("next").pathname, "/en/developers/applications");
+  assert.equal(at("itself").pathname, "/en");
+  assert.equal(at("elsewhere").pathname, "/en");
+  assert.equal(at("elsewhere").host, at("next").host);
 });

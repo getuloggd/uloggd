@@ -6,6 +6,7 @@ import type { AccountState } from "@/features/auth/account-types";
 import type { OwnAgeProfile } from "@/features/age/own-age-profile";
 import { hasAuthSessionCookie } from "@/integrations/better-auth/cookies";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
+import { safeInternalNext } from "@/features/auth/auth-validation";
 import { E2E_ENABLED } from "@/server/testing/e2e";
 import { DOCS_SECTIONS } from "@/features/docs/api-reference";
 import { maintenanceBlocked } from "@/server/runtime/maintenance";
@@ -518,13 +519,14 @@ export async function proxy(request: NextRequest) {
   }
   // Profile Studio is here too: the database refuses profile writes from a
   // session that owes its second factor, so the editor would open and then
-  // fail every save. So is an app's Arcade section, whose every write the
-  // database refuses without an MFA-verified session.
+  // fail every save. So is the developer portal: its apps, keys and Arcade
+  // section are all writes the database refuses from such a session, and a
+  // passkey sign-in into it used to end on "could not delete the app".
   const mfaProtected =
     pathname.startsWith(`/${lang}/settings`) ||
     pathname.startsWith(`/${lang}/studio`) ||
     pathname.startsWith(`/${lang}/moderation`) ||
-    new RegExp(`^/${lang}/developers/applications/[^/]+/arcade(?:/|$)`).test(
+    new RegExp(`^/${lang}/developers/(?:applications|home)(?:/|$)`).test(
       pathname,
     );
   if (mfaProtected) {
@@ -541,13 +543,22 @@ export async function proxy(request: NextRequest) {
     );
   if (!onboardingIncomplete && onboarding && !optionalStep)
     return NextResponse.redirect(new URL(`/${lang}`, request.url));
-  if (user && pathname === `/${lang}/login`)
+  // Already signed in: on to where the sign-in was meant to lead (a link to
+  // /login?next=... opened in a tab that has a session), not the home page.
+  if (user && pathname === `/${lang}/login`) {
+    const next = new URL(
+      safeInternalNext(request.nextUrl.searchParams.get("next"), lang),
+      request.url,
+    );
+    // A next that is the login page itself would bounce here forever.
+    const onward = next.pathname === pathname ? `/${lang}` : next;
     return NextResponse.redirect(
       new URL(
-        onboardingIncomplete ? `/${lang}/onboarding/username` : `/${lang}`,
+        onboardingIncomplete ? `/${lang}/onboarding/username` : onward,
         request.url,
       ),
     );
+  }
   return response;
 }
 export const config = {
