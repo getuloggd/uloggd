@@ -3,6 +3,7 @@
 const { createRequire } = require("node:module");
 const path = require("node:path");
 const { postgresConnection } = require("../db/postgres-tls.js");
+const { internalFetcher } = require("./internal-origin.js");
 
 /** One bounded pool in the launcher; jobs survive process exits in PostgreSQL. */
 function startPushWorker({
@@ -37,6 +38,7 @@ function startPushWorker({
       },
     });
   pool.on("error", () => {});
+  const send = internalFetcher({ port, env, fetcher });
   let stopped = false;
   let timer;
   let running;
@@ -51,21 +53,18 @@ function startPushWorker({
     timeout.unref();
     let errorCode;
     try {
-      const response = await fetcher(
-        `http://127.0.0.1:${port}/api/push/dispatch`,
-        {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-push-secret": env.PUSH_DISPATCH_SECRET,
-          },
-          body: JSON.stringify({
-            notification_id: job.notification_id,
-            lease_token: job.lease_token,
-          }),
-          signal: controller.signal,
+      const response = await send("/api/push/dispatch", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-push-secret": env.PUSH_DISPATCH_SECRET,
         },
-      );
+        body: JSON.stringify({
+          notification_id: job.notification_id,
+          lease_token: job.lease_token,
+        }),
+        signal: controller.signal,
+      });
       await response.body?.cancel();
       if (response.status === 204) {
         await pool.query(

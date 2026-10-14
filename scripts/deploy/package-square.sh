@@ -54,6 +54,7 @@ cp "${root}/server.js" "${out}/server.js"
 mkdir -p "${out}/src/server/runtime" "${out}/src/integrations/igdb" "${out}/.next/standalone/src/server/cache"
 cp "${root}/src/server/runtime/server-memory.js" "${out}/src/server/runtime/server-memory.js"
 cp "${root}/src/server/runtime/worker-guard.js" "${out}/src/server/runtime/worker-guard.js"
+cp "${root}/src/server/runtime/internal-origin.js" "${out}/src/server/runtime/internal-origin.js"
 cp "${root}/src/server/runtime/push-worker.js" "${out}/src/server/runtime/push-worker.js"
 cp "${root}/src/server/runtime/catalog-worker.js" "${out}/src/server/runtime/catalog-worker.js"
 node scripts/deploy/build-catalog-runner.mjs

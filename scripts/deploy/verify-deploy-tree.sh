@@ -18,6 +18,7 @@ squarecloud.app
 server.js
 src/server/runtime/server-memory.js
 src/server/runtime/worker-guard.js
+src/server/runtime/internal-origin.js
 src/server/runtime/push-worker.js
 src/server/runtime/catalog-worker.js
 src/server/db/postgres-tls.js
