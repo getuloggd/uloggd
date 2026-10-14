@@ -81,10 +81,33 @@ export class ArcadeKeysError extends Error {
   }
 }
 
+/**
+ * The array without one layer of quotes around it. Square Cloud's API returns
+ * this value as '[...]', and the process may receive it so; the PostgreSQL
+ * certificates are read the same way (postgres-tls.js). One layer only: a
+ * value quoted twice is still refused. scripts/deploy/production-env.mjs
+ * checks the replicas' value by the same rule.
+ */
+function unquoted(raw: string): string {
+  if (raw.length > 1 && raw.startsWith("'") && raw.endsWith("'"))
+    return raw.slice(1, -1).trim();
+  if (raw.length > 1 && raw.startsWith('"') && raw.endsWith('"')) {
+    let inner: unknown;
+    try {
+      inner = JSON.parse(raw);
+    } catch {
+      throw new ArcadeKeysError("it is quoted, but not as one string");
+    }
+    if (typeof inner === "string") return inner.trim();
+  }
+  return raw;
+}
+
 function parseKeys(raw: string): LoadedKey[] {
+  const text = unquoted(raw);
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    parsed = JSON.parse(text);
   } catch {
     throw new ArcadeKeysError("it is not JSON");
   }

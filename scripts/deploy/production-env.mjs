@@ -43,13 +43,24 @@ const number = (value) => Number.isFinite(Number(value));
 // The rules identity-keys.ts loads them by, short of the curve itself: a
 // JSON array of at most 8 {kid, d, x, y, state} with unique kids and exactly
 // one "sign", the JWK fields the key script writes allowed at their only
-// values, and nothing else. Never unquoted: the application parses the value
-// as it is, so a quoted paste would pass here and turn identity off there.
+// values, and nothing else. One layer of quotes comes off first, as there:
+// Square Cloud keeps this value quoted ('[...]', since it holds double
+// quotes) and its API returns it so. A value quoted twice is refused.
 const ARCADE_KEY_FIXED = { kty: "EC", crv: "P-256", alg: "ES256", use: "sig" };
 const ARCADE_KEY_FIELDS = ["kid", "d", "x", "y", "state"];
+const arcadeKeyText = (value) => {
+  const raw = value.trim();
+  if (raw.length > 1 && raw.startsWith("'") && raw.endsWith("'"))
+    return raw.slice(1, -1).trim();
+  if (raw.length > 1 && raw.startsWith('"') && raw.endsWith('"')) {
+    const inner = JSON.parse(raw);
+    if (typeof inner === "string") return inner.trim();
+  }
+  return raw;
+};
 const arcadeKeys = (value) => {
   try {
-    const keys = JSON.parse(value.trim());
+    const keys = JSON.parse(arcadeKeyText(value));
     return (
       Array.isArray(keys) &&
       keys.length > 0 &&
@@ -67,9 +78,13 @@ const arcadeKeys = (value) => {
           Object.entries(ARCADE_KEY_FIXED).every(
             ([name, fixed]) => !(name in key) || key[name] === fixed,
           ) &&
+          // typeof first: RegExp.test turns ["arc-2026-10"] into its text.
+          typeof key.kid === "string" &&
           /^arc-[0-9]{4}-(0[1-9]|1[0-2])(-[a-z0-9]{1,16})?$/.test(key.kid) &&
-          ["d", "x", "y"].every((part) =>
-            /^[A-Za-z0-9_-]{43}$/.test(key[part] ?? ""),
+          ["d", "x", "y"].every(
+            (part) =>
+              typeof key[part] === "string" &&
+              /^[A-Za-z0-9_-]{43}$/.test(key[part]),
           ) &&
           (key.state === "sign" || key.state === "verify"),
       ) &&

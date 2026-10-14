@@ -11,7 +11,8 @@ import { PRODUCTION_ENV } from "../../../../scripts/deploy/production-env.mjs";
  * replica loads it (identity-keys.ts) must agree. When they did not, a quoted
  * paste or an extra field passed the check while every replica ran with
  * identity and data events off, and the only sign was one warning per
- * worker.
+ * worker. Both take off one layer of quotes: Square Cloud keeps this value
+ * as '[...]' and its API returns it so (seen on both replicas, 2026-10-14).
  */
 const run = promisify(execFile);
 const PROBE = path.join(
@@ -42,6 +43,11 @@ test("the env check accepts exactly the ARCADE_ID_KEYS the replicas can load", a
     padded: `\n  ${plain}  \n`,
     singleQuoted: `'${plain}'`,
     doubleQuoted: `"${plain.replace(/"/g, '\\"')}"`,
+    quotedTwice: `"'${plain.replace(/"/g, '\\"')}'"`,
+    singleQuotedTwice: `''${plain}''`,
+    quotedBadly: `"${plain}"`,
+    kidInArray: JSON.stringify([{ ...sign, kid: [sign.kid] }]),
+    dInArray: JSON.stringify([{ ...sign, d: [sign.d] }]),
     extraField: JSON.stringify([{ ...sign, note: "rotated in April" }]),
     wrongFixed: JSON.stringify([{ ...sign, crv: "P-384" }]),
     nine: JSON.stringify([
@@ -89,7 +95,13 @@ test("the env check accepts exactly the ARCADE_ID_KEYS the replicas can load", a
   assert.equal(verdicts.plain.check, true);
   assert.equal(verdicts.scripted.check, true);
   assert.equal(verdicts.padded.check, true);
-  assert.equal(verdicts.singleQuoted.check, false);
+  assert.equal(verdicts.singleQuoted.check, true);
+  assert.equal(verdicts.doubleQuoted.check, true);
+  assert.equal(verdicts.quotedTwice.check, false);
+  assert.equal(verdicts.singleQuotedTwice.check, false);
+  assert.equal(verdicts.quotedBadly.check, false);
+  assert.equal(verdicts.kidInArray.check, false);
+  assert.equal(verdicts.dInArray.check, false);
   assert.equal(verdicts.extraField.check, false);
   assert.equal(verdicts.nine.check, false);
   assert.equal(verdicts.duplicateKid.check, false);

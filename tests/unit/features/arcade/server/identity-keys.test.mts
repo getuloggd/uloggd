@@ -336,6 +336,16 @@ test("a malformed key set is refused with a reason, once, and never echoes key m
       /more than 8 keys/,
     ],
     ["array entry", JSON.stringify([[a]]), /key 0 is not an object/],
+    // One layer of quotes comes off ('[...]' is how Square Cloud keeps it);
+    // a second layer, or double quotes that are not one JSON string, stay.
+    [
+      "quoted badly",
+      `"${JSON.stringify([a])}"`,
+      /quoted, but not as one string/,
+    ],
+    ["quoted twice", `''${JSON.stringify([a])}''`, /not JSON/],
+    ["kid in an array", JSON.stringify([{ ...a, kid: [a.kid] }]), /kid of/],
+    ["d in an array", JSON.stringify([{ ...a, d: [a.d] }]), /d is not/],
   ];
   const answers = await probe(
     refusals.map(([name, value]) => ({

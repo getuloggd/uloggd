@@ -56,6 +56,11 @@ lists every key, `sign` and `verify`, without `d`. Keep the private files
 offline (a password manager attachment); the replicas' environment is the
 only place they are used.
 
+Paste the array as it is, without quotes of your own. Square Cloud keeps it
+between single quotes (`'[...]'`, because it holds double quotes) and its API
+returns it so, which is expected: the replica and the deploy's env check
+both take one layer of quotes off, and refuse a value quoted twice.
+
 **Rotation, every 6 months** (put the dates in the developer docs'
 rotation calendar when publishing the new public key):
 
