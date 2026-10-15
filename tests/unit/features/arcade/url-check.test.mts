@@ -589,8 +589,10 @@ test("the stored jsonb is snake_case with the contract's keys", async () => {
   assert.deepEqual(Object.keys(json.network).sort(), [
     "addresses",
     "cname_chain",
+    "facts",
     "hsts",
     "provider",
+    "registrable_domain",
     "tls_issuer",
     "tls_spki_sha256",
   ]);
@@ -599,4 +601,64 @@ test("the stored jsonb is snake_case with the contract's keys", async () => {
     "error",
     "ok",
   ]);
+});
+
+test("every check records its host's registrable domain; facts only from a gatherer", async () => {
+  const result = await check();
+  assert.equal(result.network.registrableDomain, "arcade-fixture.localhost");
+  assert.equal(result.network.facts, null);
+  const json = arcadeUrlCheckJson(result);
+  assert.equal(json.network.registrable_domain, "arcade-fixture.localhost");
+  assert.equal(json.network.facts, null);
+  // A URL the rules refuse names no domain.
+  const refused = await check({ url: "https://uloggd.com.evil.io/" });
+  assert.equal(refused.network.registrableDomain, null);
+  assert.equal(arcadeUrlCheckJson(refused).network.registrable_domain, null);
+});
+
+test("network facts start with the check, get its addresses, and never decide it", async () => {
+  const FACTS = { domain: null, addresses: [] };
+  const seen: { hitsAtStart: number; host: string; addresses: string[] }[] = [];
+  const gathered = await check(
+    {},
+    {
+      networkFacts: async ({ host, addresses }) => {
+        const hitsAtStart = hits.length;
+        seen.push({ hitsAtStart, host, addresses: [...(await addresses)] });
+        return { registrableDomain: "arcade-fixture.localhost", facts: FACTS };
+      },
+    },
+  );
+  // Called before the first request reached the site.
+  assert.deepEqual(seen, [
+    {
+      hitsAtStart: 0,
+      host: "arcade-fixture.localhost",
+      addresses: ["127.0.0.1", "::1"],
+    },
+  ]);
+  assert.deepEqual(gathered.network.facts, FACTS);
+  assert.deepEqual(arcadeUrlCheckJson(gathered).network.facts, FACTS);
+
+  // A gatherer that fails changes nothing but the facts.
+  const plain = await check();
+  const failed = await check(
+    {},
+    {
+      networkFacts: async () => {
+        throw new Error("lookups exploded");
+      },
+    },
+  );
+  assert.equal(failed.network.facts, null);
+  for (const result of [gathered, failed])
+    for (const key of [
+      "proof",
+      "entry",
+      "framing",
+      "signals",
+      "dataEvents",
+      "error",
+    ] as const)
+      assert.deepEqual(result[key], plain[key], key);
 });

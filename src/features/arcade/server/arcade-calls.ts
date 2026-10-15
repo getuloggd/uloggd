@@ -6,6 +6,7 @@ import type {
   ArcadeMediaKind,
   ConsentResponse,
   DevOverride,
+  Eligibility,
   Grant,
   LaunchKind,
   LaunchRecord,
@@ -52,6 +53,23 @@ export function enableArcadeApp(
        wanted_slug => $2::text, terms_version => $3::text,
        terms_sha256 => $4::text)`,
     [appId, slug, terms.version, terms.sha256],
+  );
+}
+
+/**
+ * Accepts the current developer terms again (0130), when they changed after
+ * the account enabled its games. The version is the one the developer read;
+ * the hash is of the text this build shows, as on enabling. Ten a day.
+ */
+export function acceptArcadeTerms(
+  client: PoolClient,
+  terms: { version: string; sha256: string },
+) {
+  return value<Eligibility["terms"]>(
+    client,
+    `select public.accept_arcade_terms(terms_version => $1::text,
+       terms_sha256 => $2::text) as value`,
+    [terms.version, terms.sha256],
   );
 }
 
@@ -201,6 +219,19 @@ export function setDevOverride(
     `select public.set_arcade_dev_override(target_app => $1::uuid,
        target_release => $2::uuid, wanted_url => $3::text) as value`,
     [appId, releaseId, url],
+  );
+}
+
+/**
+ * Claims one lookup of a development URL's host (0130): 60 an hour per
+ * account, claimed before the replica resolves the name, so a lookup counts
+ * whether or not the save that follows is kept. It refuses first what the
+ * save would (not the owner, banned, the second factor owed, blocked).
+ */
+export async function claimOverrideLookup(client: PoolClient, appId: string) {
+  await client.query(
+    "select public.claim_arcade_override_lookup(target_app => $1::uuid)",
+    [appId],
   );
 }
 

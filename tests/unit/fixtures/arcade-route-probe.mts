@@ -435,6 +435,14 @@ for (const [name, code, message, hint, detail] of [
   ["limited", "53400", "rate limited", "120"],
   ["unplanned", "42501", "permission denied for table arcade_releases"],
   ["unplannedConflict", "55006", "some internal state"],
+  // 0130 and 0131: a url_denied that says why names its input in HINT.
+  ["idnDenied", "22023", "url_denied", "third_parties.1.origin", "idn"],
+  ["networkDenied", "22023", "url_denied", "entry_url", "network"],
+  ["deniedOddHint", "22023", "url_denied", "Not an input name", "idn"],
+  ["blocked", "42501", "publisher_blocked"],
+  ["termsChanged", "42501", "terms_required"],
+  ["appLimit", "55006", "arcade_app_limit"],
+  ["domainTooNew", "55006", "domain_too_new"],
 ] as const)
   reasons[name] = await run(withdraw, `${release}/withdraw`, {
     method: "POST",
@@ -474,6 +482,40 @@ reasons.badRelease = await run(
       third_parties: [],
       data_events_url: null,
       notes: "",
+    },
+  },
+);
+// International names the label rules refuse, before the database: the
+// entry passes for Latin, a third party mixes scripts.
+const releaseFields = {
+  entry_url: "https://game.example-host.com/",
+  capabilities: [],
+  scopes: [],
+  orientation: "any",
+  platforms: ["desktop"],
+  third_parties: [],
+  data_events_url: null,
+  notes: "",
+};
+reasons.idnEntry = await run(
+  handler(`${arcade}/releases`, "POST"),
+  `${arcade}/releases`,
+  {
+    method: "POST",
+    body: { ...releaseFields, entry_url: "https://xn--80ak6aa92e.com/" },
+  },
+);
+reasons.idnThirdParty = await run(
+  handler(`${arcade}/releases`, "POST"),
+  `${arcade}/releases`,
+  {
+    method: "POST",
+    body: {
+      ...releaseFields,
+      third_parties: [
+        { origin: "https://cdn.example-host.com", purpose: "Assets" },
+        { origin: "https://xn--pypal-4ve.com", purpose: "Payments" },
+      ],
     },
   },
 );
@@ -620,6 +662,25 @@ overrides.saveReleaseMissing = await run(putOverride, override, {
   body: saveBody,
   responder: saveRefused("P0002", "release_not_found"),
 });
+// The lookup's own ceiling (0130), claimed before the name is resolved: a
+// refused claim looks nothing up and saves nothing.
+const claimRefused =
+  (code: string, message: string, hint?: string): Responder =>
+  (sql, values) => {
+    if (sql.includes("claim_arcade_override_lookup"))
+      throw Object.assign(new Error(message), { code, hint });
+    return saves(sql, values);
+  };
+overrides.saveLookupLimited = await run(putOverride, override, {
+  method: "PUT",
+  body: saveBody,
+  responder: claimRefused("53400", "rate limited", "1800"),
+});
+overrides.saveLookupBlocked = await run(putOverride, override, {
+  method: "PUT",
+  body: saveBody,
+  responder: claimRefused("42501", "publisher_blocked"),
+});
 overrides.clear = await run(handler(override, "DELETE"), override, {
   method: "DELETE",
 });
@@ -627,6 +688,81 @@ overrides.clearMfaOwed = await run(handler(override, "DELETE"), override, {
   method: "DELETE",
   headers: { "x-mfa": "owed" },
   responder: failWith("42501", "mfa_required"),
+});
+
+// --- Accepting the developer terms again (0130) ---------------------------
+
+const { ARCADE_DEVELOPER_TERMS_VERSION } =
+  await import("@/features/legal/legal-content");
+const terms: Record<string, Awaited<ReturnType<typeof run>>> = {};
+const termsRoute = "/api/v1/account/arcade/terms";
+const acceptTerms = handler(termsRoute, "POST");
+const current = { terms_version: ARCADE_DEVELOPER_TERMS_VERSION };
+terms.accept = await run(acceptTerms, termsRoute, {
+  method: "POST",
+  body: current,
+  responder: (sql, values) =>
+    sql.includes("accept_arcade_terms")
+      ? [{ value: { current: values[0], accepted: values[0] } }]
+      : [],
+});
+// The hash is the server's to work out: a client that sends one is refused.
+terms.clientHash = await run(acceptTerms, termsRoute, {
+  method: "POST",
+  body: { ...current, terms_sha256: "a".repeat(64) },
+});
+// A version this build does not show is refused before the database.
+terms.otherVersion = await run(acceptTerms, termsRoute, {
+  method: "POST",
+  body: { terms_version: "2020-01-01" },
+});
+for (const [name, code, message, hint] of [
+  ["notCurrent", "42501", "terms_required"],
+  ["mfaOwed", "42501", "mfa_required"],
+  ["banned", "42501", "banned"],
+  ["limited", "53400", "rate limited", "40000"],
+] as const)
+  terms[name] = await run(acceptTerms, termsRoute, {
+    method: "POST",
+    body: current,
+    responder: failWith(code, message, hint),
+  });
+
+// Enabling records the same hash, so it holds the version to this build's
+// too: while a deploy rolls, the database may already call a newer one
+// current.
+const enable = handler(arcade, "POST");
+const enabling =
+  (refuse?: [code: string, message: string]): Responder =>
+  (sql) => {
+    if (sql.includes("enable_arcade_app")) {
+      if (refuse)
+        throw Object.assign(new Error(refuse[1]), { code: refuse[0] });
+      return [{ id: APP }];
+    }
+    if (sql.includes("arcade_owner_view"))
+      return [{ value: { slug: "good-game" } }];
+    return sql.includes("public.developer_apps") ? [{ id: APP }] : [];
+  };
+terms.enable = await run(enable, arcade, {
+  method: "POST",
+  body: { slug: "good-game", ...current },
+  responder: enabling(),
+});
+terms.enableOtherVersion = await run(enable, arcade, {
+  method: "POST",
+  body: { slug: "good-game", terms_version: "2020-01-01" },
+  responder: enabling(),
+});
+terms.enableNotCurrent = await run(enable, arcade, {
+  method: "POST",
+  body: { slug: "good-game", ...current },
+  responder: enabling(["42501", "terms_required"]),
+});
+terms.enableNotInvited = await run(enable, arcade, {
+  method: "POST",
+  body: { slug: "good-game", ...current },
+  responder: enabling(["42501", "not_allowlisted"]),
 });
 
 // --- The worker routes ----------------------------------------------------
@@ -1634,6 +1770,231 @@ for (const [name, size] of [
         : [],
   });
 
+// --- 2b: report holds, the denylist by domain, blocks, the network list ----
+
+// Releasing a hold that hid the game: it is back, said as a restore.
+const hidden = { status: "hidden", flagged: false };
+const releaseHold = {
+  do: "arcade_app",
+  app_id: APP,
+  action: "release_hold",
+  reason: "The reports did not hold up",
+  note: "played it through",
+  report_ids: [INSTANCE],
+};
+appStates.set(APP, "hidden");
+state = moved(hidden, listed);
+sent = mails.length;
+staff.releaseHold = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: releaseHold,
+  responder: (sql) =>
+    contact(sql) ??
+    state(sql) ??
+    (sql.includes("moderate_arcade_app")
+      ? [{ value: { id: APP, slug: "good-game", status: "listed" } }]
+      : []),
+});
+await mailed("releaseHold", sent);
+const stateAfterReleaseHold = appStates.get(APP) ?? null;
+// A hold that was only due: the game never left, nobody is told.
+state = moved(listed, listed);
+sent = mails.length;
+staff.releaseDueHold = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: releaseHold,
+  responder: (sql) =>
+    contact(sql) ??
+    state(sql) ??
+    (sql.includes("moderate_arcade_app")
+      ? [{ value: { id: APP, slug: "good-game", status: "listed" } }]
+      : []),
+});
+await mailed("releaseDueHold", sent);
+staff.releaseHoldForeignReport = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: releaseHold,
+  responder: (sql) =>
+    state(sql) ??
+    (sql.includes("moderate_arcade_app")
+      ? failWith("22023", "fields_invalid", undefined, "report_ids")(sql, [])
+      : []),
+});
+
+// The host denylist: as typed, or the typed host's whole registrable domain.
+// The games live under it are forgotten either way.
+const underPattern: Responder = (sql) =>
+  sql.includes("join public.arcade_releases r")
+    ? [{ id: APP, slug: "good-game" }]
+    : [];
+appStates.set(APP, "playable");
+staff.denyDomain = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: {
+    do: "arcade_denylist",
+    pattern: "play.games.example.co.uk",
+    scope: "domain",
+    active: true,
+    reason: "Phishing kit",
+  },
+  responder: underPattern,
+});
+const stateAfterDenyDomain = appStates.get(APP) ?? null;
+staff.denyHost = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: {
+    do: "arcade_denylist",
+    pattern: "play.example-host.com",
+    active: true,
+    reason: "Phishing kit",
+  },
+  responder: underPattern,
+});
+// A public suffix has no registrable domain to deny whole.
+for (const [name, pattern] of [
+  ["denyDomainSuffix", "github.io"],
+  ["denyDomainAddress", "203.0.113.10"],
+] as const)
+  staff[name] = await run(moderation.POST, "/api/moderation", {
+    method: "POST",
+    body: {
+      do: "arcade_denylist",
+      pattern,
+      scope: "domain",
+      active: true,
+      reason: null,
+    },
+    responder: underPattern,
+  });
+staff.denyDomainWildcard = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: {
+    do: "arcade_denylist",
+    pattern: "*.example.co.uk",
+    scope: "domain",
+    active: true,
+    reason: null,
+  },
+});
+staff.domainPreview = await run(
+  moderation.GET,
+  "/api/moderation?arcade=domain&host=play.games.example.co.uk",
+);
+staff.domainPreviewSuffix = await run(
+  moderation.GET,
+  "/api/moderation?arcade=domain&host=github.io",
+);
+staff.domainPreviewBad = await run(
+  moderation.GET,
+  "/api/moderation?arcade=domain&host=Not%20a%20host",
+);
+
+// Publisher blocks (0130).
+const blockBody = {
+  do: "arcade_publisher_block",
+  profile_id: VIEWER,
+  blocked: true,
+  reason: "Spam games",
+};
+staff.block = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: blockBody,
+});
+staff.blockWithoutReason = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: { ...blockBody, reason: null },
+});
+staff.unblockNotAdmin = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: { ...blockBody, blocked: false, reason: null },
+  responder: failWith("42501", "admin_required"),
+});
+staff.blockReasonRefused = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: blockBody,
+  responder: failWith("22023", "fields_invalid", undefined, "reason"),
+});
+
+// The network denylist (0131).
+const networkBody = {
+  do: "arcade_network_denylist",
+  kind: "asn",
+  value: "64500",
+  action: "deny",
+  active: true,
+  reason: "Bulletproof host",
+};
+staff.network = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: networkBody,
+});
+staff.networkAsText = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: { ...networkBody, value: "AS64500" },
+});
+staff.networkLiftWithoutPasskey = await run(
+  moderation.POST,
+  "/api/moderation",
+  {
+    method: "POST",
+    body: { ...networkBody, active: false },
+    responder: failWith("42501", "passkey_required"),
+  },
+);
+
+// An approval the network verdict refuses (0131), as the console reads it.
+staff.decideNetworkDenied = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: {
+    do: "arcade_decide_release",
+    release_id: RELEASE,
+    decision: "approved",
+    reasons: [],
+    note_to_developer: null,
+    staff_note: null,
+    checklist,
+    check_id: null,
+  },
+  responder: failWith("22023", "url_denied", "entry_url", "network"),
+});
+
+// The published list's state filter (0132), and the settings 2b added.
+const publishedPage: Responder = (sql) =>
+  sql.includes("arcade_published") ? [{ value: { data: [], next: null } }] : [];
+staff.published = await run(
+  moderation.GET,
+  "/api/moderation?arcade=published",
+  { responder: publishedPage },
+);
+staff.publishedHidden = await run(
+  moderation.GET,
+  "/api/moderation?arcade=published&state=report_hidden&q=%20orbit%20",
+  { responder: publishedPage },
+);
+staff.publishedBadState = await run(
+  moderation.GET,
+  "/api/moderation?arcade=published&state=hidden",
+  { responder: publishedPage },
+);
+staff.settings2b = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: {
+    do: "arcade_settings",
+    changes: { report_hold_child_safety_daily_cap: 7, open_publishing: false },
+  },
+  responder: (sql, values) =>
+    sql.includes("set_arcade_settings")
+      ? [{ value: JSON.parse(String(values[0])) }]
+      : [],
+});
+staff.settings2bTooHigh = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: {
+    do: "arcade_settings",
+    changes: { report_hold_child_safety_daily_cap: 51 },
+  },
+});
+
 console.log(
   JSON.stringify({
     staff,
@@ -1648,6 +2009,8 @@ console.log(
       scopesAfterConsentRace,
       rememberedAfterRevoke,
       stateAfterGlobalFlag,
+      stateAfterReleaseHold,
+      stateAfterDenyDomain,
     },
     signals: { afterForeign: signalsAfterForeign, logged: signals },
     claimIdentity,
@@ -1662,6 +2025,7 @@ console.log(
     recent,
     reasons,
     overrides,
+    terms,
     workers,
     player,
     other,

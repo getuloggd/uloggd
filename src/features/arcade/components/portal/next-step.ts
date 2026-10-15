@@ -23,6 +23,7 @@ export type NextStepKey =
   | "removed"
   | "suspended"
   | "flagged"
+  | "hidden_reports"
   | "hidden_invariant"
   | "hidden_provider_change"
   | "data_events_failing"
@@ -120,6 +121,19 @@ export function arcadeNextStep(summary: ArcadeOwnerSummary): NextStep {
         "Bloqueado pela moderação.",
         "Blocked by moderation.",
         "Bloqueado por moderación.",
+      ],
+      "overview",
+    );
+  // Reports reached a hold (0132): moderation looks at them, and nothing is
+  // the developer's to do until a person decides.
+  if (summary.status === "hidden" && summary.hidden_reason === "reports")
+    return step(
+      "hidden_reports",
+      "warning",
+      [
+        "Fora do ar enquanto a moderação analisa denúncias.",
+        "Taken down while moderation looks at reports.",
+        "Retirado mientras moderación revisa denuncias.",
       ],
       "overview",
     );
@@ -288,16 +302,18 @@ export function arcadeNextStep(summary: ArcadeOwnerSummary): NextStep {
 
 /**
  * The steps that only say where the game stands, with nothing its developer
- * can do: removed, or stopped by moderation. The home's rows say them,
- * having nothing else about the game; on the overview the state card is the
- * whole story (the state, and moderation's reason) right below, so the
- * overview draws no next step for them rather than the same thing twice.
+ * can do: removed, stopped by moderation, or held while it looks at reports.
+ * The home's rows say them, having nothing else about the game; on the
+ * overview the state card is the whole story (the state, and moderation's
+ * reason) right below, so the overview draws no next step for them rather
+ * than the same thing twice.
  * Rare states: a live game, the common one, always has its step.
  */
 const STATE_ONLY: ReadonlySet<NextStepKey> = new Set<NextStepKey>([
   "removed",
   "suspended",
   "flagged",
+  "hidden_reports",
 ]);
 
 /** Whether a step asks something of the developer or says what comes next. */

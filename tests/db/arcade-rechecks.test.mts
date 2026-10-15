@@ -4,6 +4,7 @@ import test from "node:test";
 import { hasDatabase, withRollback, type Tx } from "./harness.mts";
 import {
   act,
+  arcadeSettings,
   asSuperuser,
   checkResult,
   liveGame,
@@ -386,6 +387,70 @@ test(
         ["listed", "", true],
       ]);
       assert.deepEqual(seen.staff, seen.scheduled);
+    });
+  },
+);
+
+test(
+  "a re-check records its host's registrable domain and network facts, and an old result changes neither the game nor its origin's domain",
+  skip,
+  async () => {
+    await withRollback(async (tx) => {
+      const game = await liveGame(tx);
+      const origin = "https://pixel-quest.example.com";
+      // The previous build's checker: no domain, no facts, the game as it was.
+      const old = await recheck(tx, game.app);
+      assert.equal(old.status_after, "listed");
+      const read = async (id: string) => {
+        await asSuperuser(tx);
+        const [row] = await tx.query<{
+          registrable_domain: string | null;
+          asns: string[] | null;
+        }>(
+          `select registrable_domain,
+                  array(select a ->> 'asn' from jsonb_array_elements(network_facts -> 'addresses') a) as asns
+             from public.arcade_url_checks where id = $1`,
+          [id],
+        );
+        return row;
+      };
+      assert.deepEqual(await read(old.check_id), {
+        registrable_domain: null,
+        asns: [],
+      });
+
+      // With lookups on, this build's checker says what it found, and the
+      // claimed origin keeps the registrable domain.
+      await arcadeSettings(tx, { network_lookups: true });
+      const base = checkResult();
+      const found = await recheck(tx, game.app, {
+        ...base,
+        network: {
+          ...base.network,
+          registrable_domain: "example.com",
+          facts: {
+            domain: { registrar: "Example Registrar, Inc." },
+            addresses: [{ address: "203.0.113.7", asn: 64500 }],
+          },
+        },
+      } as ReturnType<typeof checkResult>);
+      assert.equal(found.status_after, "listed");
+      assert.deepEqual(await read(found.check_id), {
+        registrable_domain: "example.com",
+        asns: ["64500"],
+      });
+      const [{ domain }] = await tx.query<{ domain: string }>(
+        "select registrable_domain as domain from private.arcade_origin_domains where origin = $1",
+        [origin],
+      );
+      assert.equal(domain, "example.com");
+      // A later result without it leaves the origin's domain as it was.
+      await recheck(tx, game.app);
+      const [{ still }] = await tx.query<{ still: string }>(
+        "select registrable_domain as still from private.arcade_origin_domains where origin = $1",
+        [origin],
+      );
+      assert.equal(still, "example.com");
     });
   },
 );

@@ -36,6 +36,7 @@ import {
 import { arcadeReviewHref } from "@/features/arcade/arcade-links";
 import { ArcadeIcon } from "@/features/arcade/components/common/arcade-icon";
 import { ArcadePlayAnchor } from "@/features/arcade/components/common/play-anchor";
+import { arcadeAsciiHost } from "@/features/arcade/components/common/urls";
 import {
   consoleButtonClass,
   consoleEyebrowClass,
@@ -70,7 +71,12 @@ import { ArcadeTimeline } from "./arcade-timeline";
 import { CheckDiff } from "./check-diff";
 import { CheckDetails, DataEventsGate } from "./check-result";
 import { ListingDiff } from "./listing-diff";
-import { ReleaseFacts, ThirdParties } from "./release-facts";
+import {
+  NetworkFacts,
+  PublisherFacts,
+  ReleaseFacts,
+  ThirdParties,
+} from "./release-facts";
 import {
   REVIEW_PLAY_SECONDS,
   approveBlock,
@@ -166,6 +172,17 @@ function Section({
 }
 
 /**
+ * Whether the network denylist marks the release's host (0131): `deny`
+ * when an entry refuses it, which an approval meets as `url_denied`; `flag`
+ * when entries only ask a person to weigh it; null when none matches.
+ */
+export function networkMark(network: ArcadeReviewItem["network"]) {
+  const flags = network?.flags ?? [];
+  if (flags.some((flag) => flag.action === "deny")) return "deny" as const;
+  return flags.length ? ("flag" as const) : null;
+}
+
+/**
  * One review, in full, and the decision about it.
  *
  * The reviewer claims it (two hours, a fresh persona), plays it as that
@@ -175,7 +192,8 @@ function Section({
  * again while the play goes on in the other tab. Recusar takes the canned
  * reasons, a note the developer reads and a note only staff read. Every
  * refusal from the database is said in its own words, a passkey refusal
- * with the way to sign in with one.
+ * with the way to sign in with one. Who publishes and what is known of the
+ * host's network and domain (0131) sit beside the release.
  */
 export function ArcadeItem({
   lang,
@@ -502,6 +520,8 @@ export function ArcadeItem({
         ? (listing?.number ?? summary?.number)
         : null;
 
+  const mark = networkMark(item?.network ?? null);
+
   const spin = (name: string, icon: ReactNode) =>
     pending === name ? (
       <LoaderCircle className="spin" size={14} aria-hidden />
@@ -530,6 +550,18 @@ export function ArcadeItem({
           {release && kind === "release" && (
             <span className={statusPillClass()}>
               {releaseStatusLabel(release.status, lang)}
+            </span>
+          )}
+          {mark && (
+            <span
+              className={statusPillClass({
+                tone: mark === "deny" ? "danger" : "warning",
+              })}
+              data-network-mark={mark}
+            >
+              {mark === "deny"
+                ? tri(lang, "Rede recusada", "Network denied", "Red rechazada")
+                : tri(lang, "Rede marcada", "Network flagged", "Red marcada")}
             </span>
           )}
           {closeControl && (
@@ -602,6 +634,19 @@ export function ArcadeItem({
               onRelease={releaseClaim}
             />
 
+            {item.publisher && (
+              <Section
+                id={`${titleId}-publisher`}
+                title={tri(lang, "Quem publica", "Publisher", "Quién publica")}
+              >
+                <PublisherFacts
+                  publisher={item.publisher}
+                  username={item.developer.username}
+                  lang={lang}
+                />
+              </Section>
+            )}
+
             {(kind === "release" || kind === "rereview") && release && (
               <Section
                 id={`${titleId}-release`}
@@ -617,6 +662,24 @@ export function ArcadeItem({
                   declared={release.third_parties}
                   detected={item.detected_origins}
                   trackers={latest?.signals.tracker_origins ?? []}
+                  lang={lang}
+                />
+              </Section>
+            )}
+
+            {(kind === "release" || kind === "rereview") && item.network && (
+              <Section
+                id={`${titleId}-network`}
+                title={tri(
+                  lang,
+                  "Rede e domínio",
+                  "Network and domain",
+                  "Red y dominio",
+                )}
+              >
+                <NetworkFacts
+                  network={item.network}
+                  host={release ? arcadeAsciiHost(release.entry_url) : null}
                   lang={lang}
                 />
               </Section>

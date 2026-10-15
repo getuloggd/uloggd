@@ -8,6 +8,7 @@ import {
 } from "@playwright/test";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Client } from "pg";
+import { ARCADE_DEVELOPER_TERMS_VERSION } from "../../../src/features/legal/legal-versions";
 import { identityTransactionSql } from "../../../src/server/db/transaction-context";
 import { loadTestEnvironment } from "../../../scripts/testing/load-test-environment";
 import {
@@ -69,8 +70,8 @@ const CONTROL: Record<FixtureOrigin, string> = {
   attacker: "http://127.0.0.1:3202",
   local: "http://127.0.0.1:3203",
 };
-/** The developer terms version every layer agreed on. */
-const TERMS_VERSION = "2026-10-13";
+/** The developer terms version this build shows, the one enabling accepts. */
+const TERMS_VERSION = ARCADE_DEVELOPER_TERMS_VERSION;
 
 /**
  * The fixture apps' store page, the same for every spec, so whichever runs
@@ -376,9 +377,14 @@ export async function signInVerified(
  * An account Arcade lets publish (arcade.md 2.2): on the allowlist, two-factor
  * on, 60 days old, an adult (the account fixture's birth date is 1995), its
  * email verified. The allowlist is granted by a throwaway admin through the
- * definer the console uses, which is deleted again at once.
+ * definer the console uses, which is deleted again at once. With
+ * `invited: false` it meets everything but the invitation, for open
+ * publishing (0130).
  */
-export async function createPublisher(label = "arcdev") {
+export async function createPublisher(
+  label = "arcdev",
+  { invited = true }: { invited?: boolean } = {},
+) {
   const account = await createAccount(label);
   // The caller can delete only what it was given: a step refused here
   // deletes the account itself before passing the refusal on.
@@ -393,6 +399,7 @@ export async function createPublisher(label = "arcdev") {
         [account.id],
       );
     });
+    if (!invited) return account;
     const admin = await createAccount("arcadmin");
     try {
       await makeStaff(admin, "ADMIN");
@@ -413,6 +420,98 @@ export async function createPublisher(label = "arcdev") {
     throw error;
   }
   return account;
+}
+
+/**
+ * Arcade's settings a spec may change (`private.arcade_settings`), by
+ * column. `open_publishing_min_terms` and `terms_version` are not settings
+ * staff change; a spec sets them as a migration would.
+ */
+export type ArcadeSettingsChanges = Partial<{
+  open_publishing: boolean;
+  open_publishing_min_terms: string | null;
+  open_publisher_app_limit: number;
+  allow_idn: boolean;
+  network_lookups: boolean;
+  min_domain_age_days: number;
+  report_hold_mode: "off" | "child_safety" | "all";
+  report_hold_threshold: number;
+  report_hold_window_hours: number;
+  report_hold_daily_cap: number;
+  report_hold_child_safety_daily_cap: number;
+  terms_version: string;
+}>;
+
+const ARCADE_SETTING_COLUMNS: ReadonlySet<string> = new Set([
+  "open_publishing",
+  "open_publishing_min_terms",
+  "open_publisher_app_limit",
+  "allow_idn",
+  "network_lookups",
+  "min_domain_age_days",
+  "report_hold_mode",
+  "report_hold_threshold",
+  "report_hold_window_hours",
+  "report_hold_daily_cap",
+  "report_hold_child_safety_daily_cap",
+  "terms_version",
+] satisfies (keyof ArcadeSettingsChanges)[]);
+
+/**
+ * Runs `run` with some of Arcade's settings changed, written straight into
+ * the test database's one settings row (without the passkey and readiness
+ * rules `set_arcade_settings` applies), and puts back what they were in a
+ * `finally`. The settings are one row every spec shares, and Playwright runs
+ * specs in parallel on both projects, so the whole run holds an advisory
+ * lock on one connection of its own: specs that change settings take turns,
+ * and none restores over another's. `run` is told how long it waited, which
+ * was another worker's time (`creditWait`).
+ */
+export async function withArcadeSettings<T>(
+  changes: ArcadeSettingsChanges,
+  run: (waited: number) => Promise<T>,
+): Promise<T> {
+  const names = Object.keys(changes);
+  for (const name of names)
+    if (!ARCADE_SETTING_COLUMNS.has(name))
+      throw new Error(`Not an Arcade setting a spec may change: ${name}`);
+  if (!names.length) return run(0);
+  const client = new Client({
+    connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL,
+  });
+  await client.connect();
+  const key = "uloggd-e2e-arcade-settings";
+  try {
+    const asked = Date.now();
+    await client.query("select pg_advisory_lock(hashtext($1))", [key]);
+    const waited = Date.now() - asked;
+    try {
+      const columns = names.map((name) => client.escapeIdentifier(name));
+      const {
+        rows: [before],
+      } = await client.query<Record<string, unknown>>(
+        `select ${columns.join(", ")} from private.arcade_settings where id`,
+      );
+      if (!before) throw new Error("The test database has no Arcade settings");
+      const write = (values: Record<string, unknown>) =>
+        client.query(
+          `update private.arcade_settings set ${columns
+            .map((column, index) => `${column} = $${index + 1}`)
+            .join(", ")} where id`,
+          names.map((name) => values[name]),
+        );
+      await write(changes);
+      try {
+        return await run(waited);
+      } finally {
+        await write(before);
+      }
+    } finally {
+      await client.query("select pg_advisory_unlock(hashtext($1))", [key]);
+    }
+  } finally {
+    await client.end();
+  }
 }
 
 /** A moderator account, for the kill switch. Delete it with `destroyAccount`. */

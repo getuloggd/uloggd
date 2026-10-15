@@ -30,7 +30,10 @@ seria responder pelo outro. Por isso uma origem pertence a um aplicativo.
 
 A URL de entrada de um lançamento precisa cumprir todas as regras abaixo. O
 portal diz qual falhou: `url_invalid`, ou `url_denied` para a lista de
-bloqueio.
+bloqueio e os nomes que o uloggd nunca abre. Um `url_denied` sobre um nome
+internacional ou sobre a rede traz também `detail`, que diz o porquê (veja
+[Nomes internacionais](/developers/docs/arcade/hosting#international-names)
+e [O domínio e a rede](/developers/docs/arcade/hosting#network-checks)).
 
 | Regra                | O que passa                                                                                                                                                                                                                                                                                                          |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -39,7 +42,7 @@ bloqueio.
 | Credenciais          | Nenhuma: `https://usuario:senha@...` é recusada.                                                                                                                                                                                                                                                                     |
 | Host                 | Letras minúsculas, dígitos e hífens, pelo menos dois rótulos, até 253 caracteres, sem ponto no fim. Nenhum endereço IP, em forma nenhuma.                                                                                                                                                                            |
 | Nomes reservados     | Nada de `localhost`, nem nada que termine em `.localhost`, `.local`, `.internal`, `.lan`, `.home.arpa`, `.test`, `.example`, `.invalid` ou `.onion`.                                                                                                                                                                 |
-| Nomes internacionais | Nenhum rótulo `xn--` durante a prévia.                                                                                                                                                                                                                                                                               |
+| Nomes internacionais | Escritos em ASCII (`xn--`), e aceitos só enquanto o uloggd libera nomes internacionais; senão, `url_denied` com `detail` `idn`. Veja [Nomes internacionais](/developers/docs/arcade/hosting#international-names).                                                                                                    |
 | uloggd               | Nada em `uloggd.com` ou nos subdomínios dele, em `blob.squarecloud.dev` ou em `*.squareweb.app`, e nenhum host que forme "uloggd" quando caracteres parecidos e hífens são desfeitos (`u1oggd`, `ulo-ggd`).                                                                                                          |
 | Caminho              | Normalizado, até 256 caracteres, sem `..`, `//`, `%2e`, `%2f` ou `%5c`.                                                                                                                                                                                                                                              |
 | Query e fragmento    | Nenhum: o uloggd acrescenta a própria query (veja [O frame](/developers/docs/arcade/frame)).                                                                                                                                                                                                                         |
@@ -60,6 +63,31 @@ sem arquivo de prova e sem verificação.
   hospedagem do uloggd, e um nome liberado lá pode ser tomado por outro cliente
   dele.
 </Callout>
+
+## Nomes internacionais [#international-names]
+
+Um endereço com caracteres fora do ASCII, como letras acentuadas ou de outro
+alfabeto, tem uma forma ASCII que começa com `xn--`: `jogo.ação.br` é
+`jogo.xn--ao-siap.br`. É essa a forma que o uloggd guarda e mostra, aos
+jogadores e no portal, para que um endereço não se passe por outro.
+
+- **Envie a forma ASCII.** A API só aceita ASCII imprimível, e recusa o resto
+  com `url_invalid`. O portal converte o que você digita e mostra embaixo do
+  campo o endereço que vai salvar.
+- **Aceitos só enquanto o uloggd os libera.** Fora disso, salvar, enviar e
+  tornar ao vivo um lançamento que cite um (a URL de entrada, a URL de eventos
+  de dados ou um terceiro) respondem `url_denied` com `detail` `idn`, e `field`
+  com o campo.
+- **Mesmo assim, cada rótulo precisa ser um nome honesto**, ou a resposta é
+  `url_denied` com um destes em `detail`:
+
+| `detail`         | O rótulo                                                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `idn_invalid`    | não decodifica, não está na forma que um navegador escreve, ou tem algo além de letras, marcas, dígitos e hífens internos (emoji, símbolos, caracteres invisíveis)             |
+| `idn_script`     | mistura alfabetos, ou dígitos de sistemas diferentes, além das misturas comuns (latino com han e kana, han com bopomofo ou hangul), ou usa um alfabeto que o uloggd não aceita |
+| `idn_confusable` | está escrito em outro alfabeto com letras que se passam pelas latinas, ou se lê como uloggd                                                                                    |
+
+A URL de desenvolvimento nunca aceita um nome internacional.
 
 ## O arquivo de prova [#proof-file]
 
@@ -137,6 +165,41 @@ mostra **Alterado desde a revisão**. Não é uma recusa e não esconde nada:
 atualizações dentro do que foi revisado podem continuar na mesma URL, e o
 resto pede um lançamento novo (veja
 [O que pode mudar atrás de uma URL](/developers/docs/arcade/hosting#what-may-change)).
+
+## O domínio e a rede [#network-checks]
+
+Toda verificação registra o domínio registrável do host do jogo: o nome que
+um registrador vende, encontrado na Public Suffix List, uma lista pública da
+qual o uloggd guarda uma cópia. `orbit.exemplo.com.br` fica sob
+`exemplo.com.br`; um host sob um sufixo compartilhado, como `github.io`, é um
+domínio próprio. Descobri-lo não consulta ninguém. Uma verificação devolvida
+pela API o traz em `network.registrable_domain`.
+
+Quando o uloggd liga as consultas de rede, a verificação também consulta:
+
+- o serviço RDAP do registro do domínio, para saber o registrador, as datas
+  de registro, de expiração e da última alteração, o status e os servidores
+  de nomes;
+- o RIPEstat, do RIPE NCC, para saber a rede (ASN), o titular dela e o
+  prefixo de até quatro dos endereços IP do host.
+
+O uloggd nunca guarda o nome nem os contatos de quem registrou o domínio. O
+que ele descobre aparece para os moderadores e está na exportação de dados da
+sua conta. Uma consulta que falha ou não traz nada nunca reprova uma
+verificação.
+
+Elas podem recusar um lançamento quando você o envia, quando um moderador o
+aprova e quando você o torna ao vivo:
+
+- `url_denied` com `detail` `network` e `field` `entry_url`: a rede do host ou
+  o registrador dele está na lista de bloqueio do uloggd. Algumas entradas só
+  marcam o lançamento para quem revisa.
+- `domain_too_new` (`409 conflict`): para uma conta que não foi convidada, o
+  domínio foi registrado há menos tempo do que o mínimo que o uloggd define.
+
+As duas dependem das consultas: enquanto elas estão desligadas, nada sobre a
+rede ou a idade do domínio recusa um lançamento. Para pedir que uma recusa
+dessas seja revista, escreva para o contato da página [Sobre nós](/about).
 
 ## O que pode mudar atrás de uma URL [#what-may-change]
 

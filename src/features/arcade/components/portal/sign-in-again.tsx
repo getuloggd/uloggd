@@ -59,6 +59,16 @@ async function signInAgain(lang: UiLang) {
   window.location.assign(target);
 }
 
+/**
+ * The box a refusal's next step sits in, under the refusal's own words, and
+ * its one button: signing in again here, accepting changed terms in
+ * `ArcadeTermsAgain`.
+ */
+export const refusalStepBox =
+  "grid gap-3 rounded-12 border border-warning/30 bg-warning/6 p-4";
+export const refusalStepButton =
+  "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 justify-self-start rounded-10 border border-warning/40 bg-warning/10 px-4 text-13 font-semibold text-fg no-underline transition-[background-color,border-color] duration-(--motion-quick) hover:border-warning hover:bg-warning/18 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning disabled:cursor-not-allowed disabled:opacity-50";
+
 export function ArcadeSignInAgain({
   lang,
   need,
@@ -103,17 +113,8 @@ export function ArcadeSignInAgain({
             "Falta confirmar la verificación en dos pasos en esta sesión. Escribe el código del autenticador y vuelves a esta página.",
           );
 
-  const buttonClass =
-    "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 justify-self-start rounded-10 border border-warning/40 bg-warning/10 px-4 text-13 font-semibold text-fg no-underline transition-[background-color,border-color] duration-(--motion-quick) hover:border-warning hover:bg-warning/18 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning disabled:cursor-not-allowed disabled:opacity-50";
-
   return (
-    <div
-      className={cn(
-        "grid gap-3 rounded-12 border border-warning/30 bg-warning/6 p-4",
-        className,
-      )}
-      data-sign-in-again={need}
-    >
+    <div className={cn(refusalStepBox, className)} data-sign-in-again={need}>
       <p
         className="m-0 flex items-start gap-2 text-13 leading-relaxed text-fg"
         role="status"
@@ -129,7 +130,7 @@ export function ArcadeSignInAgain({
         <a
           ref={link}
           href={`/${lang}/auth/mfa`}
-          className={buttonClass}
+          className={refusalStepButton}
           data-ui
           onClick={(event) => {
             // The address to come back to is this page's, read at the click.
@@ -150,7 +151,7 @@ export function ArcadeSignInAgain({
         <button
           ref={button}
           type="button"
-          className={buttonClass}
+          className={refusalStepButton}
           disabled={leaving}
           data-ui
           onClick={() => {

@@ -92,10 +92,18 @@ export function e2eOrigins() {
   return arcadeE2eOrigins(process.env);
 }
 
-/** One URL through the static rules; its canonical form, or the refusal. */
+/**
+ * One URL through the static rules; its canonical form, or the refusal. An
+ * international name the label rules refuse says why in `detail`
+ * (`idn_script`, ...), as the database's `url_denied` does.
+ */
 export function canonicalUrl(input: string, use: ArcadeUrlUse, field: string) {
   const verdict = parseArcadeUrl(input, use, { e2eOrigins: e2eOrigins() });
-  if (!verdict.ok) throw arcadeFailure(verdict.reason, { field });
+  if (!verdict.ok)
+    throw arcadeFailure(
+      verdict.reason,
+      verdict.detail ? { field, detail: verdict.detail } : { field },
+    );
   return verdict;
 }
 

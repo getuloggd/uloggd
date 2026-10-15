@@ -116,6 +116,32 @@ const ARCADE_URL: Text = [
   "Una URL https que cumple las reglas de URL de Arcade (hasta 512 caracteres, puerto 443, sin query ni fragmento); si no, 400 con reason url_invalid o url_denied.",
 ];
 
+// The developer's writes behind the publisher gate (0130), and the ones that
+// also want the current terms accepted. Said on each endpoint it applies to.
+const PUBLISHER_BLOCKED: Text = [
+  "Uma conta que a moderação bloqueou de publicar recebe 403 com reason publisher_blocked.",
+  "An account moderation blocked from publishing gets 403 with reason publisher_blocked.",
+  "Una cuenta que moderación bloqueó para publicar recibe 403 con reason publisher_blocked.",
+];
+
+const TERMS_CURRENT: Text = [
+  "Pede também a versão atual dos termos de desenvolvedor aceita: depois que eles mudam, 403 com reason terms_required até a conta aceitar de novo em POST /api/v1/account/arcade/terms.",
+  "It also needs the current version of the developer terms accepted: after they change, 403 with reason terms_required until the account accepts again at POST /api/v1/account/arcade/terms.",
+  "Pide además la versión actual de los términos de desarrollador aceptada: después de que cambian, 403 con reason terms_required hasta que la cuenta acepte de nuevo en POST /api/v1/account/arcade/terms.",
+];
+
+const URL_DENIED_WHY: Text = [
+  "Um url_denied sobre um nome internacionalizado traz detail, o porquê (idn enquanto o Arcade não aceita esses nomes; idn_invalid, idn_script ou idn_confusable quando as regras recusam o nome), e field, a URL de que se trata: entry_url, data_events_url ou third_parties.N.origin.",
+  "A url_denied about an internationalized name carries detail, the why (idn while Arcade does not take those names; idn_invalid, idn_script or idn_confusable when the rules refuse the name), and field, the URL it is about: entry_url, data_events_url or third_parties.N.origin.",
+  "Un url_denied sobre un nombre internacionalizado trae detail, el porqué (idn mientras Arcade no acepta esos nombres; idn_invalid, idn_script o idn_confusable cuando las reglas rechazan el nombre), y field, la URL de la que se trata: entry_url, data_events_url o third_parties.N.origin.",
+];
+
+const HOST_VERDICT: Text = [
+  "O host passa também pelo que a moderação decidiu sobre redes e domínios: 400 com reason url_denied, detail network e field entry_url quando a rede ou o registrador do host está bloqueado, e 409 com domain_too_new quando o domínio foi registrado há pouco tempo para o Arcade.",
+  "The host also goes through what moderation decided about networks and domains: 400 with reason url_denied, detail network and field entry_url when the host's network or registrar is blocked, and 409 with domain_too_new when the domain was registered too recently for Arcade.",
+  "El host pasa también por lo que moderación decidió sobre redes y dominios: 400 con reason url_denied, detail network y field entry_url cuando la red o el registrador del host está bloqueado, y 409 con domain_too_new cuando el dominio se registró hace muy poco para Arcade.",
+];
+
 const HTTPS_URL: Text = ["Uma URL https.", "An https URL.", "Una URL https."];
 
 const ARCADE_ORIENTATION: Text = [
@@ -4263,9 +4289,9 @@ export const RESOURCES: Resource[] = [
         bucket: "read",
         summary: join(
           [
-            "O lugar de um aplicativo no Arcade: { data: { eligibility, app } }. eligibility diz o que falta para publicar (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms com current e accepted, banned, e eligible quando nada falta). app vem null até o Arcade ser ativado; depois traz slug, status (draft, listed, hidden, suspended ou removed), a página da loja (listing com approved, pending, draft e rejected: a revisão recusada mais nova, quando é mais nova que a aprovada, com os motivos e a nota de quem revisou em review, ou null), releases, data_events (pending, todos os eventos ainda não entregues nem falhos; failed; oldest_pending_at; e held, quantos desses pendentes esperam um lançamento com URL de eventos), events, a linha do tempo do jogo, sem quem agiu, e notice: null, ou o que o desenvolvedor precisa saber agora, com kind (suspended, flagged ou hidden), reason e at. Numa suspensão ou num bloqueio, reason é o motivo que a moderação escreveu para o desenvolvedor (null se não escreveu); num jogo ocultado, invariant (duas verificações falharam) ou provider_change. Um jogo bloqueado continua com status listed, mas ninguém consegue abri-lo: é notice que diz se ele está no ar.",
-            "An app's place on Arcade: { data: { eligibility, app } }. eligibility says what stands between the account and publishing (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms with current and accepted, banned, and eligible when nothing does). app is null until Arcade is enabled; then it carries slug, status (draft, listed, hidden, suspended or removed), the store page (listing with approved, pending, draft and rejected: the newest refused revision, when it is newer than the approved one, with the reviewer's reasons and note in review, or null), releases, data_events (pending, every event neither delivered nor failed; failed; oldest_pending_at; and held, how many of those pending ones wait for a release with an events URL), events, the game's timeline, without who acted, and notice: null, or what the developer has to know now, with kind (suspended, flagged or hidden), reason and at. For a suspension or a flag, reason is what moderation wrote for the developer (null when it wrote nothing); for a hidden game, invariant (two checks failed) or provider_change. A flagged game keeps status listed but nobody can open it: notice, not status, says whether it is on the air.",
-            "El lugar de una aplicación en Arcade: { data: { eligibility, app } }. eligibility dice lo que falta para publicar (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms con current y accepted, banned, y eligible cuando no falta nada). app es null hasta que se activa Arcade; después trae slug, status (draft, listed, hidden, suspended o removed), la página de la tienda (listing con approved, pending, draft y rejected: la revisión rechazada más reciente, cuando es más reciente que la aprobada, con los motivos y la nota de quien revisó en review, o null), releases, data_events (pending, todos los eventos aún no entregados ni fallidos; failed; oldest_pending_at; y held, cuántos de esos pendientes esperan un lanzamiento con URL de eventos), events, la línea de tiempo del juego, sin quién actuó, y notice: null, o lo que el desarrollador necesita saber ahora, con kind (suspended, flagged o hidden), reason y at. En una suspensión o un bloqueo, reason es el motivo que la moderación escribió para el desarrollador (null si no escribió nada); en un juego ocultado, invariant (fallaron dos verificaciones) o provider_change. Un juego bloqueado sigue con status listed, pero nadie puede abrirlo: es notice lo que dice si está en el aire.",
+            "O lugar de um aplicativo no Arcade: { data: { eligibility, app } }. eligibility diz o que falta para publicar (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms com current e accepted, banned, open_publishing, blocked, arcade_apps, e eligible quando nada falta). open_publishing diz se uma conta que não foi convidada pode publicar; blocked, se a moderação bloqueou a conta de publicar; arcade_apps traz used, os jogos da conta no Arcade que não foram removidos, e limit, quantos uma conta não convidada pode ter (null numa conta convidada). Quando terms.accepted é anterior a terms.current, a conta aceita de novo em POST /api/v1/account/arcade/terms. app vem null até o Arcade ser ativado; depois traz slug, status (draft, listed, hidden, suspended ou removed), a página da loja (listing com approved, pending, draft e rejected: a revisão recusada mais nova, quando é mais nova que a aprovada, com os motivos e a nota de quem revisou em review, ou null), releases, data_events (pending, todos os eventos ainda não entregues nem falhos; failed; oldest_pending_at; e held, quantos desses pendentes esperam um lançamento com URL de eventos), events, a linha do tempo do jogo, sem quem agiu, e notice: null, ou o que o desenvolvedor precisa saber agora, com kind (suspended, flagged ou hidden), reason e at. Numa suspensão ou num bloqueio, reason é o motivo que a moderação escreveu para o desenvolvedor (null se não escreveu); num jogo ocultado, invariant (duas verificações falharam), provider_change ou reports (denúncias o tiraram do ar até a moderação decidir). Um jogo bloqueado continua com status listed, mas ninguém consegue abri-lo: é notice que diz se ele está no ar.",
+            "An app's place on Arcade: { data: { eligibility, app } }. eligibility says what stands between the account and publishing (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms with current and accepted, banned, open_publishing, blocked, arcade_apps, and eligible when nothing does). open_publishing says whether an account that was not invited may publish; blocked, whether moderation blocked the account from publishing; arcade_apps carries used, the account's Arcade games that were not removed, and limit, how many an account that was not invited may hold (null for an invited account). When terms.accepted is older than terms.current, the account accepts again at POST /api/v1/account/arcade/terms. app is null until Arcade is enabled; then it carries slug, status (draft, listed, hidden, suspended or removed), the store page (listing with approved, pending, draft and rejected: the newest refused revision, when it is newer than the approved one, with the reviewer's reasons and note in review, or null), releases, data_events (pending, every event neither delivered nor failed; failed; oldest_pending_at; and held, how many of those pending ones wait for a release with an events URL), events, the game's timeline, without who acted, and notice: null, or what the developer has to know now, with kind (suspended, flagged or hidden), reason and at. For a suspension or a flag, reason is what moderation wrote for the developer (null when it wrote nothing); for a hidden game, invariant (two checks failed), provider_change or reports (reports took it down until moderation decides). A flagged game keeps status listed but nobody can open it: notice, not status, says whether it is on the air.",
+            "El lugar de una aplicación en Arcade: { data: { eligibility, app } }. eligibility dice lo que falta para publicar (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms con current y accepted, banned, open_publishing, blocked, arcade_apps, y eligible cuando no falta nada). open_publishing dice si una cuenta que no fue invitada puede publicar; blocked, si moderación bloqueó la cuenta para publicar; arcade_apps trae used, los juegos de la cuenta en Arcade que no se quitaron, y limit, cuántos puede tener una cuenta no invitada (null en una cuenta invitada). Cuando terms.accepted es anterior a terms.current, la cuenta acepta de nuevo en POST /api/v1/account/arcade/terms. app es null hasta que se activa Arcade; después trae slug, status (draft, listed, hidden, suspended o removed), la página de la tienda (listing con approved, pending, draft y rejected: la revisión rechazada más reciente, cuando es más reciente que la aprobada, con los motivos y la nota de quien revisó en review, o null), releases, data_events (pending, todos los eventos aún no entregados ni fallidos; failed; oldest_pending_at; y held, cuántos de esos pendientes esperan un lanzamiento con URL de eventos), events, la línea de tiempo del juego, sin quién actuó, y notice: null, o lo que el desarrollador necesita saber ahora, con kind (suspended, flagged o hidden), reason y at. En una suspensión o un bloqueo, reason es el motivo que la moderación escribió para el desarrollador (null si no escribió nada); en un juego ocultado, invariant (fallaron dos verificaciones), provider_change o reports (denuncias lo retiraron hasta que moderación decida). Un juego bloqueado sigue con status listed, pero nadie puede abrirlo: es notice lo que dice si está en el aire.",
           ],
           SESSION_ONLY,
         ),
@@ -4277,9 +4303,9 @@ export const RESOURCES: Resource[] = [
         bucket: "write",
         summary: join(
           [
-            "Ativa o Arcade no aplicativo: reserva o slug e registra os termos aceitos. 201 com { data: { app } }. O banco confere cada condição e diz qual faltou: 403 com reason not_allowlisted, two_factor_required, mfa_required, email_unverified, account_too_new, adult_required, terms_required ou banned; 400 com slug_invalid ou slug_reserved; 409 com slug_taken ou already_enabled. Até 5 por dia por conta.",
-            "Enables Arcade on the app: reserves the slug and records the terms accepted. 201 with { data: { app } }. The database checks every condition and says which one failed: 403 with reason not_allowlisted, two_factor_required, mfa_required, email_unverified, account_too_new, adult_required, terms_required or banned; 400 with slug_invalid or slug_reserved; 409 with slug_taken or already_enabled. Up to 5 a day per account.",
-            "Activa Arcade en la aplicación: reserva el slug y registra los términos aceptados. 201 con { data: { app } }. La base de datos comprueba cada condición y dice cuál faltó: 403 con reason not_allowlisted, two_factor_required, mfa_required, email_unverified, account_too_new, adult_required, terms_required o banned; 400 con slug_invalid o slug_reserved; 409 con slug_taken o already_enabled. Hasta 5 al día por cuenta.",
+            "Ativa o Arcade no aplicativo: reserva o slug e registra os termos aceitos. 201 com { data: { app } }. O banco confere cada condição e diz qual faltou: 403 com reason not_allowlisted (só enquanto a publicação aberta está desligada), two_factor_required, mfa_required, email_unverified, account_too_new, adult_required, terms_required (field terms_version), banned ou publisher_blocked; 400 com slug_invalid ou slug_reserved; 409 com slug_taken, already_enabled ou arcade_app_limit (uma conta não convidada já tem tantos jogos quanto eligibility.arcade_apps.limit). Até 5 por dia por conta.",
+            "Enables Arcade on the app: reserves the slug and records the terms accepted. 201 with { data: { app } }. The database checks every condition and says which one failed: 403 with reason not_allowlisted (only while open publishing is off), two_factor_required, mfa_required, email_unverified, account_too_new, adult_required, terms_required (field terms_version), banned or publisher_blocked; 400 with slug_invalid or slug_reserved; 409 with slug_taken, already_enabled or arcade_app_limit (an account that was not invited already holds as many games as eligibility.arcade_apps.limit). Up to 5 a day per account.",
+            "Activa Arcade en la aplicación: reserva el slug y registra los términos aceptados. 201 con { data: { app } }. La base de datos comprueba cada condición y dice cuál faltó: 403 con reason not_allowlisted (solo mientras la publicación abierta está apagada), two_factor_required, mfa_required, email_unverified, account_too_new, adult_required, terms_required (field terms_version), banned o publisher_blocked; 400 con slug_invalid o slug_reserved; 409 con slug_taken, already_enabled o arcade_app_limit (una cuenta no invitada ya tiene tantos juegos como eligibility.arcade_apps.limit). Hasta 5 al día por cuenta.",
           ],
           SESSION_ONLY,
         ),
@@ -4299,12 +4325,46 @@ export const RESOURCES: Resource[] = [
             type: "string",
             required: true,
             note: [
-              "A versão dos termos de desenvolvedor do Arcade que a pessoa leu e aceitou: a de eligibility.terms.current.",
-              "The version of the Arcade developer terms the person read and accepted: eligibility.terms.current.",
-              "La versión de los términos de desarrollador de Arcade que la persona leyó y aceptó: la de eligibility.terms.current.",
+              "A versão dos termos de desenvolvedor do Arcade que a pessoa leu e aceitou: a de eligibility.terms.current. O servidor a registra com o hash do texto que ele mostra, então uma versão diferente da dele recebe 403 terms_required com field terms_version antes de chegar ao banco, mesmo quando o banco já a considera atual (enquanto o uloggd é atualizado); tente de novo em instantes.",
+              "The version of the Arcade developer terms the person read and accepted: eligibility.terms.current. The server records it with the hash of the text it shows, so a version other than its own gets 403 terms_required with field terms_version before reaching the database, even when the database already calls it current (while uloggd is being updated); try again shortly.",
+              "La versión de los términos de desarrollador de Arcade que la persona leyó y aceptó: la de eligibility.terms.current. El servidor la registra con el hash del texto que muestra, así que una versión distinta de la suya recibe 403 terms_required con field terms_version antes de llegar a la base de datos, aunque la base de datos ya la considere vigente (mientras uloggd se actualiza); inténtalo de nuevo en unos instantes.",
             ],
           },
         ],
+      },
+      {
+        method: "POST",
+        path: "/api/v1/account/arcade/terms",
+        scope: null,
+        bucket: "write",
+        summary: join(
+          [
+            "Aceita de novo os termos de desenvolvedor do Arcade, depois que eles mudaram: sem isso, enviar páginas da loja e lançamentos e tornar um lançamento ao vivo recebem 403 com reason terms_required. O servidor registra a versão aceita com o hash do texto que ele mostra; o corpo só diz a versão. Responde { data: { terms } }, com current e accepted, como eligibility.terms. Pede uma sessão que passou pela verificação em duas etapas. As recusas: 403 com terms_required (field terms_version) quando a versão não é a atual, mfa_required ou banned; 400 com fields_invalid para um corpo com outro campo. Até 10 por dia por conta, depois 429 rate_limited com retry_after.",
+            "Accepts the Arcade developer terms again, after they changed: without it, submitting store pages and releases and making a release live get 403 with reason terms_required. The server records the version accepted with the hash of the text it shows; the body only names the version. Answers { data: { terms } }, with current and accepted, as eligibility.terms. Needs a session that passed two-factor verification. The refusals: 403 with terms_required (field terms_version) when the version is not the current one, mfa_required or banned; 400 with fields_invalid for a body with any other field. Up to 10 a day per account, then 429 rate_limited with retry_after.",
+            "Acepta de nuevo los términos de desarrollador de Arcade, después de que cambiaron: sin eso, enviar páginas de la tienda y lanzamientos y poner un lanzamiento en vivo reciben 403 con reason terms_required. El servidor registra la versión aceptada con el hash del texto que muestra; el cuerpo solo dice la versión. Responde { data: { terms } }, con current y accepted, como eligibility.terms. Pide una sesión que pasó la verificación en dos pasos. Los rechazos: 403 con terms_required (field terms_version) cuando la versión no es la actual, mfa_required o banned; 400 con fields_invalid para un cuerpo con otro campo. Hasta 10 al día por cuenta, luego 429 rate_limited con retry_after.",
+          ],
+          SESSION_ONLY,
+        ),
+        body: [
+          {
+            name: "terms_version",
+            type: "string",
+            required: true,
+            note: [
+              "A versão que a pessoa leu e aceitou: a de eligibility.terms.current.",
+              "The version the person read and accepted: eligibility.terms.current.",
+              "La versión que la persona leyó y aceptó: la de eligibility.terms.current.",
+            ],
+          },
+        ],
+        example: `{
+  "data": {
+    "terms": {
+      "current": "2026-10-13",
+      "accepted": "2026-10-13"
+    }
+  }
+}`,
       },
       {
         method: "PUT",
@@ -4318,6 +4378,7 @@ export const RESOURCES: Resource[] = [
             "Crea o actualiza el único borrador de la página de la tienda, con todos los campos. Responde { data: { listing } }. Los jugadores siguen viendo la versión aprobada hasta que un moderador aprueba la siguiente. Un borrador enviado ya no cambia: 409 con reason listing_locked. Un campo rechazado es 400 con reason fields_invalid y field, el nombre del primer campo rechazado; una palabra reservada en el nombre o en el eslogan llega como field name_reserved o tagline_reserved.",
           ],
           SESSION_ONLY,
+          PUBLISHER_BLOCKED,
         ),
         body: [
           {
@@ -4440,6 +4501,8 @@ export const RESOURCES: Resource[] = [
           ],
           SESSION_ONLY,
           RECENT_SIGN_IN,
+          PUBLISHER_BLOCKED,
+          TERMS_CURRENT,
         ),
       },
       {
@@ -4454,6 +4517,7 @@ export const RESOURCES: Resource[] = [
             "Pone una imagen en un lugar del borrador de la página de la tienda, en multipart/form-data con kind, position y file (JPEG, PNG, WebP, GIF o AVIF, hasta 15 MB). icon y tile se tratan como avatares, cuadrados y con animación permitida; cover y screenshot como imágenes de diseño, solo fijas. Toda imagen pasa por la revisión de contenido. 201 con { data: { kind, position, image_url } }; una imagen rechazada es 400 con reason media_invalid y detail. Hasta 30 subidas al día por aplicación.",
           ],
           SESSION_ONLY,
+          PUBLISHER_BLOCKED,
         ),
         body: [
           { name: "kind", type: "string", required: true, note: MEDIA_KIND },
@@ -4483,6 +4547,7 @@ export const RESOURCES: Resource[] = [
             "Vacía un lugar del borrador de la página de la tienda. Responde { data: { kind, position, image_url: null } }.",
           ],
           SESSION_ONLY,
+          PUBLISHER_BLOCKED,
         ),
         query: [
           { name: "kind", type: "string", required: true, note: MEDIA_KIND },
@@ -4520,6 +4585,8 @@ export const RESOURCES: Resource[] = [
             "Crea un lanzamiento en borrador. 201 con { data: { release } }. Un campo rechazado es 400 con reason fields_invalid y field, el nombre del primer campo rechazado; pedir identify sin data_events_url es 400 con data_events_url_required.",
           ],
           SESSION_ONLY,
+          URL_DENIED_WHY,
+          PUBLISHER_BLOCKED,
         ),
         body: [
           {
@@ -4604,6 +4671,8 @@ export const RESOURCES: Resource[] = [
             "Sustituye un lanzamiento en borrador, con los campos del POST. Responde { data: { release } }. Un lanzamiento enviado nunca cambia: 409 con reason release_locked, y una URL nueva es un lanzamiento nuevo.",
           ],
           SESSION_ONLY,
+          URL_DENIED_WHY,
+          PUBLISHER_BLOCKED,
         ),
       },
       {
@@ -4618,6 +4687,7 @@ export const RESOURCES: Resource[] = [
             "Verificar URL: descarga ahora, desde los servidores de uloggd, el archivo de prueba y la URL de entrada, y responde { data: { check } } con lo que vio: passed, proof_ok, redirect_ok, framing_ok, status_code, location, content_type, entry_sha256, changed_since_approval, provider, network, signals y error. Hasta 20 verificaciones al día por aplicación, contando las de enviar y poner en vivo.",
           ],
           SESSION_ONLY,
+          PUBLISHER_BLOCKED,
         ),
       },
       {
@@ -4633,6 +4703,10 @@ export const RESOURCES: Resource[] = [
           ],
           SESSION_ONLY,
           RECENT_SIGN_IN,
+          PUBLISHER_BLOCKED,
+          TERMS_CURRENT,
+          URL_DENIED_WHY,
+          HOST_VERDICT,
         ),
       },
       {
@@ -4662,6 +4736,10 @@ export const RESOURCES: Resource[] = [
           ],
           SESSION_ONLY,
           RECENT_SIGN_IN,
+          PUBLISHER_BLOCKED,
+          TERMS_CURRENT,
+          URL_DENIED_WHY,
+          HOST_VERDICT,
         ),
       },
       {
@@ -4703,9 +4781,9 @@ export const RESOURCES: Resource[] = [
         bucket: "write",
         summary: join(
           [
-            "Salva a URL de desenvolvimento por 24 horas, que só o dono abre no player, com o que o lançamento de base pede; salvar de novo, com a mesma URL ou outra, renova as 24 horas. Responde { data: { override } }. Pede uma sessão que passou pela verificação em duas etapas. Nada é buscado na URL; um host público precisa resolver só para endereços públicos. As recusas: 400 com reason url_invalid ou url_denied (field url) ou fields_invalid (com field); 403 com not_owner, mfa_required, banned ou not_playable; 404 com app_not_found ou release_not_found; 409 com origin_in_use (a origem é de um jogo de outra conta). Até 20 salvamentos por dia por aplicativo, depois 429 rate_limited com retry_after; só conta um salvamento que fica, e uma recusa, inclusive a do host que não resolve para endereços públicos, não gasta nenhum. Um jogo aberto na URL anterior fecha em até 30 segundos quando a nova está em outra origem; na mesma origem, ele mantém o caminho e o lançamento de base com que abriu até ser aberto de novo.",
-            "Saves the development URL for 24 hours, which only the owner opens in the player, with what the base release asks for; saving again, with the same URL or another, renews the 24 hours. Answers { data: { override } }. Needs a session that passed two-factor verification. Nothing is fetched from the URL; a public host has to resolve to public addresses only. The refusals: 400 with reason url_invalid or url_denied (field url) or fields_invalid (with field); 403 with not_owner, mfa_required, banned or not_playable; 404 with app_not_found or release_not_found; 409 with origin_in_use (the origin belongs to another account's game). Up to 20 saves a day per app, then 429 rate_limited with retry_after; only a save that is kept counts, and a refusal, a host that does not resolve to public addresses included, spends none. A game open on the previous URL closes within 30 seconds when the new one is on another origin; on the same origin it keeps the path and base release it opened with until it is opened again.",
-            "Guarda la URL de desarrollo durante 24 horas, que solo su dueño abre en el reproductor, con lo que pide el lanzamiento base; guardarla de nuevo, con la misma URL u otra, renueva las 24 horas. Responde { data: { override } }. Pide una sesión que pasó la verificación en dos pasos. No se descarga nada de la URL; un host público tiene que resolver solo a direcciones públicas. Los rechazos: 400 con reason url_invalid o url_denied (field url) o fields_invalid (con field); 403 con not_owner, mfa_required, banned o not_playable; 404 con app_not_found o release_not_found; 409 con origin_in_use (el origen es de un juego de otra cuenta). Hasta 20 guardados al día por aplicación, luego 429 rate_limited con retry_after; solo cuenta un guardado que se queda, y un rechazo, incluido el de un host que no resuelve a direcciones públicas, no gasta ninguno. Un juego abierto en la URL anterior se cierra en 30 segundos como mucho cuando la nueva está en otro origen; en el mismo origen conserva la ruta y el lanzamiento base con los que se abrió hasta que se vuelve a abrir.",
+            "Salva a URL de desenvolvimento por 24 horas, que só o dono abre no player, com o que o lançamento de base pede; salvar de novo, com a mesma URL ou outra, renova as 24 horas. Responde { data: { override } }. Pede uma sessão que passou pela verificação em duas etapas. Nada é buscado na URL; um host público precisa resolver só para endereços públicos. As recusas: 400 com reason url_invalid ou url_denied (field url) ou fields_invalid (com field); 403 com not_owner, mfa_required, banned, publisher_blocked ou not_playable; 404 com app_not_found ou release_not_found; 409 com origin_in_use (a origem é de um jogo de outra conta). Até 20 salvamentos por dia por aplicativo, depois 429 rate_limited com retry_after; só conta um salvamento que fica, e uma recusa, inclusive a do host que não resolve para endereços públicos, não gasta nenhum. Já a consulta do host público tem um limite próprio: até 60 por hora por conta, contadas antes de consultar, mesmo quando a consulta ou o salvamento são recusados, depois 429 rate_limited com retry_after; a máquina do próprio dono não é consultada e não conta. Um jogo aberto na URL anterior fecha em até 30 segundos quando a nova está em outra origem; na mesma origem, ele mantém o caminho e o lançamento de base com que abriu até ser aberto de novo.",
+            "Saves the development URL for 24 hours, which only the owner opens in the player, with what the base release asks for; saving again, with the same URL or another, renews the 24 hours. Answers { data: { override } }. Needs a session that passed two-factor verification. Nothing is fetched from the URL; a public host has to resolve to public addresses only. The refusals: 400 with reason url_invalid or url_denied (field url) or fields_invalid (with field); 403 with not_owner, mfa_required, banned, publisher_blocked or not_playable; 404 with app_not_found or release_not_found; 409 with origin_in_use (the origin belongs to another account's game). Up to 20 saves a day per app, then 429 rate_limited with retry_after; only a save that is kept counts, and a refusal, a host that does not resolve to public addresses included, spends none. Looking a public host up has a limit of its own: up to 60 an hour per account, counted before the lookup, even when the lookup or the save is refused, then 429 rate_limited with retry_after; the owner's own machine is not looked up and does not count. A game open on the previous URL closes within 30 seconds when the new one is on another origin; on the same origin it keeps the path and base release it opened with until it is opened again.",
+            "Guarda la URL de desarrollo durante 24 horas, que solo su dueño abre en el reproductor, con lo que pide el lanzamiento base; guardarla de nuevo, con la misma URL u otra, renueva las 24 horas. Responde { data: { override } }. Pide una sesión que pasó la verificación en dos pasos. No se descarga nada de la URL; un host público tiene que resolver solo a direcciones públicas. Los rechazos: 400 con reason url_invalid o url_denied (field url) o fields_invalid (con field); 403 con not_owner, mfa_required, banned, publisher_blocked o not_playable; 404 con app_not_found o release_not_found; 409 con origin_in_use (el origen es de un juego de otra cuenta). Hasta 20 guardados al día por aplicación, luego 429 rate_limited con retry_after; solo cuenta un guardado que se queda, y un rechazo, incluido el de un host que no resuelve a direcciones públicas, no gasta ninguno. La consulta del host público tiene un límite propio: hasta 60 por hora por cuenta, contadas antes de consultar, aunque la consulta o el guardado se rechacen, luego 429 rate_limited con retry_after; la máquina del propio dueño no se consulta y no cuenta. Un juego abierto en la URL anterior se cierra en 30 segundos como mucho cuando la nueva está en otro origen; en el mismo origen conserva la ruta y el lanzamiento base con los que se abrió hasta que se vuelve a abrir.",
           ],
           SESSION_ONLY,
         ),

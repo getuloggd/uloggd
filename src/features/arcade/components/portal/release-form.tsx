@@ -33,7 +33,7 @@ import {
   PortalSelect,
   fieldDescribedBy,
 } from "./portal-fields";
-import { releaseFieldMessage } from "./portal-rules";
+import { releaseFieldMessage, savedUrl } from "./portal-rules";
 
 /** An empty release, for "Novo lançamento". */
 export function blankRelease(): ReleaseDraftInput {
@@ -63,21 +63,59 @@ export function releaseFields(release: ReleaseDraftInput): ReleaseDraftInput {
   };
 }
 
-/** What the API takes: trimmed, empty third-party rows dropped, an empty URL as null. */
+/**
+ * What the API takes: trimmed, empty third-party rows dropped, an empty URL
+ * as null, and each address with accents or another script in the ASCII
+ * form it is saved in (`savedUrl`), which the form says under it.
+ */
 export function releaseBody(fields: ReleaseDraftInput): ReleaseDraftInput {
+  const url = (value: string, as?: "origin") =>
+    savedUrl(value, as) ?? value.trim();
   return {
     ...fields,
-    entry_url: fields.entry_url.trim(),
+    entry_url: url(fields.entry_url),
     third_parties: fields.third_parties
       .map((one) => ({
-        origin: one.origin.trim(),
+        origin: url(one.origin, "origin"),
         purpose: one.purpose.trim(),
       }))
       .filter((one) => one.origin || one.purpose),
     data_events_url: fields.data_events_url?.trim()
-      ? fields.data_events_url.trim()
+      ? url(fields.data_events_url)
       : null,
   };
+}
+
+/**
+ * "Será salvo como https://xn--...": the address an input will be saved as,
+ * when that is not what was typed, tied to the input it is about.
+ */
+function SavedAs({
+  id,
+  url,
+  lang,
+  className,
+}: {
+  id: string;
+  url: string;
+  lang: UiLang;
+  className?: string;
+}) {
+  return (
+    <span
+      id={id}
+      className={cn("text-11 leading-snug font-normal text-dim", className)}
+      data-arcade-saved-as
+    >
+      {tri(lang, "Será salvo como ", "Will be saved as ", "Se guardará como ")}
+      <code className="font-mono text-fg [overflow-wrap:anywhere]">{url}</code>
+    </span>
+  );
+}
+
+/** The ids an input is described by, with its "Será salvo como" line when drawn. */
+function describedWith(base: string | undefined, saved: string | null) {
+  return [base, saved].filter(Boolean).join(" ") || undefined;
 }
 
 /** A server refusal about one field, in its own words (`url_invalid`...). */
@@ -175,6 +213,8 @@ export function ReleaseForm({
     t("As regras da URL", "The URL rules", "Las reglas de la URL"),
   );
   const partiesError = errorFor("third_parties", true);
+  const entrySaved = savedUrl(fields.entry_url);
+  const eventsSaved = savedUrl(fields.data_events_url ?? "");
 
   return (
     <fieldset
@@ -203,12 +243,18 @@ export function ReleaseForm({
           spellCheck={false}
           autoComplete="off"
           aria-invalid={bad("entry_url")}
-          aria-describedby={fieldDescribedBy(`${id}-url`, {
-            hint: true,
-            error: errorFor("entry_url"),
-          })}
+          aria-describedby={describedWith(
+            fieldDescribedBy(`${id}-url`, {
+              hint: true,
+              error: errorFor("entry_url"),
+            }),
+            entrySaved && `${id}-url-saved`,
+          )}
           onChange={(event) => set("entry_url", event.target.value)}
         />
+        {entrySaved && (
+          <SavedAs id={`${id}-url-saved`} url={entrySaved} lang={lang} />
+        )}
       </PortalField>
 
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
@@ -331,6 +377,7 @@ export function ReleaseForm({
           const purpose = `third_parties.${index}.purpose`;
           const originError = errorFor(origin, true);
           const purposeError = errorFor(purpose, true);
+          const originSaved = savedUrl(party.origin, "origin");
           const rowError = `${id}-party-${index}`;
           return (
             <div
@@ -356,6 +403,7 @@ export function ReleaseForm({
                 aria-describedby={
                   [
                     originError ? `${rowError}-origin` : null,
+                    originSaved ? `${rowError}-origin-saved` : null,
                     partiesError ? `${id}-parties-error` : null,
                   ]
                     .filter(Boolean)
@@ -434,6 +482,14 @@ export function ReleaseForm({
                   {originError}
                 </FieldError>
               )}
+              {originSaved && (
+                <SavedAs
+                  id={`${rowError}-origin-saved`}
+                  url={originSaved}
+                  lang={lang}
+                  className="sm:col-span-3"
+                />
+              )}
               {purposeError && (
                 <FieldError
                   id={`${rowError}-purpose`}
@@ -502,14 +558,20 @@ export function ReleaseForm({
           spellCheck={false}
           autoComplete="off"
           aria-invalid={bad("data_events_url")}
-          aria-describedby={fieldDescribedBy(`${id}-events`, {
-            hint: true,
-            error: errorFor("data_events_url"),
-          })}
+          aria-describedby={describedWith(
+            fieldDescribedBy(`${id}-events`, {
+              hint: true,
+              error: errorFor("data_events_url"),
+            }),
+            eventsSaved && `${id}-events-saved`,
+          )}
           onChange={(event) =>
             set("data_events_url", event.target.value || null)
           }
         />
+        {eventsSaved && (
+          <SavedAs id={`${id}-events-saved`} url={eventsSaved} lang={lang} />
+        )}
       </PortalField>
 
       <PortalField

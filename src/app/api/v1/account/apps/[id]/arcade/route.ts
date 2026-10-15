@@ -1,5 +1,6 @@
 import { ApiFailure, apiRoute } from "@/server/api/route";
 import { readApp } from "@/features/developers/server/apps";
+import { ARCADE_DEVELOPER_TERMS_VERSION } from "@/features/legal/legal-content";
 import { enableArcadeRequestSchema } from "@/features/arcade/contracts";
 import {
   readEligibility,
@@ -20,6 +21,15 @@ const missing = () =>
   new ApiFailure("not_found", "No app of yours with that id.", {
     reason: "app_not_found",
   });
+
+/** The version named is the one input a `terms_required` here is about. */
+const notCurrent = () =>
+  arcadeFailure("terms_required", { field: "terms_version" });
+
+function enableRefusal(error: unknown) {
+  const refusal = arcadeRefusal(error);
+  return refusal?.extra?.reason === "terms_required" ? notCurrent() : refusal;
+}
 
 /**
  * A developer app's place on Arcade: what stands between its owner and
@@ -45,17 +55,25 @@ export const GET = apiRoute({
   },
 });
 
-/** Puts the app on Arcade: reserves the slug and records the terms accepted. */
+/**
+ * Puts the app on Arcade: reserves the slug and records the terms accepted.
+ * The hash recorded is of the text this build shows, so a version other
+ * than this build's is refused before the database, as the terms route
+ * does: while a deploy rolls, the database may already call a newer version
+ * current, and an older replica would otherwise record its own text under
+ * that version's name, an acceptance of terms the developer was never shown.
+ */
 export const POST = apiRoute({
   sessionOnly: true,
   bucket: "write",
   status: 201,
-  refusal: arcadeRefusal,
+  refusal: enableRefusal,
   handle: async ({ request, db }) => {
     const appId = appIdFrom(request);
     const asked = await bodyOf(request, enableArcadeRequestSchema);
     const sha256 = arcadeTermsSha256();
-    if (!sha256) throw arcadeFailure("terms_required");
+    if (!sha256 || asked.terms_version !== ARCADE_DEVELOPER_TERMS_VERSION)
+      throw notCurrent();
     return {
       data: await db(async (client) => {
         if (!(await readApp(client, appId))) throw missing();

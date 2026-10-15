@@ -196,6 +196,7 @@ test("a replica whose catalogue lacks this build's migration holds the deploy, a
   );
   assert.equal(behind.ready, false);
   assert.match(behind.reason, /catalog:migrate/);
+  // The product database silent: a connection, not the catalogue's migration.
   assert.equal(
     replicaReady(
       {
@@ -205,6 +206,11 @@ test("a replica whose catalogue lacks this build's migration holds the deploy, a
       },
       commit,
     ).reason,
+    "down: the database does not answer",
+  );
+  // Down with no checks to read says no more than that.
+  assert.equal(
+    replicaReady({ status: "down", build: { commit } }, commit).reason,
     "down",
   );
   // An unreachable catalogue fails both probes: that is no migration to run.
@@ -226,6 +232,68 @@ test("a replica whose catalogue lacks this build's migration holds the deploy, a
       commit,
     ).ready,
     true,
+  );
+});
+
+test("a replica whose product database lacks this build's migration holds the deploy, and says why", () => {
+  const commit = "c0ffee".padEnd(40, "0");
+  const healthy = {
+    database: true,
+    databaseSchema: true,
+    catalog: true,
+    catalogSchema: true,
+  };
+  const down = (checks: Record<string, unknown>) =>
+    replicaReady({ status: "down", checks, build: { commit } }, commit);
+
+  const behind = down({ ...healthy, databaseSchema: false });
+  assert.equal(behind.ready, false);
+  assert.equal(
+    behind.reason,
+    "down: the database lacks a migration this build needs (db:apply)",
+  );
+  // An unreachable database fails both of its probes: that is no migration
+  // to run, and the operator is not sent to a production command for it.
+  const unreachable = down({
+    ...healthy,
+    database: false,
+    databaseSchema: false,
+  });
+  assert.equal(unreachable.ready, false);
+  assert.doesNotMatch(unreachable.reason, /db:apply/);
+  assert.equal(unreachable.reason, "down: the database does not answer");
+  // Both databases behind: both commands, the product database's first.
+  assert.equal(
+    down({ ...healthy, databaseSchema: false, catalogSchema: false }).reason,
+    "down: the database and the catalogue lack migrations this build needs (db:apply, catalog:migrate)",
+  );
+  // The product database behind and the catalogue silent: the migration is
+  // what is named; the catalogue is named once it has run.
+  assert.equal(
+    down({
+      ...healthy,
+      databaseSchema: false,
+      catalog: false,
+      catalogSchema: false,
+    }).reason,
+    "down: the database lacks a migration this build needs (db:apply)",
+  );
+  // A replica still on a build before this check reports no databaseSchema:
+  // it is judged on what it does report.
+  assert.equal(
+    replicaReady(
+      {
+        status: "up",
+        checks: { database: true, catalog: true, catalogSchema: true },
+        build: { commit },
+      },
+      commit,
+    ).ready,
+    true,
+  );
+  assert.equal(
+    down({ database: true, catalog: true, catalogSchema: false }).reason,
+    "down: the catalogue lacks a migration this build needs (catalog:migrate)",
   );
 });
 

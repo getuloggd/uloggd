@@ -8,6 +8,7 @@ import { classifyReplica } from "../../../../src/server/health/replica-health";
  */
 const healthy = {
   database: true,
+  databaseSchema: true,
   catalog: true,
   catalogSchema: true,
   redis: true,
@@ -42,6 +43,32 @@ test("a catalogue without a table this build writes is down, whatever else answe
       catalogSchema: false,
       search: { engine: "postgres", index: null },
       redis: null,
+    }),
+    "down",
+  );
+});
+
+test("a product database without a migration this build needs is down, whatever else answers", () => {
+  // The build went out before `db:apply`: the routes and the worker steps
+  // that call the missing functions fail even though sign-in, the
+  // catalogue, Redis and search are fine, so the rolling deploy must not
+  // count this replica as healthy and move on.
+  assert.equal(classifyReplica({ ...healthy, databaseSchema: false }), "down");
+  assert.equal(
+    classifyReplica({
+      ...healthy,
+      databaseSchema: false,
+      search: { engine: "postgres", index: null },
+      redis: null,
+    }),
+    "down",
+  );
+  // Both databases behind: still down, once.
+  assert.equal(
+    classifyReplica({
+      ...healthy,
+      databaseSchema: false,
+      catalogSchema: false,
     }),
     "down",
   );

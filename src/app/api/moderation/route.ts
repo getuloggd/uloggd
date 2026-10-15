@@ -13,6 +13,8 @@ import {
   readOpenReportCount,
 } from "@/features/moderation/server/console-read";
 import { parseCaseKey } from "@/features/moderation/case-key";
+import { isArcadeUrlDeniedDetail } from "@/features/arcade/contracts";
+import { postgresError } from "@/features/arcade/server/refusal-reason";
 import { settleDatabase } from "@/server/db/settle-database";
 import { sameOrigin } from "@/server/api/same-origin";
 
@@ -80,7 +82,10 @@ function refusal(error: unknown) {
   if (code === "23505")
     return Response.json({ error: "conflict", current: null }, { status: 409 });
   if (code === "22023" || code === "23514")
-    return Response.json({ error: "invalid_request", ...why }, { status: 400 });
+    return Response.json(
+      { error: "invalid_request", ...why, ...arcadeInput(error, reason) },
+      { status: 400 },
+    );
   if (code === "P0002")
     return Response.json({ error: "not_found", ...why }, { status: 404 });
   if (code === "42501")
@@ -111,6 +116,26 @@ function refusal(error: unknown) {
       { status: 503, headers: { "Retry-After": "1" } },
     );
   return Response.json({ error: "internal" }, { status: 500 });
+}
+
+/**
+ * What an Arcade input refusal says beside its reason, as the v1 routes say
+ * it (`features/arcade/server/refusals.ts`): the input in `field` (DETAIL,
+ * such as `pattern` or `reason`) and, on a `url_denied` that says why
+ * (`network` on an approval, 0131), the why in `detail` and the input from
+ * HINT. Only a word shaped as a name is passed on.
+ */
+function arcadeInput(error: unknown, reason: string | null) {
+  if (!reason) return {};
+  const { detail, hint } = postgresError(error);
+  const name = (word: string | null) =>
+    word && /^[a-z0-9_.-]{1,60}$/.test(word) ? word : null;
+  if (reason === "url_denied" && isArcadeUrlDeniedDetail(detail)) {
+    const field = name(hint);
+    return field ? { field, detail } : { detail };
+  }
+  const field = name(detail);
+  return field ? { field } : {};
 }
 
 const wanted = z.object({

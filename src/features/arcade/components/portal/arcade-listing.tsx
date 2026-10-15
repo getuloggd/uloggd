@@ -68,6 +68,7 @@ import {
   serverFieldMarks,
 } from "./portal-rules";
 import { ArcadeSignInAgain } from "./sign-in-again";
+import { ArcadeTermsAgain } from "./terms-dialog";
 
 const LOCALE_NAMES: Record<Locale, string> = {
   "pt-BR": "Português",
@@ -911,6 +912,9 @@ export function ArcadeListing({
           )}
           {failure?.need && (
             <ArcadeSignInAgain lang={lang} need={failure.need} />
+          )}
+          {failure?.reason === "terms_required" && (
+            <ArcadeTermsAgain lang={lang} onAccepted={() => setFailure(null)} />
           )}
           <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-end">
             <span className="text-13 text-success sm:mr-auto" role="status">

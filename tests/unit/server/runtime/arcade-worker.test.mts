@@ -6,11 +6,12 @@ import test from "node:test";
 
 /**
  * The Arcade worker claims due re-checks and data events in PostgreSQL and
- * hands each claim to its own replica's routes, prunes, and asks for the
- * weekly re-review draw. It must do nothing at all without its secret, post
- * exactly what it claimed, keep going through a database outage, and never
- * let the draw hold up the rest. The pool and the network are replaced; the
- * worker is the real CommonJS module the launcher requires.
+ * hands each claim to its own replica's routes, settles the report holds
+ * that are due, prunes, and asks for the weekly re-review draw. It must do
+ * nothing at all without its secret, post exactly what it claimed, keep
+ * going through a database outage, and never let the holds or the draw hold
+ * up the rest. The pool and the network are replaced; the worker is the real
+ * CommonJS module the launcher requires.
  */
 const require = createRequire(import.meta.url);
 const ROOT = process.cwd();
@@ -41,6 +42,12 @@ const EVENTS = [
 ];
 const DRAW = "select private.sample_arcade_rereviews() as value";
 const DRAW_FAILED = "[arcade] re-review sampling failed; it will be retried";
+const HOLDS = "select * from private.settle_arcade_report_holds(10)";
+const HOLDS_FAILED = "[arcade] report holds paused; they will be retried";
+const HIDDEN = [
+  { app_id: "eeeeeeee-0000-4000-8000-000000000001", slug: "held-one" },
+  { app_id: "eeeeeeee-0000-4000-8000-000000000002", slug: "held-two" },
+];
 
 type Call = { url: string; init: RequestInit };
 
@@ -55,10 +62,20 @@ function harness({
   // What the weekly draw answers: null (another replica drew, or the week is
   // done) unless a test says otherwise, or an error while `fail` is set.
   const draw = { answer: null as unknown, fail: false };
+  // The games the hold settlement hid this tick: none (nothing due, or
+  // another replica holds the try-lock) unless a test says otherwise.
+  const holds = { answer: [] as unknown[], fail: false };
   const pool = {
     async query(sql: string) {
       queries.push(sql);
       if (fail) throw new Error("database unavailable");
+      if (sql === HOLDS) {
+        if (holds.fail)
+          throw new Error(
+            "function private.settle_arcade_report_holds(integer) does not exist",
+          );
+        return { rows: holds.answer };
+      }
       if (sql === DRAW) {
         if (draw.fail)
           throw new Error(
@@ -91,6 +108,7 @@ function harness({
     fetcher,
     env,
     draw,
+    holds,
     get ended() {
       return ended;
     },
@@ -139,9 +157,11 @@ test("it posts each claimed re-check and data event to its own replica", async (
   await worker.stop();
   assert.equal(h.ended, true);
 
-  // The weekly draw comes last, after the prune.
+  // The report holds come right after the re-checks; the weekly draw comes
+  // last, after the prune.
   assert.deepEqual(h.queries, [
     "select * from private.claim_arcade_rechecks(4)",
+    HOLDS,
     "select * from private.claim_arcade_data_events(10)",
     "select private.prune_arcade()",
     DRAW,
@@ -400,8 +420,10 @@ test("a database outage is survived and retried, quietly", async () => {
   assert.ok(h.queries.length >= 3, "it kept trying");
   assert.equal(warnings.length, 1, "one warning per outage, not per try");
   assert.deepEqual(h.calls, []);
-  // The draw waits for a tick that reached the database.
+  // The draw waits for a tick that reached the database, and so do the
+  // holds: the claim failing first means nothing else would answer either.
   assert.ok(!h.queries.includes(DRAW));
+  assert.ok(!h.queries.includes(HOLDS));
 });
 
 test("the weekly draw is asked for after the prune, hourly, not every minute", async () => {
@@ -422,8 +444,9 @@ test("the weekly draw is asked for after the prune, hourly, not every minute", a
   await settle(80);
   await worker.stop();
   const later = h.queries.filter((sql) => sql === DRAW).length;
-  assert.deepEqual(h.queries.slice(0, 3), [
+  assert.deepEqual(h.queries.slice(0, 4), [
     "select * from private.claim_arcade_rechecks(4)",
+    HOLDS,
     "select private.prune_arcade()",
     DRAW,
   ]);
@@ -555,7 +578,178 @@ test("stop() during the prune does not ask for the draw", async () => {
   assert.equal(h.ended, true);
   assert.deepEqual(h.queries, [
     "select * from private.claim_arcade_rechecks(4)",
+    HOLDS,
     "select private.prune_arcade()",
+  ]);
+});
+
+test("report holds are settled on every tick, right after the re-checks", async () => {
+  const h = harness();
+  let clock = 0;
+  const worker = startArcadeWorker({
+    port: 3000,
+    env: {
+      DATABASE_URL: "postgres://x",
+      ARCADE_DISPATCH_SECRET: SECRET,
+      ARCADE_ID_KEYS: "[]",
+    },
+    pool: h.pool,
+    fetcher: h.fetcher,
+    startDelayMs: 0,
+    intervalMs: 10,
+    now: () => clock,
+  });
+  await settle(80);
+  clock = 60 * 60_000;
+  await settle(80);
+  await worker.stop();
+  const claims = h.queries.filter((sql) =>
+    sql.includes("claim_arcade_rechecks"),
+  );
+  const settled = h.queries.filter((sql) => sql === HOLDS);
+  // Not hourly like the prune and the draw: once a tick, every tick.
+  assert.ok(claims.length > 2, "several ticks ran");
+  assert.ok(
+    settled.length === claims.length || settled.length === claims.length - 1,
+    `${settled.length} settlements for ${claims.length} ticks`,
+  );
+  // Each right after its tick's re-checks, before its data events.
+  h.queries.forEach((sql, at) => {
+    if (sql !== HOLDS) return;
+    assert.equal(
+      h.queries[at - 1],
+      "select * from private.claim_arcade_rechecks(4)",
+    );
+    if (at + 1 < h.queries.length)
+      assert.equal(
+        h.queries[at + 1],
+        "select * from private.claim_arcade_data_events(10)",
+      );
+  });
+  assert.equal(
+    h.queries.filter((sql) => sql.includes("prune_arcade")).length,
+    2,
+  );
+});
+
+test("the games a hold hid are counted in one line, never named", async () => {
+  const h = harness();
+  h.holds.answer = HIDDEN;
+  const infos: unknown[] = [];
+  const info = console.info;
+  console.info = (...args: unknown[]) => infos.push(args);
+  try {
+    const worker = startArcadeWorker({
+      port: 3000,
+      env: { DATABASE_URL: "postgres://x", ARCADE_DISPATCH_SECRET: SECRET },
+      pool: h.pool,
+      fetcher: h.fetcher,
+      startDelayMs: 0,
+      intervalMs: 10,
+    });
+    await settle(40);
+    // Settled: the next ticks hide nothing, and say nothing.
+    h.holds.answer = [];
+    await settle(60);
+    await worker.stop();
+  } finally {
+    console.info = info;
+  }
+  assert.ok(h.queries.filter((sql) => sql === HOLDS).length > 2);
+  assert.ok(infos.length >= 1);
+  for (const line of infos)
+    assert.deepEqual(line, ["[arcade] report holds hid 2 game(s)"]);
+  // The hold itself is the database's: the worker posts nothing for it.
+  assert.ok(
+    h.calls.every(({ url }) => url.endsWith("/api/arcade/recheck")),
+    "only the claimed re-checks were posted",
+  );
+});
+
+test("a failing hold settlement holds up nothing, says so once per outage, and is asked again each tick", async () => {
+  const h = harness();
+  // As before migration 0132: the function does not exist.
+  h.holds.fail = true;
+  let clock = 0;
+  const warnings: unknown[] = [];
+  const warn = console.warn;
+  console.warn = (...args: unknown[]) => warnings.push(args);
+  const count = (part: string) =>
+    h.queries.filter((sql) => sql.includes(part)).length;
+  try {
+    const worker = startArcadeWorker({
+      port: 3456,
+      env: {
+        DATABASE_URL: "postgres://x",
+        ARCADE_DISPATCH_SECRET: SECRET,
+        ARCADE_ID_KEYS: "[]",
+      },
+      pool: h.pool,
+      fetcher: h.fetcher,
+      startDelayMs: 0,
+      intervalMs: 10,
+      now: () => clock,
+    });
+    await settle(80);
+    // Re-checks, data events, the prune and the draw all ran.
+    assert.deepEqual(
+      h.calls.map(({ url }) => url),
+      [
+        ...CHECKS.map(() => "http://127.0.0.1:3456/api/arcade/recheck"),
+        ...EVENTS.map(() => "http://127.0.0.1:3456/api/arcade/deliver-event"),
+      ],
+    );
+    assert.equal(count("prune_arcade"), 1);
+    assert.equal(count("sample_arcade_rereviews"), 1);
+    assert.ok(count("claim_arcade_data_events") > 2, "the ticks went on");
+    assert.ok(count("settle_arcade_report_holds") > 2, "asked every tick");
+    // The hour turns while it still fails: the prune and the draw run again.
+    clock = 60 * 60_000;
+    await settle(60);
+    assert.equal(count("prune_arcade"), 2);
+    assert.equal(count("sample_arcade_rereviews"), 2);
+    // It recovers, then fails again: a new outage, a new line.
+    h.holds.fail = false;
+    await settle(40);
+    h.holds.fail = true;
+    await settle(40);
+    await worker.stop();
+  } finally {
+    console.warn = warn;
+  }
+  // Its own line only, never the shared "background work paused".
+  assert.deepEqual(warnings, [[HOLDS_FAILED], [HOLDS_FAILED]]);
+});
+
+test("stop() during the hold settlement claims no data events", async () => {
+  const h = harness();
+  let stopping: Promise<void> | undefined;
+  const worker: { stop(): Promise<void> } = startArcadeWorker({
+    port: 3000,
+    env: {
+      DATABASE_URL: "postgres://x",
+      ARCADE_DISPATCH_SECRET: SECRET,
+      ARCADE_ID_KEYS: "[]",
+    },
+    pool: {
+      ...h.pool,
+      async query(sql: string) {
+        const answer = await h.pool.query(sql);
+        if (sql === HOLDS) stopping ??= worker.stop();
+        return answer;
+      },
+    },
+    fetcher: h.fetcher,
+    startDelayMs: 0,
+    intervalMs: 5,
+  });
+  await settle();
+  await stopping;
+  await settle(30);
+  assert.equal(h.ended, true);
+  assert.deepEqual(h.queries, [
+    "select * from private.claim_arcade_rechecks(4)",
+    HOLDS,
   ]);
 });
 

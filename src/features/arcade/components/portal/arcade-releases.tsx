@@ -81,6 +81,7 @@ import {
   type ReleaseFieldRefusal,
 } from "./release-form";
 import { ArcadeSignInAgain } from "./sign-in-again";
+import { ArcadeTermsAgain } from "./terms-dialog";
 
 /** The paths the schema refuses, plus the one rule it cannot see alone. */
 function refusedPaths(fields: ReleaseDraftInput) {
@@ -504,7 +505,11 @@ function ReleaseBody({
       await work();
     } catch (error) {
       const failed = portalFailure(error, lang);
-      const marked = fieldRefusal(failed);
+      // Only a draft draws its fields. A release past it (one made live,
+      // refused for its address or its domain) shows its facts instead, so
+      // the refusal's own words stand rather than "some fields are not
+      // right" about inputs that are not on screen.
+      const marked = draft && !removed ? fieldRefusal(failed) : null;
       setFailure(marked ? invalidMessage(lang) : failed);
       if (marked) {
         setInvalid(marked.invalid);
@@ -720,6 +725,9 @@ function ReleaseBody({
         </p>
       )}
       {failure?.need && <ArcadeSignInAgain lang={lang} need={failure.need} />}
+      {failure?.reason === "terms_required" && (
+        <ArcadeTermsAgain lang={lang} onAccepted={() => setFailure(null)} />
+      )}
       {notice && (
         <p className="text-13 text-success" role="status">
           {notice}

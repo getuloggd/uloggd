@@ -13,8 +13,9 @@ import { trackerHostFor } from "./tracker-origins";
  * The input is a stranger's bytes, up to 512 KiB of HTML and 4 MiB of
  * scripts, so every scan here moves forward through the text and never
  * revisits it: `indexOf` from the current position and character loops, no
- * regular expression over the document. Output is capped at 50 items per
- * list and 300 characters per string.
+ * regular expression over the document that could backtrack (the look-alike
+ * fold replaces single characters, one class at a time, a slice at a time).
+ * Output is capped at 50 items per list and 300 characters per string.
  *
  * The scripts the checker fetched are also listed with the hash of what they
  * served, so the staff diff shows a changed game bundle behind an unchanged
@@ -340,9 +341,41 @@ function decodeReferences(text: string) {
   }
 }
 
+/**
+ * How much text is folded at a time. The skeleton folds with NFKD, which can
+ * make one character eighteen (U+FDFA), so a whole 512 KiB page at once
+ * could hold some 9 million characters; a slice holds at most 18 times this.
+ */
+const FOLD_SLICE = 8192;
+const NAME = "uloggd";
+
+/**
+ * Whether text names uloggd once folded (`uloggdSkeleton`, which reads
+ * Cyrillic, Greek and Armenian look-alikes as Latin). The text goes through
+ * in slices, each folded once, so the work is linear and the memory capped.
+ * The skeleton reads each character on its own (a slice can only change the
+ * order of stacked combining marks, which are never letters of the name),
+ * and the last letters of each slice's skeleton are carried into the next,
+ * so a name across a cut is still found. A cut never splits a surrogate
+ * pair.
+ */
+function namesUloggd(text: string) {
+  let carried = "";
+  for (let start = 0; start < text.length;) {
+    let end = Math.min(text.length, start + FOLD_SLICE);
+    const next = text.charCodeAt(end);
+    if (end < text.length && next >= 0xdc00 && next <= 0xdfff) end++;
+    const skeleton = carried + uloggdSkeleton(text.slice(start, end));
+    if (skeleton.includes(NAME)) return true;
+    carried = skeleton.slice(-(NAME.length - 1));
+    start = end;
+  }
+  return false;
+}
+
 /** Whether text names uloggd, or carries uloggd's own sign-in sentences. */
 function resemblesUloggd(text: string) {
-  if (uloggdSkeleton(text).includes("uloggd")) return true;
+  if (namesUloggd(text)) return true;
   const lower = lowerCase(tidy(text));
   return SIGN_IN_PHRASES.some((phrase) => lower.includes(phrase));
 }
@@ -626,7 +659,7 @@ export function createSignalCollector(input: {
       lookalike ||=
         resemblesUloggd(decodeReferences(named.join(" "))) ||
         resemblesUloggd(decodeReferences(visible.join(" "))) ||
-        uloggdSkeleton(decodeReferences(visible.join(""))).includes("uloggd");
+        namesUloggd(decodeReferences(visible.join("")));
       scanText(html, lower);
     },
 

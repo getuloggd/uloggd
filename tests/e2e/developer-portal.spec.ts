@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomBytes } from "node:crypto";
+import { ARCADE_DEVELOPER_TERMS_VERSION } from "@/features/legal/legal-versions";
 import {
   canSignIn,
   createAccount,
@@ -196,7 +197,7 @@ test.describe("developer portal and Arcade", () => {
       {
         data: {
           slug: `portal-${randomBytes(3).toString("hex")}`,
-          terms_version: "2026-10-13",
+          terms_version: ARCADE_DEVELOPER_TERMS_VERSION,
         },
       },
     );
@@ -270,7 +271,7 @@ test.describe("developer portal and Arcade", () => {
       {
         data: {
           slug: `portal-${randomBytes(3).toString("hex")}`,
-          terms_version: "2026-10-13",
+          terms_version: ARCADE_DEVELOPER_TERMS_VERSION,
         },
       },
     );

@@ -1,4 +1,8 @@
-import type { ArcadeRefusalReason as ContractRefusalReason } from "@/features/arcade/contracts";
+import {
+  isArcadeUrlDeniedDetail,
+  type ArcadeRefusalReason as ContractRefusalReason,
+  type ArcadeUrlDeniedDetail,
+} from "@/features/arcade/contracts";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
@@ -38,6 +42,7 @@ export const ARCADE_REFUSAL_REASONS = [
   "admin_required",
   "remove_from_arcade_first",
   "same_reviewer",
+  "publisher_blocked",
   // P0002 (404)
   "app_not_found",
   "release_not_found",
@@ -70,6 +75,9 @@ export const ARCADE_REFUSAL_REASONS = [
   "review_claimed",
   "already_enabled",
   "override_expired",
+  "arcade_app_limit",
+  "domain_too_new",
+  "terms_not_ready",
   // The data-events worker's, never a person's request; worded anyway so it
   // cannot surface as a code.
   "lease_lost",
@@ -224,6 +232,11 @@ const MESSAGES: Record<Exclude<ArcadeRefusalReason, "rate_limited">, Copy> = {
     "Whoever approved the live release does not re-review it. It goes to someone else on the team.",
     "Quien aprobó el lanzamiento publicado no hace su nueva revisión. Queda para otra persona del equipo.",
   ],
+  publisher_blocked: [
+    "Sua conta não pode publicar no Arcade. Fale com a equipe pelo contato da página Sobre.",
+    "Your account cannot publish on Arcade. Contact the team through the About page.",
+    "Tu cuenta no puede publicar en Arcade. Habla con el equipo por el contacto de la página Acerca de.",
+  ],
   app_not_found: [
     "Este jogo do Arcade não foi encontrado.",
     "This Arcade game was not found.",
@@ -371,6 +384,22 @@ const MESSAGES: Record<Exclude<ArcadeRefusalReason, "rate_limited">, Copy> = {
     "A URL de desenvolvimento expirou. Salve de novo para renovar.",
     "The development URL expired. Save it again to renew it.",
     "La URL de desarrollo caducó. Guárdala de nuevo para renovarla.",
+  ],
+  arcade_app_limit: [
+    "Você chegou ao limite de jogos no Arcade.",
+    "You reached the limit of Arcade games.",
+    "Llegaste al límite de juegos en Arcade.",
+  ],
+  domain_too_new: [
+    "Este domínio foi registrado há pouco tempo para o Arcade. Use um domínio mais antigo ou tente de novo mais tarde.",
+    "This domain was registered too recently for Arcade. Use an older domain or try again later.",
+    "Este dominio se registró hace muy poco para Arcade. Usa un dominio más antiguo o inténtalo de nuevo más tarde.",
+  ],
+  // Staff's, from the settings: the developer never meets it.
+  terms_not_ready: [
+    "A publicação aberta só pode ser ligada depois que a versão dos termos aprovada pela assessoria for publicada.",
+    "Open publishing can only be turned on after the terms version approved by counsel is published.",
+    "La publicación abierta solo se puede activar después de que se publique la versión de los términos aprobada por la asesoría.",
   ],
   lease_lost: [
     "Esta entrega de eventos já foi encerrada ou passou do prazo.",
@@ -553,17 +582,63 @@ export function arcadeMediaRefusal(
   }
 }
 
+const URL_DENIED: Record<ArcadeUrlDeniedDetail, Copy> = {
+  idn: [
+    "Endereços internacionais ainda não são aceitos.",
+    "International addresses are not accepted yet.",
+    "Las direcciones internacionales aún no se aceptan.",
+  ],
+  idn_invalid: [
+    "Este endereço internacional não é válido aqui: use só letras, números e hífens, sem emoji nem símbolos.",
+    "This international address is not valid here: use only letters, digits and hyphens, with no emoji or symbols.",
+    "Esta dirección internacional no es válida aquí: usa solo letras, números y guiones, sin emoji ni símbolos.",
+  ],
+  idn_script: [
+    "Este endereço internacional usa uma escrita que não é aceita, ou mistura escritas ou números de sistemas diferentes.",
+    "This international address uses a script that is not accepted, or mixes scripts or digits from different systems.",
+    "Esta dirección internacional usa una escritura que no se acepta, o mezcla escrituras o números de sistemas distintos.",
+  ],
+  idn_confusable: [
+    "Este endereço pode ser confundido com outro, escrito com letras parecidas, e não é aceito.",
+    "This address can be mistaken for another one written with look-alike letters, so it is not accepted.",
+    "Esta dirección puede confundirse con otra escrita con letras parecidas, así que no se acepta.",
+  ],
+  network: [
+    "Este domínio está numa rede de hospedagem ou num registrador que o Arcade não aceita.",
+    "This domain is on a hosting network or with a registrar that Arcade does not accept.",
+    "Este dominio está en una red de alojamiento o con un registrador que Arcade no acepta.",
+  ],
+};
+
+/**
+ * Why an address was refused, when `url_denied` carries a `detail`
+ * (`ArcadeUrlDeniedDetail`): an internationalized name, or a network staff
+ * refused. Null for any other refusal or detail, so the reason's own
+ * sentence stands.
+ */
+export function arcadeUrlRefusal(
+  reason: string | null | undefined,
+  detail: string | null | undefined,
+  lang: UiLang,
+) {
+  if (reason !== "url_denied" || !isArcadeUrlDeniedDetail(detail)) return null;
+  const [pt, en, es] = URL_DENIED[detail];
+  return tri(lang, pt, en, es);
+}
+
 /**
  * A refusal as the routes send it, whatever carried it: the API client's
- * `ApiError` (`code`, `status`, `extra.reason`, `extra.retry_after`), the
- * `{ error: { code, reason, retry_after } }` body itself, or the console
- * route's `{ error: "refused", reason }`.
+ * `ApiError` (`code`, `status`, `extra.reason`, `extra.retry_after`,
+ * `extra.detail`), the `{ error: { code, reason, retry_after, detail } }`
+ * body itself, or the console route's `{ error: "refused", reason }`.
  */
 export type ArcadeRefusal = {
   /** A reason from the vocabulary, or the API's own code when none came. */
   reason: string | null;
   retryAfter: number | null;
   status: number | null;
+  /** What the refusal adds to its reason (`ArcadeErrorBody`), when it came. */
+  detail: string | null;
 };
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -595,22 +670,32 @@ export function arcadeRefusalFrom(
         typeof value === "number" && Number.isFinite(value),
     );
   const said = typeof inner?.status === "number" ? inner.status : status;
+  const detail =
+    [inner?.detail, extra?.detail, outer?.detail].find(
+      (value): value is string => typeof value === "string" && value !== "",
+    ) ?? null;
   return {
     reason:
       reason ??
       (code === "rate_limited" || said === 429 ? "rate_limited" : code),
     retryAfter: wait ?? null,
     status: said,
+    detail,
   };
 }
 
-/** The sentence for any failed Arcade call, from what `arcadeRefusalFrom` reads. */
+/**
+ * The sentence for any failed Arcade call, from what `arcadeRefusalFrom`
+ * reads: a refused address says why when its `detail` does.
+ */
 export function arcadeErrorMessage(
   error: unknown,
   lang: UiLang,
   status: number | null = null,
 ) {
   const refusal = arcadeRefusalFrom(error, status);
+  const address = arcadeUrlRefusal(refusal.reason, refusal.detail, lang);
+  if (address) return address;
   if (
     refusal.reason === "rate_limited" ||
     isArcadeRefusalReason(refusal.reason)

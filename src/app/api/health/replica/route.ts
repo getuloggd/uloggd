@@ -8,6 +8,7 @@ import {
   authDatabaseAnswers,
   catalogAnswers,
   catalogSchemaAnswers,
+  databaseSchemaAnswers,
 } from "@/server/health/health-probes";
 import { classifyReplica } from "@/server/health/replica-health";
 import { buildInfo, instanceInfo } from "@/server/runtime/instance";
@@ -35,23 +36,27 @@ async function answers(probe: () => Promise<unknown>) {
 /**
  * This replica's health, build and identity (replica-health.ts): read by
  * the rolling deploy on each application's own address, and by operators.
- * Cheap: one indexed read per database, a Redis lookup and, until the
- * catalogue has the tables this build writes, one system catalogue read, all
+ * Cheap: one indexed read per database, a Redis lookup and, until each
+ * database has what this build needs, one system catalogue read on it, all
  * with a deadline; no IGDB, no warm cache needed. 503 only when the replica
- * cannot serve, or runs a build its catalogue migration has not reached.
+ * cannot serve, or runs a build a product or catalogue migration has not
+ * reached.
  */
 export async function GET() {
   const search = catalogSearchStatus();
-  const [database, catalog, catalogSchema, redis] = await Promise.all([
-    answers(authDatabaseAnswers),
-    answers(catalogAnswers),
-    answers(catalogSchemaAnswers),
-    process.env.REDIS_URL
-      ? answers(() => catalogRedis().hmGet("{uloggd:health}:probe", ["x"]))
-      : Promise.resolve(null),
-  ]);
+  const [database, databaseSchema, catalog, catalogSchema, redis] =
+    await Promise.all([
+      answers(authDatabaseAnswers),
+      answers(databaseSchemaAnswers),
+      answers(catalogAnswers),
+      answers(catalogSchemaAnswers),
+      process.env.REDIS_URL
+        ? answers(() => catalogRedis().hmGet("{uloggd:health}:probe", ["x"]))
+        : Promise.resolve(null),
+    ]);
   const checks = {
     database,
+    databaseSchema,
     catalog,
     catalogSchema,
     redis,

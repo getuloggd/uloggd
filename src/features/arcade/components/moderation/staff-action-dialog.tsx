@@ -2,6 +2,7 @@
 
 import { LoaderCircle, X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import * as Dialog from "@/components/ui/dialog";
 import {
   dialogActionClass,
@@ -28,9 +29,10 @@ import { arcadeFailure, type ArcadeAnswer } from "./arcade-request";
 /**
  * One staff action on a game, asked on the site's dialog skin: what it
  * does, a reason (required where the developer will read it), an internal
- * note when the action keeps one, and the button. A refusal is said inside
- * the dialog that caused it; a passkey refusal comes with the way to sign in
- * with one.
+ * note when the action keeps one, one choice that goes with it when the
+ * action has one (dismissing the reports that hid a game), and the button.
+ * A refusal is said inside the dialog that caused it; a passkey refusal
+ * comes with the way to sign in with one.
  */
 export function StaffActionDialog({
   lang,
@@ -42,6 +44,7 @@ export function StaffActionDialog({
   reasonLabel,
   reasonRequired = false,
   withNote = false,
+  option,
   onConfirm,
 }: {
   lang: UiLang;
@@ -55,9 +58,13 @@ export function StaffActionDialog({
   reasonLabel?: string;
   reasonRequired?: boolean;
   withNote?: boolean;
+  /** A checkbox the action reads, ticked or not each time the dialog opens. */
+  option?: { label: string; defaultChecked: boolean };
   onConfirm: (input: {
     reason: string | null;
     note: string | null;
+    /** Whether `option` was ticked; false without one. */
+    option: boolean;
   }) => Promise<ArcadeAnswer<unknown>>;
 }) {
   const t = uiText(lang);
@@ -65,6 +72,7 @@ export function StaffActionDialog({
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
+  const [ticked, setTicked] = useState(option?.defaultChecked ?? false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [need, setNeed] = useState<SignInNeed | null>(null);
@@ -78,6 +86,7 @@ export function StaffActionDialog({
     const answer = await onConfirm({
       reason: reason.trim() || null,
       note: note.trim() || null,
+      option: Boolean(option) && ticked,
     });
     setSending(false);
     if (answer.ok) return setOpen(false);
@@ -93,6 +102,7 @@ export function StaffActionDialog({
         if (next) {
           setReason("");
           setNote("");
+          setTicked(option?.defaultChecked ?? false);
           setError(null);
           setNeed(null);
         }
@@ -149,6 +159,16 @@ export function StaffActionDialog({
                 maxLength={2000}
                 onChange={(event) => setNote(event.target.value)}
               />
+            </label>
+          )}
+          {option && (
+            <label className="flex min-w-0 cursor-pointer items-start gap-2.5 text-13 leading-normal text-fg">
+              <Checkbox
+                checked={ticked}
+                onCheckedChange={(value) => setTicked(value === true)}
+                className="mt-0.5 flex-none"
+              />
+              <span className="min-w-0">{option.label}</span>
             </label>
           )}
           {error && (

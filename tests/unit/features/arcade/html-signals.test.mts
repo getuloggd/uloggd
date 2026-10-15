@@ -190,6 +190,56 @@ test("the name is found however the markup hides it, and so are uloggd's sign-in
   assert.equal(generic.result().uloggd_lookalike, false);
 });
 
+test("look-alike letters fold as the database folds them", () => {
+  const word = (...codes: number[]) => String.fromCodePoint(...codes);
+  for (const name of [
+    word(0x75, 0x6c, 0x43e, 0x67, 0x67, 0x64), // a Cyrillic o
+    word(0x75, 0x6c, 0x3bf, 0x67, 0x67, 0x64), // a Greek omicron
+    word(0x57d, 0x6c, 0x585, 0x581, 0x581, 0x64), // Armenian u, o and g
+    word(0x75, 0x142, 0x6f, 0x67, 0x67, 0x64), // an l with a stroke
+    word(0xfa, 0x6c, 0xf6, 0x67, 0x67, 0x64), // diacritics
+    word(0x1d42e, 0x1d425, 0x1d428, 0x1d420, 0x1d420, 0x1d41d), // bold
+  ]) {
+    for (const html of [`<title>${name}</title>`, `<p>Entre na ${name}</p>`]) {
+      const collector = createSignalCollector({ pageUrl: PAGE });
+      collector.document(html);
+      assert.equal(collector.result().uloggd_lookalike, true, html);
+    }
+  }
+  // A Cyrillic word is a word.
+  const cyrillic = createSignalCollector({ pageUrl: PAGE });
+  cyrillic.document(`<title>${word(0x438, 0x433, 0x440, 0x430)}</title>`);
+  assert.equal(cyrillic.result().uloggd_lookalike, false);
+});
+
+test("the name is found wherever it falls in a long page", () => {
+  const bold = String.fromCodePoint(0x1d42e); // a mathematical bold u
+  // Every offset around the first few cuts the fold makes, with a plain u
+  // and with one written as a surrogate pair.
+  for (const first of ["u", bold])
+    for (const at of [
+      0, 8180, 8186, 8187, 8188, 8189, 8190, 8191, 8192, 8193, 16380, 16383,
+      16384, 40000,
+    ]) {
+      const html = `<p>${"x".repeat(at)}${first}loggd</p>`;
+      const collector = createSignalCollector({ pageUrl: PAGE });
+      collector.document(html);
+      assert.equal(
+        collector.result().uloggd_lookalike,
+        true,
+        `${first === "u" ? "u" : "bold u"} at ${at}`,
+      );
+    }
+  // Split by markup across a cut, too.
+  const split = createSignalCollector({ pageUrl: PAGE });
+  split.document(`<p>${"x".repeat(8189)}<b>ul</b><i>oggd</i></p>`);
+  assert.equal(split.result().uloggd_lookalike, true);
+  // A long page that never names it.
+  const plain = createSignalCollector({ pageUrl: PAGE });
+  plain.document(`<p>${"ulogg ".repeat(20000)}</p>`);
+  assert.equal(plain.result().uloggd_lookalike, false);
+});
+
 test("a <base href> moves relative URLs where the browser sends them", () => {
   const collector = createSignalCollector({ pageUrl: PAGE });
   collector.document(`<head>
@@ -333,6 +383,11 @@ test("extraction stays linear on adversarial input", () => {
     fill('<meta http-equiv=refresh content="0;url='),
     fill("u-l-o-g-g-"),
     fill(String.fromCharCode(0x130)),
+    // The longest NFKD expansion (eighteen characters each), and look-alike
+    // letters the fold maps.
+    fill(String.fromCharCode(0xfdfa)),
+    fill(String.fromCharCode(0x43e, 0x3bf, 0x585)),
+    fill(String.fromCodePoint(0x1d42e)),
     fill("&"),
     fill("&#"),
     fill("&#x"),

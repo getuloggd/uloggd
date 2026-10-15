@@ -226,20 +226,29 @@ test(
         "update public.arcade_apps set next_check_at = now() - interval '1 second' where id = $1",
         [app],
       );
+      // The claim takes at most 50, null dates first, and the test database
+      // is shared with E2E runs that leave games due: inside this rolled-back
+      // transaction, the others wait a day so this one is claimed.
+      await tx.query(
+        "update public.arcade_apps set next_check_at = now() + interval '1 day' where id <> $1 and coalesce(next_check_at, '-infinity'::timestamptz) <= now()",
+        [app],
+      );
       await act(tx, "backend");
       const claimed = await tx.query<{ check_id: string; check_token: string }>(
         "select * from private.claim_arcade_rechecks(50)",
       );
       await asSuperuser(tx);
-      const [kind] = await tx.query<{ kind: string }>(
-        "select kind from public.arcade_url_checks where app_id = $1 and id = any($2::uuid[])",
+      const [kind] = await tx.query<{ id: string; kind: string }>(
+        "select id, kind from public.arcade_url_checks where app_id = $1 and id = any($2::uuid[])",
         [app, claimed.map((row) => row.check_id)],
       );
       assert.equal(kind.kind, "report");
 
       // The developer sees a scheduled check, and never when the report
-      // came: not in the owner view, the export or the table.
-      const done = claimed.find((row) => row.check_id);
+      // came: not in the owner view, the export or the table. The claim may
+      // also hold checks of games the shared database left due, so this
+      // game's is picked by its id.
+      const done = claimed.find((row) => row.check_id === kind.id);
       assert.ok(done);
       await ageChecks(tx, release);
       await act(tx, "backend");

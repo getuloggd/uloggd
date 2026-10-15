@@ -30,7 +30,7 @@ import {
   itemKindLabel,
   type ArcadeItemSummary,
 } from "./arcade-item";
-import { rereviewSourceLabel } from "./arcade-labels";
+import { queueNetworkLabel, rereviewSourceLabel } from "./arcade-labels";
 import {
   arcadeFailure,
   readArcadeQueue,
@@ -340,6 +340,21 @@ export function ArcadeQueue({
                                 data-rereview-source={row.rereview_source}
                               >
                                 {source}
+                              </span>
+                            </>
+                          )}
+                          {row.network?.flagged && (
+                            // A network denylist entry matches the host, or
+                            // a banned account proved a host under its
+                            // registrable domain (0131): the review's
+                            // network card says which and why.
+                            <>
+                              <span aria-hidden>·</span>
+                              <span
+                                className="flex-none text-warning"
+                                data-network-flagged
+                              >
+                                {queueNetworkLabel(lang)}
                               </span>
                             </>
                           )}

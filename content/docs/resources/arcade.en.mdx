@@ -11,7 +11,9 @@ it, is in the [Arcade guides](/developers/docs/arcade).
 - **Public**: the directory, a store page and the identity keys answer
   anyone, with no key and no session.
 - **The developer's**, under `/api/v1/account/apps/{id}/arcade`: a game's
-  store page, releases and development URL. Session only, and the database
+  store page, releases and development URL; and
+  `/api/v1/account/arcade/terms`, which accepts the developer terms again
+  after they change. Session only, and the database
   changes nothing for a session that was not verified with two-factor (`403`
   with `reason` `mfa_required`). Submitting a release or the store page,
   making a release live and removing the game also need a session that signed
@@ -60,25 +62,27 @@ An Arcade refusal carries a `reason`, one word to act on, beside the usual
 }
 ```
 
-| Status | `code`            | `reason` on these routes                                                                                                                                                                                                                                                  |
-| ------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 403    | `forbidden`       | `not_owner`, `not_allowlisted`, `two_factor_required`, `mfa_required`, `email_unverified`, `account_too_new`, `adult_required`, `terms_required`, `banned`, `grant_required`, `reauthentication_required`, `not_playable`                                                 |
-| 404    | `not_found`       | `app_not_found`, `release_not_found`, `listing_not_found`, `check_not_found`, `override_not_found`                                                                                                                                                                        |
-| 400    | `invalid_request` | `slug_invalid`, `slug_reserved`, `url_invalid`, `url_denied`, `data_events_url_required`, `nickname_invalid`, `fields_invalid` (with `field`, one field's name, as on the URL ones), `media_invalid` (with `detail`)                                                      |
-| 409    | `conflict`        | `slug_taken`, `already_enabled`, `origin_in_use`, `release_locked`, `listing_locked`, `release_not_approved`, `check_required`, `check_failed`, `check_stale`, `approval_too_old`, `provider_changed`, `rollback_too_far`, `remove_from_arcade_first`, `override_expired` |
-| 429    | `rate_limited`    | `rate_limited`, with `retry_after` in seconds                                                                                                                                                                                                                             |
-| 503    | `unavailable`     | `identity_unavailable`, from the key set while no key is configured                                                                                                                                                                                                       |
+| Status | `code`            | `reason` on these routes                                                                                                                                                                                                                                                                                        |
+| ------ | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 403    | `forbidden`       | `not_owner`, `not_allowlisted`, `two_factor_required`, `mfa_required`, `email_unverified`, `account_too_new`, `adult_required`, `terms_required`, `banned`, `publisher_blocked`, `grant_required`, `reauthentication_required`, `not_playable`                                                                  |
+| 404    | `not_found`       | `app_not_found`, `release_not_found`, `listing_not_found`, `check_not_found`, `override_not_found`                                                                                                                                                                                                              |
+| 400    | `invalid_request` | `slug_invalid`, `slug_reserved`, `url_invalid`, `url_denied` (with `field` and `detail` when it says why, as for an internationalized name), `data_events_url_required`, `nickname_invalid`, `fields_invalid` (with `field`, one field's name, as on the URL ones), `media_invalid` (with `detail`)             |
+| 409    | `conflict`        | `slug_taken`, `already_enabled`, `origin_in_use`, `release_locked`, `listing_locked`, `release_not_approved`, `check_required`, `check_failed`, `check_stale`, `approval_too_old`, `provider_changed`, `rollback_too_far`, `remove_from_arcade_first`, `override_expired`, `arcade_app_limit`, `domain_too_new` |
+| 429    | `rate_limited`    | `rate_limited`, with `retry_after` in seconds                                                                                                                                                                                                                                                                   |
+| 503    | `unavailable`     | `identity_unavailable`, from the key set while no key is configured                                                                                                                                                                                                                                             |
 
 New reasons can appear. A client that meets one it does not know should act on
 the `code`.
 
 ## Limits [#limits]
 
-| What                                        | Limit                                                                      |
-| ------------------------------------------- | -------------------------------------------------------------------------- |
-| Enabling Arcade                             | 5 per account per day                                                      |
-| URL checks                                  | 20 per app per day, the ones run on submitting and on making live included |
-| Release submissions, store page submissions | 5 each per app per day                                                     |
-| Image uploads                               | 30 per app per day                                                         |
-| Nickname changes                            | 10 per account per day                                                     |
-| Development URL saves                       | 20 per app per day; clearing it is free                                    |
+| What                                         | Limit                                                                      |
+| -------------------------------------------- | -------------------------------------------------------------------------- |
+| Enabling Arcade                              | 5 per account per day                                                      |
+| URL checks                                   | 20 per app per day, the ones run on submitting and on making live included |
+| Release submissions, store page submissions  | 5 each per app per day                                                     |
+| Image uploads                                | 30 per app per day                                                         |
+| Nickname changes                             | 10 per account per day                                                     |
+| Development URL saves                        | 20 per app per day; clearing it is free                                    |
+| Accepting the developer terms again          | 10 per account per day                                                     |
+| Lookups of the development URL's public host | 60 per account per hour, refused ones included                             |

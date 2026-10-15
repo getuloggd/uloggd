@@ -13,6 +13,12 @@ its own (IP addresses, gameplay, analytics, whatever your third parties
 gather) is your processing, under your privacy policy. You are not uloggd's
 processor, and uloggd is not yours.
 
+About you, the checks of the game's URL record your hosting and, when uloggd
+turns on network lookups, public facts about your domain and your network,
+never who registered the domain (see
+[The domain and the network](/developers/docs/arcade/hosting#network-checks)).
+Moderators see them, and your account's data export carries them.
+
 ## What the player is told [#what-the-player-is-told]
 
 Before the first play of a game, uloggd shows its own notice: the game is
@@ -52,7 +58,11 @@ annex.
 ## The Arcade developer terms [#developer-terms]
 
 You read and accept them in the portal when you enable Arcade on an app, and
-uloggd stores the version you accepted with a hash of its text. They require:
+uloggd stores the version you accepted with a hash of its text. When a new
+version comes out, you accept it again on **Overview** before you submit or
+make anything live (see
+[Who can publish](/developers/docs/arcade#who-can-publish)), and uloggd
+stores each version you accept. They require:
 
 - a privacy policy, and a lawful basis for what you process;
 - answers to players' requests about their data within 15 days;

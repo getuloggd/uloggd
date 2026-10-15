@@ -3,6 +3,7 @@ import { apiError, type ApiErrorCode } from "@/server/api/errors";
 import { ApiFailure } from "@/server/api/route";
 import {
   ARCADE_REFUSALS,
+  isArcadeUrlDeniedDetail,
   type ArcadeRefusalReason,
 } from "@/features/arcade/contracts";
 import { postgresError } from "./refusal-reason";
@@ -68,6 +69,7 @@ const SAID: Partial<Record<ArcadeRefusalReason, string>> = {
   remove_from_arcade_first: "Remove the app from Arcade first.",
   same_reviewer:
     "A re-review needs a reviewer other than the one who approved the live release.",
+  publisher_blocked: "This account cannot publish on Arcade.",
   reauthentication_required:
     "Sign in again to do this: the session has to have started in the last 15 minutes.",
   app_not_found: "No Arcade app with that id.",
@@ -100,6 +102,10 @@ const SAID: Partial<Record<ArcadeRefusalReason, string>> = {
   review_claimed: "Somebody else holds that review.",
   already_enabled: "Arcade is already enabled for this app.",
   override_expired: "The development URL expired; save it again to renew it.",
+  arcade_app_limit: "The account holds as many Arcade games as it may.",
+  domain_too_new: "The domain was registered too recently for Arcade.",
+  terms_not_ready:
+    "Open publishing waits for the terms version counsel approved.",
   lease_lost: "The lease on this job is gone.",
   identity_unavailable: "Identity tokens are unavailable right now.",
 };
@@ -117,6 +123,14 @@ const BY_CLASS: Record<ApiErrorCode, string> = {
   conflict: "That is in the way of this.",
   internal: "The request could not be completed.",
 };
+
+/**
+ * Whether a word from the database reads as an input's name, the shape the
+ * routes give `field`. Anything else (a sentence, a value) is not passed on.
+ */
+function fieldName(word: string | null): word is string {
+  return !!word && /^[a-z0-9_.-]{1,60}$/.test(word);
+}
 
 /** A refusal the route itself decides, in the same shape as the database's. */
 export function arcadeFailure(
@@ -152,16 +166,21 @@ export function arcadeRefusal(error: unknown): ApiFailure | null {
   // A known reason answers with its own class, which is the contract's even
   // when a function raised it with a neighbouring code.
   // An input refusal names the field in DETAIL (`entry_url`,
-  // `tags.2`), as the route's own refusals do in `field`.
-  const field =
-    known === "invalid_request" && detail && /^[a-z0-9_.-]{1,60}$/.test(detail)
-      ? { field: detail }
-      : {};
+  // `tags.2`), as the route's own refusals do in `field`. A `url_denied`
+  // may say why instead (`idn`, `network`, 0130 and 0131): that goes out
+  // as `detail`, and the input it is about, which those functions put in
+  // HINT (`entry_url`, `third_parties.1.origin`, `url`), as `field`.
+  const beside =
+    reason === "url_denied" && isArcadeUrlDeniedDetail(detail)
+      ? { ...(fieldName(hint) ? { field: hint } : {}), detail }
+      : known === "invalid_request" && fieldName(detail)
+        ? { field: detail }
+        : {};
   if (known)
     return new ApiFailure(
       known,
       SAID[reason as ArcadeRefusalReason] ?? BY_CLASS[known],
-      { reason, ...field },
+      { reason, ...beside },
     );
   return new ApiFailure(classed, BY_CLASS[classed]);
 }

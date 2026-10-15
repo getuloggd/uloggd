@@ -26,26 +26,30 @@ a second replica safe to add; adding it is a manual step (the last section).
 
 ## State, by where it lives
 
-| State                                       | Where                                    | Class | Notes                                                                                                       |
-| ------------------------------------------- | ---------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------- |
-| Sessions (Better Auth)                      | PostgreSQL `uloggd_auth`                 | A     | Cookie cache disabled: every request reads the session row, so a sign-out is seen by every replica          |
-| Passkey and 2FA challenges, verification    | PostgreSQL                               | A     | No in-memory challenge store                                                                                |
-| Auth rate limit                             | PostgreSQL (`rateLimit.storage`)         | A     | Global across replicas                                                                                      |
-| Public API rate limit                       | PostgreSQL `claim_api_rate_limit`        | A     | Serialised on the key's row                                                                                 |
-| Import, profile image and screenshot quotas | PostgreSQL                               | A     |                                                                                                             |
-| IGDB request budget                         | Redis gate (4 per 1.1 s, 8 open)         | A     | Shared by every replica and job; see "Redis down"                                                           |
-| Catalogue sync jobs                         | Redis lease + `catalog.sync_checkpoints` | A     | One runner at a time across all replicas                                                                    |
-| IGDB webhook inbox                          | PostgreSQL, `FOR UPDATE SKIP LOCKED`     | A     |                                                                                                             |
-| Push outbox                                 | PostgreSQL, claim with lease and token   | A     | At least once; see "Push"                                                                                   |
-| Arcade re-checks and data events            | PostgreSQL, claim with lease and token   | A     | Claimed by every replica's Arcade worker; see "Background work"                                             |
-| Arcade weekly re-review sample              | PostgreSQL, try-lock and ISO-week row    | A     | Every replica's Arcade worker asks hourly; claimed by its ISO-week row in PostgreSQL; see "Background work" |
-| Arcade caches (`arcade:*`)                  | Redis, 30 s (10 min for plays)           | A     | Cache only: every reader falls back to PostgreSQL; playability changes delete the keys                      |
-| Catalogue cache L2                          | Redis, with claims                       | A     |                                                                                                             |
-| Catalogue cache L1                          | Process memory (24 MB LRU)               | B     | Public answers only, time-bounded; never authorisation                                                      |
-| Next data cache, `unstable_cache`           | Process memory                           | B     | Time-based only; nothing calls `revalidateTag`/`revalidatePath`, so there is no cross-replica purge to miss |
-| Qirvox index and snapshot                   | Process memory, `QIRVOX_DIR` on disk     | B     | Derived from PostgreSQL; each process builds or opens its own and syncs every minute                        |
-| Connection pools, log throttles             | Process                                  | B     |                                                                                                             |
-| Media                                       | Square Cloud Blob                        | A     | Nothing user-uploaded is written to local disk                                                              |
+| State                                       | Where                                                      | Class | Notes                                                                                                         |
+| ------------------------------------------- | ---------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------- |
+| Sessions (Better Auth)                      | PostgreSQL `uloggd_auth`                                   | A     | Cookie cache disabled: every request reads the session row, so a sign-out is seen by every replica            |
+| Passkey and 2FA challenges, verification    | PostgreSQL                                                 | A     | No in-memory challenge store                                                                                  |
+| Auth rate limit                             | PostgreSQL (`rateLimit.storage`)                           | A     | Global across replicas                                                                                        |
+| Public API rate limit                       | PostgreSQL `claim_api_rate_limit`                          | A     | Serialised on the key's row                                                                                   |
+| Import, profile image and screenshot quotas | PostgreSQL                                                 | A     |                                                                                                               |
+| IGDB request budget                         | Redis gate (4 per 1.1 s, 8 open)                           | A     | Shared by every replica and job; see "Redis down"                                                             |
+| Catalogue sync jobs                         | Redis lease + `catalog.sync_checkpoints`                   | A     | One runner at a time across all replicas                                                                      |
+| IGDB webhook inbox                          | PostgreSQL, `FOR UPDATE SKIP LOCKED`                       | A     |                                                                                                               |
+| Push outbox                                 | PostgreSQL, claim with lease and token                     | A     | At least once; see "Push"                                                                                     |
+| Arcade re-checks and data events            | PostgreSQL, claim with lease and token                     | A     | Claimed by every replica's Arcade worker; see "Background work"                                               |
+| Arcade weekly re-review sample              | PostgreSQL, try-lock and ISO-week row                      | A     | Every replica's Arcade worker asks hourly; claimed by its ISO-week row in PostgreSQL; see "Background work"   |
+| Arcade report holds                         | PostgreSQL, try-lock and `SKIP LOCKED`                     | A     | Every replica's Arcade worker settles due holds each minute; once-only in the function; see "Background work" |
+| Arcade network facts cache                  | PostgreSQL (`arcade_domain_facts`, `arcade_address_facts`) | A     | Shared by every replica's checks; a newer answer replaces an older one, a failure never replaces an answer    |
+| Arcade caches (`arcade:*`)                  | Redis, 30 s (10 min for plays)                             | A     | Cache only: every reader falls back to PostgreSQL; playability changes delete the keys                        |
+| RDAP bootstrap map (IANA)                   | Process memory, 24 h                                       | B     | Which RDAP server answers for a top-level domain; each process reads it once a day, 5 min after a failure     |
+| Public Suffix List                          | The build (`public-suffix-data.ts`)                        | B     | Committed with the code, identical on every replica; never downloaded at run time                             |
+| Catalogue cache L2                          | Redis, with claims                                         | A     |                                                                                                               |
+| Catalogue cache L1                          | Process memory (24 MB LRU)                                 | B     | Public answers only, time-bounded; never authorisation                                                        |
+| Next data cache, `unstable_cache`           | Process memory                                             | B     | Time-based only; nothing calls `revalidateTag`/`revalidatePath`, so there is no cross-replica purge to miss   |
+| Qirvox index and snapshot                   | Process memory, `QIRVOX_DIR` on disk                       | B     | Derived from PostgreSQL; each process builds or opens its own and syncs every minute                          |
+| Connection pools, log throttles             | Process                                                    | B     |                                                                                                               |
+| Media                                       | Square Cloud Blob                                          | A     | Nothing user-uploaded is written to local disk                                                                |
 
 A: shared and safe with N replicas. B: local, disposable, rebuilt on start.
 
@@ -99,6 +103,22 @@ shared stores, not through knowing about each other.
   transaction, so exactly one replica draws each week and the others get
   null. No lease, Redis key or process state is involved beyond an in-memory
   hourly gate, which is only a cache.
+  Every tick, right after the re-checks and before the data events, the
+  report holds that are due (`select * from private.settle_arcade_report_holds(10)`,
+  phase 2b): once-only work claimed in PostgreSQL, where the function's
+  `pg_try_advisory_xact_lock` makes another replica's call at the same moment
+  answer no rows at once, and `FOR KEY SHARE` and `FOR UPDATE ... SKIP LOCKED`
+  pass over a game, or its developer's row, that another transaction holds
+  until the next minute. It never waits and is safe to repeat: a settle
+  weighs each game again under its lock. Its failures are isolated like the
+  draw's. It deletes no Redis key, so a hidden game's `arcade:frame:live` and
+  `arcade:state` keys run out on their 30 s TTL.
+  The URL checks the replicas run (from a request or a claimed re-check) also
+  look up network facts when an ADMIN turned that on: the answers are cached
+  in PostgreSQL for every replica, and two replicas checking one domain at
+  once may both look it up, which is harmless, since the cache keeps only the
+  newer answer and a failure never replaces a good one. Nothing about it is
+  once-only, and with the switch off no replica makes those requests.
   Its Redis keys (`arcade:frame:live:<slug>`, `arcade:state:<app id>`,
   `arcade:play:<instance id>`) are shared caches with a database fallback,
   never the record; a global flag change deletes every live game's keys.
@@ -154,12 +174,16 @@ mind.
 
 `/api/health/replica` is cheap: one indexed read on each database and a Redis
 lookup, each under a 2 s deadline; no IGDB. `down` (HTTP 503) means the
-product database or the catalogue does not answer, or the catalogue lacks a
-table this build writes (`checks.catalogSchema: false`: the build went out
-before its catalogue migration; that probe is a system catalogue read until
-it first answers true, then a kept answer). `degraded` (200) means it serves
-with less: Redis unreachable, or Qirvox not ready and search on PostgreSQL.
-It never includes hosts, errors or credentials.
+product database or the catalogue does not answer, or the build went out
+before a migration it needs: the product database lacks an object of a
+migration this build calls (`checks.databaseSchema: false`, `PRODUCT_SCHEMA`
+in `src/server/health/health-probes.ts`), or the catalogue a table this
+build writes (`checks.catalogSchema: false`). Each schema probe is a system
+catalogue read until it first answers true, then an answer kept in that
+process's memory, a cache only: a migration is never undone under a running
+build. `degraded` (200) means it serves with less: Redis unreachable, or
+Qirvox not ready and search on PostgreSQL. It never includes hosts, errors
+or credentials.
 
 Qirvox reports `indexVersion` (when the base index was built),
 `sourceVersion` (the catalogue `updated_at` of the last change applied) and the

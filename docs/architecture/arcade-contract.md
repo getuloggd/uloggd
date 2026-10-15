@@ -6,10 +6,10 @@ The interfaces each layer of Arcade builds against, so the database, the routes,
 
 Definer functions raise with `MESSAGE` equal to one reason code and an `ERRCODE` for the class. Routes map it through `src/features/arcade/server/refusals.ts` to `{error: {code, message, reason}}`; the UI localizes `reason`.
 
-- 42501 (403): `not_owner`, `not_allowlisted`, `two_factor_required`, `mfa_required`, `email_unverified`, `account_too_new`, `adult_required`, `terms_required`, `banned`, `not_playable`, `age_restricted`, `birth_date_required`, `account_suspended`, `grant_required`, `scope_not_declared`, `play_inactive`, `passkey_required`, `own_app`, `not_reviewer`, `claim_required`, `play_time_required`, `admin_required`, `remove_from_arcade_first`, `same_reviewer` (0129: the approver of the live release claiming its re-review while another named reviewer could)
+- 42501 (403): `not_owner`, `not_allowlisted`, `two_factor_required`, `mfa_required`, `email_unverified`, `account_too_new`, `adult_required`, `terms_required`, `banned`, `not_playable`, `age_restricted`, `birth_date_required`, `account_suspended`, `grant_required`, `scope_not_declared`, `play_inactive`, `passkey_required`, `own_app`, `not_reviewer`, `claim_required`, `play_time_required`, `admin_required`, `remove_from_arcade_first`, `same_reviewer` (0129: the approver of the live release claiming its re-review while another named reviewer could), `publisher_blocked` (0130: staff blocked the account from publishing, invited or not). Since 0130 `terms_required` also comes from submitting a listing or a release and from making one live, when the newest terms version the account accepted is not the current one, and so does `not_allowlisted`, before it, for an account that is not invited while open publishing is off
 - P0002 (404): `app_not_found`, `release_not_found`, `listing_not_found`, `play_not_found`, `check_not_found`, `override_not_found` (0129: the app has no development URL)
-- 22023 (400): `slug_invalid`, `slug_reserved`, `url_invalid`, `url_denied`, `data_events_url_required`, `nickname_invalid`, `nonce_invalid`, `fields_invalid`, `media_invalid`
-- 55006 (409): `slug_taken`, `origin_in_use`, `release_locked`, `listing_locked`, `release_not_approved`, `check_required`, `check_failed`, `check_stale`, `approval_too_old`, `provider_changed`, `rollback_too_far`, `review_claimed`, `already_enabled`, `lease_lost` (the worker's lease is wrong, expired or settled), `override_expired` (0129: the development URL's 24 hours ran out; saving it again renews it)
+- 22023 (400): `slug_invalid`, `slug_reserved`, `url_invalid`, `url_denied`, `data_events_url_required`, `nickname_invalid`, `nonce_invalid`, `fields_invalid`, `media_invalid`. Since 0130 and 0131 a `url_denied` may say why in DETAIL (idn, an internationalized host while those are off; network, a host whose network or registrar staff denied) and then names the input in HINT; the routes send the why as the error's detail and the input as its field
+- 55006 (409): `slug_taken`, `origin_in_use`, `release_locked`, `listing_locked`, `release_not_approved`, `check_required`, `check_failed`, `check_stale`, `approval_too_old`, `provider_changed`, `rollback_too_far`, `review_claimed`, `already_enabled`, `lease_lost` (the worker's lease is wrong, expired or settled), `override_expired` (0129: the development URL's 24 hours ran out; saving it again renews it), `arcade_app_limit` (0130: an account that is not invited holds as many Arcade games as open publishing allows), `terms_not_ready` (0130: open publishing turned on before the terms counsel approved for it are published; only the console's settings raise it), `domain_too_new` (0131: for an account that is not invited, the domain's registration is younger than the minimum)
 - 53400 (429): rate limits as today (HINT = retry seconds)
 - Route-only: `reauthentication_required` (403), `identity_unavailable` (503)
 
@@ -154,11 +154,71 @@ All public functions are `SECURITY DEFINER SET search_path TO ''`, `GRANT EXECUT
 - Nothing about a development URL reaches `arcade_app_events`, a notification or an email.
 - `rereview_source` comes from the `rereview_scheduled` event at the moment the re-review was asked for (`sample`, `quarterly`, or `staff` by hand), else `provider_change` when a re-check that saw the provider move asked for it, else `staff`. No `arcade_apps` column records it.
 
+0130 (`db/migrations/0130_arcade_open_publishing.sql`), schema
+
+- `private.arcade_settings` gains `open_publishing boolean` (false), `open_publishing_min_terms text` (null; a date, CHECK on the format only, set only by the migration that publishes the terms counsel approved for open publishing, never by `set_arcade_settings`), `open_publisher_app_limit smallint` (3, 1 to 10), `allow_idn boolean` (false), `network_lookups boolean` (false), `min_domain_age_days smallint` (0, 0 to 90), `report_hold_mode text` (`off`, `child_safety` or `all`; `off`), `report_hold_threshold numeric(4,1)` (3.0, 2 to 20), `report_hold_window_hours smallint` (24, 1 to 168) and `report_hold_daily_cap smallint` (5, 0 to 50). Every switch defaults off.
+- `private.arcade_publisher_blocks`: `profile_id uuid PRIMARY KEY` (cascades from `profiles`), `reason` (1 to 1000 characters), `added_by` (set null with its account), `added_at`. RLS on, no grant to any role.
+- `private.arcade_host_valid(host)`, which the release CHECKs call, only widens: an `xn--` label is a host's too when it decodes under RFC 3492 (`private.arcade_punycode_decode`, the steps of `decodePunycode` in `src/shared/security/idn.ts`) and the decoded host is plain text (no control, bidi or zero-width character) that does not read as uloggd. Every stored row stays valid and nothing is scanned. The label rules a reader needs are the route's (`idnLabelVerdict`, stricter); whether a release may use such a host at all is `allow_idn`. `private.arcade_override_origin_valid` keeps refusing every `xn--` https host, so the development URL's CHECK holds what it held.
+
+0130, owner (`uloggd_authenticated`)
+
+- `public.arcade_eligibility()` adds `open_publishing`, `blocked` and `arcade_apps: {used, limit}` (`used`: the account's Arcade apps that are not removed; `limit`: `open_publisher_app_limit`, null for an invited account). `eligible` also needs `allowlisted` or `open_publishing`, `allowlisted` or `used < limit`, and not `blocked`.
+- `public.enable_arcade_app` (same signature), in order after ownership and `already_enabled`: `banned`, `publisher_blocked`, `not_allowlisted` (only while open publishing is off), the criteria as before, `arcade_app_limit` (an account that is not invited at its limit, counted under the lock of the caller's profile so two requests cannot both take the last place), then `terms_required` and the slug.
+- `public.accept_arcade_terms(terms_version text, terms_sha256 text) RETURNS jsonb` = `{current, accepted}`, as `Eligibility.terms`. The caller (`not_owner` without one), not banned, on an MFA session; `terms_required` for a version that is not the current one or a sha256 that is not 64 lowercase hex characters; then `claim_rate_limit('arcade_terms', 10, '1 day')`; then an insert-only row in `private.arcade_developer_terms`, as enabling writes.
+- `public.claim_arcade_override_lookup(target_app uuid) RETURNS void`: the owner's app for writing (`not_owner`, `app_not_found`, `banned`, `mfa_required`), `publisher_blocked`, then `claim_rate_limit('arcade_override_lookup', 60, '1 hour')`, per account whatever the app (53400, seconds in HINT). The development URL route calls it, in its own transaction, before it resolves a public host.
+- The publisher gate (`private.arcade_publisher_gate(caller, needs_terms)`), the first statement of each owner write it covers: `publisher_blocked` on `save_arcade_listing`, `set_arcade_listing_media`, `save_arcade_release`, `begin_arcade_url_check`, `set_arcade_dev_override` and `claim_arcade_override_lookup`; the same plus, in this order, `not_allowlisted` (42501: the account is not invited and `open_publishing` is off) and `terms_required` (the newest version the account accepted is not `terms_version`) on `submit_arcade_listing`, `submit_arcade_release` and `set_arcade_live_release`, so turning open publishing off takes submitting and going live back to the invited accounts. Withdrawing, removing, reading and launching never ask, so a blocked account, one that is not invited while open publishing is off, or one with terms to accept keeps its games and can still withdraw and remove.
+- The IDN gate (`private.arcade_idn_gate`): while `allow_idn` is off, `save_arcade_release`, `submit_arcade_release` (right after the host denylist) and `set_arcade_live_release` refuse a release that names an `xn--` host with `url_denied` (22023), DETAIL `idn`, HINT the first input naming one (`private.arcade_release_idn_field`: `entry_url`, `data_events_url`, `third_parties.<n>.origin`). A release saved while the switch was on goes further only while it still is. `set_arcade_dev_override` refuses every `xn--` host, DETAIL `idn`, HINT `url`. `begin_arcade_url_check` and `decide_arcade_release` do not read the switch.
+
+0130, staff (`uloggd_authenticated`)
+
+- `public.set_arcade_publisher_block(target_profile uuid, blocked boolean, reason text) RETURNS void`. Blocking: any staff member, with a reason of 1 to 1000 characters (`fields_invalid` DETAIL `reason`); a block already in place takes the new reason. Lifting: ADMIN (`admin_required`) on a passkey session (`passkey_required`). `fields_invalid` DETAIL `blocked` or `profile_id`; `not_reviewer` for anyone else. Audit `ARCADE_ACCESS_CHANGED` with the account as `target_profile_id`, the reason, and metadata `{access: "publisher_block", allowed}`; nothing written when nothing changed.
+- `public.set_arcade_settings(changes)` (same signature) takes `open_publishing`, `open_publisher_app_limit`, `allow_idn`, `network_lookups`, `min_domain_age_days`, `report_hold_mode`, `report_hold_threshold` (one decimal place at most), `report_hold_window_hours` and `report_hold_daily_cap`; `fields_invalid` DETAIL the first key refused, `open_publishing_min_terms`, `terms_version` and `consent_version` included, which are never settings. A non-empty change that only moves `open_publishing`, `allow_idn` or `network_lookups` to false, or `report_hold_mode` to `off` (`private.arcade_settings_restrictive`, mirrored by `ARCADE_SETTINGS_SAFE` and `arcadeSettingsRestrictive` in `contracts.ts`), needs an ADMIN but no passkey session; any other change, a lowered cap and an empty change included, needs both. Turning `open_publishing` on is `terms_not_ready` (55006) unless `open_publishing_min_terms` is set and at or before `terms_version`. `private.arcade_settings_json` carries every new column, `open_publishing_min_terms` read-only.
+- `public.arcade_access_overview()` adds `publisher_blocks: [{profile_id, username, reason, added_at}]`, newest first. `public.export_account_data()` adds `arcade_publisher_block: {since} | null`; the reason is a staff note and stays out.
+
+0131 (`db/migrations/0131_arcade_network_hardening.sql`), schema
+
+- `public.arcade_url_checks.registrable_domain text` (CHECK `private.arcade_domain_valid`: lowercase LDH labels, two or more, at most 253 characters; added `NOT VALID`) with `GRANT SELECT (registrable_domain)` to `uloggd_authenticated`, and `public.arcade_url_checks.network_facts jsonb` (CHECK an object of at most 16 KiB, `NOT VALID`), granted to nobody: staff read it through the definers.
+- `private.arcade_origin_domains`: `origin` PK, `registrable_domain`, `updated_at`, indexed by domain. A claimed origin's registrable domain, as the newest check that found one said; never pruned. A table of its own, not a column of `private.arcade_origins`, because requests read the origins and the checks in both orders and 0131 already holds ACCESS EXCLUSIVE on the checks.
+- `private.arcade_domain_facts`: `registrable_domain` PK, `registrar` (at most 200), `registrar_iana_id`, `registered_at`, `expires_at`, `changed_at`, `statuses text[]` (at most 20), `nameservers text[]` (at most 20), `source`, `error` (a code), `fetched_at`. `private.arcade_address_facts`: `address inet` PK, `asn` (1 to 4294967295), `holder`, `prefix cidr`, `source`, `error`, `fetched_at`. The checker's cache, shared by every replica. No column exists for the registrant or a contact.
+- `private.arcade_network_denylist`: `kind` (`asn` or `registrar`), `value`, `action` (`deny` or `flag`), `reason`, `added_by`, `added_at`; PK (`kind`, `value`) and a unique index on (`kind`, `lower(value)`); CHECK `value = private.arcade_network_value(kind, value)` (an ASN in decimal without "AS", no leading zero; a registrar as trimmed plain text, 1 to 200 characters). A lifted entry is deleted.
+- Every new table has RLS on and no grant to any role.
+
+0131, backend only (`uloggd_backend`)
+
+- `private.arcade_cached_network_facts(target_domain text, target_addresses inet[]) RETURNS jsonb` = `{lookups, domain: DomainFacts | null, addresses: AddressFacts[], stale: {domain: boolean, addresses: string[]}}`: whether `network_lookups` is on, the cached registration, the cached facts of up to 16 of the addresses in their order, and what to look up again. A cached answer is fresh for 7 days, a cached failure for 1 hour; a missing one is stale.
+- `private.complete_arcade_url_check` (same signature) reads `result.network.registrable_domain` (kept only when it is the check's host or a domain over it) and, while `network_lookups` is on, `result.network.facts` = `{domain, addresses}`: `domain` keeps `registrable_domain`, `registrar`, `registrar_iana_id`, `registered_at`, `expires_at`, `changed_at` (ISO 8601 with a zone), `statuses`, `nameservers`, `source`, `error` and `fetched_at`; each of at most 8 `addresses` keeps `address` (one the check resolved), `asn` (a JSON number), `holder`, `prefix` (only when it holds the address), `source`, `error` and `fetched_at`. Every other key is dropped. `fetched_at` defaults to now and is capped at now. The facts go on the check and into the cache, where a newer `fetched_at` replaces an entry and a failed lookup never replaces one that answered. A claimed origin's registrable domain goes to `arcade_origin_domains`. A key the checker leaves out is unknown: the build before 0131 sends neither and its checks complete as they did.
+- `private.prune_arcade()` also deletes cached facts 180 days after their lookup, unless a claimed origin is under the registration's domain, or the newest check of a live release resolved the address. Each check keeps its own facts, under the checks' retention.
+
+0131, staff and owner
+
+- `public.set_arcade_network_denylist(entry_kind text, entry_value text, entry_action text, active boolean, reason text) RETURNS void`. Adding (`active` true) or making a flag a denial: any staff member. Lifting (`active` false) or making a denial a flag: ADMIN (`admin_required`) on a passkey session (`passkey_required`). Adding what is there takes the new action and, when given, the new reason; a registrar in another case is the same entry. `fields_invalid` DETAIL `kind`, `value`, `active`, `action` or `reason`; `not_reviewer` for anyone else. Audit `ARCADE_ACCESS_CHANGED` with the reason and metadata `{access: "network_denylist", kind, value, action (null when lifted), allowed}`; nothing written when nothing changed.
+- The network gate (`private.arcade_network_gate`, reading `private.arcade_network_verdict` of the check named for the step): `submit_arcade_release` and `set_arcade_live_release` (right after the IDN gate) and `decide_arcade_release` with `approved` (right after the host denylist) refuse with `url_denied` (22023), DETAIL `network`, HINT `entry_url`, when a `deny` entry matches an ASN of the check's addresses or its registrar (case-insensitive); and with `domain_too_new` (55006) when the developer is not invited, `min_domain_age_days` is above 0 and the registration is known and younger. A `flag` refuses nothing, and a fact the check does not have says nothing, so neither rule acts while `network_lookups` is off.
+- `public.arcade_review_item` adds `network` (`ArcadeReviewNetwork`, null without a release: facts only from the newest check when it fetched the release's own origin; `same_domain_accounts` and `same_domain_banned` count other accounts holding a claimed https origin or a submitted, approved or live release under the domain) and `publisher` (`ArcadeReviewPublisher`, null when the account is gone). `private.arcade_queue_item` adds `publisher: {invited} | null` and `network: {flagged} | null` (null for a listing; true when a network denylist entry matches the newest check of the release's origin, or when an account other than the developer that is banned now holds something under the release's registrable domain, as `same_domain_banned` counts it). `public.arcade_access_overview()` adds `network_denylist: [{kind, value, action, reason, added_at}]`, by kind, then value case-insensitively. `UrlCheck.network` (`private.arcade_check_json`) always carries `registrable_domain`.
+- The ban trigger (`private.arcade_developer_banned`, same trigger): besides the exact hosts, the registrable domain of each host the developer proved goes on the host denylist (`*.` and the domain), unless another account that is not banned keeps a stake under it (`private.arcade_domain_keepers`: an https origin claimed by a game of theirs that is not removed, or a release of such a game that is approved or went live). Such a domain is withheld: its exact hosts are denied as before, and the other accounts' live games under it get a covert re-review (`rereview_scheduled`, no actor, metadata `{source: "domain_withheld", domain, banned_profile_id}`, so `rereview_source` reads `domain_withheld`). The `banned` event's metadata is `{banned_until, hosts, domains_denied, domains_withheld}`.
+- `public.export_account_data()` needs no change: a check's every column but its token and requester goes out, `registrable_domain` and `network_facts` included.
+
+0132 (`db/migrations/0132_arcade_report_holds.sql`), schema
+
+- `private.arcade_settings.report_hold_child_safety_daily_cap smallint` (5, 0 to 50): the child safety holds' own cap, apart from `report_hold_daily_cap`, which now counts volume holds only.
+- `public.arcade_apps.report_hold_due_at timestamptz`, `report_hold_kind text` (`volume` or `child_safety`) and `report_hold_released_at timestamptz`, granted to nobody, with CHECK `arcade_apps_report_hold` (`NOT VALID`); an index on `report_hold_due_at` where set.
+- `hidden_reason` gains `reports` (the CHECK widened, `NOT VALID`); `arcade_app_events.kind` gains `report_hold_capped` and `report_hold_released`, both staff-only (`private.arcade_staff_only_event`).
+- The file takes `profiles` (SHARE ROW EXCLUSIVE) and the settings, the apps and the timeline (ACCESS EXCLUSIVE) together, each with a 100 ms `lock_timeout`, releasing all and retrying up to 50 times: requests take the settings and the apps in both orders. A later file that alters both must do the same.
+
+0132, functions
+
+- `public.report_arcade_app` (same signature): while `report_hold_mode` is not `off` and the game has a live release and is `listed` (or `hidden` for `invariant`), a report that brings the game to a hold the caps allow (`private.arcade_report_hold_kind`) sets `report_hold_due_at` to a random moment 1 to 10 minutes ahead and `report_hold_kind`, under the app's lock, moving neither `updated_at` nor any granted column. A hold due already stays as it is. A hold a cap stops writes `report_hold_capped` (no actor; metadata `{holds, daily_cap, child_safety_daily_cap}`), at most once per game and kind in 24 hours.
+- `private.settle_arcade_report_holds(max_apps integer) RETURNS TABLE(app_id uuid, slug text)` (`uloggd_backend` alone): `pg_try_advisory_xact_lock` (another session answers no rows at once), then up to `max_apps` (1 to 50, default 10) games whose hold is due, each with the developer's profile `FOR KEY SHARE SKIP LOCKED` before the app `FOR UPDATE SKIP LOCKED`, so a game another transaction holds waits for the next minute. Each is weighed again: still held and within the caps, it is hidden with `hidden_reason` `reports`, an `auto_hidden` event (no actor; metadata `{reason: "reports", hold, reporters, window_hours, top_reason}`) and the actor-less `arcade_app_hidden`; else the hold is dropped (and a capped one writes its line). Answers only the games it hid.
+- `public.moderate_arcade_app(target_app, app_action, reason, note, report_ids)` gains `release_hold`, on a passkey session: an applied hold puts the game back to `listed` (or `draft`), re-checked within the minute, with a `restored` event (metadata `{reason, note, release_hold: true, hold}`) and `arcade_app_restored` when the game is live-ready; a hold only due is dropped with a staff-only `report_hold_released` event (metadata `{reason, note, hold}`). It stamps `report_hold_released_at`: reports filed before it stop counting, and for 7 days the volume hold cannot apply again (a child safety one can). `report_ids` (at most 100) must each be an OPEN or REVIEWING `ARCADE_APP` report of the game (`fields_invalid` DETAIL `report_ids`); they are dismissed, each with a `REPORT_DISMISSED` audit line. Audit `ARCADE_APP_RESTORED` with metadata `{release_hold: true, hold, state: "applied" | "due", report_ids}`. Nothing held: nothing written, the named reports still dismissed. `suspend` and `restore` also drop a hold that is only due.
+- `public.arcade_published(search text, after_cursor text, page_size integer, state_filter text) RETURNS jsonb`: `all` (null reads it), `report_hidden`, `reported` or `suspended`; anything else `fields_invalid` DETAIL `state`. The three-argument form stays and answers every state. Each item (`private.arcade_published_item`) adds `report_hold` (`ArcadeReportHold`): `due` (reporters as the reports stand now) or `applied` (as the `auto_hidden` event recorded them), or null. The page adds `report_holds` (`private.arcade_report_hold_caps`), whatever the filter, and `public.arcade_access_overview()` the same key: `{mode, volume, child_safety}`, each kind `{used, cap, full, room_at, stopped, stopped_at}` over the last 24 hours (`used` the holds applied as the cap counts them; `full` is `used >= cap`; `room_at` when the next hold fits, null while one fits or with a cap of 0; `stopped` the games whose hold a full cap stopped, from their `report_hold_capped` lines, and `stopped_at` the newest of those lines).
+- `private.arcade_settings_json` and `public.set_arcade_settings` carry `report_hold_child_safety_daily_cap` (`fields_invalid` DETAIL the key outside 0 to 50); lowering it needs the passkey like any change that is not restrictive. `public.export_account_data()` strips the three hold columns.
+- Re-checks, re-reviews and `set_arcade_live_release` never relist a game hidden for `reports`; they relist `invariant` and `provider_change` as before. The owner view's notice says `hidden` with `reports` only once the hold applied; a due hold is never the developer's to see.
+
 ## 3. Platform module contracts (platform-engineer to api-steward and interface-engineer)
 
 ```ts
-// src/features/arcade/url-rules.ts (pure)
-type UrlVerdict = { ok: true; href: string; origin: string; host: string; path: string } | { ok: false; reason: "url_invalid" | "url_denied" };
+// src/features/arcade/url-rules.ts (pure; its one import is src/shared/security/idn.ts, pure as well)
+type UrlVerdict = { ok: true; href: string; origin: string; host: string; path: string }
+  | { ok: false; reason: "url_invalid" | "url_denied"; detail?: IdnRefusal }; // 0130: detail on a url_denied for an xn-- label the IDN rules refuse
 parseArcadeUrl(input: string, use: "entry" | "data_events" | "third_party", options?: { e2eOrigins?: readonly string[] }): UrlVerdict;
 uloggdSkeleton(host: string): string;
 arcadeE2eOrigins(env): readonly string[]; // the one parser of ARCADE_E2E_ORIGINS: loopback origins, only under ULOGGD_E2E=1
@@ -169,6 +229,8 @@ parseOverrideUrl(input: unknown, options: { siteHost: string | readonly string[]
 // these hosts: http or https on localhost, *.localhost or 127.0.0.1 written exactly so (loopback: true), or https on a public LDH host,
 // any port. url_denied: [::1] and every other address, http on a public host, uloggd and its look-alikes, the Square hosts, and any
 // hostname in siteHost (the hostnames the request came in on; none at all refuses everything). ARCADE_E2E_ORIGINS plays no part.
+// Since 0130 it refuses every xn-- host (url_invalid: the narrowest grammar, whatever allow_idn says);
+// set_arcade_dev_override refuses one too (url_denied, DETAIL idn, HINT url).
 
 // src/server/net/public-fetch.ts
 publicFetch(url: string, options: { method: "GET" | "POST"; headers?: Record<string, string>; body?: string; maxBytes: number; timeoutMs: number;
@@ -261,6 +323,71 @@ mountArcadeFrame(container: HTMLElement, launch: FrameLaunch, pinnedOrigin: stri
 // The host decides it from its own mode and pinned origin, whatever the launch's allow says; every other page mounts as before.
 ```
 
+Phase 2b (0130 to 0132):
+
+```ts
+// src/shared/security/idn.ts (pure; the CSP builder imports it as "./idn", relative and extensionless,
+// because next.config.ts loads that builder through Next's config transpiler, which has no "@/" alias)
+decodePunycode(label: string): string | null; // RFC 3492; the same steps as private.arcade_punycode_decode
+foldConfusables(text: string): string; // mirrors private.arcade_fold; the unit test reads the newest migration's table
+type IdnRefusal = "idn_invalid" | "idn_script" | "idn_confusable";
+idnLabelVerdict(aLabel: string, options?: { topLevel?: boolean }):
+  { ok: true; unicode: string; scripts: string[] } | { ok: false; reason: IdnRefusal };
+// Stricter than the SQL host CHECK, which only widens (arcade.md 3.1). topLevel exempts the last label from the
+// whole-script look-alike rule only. Only release-facts.tsx (the staff network card) may decode a host for display,
+// as escaped code points; tests/unit/features/arcade/ascii-display.test.mts holds every other Arcade component to ASCII.
+
+// src/shared/security/content-security-policy.ts (0130)
+// An xn-- label is pinnable only when idnLabelVerdict passes it (topLevel for the last label);
+// pinnableOverrideOrigin pins no xn-- host at all.
+
+// src/server/net/registrable-domain.ts (server only by its imports)
+registrableDomain(host: string, rules?: string): string | null;
+// Lowercase A-labels, two labels or more, at most 253 characters, no trailing dot. Null for a public suffix,
+// an IP address in any form, anything that is not a host name, or an empty list. Reads the vendored
+// Public Suffix List (src/server/net/public-suffix-data.ts, ICANN and PRIVATE sections, generated by
+// npm run psl:update and committed; never edited by hand, never downloaded by a replica).
+
+// src/server/net/rdap.ts: the registration of a registrable domain, never the registrant or a contact
+lookupDomain(domain: string, options?: { deadline?: number }): Promise<RdapLookup>;
+type RdapLookup = { ok: true; domain: RdapDomain; source: string } | { ok: false; error: RdapErrorCode; source: string | null };
+type RdapDomain = { registrar; registrarIanaId; registeredAt; expiresAt; changedAt /* ISO 8601 UTC or null */; statuses: string[]; nameservers: string[] };
+type RdapErrorCode = "bootstrap_failed" | "no_service" | "not_found" | "rate_limited" | "redirect" | "status" | "too_large" | "invalid" | PublicFetchError["code"];
+// IANA bootstrap https://data.iana.org/rdap/dns.json (256 KiB, 5 s), kept 24 h in process memory, asked again
+// 5 min after a failure while a stale map keeps answering; one read shared by concurrent lookups. The lookup is
+// <base>domain/<domain>, Accept application/rdap+json, 128 KiB, 3 s, redirects not followed, through publicFetch.
+
+// src/server/net/asn.ts: RIPEstat network-info and as-overview, sourceapp=uloggd-arcade, 64 KiB, 3 s each
+lookupAddresses(addresses: readonly string[], options?: { deadline?: number }): Promise<AddressLookup[]>; // never throws
+type AddressLookup = { address: string; asn: number | null; prefix: string | null; holder: string | null; error: AsnErrorCode | null };
+// The first announcing ASN; each ASN asked once. A system found without its holder keeps asn and prefix, with error set.
+
+// src/features/arcade/server/network-facts.ts
+gatherNetworkFacts(input: { host: string; addresses: readonly string[] | PromiseLike<readonly string[]> }, deps?: NetworkFactsDependencies):
+  Promise<{ registrableDomain: string | null; facts: { domain: DomainFacts | null; addresses: AddressFacts[] } | null }>;
+// Never throws. The registrable domain always, from memory. Facts only while private.arcade_cached_network_facts says
+// lookups are on: a fresh cached entry is sent unchanged, a stale or missing one looked up (the registration at once,
+// the addresses once the check knows them: up to 2 public IPv4 and 2 public IPv6, sorted), within NETWORK_FACTS_BUDGET_MS
+// (3 s) per phase. A failed lookup sends the older cached answer when that one did not fail, else an entry with error
+// set and fetched_at now. The E2E fixture's hosts (ARCADE_E2E_ORIGINS under ULOGGD_E2E=1) are never looked up and
+// their cache never read. Logs at most one line a minute, with no host or address.
+
+// src/features/arcade/server/url-check.ts (0131)
+runArcadeUrlCheck(input, deps?: { resolve?; resolveCname?; networkFacts?: typeof gatherNetworkFacts }): Promise<ArcadeUrlCheckResult>;
+// result.network gains registrableDomain: string | null and facts: NetworkFacts | null; arcadeUrlCheckJson always sends
+// network.registrable_domain and network.facts (null when nothing was looked up). The lookups never decide a gate.
+// owner-checks.ts passes gatherNetworkFacts on every path: Verificar URL, submit, make-live, staff checks and the
+// worker's re-checks. Without the dependency (the unit tests) nothing is looked up.
+
+// src/server/runtime/arcade-worker.js (0132): every 60 s tick, after the re-checks and before the data events,
+// select * from private.settle_arcade_report_holds(10) on the worker's own uloggd_backend pool (arcade.md 9.6).
+
+// src/server/health/health-probes.ts: PRODUCT_SCHEMA names one object per product migration a build calls
+// ({migration, function} or {migration, table}, created by that file and no earlier one); 0130
+// public.accept_arcade_terms(text,text), 0131 public.set_arcade_network_denylist(text,text,text,boolean,text),
+// 0132 private.settle_arcade_report_holds(integer). A database without one makes /api/health/replica answer down.
+```
+
 Proxy to API: `GET /api/arcade/frame-policy?kind=live|review|test|override&target=<slug|uuid>` with the request's cookies through `reachApi`; anything but a 200 with a pinnable origin becomes `frame-src 'none'`. For `override` the target is the app id, the origin must pass `pinnableOverrideOrigin` against `requestSiteHosts` of the browser's request, and the answer's `app_id` must equal the app in the path (its `release_id` is the base release, which the path does not carry). Only the response that renders the override document gets `overrideContentSecurityPolicy` and `overridePermissionsPolicy`; its 404, login and second-factor answers keep the ceiling and frame nothing.
 
 Site-wide (0129): `next.config.ts` sends `sitePermissionsPolicy()` on every locale page the static CSP covers, as defence in depth whose effect depends on Chrome's version. A Local Network Access grant the owner gives uloggd.com at Chrome's prompt is kept from those pages by their CSP (no loopback origin in `connect-src` or `frame-src`), not by this header. On the override document, Chromium lets the header and the frame's `allow` delegate nothing the document's own origin does not hold, so whether the frame reaches the owner's machine is decided by the manual Chrome check in `docs/operations/arcade.md` (arcade.md 4.2).
@@ -269,7 +396,7 @@ Worker to routes: `POST {internal origin}/api/arcade/recheck` (`src/server/runti
 
 ## 4. Route contract (api-steward to interface-engineer and platform-engineer)
 
-All JSON, snake_case. Every v1 body below sits under `data`, as the rest of v1 does: `{check}` is sent as `{data: {check}}`. Errors: `{error: {code, message, reason?}}`. Host-internal routes require the session and `sameOrigin()`, answer `Cache-Control: no-store`, and are outside v1 like `/api/moderation`. Every v1 route below is `sessionOnly: true` except the public ones.
+All JSON, snake_case. Every v1 body below sits under `data`, as the rest of v1 does: `{check}` is sent as `{data: {check}}`. Errors: `{error: {code, message, reason?, field?, detail?, retry_after?}}` (`ArcadeErrorBody`): `field` names the one input a refusal is about; `detail` says why when the reason alone does not, the image's own reason on `media_invalid` and, since 0130, an `ArcadeUrlDeniedDetail` (`idn`, `idn_invalid`, `idn_script`, `idn_confusable`, `network`) on `url_denied`. Host-internal routes require the session and `sameOrigin()`, answer `Cache-Control: no-store`, and are outside v1 like `/api/moderation`. Every v1 route below is `sessionOnly: true` except the public ones.
 
 Shared types
 
@@ -355,10 +482,12 @@ type UrlCheck = {
     tls_issuer: string | null;
     tls_spki_sha256: string | null;
     hsts: string | null;
+    registrable_domain?: string | null; // 0131: under the Public Suffix List; absent on a check made before 0131
   };
   signals: Signals;
   error: string | null;
 };
+// The registrar, dates and networks a check looked up are staff's only (ArcadeReviewNetwork), never in UrlCheck.
 type ListingDraftInput = {
   name: string;
   tagline: string;
@@ -500,8 +629,11 @@ type Eligibility = {
   email_verified: boolean;
   account_age_days: number;
   adult: boolean;
-  terms: { current: string; accepted: string | null };
+  terms: { current: string; accepted: string | null }; // accepted: the newest version the account accepted; another current means accepting again
   banned: boolean;
+  open_publishing: boolean; // 0130: an account need not be invited to publish
+  blocked: boolean; // 0130: staff blocked the account from publishing (publisher_blocked)
+  arcade_apps: { used: number; limit: number | null }; // 0130: games not removed; limit null for an invited account
 };
 type DirectoryItem = {
   slug: string;
@@ -557,7 +689,7 @@ Host-internal
 Developer, `/api/v1/account/apps/{id}/arcade` (writes `bucket: "write"`, reads `"read"`; R = `recentSignIn`)
 
 - `GET` returns `{eligibility: Eligibility, app: ArcadeOwnerView | null}`
-- `POST` body `{slug, terms_version}` returns 201 `{app: ArcadeOwnerView}`
+- `POST` body `{slug, terms_version}` returns 201 `{app: ArcadeOwnerView}`. The hash recorded is `arcadeTermsSha256()`, as on `POST /api/v1/account/arcade/terms`, and so is the guard: a version other than the build's `ARCADE_DEVELOPER_TERMS_VERSION` is 403 `terms_required` with `field: "terms_version"` without reaching the database, and the database's own `terms_required` carries the same field; its other refusals pass through unchanged.
 - `PUT /listing` body `ListingDraftInput` returns `{listing: Listing}`
 - `POST /listing/submit` (R) returns `{listing: Listing}`
 - `POST /media` multipart `kind`, `position`, `file` returns 201 `{kind, position, image_url}`; `DELETE /media?kind&position` returns 204. Icon and tile through the avatar preset, cover and screenshots through the layout preset (static), existing NSFW screening.
@@ -569,11 +701,16 @@ Developer, `/api/v1/account/apps/{id}/arcade` (writes `bucket: "write"`, reads `
 - `POST /releases/{rid}/live` (R) returns `{app: ArcadeOwnerView, check: UrlCheck}`, invalidates caches, emails
 - `POST /remove` (R) returns `{app: ArcadeOwnerView}`, invalidates caches, emails
 - `GET /override` returns `{override: DevOverride | null}` (0129). Refusals: `not_owner`, `app_not_found`, `mfa_required`.
-- `PUT /override` body `{url, release_id}` (strict; `url` 1 to 512 characters) returns `{override: DevOverride}` (0129). The route reads the override first (so only the owner gets further), refuses a session without its second factor (`mfa_required`) before any lookup, runs `parseOverrideUrl`, and for a public host resolves the name: an address refused is `url_denied`, any other lookup failure `url_invalid`, both with `field: "url"`. Loopback is never looked up and the URL is never fetched or logged. The database then checks everything again and counts the save.
+- `PUT /override` body `{url, release_id}` (strict; `url` 1 to 512 characters) returns `{override: DevOverride}` (0129). The route reads the override first (so only the owner gets further), refuses a session without its second factor (`mfa_required`) before any lookup, runs `parseOverrideUrl`, and for a public host resolves the name: an address refused is `url_denied`, any other lookup failure `url_invalid`, both with `field: "url"`. Loopback is never looked up and the URL is never fetched or logged. The database then checks everything again and counts the save. Since 0130 a public host is first claimed with `claim_arcade_override_lookup`, in its own transaction committed before the lookup, so a lookup that fails or a save refused after it still counts: 429 `rate_limited` with `retry_after` past 60 lookups an hour per account, and 403 `publisher_blocked` (or `banned`, `mfa_required`) before any lookup is made. A loopback URL claims nothing. This ceiling replaced phase 1.5's reasoning that the lookups needed none while publishers were invited.
+- Since 0130 the release and listing routes pass a `url_denied` that says why as `detail`, with the input as `field`: from the database (DETAIL `idn` or `network`, the input in HINT) and from the static rules (`canonicalUrl` in `route-input.ts`, `idn_invalid`, `idn_script` or `idn_confusable` with the field the route names). Every other refusal keeps DETAIL as `field` (`refusals.ts`, `fieldName`: only a word shaped as an input's name, `^[a-z0-9_.-]{1,60}$`, is passed on). The static rules refuse any URL that is not printable ASCII (`url_invalid`): a client sends an internationalized host as its A-labels, as the portal does (arcade.md 3.1).
 - `DELETE /override` returns `{override: null}` (0129), also when there was nothing to clear; never limited.
 - The three override routes are `sessionOnly`, `noStore`, `bucket` `read` (GET) or `write`, and need no `recentSignIn`.
 - `DELETE /api/v1/account/apps/{id}` maps `remove_from_arcade_first` to 409 with that reason.
 - `GET /api/v1/account/apps` and `GET /api/v1/account/apps/{id}` carry `arcade: ArcadeOwnerSummary | null` on each app (0129, additive; `public.arcade_owner_summary`, null for an app without Arcade). A replica built before it leaves the member out, so readers treat it as optional.
+
+Developer terms, `/api/v1/account/arcade/terms` (0130)
+
+- `POST` body `{terms_version}` (strict, 1 to 32 characters; a client that sends `terms_sha256` gets 400 `fields_invalid`) returns `{terms: {current, accepted}}` (`TermsAcceptResponse`). `sessionOnly` (a key is 403 `forbidden` before the database), no scope, `bucket: "write"`, no `recentSignIn`. The hash is `arcadeTermsSha256()`, the sha256 of the text this build shows, worked out by the route, so a client never vouches for a text it was not shown. A version other than the build's `ARCADE_DEVELOPER_TERMS_VERSION` (`src/features/legal/legal-versions.ts`, re-exported by `legal-content.ts`) is 403 `terms_required` with `field: "terms_version"` without reaching the database, so a replica never records its text's hash under another version's name while a deploy rolls; so is a version the database says is not current. Also 403 `mfa_required` and `banned`, and 429 `rate_limited` with `retry_after` (10 a day). The portal's terms dialog sends the build's version, the one whose text it links.
 
 Player
 
@@ -594,6 +731,15 @@ Notifications: `GET /api/v1/notifications` returns `actor: null` for every syste
 Errors may carry `field`; a refused submit or make-live carries `check`. Where this section says 204 for a v1 route, the answer is 200 with `{data: ...}`.
 
 Staff, `POST /api/moderation` actions (zod, strict, discriminated by `do: "arcade_*"`; the read shapes and `ArcadeAccessOverview` are in `contracts.ts`): `arcade_claim {item_kind, target}`, `arcade_release_claim {item_kind, target}`, `arcade_check {app_id, release_id, kind: "approval"|"staff"}`, `arcade_decide_release {release_id, decision, reasons, note_to_developer, staff_note, checklist, check_id}`, `arcade_decide_listing {listing_id, decision, reasons, note_to_developer, staff_note}`, `arcade_decide_rereview {app_id, decision, reasons, note_to_developer, staff_note, checklist}`, `arcade_app {app_id, action, reason, note, report_ids}`, `arcade_flag {level, app_id, active, reason}`, `arcade_access {kind, profile_id, allowed, note}`, `arcade_denylist {pattern, active, reason}`, `arcade_settings {changes}`. Reads: `GET /api/moderation?arcade=queue|item|published|access|coverage|diff` with the definer readers' JSON, without a `data` envelope. `coverage` (0129) is `ArcadeRereviewCoverage`; `diff` (0129) takes `release`, and optionally `base` and `head` (uuids), and answers `ArcadeCheckDiff`, or 404 `release_not_found` for an unknown release. Since 0129 `arcade_settings {changes}` also takes `rereview_sample_size` (an integer, 0 to `REREVIEW_SAMPLE_MAX` = 10); the access view's `settings` carries it; a queue row adds `rereview_source` (`sample`, `quarterly`, `staff`, `provider_change` or null) and `approved_by_me`; an item adds `rereview` (`ArcadeRereviewInfo`), `approved_by_me`, `claim_rule` (`same_reviewer`, `same_reviewer_exception` or null) and `claim.same_reviewer`; a published game adds `last_reviewed_at` and `rereview: {source, requested_at} | null`. The shapes are in `contracts.ts`. Every playability change invalidates caches; a ban action calls `invalidateArcadeDeveloper`.
+
+Staff since 0130 to 0132 (internal, outside v1; the shapes are in `contracts.ts`; an action answers `{ok: true, data, at}`, and "answers" below is its `data`):
+
+- `arcade_settings {changes}` takes `arcadeSettingsChangesSchema`: the switches and values of 0130 and 0132 within `ARCADE_SETTING_RANGES` (`report_hold_threshold` a multiple of 0.1). A change `arcadeSettingsRestrictive` calls restrictive needs no passkey; anything else may answer `passkey_required`.
+- `arcade_publisher_block {profile_id, blocked, reason}` (a block needs a non-empty reason) and `arcade_network_denylist {kind, value, action, active, reason}` (an `asn` value passes `arcadeAsnValid`) answer `null` and forget no cache: neither changes what players reach.
+- `arcade_denylist {pattern, scope?, active, reason}`: without `scope` (or `host`) the pattern as typed, as before; with `domain` the pattern is a host (never `*.`) and the route keeps `*.` plus its `registrableDomain`, or refuses 400 `{error: "invalid_request", reason: "fields_invalid", field: "pattern"}` for a host that has none (a public suffix, an address). Answers `{pattern}`, the pattern stored. Adding or lifting either scope forgets the cached state of every live game whose host the pattern covers.
+- `arcade_app {app_id, action: "release_hold", reason, note, report_ids}` (0132, passkey) answers `{id, slug, status}` and forgets the game's cache. When the game went from hidden to listed and no flag holds it, the route mails `app_restored` with staff's reason as the note (never the staff note); a hold that was only due mails nothing.
+- Every 400 for an Arcade input refusal adds `field` (from DETAIL: `pattern`, `reason`, `report_ids`, `value`, `kind`, `action`, ...); a `url_denied` with a why adds `detail` and takes `field` from HINT, for example an approval the network verdict refuses: `{error: "invalid_request", reason: "url_denied", field: "entry_url", detail: "network"}`.
+- Reads: `published` takes `state` (`ARCADE_PUBLISHED_STATES`, default `all`) and each item carries `report_hold`; `item` carries `network` and `publisher`; a queue row `publisher` and `network`; `access` carries `publisher_blocks`, `network_denylist` and the new settings. `GET /api/moderation?arcade=domain&host=<host>` answers `{host, registrable_domain, pattern}` (both null when the host has none) with `Cache-Control: private, no-store`, or 400 `{error: {code: "invalid_request", reason: "fields_invalid", field: "host"}}` for a host that does not parse. It reads only the vendored Public Suffix List, never the database, decides nothing and is answered for any signed-in account: the console's "Domínio inteiro" preview. Its type is declared in the console (`arcade-request.ts`), not in `contracts.ts`.
 
 ## 5. SDK contract (platform-engineer to every layer)
 

@@ -21,7 +21,10 @@ import type {
 import { ArcadeListing } from "@/features/arcade/components/portal/arcade-listing";
 import { ArcadeMedia } from "@/features/arcade/components/portal/arcade-media";
 import { ArcadeOverview } from "@/features/arcade/components/portal/arcade-overview";
-import { ArcadePortalProvider } from "@/features/arcade/components/portal/arcade-portal-data";
+import {
+  ArcadePortalProvider,
+  portalFailure,
+} from "@/features/arcade/components/portal/arcade-portal-data";
 import { ArcadeReleases } from "@/features/arcade/components/portal/arcade-releases";
 import { ArcadeHeading } from "@/features/arcade/components/portal/arcade-screen";
 import { ArcadePageSkeleton } from "@/features/arcade/components/portal/arcade-skeletons";
@@ -29,6 +32,13 @@ import {
   PortalField,
   fieldDescribedBy,
 } from "@/features/arcade/components/portal/portal-fields";
+import { savedUrl } from "@/features/arcade/components/portal/portal-rules";
+import { ArcadeTermsAgain } from "@/features/arcade/components/portal/terms-dialog";
+import {
+  ReleaseForm,
+  blankRelease,
+  releaseBody,
+} from "@/features/arcade/components/portal/release-form";
 import {
   CheckGates,
   DataEventsGate,
@@ -103,6 +113,9 @@ const eligibility = {
   adult: true,
   terms: { current: "2026-10-13", accepted: "2026-10-13" },
   banned: false,
+  open_publishing: false,
+  blocked: false,
+  arcade_apps: { used: 0, limit: null },
 } as Eligibility;
 
 function listing(status: string, number: number, extra: Partial<Listing> = {}) {
@@ -768,6 +781,342 @@ test("an account not invited is told whom to ask, and the preview's guide is lin
   );
   assert.match(en, /Ask for an invitation through the contact on the /);
   assert.match(en, />About us<\/a> page\./);
+});
+
+test("with open publishing on, an invited account is told so, and any other counts its games against the limit", () => {
+  const open = { ...eligibility, open_publishing: true };
+  const overview = (state: Eligibility, lang: UiLang = "pt-BR") =>
+    render(
+      createElement(ArcadeOverview, { lang, eligibility: state, app: null }),
+    );
+
+  const invited = overview(open);
+  assert.match(invited, /data-arcade-invited="true">Convidado</);
+  assert.doesNotMatch(invited, /data-criterion="allowlisted"/);
+  assert.doesNotMatch(invited, /data-criterion="arcade_apps"/);
+  // The preview's guide is about invitations, which no longer decide.
+  assert.doesNotMatch(invited, /data-arcade-guide="invite"/);
+  assert.match(overview(open, "en"), />Invited</);
+  assert.match(overview(open, "es"), />Invitado</);
+
+  const stranger: Eligibility = {
+    ...open,
+    allowlisted: false,
+    arcade_apps: { used: 1, limit: 3 },
+  };
+  const room = overview(stranger);
+  assert.doesNotMatch(room, /data-arcade-invited/);
+  assert.doesNotMatch(room, /data-criterion="allowlisted"/);
+  assert.match(room, /data-criterion="arcade_apps" data-ok="true"/);
+  assert.match(room, />Jogos no Arcade: 1 de 3</);
+  assert.match(room, /Uma conta sem convite publica até 3 jogos\./);
+  assert.doesNotMatch(room, /Resolva os requisitos acima/);
+
+  const full: Eligibility = {
+    ...stranger,
+    eligible: false,
+    arcade_apps: { used: 3, limit: 3 },
+  };
+  const html = overview(full);
+  assert.match(html, /data-criterion="arcade_apps">/);
+  assert.match(html, />Jogos no Arcade: 3 de 3</);
+  assert.match(
+    html,
+    /Você chegou ao limite de jogos no Arcade\. Os jogos removidos do Arcade não contam\./,
+  );
+  assert.match(html, /Resolva os requisitos acima para ativar\./);
+  assert.match(overview(full, "en"), />Arcade games: 3 of 3</);
+  assert.match(overview(full, "es"), />Juegos en Arcade: 3 de 3</);
+
+  // While publishing is by invitation, the invitation is what is asked for;
+  // the limit the database also reads for an account not invited is not.
+  const closed = overview({
+    ...eligibility,
+    eligible: false,
+    allowlisted: false,
+    arcade_apps: { used: 0, limit: 3 },
+  });
+  assert.match(closed, /data-criterion="allowlisted"/);
+  assert.doesNotMatch(closed, /data-criterion="arcade_apps"/);
+  assert.doesNotMatch(closed, /data-arcade-invited/);
+});
+
+test("a blocked account reads why first, before and after enabling, in the refusal's own words", () => {
+  const blocked: Eligibility = {
+    ...eligibility,
+    eligible: false,
+    blocked: true,
+    terms: { current: "2026-10-13", accepted: null },
+  };
+  const html = render(
+    createElement(ArcadeOverview, {
+      lang: "pt-BR",
+      eligibility: blocked,
+      app: null,
+    }),
+  );
+  const notice = html.indexOf("data-arcade-blocked");
+  assert.ok(notice >= 0, "no blocked notice");
+  assert.ok(notice < html.indexOf('id="arcade-requirements"'));
+  assert.match(
+    html,
+    /Sua conta não pode publicar no Arcade\. Fale com a equipe pelo contato da página Sobre\./,
+  );
+  // Every requirement is met, so none is said to be missing.
+  assert.doesNotMatch(html, /Resolva os requisitos acima/);
+
+  const enabled = render(
+    createElement(ArcadeOverview, {
+      lang: "en",
+      eligibility: blocked,
+      app: owner(),
+    }),
+  );
+  assert.match(
+    enabled,
+    /data-arcade-blocked[\s\S]*Your account cannot publish on Arcade\./,
+  );
+  assert.ok(
+    enabled.indexOf("data-arcade-blocked") <
+      enabled.indexOf('id="arcade-state"'),
+  );
+  const free = render(
+    createElement(ArcadeOverview, {
+      lang: "pt-BR",
+      eligibility,
+      app: owner(),
+    }),
+  );
+  assert.doesNotMatch(free, /data-arcade-blocked/);
+});
+
+test("terms that changed since the account accepted them come first, with the way to accept them again", () => {
+  const changed: Eligibility = {
+    ...eligibility,
+    terms: { current: "2026-12-01", accepted: "2026-10-13" },
+  };
+  const overview = (
+    state: Eligibility,
+    app: ArcadeOwnerView,
+    lang: UiLang = "pt-BR",
+  ) => render(createElement(ArcadeOverview, { lang, eligibility: state, app }));
+  const html = overview(changed, owner());
+  assert.match(
+    html,
+    /data-arcade-terms-changed[\s\S]*Os termos do Arcade mudaram\. Aceite a nova versão para enviar lançamentos e páginas da loja\./,
+  );
+  assert.match(html, /<button[^>]*>Ler e aceitar<\/button>/);
+  assert.ok(
+    html.indexOf("data-arcade-terms-changed") <
+      html.indexOf('id="arcade-state"'),
+  );
+  assert.match(
+    overview(changed, owner(), "en"),
+    /The Arcade terms changed\. Accept the new version to submit releases and store pages\.[\s\S]*>Read and accept</,
+  );
+  assert.match(
+    overview(changed, owner(), "es"),
+    /Los términos de Arcade cambiaron\. Acepta la nueva versión para enviar lanzamientos y páginas de la tienda\.[\s\S]*>Leer y aceptar</,
+  );
+  // The current terms, or a removed game with nothing left to send: none.
+  assert.doesNotMatch(
+    overview(eligibility, owner()),
+    /data-arcade-terms-changed/,
+  );
+  assert.doesNotMatch(
+    overview(
+      changed,
+      owner({ status: "removed", removed_at: "2026-10-12T12:00:00Z" }),
+    ),
+    /data-arcade-terms-changed/,
+  );
+});
+
+test("a submission refused for changed terms offers the dialog there, as a sign-in refusal offers its step", () => {
+  const said = {
+    "pt-BR": [
+      "Os termos do Arcade para desenvolvedores mudaram desde que você os aceitou. Leia e aceite a nova versão aqui, depois tente de novo.",
+      "Ler e aceitar",
+    ],
+    en: [
+      "The Arcade developer terms changed since you accepted them. Read and accept the new version here, then try again.",
+      "Read and accept",
+    ],
+    es: [
+      "Los términos de Arcade para desarrolladores cambiaron desde que los aceptaste. Lee y acepta la nueva versión aquí, y luego inténtalo de nuevo.",
+      "Leer y aceptar",
+    ],
+  } as const;
+  for (const lang of ["pt-BR", "en", "es"] as const) {
+    const html = render(
+      createElement(ArcadeTermsAgain, { lang, onAccepted() {} }),
+    );
+    const [sentence, action] = said[lang];
+    assert.match(html, /data-arcade-terms-again/, lang);
+    assert.ok(html.includes(sentence), `${lang}: ${sentence}`);
+    // The dialog's own trigger, a button that does not submit the form the
+    // store page's refusal sits in.
+    assert.match(
+      html,
+      new RegExp(
+        `<button[^>]*type="button"[^>]*>(?:<svg[\\s\\S]*?</svg>)?${action}</button>`,
+      ),
+      lang,
+    );
+    assert.ok(!html.includes(String.fromCharCode(0x2014)), lang);
+    assert.doesNotMatch(html, /\stitle="/, lang);
+  }
+});
+
+test("a game held while moderation looks at reports says so, and that a person reviews every hide", () => {
+  const at = "2026-10-14T12:00:00Z";
+  const overview = (app: ArcadeOwnerView, lang: UiLang = "pt-BR") =>
+    render(createElement(ArcadeOverview, { lang, eligibility, app }));
+  const held = owner({
+    status: "hidden",
+    hidden_reason: "reports",
+    notice: { kind: "hidden", reason: "reports", at },
+  });
+  const html = overview(held);
+  assert.match(
+    html,
+    /data-arcade-report-hold="true">O jogo saiu do ar enquanto a moderação analisa denúncias\. Toda ocultação automática é revisada por uma pessoa\.</,
+  );
+  // Nothing is the developer's to do, and the daily check had no part in it.
+  assert.doesNotMatch(html, /data-next-step=/);
+  assert.doesNotMatch(html, /falhou duas/);
+  assert.match(
+    overview(held, "en"),
+    /The game was taken down while moderation looks at reports\. A person reviews every automatic hide\./,
+  );
+  assert.match(
+    overview(held, "es"),
+    /El juego se retiró mientras moderación revisa denuncias\. Una persona revisa cada ocultación automática\./,
+  );
+  const failing = overview(
+    owner({
+      status: "hidden",
+      hidden_reason: "invariant",
+      notice: { kind: "hidden", reason: "invariant", at },
+    }),
+  );
+  assert.doesNotMatch(failing, /data-arcade-report-hold/);
+  assert.match(failing, /Falhou duas verificações seguidas/);
+});
+
+test("an address with accents goes in the ASCII form it is saved in, and the form says which under it", () => {
+  assert.equal(
+    savedUrl("https://jogo.café.com/"),
+    "https://jogo.xn--caf-dma.com/",
+  );
+  assert.equal(
+    savedUrl("  https://café.example/jogo  "),
+    "https://xn--caf-dma.example/jogo",
+  );
+  assert.equal(
+    savedUrl("https://api.café.com", "origin"),
+    "https://api.xn--caf-dma.com",
+  );
+  // A path is kept, for the rules to refuse it as a third party.
+  assert.equal(
+    savedUrl("https://api.café.com/v1", "origin"),
+    "https://api.xn--caf-dma.com/v1",
+  );
+  // ASCII already, not a URL, or a control character the parser would drop
+  // unseen: sent as typed, for the rules to judge.
+  assert.equal(savedUrl("https://jogo.example.com/"), null);
+  assert.equal(savedUrl("https://xn--caf-dma.com/"), null);
+  assert.equal(savedUrl("café"), null);
+  assert.equal(savedUrl("https://jogo.café.com/\ta"), null);
+
+  const body = releaseBody({
+    ...blankRelease(),
+    entry_url: "https://jogo.café.com/",
+    data_events_url: "https://jogo.café.com/eventos",
+    third_parties: [{ origin: "https://api.café.com", purpose: "Placar" }],
+  });
+  assert.equal(body.entry_url, "https://jogo.xn--caf-dma.com/");
+  assert.equal(body.data_events_url, "https://jogo.xn--caf-dma.com/eventos");
+  assert.deepEqual(body.third_parties, [
+    { origin: "https://api.xn--caf-dma.com", purpose: "Placar" },
+  ]);
+
+  const form = (lang: UiLang) =>
+    render(
+      createElement(ReleaseForm, {
+        lang,
+        fields: { ...blankRelease(), entry_url: "https://jogo.café.com/" },
+        onChange() {},
+        invalid: new Set<string>(),
+      }),
+    );
+  const html = form("pt-BR");
+  const saved =
+    /<span id="([^"]+)"[^>]*data-arcade-saved-as="true">Será salvo como <code[^>]*>([^<]+)<\/code>/.exec(
+      html,
+    );
+  assert.ok(saved, "no saved-as line");
+  assert.equal(saved[2], "https://jogo.xn--caf-dma.com/");
+  const input = /<input id="[^"]+-url"[^>]*aria-describedby="([^"]+)"/.exec(
+    html,
+  );
+  assert.ok(input?.[1].split(" ").includes(saved[1]), input?.[1]);
+  // Only the input whose text changes says it.
+  assert.equal(html.match(/data-arcade-saved-as/g)?.length, 1);
+  assert.match(form("en"), />Will be saved as </);
+  assert.match(form("es"), />Se guardará como </);
+});
+
+test("a refused address says why under its input, and a domain too new is said under the entry URL", () => {
+  const refused = (extra: Record<string, unknown>, status = 400) =>
+    portalFailure(
+      new ApiError(
+        status === 409 ? "conflict" : "invalid_request",
+        "refused",
+        status,
+        extra,
+      ),
+      "pt-BR",
+    );
+  const plain = refused({ reason: "url_denied", field: "entry_url" }).message;
+  const idn = refused({
+    reason: "url_denied",
+    detail: "idn",
+    field: "entry_url",
+  });
+  assert.equal(idn.field, "entry_url");
+  assert.equal(idn.message, "Endereços internacionais ainda não são aceitos.");
+  for (const detail of [
+    "idn_invalid",
+    "idn_script",
+    "idn_confusable",
+    "network",
+  ]) {
+    const one = refused({
+      reason: "url_denied",
+      detail,
+      field: "third_parties.0.origin",
+    });
+    assert.equal(one.field, "third_parties.0.origin", detail);
+    assert.notEqual(one.message, plain, detail);
+  }
+  const young = refused({ reason: "domain_too_new" }, 409);
+  assert.equal(young.field, "entry_url");
+  assert.match(young.message, /registrado há pouco tempo/);
+
+  const html = render(
+    createElement(ReleaseForm, {
+      lang: "pt-BR",
+      fields: blankRelease(),
+      onChange() {},
+      invalid: new Set(["entry_url"]),
+      refusal: { field: "entry_url", message: young.message },
+    }),
+  );
+  assert.match(
+    html,
+    /<span id="[^"]+-url-error"[^>]*data-field-error="true">Este domínio foi registrado há pouco tempo/,
+  );
 });
 
 test("a failed gate on the releases page links how to fix it, and a changed page says what may change", () => {

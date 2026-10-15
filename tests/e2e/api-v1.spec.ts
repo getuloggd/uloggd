@@ -1820,12 +1820,58 @@ test.describe("api v1", () => {
       const gameId = (await made.json()).data.id as string;
       const place = await web.get(`/api/v1/account/apps/${gameId}/arcade`);
       expect(place.status(), await place.text()).toBe(200);
-      const terms = (await place.json()).data.eligibility.terms.current;
+      const eligibility = (await place.json()).data.eligibility;
+      const terms = eligibility.terms.current;
+      // 0130's members: the publishing mode (another spec may switch it, so
+      // only its type here), no block, and no limit for an invited account.
+      expect(typeof eligibility.open_publishing).toBe("boolean");
+      expect(eligibility.blocked).toBe(false);
+      expect(eligibility.arcade_apps).toEqual({ used: 0, limit: null });
       const slug = `e2e-apps-${randomBytes(3).toString("hex")}`;
+      // A version other than the one this server shows is named and
+      // refused, and enables nothing.
+      const oldTerms = await web.post(`/api/v1/account/apps/${gameId}/arcade`, {
+        data: { slug, terms_version: "2020-01-01" },
+      });
+      expect(oldTerms.status(), await oldTerms.text()).toBe(403);
+      expect((await oldTerms.json()).error).toMatchObject({
+        code: "forbidden",
+        reason: "terms_required",
+        field: "terms_version",
+      });
       const enabled = await web.post(`/api/v1/account/apps/${gameId}/arcade`, {
         data: { slug, terms_version: terms },
       });
       expect(enabled.status(), await enabled.text()).toBe(201);
+      const after = await web.get(`/api/v1/account/apps/${gameId}/arcade`);
+      expect((await after.json()).data.eligibility.arcade_apps).toEqual({
+        used: 1,
+        limit: null,
+      });
+
+      // Accepting the current terms again answers them as eligibility reads
+      // them; the hash is the server's, and a version not current is named.
+      const accepted = await web.post("/api/v1/account/arcade/terms", {
+        data: { terms_version: terms },
+      });
+      expect(accepted.status(), await accepted.text()).toBe(200);
+      expect(await accepted.json()).toEqual({
+        data: { terms: { current: terms, accepted: terms } },
+      });
+      const stale = await web.post("/api/v1/account/arcade/terms", {
+        data: { terms_version: "2020-01-01" },
+      });
+      expect(stale.status(), await stale.text()).toBe(403);
+      expect((await stale.json()).error).toMatchObject({
+        code: "forbidden",
+        reason: "terms_required",
+        field: "terms_version",
+      });
+      const hashed = await web.post("/api/v1/account/arcade/terms", {
+        data: { terms_version: terms, terms_sha256: "a".repeat(64) },
+      });
+      expect(hashed.status(), await hashed.text()).toBe(400);
+      expect((await hashed.json()).error.reason).toBe("fields_invalid");
 
       const listed = await web.get("/api/v1/account/apps");
       expect(listed.status(), await listed.text()).toBe(200);
@@ -1877,6 +1923,13 @@ test.describe("api v1", () => {
         expect(withKey.status(), path).toBe(403);
         expect((await withKey.json()).error.code).toBe("forbidden");
       }
+      // Nor does it accept terms for the person.
+      const keyTerms = await request.post("/api/v1/account/arcade/terms", {
+        headers: bearer(key.token),
+        data: { terms_version: terms },
+      });
+      expect(keyTerms.status()).toBe(403);
+      expect((await keyTerms.json()).error.code).toBe("forbidden");
     } finally {
       await context.close();
     }

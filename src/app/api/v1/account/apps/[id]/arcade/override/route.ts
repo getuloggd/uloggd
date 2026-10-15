@@ -11,6 +11,7 @@ import {
 import { parseOverrideUrl } from "@/features/arcade/url-rules";
 import { readDevOverride } from "@/features/arcade/server/readers";
 import {
+  claimOverrideLookup,
   clearDevOverride,
   setDevOverride,
 } from "@/features/arcade/server/arcade-calls";
@@ -55,13 +56,14 @@ export const GET = apiRoute({
  * addresses only, as a release's does before it is fetched; loopback is the
  * owner's own machine and is not looked up at all.
  *
- * The lookup itself is counted against nothing: the 20 saves are claimed by
- * the write, after every check passes, so a refused name costs the owner no
- * save, and a session spends no key bucket. Only the app's owner on a
- * second-factor session reaches it (publishers are invited in phase 1), a
- * banned one or one whose app was removed included, since the read lets them
- * see their own app; a ceiling of its own would need an allowance claimed in
- * the database before the lookup.
+ * The 20 saves are claimed by the write, after every check passes, so a
+ * refused name costs the owner no save, and a session spends no key bucket.
+ * The lookups have a ceiling of their own instead (0130): 60 an hour per
+ * account, claimed in the database before the name is resolved, whatever
+ * the lookup then finds. With open publishing anyone may become an owner,
+ * so the read and the second factor alone no longer bound how often a
+ * replica looks a name up. The claim also refuses, before any lookup, what
+ * the save would: a ban, a publisher block.
  */
 export const PUT = apiRoute({
   sessionOnly: true,
@@ -87,6 +89,9 @@ export const PUT = apiRoute({
     });
     if (!verdict.ok) throw arcadeFailure(verdict.reason, { field: "url" });
     if (!verdict.loopback) {
+      // Its own transaction, committed before the lookup: a lookup that
+      // fails, or a save refused after it, still counts.
+      await db((client) => claimOverrideLookup(client, appId));
       try {
         await resolvePublicAddresses(new URL(verdict.href).hostname);
       } catch (error) {

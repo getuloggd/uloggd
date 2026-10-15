@@ -6,6 +6,7 @@ import {
   createSignalCollector,
   emptySignals,
 } from "./html-signals";
+import type { GatheredNetworkFacts, NetworkFacts } from "./network-facts";
 import {
   PublicFetchError,
   publicFetch,
@@ -14,6 +15,7 @@ import {
   type PublicFetchResult,
   type Resolve,
 } from "@/server/net/public-fetch";
+import { registrableDomain } from "@/server/net/registrable-domain";
 
 /**
  * The server-side check of a release's URL (docs/architecture/arcade.md
@@ -27,6 +29,10 @@ import {
  * signals. The URL always comes from the database (a pending check or a
  * claimed re-check); the rules run again here anyway, so a rule tightened
  * after registration applies to the next check.
+ *
+ * The host's registrable domain is recorded on every check, and with it the
+ * network facts the caller's `networkFacts` gathers (network-facts.ts): they
+ * start with the check and never decide a gate.
  *
  * It never throws for anything the site does. The routes serialise the
  * result with `arcadeUrlCheckJson` for `private.complete_arcade_url_check`.
@@ -55,6 +61,10 @@ export type ArcadeUrlCheckResult = {
     tlsSpkiSha256: string | null;
     hsts: string | null;
     provider: string | null;
+    /** Under the Public Suffix List; null without a valid host or domain. */
+    registrableDomain: string | null;
+    /** Null when nothing was looked up (see network-facts.ts). */
+    facts: NetworkFacts | null;
   };
   signals: Signals;
   dataEvents: { checked: boolean; ok: boolean | null; error: string | null };
@@ -202,6 +212,11 @@ function failure(error: unknown) {
 type Dependencies = {
   resolve?: Resolve;
   resolveCname?: (name: string) => Promise<string[]>;
+  /** `gatherNetworkFacts` from a request; without it nothing is looked up. */
+  networkFacts?: (input: {
+    host: string;
+    addresses: PromiseLike<readonly string[]>;
+  }) => Promise<GatheredNetworkFacts>;
 };
 
 async function checkProof(
@@ -302,6 +317,8 @@ export async function runArcadeUrlCheck(
       tlsSpkiSha256: null,
       hsts: null,
       provider: null,
+      registrableDomain: null,
+      facts: null,
     },
     signals: emptySignals(),
     dataEvents: { checked: false, ok: null, error: null },
@@ -324,6 +341,23 @@ export async function runArcadeUrlCheck(
   const exempt = e2eOrigins.includes(entry.origin);
   const fetchOptions = { e2eOrigins, resolve: dependencies.resolve };
   const addresses = new Set<string>();
+  const host = new URL(entry.origin).hostname;
+  result.network.registrableDomain = registrableDomain(host);
+  // The registration lookup runs alongside the fetches below, and the
+  // address lookups once those know the addresses, so the lookups add at
+  // most about one budget (network-facts.ts) to a check, never two. Their
+  // failure is no facts, never a failed check.
+  let addressesKnown: (found: string[]) => void = () => {};
+  const facts = dependencies.networkFacts
+    ? dependencies
+        .networkFacts({
+          host,
+          addresses: new Promise<string[]>((resolve) => {
+            addressesKnown = resolve;
+          }),
+        })
+        .catch(() => null)
+    : Promise.resolve(null);
   const [proof, page, cnameChain] = await Promise.all([
     checkProof(entry.origin, input.appId, fetchOptions),
     publicFetch(entry.href, {
@@ -335,19 +369,18 @@ export async function runArcadeUrlCheck(
     }).catch((error: unknown) => failure(error)),
     exempt
       ? Promise.resolve<string[]>([])
-      : resolveCnameChain(
-          new URL(entry.origin).hostname,
-          dependencies.resolveCname,
-        ),
+      : resolveCnameChain(host, dependencies.resolveCname),
   ]);
   result.proof = proof.proof;
   if (proof.response) record(addresses, proof.response);
+  if (typeof page !== "string") record(addresses, page);
+  // The scripts are same-origin: the host's addresses are known now.
+  addressesKnown([...addresses]);
 
   let tls: PublicFetchResult["tls"] = proof.response?.tls ?? null;
   if (typeof page === "string") {
     result.error = page;
   } else {
-    record(addresses, page);
     tls = page.tls ?? tls;
     const contentType = contentTypeOf(first(page.headers, "content-type"));
     const redirected = page.status >= 300 && page.status < 400;
@@ -391,6 +424,7 @@ export async function runArcadeUrlCheck(
   result.network.tlsSpkiSha256 = tls?.spkiSha256 || null;
   result.network.provider = providerOf(cnameChain, result.network.tlsIssuer);
   result.dataEvents = await dataEvents;
+  result.network.facts = (await facts)?.facts ?? null;
   return result;
 }
 
@@ -541,6 +575,11 @@ export function arcadeUrlCheckJson(result: ArcadeUrlCheckResult) {
       tls_spki_sha256: result.network.tlsSpkiSha256,
       hsts: result.network.hsts,
       provider: result.network.provider,
+      // Always sent, null when unknown. `facts` is null when nothing was
+      // looked up, which the database reads as unknown, as it would a
+      // missing key.
+      registrable_domain: result.network.registrableDomain,
+      facts: result.network.facts,
     },
     signals: result.signals,
     data_events: result.dataEvents,
