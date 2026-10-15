@@ -24,7 +24,8 @@ never print or open that file's values.
 2. `git status --short` is empty: the artifact reports HEAD, so the tree must
    be exactly HEAD. Do not stash or discard the user's work to get there; ask.
 3. Pending database migrations needed by this commit have been applied to
-   production by the user (`npm run db:apply`) and are compatible with the
+   production by the user (`npm run db:apply` for `db/migrations`,
+   `npm run catalog:migrate` for `db/catalog`) and are compatible with the
    build still running.
 4. No local server or Playwright run is alive (the `local-test-stack` skill,
    step 2): a running server locks `qirvox/node/*.node` and the Linux cross
@@ -67,6 +68,13 @@ read-only replica checks, the first replica alone until its search reports
   servers, inspect then remove the untracked
   `qirvox/node/.napi-rs-filesystem-transaction.swp/` (check `git status`
   shows tracked files untouched), retry.
+- The deploy waits on the first replica with
+  `down: the catalogue lacks a migration this build needs (catalog:migrate)`:
+  its health reports `checks.catalogSchema: false`
+  (`docs/operations/local-ci-and-deploy.md`, "Migrations come first").
+  Running `catalog:migrate` is the owner's call; within the 15-minute wait
+  the deploy then goes on by itself. `down: the catalogue does not answer`
+  is a connection problem, not a migration.
 - After the first replica: the script stops before touching the next one and
   says which replicas run which build. Report that exactly; rolling back is
   redeploying the previous commit, and it is the user's decision.

@@ -4,8 +4,20 @@ import {
   CATALOG_FIELD_POLICY_VERSION,
   IGDB_GAME_TOP_LEVEL_FIELDS,
 } from "../igdb/catalog-field-policy";
+import { websiteRows, type WebsiteRow } from "../igdb/catalog-websites";
 
 type Queryable = Pool | PoolClient;
+
+/**
+ * The first field policy whose complete writes keep `catalog.game_websites`.
+ * A row stored under an older one, or only ever as a card, was never
+ * tracked: its payload is the only record of the links it listed, and
+ * `refreshed_at` says when.
+ */
+export const WEBSITE_TRACKING_POLICY = 4;
+
+/** What an untracked stored row listed, and when it was written. */
+type StoredWebsites = { storedAt: string; rows: Map<string, WebsiteRow> };
 
 export interface CatalogRepository {
   byIds(ids: number[], detail?: boolean): Promise<CatalogDocument[]>;
@@ -77,12 +89,40 @@ const validGame = (row: CatalogDocument) =>
   row.slug.length > 0;
 
 /**
+ * One link as `trackWebsites` sends it. `storedAt` is the `refreshed_at` of
+ * the untracked stored document that listed it; `gone` marks a link that
+ * document had and the new one dropped.
+ */
+const trackedRow = (
+  gameId: number,
+  website: WebsiteRow,
+  storedAt: string | null,
+  gone = false,
+) => ({
+  game_id: gameId,
+  url: website.url,
+  host: website.host,
+  igdb_website_id: website.igdbWebsiteId,
+  type: website.type,
+  trusted: website.trusted,
+  stored_at: storedAt,
+  gone,
+});
+
+/**
  * Durable public catalogue in PostgreSQL. Reads exclude nothing by id or
  * slug (a tombstoned game a library still points at keeps resolving);
  * search and discovery exclude tombstones themselves.
  */
 export class PostgresCatalogRepository implements CatalogRepository {
-  constructor(readonly pool: Queryable) {}
+  /**
+   * `fieldPolicy` is the policy this build writes under. Only tests pass
+   * another one, to play an older build during a rolling deploy.
+   */
+  constructor(
+    readonly pool: Queryable,
+    readonly fieldPolicy = CATALOG_FIELD_POLICY_VERSION,
+  ) {}
 
   async byIds(ids: number[], detail = false) {
     if (!ids.length) return [];
@@ -110,6 +150,11 @@ export class PostgresCatalogRepository implements CatalogRepository {
    * lifted by a document IGDB updated after the deletion was recorded, so a
    * late event cannot resurrect a deleted game. A slug that moved to another
    * id is released first, inside the same statement's transaction.
+   *
+   * The websites of every complete document written are brought up to date
+   * in the same transaction (`trackWebsites`). Documents go in id order, so
+   * two batches that share games lock them in the same order and wait for
+   * each other instead of deadlocking.
    */
   async upsert(rows: CatalogDocument[], detail = true): Promise<UpsertResult> {
     const documents = [
@@ -119,12 +164,17 @@ export class PostgresCatalogRepository implements CatalogRepository {
           .map(policyDocument)
           .map((row) => [row.id, row]),
       ).values(),
-    ];
+    ].sort((a, b) => a.id - b.id);
     if (!documents.length) return { written: 0, skipped: rows.length };
     const json = JSON.stringify(documents);
+    // A card says too little to tell a removed link from one it left out.
+    const tracking = detail && this.fieldPolicy >= WEBSITE_TRACKING_POLICY;
     const { rowCount } = await this.inTransaction(async (client) => {
       await this.releaseSlugs(client, "catalog.games", documents);
-      return client.query(
+      const stored = tracking
+        ? await this.untrackedWebsites(client, documents)
+        : new Map<number, StoredWebsites>();
+      const result = await client.query<{ id: string }>(
         `with capacity as materialized (select catalog.assert_capacity()),
       incoming as (
         select
@@ -202,15 +252,189 @@ export class PostgresCatalogRepository implements CatalogRepository {
         -- recent: the next complete fetch carries the change.
         and (excluded.detail_complete or not catalog.games.detail_complete)
         and (catalog.games.deleted_at is null
-             or excluded.igdb_updated_at > extract(epoch from catalog.games.deleted_at))`,
-        [json, detail, CATALOG_FIELD_POLICY_VERSION],
+             or excluded.igdb_updated_at > extract(epoch from catalog.games.deleted_at))
+      returning id`,
+        [json, detail, this.fieldPolicy],
       );
+      if (tracking && result.rows.length)
+        await this.trackWebsites(
+          client,
+          documents,
+          new Set(result.rows.map((row) => Number(row.id))),
+          stored,
+        );
+      return result;
     });
     await this.upsertEmbeddedEntities(documents);
     return {
       written: rowCount ?? 0,
       skipped: rows.length - (rowCount ?? 0),
     };
+  }
+
+  /**
+   * The links each untracked game listed, read before the write replaces its
+   * payload. The rows stay locked, in id order, until the transaction ends:
+   * an older build writing the same game in between would otherwise leave a
+   * date that belongs to a document no longer stored.
+   */
+  private async untrackedWebsites(
+    client: Queryable,
+    documents: CatalogDocument[],
+  ) {
+    const { rows } = await client.query<{
+      id: string;
+      stored_at: string;
+      websites: unknown;
+    }>(
+      `select id, to_json(refreshed_at)#>>'{}' as stored_at, payload->'websites' as websites
+       from catalog.games
+       where id = any($1::bigint[]) and (field_policy_version < $2 or not detail_complete)
+       order by id
+       for update`,
+      [documents.map((document) => document.id), WEBSITE_TRACKING_POLICY],
+    );
+    return new Map<number, StoredWebsites>(
+      rows.map((row) => [
+        Number(row.id),
+        {
+          storedAt: row.stored_at,
+          rows: new Map(
+            websiteRows({ websites: row.websites }).map((website) => [
+              website.url,
+              website,
+            ]),
+          ),
+        },
+      ]),
+    );
+  }
+
+  /**
+   * Brings `catalog.game_websites` in line with the complete documents just
+   * written.
+   *
+   * A link already tracked keeps its first-seen date. A new one is dated by
+   * the stored document that already listed it (that document's
+   * `refreshed_at`, a lower bound on its age), else observed now; a link
+   * that stored document had and this one dropped is kept as removed. A
+   * tracked link the document no longer lists is marked removed, and one
+   * that comes back starts a new presence.
+   *
+   * A type that arrives for a link known only from documents that could not
+   * carry one (before field policy 4) is assumed to date from
+   * `present_since` (`first_typed`). Every other type is observed when it is
+   * written: on a new or returning link, on a change, or for a link first
+   * seen without one. A document that states no type clears it rather than
+   * keep a value IGDB no longer gives.
+   *
+   * `type_observed_at` is when this write saw the current type, never
+   * backdated, so an assumed `type_since` cannot age a type IGDB changed
+   * before tracking began. Every date this write sets is at least the dates
+   * already on the row: a write that started before another committed has an
+   * older `now()`, and the order present_since <= type_since <=
+   * type_observed_at must still hold.
+   *
+   * A row changes only when something in it did, so rewriting a game with
+   * the same links leaves no dead tuples.
+   */
+  private async trackWebsites(
+    client: Queryable,
+    documents: CatalogDocument[],
+    written: Set<number>,
+    stored: Map<number, StoredWebsites>,
+  ) {
+    const listed: ReturnType<typeof trackedRow>[] = [];
+    for (const document of documents) {
+      if (!written.has(document.id)) continue;
+      const before = stored.get(document.id);
+      const present = websiteRows(document);
+      for (const website of present)
+        listed.push(
+          trackedRow(
+            document.id,
+            website,
+            before?.rows.has(website.url) ? before.storedAt : null,
+          ),
+        );
+      if (!before) continue;
+      const kept = new Set(present.map((website) => website.url));
+      for (const website of before.rows.values())
+        if (!kept.has(website.url))
+          listed.push(
+            trackedRow(
+              document.id,
+              { ...website, type: null, trusted: null },
+              before.storedAt,
+              true,
+            ),
+          );
+    }
+    const json = JSON.stringify(listed);
+    await client.query(
+      `update catalog.game_websites w
+       set removed_at = greatest(now(), w.present_since), updated_at = now()
+       where w.game_id = any($1::bigint[]) and w.removed_at is null
+         and not exists (
+           select 1 from jsonb_to_recordset($2::jsonb) as i(game_id bigint, url text, gone boolean)
+           where i.game_id = w.game_id and i.url = w.url and not i.gone)`,
+      [[...written], json],
+    );
+    if (!listed.length) return;
+    await client.query(
+      `insert into catalog.game_websites as w(game_id,url,host,igdb_website_id,type,trusted,
+        first_seen_at,first_seen_basis,present_since,type_since,type_since_basis,type_observed_at,
+        removed_at,updated_at)
+      select i.game_id,i.url,i.host,i.igdb_website_id,i.type,i.trusted,
+        s.seen,
+        case when i.stored_at is null then 'observed' else 'stored_document' end,
+        s.seen,
+        case when i.type is not null then s.seen end,
+        case when i.type is null then null when i.stored_at is null then 'observed' else 'first_typed' end,
+        case when i.type is not null then greatest(now(),s.seen) end,
+        case when i.gone then greatest(now(),s.seen) end,
+        now()
+      from jsonb_to_recordset($1::jsonb) as i(game_id bigint,url text,host text,igdb_website_id bigint,
+        type integer,trusted boolean,stored_at timestamptz,gone boolean)
+      cross join lateral (select coalesce(i.stored_at,now()) as seen) s
+      on conflict(game_id,url) do update set
+        host=excluded.host,igdb_website_id=excluded.igdb_website_id,type=excluded.type,
+        trusted=excluded.trusted,removed_at=null,
+        -- A link that comes back starts a new presence, and so does its type.
+        present_since=case when w.removed_at is null then w.present_since
+          else greatest(now(),w.first_seen_at) end,
+        -- Assumed only while the stored document's listing is the one still
+        -- running: a link that came back was seen without a type by this
+        -- policy, so a type it gains later is a change.
+        type_since=case
+          when excluded.type is null then null
+          when w.removed_at is not null then greatest(now(),w.first_seen_at)
+          when w.type = excluded.type then w.type_since
+          when w.type is null and w.first_seen_basis = 'stored_document'
+            and w.present_since = w.first_seen_at then w.present_since
+          else greatest(now(),w.present_since) end,
+        type_since_basis=case
+          when excluded.type is null then null
+          when w.removed_at is not null then 'observed'
+          when w.type = excluded.type then w.type_since_basis
+          when w.type is null and w.first_seen_basis = 'stored_document'
+            and w.present_since = w.first_seen_at then 'first_typed'
+          else 'observed' end,
+        type_observed_at=case
+          when excluded.type is null then null
+          when w.removed_at is not null then greatest(now(),w.first_seen_at)
+          when w.type = excluded.type then w.type_observed_at
+          else greatest(now(),w.present_since) end,
+        updated_at=now()
+      -- A dropped link from the stored document never overwrites a tracked one.
+      where excluded.removed_at is null
+        and (w.removed_at is not null
+          or w.type is distinct from excluded.type
+          or w.trusted is distinct from excluded.trusted
+          or w.igdb_website_id is distinct from excluded.igdb_website_id
+          or w.host is distinct from excluded.host)`,
+      [json],
+    );
   }
 
   /**

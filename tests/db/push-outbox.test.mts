@@ -11,6 +11,22 @@ import {
 } from "./harness.mts";
 const skip = !hasDatabase;
 
+/**
+ * Puts a test's own jobs first in the claim order (available_at, then
+ * created_at). The test database is shared with E2E runs, whose
+ * notifications leave jobs pending (the test server has no push worker), so
+ * a claim would otherwise take one of those instead.
+ */
+async function claimFirst(
+  db: { query: (text: string, values: unknown[]) => Promise<unknown> },
+  notificationIds: string[],
+) {
+  await db.query(
+    "update private.push_outbox set available_at = now() - interval '100 years' where notification_id = any($1::uuid[])",
+    [notificationIds],
+  );
+}
+
 test(
   "notification triggers enqueue inside the same transaction and never perform HTTP",
   { skip },
@@ -74,6 +90,7 @@ test(
         "insert into public.notifications(recipient_id,actor_id,kind) values($1,$2,'follow') returning id",
         [ordinary.id, other.id],
       );
+      await claimFirst(tx, [notice.id]);
       const [job] = await tx.query<{
         notification_id: string;
         lease_token: string;
@@ -183,6 +200,7 @@ test(
         "insert into public.notifications(recipient_id,actor_id,kind) values($1,$2,'follow') returning id",
         [ordinary.id, other.id],
       );
+      await claimFirst(tx, [notice.id]);
       const [job] = await tx.query<{ lease_token: string }>(
         "select * from private.claim_push_jobs(16)",
       );
@@ -234,6 +252,7 @@ test(
           "insert into public.notifications(id,recipient_id,actor_id,kind,target_id) values($1,$2,$3,'review_like',$1)",
           [id, ...users.ids],
         );
+      await claimFirst(root, ids);
       await Promise.all([a.query("begin"), b.query("begin")]);
       const results = await Promise.all([
         a.query("select * from private.claim_push_jobs(1)"),

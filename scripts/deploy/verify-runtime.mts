@@ -69,6 +69,19 @@ for (const name of connections) {
       ).rows[0].migrated
     )
       throw new Error("Runtime media migration missing");
+    // From field policy 4 the games upsert writes catalog.game_websites in
+    // every transaction, so this build fails every catalogue write until
+    // catalogue migration 0007 has run. Asked as uloggd_catalog, the role
+    // that writes it; the migration creates the table and its grant together.
+    if (
+      name === "CATALOG_DATABASE_URL" &&
+      !(
+        await client.query(
+          "select to_regclass('catalog.game_websites') is not null as migrated",
+        )
+      ).rows[0].migrated
+    )
+      throw new Error("Catalogue migration 0007 missing");
     console.info("runtime.database.verified", {
       database: name,
       tlsVerified: true,

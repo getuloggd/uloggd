@@ -99,12 +99,26 @@ const SHOWN = new Set([
 /**
  * Whether a replica's /api/health/replica answer lets a rolling deploy move
  * on: it serves (up, or degraded while Qirvox warms or Redis is out) and it
- * runs the commit just deployed.
+ * runs the commit just deployed. A replica down because the catalogue lacks
+ * a table its build writes says so, since the cure is a migration rather
+ * than waiting: once `catalog:migrate` has run, the next answer is healthy
+ * and the deploy goes on. Only when the catalogue itself answered: an
+ * unreachable one fails both probes, and is not a missing migration.
  */
 export function replicaReady(health, commit) {
   if (!health || typeof health !== "object")
     return { ready: false, reason: "no answer" };
-  if (health.status === "down") return { ready: false, reason: "down" };
+  if (health.status === "down")
+    return {
+      ready: false,
+      reason:
+        health.checks?.catalog === true &&
+        health.checks?.catalogSchema === false
+          ? "down: the catalogue lacks a migration this build needs (catalog:migrate)"
+          : health.checks?.catalog === false
+            ? "down: the catalogue does not answer"
+            : "down",
+    };
   if (health.status !== "up" && health.status !== "degraded")
     return { ready: false, reason: "unknown status" };
   if (commit && health.build?.commit !== commit)

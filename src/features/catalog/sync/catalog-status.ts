@@ -1,12 +1,91 @@
 import type { Pool } from "pg";
+import { WEBSITE_TRACKING_POLICY } from "@/integrations/catalog-postgres/catalog-repository";
+import {
+  IGDB_OFFICIAL_WEBSITE_TYPE,
+  isOfficialWebsiteTypeName,
+} from "@/integrations/igdb/catalog-websites";
 
 /**
  * Everything ops needs to know about the catalogue in one read: what is
  * stored, how big it is and how far from the 8 GiB ceiling, how the relevance
- * tiers fall, where each job stands, the webhook inbox and the embed
- * registry. Counts and timestamps only: no row, no credential.
+ * tiers fall, where each job stands, the webhook inbox, the embed registry
+ * and the website history. Counts and timestamps only: no row, no credential.
  */
 export const CATALOG_STORAGE_CEILING = 8 * 1024 ** 3;
+
+/**
+ * The website history (catalog 0007): how many links it holds, how many are
+ * official or removed now, how many games have typed links out of those
+ * stored, how many were written under field policy 4, and whether
+ * `website_types` id 1 still names the official site. The re-walk is done
+ * when `games_tracked` reaches `games_total`. Null before 0007, so the status
+ * still answers while the migration waits.
+ */
+async function websiteStatus(db: Pool) {
+  const {
+    rows: [table],
+  } = await db.query<{ present: boolean }>(
+    "select to_regclass('catalog.game_websites') is not null as present",
+  );
+  if (!table.present) return null;
+  const [links, games, typed, type] = await Promise.all([
+    db.query<{
+      website_rows: number;
+      official_rows: number;
+      removed_rows: number;
+      bytes: string;
+    }>(`select count(*)::int as website_rows,
+        count(*) filter (where type = ${IGDB_OFFICIAL_WEBSITE_TYPE} and removed_at is null)::int as official_rows,
+        count(*) filter (where removed_at is not null)::int as removed_rows,
+        pg_total_relation_size('catalog.game_websites')::bigint as bytes
+        from catalog.game_websites`),
+    db.query<{ games_total: number; games_tracked: number }>(
+      `select count(*)::int as games_total,
+        count(*) filter (where field_policy_version >= $1 and detail_complete)::int as games_tracked
+        from catalog.games where deleted_at is null`,
+      [WEBSITE_TRACKING_POLICY],
+    ),
+    // Its own statement, so the games count above and this one each get the
+    // whole statement timeout; counted from the typed links rather than by
+    // probing them once per game.
+    db.query<{ games_with_types: number }>(
+      `select count(distinct w.game_id)::int as games_with_types
+        from catalog.game_websites w join catalog.games g on g.id = w.game_id
+        where g.deleted_at is null and w.type is not null and w.removed_at is null`,
+    ),
+    db.query<{ name: string | null }>(
+      "select (select name from catalog.entities where kind = 'website_types' and id = $1) as name",
+      [IGDB_OFFICIAL_WEBSITE_TYPE],
+    ),
+  ]);
+  const [link] = links.rows;
+  const [counted] = games.rows;
+  return {
+    website_rows: link.website_rows,
+    official_rows: link.official_rows,
+    removed_rows: link.removed_rows,
+    bytes: Number(link.bytes),
+    games_total: counted.games_total,
+    games_tracked: counted.games_tracked,
+    games_with_types: typed.rows[0].games_with_types,
+    type_table_verified: isOfficialWebsiteTypeName(type.rows[0]?.name),
+  };
+}
+
+/**
+ * The website history is counted over every link (about a million once the
+ * re-walk is done), on the site under its catalogue pool's 3 s statement
+ * timeout. When that fails it says so on its own, so ops keeps the sizes,
+ * jobs and inbox the status existed for; the route would otherwise answer
+ * 503 for all of it.
+ */
+const websiteStatusOrUnavailable = (db: Pool) =>
+  websiteStatus(db).catch((error: unknown) => {
+    console.warn(
+      `[catalog] website status unavailable: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return { error: "unavailable" as const };
+  });
 
 export async function catalogStatus(db: Pool) {
   const [
@@ -18,6 +97,7 @@ export async function catalogStatus(db: Pool) {
     inbox,
     community,
     embeds,
+    websites,
   ] = await Promise.all([
     db.query(`select pg_database_size(current_database())::bigint as database_bytes,
         sum(pg_relation_size(c.oid)) filter (where c.relkind='r')::bigint as table_bytes,
@@ -52,6 +132,7 @@ export async function catalogStatus(db: Pool) {
     db.query(
       "select status, count(*)::int as count from catalog.game_embeds group by 1 order by 1",
     ),
+    websiteStatusOrUnavailable(db),
   ]);
   const size = Object.fromEntries(
     Object.entries(sizes.rows[0]).map(([key, value]) => [key, Number(value)]),
@@ -76,5 +157,6 @@ export async function catalogStatus(db: Pool) {
     embeds: Object.fromEntries(
       embeds.rows.map((row) => [row.status, row.count]),
     ),
+    websites,
   };
 }

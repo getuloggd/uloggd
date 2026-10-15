@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  CATALOG_FIELD_POLICY_VERSION,
   IGDB_COMPANY_CATALOG_FIELDS,
+  IGDB_ENTITY_FIELDS,
   IGDB_EXCLUDED_COMMUNITY_FIELDS,
   IGDB_GAME_CATALOG_FIELDS,
   IGDB_GAME_TOP_LEVEL_FIELDS,
@@ -19,6 +21,33 @@ test("the game field policy is explicit and fits one request", () => {
   assert(Buffer.byteLength(IGDB_GAME_CATALOG_FIELDS) < 4096);
   const fields = fieldsOf(IGDB_GAME_CATALOG_FIELDS);
   assert.equal(new Set(fields).size, fields.length, "no duplicate field");
+});
+
+test("policy 4 asks for each website's type and trust, never the old category", () => {
+  // Stored rows carry the version; a new list must come with a new number,
+  // or documents IGDB has not touched would never be refetched under it.
+  assert.equal(CATALOG_FIELD_POLICY_VERSION, 4);
+  const fields = fieldsOf(IGDB_GAME_CATALOG_FIELDS);
+  for (const field of ["websites.url", "websites.type", "websites.trusted"])
+    assert(fields.includes(field), field);
+  assert(
+    !fields.some((field) => /^websites\.(category|\*)/.test(field)),
+    "websites.category is deprecated upstream and websites.* would take all",
+  );
+  assert(!fields.includes("websites"), "websites are expanded, not bare ids");
+});
+
+test("website types are a lookup table the bootstrap copies", () => {
+  // bootstrap-catalog derives one phase per key (`bootstrap:website_types`)
+  // and stores each row's `type` as the entity name.
+  assert.equal(
+    IGDB_ENTITY_FIELDS.website_types,
+    "fields type,checksum,updated_at;",
+  );
+  for (const [kind, query] of Object.entries(IGDB_ENTITY_FIELDS)) {
+    assert(!/\*/.test(query), `${kind} never fields *`);
+    assert(Buffer.byteLength(query) < 4096, kind);
+  }
 });
 
 test("IGDB community scores are never fetched; only the two named hints are", () => {

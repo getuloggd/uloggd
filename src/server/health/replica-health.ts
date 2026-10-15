@@ -14,6 +14,10 @@
  *   down      it cannot serve: the product database or the catalogue does
  *             not answer. Every replica shares them, so this is rarely one
  *             replica's fault, and a deploy stops rather than spread it.
+ *             Also down when the catalogue lacks a table this build writes:
+ *             the build went out before its catalogue migration, and the
+ *             writes that need it fail. Then it is the build's fault, and
+ *             the deploy stops at the first replica for that reason.
  *
  * Pure (the probes are passed in), so the rules are tested without a
  * database. Nothing secret: no hosts, no errors, no connection strings.
@@ -23,6 +27,8 @@ export type ReplicaStatus = "up" | "degraded" | "down";
 export type ReplicaChecks = {
   database: boolean;
   catalog: boolean;
+  /** Every catalogue table this build writes exists (health-probes.ts). */
+  catalogSchema: boolean;
   /** null when Redis is not configured. */
   redis: boolean | null;
   search: {
@@ -33,7 +39,8 @@ export type ReplicaChecks = {
 };
 
 export function classifyReplica(checks: ReplicaChecks): ReplicaStatus {
-  if (!checks.database || !checks.catalog) return "down";
+  if (!checks.database || !checks.catalog || !checks.catalogSchema)
+    return "down";
   if (checks.redis === false) return "degraded";
   if (checks.search.engine === "qirvox" && checks.search.index !== "ready")
     return "degraded";
