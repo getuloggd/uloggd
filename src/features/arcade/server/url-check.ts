@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import type { Signals } from "../contracts";
 import { arcadeE2eOrigins, parseArcadeUrl } from "../url-rules";
-import { createSignalCollector, emptySignals } from "./html-signals";
+import {
+  SIGNAL_TEXT,
+  createSignalCollector,
+  emptySignals,
+} from "./html-signals";
 import {
   PublicFetchError,
   publicFetch,
@@ -373,7 +377,7 @@ export async function runArcadeUrlCheck(
       collector.document(page.body.toString("utf8"));
       await scanScripts(
         collector.scriptUrls.slice(0, SCRIPTS_MAX),
-        (source) => collector.script(source),
+        collector,
         fetchOptions,
         addresses,
       );
@@ -401,36 +405,112 @@ function record(addresses: Set<string>, response: PublicFetchResult) {
 }
 
 /**
- * Same-origin scripts, a few at a time, within 1 MiB each and 4 MiB in all:
- * each fetch reserves its allowance before it starts and returns what it did
- * not use, so the total holds however the fetches overlap.
+ * Same-origin scripts, a few at a time, within 1 MiB each and 4 MiB in all.
+ * A script's allowance is what the scripts before it in the page left, never
+ * what happened to answer first, so the same site gives the same list and
+ * the same hashes on every check: one whose share depends on earlier scripts
+ * still in flight waits for them before it is requested. An earlier script
+ * still in flight counts at its whole allowance, the most it can read, so
+ * the total holds however the fetches overlap.
+ *
+ * Every script is listed. One fetched is hashed from the bytes already read:
+ * a 200 gets the hash of what it served (of its start when cut at its
+ * allowance), anything else null. One the total left nothing for is never
+ * requested and is listed as cut short with no status or hash, so the staff
+ * diff reads it as unread on that side rather than removed.
  */
 async function scanScripts(
   urls: readonly string[],
-  scan: (source: string) => void,
+  collector: Pick<
+    ReturnType<typeof createSignalCollector>,
+    "script" | "scriptHash"
+  >,
   fetchOptions: { e2eOrigins: readonly string[]; resolve?: Resolve },
   addresses: Set<string>,
 ) {
-  const queue = [...urls];
-  let reserved = 0;
+  // By place in the page: the bytes a script read once it is done, until
+  // then the most it may read (its allowance, a whole one before it has it).
+  const charged = urls.map(() => SCRIPT_BYTES);
+  const done = urls.map(() => false);
+  const settled: Promise<void>[] = [];
+  let next = 0;
+
+  async function allowanceOf(index: number) {
+    for (;;) {
+      let left = SCRIPTS_TOTAL;
+      const running: Promise<void>[] = [];
+      for (let before = 0; before < index; before++) {
+        left -= charged[before];
+        if (!done[before]) running.push(settled[before]);
+      }
+      // A whole allowance even if every earlier script still running reads
+      // all of its own, or nothing earlier still running: either way the
+      // answer can no longer depend on which fetch finishes first.
+      if (left >= SCRIPT_BYTES || !running.length)
+        return Math.max(0, Math.min(SCRIPT_BYTES, left));
+      await Promise.race(running);
+    }
+  }
+
+  async function scan(index: number) {
+    const url = urls[index];
+    const allowance = await allowanceOf(index);
+    charged[index] = allowance;
+    if (allowance === 0) {
+      collector.scriptHash({
+        url: url.slice(0, SIGNAL_TEXT),
+        status: null,
+        sha256: null,
+        bytes: 0,
+        truncated: true,
+      });
+      return;
+    }
+    try {
+      const response = await publicFetch(url, {
+        method: "GET",
+        headers: { accept: "*/*" },
+        maxBytes: allowance,
+        timeoutMs: TIMEOUT_MS,
+        ...fetchOptions,
+      });
+      charged[index] = response.body.length;
+      record(addresses, response);
+      const ok = response.status === 200;
+      collector.scriptHash({
+        url: url.slice(0, SIGNAL_TEXT),
+        status: response.status,
+        sha256: ok
+          ? createHash("sha256").update(response.body).digest("hex")
+          : null,
+        bytes: response.body.length,
+        truncated: response.truncated,
+      });
+      if (ok) collector.script(response.body.toString("utf8"));
+    } catch {
+      charged[index] = 0;
+      collector.scriptHash({
+        url: url.slice(0, SIGNAL_TEXT),
+        status: null,
+        sha256: null,
+        bytes: 0,
+        truncated: false,
+      });
+    }
+  }
+
   async function worker() {
-    for (let url = queue.shift(); url; url = queue.shift()) {
-      const allowance = Math.min(SCRIPT_BYTES, SCRIPTS_TOTAL - reserved);
-      if (allowance <= 0) return;
-      reserved += allowance;
+    while (next < urls.length) {
+      // Claimed in page order, and its promise made before any await, so a
+      // later script always finds every earlier one's.
+      const index = next++;
+      let finish!: () => void;
+      settled[index] = new Promise<void>((resolve) => (finish = resolve));
       try {
-        const response = await publicFetch(url, {
-          method: "GET",
-          headers: { accept: "*/*" },
-          maxBytes: allowance,
-          timeoutMs: TIMEOUT_MS,
-          ...fetchOptions,
-        });
-        reserved -= allowance - response.body.length;
-        record(addresses, response);
-        if (response.status === 200) scan(response.body.toString("utf8"));
-      } catch {
-        reserved -= allowance;
+        await scan(index);
+      } finally {
+        done[index] = true;
+        finish();
       }
     }
   }

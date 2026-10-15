@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, ChevronDown, Minus, X } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { statusPillClass } from "@/components/ui/status-pill";
@@ -10,7 +11,7 @@ import type {
   UrlCheck,
 } from "@/features/arcade/contracts";
 import { arcadeAsciiHost } from "@/features/arcade/components/common/urls";
-import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import {
   asciiUrl,
@@ -29,6 +30,35 @@ import {
  */
 
 const LIST_MAX = 50;
+
+/** A label in the three locales, in the order `tri` takes them. */
+export type CheckCopy = readonly [pt: string, en: string, es: string];
+
+/** The three blocking checks by name, for their rows here and in the diff. */
+export const GATE_LABELS = {
+  proof: ["Prova de controle", "Proof of control", "Prueba de control"],
+  redirect: ["Sem redirecionamento", "No redirect", "Sin redirección"],
+  framing: [
+    "Enquadramento permitido",
+    "Framing allowed",
+    "Enmarcado permitido",
+  ],
+} as const satisfies Record<string, CheckCopy>;
+
+export type CheckGuideKey = keyof typeof GATE_LABELS;
+
+/** The network fingerprint's rows by name, here and in the diff. */
+export const NETWORK_LABELS = {
+  addresses: ["Endereços", "Addresses", "Direcciones"],
+  cname_chain: ["Cadeia CNAME", "CNAME chain", "Cadena CNAME"],
+  provider: ["Provedor", "Provider", "Proveedor"],
+  tls_issuer: [
+    "Emissor do certificado",
+    "Certificate issuer",
+    "Emisor del certificado",
+  ],
+  page_hash: ["Hash da página", "Page hash", "Hash de la página"],
+} as const satisfies Record<string, CheckCopy>;
 
 /** The check in one line: passed or not, which kind, when. */
 export function CheckSummary({
@@ -77,11 +107,14 @@ function Gate({
   title,
   detail,
   lang,
+  guide,
 }: {
   ok: boolean;
   title: string;
   detail: ReactNode;
   lang: UiLang;
+  /** Where the developer reads how to fix it, shown only when it failed. */
+  guide?: string;
 }) {
   return (
     <li className="grid min-w-0 grid-cols-[20px_minmax(0,1fr)] items-start gap-x-2.5 gap-y-0.5">
@@ -109,24 +142,43 @@ function Gate({
       <span className="col-start-2 text-12 leading-relaxed text-dim [overflow-wrap:anywhere]">
         {detail}
       </span>
+      {!ok && guide && (
+        <Link
+          href={guide}
+          className="col-start-2 justify-self-start text-12 font-semibold text-brand-bright no-underline hover:underline"
+          data-ui
+          data-check-guide
+        >
+          {tri(lang, "Como resolver", "How to fix it", "Cómo resolverlo")}
+        </Link>
+      )}
     </li>
   );
 }
 
-/** The three checks that block submission, approval and make-live. */
-export function CheckGates({ check, lang }: { check: UrlCheck; lang: UiLang }) {
+/**
+ * The three checks that block submission, approval and make-live. With
+ * `guides`, a gate that failed links to the page that explains how to fix
+ * it: the developer portal passes them; the console passes none, since a
+ * reviewer does not fix the developer's site.
+ */
+export function CheckGates({
+  check,
+  lang,
+  guides,
+}: {
+  check: UrlCheck;
+  lang: UiLang;
+  guides?: Partial<Record<CheckGuideKey, string>>;
+}) {
   const location = check.location ? asciiUrl(check.location) : null;
   return (
     <ul className="m-0 grid min-w-0 list-none gap-3 p-0">
       <Gate
         lang={lang}
         ok={check.proof_ok}
-        title={tri(
-          lang,
-          "Prova de controle",
-          "Proof of control",
-          "Prueba de control",
-        )}
+        guide={guides?.proof}
+        title={tri(lang, ...GATE_LABELS.proof)}
         detail={
           check.proof_ok
             ? tri(
@@ -146,12 +198,8 @@ export function CheckGates({ check, lang }: { check: UrlCheck; lang: UiLang }) {
       <Gate
         lang={lang}
         ok={check.redirect_ok}
-        title={tri(
-          lang,
-          "Sem redirecionamento",
-          "No redirect",
-          "Sin redirección",
-        )}
+        guide={guides?.redirect}
+        title={tri(lang, ...GATE_LABELS.redirect)}
         detail={
           check.redirect_ok ? (
             tri(
@@ -184,12 +232,8 @@ export function CheckGates({ check, lang }: { check: UrlCheck; lang: UiLang }) {
       <Gate
         lang={lang}
         ok={check.framing_ok}
-        title={tri(
-          lang,
-          "Enquadramento permitido",
-          "Framing allowed",
-          "Enmarcado permitido",
-        )}
+        guide={guides?.framing}
+        title={tri(lang, ...GATE_LABELS.framing)}
         detail={
           check.framing_ok
             ? tri(
@@ -327,33 +371,26 @@ export function CheckNetwork({
   const network = check.network;
   return (
     <dl className="m-0 grid min-w-0 gap-2">
-      <Row label={tri(lang, "Endereços", "Addresses", "Direcciones")}>
+      <Row label={tri(lang, ...NETWORK_LABELS.addresses)}>
         <Value>
           {network.addresses.length
             ? capped(network.addresses).join(", ")
             : none(lang)}
         </Value>
       </Row>
-      <Row label={tri(lang, "Cadeia CNAME", "CNAME chain", "Cadena CNAME")}>
+      <Row label={tri(lang, ...NETWORK_LABELS.cname_chain)}>
         <Value>
           {network.cname_chain.length
             ? capped(network.cname_chain).join(" → ")
             : none(lang)}
         </Value>
       </Row>
-      <Row label={tri(lang, "Provedor", "Provider", "Proveedor")}>
+      <Row label={tri(lang, ...NETWORK_LABELS.provider)}>
         <Value>
           {check.provider ? cappedText(check.provider, 120) : none(lang)}
         </Value>
       </Row>
-      <Row
-        label={tri(
-          lang,
-          "Emissor do certificado",
-          "Certificate issuer",
-          "Emisor del certificado",
-        )}
-      >
+      <Row label={tri(lang, ...NETWORK_LABELS.tls_issuer)}>
         <Value>
           {network.tls_issuer
             ? cappedText(network.tls_issuer, 200)
@@ -381,7 +418,7 @@ export function CheckNetwork({
                 "Hash (unchanged for the checker)",
                 "Hash (sin cambios para el verificador)",
               )
-            : tri(lang, "Hash da página", "Page hash", "Hash de la página")
+            : tri(lang, ...NETWORK_LABELS.page_hash)
         }
       >
         <Value>
@@ -394,25 +431,37 @@ export function CheckNetwork({
   );
 }
 
-type SignalRow = {
-  key: keyof Signals;
-  label: [string, string, string];
+/**
+ * A signal shown as one row. The script hashes are not one of them: they
+ * are a list of records, which the check diff compares script by script.
+ */
+export type SignalKey = Exclude<keyof Signals, "script_hashes">;
+
+export type SignalRow = {
+  key: SignalKey;
+  label: CheckCopy;
   /** Drawn in the warning colour when present: worth a reviewer's look. */
   alarm?: boolean;
 };
 
-const SIGNAL_ROWS: SignalRow[] = [
+export const SIGNAL_ROWS: readonly SignalRow[] = [
+  // Each label names the list on its own: it is also the heading of the
+  // row in the check diff, where no value follows it on the same line.
   {
     key: "script_origins",
-    label: ["Scripts de", "Scripts from", "Scripts de"],
+    label: ["Origens de scripts", "Script origins", "Orígenes de scripts"],
   },
   {
     key: "frame_origins",
-    label: ["Frames de", "Frames from", "Frames de"],
+    label: ["Origens de frames", "Frame origins", "Orígenes de frames"],
   },
   {
     key: "form_actions",
-    label: ["Formulários para", "Forms posting to", "Formularios hacia"],
+    label: [
+      "Destinos de formulários",
+      "Form destinations",
+      "Destinos de formularios",
+    ],
     alarm: true,
   },
   {
@@ -476,7 +525,12 @@ const SIGNAL_ROWS: SignalRow[] = [
   },
 ];
 
-function signalValue(signals: Signals, row: SignalRow, lang: UiLang) {
+/**
+ * A signal as the console shows it: a list as lines (origins in ASCII), a
+ * flag as yes or no, a count in the reader's digits, text capped. `present`
+ * says it is worth the warning colour.
+ */
+export function signalValue(signals: Signals, row: SignalRow, lang: UiLang) {
   const value = signals[row.key];
   if (Array.isArray(value))
     return {
@@ -507,19 +561,10 @@ function SignalCell({
   row,
   lang,
 }: {
-  signals: Signals | null;
+  signals: Signals;
   row: SignalRow;
   lang: UiLang;
 }) {
-  if (!signals)
-    return (
-      <span className="text-12 text-muted">
-        <Minus size={12} aria-hidden className="inline" />
-        <span className="sr-only">
-          {tri(lang, "Sem verificação", "No check", "Sin verificación")}
-        </span>
-      </span>
-    );
   const { present, text } = signalValue(signals, row, lang);
   return text ? (
     <span
@@ -538,66 +583,30 @@ function SignalCell({
 }
 
 /**
- * The signals of a check, and of the one before it when there is one, side
- * by side: what changed between two looks at the same site is what a
- * reviewer needs to see first. A real diff view arrives in phase 1.5.
+ * The signals of one check, a row each. What changed between two checks is
+ * the check diff's ("O que mudou"), which compares any two of them.
  */
 export function CheckSignals({
   check,
-  previous,
   lang,
 }: {
   check: UrlCheck;
-  /** The check before, for staff; undefined draws one column. */
-  previous?: UrlCheck | null;
   lang: UiLang;
 }) {
-  const compare = previous !== undefined;
   return (
-    <div className="grid min-w-0 gap-2">
-      {compare && (
-        <div className="hidden min-w-0 gap-3 text-11 font-semibold tracking-[0.04em] text-muted uppercase sm:grid sm:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1fr)]">
-          <span />
-          <span>{tri(lang, "Última", "Latest", "Última")}</span>
-          <span>{uiText(lang).previous}</span>
+    <dl className="m-0 grid min-w-0 gap-2.5">
+      {SIGNAL_ROWS.map((row) => (
+        <div
+          key={row.key}
+          className="grid min-w-0 gap-1 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-3"
+        >
+          <dt className="text-12 text-muted">{tri(lang, ...row.label)}</dt>
+          <dd className="m-0 grid min-w-0 gap-0.5">
+            <SignalCell signals={check.signals} row={row} lang={lang} />
+          </dd>
         </div>
-      )}
-      <dl className="m-0 grid min-w-0 gap-2.5">
-        {SIGNAL_ROWS.map((row) => (
-          <div
-            key={row.key}
-            className={cn(
-              "grid min-w-0 gap-1",
-              compare
-                ? "sm:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1fr)] sm:gap-3"
-                : "sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-3",
-            )}
-          >
-            <dt className="text-12 text-muted">{tri(lang, ...row.label)}</dt>
-            <dd className="m-0 grid min-w-0 gap-0.5">
-              {compare && (
-                <span className="text-10 font-semibold text-muted uppercase sm:hidden">
-                  {tri(lang, "Última", "Latest", "Última")}
-                </span>
-              )}
-              <SignalCell signals={check.signals} row={row} lang={lang} />
-            </dd>
-            {compare && (
-              <dd className="m-0 grid min-w-0 gap-0.5">
-                <span className="text-10 font-semibold text-muted uppercase sm:hidden">
-                  {uiText(lang).previous}
-                </span>
-                <SignalCell
-                  signals={previous?.signals ?? null}
-                  row={row}
-                  lang={lang}
-                />
-              </dd>
-            )}
-          </div>
-        ))}
-      </dl>
-    </div>
+      ))}
+    </dl>
   );
 }
 
@@ -629,22 +638,25 @@ export function CheckFold({
   );
 }
 
-/** The whole check: gates, fingerprint and signals. */
+/**
+ * The whole check: gates, fingerprint and signals. `guides` passes through
+ * to the gates (the developer portal's "Como resolver" links).
+ */
 export function CheckDetails({
   check,
-  previous,
   lang,
   staff = false,
+  guides,
 }: {
   check: UrlCheck;
-  previous?: UrlCheck | null;
   lang: UiLang;
   staff?: boolean;
+  guides?: Partial<Record<CheckGuideKey, string>>;
 }) {
   return (
     <div className="grid min-w-0 gap-3" data-check={check.id}>
       <CheckSummary check={check} lang={lang} />
-      <CheckGates check={check} lang={lang} />
+      <CheckGates check={check} lang={lang} guides={guides} />
       <CheckFold
         title={tri(
           lang,
@@ -673,7 +685,7 @@ export function CheckDetails({
             "Las señales son pistas para quien revisa, nunca un veredicto. Describen lo que recibió el verificador, que puede no ser lo que recibe un jugador.",
           )}
         </p>
-        <CheckSignals check={check} previous={previous} lang={lang} />
+        <CheckSignals check={check} lang={lang} />
       </CheckFold>
     </div>
   );

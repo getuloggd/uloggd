@@ -618,7 +618,9 @@ Games hosted by their developers and framed by uloggd. The design is
 reason, `db/drizzle/0002` and 0126 the passkey session flag, 0127 the schema
 with the owner's, the player's, the public and the backend's functions, and
 0128 the staff side, reports about games, actor-less notices and the ban
-trigger. Every refusal raises MESSAGE = one reason code and ERRCODE 42501,
+trigger, and 0129 (phase 1.5) the development URL, weekly re-review sampling
+with the different-reviewer rule, the check diff, the owner summary, held
+data events and one merged prune. Every refusal raises MESSAGE = one reason code and ERRCODE 42501,
 P0002, 22023, 55006 or 53400; DETAIL names the field of a `fields_invalid`.
 
 **The passkey flag.** `uloggd_auth.session.passkey_verified` is set to true
@@ -632,13 +634,14 @@ carries it as `uloggd.passkey_verified`; an API key never does.
 **Tables, and who reads them.** Nobody writes them directly; the definer
 functions below are the only writers.
 
-| Table                                                                                                                                                                                                                         | Read by                                                                                                                                                                                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `arcade_apps`, `arcade_listings`, `arcade_app_media`                                                                                                                                                                          | the owner and staff (RLS), `arcade_apps` without `report_check_at`, `rereview_requested_at` and `next_check_at` (column grants); everyone else only through the readers, which show approved snapshots of playable games |
-| `arcade_releases`, `arcade_url_checks`                                                                                                                                                                                        | the owner and staff, without the claim columns and a check's token, requester and kind (column grants)                                                                                                                   |
-| `arcade_reviews`, `arcade_app_events`                                                                                                                                                                                         | staff; the owner through `arcade_owner_view`, without reviewers, staff notes or actors                                                                                                                                   |
-| `arcade_notices`, `arcade_grants`, `arcade_plays`                                                                                                                                                                             | the player's own rows                                                                                                                                                                                                    |
-| `private.arcade_settings`, `arcade_publishers`, `arcade_reviewers`, `arcade_host_denylist`, `arcade_developer_terms`, `arcade_retired_slugs`, `arcade_origins`, `arcade_flags`, `arcade_data_events`, `arcade_report_context` | nobody; staff through definers                                                                                                                                                                                           |
+| Table                                                                                                                                                                                                                                                         | Read by                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `arcade_apps`, `arcade_listings`, `arcade_app_media`                                                                                                                                                                                                          | the owner and staff (RLS), `arcade_apps` without `report_check_at`, `rereview_requested_at` and `next_check_at` (column grants); everyone else only through the readers, which show approved snapshots of playable games |
+| `arcade_releases`, `arcade_url_checks`                                                                                                                                                                                                                        | the owner and staff, without the claim columns and a check's token, requester and kind (column grants)                                                                                                                   |
+| `arcade_reviews`, `arcade_app_events`                                                                                                                                                                                                                         | staff; the owner through `arcade_owner_view`, without reviewers, staff notes or actors                                                                                                                                   |
+| `arcade_notices`, `arcade_grants`, `arcade_plays`                                                                                                                                                                                                             | the player's own rows                                                                                                                                                                                                    |
+| `arcade_dev_overrides` (0129)                                                                                                                                                                                                                                 | the owner's own row, only on a session that passed its second factor (RLS: `profile_id = current_profile_id()` and `current_mfa_verified()`); no write grant                                                             |
+| `private.arcade_settings`, `arcade_publishers`, `arcade_reviewers`, `arcade_host_denylist`, `arcade_developer_terms`, `arcade_retired_slugs`, `arcade_origins`, `arcade_flags`, `arcade_data_events`, `arcade_report_context`, `arcade_rereview_weeks` (0129) | nobody; staff through definers                                                                                                                                                                                           |
 
 **Definer groups** (all `SET search_path = ''`, closed to PUBLIC):
 
@@ -668,9 +671,17 @@ functions below are the only writers.
   `arcade_check_target`, `complete_arcade_url_check`,
   `claim_arcade_data_events`, `arcade_data_event_payload`,
   `complete_arcade_data_event`, `arcade_owner_contact`, `arcade_app_keys`,
-  `prune_arcade`. User input reaches them only through a pending check or a
-  lease token that a user-callable function or a claim created first, and the
-  URL a check fetches always comes from its row, never from a request.
+  `prune_arcade`, and since 0129 `sample_arcade_rereviews`. User input
+  reaches them only through a pending check or a lease token that a
+  user-callable function or a claim created first, and the URL a check
+  fetches always comes from its row, never from a request.
+- Added in 0129: the owner's `arcade_dev_override`,
+  `set_arcade_dev_override` and `clear_arcade_dev_override` (below) and
+  `arcade_owner_summary`; staff's read-only `arcade_rereview_coverage` and
+  `arcade_check_diff` (any MODERATOR or ADMIN, no claim, no passkey). Every
+  new helper (the override grammar and blocking reason, the draw and its
+  candidates, the diff's sides, the event counts) is closed to all four
+  roles.
 
 **Review.** Claims and decisions are for named reviewers
 (`private.arcade_reviewers`, who must be MODERATOR or ADMIN). A claim is an
@@ -714,6 +725,101 @@ since the notice and the audit line reach that profile through their
 foreign keys; `complete_arcade_url_check` does the same. Staff reasons and
 notes (a flag's reason, an access note, a denylist reason, a suspension's
 reason) take up to 1000 characters; decisions' notes 2000.
+
+**A different reviewer for re-reviews** (0129). `claim_arcade_review`
+refuses a re-review claim with `same_reviewer` (42501) when the caller is
+the reviewer of the live release's latest approving review
+(`private.arcade_release_approver`) and another eligible reviewer exists
+(`private.arcade_other_reviewer`: a named reviewer who is still staff, not
+banned and not the game's developer; staff who are not named do not count).
+`own_app` and `passkey_required` come first. On a team of one the approver
+may claim it; `decide_arcade_rereview` then writes `same_reviewer: true` in
+the `rereview_passed` or `suspended` event and in the audit line, and the
+item's `claim.same_reviewer` says so. A claim already held is kept and
+extended when a colleague is named meanwhile. The item also says what the
+rule means to the viewer (`claim_rule`: `same_reviewer`,
+`same_reviewer_exception` or null) and whether they approved the release
+(`approved_by_me`); a queue row carries `approved_by_me` and
+`rereview_source`, and a published game `last_reviewed_at` and `rereview`.
+
+**Weekly re-review sampling** (0129). `private.sample_arcade_rereviews`, run
+by the Arcade worker at most hourly on every replica, draws once per ISO
+week: `pg_try_advisory_xact_lock` first (a second session answers null at
+once instead of waiting), then the week's row in
+`private.arcade_rereview_weeks` (`week_start` the Monday, UTC), inserted
+`ON CONFLICT DO NOTHING` before anything is scheduled, so a later call of the
+same week answers null too. It schedules every eligible game
+(`private.arcade_rereview_eligible`: listed, `arcade_live_ready`, developer
+not banned) last reviewed 77 days ago or more, or never, as `quarterly`, and
+up to `private.arcade_settings.rereview_sample_size` (default 3, CHECK 0 to 10) of those reviewed 7 to 76 days ago as `sample`, by weight
+(`private.arcade_rereview_weight`, IMMUTABLE, constants not published;
+Efraimidis-Spirakis in `private.arcade_rereview_draw`). A game already
+waiting is never picked, and one is scheduled only while it is still listed
+with the same live release. Scheduling is covert: `rereview_requested_at`
+and a `rereview_scheduled` event with a null actor and the draw's factors,
+which the owner view and the export already leave out; no notification,
+audit line, `updated_at` or `next_check_at`. The week's row then records the
+counts and each pick, and is never pruned. `rereview_source` is read from the
+schedule event, so no column was added for it. `set_arcade_settings` takes
+the new key, ADMIN on a passkey session.
+
+**The check diff** (0129). `arcade_check_diff(release, base, head)` returns
+two completed checks of a game side by side (`private.arcade_check_side`:
+the check as UrlCheck with its raw kind, its URL and origin, the framing
+headers, the data events judgement, the declared origins of its release,
+whether it is its release's approved check, and its anchor) and the release's
+30 newest checks plus the anchors to pick from. Defaults: the newest check;
+against the approved check, else the live release's approved check for an
+unapproved release on the same origin, else the passing `submit` check its
+submission named, else the one before. A check of another game, or one not
+completed, is `check_not_found`; the same check twice is `fields_invalid`
+with DETAIL `base_check`; an unknown release answers null.
+`arcade_releases_approved_check_idx` serves the prune exemption below and the
+foreign key check when a check is deleted.
+
+**The development URL** (0129). `public.arcade_dev_overrides` holds one row
+per app (`app_id` PK, cascading from the Arcade app, the owner's profile and
+the base release): `entry_url`, `origin`, `entry_path`, `set_at`,
+`expires_at`, with CHECKs for the origin grammar
+(`private.arcade_override_origin_valid`, IMMUTABLE: loopback on http or
+https at any port, or https on a host a release could use at any port, in
+the canonical spelling only: never the scheme's own port, never a last
+label a browser reads as a number), the release path rules,
+`entry_url = origin || entry_path` within 512 characters, and an expiry
+within 24 hours. `set_arcade_dev_override` checks the owner on an MFA
+session and not banned, a game playable for tests, a base release of the
+app in `draft`, `submitted`, `in_review` or `approved`, the URL, the
+denylist (`private.arcade_override_host_denied`: every entry except the six
+ephemeral tunnels 0127 seeded, as it seeded them, with no `added_by` and
+reason `ephemeral tunnel`; a condition rather than a column, so 0129 never
+locks the denylist every heartbeat reads), and that no other account's game
+holds the origin; then 20 saves an app a day (`claim_rate_limit`), then an
+upsert renewing the 24 hours. It never claims the origin.
+`arcade_dev_override` reads it (ownership first, then `mfa_required`), and
+`clear_arcade_dev_override` deletes it, never limited. The frame policy and
+the launch open kind `override` by app id for the owner on an MFA session
+while `private.arcade_override_blocked` finds nothing (`override_expired`,
+`not_playable`, `release_not_found`, `listing_not_found`, `origin_in_use`,
+`url_denied`, in that order). A play opened on it is `owner`, `test` and
+`arcade_plays.via_override`; the CHECK `arcade_plays_override_owner` holds the
+three together, added `NOT VALID` because every older row is false, and it
+holds every row written since. The play state and `arcade_live_play` close
+such a play, and refuse its consent and identity, once the URL is cleared,
+moved, expired or blocked. Nothing about a development URL reaches
+`arcade_app_events` or a notification. Since 0129 `export_account_data`
+refuses a session that has not passed the second factor of an account that
+has one (`mfa_required`, 42501, the 0101 and 0108 test), whatever the route
+checks, since a play's origin and a notice carry the URL too; otherwise it
+carries the account's rows.
+
+**The owner summary** (0129). `arcade_owner_summary(app)` is one row of the
+portal's apps list, read by `GET /api/v1/account/apps` for every app: the
+slug, status, hidden reason, the owner notice's kind, the live release's
+number, the listing's states, release counts and data event counts. It
+answers null, never a refusal, for anyone but the owner (staff included),
+for no account and for an app without Arcade, and catches every error into
+null, so one odd row never fails the list. It needs no second factor and
+says less than the owner view.
 
 **What the developer is told.** `arcade_app_suspended` goes out on a
 suspension, a re-review that suspends and an app flag set on a game not
@@ -778,7 +884,15 @@ game's server hears one player's events one at a time, in order, whatever
 the replicas or the retries do (the event token carries no time to sort by).
 The owner is emailed at the first failed attempt, retried or final, and then
 at most once a day while failures go on (`arcade_apps.data_events_mailed_at`,
-stamped under the app's advisory lock). A consent that renames an existing
+stamped under the app's advisory lock). Since 0129 an event of a game with no
+events URL (`private.arcade_events_url` is null: no live or approved release
+names one) is held: never leased, so never failing and never mailed about.
+The owner view and the summary still count it in `pending`, the meaning v1
+published, and `held` says how many of the pending wait for a URL
+(`private.arcade_data_event_counts`). The first lease stamps
+`first_attempted_at`, and the 7 days of retries run from it (from
+`created_at` for an event the previous build already attempted), so an
+event held for weeks still gets its whole week once a URL exists. A consent that renames an existing
 grant counts against the ten renames a day, as `set_arcade_nickname` does.
 The player's export carries the events about their current grants, without
 the lease.
@@ -791,10 +905,16 @@ go on the host denylist. Hosts a draft only named are left alone. Playability
 already derives from the ban when read; the denylist entries outlive the ban
 until an admin lifts them.
 
-**Retention** (`prune_arcade`, hourly from the Arcade worker): plays 90
-days, URL checks 180 days, delivered or failed data events 30 days, and a
-removed game's evidence 180 days after its removal (its row, and with it its
-listings, media, releases, checks, reviews and timeline). Retired slugs and
+**Retention** (`prune_arcade`, hourly from the Arcade worker, one function
+since 0129): plays 90 days; URL checks 180 days, except the approved check of
+a live or previous live release of a game that is not removed, which the
+check diff compares with; delivered or failed data events 30 days, and an
+event held because its game has no events URL 30 days after its first
+attempt, or after it was written when never attempted; development URLs 30
+days after they expired, so the portal can
+offer the last one again; and a removed game's evidence 180 days after its
+removal (its row, and with it its listings, media, releases, checks, reviews
+and timeline). Retired slugs and
 origin claims are never pruned, and the retired slug's `app_id` keeps the
 app's id from being given again: `enable_arcade_app` refuses
 `already_enabled` for a developer app whose Arcade app was removed and
@@ -823,8 +943,8 @@ grapheme joiner, the Hangul fillers, the Khmer and Mongolian invisible
 marks, the interlinear annotation marks, the tag characters). Plain http is
 an origin only on a loopback host with a port (the end-to-end tests).
 Developer terms acceptances are insert-only, keyed by profile, version and
-the text's sha256. `set_arcade_settings` changes `require_staff_passkey` and
-`min_player_age` only: the terms and consent versions each name a text a
+the text's sha256. `set_arcade_settings` changes `require_staff_passkey`,
+`min_player_age` and, since 0129, `rereview_sample_size` only: the terms and consent versions each name a text a
 build ships, and the routes accept only the build's own, so a version
 changes with its text, its constant and a migration in one release.
 

@@ -44,8 +44,16 @@ type SocialMetadataOptions = {
   title: string;
   description: string;
   type?: "website" | "article" | "profile";
-  /** `null` lets a colocated opengraph-image/twitter-image own the field. */
+  /**
+   * The card's address. Left out, the page gets the locale's card
+   * (`/{lang}/opengraph-image`). `null` names no image at all, so a colocated
+   * opengraph-image/twitter-image owns the field.
+   */
   image?: string | null;
+  /**
+   * The large Twitter summary. On by default for the locale's card, which is
+   * wide, as the home page and the locale layout show it.
+   */
   largeImage?: boolean;
 };
 
@@ -56,9 +64,14 @@ type SocialMetadataOptions = {
  * that set only an Open Graph title therefore discarded the layout's URL,
  * locale and image. Keeping the whole bundle here makes canonical, hreflang,
  * Open Graph and Twitter describe the same localized URL every time.
- * Routes with colocated `opengraph-image` and `twitter-image` files pass a
- * null image so Next can inject those dynamic endpoints; every other route
- * gets the branded logo fallback here.
+ *
+ * The image follows the same rule. The locale's card at
+ * `app/[lang]/opengraph-image.tsx` is inherited only by a page that sets no
+ * Open Graph of its own, and every caller of this function sets one, so a
+ * page without a card of its own names that card here, explicitly. A route
+ * with colocated `opengraph-image` and `twitter-image` files must pass a null
+ * image instead: Next drops a file-based card whenever the page names images
+ * itself, so the fallback would win over the route's own card.
  */
 export function socialMetadata({
   lang,
@@ -66,11 +79,8 @@ export function socialMetadata({
   title,
   description,
   type = "website",
-  // Pages with their own file-based card let Next select that image. Routes
-  // that replace inherited Open Graph metadata without a local card name
-  // their generated fallback explicitly, since nested metadata is not merged.
   image,
-  largeImage = false,
+  largeImage,
 }: SocialMetadataOptions): Pick<
   Metadata,
   "alternates" | "openGraph" | "twitter"
@@ -78,13 +88,14 @@ export function socialMetadata({
   const suffix = path === "/" ? "" : path;
   const url = `/${lang}${suffix}`;
   const socialTitle = title === "uloggd" ? title : `${title} · uloggd`;
+  const card = image === undefined ? `/${lang}/opengraph-image` : image;
   const common = {
     title: socialTitle,
     description,
     siteName: "uloggd",
     url,
     locale: socialLocale(lang),
-    ...(image ? { images: [{ url: image }] } : {}),
+    ...(card ? { images: [{ url: card }] } : {}),
   };
   const openGraph: NonNullable<Metadata["openGraph"]> =
     type === "article"
@@ -96,10 +107,11 @@ export function socialMetadata({
     alternates: localeAlternates(lang, path),
     openGraph,
     twitter: {
-      card: largeImage ? "summary_large_image" : "summary",
+      card:
+        (largeImage ?? image === undefined) ? "summary_large_image" : "summary",
       title: socialTitle,
       description,
-      ...(image ? { images: [image] } : {}),
+      ...(card ? { images: [card] } : {}),
     },
   };
 }

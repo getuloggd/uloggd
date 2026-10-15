@@ -17,9 +17,13 @@ import {
   PLAYER_PATH_PATTERNS,
   PLAYER_PATH_SHAPE,
   mediaOriginOf,
+  overrideContentSecurityPolicy,
+  overridePermissionsPolicy,
   pinnableFrameOrigin,
+  pinnableOverrideOrigin,
   playerContentSecurityPolicy,
   playerPermissionsPolicy,
+  requestSiteHosts,
 } from "@/shared/security/content-security-policy";
 
 const ONBOARDED_COOKIE = "uloggd-onboarded";
@@ -148,38 +152,66 @@ const e2eOrigins = () => arcadeE2eOrigins(process.env);
  * an exact E2E origin). The static site policy never reaches these paths
  * (`SITE_DOCUMENT_SOURCE` in next.config.ts), so this is the one CSP header
  * the document gets.
+ *
+ * The development URL's document (`kind` override) gets its own policy only
+ * once an origin is pinned, which is only on the answer that renders it: its
+ * 404, login and second-factor answers keep the ceiling and frame nothing, like
+ * every other player path's.
  */
-function withPlayerHeaders(response: NextResponse, origin: string | null) {
+function withPlayerHeaders(
+  response: NextResponse,
+  origin: string | null,
+  kind: PlayerKind | null = null,
+  siteHosts: readonly string[] = [],
+) {
+  const mediaOrigin = mediaOriginOf(process.env.NEXT_PUBLIC_MEDIA_BASE_URL);
+  const override = kind === "override" && origin !== null;
   response.headers.set(
     "Content-Security-Policy",
-    playerContentSecurityPolicy(
-      mediaOriginOf(process.env.NEXT_PUBLIC_MEDIA_BASE_URL),
-      origin,
-      { e2eOrigins: e2eOrigins() },
-    ),
+    override
+      ? overrideContentSecurityPolicy(mediaOrigin, origin, siteHosts)
+      : playerContentSecurityPolicy(mediaOrigin, origin, {
+          e2eOrigins: e2eOrigins(),
+        }),
   );
   response.headers.set("X-Frame-Options", "DENY");
-  response.headers.set("Permissions-Policy", playerPermissionsPolicy());
+  response.headers.set(
+    "Permissions-Policy",
+    override ? overridePermissionsPolicy(origin) : playerPermissionsPolicy(),
+  );
   response.headers.set("Cross-Origin-Opener-Policy", OPENER_POLICY);
   response.headers.set("Cache-Control", "private, no-store");
   return response;
 }
 
+type PlayerKind = keyof typeof PLAYER_PATH_PATTERNS;
+
 type PlayerDocument = {
-  kind: keyof typeof PLAYER_PATH_PATTERNS;
-  /** The slug (live) or the release id (review, test) the policy is asked about. */
+  kind: PlayerKind;
+  /**
+   * The slug (live), the release id (review, test) or the app id (override)
+   * the policy is asked about.
+   */
   target: string;
-  /** The app the test page names, which the policy's answer must match. */
+  /**
+   * The app the test and override pages name, which the policy's answer must
+   * match.
+   */
   app: string | null;
 };
 
 function playerDocumentOf(pathname: string): PlayerDocument | null {
-  for (const kind of ["live", "review", "test"] as const) {
+  for (const kind of ["live", "review", "test", "override"] as const) {
     const groups = PLAYER_PATH_PATTERNS[kind].exec(pathname)?.groups;
     if (groups)
       return {
         kind,
-        target: kind === "live" ? groups.slug : groups.release,
+        target:
+          kind === "live"
+            ? groups.slug
+            : kind === "override"
+              ? groups.app
+              : groups.release,
         app: groups.app ?? null,
       };
   }
@@ -191,10 +223,10 @@ function playerDocumentOf(pathname: string): PlayerDocument | null {
  *
  * The one read in this file that never fails open: anything but a 200 whose
  * origin passes the builder's grammar (and, for review and test, names the
- * release and app in the path) pins nothing, and the document gets
- * `frame-src 'none'`. `reachApi` rather than `apiReader`, which would put the
- * path under /api/v1. The kind comes from the matched path, never from the
- * request, and the query is built from the validated segments.
+ * release and app in the path; for override, the app) pins nothing, and the
+ * document gets `frame-src 'none'`. `reachApi` rather than `apiReader`, which
+ * would put the path under /api/v1. The kind comes from the matched path,
+ * never from the request, and the query is built from the validated segments.
  */
 async function pinnedOrigin(request: NextRequest, player: PlayerDocument) {
   const query = new URLSearchParams({
@@ -213,10 +245,20 @@ async function pinnedOrigin(request: NextRequest, player: PlayerDocument) {
       app_id?: unknown;
       release_id?: unknown;
     } | null;
-    const origin = pinnableFrameOrigin(
-      typeof policy?.origin === "string" ? policy.origin : null,
-      e2eOrigins(),
-    );
+    const offered = typeof policy?.origin === "string" ? policy.origin : null;
+    // The development URL has a grammar of its own (loopback, or https on any
+    // port) and is never on a hostname this request may have come in on. Its
+    // target is the app; the release the answer names is the base release
+    // whose manifest it borrows, which the path does not carry, so only the
+    // app is compared.
+    if (player.kind === "override") {
+      const origin = pinnableOverrideOrigin(
+        offered,
+        requestSiteHosts(request.headers, request.nextUrl.hostname),
+      );
+      return origin && policy?.app_id === player.app ? origin : null;
+    }
+    const origin = pinnableFrameOrigin(offered, e2eOrigins());
     if (!origin) return null;
     if (
       player.kind !== "live" &&
@@ -235,11 +277,11 @@ async function pinnedOrigin(request: NextRequest, player: PlayerDocument) {
 }
 
 /**
- * The Arcade player documents: the live, review and test pages (arcade.md
- * 4.1 and 4.2). A path shaped like one that fails the exact patterns is a
- * 404; a valid one needs a session (review and test an MFA-verified one),
- * and gets a policy whose `frame-src` is exactly the origin the database
- * pins.
+ * The Arcade player documents: the live, review, test and development URL
+ * pages (arcade.md 4.1, 4.2 and 7). A path shaped like one that fails the
+ * exact patterns is a 404; a valid one needs a session (all but live an
+ * MFA-verified one), and gets a policy whose `frame-src` is exactly the
+ * origin the database pins.
  *
  * The pinned origin travels to the page in `PINNED_ORIGIN_HEADER`. Whatever
  * arrived under that name is dropped first, on every answer, so the page can
@@ -288,7 +330,12 @@ async function playerDocument(request: NextRequest, lang: string) {
   }
   const origin = await pinnedOrigin(request, player);
   if (origin) headers.set(PINNED_ORIGIN_HEADER, origin);
-  return withPlayerHeaders(NextResponse.next({ request: { headers } }), origin);
+  return withPlayerHeaders(
+    NextResponse.next({ request: { headers } }),
+    origin,
+    player.kind,
+    requestSiteHosts(request.headers, request.nextUrl.hostname),
+  );
 }
 
 export async function proxy(request: NextRequest) {

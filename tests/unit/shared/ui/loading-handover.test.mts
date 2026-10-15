@@ -6,6 +6,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LayoutLoadingStatus } from "@/features/profile/components/layout/layout-loading-status.tsx";
+import { MfaChallengeSkeleton } from "@/features/auth/components/mfa-challenge-frame.tsx";
 
 /**
  * The moment a placeholder gives way to the page.
@@ -21,7 +22,7 @@ const APP = "src/app/[lang]/(platform)";
 const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
 const globals = () => readProjectCss(path.join(ROOT, "src/styles/globals.css"));
 
-test("only the route's wait state runs the entrance, never the page replacing it", async () => {
+test("neither the page nor the route's wait state runs an entrance", async () => {
   const css = await globals();
   // The page that replaces a loading `main` is a new element; an entrance on
   // every `main` started it again from transparent.
@@ -30,11 +31,12 @@ test("only the route's wait state runs the entrance, never the page replacing it
     css,
     /\.platform-content > \.home-shell \{\r?\n {2}animation/,
   );
-  assert.match(
-    css,
-    /\.platform-content > \[aria-busy="true"\] \{\r?\n {2}animation: game-tab-in/,
-  );
-  // Every route skeleton marks its root busy, so the entrance still finds it.
+  // One on the wait state faded the skeleton in at every navigation. Both made
+  // the screen flicker while a page rendered, so nothing placed directly in
+  // the content frame animates in.
+  assert.doesNotMatch(css, /\.platform-content > [^{}]*\{[^}]*animation/);
+  // Every route skeleton still marks its root busy: that is how the hand-over
+  // checks and assistive technology tell the wait state from the page.
   for (const file of [
     "src/components/shared/page-skeleton.tsx",
     "src/features/home/components/home-page-skeleton.tsx",
@@ -187,9 +189,57 @@ test("auth wait states use the single-column frame of the page they wait for", a
       /className="login-shell auth-single"/,
       route,
     );
+  // The code step's card waits in the frame the page draws it in, from the
+  // module both share, so the two cannot drift apart.
+  const mfaLoading = await read(`${APP}/auth/mfa/loading.tsx`);
   assert.match(
-    await read(`${APP}/auth/mfa/loading.tsx`),
-    /className="mfa-challenge-page"/,
+    await read(`${APP}/auth/mfa/page.tsx`),
+    /<MfaChallengeFrame>\s*<MfaChallenge lang=\{lang\} canTrustDevice=\{pending && !current\} \/>/,
+  );
+  // With "Confiar neste dispositivo" where the page offers it: the pending
+  // challenge of an email and password sign-in, its cookie with no session.
+  // The page reads the session from the database; the wait state reads the
+  // cookies, which say the same right after such a sign-in. Without the row
+  // the code, the button and everything under them dropped about 34px as
+  // the page replaced its skeleton.
+  assert.match(
+    mfaLoading,
+    /const cookie = \(await headers\(\)\)\.get\("cookie"\);\s*return \(\s*<MfaChallengeSkeleton\s+trust=\{hasMfaChallengeCookie\(cookie\) && !hasAuthSessionCookie\(cookie\)\}\s*\/>/,
+  );
+  const skeleton = (trust: boolean) =>
+    renderToStaticMarkup(createElement(MfaChallengeSkeleton, { trust }));
+  const offered = skeleton(true);
+  const plain = skeleton(false);
+  // The row: 12px lines, a second one where the card is too narrow for the
+  // Portuguese label, then the form's 16px gap (mt-4) before the cells in
+  // place of the picker's 24px (mt-6).
+  assert.match(
+    offered,
+    /<span class="mt-6 flex w-full flex-col text-12"><span class="flex h-lh items-center justify-center"><span class="skeleton-block h-3 w-56 max-w-full"><\/span><\/span><span class="flex h-lh items-center justify-center @min-\[calc\(13\.5rem\+21px\)\]\/mfa:hidden">/,
+  );
+  assert.match(
+    offered,
+    /<span class="mt-4 flex w-full min-w-0 justify-center-safe/,
+  );
+  assert.doesNotMatch(plain, /text-12/);
+  assert.match(
+    plain,
+    /<span class="mt-6 flex w-full min-w-0 justify-center-safe/,
+  );
+  // The real row it stands for: one 12px line beside an 18px box, first in a
+  // form whose children are 16px apart.
+  const form = await read("src/features/auth/components/mfa-challenge.tsx");
+  assert.match(
+    form,
+    /className="mt-6 flex w-full min-w-0 flex-col gap-4"[\s\S]*\{canTrustDevice && \(\s*<label className="flex cursor-pointer items-center justify-center gap-2\.5 text-left text-12 text-dim">/,
+  );
+  const frame = await read(
+    "src/features/auth/components/mfa-challenge-frame.tsx",
+  );
+  assert.match(frame, /<main className=\{frameClass\}>/);
+  assert.match(
+    frame,
+    /<div className=\{frameClass\} aria-busy="true" aria-hidden>\s*<div className=\{mfaCardClass\}>/,
   );
   // forgot-password only redirects, so it has nothing to wait for.
   const entries = await readdir(path.join(ROOT, APP, "auth/forgot-password"));

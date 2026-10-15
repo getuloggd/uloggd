@@ -190,9 +190,9 @@ for (const scope of ["lists", "people", "companies", "reviews"]) {
  *   the platform's generic skeleton on screen instead of the route's in every
  *   probe, so the navigation waits until no prefetch is in flight, and a
  *   case that still gets the generic one fails.
- * - The skeleton fades in rising 6px (motion.css). Read during that, every
- *   position came out 4.5 to 6px off, so the skeleton is measured once the
- *   animations on it and on what it sits in have finished.
+ * - The skeleton used to fade in rising 6px; pages no longer animate in (the
+ *   owner's rule, 2026-10-14). It is still measured once any animation on it
+ *   and on what it sits in has finished, so a stray one cannot skew a probe.
  * - Replacing the long start page with a short skeleton moves the footer,
  *   which is the navigation's shift, not the hand-over's (0.29 on settings at
  *   1440). Shifts count from the moment the skeleton is on screen and still.

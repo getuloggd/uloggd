@@ -1,18 +1,24 @@
 "use client";
 
+import { arcadeGuideHref } from "@/features/docs/docs-links";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { ArcadeListing } from "./arcade-listing";
+import { ArcadeOverride } from "./arcade-override";
 import { ArcadeOverview } from "./arcade-overview";
 import { ArcadePlayers } from "./arcade-players";
 import { ArcadeReleases } from "./arcade-releases";
 import { ArcadeScreen } from "./arcade-screen";
 
-/** The Arcade section's four pages, each a link in the app's sidebar. */
+/**
+ * The Arcade section's five pages, each a link in the app's sidebar, each
+ * with its section of the Arcade guide.
+ */
 export function ArcadeOverviewPage({ lang }: { lang: UiLang }) {
   return (
     <ArcadeScreen
       lang={lang}
       page="overview"
+      guide={arcadeGuideHref(lang, "overview")}
       title="Arcade"
       lead={tri(
         lang,
@@ -33,6 +39,7 @@ export function ArcadeListingPage({ lang }: { lang: UiLang }) {
     <ArcadeScreen
       lang={lang}
       page="listing"
+      guide={arcadeGuideHref(lang, "listing")}
       title={tri(lang, "Página da loja", "Store page", "Página de la tienda")}
       lead={tri(
         lang,
@@ -51,6 +58,7 @@ export function ArcadeReleasesPage({ lang }: { lang: UiLang }) {
     <ArcadeScreen
       lang={lang}
       page="releases"
+      guide={arcadeGuideHref(lang, "releases")}
       title={tri(lang, "Lançamentos", "Releases", "Lanzamientos")}
       lead={tri(
         lang,
@@ -69,6 +77,7 @@ export function ArcadePlayersPage({ lang }: { lang: UiLang }) {
     <ArcadeScreen
       lang={lang}
       page="players"
+      guide={arcadeGuideHref(lang, "players")}
       title={tri(
         lang,
         "Dados dos jogadores",
@@ -83,6 +92,32 @@ export function ArcadePlayersPage({ lang }: { lang: UiLang }) {
       )}
     >
       {({ app }) => app && <ArcadePlayers lang={lang} app={app} />}
+    </ArcadeScreen>
+  );
+}
+
+export function ArcadeOverridePage({ lang }: { lang: UiLang }) {
+  return (
+    <ArcadeScreen
+      lang={lang}
+      page="override"
+      guide={arcadeGuideHref(lang, "override")}
+      title={tri(
+        lang,
+        "URL de desenvolvimento",
+        "Development URL",
+        "URL de desarrollo",
+      )}
+      lead={tri(
+        lang,
+        "Teste o jogo rodando no seu computador ou num túnel, dentro do player do uloggd, sem verificação nem revisão. Só você vê, por 24 horas.",
+        "Test the game running on your computer or through a tunnel, inside uloggd's player, with no check and no review. Only you see it, for 24 hours.",
+        "Prueba el juego que corre en tu computadora o en un túnel, dentro del reproductor de uloggd, sin verificación ni revisión. Solo tú lo ves, durante 24 horas.",
+      )}
+    >
+      {({ app }) =>
+        app && <ArcadeOverride key={app.id} lang={lang} app={app} />
+      }
     </ArcadeScreen>
   );
 }

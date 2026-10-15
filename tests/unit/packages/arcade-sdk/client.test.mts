@@ -8,6 +8,7 @@ import {
   type ReadyContext,
 } from "@arcade-sdk/host.ts";
 import { ArcadeSDKMock } from "@arcade-sdk/mock.ts";
+import { SDK_VERSION } from "@arcade-sdk/version.ts";
 import {
   endpoint,
   FakeEventTarget,
@@ -238,7 +239,10 @@ test("the handshake goes to the parent, aimed only at the host origin, and only 
   t.after(() => sdk.destroy());
   assert.deepEqual(env.parent.posted, [
     {
-      message: [0, { v: 1, appId: APP, frameId: FRAME, sdkVersion: "0.1.0" }],
+      message: [
+        0,
+        { v: 1, appId: APP, frameId: FRAME, sdkVersion: SDK_VERSION },
+      ],
       origin: HOST,
       transfer: undefined,
     },

@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /**
- * The two outside origins the Arcade browser specs need (arcade.md 12),
+ * The three outside origins the Arcade browser specs need (arcade.md 12),
  * served on loopback only:
  *
  * - the developer, `http://arcade-fixture.localhost:3201`: a game page built
@@ -15,22 +15,32 @@ import { fileURLToPath, pathToFileURL } from "node:url";
  * - the attacker, `http://arcade-evil.localhost:3202`: where a redirect is
  *   sent, and the page that opens uloggd with `window.open`. It can also
  *   serve the game, for a spec that needs a second app (one app per origin).
+ * - the developer's own machine, `http://arcade-dev.localhost:3203`, for the
+ *   development URL (arcade.md 7): the same game and backend, but no proof
+ *   file, and not in `ARCADE_E2E_ORIGINS`, so no release can ever name or
+ *   claim it. Only a development URL opens it, as only a development URL
+ *   would open a game on someone's laptop.
  *
- * Both are cross-site to `http://localhost:3100`. Browsers resolve
+ * All three are cross-site to `http://localhost:3100`. Browsers resolve
  * `*.localhost` to loopback by themselves, and so does Windows; each origin
  * listens on 127.0.0.1 and ::1.
  *
  * Each spec drives it over HTTP (`tests/e2e/fixtures/arcade.ts`):
- * `POST /__control` names the apps in an origin's proof file and gives a
- * scenario its behaviour, and `GET /__events` reads what happened. A
- * scenario is a path, `/s/<id>/`, so specs running at once never share a
- * behaviour; the bare `/` is the scenario "root". State is in memory and
- * lives as long as the process.
+ * `POST /__control` names an origin's apps (the first is the app its game
+ * says it is and whose tokens its backend verifies; the developer and the
+ * attacker also list them in their proof file) and gives a scenario its
+ * behaviour, and `GET /__events` reads what happened. A scenario is a path,
+ * `/s/<id>/`, so specs running at once never share a behaviour; the bare `/`
+ * is the scenario "root". State is in memory and lives as long as the
+ * process.
  *
  *   node --import tsx scripts/testing/arcade-fixture-server.ts
  *
- * Started by Playwright's config with the site. Nothing here reads an
- * environment file or holds a secret.
+ * Started by Playwright's config with the site, which reuses one already
+ * running: a fixture server started before the third origin existed serves
+ * only 3201 and 3202, so stop it and let Playwright start this one (or
+ * start it again by hand). Nothing here reads an environment file or holds
+ * a secret.
  */
 
 export const SITE_ORIGIN = "http://localhost:3100";
@@ -41,6 +51,10 @@ export const DEVELOPER = {
 export const ATTACKER = {
   origin: "http://arcade-evil.localhost:3202",
   port: 3202,
+} as const;
+export const LOCAL = {
+  origin: "http://arcade-dev.localhost:3203",
+  port: 3203,
 } as const;
 const JWKS_URL = `${SITE_ORIGIN}/api/v1/arcade/jwks`;
 
@@ -67,7 +81,24 @@ export const BEHAVIOURS = [
   "frame-uloggd",
 ] as const;
 export type Behaviour = (typeof BEHAVIOURS)[number];
-type Role = "developer" | "attacker";
+type Role = "developer" | "attacker" | "local";
+
+/**
+ * Whether an origin serves the proof file a check reads. Kept apart from the
+ * apps an origin names: the local origin has none to serve, yet its game
+ * still says which app it is and its backend still verifies that app's
+ * tokens.
+ */
+const SERVES_PROOF: Record<Role, boolean> = {
+  developer: true,
+  attacker: true,
+  local: false,
+};
+const noApps = (): Record<Role, string[]> => ({
+  developer: [],
+  attacker: [],
+  local: [],
+});
 
 export type FixtureEvent = {
   seq: number;
@@ -79,7 +110,7 @@ export type FixtureEvent = {
 };
 
 const state = {
-  apps: { developer: [] as string[], attacker: [] as string[] },
+  apps: noApps(),
   scenarios: new Map<string, Behaviour>(),
   nonces: new Map<string, { sid: string; scenario: string; used: boolean }>(),
   events: [] as FixtureEvent[],
@@ -444,7 +475,7 @@ async function handle(
       state.nonces.clear();
       state.events.length = 0;
       state.dataEventStatus = 204;
-      state.apps = { developer: [], attacker: [] };
+      state.apps = noApps();
     }
     if (body.apps !== undefined) {
       if (
@@ -492,10 +523,14 @@ async function handle(
     });
   }
 
+  // The local origin has no proof file at all, so a check of it fails even
+  // if the URL rules ever let a release name it.
   if (pathname === "/.well-known/uloggd-arcade.json")
-    return send(response, 200, JSON.stringify({ apps: state.apps[role] }), {
-      "Content-Type": "application/json",
-    });
+    return SERVES_PROOF[role]
+      ? send(response, 200, JSON.stringify({ apps: state.apps[role] }), {
+          "Content-Type": "application/json",
+        })
+      : send(response, 404, "not found");
 
   if (pathname === "/sdk.js")
     return send(response, 200, await sdkBundle(), {
@@ -644,12 +679,13 @@ async function handle(
   return send(response, 404, "not found");
 }
 
-/** Starts both origins; resolves with a function that stops them. */
+/** Starts the three origins; resolves with a function that stops them. */
 export async function startArcadeFixtureServer() {
   const servers: http.Server[] = [];
   for (const [role, port] of [
     ["developer", DEVELOPER.port],
     ["attacker", ATTACKER.port],
+    ["local", LOCAL.port],
   ] as const)
     for (const host of ["127.0.0.1", "::1"]) {
       const server = http.createServer((request, response) => {
@@ -687,7 +723,7 @@ if (
   startArcadeFixtureServer().then(
     (stop) => {
       console.log(
-        `Arcade fixture: ${DEVELOPER.origin} (developer), ${ATTACKER.origin} (attacker)`,
+        `Arcade fixture: ${DEVELOPER.origin} (developer), ${ATTACKER.origin} (attacker), ${LOCAL.origin} (local)`,
       );
       const quit = () => void stop().then(() => process.exit(0));
       process.on("SIGINT", quit);

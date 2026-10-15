@@ -9,6 +9,7 @@ import {
   type ArcadeClaimResult,
   type ArcadeDecisionResult,
   type ArcadeModerationAction,
+  type ArcadeModerationRead,
   type ArcadeReviewItem,
   type ArcadeStaffCheckResult,
 } from "@/features/arcade/contracts";
@@ -432,11 +433,24 @@ export async function runArcadeAction(
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
+/** The reason a read that found nothing answers with, by what was read. */
+const MISSING: Partial<Record<ArcadeModerationRead["arcade"], string>> = {
+  item: "app_not_found",
+  diff: "release_not_found",
+};
+
 /**
- * `GET /api/moderation?arcade=queue|item|published|access`: the definer
- * readers' JSON as they return it, media keys resolved to addresses. The
- * answer is the route's whole response, refusals included, with the reason
- * the console words.
+ * `GET /api/moderation?arcade=queue|item|published|access|coverage|diff`:
+ * the definer readers' JSON as they return it, media keys resolved to
+ * addresses, with no `data` envelope. The answer is the route's whole
+ * response, refusals included, with the reason the console words.
+ *
+ * - coverage: the re-review coverage strip (0129), any MODERATOR or ADMIN.
+ * - diff: two completed checks of a release side by side (0129), the pair
+ *   the reader picks unless `base` or `head` names one; a check of another
+ *   game is `check_not_found`, the same check twice is `fields_invalid`
+ *   with field `base_check`. It reads and writes nothing, so no claim and
+ *   no passkey.
  */
 export async function readArcadeModerationResponse(
   owner: AuthUser,
@@ -486,6 +500,18 @@ export async function readArcadeModerationResponse(
             client,
             "select public.arcade_access_overview() as value",
           );
+        case "coverage":
+          return value<unknown>(
+            client,
+            "select public.arcade_rereview_coverage() as value",
+          );
+        case "diff":
+          return value<unknown>(
+            client,
+            `select public.arcade_check_diff(target_release => $1::uuid,
+               base_check => $2::uuid, head_check => $3::uuid) as value`,
+            [read.release, read.base ?? null, read.head ?? null],
+          );
       }
     });
     if (data === null || data === undefined)
@@ -494,7 +520,7 @@ export async function readArcadeModerationResponse(
           error: {
             code: "not_found",
             message: "Not found.",
-            reason: read.arcade === "item" ? "app_not_found" : undefined,
+            reason: MISSING[read.arcade],
           },
         },
         { status: 404, headers: NO_STORE },

@@ -24,11 +24,13 @@ import { ModerationTime } from "@/features/moderation/components/moderation-time
 import { useWideConsole } from "@/features/moderation/components/use-wide-console";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import { ArcadeCoverage } from "./arcade-coverage";
 import {
   ArcadeItem,
   itemKindLabel,
   type ArcadeItemSummary,
 } from "./arcade-item";
+import { rereviewSourceLabel } from "./arcade-labels";
 import {
   arcadeFailure,
   readArcadeQueue,
@@ -53,30 +55,71 @@ export const arcadeItemKey = (
 ) => `${item.item_kind}:${item.id}`;
 
 /**
+ * The tab that lists an item of this kind while it waits, as the server's
+ * queue sorts them: releases and store page revisions in Esperando,
+ * re-reviews in Re-revisões. Minhas lists any kind the reader claimed.
+ */
+export function queueForItem(kind: ArcadeItemKind): ArcadeQueueKind {
+  return kind === "rereview" ? "rereview" : "pending";
+}
+
+/** Whether a tab can list an item of this kind. */
+export function queueListsItem(
+  queue: ArcadeQueueKind,
+  kind: ArcadeItemKind,
+): boolean {
+  return queue === "mine" || queueForItem(kind) === queue;
+}
+
+/**
  * The review queue: releases, store page revisions and re-reviews waiting,
- * the reader's own claims, and the re-reviews staff scheduled. The list sits
- * beside the open review from `lg`; below it the review opens in the
- * console's sheet, closed with its X.
+ * the reader's own claims, and the re-reviews scheduled, each saying why it
+ * waits, under the quarter's coverage. The list sits beside the open review
+ * from `lg`; below it the review opens in the console's sheet, closed with
+ * its X.
  */
 export function ArcadeQueue({
   lang,
   selected,
   onSelect,
+  onOpenGame,
 }: {
   lang: UiLang;
   /** The open review, as `<kind>:<uuid>`. */
   selected: string | null;
   onSelect: (key: string | null) => void;
+  /** A game in the coverage list: its waiting re-review, or its page in Publicados. */
+  onOpenGame: (appId: string, waiting: boolean) => void;
 }) {
-  const [queue, setQueue] = useState<ArcadeQueueKind>("pending");
+  const open = parseArcadeItem(selected);
+  // A review opened by its address starts on the tab that lists it, so the
+  // list beside it is its own.
+  const [queue, setQueue] = useState<ArcadeQueueKind>(() =>
+    open ? queueForItem(open.kind) : "pending",
+  );
   const [items, setItems] = useState<ArcadeQueueItem[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [failure, setFailure] = useState<ArcadeFailure | null>(null);
   const [more, setMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // The coverage strip reads again with the queue's refresh and after a
+  // decision, which moves its figures.
+  const [coverageKey, setCoverageKey] = useState(0);
   const wide = useWideConsole();
   const rowRef = useRef<HTMLElement | null>(null);
-  const open = parseArcadeItem(selected);
+
+  // A review opened later from outside the list (a link, the back button)
+  // brings its tab only when the tab on screen cannot list it. A row picked
+  // from a list always fits that list, and picking a tab leaves the open
+  // review alone, so the reviewer's choice of tab is never overruled.
+  const [seenSelected, setSeenSelected] = useState(selected);
+  if (seenSelected !== selected) {
+    setSeenSelected(selected);
+    if (open && !queueListsItem(queue, open.kind)) {
+      setItems(null);
+      setQueue(queueForItem(open.kind));
+    }
+  }
 
   const apply = useCallback((answer: ArcadeAnswer<ArcadeQueuePage> | null) => {
     if (!answer) return;
@@ -113,6 +156,7 @@ export function ArcadeQueue({
 
   async function refresh() {
     setRefreshing(true);
+    setCoverageKey((count) => count + 1);
     await load(queue);
     setRefreshing(false);
   }
@@ -139,6 +183,7 @@ export function ArcadeQueue({
       summary={summaryFor(selected)}
       onDecided={() => {
         onSelect(null);
+        setCoverageKey((count) => count + 1);
         void load(queue);
       }}
     />
@@ -198,6 +243,14 @@ export function ArcadeQueue({
         </Tooltip>
       </div>
 
+      {queue === "rereview" && (
+        <ArcadeCoverage
+          lang={lang}
+          refreshKey={coverageKey}
+          onOpen={onOpenGame}
+        />
+      )}
+
       <div className="lg:grid lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
         <div className="min-w-0 lg:border-r lg:border-line">
           {failure && !items ? (
@@ -244,6 +297,10 @@ export function ArcadeQueue({
               {items.map((row) => {
                 const key = arcadeItemKey(row);
                 const current = key === selected;
+                const source =
+                  row.item_kind === "rereview"
+                    ? rereviewSourceLabel(row.rereview_source, lang)
+                    : null;
                 return (
                   <li
                     key={key}
@@ -273,6 +330,19 @@ export function ArcadeQueue({
                           <span className="truncate">
                             {itemKindLabel(row.item_kind, row.number, lang)}
                           </span>
+                          {source && (
+                            // In the meta line, not a pill: the row keeps its
+                            // height at 390 px.
+                            <>
+                              <span aria-hidden>·</span>
+                              <span
+                                className="truncate"
+                                data-rereview-source={row.rereview_source}
+                              >
+                                {source}
+                              </span>
+                            </>
+                          )}
                           <span aria-hidden>·</span>
                           <ModerationTime
                             value={row.submitted_at}
@@ -284,6 +354,19 @@ export function ArcadeQueue({
                         {row.claimed_by_me ? (
                           <span className={statusPillClass({ tone: "brand" })}>
                             {tri(lang, "Com você", "Yours", "Contigo")}
+                          </span>
+                        ) : row.approved_by_me ? (
+                          // The approver's re-review goes to someone else.
+                          <span
+                            className={statusPillClass()}
+                            data-approved-by-me
+                          >
+                            {tri(
+                              lang,
+                              "Você aprovou",
+                              "You approved it",
+                              "Lo aprobaste",
+                            )}
                           </span>
                         ) : row.claimed_until ? (
                           <span className={statusPillClass()}>
@@ -368,6 +451,7 @@ export function ArcadeQueue({
                 closeControl={close}
                 onDecided={() => {
                   onSelect(null);
+                  setCoverageKey((count) => count + 1);
                   void load(queue);
                 }}
               />

@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ArrowUpRight,
   Check,
@@ -22,6 +29,7 @@ import {
   type Eligibility,
 } from "@/features/arcade/contracts";
 import { arcadeStoreHref } from "@/features/arcade/arcade-links";
+import { arcadeGuideHref } from "@/features/docs/docs-links";
 import {
   dialogOverlay,
   dialogPopup,
@@ -52,6 +60,11 @@ import {
   useArcadePortal,
   type PortalFailure,
 } from "./arcade-portal-data";
+import {
+  arcadeNextStep,
+  isActionable,
+  summaryFromOwnerView,
+} from "./next-step";
 import { rejectedListing } from "./portal-rules";
 import { ArcadeSignInAgain } from "./sign-in-again";
 
@@ -97,17 +110,28 @@ function criteria(
         "Preview invitation",
         "Invitación a la vista previa",
       ),
-      said: eligibility.allowlisted
-        ? t(
-            "Sua conta foi convidada.",
-            "Your account was invited.",
-            "Tu cuenta fue invitada.",
-          )
-        : t(
-            "O Arcade está em prévia fechada, aberto só a contas convidadas pela equipe do uloggd.",
-            "Arcade is in a closed preview, open only to accounts the uloggd team invited.",
-            "Arcade está en vista previa cerrada, abierto solo a cuentas invitadas por el equipo de uloggd.",
-          ),
+      said: eligibility.allowlisted ? (
+        t(
+          "Sua conta foi convidada.",
+          "Your account was invited.",
+          "Tu cuenta fue invitada.",
+        )
+      ) : (
+        <>
+          {t(
+            "O Arcade está em prévia fechada, aberto só a contas convidadas pela equipe do uloggd. ",
+            "Arcade is in a closed preview, open only to accounts the uloggd team invited. ",
+            "Arcade está en vista previa cerrada, abierto solo a cuentas invitadas por el equipo de uloggd. ",
+          )}
+          {t(
+            "Peça um convite pelo contato da página ",
+            "Ask for an invitation through the contact on the ",
+            "Pide una invitación con el contacto de la página ",
+          )}
+          {link(`/${lang}/about`, t("Sobre nós", "About us", "Sobre nosotros"))}
+          {t(".", " page.", ".")}
+        </>
+      ),
     },
     {
       key: "two_factor",
@@ -131,7 +155,7 @@ function criteria(
             t(
               "Configurações > Segurança",
               "Settings > Security",
-              "Configuración > Seguridad",
+              "Ajustes > Seguridad",
             ),
           )}
           .
@@ -183,7 +207,7 @@ function criteria(
             t(
               "Configurações > Segurança",
               "Settings > Security",
-              "Configuración > Seguridad",
+              "Ajustes > Seguridad",
             ),
           )}
           .
@@ -347,7 +371,20 @@ export function ArcadeOverview({
                 "O banco de dados confere cada um quando você ativa o Arcade. Os que faltam dizem como resolver.",
                 "The database checks each one when you enable Arcade. The ones missing say how to fix them.",
                 "La base de datos comprueba cada uno cuando activas Arcade. Los que faltan dicen cómo resolverlos.",
-              )}
+              )}{" "}
+              <Link
+                href={arcadeGuideHref(lang, "invite")}
+                className="font-semibold text-brand-bright no-underline hover:underline"
+                data-ui
+                data-arcade-guide="invite"
+              >
+                {tri(
+                  lang,
+                  "Como funciona a prévia",
+                  "How the preview works",
+                  "Cómo funciona la vista previa",
+                )}
+              </Link>
             </p>
           </div>
           <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
@@ -547,6 +584,8 @@ function EnabledOverview({
 }) {
   const { appId } = useArcadePortal();
   const base = `/${lang}/developers/applications/${appId}/arcade`;
+  const held = app.data_events.held ?? 0;
+  const queued = Math.max(0, app.data_events.pending - held);
   const live =
     app.releases.find((one) => one.id === app.live_release_id) ?? null;
   const numbers = useMemo(
@@ -604,6 +643,7 @@ function EnabledOverview({
 
   return (
     <div className="flex flex-col gap-6">
+      <NextStepCard lang={lang} app={app} />
       <section
         className={cn(portalCard, "flex flex-col gap-3 p-5 sm:p-6")}
         aria-labelledby="arcade-state"
@@ -801,12 +841,22 @@ function EnabledOverview({
           linkLabel={tri(lang, "Ver detalhes", "See details", "Ver detalles")}
         >
           <span className={cn(app.data_events.failed > 0 && "text-danger")}>
+            {/* pending keeps its v1 meaning (every event not delivered or
+                failed), so the ones waiting for an events URL are counted
+                in it too: the queue is the rest, and they are said apart. */}
             {tri(
               lang,
-              `${app.data_events.pending} ${app.data_events.pending === 1 ? "evento na fila" : "eventos na fila"} · ${app.data_events.failed} com falha`,
-              `${app.data_events.pending} ${app.data_events.pending === 1 ? "event pending" : "events pending"} · ${app.data_events.failed} failed`,
-              `${app.data_events.pending} ${app.data_events.pending === 1 ? "evento en cola" : "eventos en cola"} · ${app.data_events.failed} con fallo`,
+              `${queued} ${queued === 1 ? "evento na fila" : "eventos na fila"} · ${app.data_events.failed} com falha`,
+              `${queued} ${queued === 1 ? "event pending" : "events pending"} · ${app.data_events.failed} failed`,
+              `${queued} ${queued === 1 ? "evento en cola" : "eventos en cola"} · ${app.data_events.failed} con fallo`,
             )}
+            {held > 0 &&
+              tri(
+                lang,
+                ` · ${held} aguardando uma URL de eventos`,
+                ` · ${held} waiting for an events URL`,
+                ` · ${held} esperando una URL de eventos`,
+              )}
           </span>
         </SummaryCard>
       </div>
@@ -831,9 +881,80 @@ function EnabledOverview({
 }
 
 /**
+ * The step's sentence under the card's own "Próximo passo", without saying
+ * it twice: "Próximo passo: preencher a página da loja." reads "Preencher a
+ * página da loja." there. The home's rows have no such title and keep it.
+ */
+function underNextStep(text: string) {
+  const rest = text.replace(/^(?:Próximo passo|Next|Siguiente):\s*/, "");
+  return rest === text
+    ? text
+    : rest.charAt(0).toLocaleUpperCase() + rest.slice(1);
+}
+
+/**
+ * What to do next with the game, the sentence the portal's home says about
+ * it too (`arcadeNextStep`, from the same summary the apps list reads), and
+ * the way there, unless the way there is this page. A game removed or
+ * stopped by moderation has no card: nothing is the developer's to do, and
+ * the state card below is the whole story. The way there is the page's main
+ * action only when the step asks for something (`brand`, or `success` for
+ * an approved release); a problem, or a live game with nothing waiting,
+ * gets the quieter button.
+ */
+function NextStepCard({ lang, app }: { lang: UiLang; app: ArcadeOwnerView }) {
+  const { appId } = useArcadePortal();
+  const step = arcadeNextStep(summaryFromOwnerView(app));
+  if (!isActionable(step)) return null;
+  const [pt, en, es] = step.text.map(underNextStep);
+  const [labelPt, labelEn, labelEs] = step.action.label;
+  return (
+    <section
+      className={cn(
+        portalCard,
+        "flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-6",
+      )}
+      aria-labelledby="arcade-next-step"
+      data-next-step={step.key}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h2
+          id="arcade-next-step"
+          className="text-12 font-semibold tracking-[0.04em] text-muted uppercase"
+        >
+          {tri(lang, "Próximo passo", "Next step", "Siguiente paso")}
+        </h2>
+        <p className="text-15 leading-relaxed font-semibold text-pretty text-fg">
+          {tri(lang, pt, en, es)}
+        </p>
+      </div>
+      {step.action.place !== "overview" && (
+        <Link
+          className={cn(
+            step.tone === "brand" || step.tone === "success"
+              ? portalPrimary
+              : portalSecondary,
+            "w-full flex-none sm:w-auto",
+          )}
+          href={step.action.href(lang, appId)}
+          data-next-step-action={step.action.place}
+          data-ui
+        >
+          {tri(lang, labelPt, labelEn, labelEs)}
+        </Link>
+      )}
+    </section>
+  );
+}
+
+/**
  * Removing the game from Arcade, for good: the app leaves the store, its
  * evidence is kept 180 days, and its address and origin are never used by
- * anybody else. A sensitive action: a recent sign-in, and an email.
+ * anybody else. A sensitive action: a recent sign-in, and an email. The
+ * section is `#arcade-remove`, where deleting the developer app sends a
+ * developer whose game is still here. It arrives after the Arcade state is
+ * read, later than the browser looks for the address's anchor, so it brings
+ * itself into view when the address names it.
  */
 function RemoveFromArcade({
   lang,
@@ -843,6 +964,11 @@ function RemoveFromArcade({
   app: ArcadeOwnerView;
 }) {
   const { appId, storeApp } = useArcadePortal();
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (window.location.hash === "#arcade-remove")
+      section.current?.scrollIntoView({ block: "start" });
+  }, []);
   const [confirm, setConfirm] = useState("");
   const [removing, setRemoving] = useState(false);
   const [failure, setFailure] = useState<PortalFailure | null>(null);
@@ -865,13 +991,16 @@ function RemoveFromArcade({
 
   return (
     <section
+      ref={section}
+      id="arcade-remove"
       className={cn(
         portalCard,
-        "flex flex-col gap-4 border-danger/30 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6",
+        "flex scroll-mt-24 flex-col gap-4 border-danger/30 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6",
       )}
+      aria-labelledby="arcade-remove-title"
     >
       <div className="flex max-w-[560px] flex-col gap-1.5">
-        <h2 className="text-15 font-semibold text-fg">
+        <h2 id="arcade-remove-title" className="text-15 font-semibold text-fg">
           {tri(
             lang,
             "Remover do Arcade",

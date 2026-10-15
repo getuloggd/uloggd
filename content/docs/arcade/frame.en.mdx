@@ -8,7 +8,7 @@ The game runs in an iframe, on a uloggd page built for that game alone. The
 page's policy lets the frame hold your origin and nothing else, and the frame
 stays covered until the SDK completes its handshake.
 
-## The sandbox
+## The sandbox [#sandbox]
 
 ```html
 <iframe
@@ -34,7 +34,7 @@ Access API, orientation lock and presentation. In practice:
   terms and support links.
 - `alert`, `confirm` and `prompt` do nothing. Draw your own dialogs.
 
-## Permissions
+## Permissions [#permissions]
 
 The `allow` attribute delegates `autoplay` and `gamepad`. Everything else is
 denied, by the attribute and by the player page's Permissions-Policy: camera,
@@ -43,13 +43,19 @@ capture, WebAuthn and the other credential APIs, local fonts, window
 management, idle detection, picture-in-picture, the privacy sandbox APIs, and
 local network access. Firefox ignores the Permissions-Policy header.
 
+Local network access is denied on every uloggd page but one: the page of your
+[development URL](/developers/docs/arcade/testing#local-url), and only when
+that URL is on your own machine. There, the page's policy and the frame's
+`allow` let the frame reach that one loopback origin, and nothing else on your
+network. The browser may still ask you first.
+
 Fullscreen belongs to uloggd's page, and the game asks for it through the SDK
 (below).
 
 The first request for your entry URL carries `Referer: https://uloggd.com/`,
 never the page's path.
 
-## Storage and cookies
+## Storage and cookies [#storage-and-cookies]
 
 - **Storage is partitioned** by the top-level site. localStorage, IndexedDB,
   the Cache API and service workers inside uloggd are separate from the same
@@ -67,7 +73,7 @@ never the page's path.
   today, and uloggd's checks cannot see it. If you use one, tie its cache to
   the build.
 
-## One document, start to finish
+## One document, start to finish [#one-document]
 
 - Any navigation of the frame removes the game: a second `load` event, a
   closed message channel, or a navigation the page's policy blocked. The
@@ -81,7 +87,7 @@ never the page's path.
 - Never call `history.back()`: from a sandboxed frame it can move the
   player's whole tab.
 
-## Starting, staying alive, closing
+## Starting, staying alive, closing [#lifecycle]
 
 - **Handshake.** `createArcadeSDK` sends uloggd a handshake, and uloggd
   answers with a private message channel. The frame stays covered until then;
@@ -100,7 +106,7 @@ never the page's path.
 - **Suspension.** If uloggd suspends the game, new launches are refused at
   once, and running frames are closed with code 4010 within 60 seconds.
 
-## Fullscreen and pointer lock
+## Fullscreen and pointer lock [#fullscreen-and-pointer-lock]
 
 - The frame cannot go fullscreen on its own. Call
   `arcade.commands.requestFullscreen()` from a click or a key press: uloggd
@@ -114,7 +120,7 @@ never the page's path.
   pointer, and the dialog opens from that click. Without the capability,
   `authorize` opens the dialog directly.
 
-## Launch parameters
+## Launch parameters [#launch-parameters]
 
 uloggd appends its own query to your entry URL:
 
@@ -122,20 +128,20 @@ uloggd appends its own query to your entry URL:
 ?frame_id=Q1r9...&instance_id=0b7e...&platform=desktop&locale=en&mode=live&protocol=1
 ```
 
-| Parameter     | Value                                                                                    |
-| ------------- | ---------------------------------------------------------------------------------------- |
-| `frame_id`    | 22 base64url characters, used by the SDK in the handshake.                               |
-| `instance_id` | A uuid for this play.                                                                    |
-| `platform`    | `desktop` or `mobile`.                                                                   |
-| `locale`      | `pt-BR`, `en` or `es`.                                                                   |
-| `mode`        | `live`, or `test` when you open your own release in test mode. Reviewers play in `live`. |
-| `protocol`    | `1`.                                                                                     |
+| Parameter     | Value                                                                                                            |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `frame_id`    | 22 base64url characters, used by the SDK in the handshake.                                                       |
+| `instance_id` | A uuid for this play.                                                                                            |
+| `platform`    | `desktop` or `mobile`.                                                                                           |
+| `locale`      | `pt-BR`, `en` or `es`.                                                                                           |
+| `mode`        | `live`, or `test` when you open your own release in test mode or your development URL. Reviewers play in `live`. |
+| `protocol`    | `1`.                                                                                                             |
 
 Nothing in it identifies the player, so your logs and analytics may keep it.
 The SDK reads it for you, and the same values arrive in `context` when
 `ready()` resolves.
 
-## Limits to know
+## Limits to know [#limits]
 
 - Review certifies a moment, not a build. Daily checks, new reviews, player
   reports and suspension are how uloggd keeps following a game after

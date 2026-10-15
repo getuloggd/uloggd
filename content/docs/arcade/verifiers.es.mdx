@@ -1,0 +1,173 @@
+---
+title: Verificación en otros lenguajes
+icon: Languages
+description: Verificadores completos de los tokens de identidad y de eventos de datos, con las mismas reglas y los mismos códigos de rechazo que el SDK para Node.
+---
+
+Para servidores de juego que no ejecutan JavaScript. El SDK para Node
+(`@uloggd/arcade-sdk/server`) es la referencia: un verificador en otro
+lenguaje es correcto cuando acepta los mismos tokens que él y rechaza los
+demás con el mismo código. Las reglas de un token de identidad están en
+[Verificar en cualquier lenguaje](/developers/docs/arcade/identity#any-language).
+Esta página publica un verificador completo en Python, y añade los tokens de
+eventos de datos, los códigos de rechazo en el orden en que el SDK los da, y
+qué comprobar cuando usas una biblioteca JWT.
+
+## Antes de copiar [#before-you-copy]
+
+Cada archivo se prueba con tokens firmados por el propio código de uloggd, con
+cada rechazo que hace el SDK para Node. El código de esta página tiene
+licencia MIT, como el SDK: cópialo en tu servidor.
+
+- Descarga las llaves solo de `https://uloggd.com/api/v1/arcade/jwks`, o fija
+  las [llaves públicas actuales](/developers/docs/arcade/identity#current-keys)
+  y sigue el calendario de cambio.
+- Guarda el conjunto de llaves en una caché del proceso, compartida por todas
+  las peticiones, como hace el SDK: como mucho 5 minutos, digan lo que digan
+  las cabeceras de la respuesta.
+- Acepta los tokens del simulador (`iss: "mock"`; `allowMock` en el SDK,
+  `allow_mock` en Python) solo en desarrollo local; un verificador de
+  producción los rechaza con `mock_refused`.
+- Dos cosas pueden ser distintas del SDK sin cambiar la respuesta a ningún
+  token: rechazar una configuración errónea (un id de aplicación vacío, una URL
+  de llaves fuera de `https://uloggd.com`) al crear el verificador, en vez de
+  en cada llamada; y dar a la descarga del conjunto de llaves un plazo de
+  pocos segundos, tratando su vencimiento como `jwks_unavailable`.
+- Guarda cada `jti` y cada nonce aceptados durante más tiempo del que vive un
+  token, y rechaza una repetición. Nunca elimines duplicados por el texto del
+  token.
+
+Las opciones del SDK, en cada verificador publicado:
+
+| Node               | Python                   |
+| ------------------ | ------------------------ |
+| `appId`            | `ArcadeVerifier(app_id)` |
+| `nonce`            | `nonce=` en cada llamada |
+| `allowMock`        | `allow_mock=True`        |
+| `allowTestMode`    | `allow_test_mode=False`  |
+| `clockSkewSeconds` | `clock_skew_seconds`     |
+| `jwksUrl`          | `jwks_url`               |
+| `issuer`           | `issuer`                 |
+
+El verificador en Python tiene las dos diferencias que la lista de arriba
+permite: una opción errónea lanza `ValueError` al crear el verificador, y la
+descarga del conjunto de llaves vence a los 5 segundos. También rechaza como
+`malformed` un token de identidad cuyo `exp` cae después del año 9999; uloggd
+nunca firma uno así.
+
+## Python [#python]
+
+Python 3.10 o más reciente, con el paquete `cryptography`
+(`packages/arcade-sdk/examples/python/requirements.txt`). El verificador
+bloquea mientras descarga las llaves: en un servidor asíncrono, llámalo desde
+un endpoint síncrono o con `asyncio.to_thread`.
+
+<include cwd lang="python" meta='title="uloggd_arcade.py"'>
+  packages/arcade-sdk/examples/python/uloggd_arcade.py
+</include>
+
+<include cwd lang="python" meta='title="app.py"'>
+  packages/arcade-sdk/examples/python/app.py#session
+</include>
+
+## Eventos de datos [#event-tokens]
+
+Un token de evento de datos pasa por las mismas comprobaciones que un token de
+identidad, con el mismo conjunto de llaves (consulta
+[El token del evento](/developers/docs/arcade/data-events#event-token)), con
+estas diferencias:
+
+- `typ` es `uloggd-arcade-event+jwt`. Un token de identidad enviado como
+  evento es `wrong_type`, y lo contrario también.
+- No hay `nonce`, `scope`, `iid` ni `mode` que comprobar.
+- `event` es `grant_revoked`, `grant_forgotten`, `nickname_changed` o
+  `account_deleted`. Cualquier otro valor es `malformed`.
+- `nickname` llega, como cadena, solo con `nickname_changed`, y falta en todos
+  los demás eventos. Lo contrario es `malformed`.
+- La diferencia de reloj aceptada es siempre de 60 segundos, e `iat` puede
+  tener hasta 7 días; después, `too_old`.
+- No hay opción para el simulador: un token de evento con `iss` `mock` es
+  siempre `mock_refused`.
+
+<include cwd lang="python" meta='title="app.py"'>
+  packages/arcade-sdk/examples/python/app.py#events
+</include>
+
+Responde con un `2xx`, como `204`, en cuanto el token verifique y el evento
+esté en tu cola, y con cualquier otro estado a un rechazo, como `400`. uloggd
+vuelve a intentarlo más tarde (consulta
+[Entrega](/developers/docs/arcade/data-events#delivery)), lo que salva un
+evento rechazado con `jwks_unavailable` mientras el conjunto de llaves no
+respondía. El `jti` es el id del evento y se repite en cada nuevo intento:
+elimina duplicados por él. Rechaza cuerpos de más de 8 KiB.
+
+## Códigos de rechazo [#refusal-codes]
+
+Los mismos 14 códigos del `ArcadeTokenError` del SDK:
+
+| Código               | Cuándo                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `malformed`          | La forma: el token no es una cadena de como mucho 8192 caracteres en tres segmentos base64url, la cabecera o el contenido no es un objeto JSON, o, en un token del simulador, el texto tras `mock-` en el `kid` no es base64url. O los miembros: falta uno obligatorio o tiene el tipo equivocado, `exp` no va después de `iat`, `scope` no incluye `identify`, `mode` no es `live` ni `test`, o `event` y `nickname` no encajan. |
+| `unsupported_header` | La cabecera no tiene exactamente `alg`, `typ` y `kid`, `alg` no es `ES256`, o `kid` no es una cadena.                                                                                                                                                                                                                                                                                                                             |
+| `wrong_type`         | `typ` no es el tipo esperado: `uloggd-arcade-id+jwt` para identidad, `uloggd-arcade-event+jwt` para eventos.                                                                                                                                                                                                                                                                                                                      |
+| `bad_signature`      | La firma no tiene 64 bytes, o no coincide con la llave.                                                                                                                                                                                                                                                                                                                                                                           |
+| `mock_refused`       | `iss` es `mock`, y el verificador no acepta el simulador.                                                                                                                                                                                                                                                                                                                                                                         |
+| `wrong_issuer`       | `iss` no es `https://uloggd.com`.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `jwks_unavailable`   | El conjunto de llaves no se pudo descargar o leer, una descarga falló hace menos de 10 segundos, o la URL de las llaves o el emisor configurados están fuera de `https://uloggd.com` (y de un origen de loopback, en las pruebas).                                                                                                                                                                                                |
+| `unknown_key`        | El `kid` no está en el conjunto, ni siquiera tras la nueva descarga que un minuto permite. En un token del simulador, el `kid` no empieza por `mock-`, o lo que sigue no es una llave pública P-256.                                                                                                                                                                                                                              |
+| `wrong_audience`     | `aud` no es el id de tu aplicación.                                                                                                                                                                                                                                                                                                                                                                                               |
+| `not_yet_valid`      | `iat` está en el futuro más allá de la diferencia de reloj.                                                                                                                                                                                                                                                                                                                                                                       |
+| `expired`            | `exp` más la diferencia de reloj ya ha pasado.                                                                                                                                                                                                                                                                                                                                                                                    |
+| `too_old`            | `iat` es más antiguo que la vida del token más la diferencia de reloj: 300 segundos para identidad, 7 días para eventos.                                                                                                                                                                                                                                                                                                          |
+| `nonce_mismatch`     | Solo identidad: el nonce está vacío o no es el que emitió tu servidor.                                                                                                                                                                                                                                                                                                                                                            |
+| `test_refused`       | Solo identidad: `mode` es `test`, y el verificador rechaza el modo de prueba.                                                                                                                                                                                                                                                                                                                                                     |
+
+Un token con más de un defecto recibe el código de la primera comprobación que
+falla. El SDK comprueba en estas etapas, en orden:
+
+1. la forma y la cabecera (`malformed`, `unsupported_header`, `wrong_type`);
+2. el contenido y el tamaño de la firma (`malformed`, `bad_signature`);
+3. la configuración, el emisor y la llave (`jwks_unavailable`,
+   `mock_refused`, `wrong_issuer`, `unknown_key`);
+4. la firma (`bad_signature`);
+5. `aud` (`wrong_audience`);
+6. los miembros comunes y el tiempo (`malformed`, `not_yet_valid`, `expired`,
+   `too_old`);
+7. en un token de identidad, sus propios miembros, el nonce y el modo
+   (`malformed`, `nonce_mismatch`, `test_refused`); en un token de evento,
+   `event` y `nickname` (`malformed`).
+
+## Con una biblioteca JWT [#with-a-library]
+
+Una biblioteca JOSE o JWT de uso general acepta más formatos de los que uloggd
+firma. Si usas una, comprueba cada punto de abajo en tu propio código:
+
+1. **Fija `ES256`.** Pasa `ES256` como el único algoritmo aceptado. Nunca
+   dejes que el `alg` del token elija, y rechaza `none` y HMAC.
+2. **Lee la cabecera tú mismo.** Decodifica el primer segmento antes de llamar
+   a la biblioteca y exige exactamente `alg`, `typ` y `kid`
+   (`unsupported_header`). Una biblioteca puede ignorar miembros que no
+   conoce, o seguir `jku`, `jwk` o `x5u` hasta otra llave.
+3. **Compara `typ`.** Exactamente `uloggd-arcade-id+jwt` o
+   `uloggd-arcade-event+jwt`, como texto (`wrong_type`).
+4. **Compara `aud` como una cadena.** `aud` es una cadena igual al id de tu
+   aplicación (`wrong_audience`). No aceptes una lista que contenga el id:
+   uloggd nunca firma una.
+5. **Vuelve a descargar ante un `kid` desconocido como mucho una vez por
+   minuto.** El `kid` llega en una cabecera que nadie firmó, así que sin ese
+   límite cada token inventado se convertiría en una descarga.
+6. **Rechaza un `kid` que no está en el conjunto, en vez de probar cada
+   llave** (`unknown_key`). Probarlas todas aceptaría un token que el SDK
+   rechaza, y haría que cada token falsificado costara una verificación por
+   llave.
+7. **Comprueba la edad de `iat`.** `exp` no basta: `iat` tiene como mucho 300
+   segundos en un token de identidad y 7 días en uno de evento, más la
+   diferencia de reloj (`too_old`), y no está en el futuro más allá de ella
+   (`not_yet_valid`).
+8. **Usa firmas en bruto de 64 bytes.** `r` y luego `s`, de 32 bytes cada una.
+   Si la criptografía de tu plataforma pide DER, convierte antes de verificar,
+   y rechaza una firma que llegue en DER o con otro tamaño (`bad_signature`).
+
+Después de la biblioteca, comprueba el resto: los miembros, el `nonce`, el
+`scope`, el `mode` y las repeticiones, como en
+[Verificar en cualquier lenguaje](/developers/docs/arcade/identity#any-language).

@@ -38,6 +38,7 @@ a second replica safe to add; adding it is a manual step (the last section).
 | IGDB webhook inbox                          | PostgreSQL, `FOR UPDATE SKIP LOCKED`     | A     |                                                                                                             |
 | Push outbox                                 | PostgreSQL, claim with lease and token   | A     | At least once; see "Push"                                                                                   |
 | Arcade re-checks and data events            | PostgreSQL, claim with lease and token   | A     | Claimed by every replica's Arcade worker; see "Background work"                                             |
+| Arcade weekly re-review sample              | PostgreSQL, try-lock and ISO-week row    | A     | Every replica's Arcade worker asks hourly; claimed by its ISO-week row in PostgreSQL; see "Background work" |
 | Arcade caches (`arcade:*`)                  | Redis, 30 s (10 min for plays)           | A     | Cache only: every reader falls back to PostgreSQL; playability changes delete the keys                      |
 | Catalogue cache L2                          | Redis, with claims                       | A     |                                                                                                             |
 | Catalogue cache L1                          | Process memory (24 MB LRU)               | B     | Public answers only, time-bounded; never authorisation                                                      |
@@ -90,7 +91,14 @@ shared stores, not through knowing about each other.
   data event can be delivered twice, which is harmless: a check only records
   what it saw, and acting on a revocation, a deletion or a new nickname twice
   leaves the developer where once did.
-  Hourly, `private.prune_arcade()`, which is safe to run on every replica.
+  Hourly, `private.prune_arcade()`, which is safe to run on every replica,
+  and the weekly re-review sample, claimed by its ISO-week row in PostgreSQL:
+  every replica asks `private.sample_arcade_rereviews()` at most hourly, and
+  the function takes a try-advisory-lock and inserts the week's row in
+  `private.arcade_rereview_weeks` before it schedules anything, in one
+  transaction, so exactly one replica draws each week and the others get
+  null. No lease, Redis key or process state is involved beyond an in-memory
+  hourly gate, which is only a cache.
   Its Redis keys (`arcade:frame:live:<slug>`, `arcade:state:<app id>`,
   `arcade:play:<instance id>`) are shared caches with a database fallback,
   never the record; a global flag change deletes every live game's keys.

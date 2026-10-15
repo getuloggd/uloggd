@@ -37,6 +37,8 @@ type Answer = {
     [key: string]: unknown;
   } | null;
   calls: { sql: string; values: unknown[]; backend: boolean }[];
+  /** The names the address check was asked to resolve. */
+  lookups: string[];
 };
 type Section = Record<string, Answer>;
 type Mail = { subject: string; paragraphs: string[] };
@@ -66,6 +68,7 @@ type Probed = {
   withKey: Section;
   recent: Section;
   reasons: Section;
+  overrides: Section;
   workers: Section;
   player: Section;
   other: Section;
@@ -691,4 +694,257 @@ test("the kill switch body the browser specs post is the console's action, exact
     !arcadeModerationActionSchema.safeParse({ ...body, level: "everything" })
       .success,
   );
+});
+
+// --- The development URL (0129) ---------------------------------------------
+
+test("the development URL routes refuse a key, in all three methods, before the database", async () => {
+  const withKey = await section("withKey");
+  const { app } = (await probe()).ids;
+  for (const method of ["GET", "PUT", "DELETE"]) {
+    const found =
+      withKey[`${method} /api/v1/account/apps/${app}/arcade/override`];
+    assert.ok(found, `${method} /arcade/override was not probed`);
+    refused(found, 403, "forbidden");
+    assert.equal(found.calls.length, 0);
+  }
+});
+
+test("the development URL is read, saved and cleared as the owner's, never cached", async () => {
+  const overrides = await section("overrides");
+  const { app, release } = (await probe()).ids;
+  assert.equal(overrides.read.status, 200);
+  const read = overrides.read.body?.data as { override: { url: string } };
+  assert.equal(read.override.url, "https://dev.example-host.com:8443/play/");
+  assert.deepEqual(overrides.readNone.body, { data: { override: null } });
+  assert.match(overrides.read.calls[0].sql, /public\.arcade_dev_override\(/);
+  assert.deepEqual(overrides.read.calls[0].values, [app]);
+  refused(overrides.readNotOwner, 403, "forbidden", "not_owner");
+  refused(overrides.readMissing, 404, "not_found", "app_not_found");
+
+  assert.equal(overrides.save.status, 200);
+  const save = overrides.save.calls.find((call) =>
+    call.sql.includes("set_arcade_dev_override"),
+  )!;
+  assert.deepEqual(save.values, [
+    app,
+    release,
+    "https://dev.example-host.com:8443/play/",
+  ]);
+  // A loopback URL is stored as the rules write it, with its path.
+  const loopback = overrides.saveLoopback.calls.find((call) =>
+    call.sql.includes("set_arcade_dev_override"),
+  )!;
+  assert.equal(loopback.values[2], "http://localhost:5173/");
+
+  assert.deepEqual(overrides.clear.body, { data: { override: null } });
+  assert.match(
+    overrides.clear.calls[0].sql,
+    /public\.clear_arcade_dev_override\(/,
+  );
+  refused(overrides.clearMfaOwed, 403, "forbidden", "mfa_required");
+  for (const [name, found] of Object.entries(overrides))
+    assert.equal(found.cache, "no-store", name);
+});
+
+test("a development URL on a public host is looked up, and only public addresses pass", async () => {
+  const overrides = await section("overrides");
+  assert.deepEqual(overrides.save.lookups, ["dev.example-host.com"]);
+  // The owner's machine is not looked up at all.
+  assert.deepEqual(overrides.saveLoopback.lookups, []);
+  refused(overrides.savePrivateAddress, 400, "invalid_request", "url_denied");
+  assert.equal(overrides.savePrivateAddress.body?.error?.field, "url");
+  refused(overrides.saveNoAddress, 400, "invalid_request", "url_invalid");
+  assert.equal(overrides.saveNoAddress.body?.error?.field, "url");
+  for (const name of ["savePrivateAddress", "saveNoAddress"])
+    assert.ok(
+      !overrides[name].calls.some((call) =>
+        call.sql.includes("set_arcade_dev_override"),
+      ),
+      `${name} reached the save`,
+    );
+});
+
+test("nobody but the owner, past the second factor, makes a replica look a name up", async () => {
+  const overrides = await section("overrides");
+  refused(overrides.saveNotOwner, 403, "forbidden", "not_owner");
+  refused(overrides.saveMfaOwed, 403, "forbidden", "mfa_required");
+  for (const name of ["saveNotOwner", "saveMfaOwed"]) {
+    assert.deepEqual(overrides[name].lookups, [], `${name} looked a name up`);
+    assert.ok(
+      !overrides[name].calls.some((call) =>
+        call.sql.includes("set_arcade_dev_override"),
+      ),
+      `${name} reached the save`,
+    );
+  }
+  // The ownership read comes first, then the lookup, then the save.
+  const sqls = overrides.save.calls.map((call) => call.sql);
+  assert.match(sqls[0], /public\.arcade_dev_override\(/);
+  assert.match(sqls[1], /public\.set_arcade_dev_override\(/);
+});
+
+test("a development URL the rules refuse never reaches a lookup or the save", async () => {
+  const overrides = await section("overrides");
+  // Plain http is only for the owner's machine, and a game on the host the
+  // site was asked on would be same-site with it, whatever the port.
+  for (const name of ["saveHttpPublic", "saveSiteHost"]) {
+    refused(overrides[name], 400, "invalid_request", "url_denied");
+    assert.equal(overrides[name].body?.error?.field, "url");
+    assert.deepEqual(overrides[name].lookups, []);
+  }
+  refused(overrides.saveExtraField, 400, "invalid_request", "fields_invalid");
+  assert.equal(overrides.saveExtraField.calls.length, 0);
+});
+
+test("the save's own refusals keep their reason, and the day's limit says how long to wait", async () => {
+  const overrides = await section("overrides");
+  refused(overrides.saveLimited, 429, "rate_limited", "rate_limited");
+  assert.equal(overrides.saveLimited.body?.error?.retry_after, 3600);
+  refused(overrides.saveOriginInUse, 409, "conflict", "origin_in_use");
+  refused(overrides.saveReleaseMissing, 404, "not_found", "release_not_found");
+});
+
+test("an override launch checks its entry under the development URL's rules, and opens loopback to it alone", async () => {
+  const player = await section("player");
+  assert.equal(player.launchOverride.status, 200);
+  const launch = player.launchOverride.body as unknown as {
+    kind: string;
+    mode: string;
+    role: string;
+    allow: string[];
+  };
+  assert.equal(launch.kind, "override");
+  assert.equal(launch.mode, "test");
+  assert.equal(launch.role, "owner");
+  assert.deepEqual(launch.allow.slice(0, 4), [
+    "autoplay",
+    "gamepad",
+    "local-network-access http://localhost:5173",
+    "loopback-network http://localhost:5173",
+  ]);
+  assert.ok(!launch.allow.includes("local-network-access 'none'"));
+  const { app } = (await probe()).ids;
+  assert.deepEqual(player.launchOverride.calls[0].values, [
+    "override",
+    app,
+    "desktop",
+    "en",
+  ]);
+  // A public development URL gets the ceiling every game gets.
+  const publicAllow = (player.launchOverridePublic.body as { allow: string[] })
+    .allow;
+  assert.ok(publicAllow.includes("local-network-access 'none'"));
+  assert.ok(!publicAllow.some((entry) => entry.startsWith("loopback-network")));
+  // The same loopback entry under a live launch is refused by the release rules.
+  refused(player.launchLiveLoopback, 403, "forbidden", "not_playable");
+});
+
+test("an override launch whose entry fails its rules or names another origin is rolled back as not_playable", async () => {
+  const player = await section("player");
+  refused(player.launchOverrideMismatch, 403, "forbidden", "not_playable");
+  assert.equal(
+    (player.launchOverrideMismatch.body?.error as { detail?: string }).detail,
+    "origin_mismatch",
+  );
+  refused(player.launchOverrideSameSite, 403, "forbidden", "not_playable");
+  assert.equal(
+    (player.launchOverrideSameSite.body?.error as { detail?: string }).detail,
+    "url_denied",
+  );
+  refused(player.launchOverrideSlug, 400, "invalid_request", "fields_invalid");
+  assert.equal(player.launchOverrideSlug.calls.length, 0);
+});
+
+test("an override launch's refusals carry the development URL's reasons", async () => {
+  const player = await section("player");
+  refused(player.launchOverrideMissing, 404, "not_found", "override_not_found");
+  refused(player.launchOverrideExpired, 409, "conflict", "override_expired");
+  refused(player.launchOverrideOriginInUse, 409, "conflict", "origin_in_use");
+  refused(player.launchOverrideDenied, 400, "invalid_request", "url_denied");
+});
+
+test("the override frame policy is read by app id, never cached, and nulls nothing it was given", async () => {
+  const player = await section("player");
+  const { app, release } = (await probe()).ids;
+  assert.equal(player.framePolicyOverride.status, 200);
+  assert.deepEqual(player.framePolicyOverride.body, {
+    origin: "http://localhost:5173",
+    app_id: app,
+    release_id: release,
+  });
+  assert.deepEqual(player.framePolicyOverride.calls[0].values, [
+    "override",
+    app,
+  ]);
+  assert.equal(player.framePolicyOverride.cache, "no-store");
+  refused(
+    player.framePolicyOverrideSlug,
+    400,
+    "invalid_request",
+    "fields_invalid",
+  );
+  assert.equal(player.framePolicyOverrideSlug.calls.length, 0);
+});
+
+// --- Re-review coverage and the check diff (0129) ---------------------------
+
+test("the coverage read answers the reader's JSON, private and no-store, with icons resolved", async () => {
+  const staff = await section("staff");
+  assert.equal(staff.coverage.status, 200);
+  assert.equal(staff.coverage.cache, "private, no-store");
+  assert.match(
+    staff.coverage.calls[0].sql,
+    /public\.arcade_rereview_coverage\(\)/,
+  );
+  const body = staff.coverage.body as {
+    eligible: number;
+    apps: { icon_url: string }[];
+  };
+  assert.equal(body.eligible, 4);
+  assert.match(body.apps[0].icon_url, /^https:\/\/.+\/layout\//);
+  refused(staff.coverageNotReviewer, 403, "forbidden", "not_reviewer");
+});
+
+test("the check diff names its checks, and says which one was not found", async () => {
+  const staff = await section("staff");
+  const { release, instance } = (await probe()).ids;
+  assert.equal(staff.diff.status, 200);
+  assert.equal(staff.diff.cache, "private, no-store");
+  assert.match(staff.diff.calls[0].sql, /public\.arcade_check_diff\(/);
+  assert.deepEqual(staff.diff.calls[0].values, [release, instance, null]);
+  // The reader's JSON as it is, as the console's other reads.
+  assert.equal(staff.diff.body?.data, undefined);
+  refused(staff.diffMissing, 404, "not_found", "release_not_found");
+  refused(staff.diffCheckMissing, 404, "not_found", "check_not_found");
+  refused(staff.diffSameCheck, 400, "invalid_request", "fields_invalid");
+  assert.equal(staff.diffSameCheck.body?.error?.field, "base_check");
+  refused(staff.diffBadRelease, 400, "invalid_request", "fields_invalid");
+  assert.equal(staff.diffBadRelease.calls.length, 0);
+});
+
+test("a re-review claim the approver may not take says same_reviewer", async () => {
+  const staff = await section("staff");
+  assert.equal(staff.claimSameReviewer.status, 403);
+  assert.deepEqual(staff.claimSameReviewer.body, {
+    error: "refused",
+    reason: "same_reviewer",
+  });
+});
+
+test("the weekly sample size is a whole number from 0 to 10", async () => {
+  const staff = await section("staff");
+  for (const [name, size] of [
+    ["sampleNone", 0],
+    ["sampleMost", 10],
+  ] as const) {
+    assert.equal(staff[name].status, 200, name);
+    assert.deepEqual(JSON.parse(String(staff[name].calls[0].values[0])), {
+      rereview_sample_size: size,
+    });
+  }
+  for (const name of ["sampleTooMany", "sampleHalf"]) {
+    assert.equal(staff[name].status, 400, name);
+    assert.equal(staff[name].calls.length, 0, name);
+  }
 });

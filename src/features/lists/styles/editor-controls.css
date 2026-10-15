@@ -705,10 +705,6 @@
     opacity var(--motion-quick) var(--ease-out),
     transform var(--motion-quick) var(--ease-out);
 }
-.list-items-grid .ranked-list-item {
-  animation: catalog-panel-in var(--motion-normal) var(--ease-out) both;
-  animation-delay: calc(var(--item-index, 0) * 22ms);
-}
 .ranked-list-item[data-dragged] {
   transform: scale(0.97);
 }
@@ -1160,20 +1156,6 @@
 }
 .list-add-game-row > button:disabled {
   opacity: 0.5;
-}
-@keyframes profile-thought-in {
-  0% {
-    opacity: 0;
-    transform: translate(-6px, 8px) scale(0.95);
-  }
-  72% {
-    opacity: 1;
-    transform: translate(1px, -1px) scale(1.01);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
 }
 @keyframes profile-thought-float {
   0%,

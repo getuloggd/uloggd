@@ -39,14 +39,10 @@ export async function legalPageTree(lang: UiLang): Promise<Root> {
       ),
       page("child-safety", d.legal.safety, <ShieldCheck />),
       // Last: it binds the developers who publish on Arcade, not every reader.
+      // Named from the dictionary, as the footer names it.
       page(
         "arcade-developer-terms",
-        tri(
-          lang,
-          "Termos do Arcade para Desenvolvedores",
-          "Arcade Developer Terms",
-          "Términos de Arcade para Desarrolladores",
-        ),
+        d.legal.arcadeDeveloperTerms,
         <Gamepad2 />,
       ),
     ],

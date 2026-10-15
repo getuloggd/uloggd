@@ -18,30 +18,37 @@ isolamento de origem cruzada e a tela cheia pelo SDK.
 | Builds com threads (SharedArrayBuffer) | Não suportados.                                    |
 | Jogos de várias páginas                | Não suportados.                                    |
 
-## Sem um bundler
+## Sem um bundler [#without-a-bundler]
 
-O SDK vem como módulos ES. A página HTML de uma engine pode carregá-lo de uma
-cópia da pasta `dist` do pacote, servida com o jogo, e entregá-lo à engine por
-uma variável global:
+Copie `dist/uloggd-arcade.min.js` do pacote para junto da página HTML da
+engine, sirva-o com o jogo (veja
+[Sem um bundler](/developers/docs/arcade/sdk#without-bundler) na referência
+do SDK) e carregue-o antes da engine:
 
 ```html
-<script type="module">
-  import { createArcadeSDK } from "./arcade-sdk/client.js";
-
-  window.uloggdArcade = createArcadeSDK({ appId: "ID_DO_SEU_APLICATIVO" });
+<script src="./uloggd-arcade.min.js"></script>
+<script>
+  window.uloggdArcade = UloggdArcade.createArcadeSDK({
+    appId: "ID_DO_SEU_APLICATIVO",
+  });
   window.uloggdArcade.ready().catch(() => {});
 </script>
 ```
 
-## Vite e JavaScript puro
+`UloggdArcade` é o SDK; `window.uloggdArcade` é a conexão do seu jogo, que as
+seções abaixo chamam. Os dois são scripts clássicos e rodam em ordem:
+coloque-os antes do carregador da engine, e a conexão existe quando a engine
+começa.
 
-O modelo é um projeto Vite. Se um build é servido de um caminho e não da raiz
+## Vite e JavaScript puro [#vite]
+
+O [começo rápido](/developers/docs/arcade#quick-start) usa um projeto Vite. Se um build é servido de um caminho e não da raiz
 da origem (veja as
-[URLs de publicação imutáveis](/developers/docs/arcade/hosting)), ponha o
+[URLs de publicação imutáveis](/developers/docs/arcade/hosting#immutable-urls)), ponha o
 `base` do Vite em `"./"` para os arquivos serem encontrados ao lado da página.
 O arquivo de prova continua precisando estar na raiz da origem.
 
-## Phaser
+## Phaser [#phaser]
 
 O `this.scale.startFullscreen()` do próprio Phaser pede tela cheia ao
 navegador dentro do frame, o que é negado. Chame o SDK a partir de um
@@ -56,14 +63,14 @@ this.input.keyboard?.on("keydown-F", () => {
 O modo de escala `RESIZE` acompanha o tamanho do frame; `LAYOUT_UPDATE` ainda
 dá a área segura.
 
-## Construct 3
+## Construct 3 [#construct-3]
 
 Exporte com **Web (HTML5)**. Carregue o SDK como acima e chame
 `window.uloggdArcade` pelos scripts JavaScript do Construct. O pedido de tela
 cheia do objeto Browser é negado dentro do frame: leve-o para
 `requestFullscreen`.
 
-## Godot 4
+## Godot 4 [#godot-4]
 
 O Godot 4.3 e os mais novos exportam para a web sem threads.
 
@@ -82,7 +89,7 @@ func request_fullscreen() -> void:
     JavaScriptBridge.eval("window.uloggdArcade && window.uloggdArcade.commands.requestFullscreen()")
 ```
 
-## Unity
+## Unity [#unity]
 
 - Faça o build para a plataforma Web (WebGL) sem multithreading.
 - `Screen.fullScreen` pede tela cheia ao navegador dentro do frame, o que é
@@ -112,7 +119,7 @@ public static class UloggdArcade
   com o `Content-Encoding` correspondente, ou que **Decompression Fallback**
   esteja ligado.
 
-## Fora da v1
+## Fora da v1 [#not-in-v1]
 
 - **Threads e SharedArrayBuffer.** Precisam de isolamento de origem cruzada
   na página do uloggd, que a v1 não oferece.

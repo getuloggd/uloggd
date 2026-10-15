@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 
 const ROOT = process.cwd();
+const run = promisify(execFile);
 
 test("localized social metadata keeps canonical, hreflang and cards aligned", async () => {
   const source = await readFile(
@@ -14,7 +18,58 @@ test("localized social metadata keeps canonical, hreflang and cards aligned", as
   assert.match(source, /const url = `\/\$\{lang\}\$\{suffix\}`/);
   assert.match(source, /url,\s*locale: socialLocale\(lang\)/);
   assert.match(source, /openGraph,\s*twitter:/);
-  assert.match(source, /image \? \{ images: \[image\] \} : \{\}/);
+});
+
+test("a page without a card of its own gets the locale's, and null leaves room for a colocated one", async () => {
+  // Run for real: `seo.ts` sits behind the dictionaries' `server-only`
+  // marker, which needs the react-server condition, so in a child process.
+  const seo = pathToFileURL(path.join(ROOT, "src/server/seo/seo.ts")).href;
+  const probe = `
+    const { socialMetadata } = await import(${JSON.stringify(seo)});
+    const page = { lang: "es", path: "/developers", title: "t", description: "d" };
+    console.log(JSON.stringify({
+      fallback: socialMetadata(page),
+      colocated: socialMetadata({ ...page, image: null }),
+      own: socialMetadata({ ...page, image: "https://cdn.test/cover.png" }),
+    }));
+  `;
+  const { stdout } = await run(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--conditions=react-server",
+      "--no-warnings",
+      "--input-type=module",
+      "-e",
+      probe,
+    ],
+    {
+      cwd: ROOT,
+      env: { ...process.env, NEXT_PUBLIC_SITE_URL: "https://uloggd.test" },
+      timeout: 60_000,
+    },
+  );
+  const { fallback, colocated, own } = JSON.parse(
+    stdout.trim().split("\n").pop()!,
+  );
+
+  // Left out, the image is the locale's card, wide on Twitter as it is drawn.
+  assert.deepEqual(fallback.openGraph.images, [{ url: "/es/opengraph-image" }]);
+  assert.deepEqual(fallback.twitter.images, ["/es/opengraph-image"]);
+  assert.equal(fallback.twitter.card, "summary_large_image");
+
+  // Null names no image at all. Next keeps a colocated card only when the
+  // page's own metadata has no `images` key, so even an empty one would hide it.
+  assert.equal("images" in colocated.openGraph, false);
+  assert.equal("images" in colocated.twitter, false);
+
+  // A page's own picture is used as given.
+  assert.deepEqual(own.openGraph.images, [
+    { url: "https://cdn.test/cover.png" },
+  ]);
+  assert.deepEqual(own.twitter.images, ["https://cdn.test/cover.png"]);
+  assert.equal(own.twitter.card, "summary");
 });
 
 test("viewer-only pages use the shared noindex policy", async () => {
@@ -48,6 +103,8 @@ test("every indexable public page owns a complete social metadata bundle", async
     "search/page.tsx",
     "verification/page.tsx",
     "legal/[document]/page.tsx",
+    "developers/page.tsx",
+    "arcade/page.tsx",
   ];
   for (const page of pages) {
     const source = await readFile(
@@ -116,4 +173,35 @@ test("sitemap advertises each public profile collection and deduplicates URLs", 
     assert.match(source, new RegExp("`/" + segment + "/\\$\\{username\\}`"));
   assert.match(source, /function uniqueEntries/);
   assert.match(source, /return uniqueEntries\(\[/);
+});
+
+test("every page with a share card beside it says so to socialMetadata", async () => {
+  // socialMetadata falls back to the locale's card when `image` is left
+  // undefined, and Next lets a page's named image win over the colocated
+  // opengraph-image.tsx. A page beside its own card must pass `image`
+  // (null, or a value that becomes null) so its card still answers.
+  const { readdir } = await import("node:fs/promises");
+  const app = path.join(ROOT, "src/app");
+  const pages: string[] = [];
+  async function walk(dir: string) {
+    const entries = await readdir(dir, { withFileTypes: true });
+    const names = new Set(entries.map((entry) => entry.name));
+    if (names.has("opengraph-image.tsx") && names.has("page.tsx"))
+      pages.push(path.join(dir, "page.tsx"));
+    for (const entry of entries)
+      if (entry.isDirectory()) await walk(path.join(dir, entry.name));
+  }
+  await walk(app);
+  assert.ok(pages.length > 5, "no page with its own card was found");
+  for (const page of pages) {
+    const source = await readFile(page, "utf8");
+    if (!source.includes("socialMetadata(")) continue;
+    const call = source.slice(source.indexOf("socialMetadata("));
+    const body = call.slice(0, call.indexOf("})") + 2);
+    assert.match(
+      body,
+      /\bimage:/,
+      `${path.relative(ROOT, page)} leaves image undefined, so the site-wide card replaces its own`,
+    );
+  }
 });

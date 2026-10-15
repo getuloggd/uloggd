@@ -14,6 +14,7 @@ import { TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { PLAYER_PATH_SHAPE } from "@/shared/security/content-security-policy";
 
 // The guards on the page that hold unsaved work right now, and whether the
 // page is leaving on purpose. Settings keeps every opened tab mounted, so a
@@ -187,7 +188,21 @@ export function UnsavedChangesGuard({
               onClick={() => {
                 const next = target;
                 setTarget(null);
-                if (next) router.push(next);
+                if (!next) return;
+                // A player page only ever opens by a full load: its document
+                // carries the frame policy for exactly one origin, and a soft
+                // navigation would reach it without one. The edits were just
+                // given up, so the browser must not ask again.
+                if (
+                  PLAYER_PATH_SHAPE.test(
+                    new URL(next, window.location.href).pathname,
+                  )
+                ) {
+                  leaveWithoutAsking();
+                  window.location.href = next;
+                  return;
+                }
+                router.push(next);
               }}
             >
               {tri(

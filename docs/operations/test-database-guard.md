@@ -36,7 +36,9 @@ Guarding the connections was not enough: `.env.local` also holds production's pr
 - **Set by the shell or `.env.test.local`**: kept, so a test account (a test bucket, a test Twitch application) works.
 - **Set to the value the production files hold**, copied into `.env.test.local` or exported: refused, naming the variable, never the value.
 
-Kept on purpose, because none writes to or spends from a service in a test run: the TLS material of the guarded connections, `BETTER_AUTH_SECRET`, `TURNSTILE_SECRET_KEY`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET` and `IGDB_WEBHOOK_SECRET`. A unit test fails when a secret in `scripts/deploy/production-env.mjs` is in none of these lists, so a new provider needs a decision here before it can reach a test run.
+`BETTER_AUTH_SECRET` is replaced, not kept: a test run signs with the fixed `TEST_AUTH_SECRET` (`scripts/testing/test-database-guard.ts`), shared by the E2E server and Playwright's workers, unless `.env.test.local` sets a test value of its own. Production's would let a test run mint email verification tokens and two-factor challenges that production accepts, and read the TOTP secrets it encrypts (changed on 2026-10-14; it used to be kept as "signs this server's own cookies").
+
+Kept on purpose, because none writes to or spends from a service in a test run: the TLS material of the guarded connections, `TURNSTILE_SECRET_KEY`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET` and `IGDB_WEBHOOK_SECRET`. A unit test fails when a secret in `scripts/deploy/production-env.mjs` is in none of these lists, so a new provider needs a decision here before it can reach a test run.
 
 ## Where it runs
 

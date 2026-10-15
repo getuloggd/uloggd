@@ -52,20 +52,3 @@ export const SPRING: Transition = {
 export function ease(duration: keyof typeof MOTION_MS = "normal"): Transition {
   return { duration: MOTION_MS[duration] / 1000, ease: EASE_OUT };
 }
-
-/**
- * Fade and rise, the standard way things enter here.
- *
- * Kept as variants rather than as three props at each call site, so a surface
- * that enters differently is doing so on purpose.
- */
-export const RISE = {
-  hidden: { opacity: 0, y: 6 },
-  visible: { opacity: 1, y: 0 },
-} as const;
-
-/** Fade only, for anything whose position is already meaningful. */
-export const FADE = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1 },
-} as const;

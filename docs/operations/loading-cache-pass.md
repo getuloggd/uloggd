@@ -43,13 +43,13 @@ rules it settled, then the table of what each area draws now.
 
 ### Rules
 
-- **The page replaces its skeleton where it stands.** The site-wide entrance
-  (`motion.css`) runs on `.platform-content > [aria-busy="true"]`, that is on
-  the route's wait state only. It used to run on every `main`, and the page
-  that replaces a loading `main` is a new element, so the content faded in
-  again from transparent after its skeleton had gone. Every loading root marks
-  itself `aria-busy`. Reduced motion (the system setting and the site's
-  switch) still makes the entrance instant.
+- **The page replaces its skeleton where it stands, and neither moves in.**
+  The site-wide entrance on the route's wait state
+  (`.platform-content > [aria-busy="true"]` in `motion.css`) is gone, like
+  every page entrance: a page, its skeleton and its first paint never fade or
+  rise in (the owner's rule, 2026-10-14; `frontend-styling.md`, guarded by
+  `tests/unit/shared/ui/no-page-entrance-animation.test.mts`). Every loading
+  root still marks itself `aria-busy`.
 - **Nothing is sent transparent.** `QuickGameCard` fades in only when it joins
   a list already on screen (inside an `AnimatePresence`, which skips the cards
   of its first render). Motion writes `initial` into the server's HTML, so
@@ -143,7 +143,7 @@ rules it settled, then the table of what each area draws now.
 | Review, entry, run   | Their detail cards, unnamed.                                                                                                                                                                                            |
 | Screenshot           | The screenshot page's frame: the picture across the width, the body beside it from 1100px and under it below.                                                                                                           |
 | Drafts               | The header (real text), the kind tabs in the shared row with the page's margins, then the rows.                                                                                                                         |
-| Sign-in steps        | Reset password and username: the card in `login-shell auth-single`; MFA: in `mfa-challenge-page`. Forgot password only redirects and has none.                                                                          |
+| Sign-in steps        | Reset password and username: the card in `login-shell auth-single`; MFA: `MfaChallengeSkeleton` (`features/auth/components/mfa-challenge-frame.tsx`). Forgot password only redirects and has none.                      |
 | Onboarding library   | The last step's column: eyebrow, title, paragraph, the import card and the two ways out.                                                                                                                                |
 | Legal documents      | Inside the docs frame with its 'On this page' row below 1280px: a title, the introduction, the date line and sections of paragraphs.                                                                                    |
 | Developer portal     | `PortalShell`'s frame (header, sidebar, heading, app cards), above the portal's layout so it shows while the session is checked.                                                                                        |

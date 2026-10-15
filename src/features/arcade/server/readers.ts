@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import type {
   AppPage,
   ArcadeOwnerView,
+  DevOverride,
   DirectoryItem,
   Eligibility,
   FramePolicy,
@@ -64,6 +65,23 @@ export async function readOwnerView(client: PoolClient, appId: string) {
     await client.query("rollback to savepoint arcade_owner_view");
     return null;
   }
+}
+
+/**
+ * The app's development URL as its owner sees it, or null when none was
+ * set. The function refuses anyone but the owner (`not_owner`), an app that
+ * is not on Arcade (`app_not_found`) and a session that still owes its
+ * second factor (`mfa_required`): a development URL is often a public
+ * tunnel to the owner's own machine, so a password alone must not read it.
+ */
+export async function readDevOverride(client: PoolClient, appId: string) {
+  return (
+    (await value<DevOverride | null>(
+      client,
+      "select public.arcade_dev_override(target_app => $1::uuid) as value",
+      [appId],
+    )) ?? null
+  );
 }
 
 export type DirectoryPage = { data: DirectoryItem[]; next: string | null };

@@ -23,6 +23,9 @@ const PAGES = [
   ["home", "/pt-BR"],
   ["a profile", "/pt-BR/u/UesleiDev"],
   ["a game", "/pt-BR/game/e2e-game-1"],
+  // No card of their own: socialMetadata names the locale's for them.
+  ["the developers page", "/pt-BR/developers"],
+  ["the Arcade directory", "/pt-BR/arcade"],
 ] as const;
 
 for (const [label, path] of PAGES) {

@@ -10,16 +10,57 @@ npm install @uloggd/arcade-sdk
 
 - Licença MIT, sem dependências em tempo de execução. Mira ES2020 e pode ser
   importado durante a renderização no servidor.
-- Vem como módulos ES com declarações de tipos. Sem um bundler, copie a pasta
-  `dist` do pacote para junto do jogo e importe `dist/client.js` de um
-  `<script type="module">`.
+- Vem como módulos ES e como CommonJS, ambos com declarações de tipos, e como
+  um build para uma tag script comum (abaixo).
 - `@uloggd/arcade-sdk` é o cliente, `@uloggd/arcade-sdk/mock` o simulador, e
   `@uloggd/arcade-sdk/server` a verificação de tokens para Node 20.19 ou
-  mais novo, Deno, Bun e Workers (veja [Identidade](/developers/docs/arcade/identity)).
+  mais novo, Deno, Bun e Workers (veja [Identidade](/developers/docs/arcade/identity);
+  para servidores em outras linguagens, veja
+  [Verificação em outras linguagens](/developers/docs/arcade/verifiers)).
 - O uloggd nunca serve o SDK aos jogos: você o empacota, ou hospeda junto com
   o jogo.
 
-## Criar o cliente
+| Versão  | O que traz                                                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `0.1.0` | Só módulos ES.                                                                                                                       |
+| `0.2.0` | Acrescenta CommonJS, carregado por `require`, e o build para tag script, `dist/uloggd-arcade.min.js`. A API e o protocolo não mudam. |
+
+## Sem um bundler [#without-bundler]
+
+O pacote inclui `dist/uloggd-arcade.min.js`, um build para uma tag
+`<script>` comum que define uma única variável global, `UloggdArcade`.
+Copie-o de `node_modules/@uloggd/arcade-sdk/dist/` para o seu jogo, junto com
+`uloggd-arcade.min.js.map` se quiser pilhas de erro legíveis, e sirva-o da
+própria origem do jogo.
+
+```html
+<script src="./uloggd-arcade.min.js"></script>
+<script>
+  const arcade = UloggdArcade.createArcadeSDK({
+    appId: "ID_DO_SEU_APLICATIVO",
+    mockWhenStandalone: true,
+  });
+  arcade.ready().then(({ context }) => startGame(context));
+</script>
+```
+
+- `UloggdArcade` traz `createArcadeSDK`, `ArcadeSDKError`, `ArcadeSDKMock` e
+  as constantes (`SDK_VERSION`, `ERROR_CODES`, `HostCloseCode`,
+  `GuestCloseCode`, `PROTOCOL_VERSION`, `SUBSCRIBABLE_EVENTS` e
+  `DEFAULT_HOST_ORIGIN`). A verificação de tokens não está nele: ela é do seu
+  servidor.
+- Sirva-o você mesmo. O uloggd não o serve, e uma cópia numa CDN pública é um
+  terceiro que o seu lançamento precisa declarar, e que pode mudar o que o
+  jogo roda sem uma nova revisão.
+- Sem o npm, o mesmo arquivo está em
+  `https://registry.npmjs.org/@uloggd/arcade-sdk/-/arcade-sdk-0.2.0.tgz`,
+  em `package/dist/`.
+- Carregue-o como script clássico, antes dos scripts que o usam. Como script
+  de módulo (`type="module"`), ele não define nenhuma variável global.
+- Os módulos ES de `dist` também funcionam num script de módulo, que importa
+  `dist/client.js` com a pasta `chunks` ao lado.
+
+## Criar o cliente [#create-client]
 
 ```ts
 import { createArcadeSDK, ArcadeSDKError } from "@uloggd/arcade-sdk";
@@ -59,7 +100,7 @@ try {
 | `close({ code, message? })`            | Encerra a sessão, com um dos códigos de fechamento abaixo.                                                                                                                                        |
 | `destroy()`                            | Encerra a sessão normalmente, com o código `1000`, como `close` faria, e rejeita tudo o que está pendente. Para a limpeza de um efeito ou um hot reload.                                          |
 
-## Comandos
+## Comandos [#commands]
 
 Todo comando devolve uma promise e tem prazo: 10 segundos, ou 5 minutos para
 `authorize`, que espera pelo jogador.
@@ -90,8 +131,9 @@ Todo comando devolve uma promise e tem prazo: 10 segundos, ou 5 minutos para
   servidor verificar. O nonce vem do seu servidor: de 16 a 128 caracteres
   entre letras, dígitos, `_` e `-`. Um token a cada 3 segundos, e 30 por
   jogador por hora.
-- **`getGame`** devolve o nome e o slug aprovados. O slug é `null` enquanto o
-  aplicativo ainda não tem página na loja, nos seus próprios testes.
+- **`getGame`** devolve o nome aprovado e o slug, o endereço reservado quando
+  o Arcade foi ativado. Hoje o slug nunca é `null`; o tipo admite `null` para
+  versões futuras.
 - **`requestFullscreen`** e **`exitFullscreen`** agem no contêiner do uloggd,
   com a barra dele visível. Chame `requestFullscreen` a partir de um clique ou
   de uma tecla, senão ele falha com `requires_gesture`.
@@ -111,7 +153,7 @@ document.querySelector("#salvar")!.addEventListener("click", async () => {
 });
 ```
 
-## Eventos
+## Eventos [#events]
 
 ```ts
 const off = arcade.subscribe("LAYOUT_UPDATE", (layout) => {
@@ -140,25 +182,25 @@ off();
   Configurações. Pare de chamar `getPlayer` e `getIdentityToken`, e trate o
   jogador como desconectado do seu servidor.
 
-## Erros
+## Erros [#errors]
 
 Toda rejeição é um `ArcadeSDKError`, com um `code`:
 
-| Código             | Significa                                                                                                      |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `not_embedded`     | Fora do uloggd, e fora do simulador.                                                                           |
-| `unknown_command`  | O uloggd não conhece o comando; confira `supports()` antes.                                                    |
-| `invalid_args`     | Os argumentos foram recusados: um escopo que o lançamento não declarou, um nonce malformado, uma chave a mais. |
-| `missing_scope`    | O jogador não concedeu o escopo de que o comando precisa.                                                      |
-| `user_cancelled`   | O jogador fechou o diálogo do uloggd.                                                                          |
-| `requires_gesture` | O comando precisa antes de um clique ou de uma tecla no jogo.                                                  |
-| `rate_limited`     | Comandos demais, ou tokens demais.                                                                             |
-| `timeout`          | Sem resposta a tempo.                                                                                          |
-| `closed`           | A sessão fechou antes da resposta. Quando um código de fechamento a encerrou, o erro o traz em `closeCode`.    |
-| `unavailable`      | O uloggd não consegue fazer isso agora, como emitir tokens enquanto a identidade está desligada.               |
-| `internal`         | Algo falhou do lado do uloggd.                                                                                 |
+| Código             | Significa                                                                                                        |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `not_embedded`     | Fora do uloggd, e fora do simulador.                                                                             |
+| `unknown_command`  | O uloggd não conhece o comando; confira `supports()` antes.                                                      |
+| `invalid_args`     | Os argumentos foram recusados: um escopo que o lançamento não declarou, um nonce malformado, uma chave a mais.   |
+| `missing_scope`    | O jogador não concedeu o escopo de que o comando precisa.                                                        |
+| `user_cancelled`   | O jogador fechou o diálogo do uloggd.                                                                            |
+| `requires_gesture` | O comando precisa antes de um clique ou de uma tecla no jogo.                                                    |
+| `rate_limited`     | Comandos demais, ou tokens demais.                                                                               |
+| `timeout`          | Sem resposta a tempo.                                                                                            |
+| `closed`           | A sessão fechou antes da resposta. Quando um código de fechamento a encerrou, o erro o traz em `closeCode`.      |
+| `unavailable`      | O uloggd não consegue fazer isso agora, como emitir tokens de identidade sem uma chave de assinatura disponível. |
+| `internal`         | Algo falhou do lado do uloggd.                                                                                   |
 
-## Códigos de fechamento
+## Códigos de fechamento [#close-codes]
 
 O uloggd encerra a sessão com um destes, e tira o frame:
 
@@ -175,7 +217,7 @@ O jogo pode fechar com `1000` (normal) ou com um código próprio de `4500` a
 `4599`. A `message`, de até 200 caracteres, chega ao console do navegador só
 no modo de teste: os jogadores só veem as palavras do próprio uloggd.
 
-## Limites
+## Limites [#limits]
 
 O SDK mantém você dentro deles, mas eles importam se você manda muitos
 comandos de uma vez: cada mensagem tem até 64 KiB, no máximo 32 comandos
@@ -183,7 +225,7 @@ esperam resposta ao mesmo tempo, e os comandos ficam limitados a 20 por
 segundo, com picos de 50. Passando disso, o uloggd encerra a sessão com
 `4002`.
 
-## O simulador
+## O simulador [#mock]
 
 Em `localhost`, com `mockWhenStandalone: true`, o cliente é um
 `ArcadeSDKMock`, que tem a mesma interface:
@@ -196,6 +238,8 @@ Em `localhost`, com `mockWhenStandalone: true`, o cliente é um
 - os tokens de identidade são assinados com uma chave descartável e
   `iss: "mock"`, que os verificadores do servidor recusam a não ser que você
   passe `allowMock: true`.
+
+No build para tag script, o simulador é `UloggdArcade.ArcadeSDKMock`.
 
 Nos testes, crie o simulador você mesmo e conduza-o. Além de `appId`, ele
 aceita `mode`, `locale`, `platform`, `player` e `scopes`, para um jogador que

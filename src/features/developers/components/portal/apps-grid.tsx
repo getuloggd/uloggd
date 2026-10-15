@@ -1,25 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { Check, ChevronDown, LayoutGrid, Grid2x2, Plus } from "lucide-react";
+import { useMemo, useSyncExternalStore } from "react";
+import {
+  Check,
+  ChevronDown,
+  Gamepad2,
+  Grid2x2,
+  LayoutGrid,
+  Plus,
+} from "lucide-react";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
+import { LoadError } from "@/components/ui/load-error";
+import type { StatusPillTone } from "@/components/ui/status-pill";
+import type { ArcadeOwnerSummary } from "@/features/arcade/contracts";
+import type { DeveloperApp } from "@/features/developers/app-types";
+import {
+  arcadeStatusLabel,
+  arcadeStatusTone,
+} from "@/features/arcade/components/moderation/arcade-labels";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { AppIcon } from "./app-icon";
 import { usePortalData } from "./portal-data";
 import { NewAppDialog } from "./new-app-dialog";
-import { portalPrimary, portalSecondary } from "./portal-ui";
+import {
+  portalLead,
+  portalPrimary,
+  portalSecondary,
+  portalTitle,
+} from "./portal-ui";
 
 type Sort = "updated" | "created" | "name";
 type Size = "small" | "large";
 const SIZE_KEY = "uloggd-portal-grid";
-const SIZE_EVENT = "uloggd-portal-grid";
+const SORT_KEY = "uloggd-portal-sort";
+const CHOICE_EVENT = "uloggd-portal-grid";
 
 /**
- * The grid size remembered on this browser, read from storage without a
- * second render and without a server/client mismatch: the server (and a
- * browser that refuses storage) draws the small grid.
+ * A choice remembered on this browser, read from storage without a second
+ * render and without a server/client mismatch: the server (and a browser
+ * that refuses storage) draws the default.
  */
 function readSize(): Size {
   try {
@@ -28,31 +49,128 @@ function readSize(): Size {
     return "small";
   }
 }
-function subscribeSize(changed: () => void) {
+function readSort(): Sort {
+  try {
+    const sort = localStorage.getItem(SORT_KEY);
+    return sort === "created" || sort === "name" ? sort : "updated";
+  } catch {
+    return "updated";
+  }
+}
+function subscribeChoice(changed: () => void) {
   window.addEventListener("storage", changed);
-  window.addEventListener(SIZE_EVENT, changed);
+  window.addEventListener(CHOICE_EVENT, changed);
   return () => {
     window.removeEventListener("storage", changed);
-    window.removeEventListener(SIZE_EVENT, changed);
+    window.removeEventListener(CHOICE_EVENT, changed);
   };
+}
+function remember(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+  window.dispatchEvent(new Event(CHOICE_EVENT));
+}
+
+const DOT: Record<NonNullable<StatusPillTone>, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-danger",
+  brand: "bg-brand-bright",
+  neutral: "bg-muted",
+};
+
+/** Where an app's game stands on Arcade, in words: a blocked game keeps `listed` but is not on the air. */
+function arcadeStateWords(lang: UiLang, arcade: ArcadeOwnerSummary) {
+  return arcade.notice === "flagged"
+    ? tri(lang, "Bloqueado", "Blocked", "Bloqueado")
+    : arcadeStatusLabel(arcade.status, lang);
+}
+
+/**
+ * Where an app's game stands on Arcade, on its tile: the game pad at the
+ * icon's corner and a dot in the state's colour. A screen reader hears it
+ * after the app's name (`ArcadeTileState`), not as part of the picture.
+ */
+export function ArcadeTileBadge({
+  arcade,
+  large,
+}: {
+  arcade: ArcadeOwnerSummary;
+  large: boolean;
+}) {
+  const tone =
+    arcade.notice === "flagged"
+      ? "danger"
+      : (arcadeStatusTone(arcade.status) ?? "neutral");
+  return (
+    <span
+      className={cn(
+        "absolute top-1.5 right-1.5 grid place-items-center rounded-full border border-line bg-panel text-fg",
+        large ? "size-6" : "size-5",
+      )}
+      data-arcade-badge={arcade.status}
+      aria-hidden
+    >
+      <Gamepad2 size={large ? 14 : 12} />
+      <span
+        className={cn(
+          "absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ring-panel",
+          DOT[tone],
+        )}
+      />
+    </span>
+  );
+}
+
+/**
+ * The badge in words, inside the tile's name so the link reads "Neon Run,
+ * Arcade: No ar": the app first, then its game's state.
+ */
+export function ArcadeTileState({
+  lang,
+  arcade,
+}: {
+  lang: UiLang;
+  arcade: ArcadeOwnerSummary;
+}) {
+  return (
+    <span className="sr-only">{`, Arcade: ${arcadeStateWords(lang, arcade)}`}</span>
+  );
 }
 
 /**
  * "Aplicativos": every app the account has, as a grid of icons, in the
- * order and size the reader chose. The size is remembered on this browser.
+ * order and size the reader chose. Both are remembered on this browser.
  */
 export function AppsGrid({ lang }: { lang: UiLang }) {
-  const { apps: loaded } = usePortalData();
+  const { apps, failed, reloadApps } = usePortalData();
+  return (
+    <AppsGridView
+      lang={lang}
+      apps={apps}
+      failed={failed}
+      onRetry={() => void reloadApps()}
+    />
+  );
+}
+
+/** The grid as drawn from what the portal read: null while it is on its way. */
+export function AppsGridView({
+  lang,
+  apps: loaded,
+  failed,
+  onRetry,
+}: {
+  lang: UiLang;
+  apps: DeveloperApp[] | null;
+  failed: boolean;
+  onRetry: () => void;
+}) {
   const apps = useMemo(() => loaded ?? [], [loaded]);
   const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
-  const [sort, setSort] = useState<Sort>("updated");
-  const size = useSyncExternalStore(subscribeSize, readSize, () => "small");
-  function chooseSize(next: Size) {
-    try {
-      localStorage.setItem(SIZE_KEY, next);
-    } catch {}
-    window.dispatchEvent(new Event(SIZE_EVENT));
-  }
+  const sort = useSyncExternalStore(subscribeChoice, readSort, () => "updated");
+  const size = useSyncExternalStore(subscribeChoice, readSize, () => "small");
 
   const sorts: { id: Sort; label: string }[] = [
     {
@@ -74,15 +192,19 @@ export function AppsGrid({ lang }: { lang: UiLang }) {
     else copy.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
     return copy;
   }, [apps, sort, lang]);
+  const columns =
+    size === "small"
+      ? "grid-cols-[repeat(auto-fill,minmax(112px,1fr))]"
+      : "grid-cols-[repeat(auto-fill,minmax(176px,1fr))]";
 
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex max-w-[640px] flex-col gap-2">
-          <h1 className="text-[clamp(1.75rem,3.4vw,2.25rem)] leading-[1.1] font-[740] tracking-[-0.035em] text-fg">
+          <h1 className={portalTitle}>
             {t("Aplicativos", "Applications", "Aplicaciones")}
           </h1>
-          <p className="text-15 leading-relaxed text-dim">
+          <p className={portalLead}>
             {t(
               "Crie aplicativos para levar o uloggd a bots, sites, overlays e ferramentas suas.",
               "Make apps that take uloggd to your bots, sites, overlays and tools.",
@@ -102,21 +224,18 @@ export function AppsGrid({ lang }: { lang: UiLang }) {
         </NewAppDialog>
       </header>
 
-      {loaded === null ? (
-        <ul
-          className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-3"
-          aria-busy="true"
-        >
-          {Array.from({ length: 6 }, (_, index) => (
-            <li
-              key={index}
-              className="flex flex-col items-center gap-3 rounded-14 border border-line bg-panel p-3"
-            >
-              <span className="skeleton-block aspect-square w-full max-w-[104px] rounded-[22%]" />
-              <span className="skeleton-block h-3 w-20 rounded-4" />
-            </li>
-          ))}
-        </ul>
+      {loaded === null && failed ? (
+        <LoadError
+          lang={lang}
+          message={t(
+            "Não deu para carregar seus aplicativos.",
+            "Your apps could not be loaded.",
+            "No se pudieron cargar tus aplicaciones.",
+          )}
+          onRetry={onRetry}
+        />
+      ) : loaded === null ? (
+        <AppsGridSkeleton />
       ) : apps.length === 0 ? (
         <div className="flex flex-col items-center gap-4 rounded-16 border border-dashed border-line-strong px-6 py-16 text-center">
           <span className="grid size-14 place-items-center rounded-16 bg-brand-wash text-brand-bright">
@@ -154,19 +273,28 @@ export function AppsGrid({ lang }: { lang: UiLang }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="apps-mine" className="text-17 font-semibold text-fg">
               {t("Meus aplicativos", "My applications", "Mis aplicaciones")}{" "}
-              <span className="text-muted tabular-nums">
+              <span className="font-normal text-muted tabular-nums">
                 · {apps.length}/10
               </span>
             </h2>
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              {/* Said beside the menu only where the row has the room: the
+                  menu's own name says it everywhere. */}
+              <span className="text-12 font-semibold whitespace-nowrap text-muted max-lg:sr-only">
+                {t("Ordenar por", "Sort by", "Ordenar por")}
+              </span>
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger asChild>
                   <button
                     type="button"
-                    className={cn(portalSecondary, "min-h-9 px-3")}
+                    className={cn(portalSecondary, "min-h-9 min-w-0 px-3")}
+                    aria-label={`${t("Ordenar por", "Sort by", "Ordenar por")}: ${sorts.find((one) => one.id === sort)?.label}`}
+                    data-portal-sort={sort}
                     data-ui
                   >
-                    {sorts.find((one) => one.id === sort)?.label}
+                    <span className="truncate">
+                      {sorts.find((one) => one.id === sort)?.label}
+                    </span>
                     <ChevronDown size={14} aria-hidden />
                   </button>
                 </DropdownMenu.Trigger>
@@ -183,7 +311,7 @@ export function AppsGrid({ lang }: { lang: UiLang }) {
                       <DropdownMenu.Item
                         key={one.id}
                         className="grid grid-cols-[1fr_16px] gap-3"
-                        onSelect={() => setSort(one.id)}
+                        onSelect={() => remember(SORT_KEY, one.id)}
                       >
                         <span>{one.label}</span>
                         {sort === one.id && (
@@ -199,7 +327,7 @@ export function AppsGrid({ lang }: { lang: UiLang }) {
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>
               <div
-                className="flex rounded-10 border border-line bg-panel p-0.5"
+                className="flex flex-none rounded-10 border border-line bg-raised p-0.5"
                 role="group"
                 aria-label={t("Tamanho", "Size", "Tamaño")}
               >
@@ -213,49 +341,57 @@ export function AppsGrid({ lang }: { lang: UiLang }) {
                     key={id}
                     type="button"
                     aria-pressed={size === id}
+                    aria-label={label}
                     className={cn(
                       "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-8 px-2.5 text-12 font-semibold transition-colors duration-(--motion-quick)",
                       size === id
-                        ? "bg-hover text-fg"
+                        ? "bg-panel text-fg"
                         : "text-muted hover:text-fg",
                     )}
-                    onClick={() => chooseSize(id)}
+                    onClick={() => remember(SIZE_KEY, id)}
+                    data-portal-size={id}
                     data-ui
                   >
                     <Icon size={14} aria-hidden />
-                    <span className="max-sm:sr-only">{label}</span>
+                    <span className="max-sm:hidden" aria-hidden>
+                      {label}
+                    </span>
                   </button>
                 ))}
               </div>
             </div>
           </div>
-          <ul
-            className={cn(
-              "grid gap-3",
-              size === "small"
-                ? "grid-cols-[repeat(auto-fill,minmax(132px,1fr))]"
-                : "grid-cols-[repeat(auto-fill,minmax(220px,1fr))]",
-            )}
-          >
-            {ordered.map((app, index) => (
-              <li
-                key={app.id}
-                className="animate-[portal-card-in_260ms_cubic-bezier(0.2,0.8,0.2,1)_both] motion-reduce:animate-none"
-                style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }}
-              >
+          <ul className={cn("grid gap-x-3 gap-y-5", columns)}>
+            {ordered.map((app) => (
+              <li key={app.id}>
                 <Link
-                  className="flex h-full flex-col items-center gap-3 rounded-14 border border-line bg-panel p-3 text-center text-fg no-underline transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-bright active:scale-[0.99]"
+                  className="group flex h-full flex-col items-center gap-2.5 rounded-14 p-1.5 text-center text-fg no-underline transition-colors duration-(--motion-quick) hover:bg-quiet-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-bright"
                   href={`/${lang}/developers/applications/${app.id}`}
+                  data-app-tile={app.id}
                   data-ui
                 >
-                  <AppIcon
-                    name={app.name}
-                    iconUrl={app.icon_url}
-                    size={size === "small" ? 104 : 168}
-                    className="aspect-square h-auto w-full max-w-[168px]"
-                  />
-                  <span className="w-full truncate text-13 font-semibold">
+                  <span className="relative w-full">
+                    <AppIcon
+                      name={app.name}
+                      iconUrl={app.icon_url}
+                      size={size === "small" ? 112 : 176}
+                      className="aspect-square h-auto w-full transition-transform duration-(--motion-quick) group-hover:scale-[1.02] motion-reduce:transition-none"
+                    />
+                    {app.arcade && (
+                      <ArcadeTileBadge
+                        arcade={app.arcade}
+                        large={size === "large"}
+                      />
+                    )}
+                  </span>
+                  {/* Positioned, so the screen-reader text (absolute) is
+                      held by the cut instead of sitting past the end of a
+                      long name and widening the page. */}
+                  <span className="relative w-full truncate px-1 text-13 font-semibold">
                     {app.name}
+                    {app.arcade && (
+                      <ArcadeTileState lang={lang} arcade={app.arcade} />
+                    )}
                   </span>
                 </Link>
               </li>
@@ -263,6 +399,33 @@ export function AppsGrid({ lang }: { lang: UiLang }) {
           </ul>
         </section>
       )}
+    </div>
+  );
+}
+
+/** The grid while the apps are on their way, in the small size's columns. */
+export function AppsGridSkeleton() {
+  return (
+    <div className="flex flex-col gap-5" aria-busy="true" aria-hidden>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="flex h-[1.5em] items-center text-17">
+          <span className="skeleton-block h-4.5 w-44 rounded-6" />
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="skeleton-block h-9 w-40 rounded-10" />
+          <span className="skeleton-block h-9 w-20 rounded-10 sm:w-44" />
+        </span>
+      </div>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-x-3 gap-y-5">
+        {Array.from({ length: 6 }, (_, index) => (
+          <li key={index} className="flex flex-col items-center gap-2.5 p-1.5">
+            <span className="skeleton-block aspect-square w-full rounded-[22%]" />
+            <span className="flex h-[1.5em] items-center text-13">
+              <span className="skeleton-block h-3 w-20 rounded-4" />
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

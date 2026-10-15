@@ -11,12 +11,13 @@ it, is in the [Arcade guides](/developers/docs/arcade).
 - **Public**: the directory, a store page and the identity keys answer
   anyone, with no key and no session.
 - **The developer's**, under `/api/v1/account/apps/{id}/arcade`: a game's
-  store page and releases. Session only, and the database changes nothing
-  for a session that was not verified with two-factor (`403` with `reason`
-  `mfa_required`). Submitting a release or the store page, making a release
-  live and removing the game also need a session that signed in within the
-  last 15 minutes: an older one gets `403 forbidden` with `reason`
-  `reauthentication_required`, and the way through is signing in again.
+  store page, releases and development URL. Session only, and the database
+  changes nothing for a session that was not verified with two-factor (`403`
+  with `reason` `mfa_required`). Submitting a release or the store page,
+  making a release live and removing the game also need a session that signed
+  in within the last 15 minutes: an older one gets `403 forbidden` with
+  `reason` `reauthentication_required`, and the way through is signing in
+  again.
 - **The player's**, under `/api/v1/account/arcade/grants`: the games a player
   let know who they are. Session only.
 
@@ -29,10 +30,25 @@ that any verifier can read.
 
 <Resource slug="arcade" />
 
-## Refusals
+## The development URL [#development-url]
+
+`GET`, `PUT` and `DELETE /api/v1/account/apps/{id}/arcade/override` read, save
+and clear an app's [development URL](/developers/docs/arcade/testing#local-url),
+the address its owner opens in uloggd's player while the game runs on their
+own machine or behind a tunnel. They are session only, and all three need a
+session verified with two-factor, reading included: the URL is often a tunnel
+into the developer's machine.
+
+Opening it is a launch of kind `override`, for the app's owner alone, in
+`mode` `test`, at `/developers/applications/{id}/arcade/override/play`. That
+launch is refused with `override_not_found` when no URL is saved, and with
+`override_expired` once its 24 hours are over. Saving again renews them.
+
+## Refusals [#refusals]
 
 An Arcade refusal carries a `reason`, one word to act on, beside the usual
-`code`:
+`code` (the other members a refusal can carry are in
+[Errors](/developers/docs/errors#other-members)):
 
 ```json
 {
@@ -44,19 +60,19 @@ An Arcade refusal carries a `reason`, one word to act on, beside the usual
 }
 ```
 
-| Status | `code`            | `reason` on these routes                                                                                                                                                                                                                              |
-| ------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 403    | `forbidden`       | `not_owner`, `not_allowlisted`, `two_factor_required`, `mfa_required`, `email_unverified`, `account_too_new`, `adult_required`, `terms_required`, `banned`, `grant_required`, `reauthentication_required`                                             |
-| 404    | `not_found`       | `app_not_found`, `release_not_found`, `listing_not_found`, `check_not_found`                                                                                                                                                                          |
-| 400    | `invalid_request` | `slug_invalid`, `slug_reserved`, `url_invalid`, `url_denied`, `data_events_url_required`, `nickname_invalid`, `fields_invalid` (with `field`, one field's name, as on the URL ones), `media_invalid` (with `detail`)                                  |
-| 409    | `conflict`        | `slug_taken`, `already_enabled`, `origin_in_use`, `release_locked`, `listing_locked`, `release_not_approved`, `check_required`, `check_failed`, `check_stale`, `approval_too_old`, `provider_changed`, `rollback_too_far`, `remove_from_arcade_first` |
-| 429    | `rate_limited`    | `rate_limited`, with `retry_after` in seconds                                                                                                                                                                                                         |
-| 503    | `unavailable`     | `identity_unavailable`, from the key set while no key is configured                                                                                                                                                                                   |
+| Status | `code`            | `reason` on these routes                                                                                                                                                                                                                                                  |
+| ------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 403    | `forbidden`       | `not_owner`, `not_allowlisted`, `two_factor_required`, `mfa_required`, `email_unverified`, `account_too_new`, `adult_required`, `terms_required`, `banned`, `grant_required`, `reauthentication_required`, `not_playable`                                                 |
+| 404    | `not_found`       | `app_not_found`, `release_not_found`, `listing_not_found`, `check_not_found`, `override_not_found`                                                                                                                                                                        |
+| 400    | `invalid_request` | `slug_invalid`, `slug_reserved`, `url_invalid`, `url_denied`, `data_events_url_required`, `nickname_invalid`, `fields_invalid` (with `field`, one field's name, as on the URL ones), `media_invalid` (with `detail`)                                                      |
+| 409    | `conflict`        | `slug_taken`, `already_enabled`, `origin_in_use`, `release_locked`, `listing_locked`, `release_not_approved`, `check_required`, `check_failed`, `check_stale`, `approval_too_old`, `provider_changed`, `rollback_too_far`, `remove_from_arcade_first`, `override_expired` |
+| 429    | `rate_limited`    | `rate_limited`, with `retry_after` in seconds                                                                                                                                                                                                                             |
+| 503    | `unavailable`     | `identity_unavailable`, from the key set while no key is configured                                                                                                                                                                                                       |
 
 New reasons can appear. A client that meets one it does not know should act on
 the `code`.
 
-## Limits
+## Limits [#limits]
 
 | What                                        | Limit                                                                      |
 | ------------------------------------------- | -------------------------------------------------------------------------- |
@@ -65,3 +81,4 @@ the `code`.
 | Release submissions, store page submissions | 5 each per app per day                                                     |
 | Image uploads                               | 30 per app per day                                                         |
 | Nickname changes                            | 10 per account per day                                                     |
+| Development URL saves                       | 20 per app per day; clearing it is free                                    |

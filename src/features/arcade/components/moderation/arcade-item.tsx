@@ -43,7 +43,9 @@ import {
   consoleLabelClass,
 } from "@/features/moderation/components/console-classes";
 import { ModerationTime } from "@/features/moderation/components/moderation-time";
+import { useNow } from "@/shared/hooks/use-now";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { calendarDate } from "@/shared/utils/dates";
 import { cn } from "@/shared/utils/utils";
 import {
   ArcadeSignInAgain,
@@ -65,6 +67,7 @@ import {
   type ArcadeFailure,
 } from "./arcade-request";
 import { ArcadeTimeline } from "./arcade-timeline";
+import { CheckDiff } from "./check-diff";
 import { CheckDetails, DataEventsGate } from "./check-result";
 import { ListingDiff } from "./listing-diff";
 import { ReleaseFacts, ThirdParties } from "./release-facts";
@@ -284,7 +287,6 @@ export function ArcadeItem({
   const listing = item?.listing ?? null;
   const checks = item?.checks ?? [];
   const latest = freshCheck ?? checks[0] ?? null;
-  const previous = freshCheck ? (checks[0] ?? null) : (checks[1] ?? null);
   const block = item ? approveBlock(item, checked) : "claim";
   const played = claim?.played_seconds ?? 0;
 
@@ -566,6 +568,9 @@ export function ArcadeItem({
           <ItemPlaceholder />
         ) : (
           <div className="grid min-w-0 content-start gap-6 px-4 py-4 sm:px-5">
+            {kind === "rereview" && item.rereview && (
+              <RereviewReason rereview={item.rereview} lang={lang} />
+            )}
             {!chromium && kind !== "listing" && (
               <p
                 className="m-0 flex items-start gap-2 rounded-8 border border-warning/30 bg-warning/6 px-3.5 py-3 text-12 leading-relaxed text-fg"
@@ -617,6 +622,19 @@ export function ArcadeItem({
               </Section>
             )}
 
+            {(kind === "release" || kind === "rereview") &&
+              release &&
+              latest && (
+                // Before the check itself: what moved since the approval is
+                // what a reviewer reads first. A check run here reads it again.
+                <CheckDiff
+                  lang={lang}
+                  releaseId={release.id}
+                  refreshKey={freshCheck?.id}
+                  headingId={`${titleId}-diff`}
+                />
+              )}
+
             {(kind === "release" || kind === "rereview") && (
               <Section
                 id={`${titleId}-check`}
@@ -629,12 +647,7 @@ export function ArcadeItem({
                   />
                 )}
                 {latest ? (
-                  <CheckDetails
-                    check={latest}
-                    previous={previous}
-                    lang={lang}
-                    staff
-                  />
+                  <CheckDetails check={latest} lang={lang} staff />
                 ) : (
                   <p className="m-0 text-12 text-muted">
                     {tri(
@@ -905,9 +918,51 @@ export function ClaimPanel({
 }) {
   const claim = item.claim;
   const playable = kind !== "listing" && item.release;
+  const rereview = kind === "rereview";
+  // A second pair of eyes on a live game: whoever approved it leaves its
+  // re-review to someone else, unless nobody else reviews (`claim_rule`).
+  // A claim already held is shown as held, whatever the rule says now.
+  const rule = rereview ? item.claim_rule : null;
+  const vpn = rereview && (
+    <p className="m-0 text-12 leading-normal text-muted" data-vpn-hint>
+      {tri(
+        lang,
+        "Use uma saída da VPN diferente da usada na última revisão deste jogo.",
+        "Use a VPN exit other than the one used for this game's last review.",
+        "Usa una salida de la VPN distinta de la usada en la última revisión de este juego.",
+      )}
+    </p>
+  );
+  const sameReviewer = rereview && claim?.same_reviewer === true && (
+    <span className={statusPillClass({ tone: "warning" })} data-same-reviewer>
+      {tri(
+        lang,
+        "Exceção: mesma pessoa",
+        "Exception: same reviewer",
+        "Excepción: misma persona",
+      )}
+    </span>
+  );
+  if (!claim && rule === "same_reviewer")
+    return (
+      <p
+        className="m-0 rounded-10 border border-edge bg-raised p-3.5 text-13 leading-normal text-dim"
+        data-claim-rule={rule}
+      >
+        {tri(
+          lang,
+          "Você aprovou este lançamento, então a re-revisão fica com outra pessoa da equipe.",
+          "You approved this release, so the re-review goes to someone else on the team.",
+          "Aprobaste este lanzamiento, así que la nueva revisión queda para otra persona del equipo.",
+        )}
+      </p>
+    );
   if (!claim)
     return (
-      <div className="grid min-w-0 gap-2 rounded-10 border border-edge bg-raised p-3.5">
+      <div
+        className="grid min-w-0 gap-2 rounded-10 border border-edge bg-raised p-3.5"
+        data-claim-rule={rule ?? undefined}
+      >
         <p className="m-0 text-13 leading-normal text-dim">
           {tri(
             lang,
@@ -916,6 +971,17 @@ export function ClaimPanel({
             "Nadie tiene esta revisión. Al asumirla, queda contigo 2 horas, con una persona nueva para jugar.",
           )}
         </p>
+        {rule === "same_reviewer_exception" && (
+          <p className="m-0 text-12 leading-normal text-warning">
+            {tri(
+              lang,
+              "Você aprovou este lançamento. Como não há outra pessoa revisora, pode fazer a re-revisão, e ela fica registrada como exceção.",
+              "You approved this release. With no other reviewer on the team, you may re-review it, and it is recorded as an exception.",
+              "Aprobaste este lanzamiento. Como no hay otra persona revisora, puedes hacer la nueva revisión, y queda registrada como excepción.",
+            )}
+          </p>
+        )}
+        {vpn}
         <button
           type="button"
           className={consoleButtonClass({
@@ -943,7 +1009,7 @@ export function ClaimPanel({
     );
   if (!claim.mine)
     return (
-      <p className="m-0 flex flex-wrap items-center gap-x-1.5 rounded-10 border border-edge bg-raised p-3.5 text-13 text-dim">
+      <p className="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-10 border border-edge bg-raised p-3.5 text-13 text-dim">
         {tri(
           lang,
           "Outra pessoa está com esta revisão até",
@@ -951,6 +1017,7 @@ export function ClaimPanel({
           "Otra persona tiene esta revisión hasta",
         )}{" "}
         <ModerationTime value={claim.claimed_until} lang={lang} />
+        {sameReviewer}
       </p>
     );
   const left = playSecondsLeft(played);
@@ -967,7 +1034,9 @@ export function ClaimPanel({
             <b className="font-semibold">{claim.persona.nickname}</b>
           </>
         )}
+        {sameReviewer}
       </p>
+      {vpn}
       {playable && (
         <div className="grid min-w-0 gap-1.5">
           <div
@@ -1062,6 +1131,76 @@ export function ClaimPanel({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Whole days since a moment, never below zero. */
+function daysSince(at: string, now: number) {
+  return Math.max(0, Math.floor((now - Date.parse(at)) / 86_400_000));
+}
+
+const dayCount = (count: number, lang: UiLang) =>
+  count === 1
+    ? tri(lang, "1 dia", "1 day", "1 día")
+    : tri(lang, `${count} dias`, `${count} days`, `${count} días`);
+
+/**
+ * Why this re-review waits, in a line at the top of the review: drawn this
+ * week (with what made it likelier) or due for the quarter. A re-review
+ * scheduled by hand or by a hosting change says so in the queue.
+ */
+function RereviewReason({
+  rereview,
+  lang,
+}: {
+  rereview: NonNullable<ArcadeReviewItem["rereview"]>;
+  lang: UiLang;
+}) {
+  const now = useNow();
+  // Counted from the review itself, so the line stays true as the days go.
+  const age = rereview.last_reviewed_at
+    ? daysSince(rereview.last_reviewed_at, now)
+    : rereview.days_since_review;
+  let text: string | null = null;
+  if (
+    rereview.source === "sample" &&
+    rereview.week &&
+    rereview.players_28d !== null &&
+    rereview.hash_changes !== null &&
+    age !== null
+  ) {
+    const players = rereview.players_28d;
+    const versions = rereview.hash_changes;
+    const week = calendarDate(rereview.week, lang, "dayMonth");
+    text = tri(
+      lang,
+      `Sorteada na semana de ${week}: ${players} ${players === 1 ? "jogador" : "jogadores"} em 28 dias, ${versions} ${versions === 1 ? "versão nova" : "versões novas"} da página de entrada desde a última revisão, revisado há ${dayCount(age, lang)}.`,
+      `Drawn in the week of ${week}: ${players} ${players === 1 ? "player" : "players"} in 28 days, ${versions} new ${versions === 1 ? "version" : "versions"} of the entry page since the last review, reviewed ${dayCount(age, lang)} ago.`,
+      `Sorteada en la semana del ${week}: ${players} ${players === 1 ? "jugador" : "jugadores"} en 28 días, ${versions} ${versions === 1 ? "versión nueva" : "versiones nuevas"} de la página de entrada desde la última revisión, revisado hace ${dayCount(age, lang)}.`,
+    );
+  } else if (rereview.source === "quarterly")
+    text =
+      age === null
+        ? tri(
+            lang,
+            "Na fila pela cobertura do trimestre: este lançamento não tem revisão registrada.",
+            "Queued by the quarter's coverage: this release has no review recorded.",
+            "En la cola por la cobertura del trimestre: este lanzamiento no tiene revisión registrada.",
+          )
+        : tri(
+            lang,
+            `Na fila pela cobertura do trimestre: este lançamento foi revisado há ${dayCount(age, lang)}.`,
+            `Queued by the quarter's coverage: this release was last reviewed ${dayCount(age, lang)} ago.`,
+            `En la cola por la cobertura del trimestre: este lanzamiento se revisó por última vez hace ${dayCount(age, lang)}.`,
+          );
+  if (!text) return null;
+  return (
+    <p
+      className="m-0 text-12 leading-normal text-dim"
+      data-rereview-reason={rereview.source}
+    >
+      {text}
+    </p>
   );
 }
 

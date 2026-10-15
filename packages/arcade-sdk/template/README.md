@@ -13,6 +13,19 @@ npm run dev:server          # in a second terminal: /session and /uloggd-events
 
 Open the address Vite prints. On `localhost`, `createArcadeSDK` returns the mock: commands answer with fixtures, and its identity tokens are accepted by the server only because `dev:server` passes `--dev`. Add `?mock_player=2` to the address to play as a second player in another tab.
 
+## Test inside uloggd
+
+The mock covers most of the work offline. To run the game in uloggd's own player, signed in as yourself and before any deploy:
+
+1. Run `npm run dev`.
+2. In the developer portal, open the app's Arcade section, then **Development URL** (**URL de desenvolvimento** in Portuguese).
+3. Set `http://localhost:5173/`, pick the base release whose settings it borrows, then **Open on uloggd**.
+4. Chrome and Edge may ask whether uloggd.com may access apps on this device. Allow it: the game is served from your machine.
+
+Alternatively, put the dev server behind an HTTPS tunnel (for example `cloudflared tunnel --url http://localhost:5173`), set the tunnel's address as the development URL, and add its host to `server.allowedHosts` in `vite.config.js`.
+
+Either way the server must allow `https://uloggd.com` in `frame-ancestors`, as `vite.config.js` does. The development URL lasts 24 hours, and only you see it.
+
 ## How a player signs in
 
 1. The game calls `authorize({ scopes: ["identify"] })`. uloggd shows its notice and consent, and the player picks a nickname.

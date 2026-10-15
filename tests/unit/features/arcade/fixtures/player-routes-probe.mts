@@ -4,7 +4,9 @@ import { ApiError } from "@/shared/api/api-client";
 /**
  * Runs the routes that decide an Arcade page's status before its loading
  * boundary, for `tests/unit/features/arcade/player-routes.test.mts`, and
- * prints how each request ended and what it asked for first. A child process
+ * prints how each request ended and what it asked for first. It also asks
+ * the development URL's page why it has no policy, from each answer the
+ * owner's read can give. A child process
  * because the module mocks must be in place before a route is imported, and
  * the routes' `server-only` marker needs the react-server condition.
  *
@@ -13,7 +15,7 @@ import { ApiError } from "@/shared/api/api-client";
  * and slug rules and Next's own `notFound` and `redirect` are the real ones.
  */
 
-type Read = { status: number } | { data: unknown };
+type Read = { status: number; reason?: string } | { data: unknown };
 
 let user: { id: string } | null = null;
 let read: Read = { status: 404 };
@@ -39,7 +41,12 @@ mock.module("@/server/api/api-server", {
       get: async (path: string) => {
         asked.push(`read ${path}`);
         if ("status" in read)
-          throw new ApiError("refused", "refused", read.status);
+          throw new ApiError(
+            "refused",
+            "refused",
+            read.status,
+            read.reason ? { reason: read.reason } : {},
+          );
         return read.data;
       },
     },
@@ -66,6 +73,10 @@ mock.module("@/components/ui/server-read-error", {
 
 const { default: TestLayout } =
   await import("@/app/[lang]/(player)/developers/applications/[id]/arcade/test/[releaseId]/layout");
+const { default: OverrideLayout } =
+  await import("@/app/[lang]/(player)/developers/applications/[id]/arcade/override/play/layout");
+const { readOverrideUnpinned } =
+  await import("@/features/arcade/components/player/player-page");
 const store = await import("@/app/[lang]/(platform)/arcade/[slug]/page");
 
 type Outcome = { thrown?: string; drew?: unknown; asked: string[] };
@@ -112,6 +123,20 @@ function test(id = APP) {
   );
 }
 
+function override(id = APP) {
+  return outcome(() =>
+    OverrideLayout({
+      children: "the page",
+      params: Promise.resolve({ lang: "pt-BR", id }),
+    }),
+  );
+}
+
+/** Why the development URL's page would say it has no policy. */
+function unpinnedWhy() {
+  return outcome(() => readOverrideUnpinned(APP));
+}
+
 function storePage(slug: string) {
   return outcome(() =>
     store.default({ params: Promise.resolve({ lang: "pt-BR", slug }) }),
@@ -140,6 +165,63 @@ answers["test: the owner"] = await test();
 answers["test: an id outside the pattern"] = await test("NOT-AN-ID");
 user = null;
 answers["test: no session"] = await test();
+
+user = { id: "00000000-0000-4000-8000-000000000002" };
+read = { status: 404 };
+answers["override: another account's app"] = await override();
+read = { status: 403 };
+answers["override: an app the reader may not see"] = await override();
+read = { status: 500 };
+answers["override: the API failed"] = await override();
+read = { data: { data: { name: "Neon Run", icon_url: null } } };
+answers["override: the owner"] = await override();
+answers["override: an id outside the pattern"] = await override("NOT-AN-ID");
+user = null;
+answers["override: no session"] = await override();
+
+const saved = {
+  url: "http://localhost:5173/",
+  origin: "http://localhost:5173",
+  host: "localhost:5173",
+  loopback: true,
+  release_id: RELEASE,
+  release_number: 2,
+  set_at: "2026-10-14T12:00:00Z",
+  expires_at: "2026-10-15T12:00:00Z",
+  expired: false,
+  ready: true,
+  blocked_reason: null,
+  changes_left: 19,
+};
+read = { data: { data: { override: null } } };
+answers["unpinned: none saved"] = await unpinnedWhy();
+read = {
+  data: {
+    data: {
+      override: {
+        ...saved,
+        expired: true,
+        ready: false,
+        blocked_reason: "override_expired",
+      },
+    },
+  },
+};
+answers["unpinned: expired"] = await unpinnedWhy();
+read = {
+  data: {
+    data: {
+      override: { ...saved, ready: false, blocked_reason: "listing_not_found" },
+    },
+  },
+};
+answers["unpinned: blocked"] = await unpinnedWhy();
+read = { data: { data: { override: saved } } };
+answers["unpinned: it would open"] = await unpinnedWhy();
+read = { status: 403, reason: "mfa_required" };
+answers["unpinned: the session owes its code"] = await unpinnedWhy();
+read = { status: 500 };
+answers["unpinned: the read failed"] = await unpinnedWhy();
 
 for (const slug of ["Neon-Run", "x", "foo.bar", "neon-"]) {
   read = { data: { data: { name: "Neon Run" } } };

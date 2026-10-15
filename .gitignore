@@ -74,6 +74,13 @@ __pycache__/
 /packages/arcade-sdk/template/node_modules/
 /packages/arcade-sdk/template/dist/
 
+# What running or building the verifier examples by hand writes beside them
+# (npm run arcade-sdk:examples builds in the system's temporary directory)
+/packages/arcade-sdk/examples/**/__pycache__/
+/packages/arcade-sdk/examples/**/.venv/
+/packages/arcade-sdk/examples/**/bin/
+/packages/arcade-sdk/examples/**/obj/
+
 # Qirvox snapshots and indexes (rebuildable from the catalogue)
 .qirvox/
 qirvox/target/

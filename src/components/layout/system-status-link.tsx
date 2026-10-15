@@ -12,7 +12,7 @@ export function systemStatusLabel(state: SystemState, lang: UiLang) {
         lang,
         "Todos os sistemas operacionais.",
         "All systems operational.",
-        "Todos los sistemas operativos.",
+        "Todos los sistemas funcionan con normalidad.",
       );
     case "degraded":
       return tri(

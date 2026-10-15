@@ -5,9 +5,6 @@ import { getMediaUrl } from "@/features/media/media-url";
 
 import Image from "next/image";
 import { avatarInitial } from "@/features/profile/avatar";
-import { motion } from "motion/react";
-import { useStill } from "@/shared/hooks/use-still";
-import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { VerifiedNameMark } from "@/features/profile/components/verified-badge";
@@ -56,23 +53,12 @@ export function ConnectionCard({
   note?: string;
 }) {
   const relationship = relationshipLabel(person, lang);
-  const still = useStill();
   return (
-    // The article itself animates rather than gaining a wrapper: it is a grid
-    // item on the connections page, and a wrapper would take that role and
-    // change how the cells size.
-    <motion.article
+    <article
       className="profile-connection-card"
       data-context-kind="profile"
       data-context-title={person.display_name || `@${person.username}`}
       data-context-href={`/${lang}/u/${person.username}`}
-      initial={still ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={
-        still
-          ? { duration: 0 }
-          : { duration: MOTION_MS.quick / 1000, ease: EASE_OUT }
-      }
     >
       <Link
         prefetch={false}
@@ -143,6 +129,6 @@ export function ConnectionCard({
         profileName={person.display_name || `@${person.username}`}
         lang={lang}
       />
-    </motion.article>
+    </article>
   );
 }

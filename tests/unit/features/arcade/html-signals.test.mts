@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  SCRIPT_HASHES,
   SIGNAL_ITEMS,
   SIGNAL_TEXT,
   createSignalCollector,
@@ -228,13 +229,51 @@ test("lists stop at 50 items and strings at 300 characters", () => {
   collector.document(
     `${tags}<meta http-equiv="refresh" content="0;url=${long}">`,
   );
+  collector.scriptHash({
+    url: long,
+    status: 404,
+    sha256: null,
+    bytes: 0,
+    truncated: false,
+  });
   const signals = collector.result();
   assert.equal(signals.script_origins.length, SIGNAL_ITEMS);
   assert.equal(signals.undeclared_origins.length, SIGNAL_ITEMS);
   assert.equal(signals.meta_refresh[0].length, SIGNAL_TEXT);
+  assert.equal(signals.script_hashes?.[0].url.length, SIGNAL_TEXT);
+  // Every string, the script hashes' URLs included.
   for (const list of Object.values(signals))
     if (Array.isArray(list))
-      for (const item of list) assert.ok(item.length <= SIGNAL_TEXT);
+      for (const item of list)
+        assert.ok(
+          (typeof item === "string" ? item : item.url).length <= SIGNAL_TEXT,
+        );
+});
+
+test("script hashes come back sorted by URL, at most 8", () => {
+  const collector = createSignalCollector({ pageUrl: PAGE });
+  collector.document("<!doctype html><title>Game</title>");
+  // Handed over in the order the fetches finished, which is any order.
+  const order = [11, 3, 7, 0, 9, 1, 10, 5, 2, 8, 4, 6];
+  const record = (index: number) => ({
+    url: `https://play.studio.io/assets/s${String(index).padStart(2, "0")}.js`,
+    status: index % 3 === 0 ? 404 : 200,
+    sha256: index % 3 === 0 ? null : index.toString(16).padStart(64, "0"),
+    bytes: index * 100,
+    truncated: index === 1,
+  });
+  for (const index of order) collector.scriptHash(record(index));
+  assert.equal(SCRIPT_HASHES, 8);
+  assert.deepEqual(
+    collector.result().script_hashes,
+    [0, 1, 2, 3, 4, 5, 6, 7].map(record),
+  );
+  // Hashing reads no script: only collector.script() scans one.
+  assert.equal(collector.result().scripts_scanned, 0);
+  assert.deepEqual(
+    createSignalCollector({ pageUrl: PAGE }).result().script_hashes,
+    [],
+  );
 });
 
 test("tracker hosts match themselves and their subdomains only", () => {
@@ -255,6 +294,9 @@ test("the empty signals have the contract's shape", () => {
     Object.keys(emptySignals()).sort(),
     Object.keys(collector.result()).sort(),
   );
+  // A check without a document fetched no script: an empty list, not a
+  // missing one, which reads as a check recorded before scripts were hashed.
+  assert.deepEqual(emptySignals().script_hashes, []);
 });
 
 /**
@@ -304,6 +346,13 @@ test("extraction stays linear on adversarial input", () => {
     const collector = createSignalCollector({ pageUrl: PAGE });
     collector.document(html);
     collector.script(html);
+    collector.scriptHash({
+      url: html,
+      status: 200,
+      sha256: null,
+      bytes: html.length,
+      truncated: false,
+    });
     collector.result();
     const elapsed = performance.now() - started;
     assert.ok(

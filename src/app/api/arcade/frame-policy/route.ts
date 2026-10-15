@@ -29,6 +29,12 @@ const NOTHING: FramePolicy = { origin: null, app_id: null, release_id: null };
  *   playability forgets it.
  * - review and test: only for the reviewer holding the claim, or the owner
  *   with a check passed in the last 24 h. Never cached.
+ * - override, by app id: the origin of the owner's development URL, for the
+ *   owner alone on a session that passed its second factor, while the URL is
+ *   usable; `release_id` is the base release it borrows from. Never cached,
+ *   since a save, a clear or the clock changes it. The proxy alone checks it
+ *   against the host the browser asked for (`pinnableOverrideOrigin`): this
+ *   request is the proxy's own, and its Host is not the browser's.
  */
 export const GET = apiRoute({
   sessionOnly: true,

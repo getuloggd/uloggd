@@ -1,28 +1,43 @@
 ---
-title: uloggd API
+title: Overview
 icon: Rocket
-description: Read and write a uloggd account from your own code.
+description: Read and write a uloggd account from your own code, with a key that can never do more than its owner.
 ---
 
 A key resolves to the account that made it, and every request runs as that
-account. A key can never do something its owner could not.
+account. The rules that decide what the site may do decide what the key may
+do, because they are the same rules: they live in the database, not in the
+handlers.
+
+The whole design fits in one sentence. **A key can never do something its
+owner could not.**
 
 ## Make a key
 
 Every key belongs to an app. In the [developer portal](/developers/applications),
 create an app, tick what it needs under **Permissions** and, under **Keys**,
 create the key. The token is shown once and stored only as a hash, so if you
-lose it you make another.
+lose it you make another instead of recovering it.
+
+Prefer an expiry to _never_. A key that expires is a key that stops mattering
+when you forget about it.
 
 ## Your first request
 
 ```bash
 curl https://uloggd.com/api/v1/me \
-  -H "Authorization: Bearer ulg_live_…"
+  -H "Authorization: Bearer ulg_live_..."
 ```
 
 `/api/v1/me` needs no scope, so it answers for any live key and tells you what
-that key holds.
+that key holds:
+
+```json
+{
+  "key": { "id": "...", "scopes": ["catalog.read", "library.read"] },
+  "owner": { "id": "...", "username": "ada", "display_name": "Ada" }
+}
+```
 
 ## Reading other people
 
@@ -40,7 +55,17 @@ public library, nothing for a private one, and a followers-only one only if you
 follow them. Nobody has to create a key to be looked up, and a bot that shows
 whoever asked their library only needs that person's username.
 
-## What stays true
+## The shape of an answer
 
-Additive changes ship into v1. Anything that removes a field or changes what it
-means waits for v2, and the two run side by side while v1 is deprecated.
+A collection answers `{ data, page }`. A single resource answers `{ data }`.
+Every failure answers `{ error }`, the 500 included. Nothing else.
+
+Additive changes ship into v1; anything that removes a field or changes what
+it means waits for v2 (see [Versioning](/developers/docs/versioning)).
+
+## Arcade
+
+To put a web game you host in front of uloggd's players, read the
+[Arcade guides](/developers/docs/arcade). Arcade's developer and player routes
+are session only, so no key reaches them in this phase; its directory, store
+pages and identity keys are public.

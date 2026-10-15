@@ -32,7 +32,9 @@ loadTestEnvironment();
  * state (a kill), so they never close a game another spec is playing. Specs
  * play in the owner's test mode, which plays any release whose last check
  * passed: each spec makes its own release, on its own scenario path, and so
- * never shares a behaviour with a spec running beside it.
+ * never shares a behaviour with a spec running beside it. The third origin,
+ * the developer's own machine, is held by no app: the development URL spec
+ * makes an app of its own (`createOverrideApp`) and points it there.
  *
  * The rows are made through the product's own routes and definer functions
  * (arcade-contract.md), signed in as the owner, so a check really fetches the
@@ -45,15 +47,27 @@ loadTestEnvironment();
 export const SITE = "http://localhost:3100";
 export const FIXTURE_ORIGIN = "http://arcade-fixture.localhost:3201";
 export const ATTACKER_ORIGIN = "http://arcade-evil.localhost:3202";
+/**
+ * The developer's own machine, for the development URL (arcade.md 7). It
+ * serves the same game with no proof file and is not an E2E origin, so no
+ * release can name it and no app ever holds it: only a development URL
+ * opens it.
+ */
+export const LOCAL_ORIGIN = "http://arcade-dev.localhost:3203";
+/** The origins an app can hold, one app each (`fixtureApp`). */
 export type FixtureRole = "developer" | "attacker";
-const ORIGIN: Record<FixtureRole, string> = {
+/** Every origin the fixture serves. */
+export type FixtureOrigin = FixtureRole | "local";
+const ORIGIN: Record<FixtureOrigin, string> = {
   developer: FIXTURE_ORIGIN,
   attacker: ATTACKER_ORIGIN,
+  local: LOCAL_ORIGIN,
 };
 /** Node talks to the fixture by address; the browser by name. */
-const CONTROL: Record<FixtureRole, string> = {
+const CONTROL: Record<FixtureOrigin, string> = {
   developer: "http://127.0.0.1:3201",
   attacker: "http://127.0.0.1:3202",
+  local: "http://127.0.0.1:3203",
 };
 /** The developer terms version every layer agreed on. */
 const TERMS_VERSION = "2026-10-13";
@@ -87,7 +101,7 @@ export const FIXTURE_LISTING = {
  * resolver that answers ::1 first cannot send the frame somewhere else.
  */
 export const ARCADE_BROWSER_ARGS = [
-  "--host-resolver-rules=MAP arcade-fixture.localhost 127.0.0.1, MAP arcade-evil.localhost 127.0.0.1",
+  "--host-resolver-rules=MAP arcade-fixture.localhost 127.0.0.1, MAP arcade-evil.localhost 127.0.0.1, MAP arcade-dev.localhost 127.0.0.1",
 ];
 
 export type Behaviour =
@@ -105,7 +119,7 @@ export type Behaviour =
 export type FixtureEvent = {
   seq: number;
   at: number;
-  origin: FixtureRole;
+  origin: FixtureOrigin;
   scenario: string | null;
   kind: string;
   data: Record<string, unknown> | null;
@@ -114,11 +128,17 @@ export type FixtureEvent = {
 // ---------------------------------------------------------------------------
 // The fixture server.
 
-async function control(role: FixtureRole, body: Record<string, unknown>) {
+async function control(role: FixtureOrigin, body: Record<string, unknown>) {
   const response = await fetch(`${CONTROL[role]}/__control`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
+  }).catch((error: Error) => {
+    // Playwright reuses a fixture server that answers on 3201, and one
+    // started before the local origin existed answers there but not here.
+    throw new Error(
+      `The Arcade fixture does not answer at ${CONTROL[role]} (${error.message}): stop any fixture server started before this change and run again`,
+    );
   });
   if (!response.ok)
     throw new Error(
@@ -132,11 +152,21 @@ export function setProofApps(role: FixtureRole, apps: string[]) {
   return control(role, { apps });
 }
 
+/**
+ * Names the app the local origin's game says it is, and whose identity
+ * tokens its backend verifies. The local origin serves no proof file, so
+ * this claims nothing; it is one app at a time, which the development URL
+ * spec, run alone, is.
+ */
+export function setLocalApp(appId: string) {
+  return control("local", { apps: [appId] });
+}
+
 /** Gives a scenario its behaviour, now or later (a game that changes after review). */
 export function setBehaviour(
   scenario: string,
   behaviour: Behaviour,
-  role: FixtureRole = "developer",
+  role: FixtureOrigin = "developer",
 ) {
   return control(role, { scenario, behaviour });
 }
@@ -144,7 +174,7 @@ export function setBehaviour(
 /** A fresh scenario: its own path on the origin, with its own behaviour. */
 export async function newScenario(
   behaviour: Behaviour,
-  role: FixtureRole = "developer",
+  role: FixtureOrigin = "developer",
 ) {
   const id = `s${randomBytes(6).toString("hex")}`;
   await setBehaviour(id, behaviour, role);
@@ -176,9 +206,21 @@ export async function waitForFixtureEvent(
         const held =
           filter.kind === "data_event" ? await deliverDataEvents() : null;
         found = (await fixtureEvents(filter)).find(accept);
-        // A timeout prints the last answer: what held a delivery back, if
-        // anything did.
-        return found ? "seen" : (held ?? "not seen");
+        // The SDK's own handshake timeout, recorded by the game: it says
+        // whether the game gave up or the host never answered.
+        const gaveUp =
+          !found && filter.kind === "ready"
+            ? (await fixtureEvents({ ...filter, kind: "ready-failed" })).find(
+                accept,
+              )
+            : undefined;
+        // A timeout prints the last answer: what held a delivery back, or
+        // why the game gave up, if anything did.
+        if (found) return "seen";
+        return (
+          held ??
+          (gaveUp ? `ready-failed ${JSON.stringify(gaveUp)}` : "not seen")
+        );
       },
       { timeout, message: `no fixture event ${JSON.stringify(filter)}` },
     )
@@ -735,6 +777,198 @@ export function testPagePath(release: ArcadeRelease, lang = "pt-BR") {
   return `/${lang}/developers/applications/${release.app.id}/arcade/test/${release.id}`;
 }
 
+// ---------------------------------------------------------------------------
+// The development URL (arcade.md 7).
+
+export type OverrideApp = {
+  id: string;
+  slug: string;
+  owner: TestAccount;
+  /** The live release's origin: https, held by the app, fetched by nothing. */
+  liveOrigin: string;
+  /** The draft release the development URL borrows from, never checked. */
+  draft: { id: string; number: number };
+};
+
+/** The name on the app's store page; nothing another spec searches for. */
+export const OVERRIDE_GAME_NAME = "Jogo em desenvolvimento";
+
+/** Where the owner sets the development URL, as a path. */
+export function overridePortalPath(app: { id: string }, lang = "pt-BR") {
+  return `/${lang}/developers/applications/${app.id}/arcade/override`;
+}
+
+/** The owner's player of the development URL, as a path. */
+export function overridePlayPath(app: { id: string }, lang = "pt-BR") {
+  return `${overridePortalPath(app, lang)}/play`;
+}
+
+/**
+ * An app of its own for the development URL spec, owned by a new publisher
+ * that only this spec signs in as, so its saves, launches and first-play
+ * notice are nobody else's. Its Arcade is enabled through the route, and it
+ * has a draft release made through the route, with `identify`, to be the
+ * development URL's base. That draft is on the app's own https origin,
+ * because both loopback E2E origins are held by the fixture apps (a release
+ * on either would be refused origin_in_use); it is never checked, as a
+ * development URL's base need not be.
+ *
+ * It is also listed with a live release, written straight into the test
+ * database the way `seedDirectoryGames` writes its games: going live takes
+ * a review with three minutes of play, which no route does in a test's
+ * time, and the spec needs a live origin to show that the development URL
+ * never reaches the live page. The live release has no data events URL, so
+ * the account's deletion leaves its events held rather than sent anywhere,
+ * and its approval is dated a day back: the directory lists it after any
+ * game a spec seeds, and the weekly re-review draw, which looks at games
+ * reviewed a week ago or more, never counts it. Delete it with
+ * `removeOverrideApp`, in a finally.
+ */
+export async function createOverrideApp(): Promise<OverrideApp> {
+  const run = randomBytes(3).toString("hex");
+  const slug = `e2e-devurl-${run}`;
+  const liveOrigin = `https://e2e-devurl-${run}.arcade-fixture.dev`;
+  let id: string | null = null;
+  const owner = await createPublisher("arcdevurl");
+  try {
+    id = await withDatabase(
+      async (client) =>
+        (
+          await client.query<{ id: string }>(
+            "insert into public.developer_apps(profile_id,name,description) values($1,$2,'E2E Arcade development URL') returning id",
+            [owner.id, OVERRIDE_GAME_NAME],
+          )
+        ).rows[0].id,
+    );
+    const owned = await ownerRequest(owner);
+    try {
+      const enabled = await owned.post(
+        `${SITE}/api/v1/account/apps/${id}/arcade`,
+        { data: { slug, terms_version: TERMS_VERSION } },
+      );
+      if (!enabled.ok())
+        throw new Error(
+          `Enabling Arcade was refused: ${enabled.status()} ${await enabled.text()}`,
+        );
+      await seedLive(id, owner.id, liveOrigin);
+      const created = await owned.post(
+        `${SITE}/api/v1/account/apps/${id}/arcade/releases`,
+        {
+          data: {
+            entry_url: `${liveOrigin}/next/`,
+            capabilities: [],
+            scopes: ["identify"],
+            orientation: "any",
+            platforms: ["desktop", "mobile"],
+            third_parties: [],
+            data_events_url: `${liveOrigin}/uloggd-events`,
+            notes: "E2E development URL base",
+          },
+        },
+      );
+      if (!created.ok())
+        throw new Error(
+          `The draft release was refused: ${created.status()} ${await created.text()}`,
+        );
+      const body = await created.json();
+      const release = body.release ?? body.data?.release;
+      return {
+        id,
+        slug,
+        owner,
+        liveOrigin,
+        draft: { id: release.id as string, number: release.number as number },
+      };
+    } finally {
+      await owned.dispose();
+    }
+  } catch (error) {
+    await removeOverrideApp({ id, owner, liveOrigin });
+    throw error;
+  }
+}
+
+/**
+ * An approved store page and an approved live release on `liveOrigin`, the
+ * origin held by the app and its owner, and the app listed with both.
+ */
+async function seedLive(appId: string, ownerId: string, liveOrigin: string) {
+  await withDatabase(async (client) => {
+    await client.query("begin");
+    try {
+      const listing = await client.query<{ id: string }>(
+        `insert into public.arcade_listings(app_id,number,status,name,tagline,description,tags,age_rating,orientation,platforms,
+           privacy_url,terms_url,support_url,controller_name,controller_country,privacy_contact,submitted_at,decided_at)
+         values($1,1,'approved',$2,$3,$4::jsonb,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
+           now()-interval '1 day',now()-interval '1 day')
+         returning id`,
+        [
+          appId,
+          OVERRIDE_GAME_NAME,
+          FIXTURE_LISTING.tagline,
+          JSON.stringify(FIXTURE_LISTING.description),
+          FIXTURE_LISTING.tags,
+          FIXTURE_LISTING.age_rating,
+          FIXTURE_LISTING.orientation,
+          FIXTURE_LISTING.platforms,
+          FIXTURE_LISTING.privacy_url,
+          FIXTURE_LISTING.terms_url,
+          FIXTURE_LISTING.support_url,
+          FIXTURE_LISTING.controller_name,
+          FIXTURE_LISTING.controller_country,
+          FIXTURE_LISTING.privacy_contact,
+        ],
+      );
+      const release = await client.query<{ id: string }>(
+        `insert into public.arcade_releases(app_id,number,status,entry_url,entry_origin,entry_path,platforms,
+           submitted_at,decided_at,approved_at,went_live_at)
+         values($1,1,'approved',$2::text||'/',$2,'/',$3,
+           now()-interval '1 day',now()-interval '1 day',now()-interval '1 day',now()-interval '1 day')
+         returning id`,
+        [appId, liveOrigin, FIXTURE_LISTING.platforms],
+      );
+      await client.query(
+        "insert into private.arcade_origins(origin,app_id,profile_id) values($1,$2,$3)",
+        [liveOrigin, appId, ownerId],
+      );
+      await client.query(
+        `update public.arcade_apps
+            set status='listed',listed_at=now()-interval '1 day',approved_listing_id=$2,live_release_id=$3,
+                next_check_at=now()+interval '1 day'
+          where id=$1`,
+        [appId, listing.rows[0].id, release.rows[0].id],
+      );
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    }
+  });
+}
+
+/**
+ * Deletes the owner, which removes the app (arcade.md 3.2) and its
+ * development URL, then the claim on its live origin, which outlives the
+ * account and would otherwise stay in the test database for good.
+ */
+export async function removeOverrideApp(app: {
+  id: string | null;
+  owner: TestAccount;
+  liveOrigin: string;
+}) {
+  try {
+    await destroyAccount(app.owner);
+  } finally {
+    if (app.id)
+      await withDatabase((client) =>
+        client.query(
+          "delete from private.arcade_origins where origin=$1 and app_id=$2",
+          [app.liveOrigin, app.id],
+        ),
+      );
+  }
+}
+
 /** Suspends an app through the console's own action, as a moderator. */
 export async function killApp(
   moderatorContext: BrowserContext,
@@ -809,7 +1043,8 @@ export async function seedDirectoryGames(names: string[]) {
     id: randomUUID(),
     name,
     slug: `e2e-directory-${run}-${index}`,
-    origin: `http://e2e-directory-${run}-${index}.localhost:3203`,
+    // A port nothing listens on: 3201 to 3203 are the fixture's.
+    origin: `http://e2e-directory-${run}-${index}.localhost:3209`,
     // Seconds apart, so the order is the one given and not a tie broken
     // by the random ids.
     age: index,

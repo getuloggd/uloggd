@@ -107,8 +107,8 @@ export function ActivityStream({
             ? `/${lang}/entry/${entry.publicId}`
             : null;
     return (
-      // The wrapper is a client component and the entry inside it is not, so
-      // the markup stays server-rendered and only the animation ships.
+      // A plain wrapper now: entries are part of the feed's first paint, and
+      // a page never fades in (the owner's rule, 2026-10-14).
       <Reveal key={`${entry.kind}-${entry.id}`} index={index}>
         <article
           className="activity-entry"

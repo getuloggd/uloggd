@@ -10,7 +10,7 @@ three minutes as an ordinary player, with a fresh identity for each review,
 from networks you cannot single out. Nobody reviews their own game, and you
 are never told who reviewed yours.
 
-## What reviewers check
+## What reviewers check [#what-reviewers-check]
 
 - The game plays as described, and its rating is honest.
 - No login, credential, two-factor or payment forms, including ones drawn on
@@ -27,7 +27,7 @@ are never told who reviewed yours.
 Any password or two-factor prompt inside a game under review is a refusal,
 and a flag on the app.
 
-## Rules for minors
+## Rules for minors [#rules-for-minors]
 
 uloggd accounts start at 12, and games never learn a player's age, so every
 game is made for a possible 12-year-old, as Brazil's ECA Digital (Lei
@@ -44,7 +44,7 @@ each game carries a ClassInd self-rating from L to 16, enforced at launch. A
 higher rating takes effect as soon as you submit the store page; a lower one
 waits for review.
 
-## Names
+## Names [#names]
 
 Names, slugs and taglines cannot contain "uloggd" in any form, nor
 "oficial", "official", "verificado", "verified", "suporte", "support",
@@ -52,7 +52,7 @@ Names, slugs and taglines cannot contain "uloggd" in any form, nor
 uloggd uses in its own addresses are reserved. "Arcade" as an ordinary word in
 a game's name is fine.
 
-## Refusal reasons
+## Refusal reasons [#refusal-reasons]
 
 A refusal names one or more of these reasons, with a note from the reviewer:
 
@@ -77,21 +77,27 @@ A refusal names one or more of these reasons, with a note from the reviewer:
 Fix what the note says, then submit a new release or a new revision of the
 store page.
 
-## After approval
+## After approval [#after-approval]
 
 - uloggd checks the URL every day, and after every player report (see
-  [Hosting](/developers/docs/arcade/hosting)).
-- Moderators can schedule a new review at any time, done by a different
-  reviewer. It is not announced: if it finds nothing, you hear nothing; if it
-  suspends the game, that reaches you as a suspension, with the reason.
+  [Hosting](/developers/docs/arcade/hosting#check)).
+- Every live game is reviewed again at least once a quarter, some of them
+  picked at random each week, and moderators can schedule a new review at any time. It is done
+  by someone other than the reviewer who approved the release whenever the
+  team has someone else. It is not announced: if it finds nothing, you hear
+  nothing; if it suspends the game, that reaches you as a suspension, with the
+  reason.
+- In a new review, the reviewer compares the site as it is today with what the
+  check that approved the release saw (see
+  [What the check does](/developers/docs/arcade/hosting#check)).
 - Players report games from the player and from the store page. Reports about
-  child safety, sexual content and scams are handled first.
+  child safety, self-harm and violence are read first, and scams right after.
 - A moderator can suspend a game at once: launches stop immediately, and
   running games close within a minute.
 - Decisions reach you as notifications and emails, which never name the
   reviewer.
 
-## What ends an account
+## What ends an account [#what-ends-an-account]
 
 - Cloaking: serving reviewers, or uloggd's checks, something different from
   what players get.

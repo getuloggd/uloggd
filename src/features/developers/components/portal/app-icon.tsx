@@ -5,7 +5,10 @@ import { cn } from "@/shared/utils/utils";
 
 /**
  * An app's icon: its image, or its initials on a plain square until it has
- * one, the way the portal's grid shows apps nobody has pictured yet.
+ * one ("Meu Projeto" is MP), the way the portal's grid shows apps nobody
+ * has pictured yet. `size` is the square in pixels; a class that sizes it
+ * instead (the grid's tiles fill their column) keeps the picture square and
+ * the initials in proportion to `size`.
  */
 export function AppIcon({
   name,
@@ -31,13 +34,14 @@ export function AppIcon({
         style={className ? undefined : { width: size, height: size }}
       />
     );
+  const fontSize = Math.round(size * 0.3);
   return (
     <span
       className={cn(
-        "grid flex-none place-items-center rounded-[22%] border border-line bg-raised font-semibold tracking-[0.02em] text-dim",
+        "grid flex-none place-items-center rounded-[22%] border border-line bg-raised font-semibold tracking-[0.02em] text-dim select-none",
         className,
       )}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.3) }}
+      style={className ? { fontSize } : { width: size, height: size, fontSize }}
       aria-hidden
     >
       {appInitials(name)}

@@ -6,6 +6,7 @@ import {
   createAccount,
   destroyAccount,
   signIn,
+  useOwnClientAddress,
 } from "./fixtures/account";
 async function currentTotp(secret: string) {
   // Don't submit a token during its final second: clicks and real HTTP can cross
@@ -102,6 +103,7 @@ test.describe("native account security", () => {
     const account = await createAccount("totp");
     try {
       await signIn(context, account);
+      await useOwnClientAddress(context);
       await page.goto("/pt-BR/settings?tab=security");
       await page
         .getByRole("button", { name: "Adicionar autenticador", exact: true })
@@ -113,8 +115,10 @@ test.describe("native account security", () => {
       const decoded = new TextDecoder().decode(base32.decode(secret!));
       const initial = await dialog.locator("pre").textContent();
       await dialog.getByRole("checkbox").check();
+      // The code goes in the one-time code cells; filling the first one is
+      // what a phone's autofill does, and it fills all six.
       await dialog
-        .locator('input[inputmode="numeric"]')
+        .getByLabel("Dígito 1 de 6", { exact: true })
         .fill(await currentTotp(decoded));
       await dialog
         .getByRole("button", { name: "Ativar proteção", exact: true })
@@ -133,12 +137,54 @@ test.describe("native account security", () => {
       await page
         .getByRole("button", { name: "Gerar novos códigos", exact: true })
         .click();
-      // The field takes the app's six digits or a recovery code.
+      // The field takes the app's six digits, or a recovery code behind
+      // "Usar um código de recuperação".
+      await expect(
+        dialog.getByRole("button", {
+          name: "Usar um código de recuperação",
+          exact: true,
+        }),
+      ).toBeVisible();
+      // Past the limit, Better Auth answers 429 before it checks the code:
+      // nothing is generated, and the dialog says to wait, not that the
+      // code was wrong.
+      let generations = 0;
+      page.on("request", (request) => {
+        if (request.url().includes("/two-factor/generate-backup-codes"))
+          generations++;
+      });
+      await page.route(
+        "**/api/auth/two-factor/verify-totp",
+        (route) =>
+          route.fulfill({
+            status: 429,
+            contentType: "application/json",
+            body: JSON.stringify({
+              message: "Too many requests. Please try again later.",
+            }),
+          }),
+        { times: 1 },
+      );
       await dialog
-        .getByLabel("Código do app ou de recuperação")
+        .getByLabel("Dígito 1 de 6", { exact: true })
         .fill(await currentTotp(decoded));
-      const regeneration = page.waitForResponse((response) =>
-        response.url().includes("/two-factor/generate-backup-codes"),
+      await dialog
+        .getByRole("button", { name: "Gerar novos códigos", exact: true })
+        .click();
+      await expect(dialog.getByRole("alert")).toHaveText(
+        "Muitas tentativas seguidas. Espere alguns segundos e tente de novo.",
+      );
+      expect(generations).toBe(0);
+
+      await dialog
+        .getByLabel("Dígito 1 de 6", { exact: true })
+        .fill(await currentTotp(decoded));
+      // Bounded, so a refused code fails here with its own message and the
+      // finally still destroys the account.
+      const regeneration = page.waitForResponse(
+        (response) =>
+          response.url().includes("/two-factor/generate-backup-codes"),
+        { timeout: 15_000 },
       );
       await dialog
         .getByRole("button", { name: "Gerar novos códigos", exact: true })

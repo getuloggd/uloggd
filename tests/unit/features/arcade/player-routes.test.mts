@@ -12,8 +12,8 @@ import { promisify } from "node:util";
  *
  * A route's `notFound()` gives a real 404 only above its loading boundary:
  * inside it the shell has already streamed under a 200. So the owner's test
- * decides in its layout, and the store page refuses a slug no game could
- * have before it asks the API anything.
+ * and development URL decide in their layouts, and the store page refuses a
+ * slug no game could have before it asks the API anything.
  */
 const run = promisify(execFile);
 const PROBE = path.join(
@@ -103,6 +103,72 @@ test("a test without a session goes to sign in, never told the app does not exis
       )};307;`,
     ),
   );
+});
+
+test("the development URL's player is a 404 for anyone but the owner, decided above the loading boundary", async () => {
+  const dir =
+    "src/app/[lang]/(player)/developers/applications/[id]/arcade/override/play";
+  await access(path.join(process.cwd(), dir, "layout.tsx"));
+  await access(path.join(process.cwd(), dir, "loading.tsx"));
+
+  const { app } = await probe();
+  const read = `read /account/apps/${app}`;
+  for (const name of [
+    "override: another account's app",
+    "override: an app the reader may not see",
+  ])
+    assert.deepEqual(await answer(name), {
+      thrown: NOT_FOUND,
+      asked: ["session", read],
+    });
+  assert.deepEqual(await answer("override: the owner"), {
+    drew: "the page",
+    asked: ["session", read],
+  });
+  // Any other failure is left to the launch, which refuses a non-owner too.
+  assert.equal((await answer("override: the API failed")).drew, "the page");
+  assert.deepEqual(await answer("override: an id outside the pattern"), {
+    thrown: NOT_FOUND,
+    asked: [],
+  });
+});
+
+test("the development URL's player without a session goes to sign in", async () => {
+  const { app } = await probe();
+  const signedOut = await answer("override: no session");
+  assert.deepEqual(signedOut.asked, ["session"]);
+  assert.match(
+    signedOut.thrown ?? "",
+    new RegExp(
+      `^NEXT_REDIRECT;replace;/pt-BR/login\\?next=${encodeURIComponent(
+        `/pt-BR/developers/applications/${app}/arcade/override/play`,
+      )};307;`,
+    ),
+  );
+});
+
+test("a development URL's page with no policy says why, from the owner's read", async () => {
+  const { app } = await probe();
+  const read = `read /account/apps/${app}/arcade/override`;
+  const why = async (name: string) => {
+    const found = await answer(name);
+    assert.deepEqual(found.asked, [read], name);
+    return found.drew;
+  };
+  assert.deepEqual(await why("unpinned: none saved"), { why: "none" });
+  // Expired comes before what blocks it, which then only repeats it.
+  assert.deepEqual(await why("unpinned: expired"), { why: "expired" });
+  assert.deepEqual(await why("unpinned: blocked"), {
+    why: "refused",
+    reason: "listing_not_found",
+  });
+  assert.deepEqual(await why("unpinned: the session owes its code"), {
+    why: "refused",
+    reason: "mfa_required",
+  });
+  // Nothing more to say: the cover says it in general words.
+  assert.equal(await why("unpinned: it would open"), null);
+  assert.equal(await why("unpinned: the read failed"), null);
 });
 
 test("a slug no game could have is not found, never a failed load", async () => {

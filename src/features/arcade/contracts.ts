@@ -70,7 +70,12 @@ export const localeSchema = z.enum(ARCADE_LOCALES);
 export type Locale = z.infer<typeof localeSchema>;
 export type ArcadeLocale = Locale;
 
-export const LAUNCH_KINDS = ["live", "review", "test"] as const;
+/**
+ * `override` is the owner's development URL: its target is the app id, and
+ * its launch answers `mode: "test"` and `role: "owner"`, as a test launch
+ * does, from the override's origin instead of a release's.
+ */
+export const LAUNCH_KINDS = ["live", "review", "test", "override"] as const;
 export const launchKindSchema = z.enum(LAUNCH_KINDS);
 export type LaunchKind = z.infer<typeof launchKindSchema>;
 
@@ -187,6 +192,7 @@ export const ARCADE_REFUSALS = {
     "admin_required",
     "remove_from_arcade_first",
     "reauthentication_required",
+    "same_reviewer",
   ],
   not_found: [
     "app_not_found",
@@ -194,6 +200,7 @@ export const ARCADE_REFUSALS = {
     "listing_not_found",
     "play_not_found",
     "check_not_found",
+    "override_not_found",
   ],
   invalid_request: [
     "slug_invalid",
@@ -221,6 +228,7 @@ export const ARCADE_REFUSALS = {
     "review_claimed",
     "already_enabled",
     "lease_lost",
+    "override_expired",
   ],
   rate_limited: ["rate_limited"],
   unavailable: ["identity_unavailable"],
@@ -248,6 +256,22 @@ export type ArcadeErrorBody = {
 
 // --- Checks and signals -------------------------------------------------
 
+/**
+ * One same-origin script the checker fetched: what it answered and the hash
+ * of the bytes it read, so the staff diff shows a changed game bundle behind
+ * an unchanged entry page. `sha256` is null when the script did not answer
+ * 200; `truncated` says the read stopped at the checker's allowance, so the
+ * hash covers only the start.
+ */
+export const scriptHashSchema = z.object({
+  url: z.string(),
+  status: z.number().nullable(),
+  sha256: z.string().nullable(),
+  bytes: z.number(),
+  truncated: z.boolean(),
+});
+export type ScriptHash = z.infer<typeof scriptHashSchema>;
+
 export const signalsSchema = z.object({
   script_origins: z.array(z.string()),
   frame_origins: z.array(z.string()),
@@ -262,6 +286,9 @@ export const signalsSchema = z.object({
   uloggd_lookalike: z.boolean(),
   sdk_version: z.string().nullable(),
   scripts_scanned: z.number(),
+  // Optional because checks recorded before the checker hashed scripts lack
+  // it, and the diff must read them as "not recorded", never as "no scripts".
+  script_hashes: z.array(scriptHashSchema).optional(),
 });
 export type Signals = z.infer<typeof signalsSchema>;
 
@@ -525,6 +552,16 @@ export type ArcadeOwnerView = {
   releases: Release[];
   data_events: {
     pending: number;
+    /**
+     * How many of `pending` wait for an events URL (0129): the app has no
+     * approved or live release that names one, so they are not attempted and
+     * never mailed as failing. `pending` keeps its v1 meaning and counts them
+     * too. They go out once such a release is approved, or are dropped after
+     * 30 days.
+     * Optional because it was added to an existing answer: one from a
+     * database before 0129 lacks it, and a reader takes that as 0.
+     */
+    held?: number;
     failed: number;
     oldest_pending_at: string | null;
   };
@@ -543,6 +580,39 @@ export type ArcadeOwnerNotice = {
   kind: "suspended" | "flagged" | "hidden";
   reason: string | null;
   at: string;
+};
+
+/**
+ * One app's Arcade state in a line, for the portal's apps list
+ * (`public.arcade_owner_summary`, 0129): the `arcade` member of the
+ * session-only apps routes, null for an app without Arcade and for anyone
+ * but its owner. It names states and counts only, never a notice's reason,
+ * a staff note, a check's kind or a re-review date: it is read on every row
+ * of a list, and the Arcade pages read the rest from the owner view.
+ */
+export type ArcadeOwnerSummary = {
+  slug: string;
+  status: ArcadeAppStatus;
+  hidden_reason: string | null;
+  notice: ArcadeOwnerNotice["kind"] | null;
+  live_release_number: number | null;
+  listing: {
+    approved: boolean;
+    pending: "submitted" | "in_review" | null;
+    draft: boolean;
+    rejected: boolean;
+  };
+  releases: {
+    draft: number;
+    /** Submitted plus in review. */
+    pending: number;
+    /** Approved and newer than the live release (any approved one when none is live). */
+    ready: number;
+    /** The newest release was refused. */
+    rejected_latest: boolean;
+  };
+  /** Counted as the owner view counts them; `held` is the part of `pending` waiting for an events URL. */
+  data_events: { pending: number; held: number; failed: number };
 };
 
 export type Eligibility = {
@@ -794,6 +864,47 @@ export type CheckResponse = V1<{ check: UrlCheck }>;
 export type SubmitReleaseResponse = V1<{ release: Release; check: UrlCheck }>;
 export type MakeLiveResponse = V1<{ app: ArcadeOwnerView; check: UrlCheck }>;
 
+/**
+ * The owner's development URL (`/arcade/override`, 0129): one per app, for
+ * 24 hours, opened only by the owner in the player, with the capabilities,
+ * scopes, orientation and platforms of a base release of the same app.
+ * `ready` is what the portal waits for before it offers to open it: not
+ * expired and nothing blocking it. `blocked_reason` names what blocks it
+ * otherwise, in the refusal vocabulary, so the portal says it in the same
+ * words a launch would.
+ */
+export type DevOverride = {
+  url: string;
+  origin: string;
+  /** The origin without its scheme, the port kept: what the player's bar names. */
+  host: string;
+  loopback: boolean;
+  release_id: string;
+  release_number: number;
+  set_at: string;
+  expires_at: string;
+  expired: boolean;
+  ready: boolean;
+  blocked_reason: ArcadeRefusalReason | null;
+  /** Saves left in the last day for this app (20 a day; clearing is free). */
+  changes_left: number;
+};
+
+/**
+ * `PUT /arcade/override`. The URL is only bounded here: its grammar differs
+ * from a release's (plain http on loopback at any port), and the route runs
+ * `parseOverrideUrl` and the address check on it before the database does.
+ */
+export const devOverrideInputSchema = z
+  .object({
+    url: z.string().min(1).max(ARCADE_URL_MAX),
+    release_id: uuid,
+  })
+  .strict();
+export type DevOverrideInput = z.infer<typeof devOverrideInputSchema>;
+/** `GET`, `PUT` and `DELETE /arcade/override`; `DELETE` answers `override: null`. */
+export type DevOverrideResponse = V1<{ override: DevOverride | null }>;
+
 // --- Player routes, /api/v1/account/arcade ------------------------------
 
 export type GrantsResponse = V1<Grant[]>;
@@ -844,6 +955,23 @@ export type ArcadeReportRequest = z.infer<typeof arcadeReportSchema>;
 
 export const ARCADE_ITEM_KINDS = ["release", "listing", "rereview"] as const;
 export type ArcadeItemKind = (typeof ARCADE_ITEM_KINDS)[number];
+
+/**
+ * Why a re-review is waiting: the weekly draw (`sample`), the quarterly
+ * floor (`quarterly`), staff by hand (`staff`), or a hosting provider that
+ * changed (`provider_change`). Staff only: the developer is never told a
+ * re-review was drawn.
+ */
+export const ARCADE_REREVIEW_SOURCES = [
+  "sample",
+  "quarterly",
+  "staff",
+  "provider_change",
+] as const;
+export type ArcadeRereviewSource = (typeof ARCADE_REREVIEW_SOURCES)[number];
+
+/** How many games the weekly draw samples, beside those the floor makes due. */
+export const REREVIEW_SAMPLE_MAX = 10;
 
 /** The canned refusal reasons of the review console (`arcade.md` 10.2). */
 export const ARCADE_REVIEW_REASONS = [
@@ -992,6 +1120,12 @@ export const arcadeModerationActionSchemas = [
         .object({
           require_staff_passkey: z.boolean().optional(),
           min_player_age: z.number().int().min(12).max(18).optional(),
+          rereview_sample_size: z
+            .number()
+            .int()
+            .min(0)
+            .max(REREVIEW_SAMPLE_MAX)
+            .optional(),
         })
         .strict(),
     })
@@ -1044,6 +1178,15 @@ export const arcadeModerationReadSchema = z.discriminatedUnion("arcade", [
     limit: z.coerce.number().int().min(1).max(100).optional(),
   }),
   z.object({ arcade: z.literal("access") }),
+  z.object({ arcade: z.literal("coverage") }),
+  // Two checks of a release compared; without `base` or `head` the reader
+  // picks the pair a reviewer most often wants (`ArcadeCheckDiff`).
+  z.object({
+    arcade: z.literal("diff"),
+    release: uuid,
+    base: uuid.optional(),
+    head: uuid.optional(),
+  }),
 ]);
 export type ArcadeModerationRead = z.infer<typeof arcadeModerationReadSchema>;
 
@@ -1065,6 +1208,10 @@ export type ArcadeQueueItem = {
   claimed_until: string | null;
   claimed_by_me: boolean;
   last_check: { passed: boolean; checked_at: string } | null;
+  /** Why a re-review is waiting; null for a release or a listing. */
+  rereview_source: ArcadeRereviewSource | null;
+  /** The viewer approved the live release this re-review is about. */
+  approved_by_me: boolean;
 };
 export type ArcadeQueuePage = {
   data: ArcadeQueueItem[];
@@ -1108,7 +1255,7 @@ export type ArcadeReviewItem = {
   listing: Listing | null;
   /** The approved listing a revision would replace, for the side-by-side view. */
   previous_listing: Listing | null;
-  /** Newest first; the console compares the first two. */
+  /** Newest first. Comparing two of them is the diff reader's (`ArcadeCheckDiff`). */
   checks: UrlCheck[];
   declared_origins: string[];
   detected_origins: string[];
@@ -1117,8 +1264,46 @@ export type ArcadeReviewItem = {
     mine: boolean;
     persona: { subject: string; nickname: string } | null;
     played_seconds: number;
+    /**
+     * The claim is held by whoever approved the live release (the
+     * one-reviewer exception). The item reader always says it; a claim the
+     * console shows from the claim action's own answer lacks it until the
+     * item is read again.
+     */
+    same_reviewer?: boolean;
   } | null;
   timeline: ArcadeTimelineEntry[];
+  /** Why and since when a re-review waits; null for a release or a listing. */
+  rereview: ArcadeRereviewInfo | null;
+  /** The viewer approved the live release (false for a release or a listing). */
+  approved_by_me: boolean;
+  /**
+   * The different-reviewer rule as it applies to the viewer: `same_reviewer`
+   * when they approved the live release and someone else could take the
+   * re-review (their claim is refused), `same_reviewer_exception` when they
+   * approved it and nobody else can (their claim is allowed and recorded).
+   */
+  claim_rule: "same_reviewer" | "same_reviewer_exception" | null;
+};
+
+/**
+ * A re-review as staff read it. Every key is always there. The factors are
+ * the weekly draw's, recorded when it scheduled the game, and null for one
+ * scheduled another way (by hand, or by a provider change). `source` and
+ * `requested_at` are null when none waits any more, as when the item is
+ * read after the re-review was decided.
+ */
+export type ArcadeRereviewInfo = {
+  source: ArcadeRereviewSource | null;
+  requested_at: string | null;
+  /** The ISO week (its Monday) of the draw that scheduled it. */
+  week: string | null;
+  players_28d: number | null;
+  hash_changes: number | null;
+  days_since_review: number | null;
+  weight: number | null;
+  /** When a person last vouched for the live release. */
+  last_reviewed_at: string | null;
 };
 
 export type ArcadePublishedItem = {
@@ -1137,6 +1322,10 @@ export type ArcadePublishedItem = {
   open_reports: number;
   listed_at: string | null;
   timeline: ArcadeTimelineEntry[];
+  /** When the live release was last approved or passed a re-review; null without one. */
+  last_reviewed_at: string | null;
+  /** A re-review waiting, and why; null when none is. */
+  rereview: { source: ArcadeRereviewSource; requested_at: string } | null;
 };
 export type ArcadePublishedPage = {
   data: ArcadePublishedItem[];
@@ -1167,6 +1356,122 @@ export type ArcadeAccessOverview = {
     min_player_age: number;
     terms_version: string;
     consent_version: string;
+    /** Games the weekly draw samples, 0 to `REREVIEW_SAMPLE_MAX`. */
+    rereview_sample_size: number;
   };
   global_kill: boolean;
+};
+
+/**
+ * `GET /api/moderation?arcade=coverage`: how much of the published catalogue
+ * a review has covered in the last quarter (`public.arcade_rereview_coverage`,
+ * 0129). `covered` was reviewed within `quarter_days`, `coming_due` between
+ * `floor_days` and `quarter_days` ago, `overdue` longer ago; `apps` lists at
+ * most 20 of the last two, oldest review first, and `weeks` the 8 newest
+ * weekly draws.
+ */
+export type ArcadeRereviewCoverage = {
+  quarter_days: number;
+  floor_days: number;
+  sample_size: number;
+  eligible: number;
+  covered: number;
+  coming_due: number;
+  overdue: number;
+  waiting: number;
+  apps: {
+    app_id: string;
+    slug: string;
+    name: string;
+    icon_url: string | null;
+    last_reviewed_at: string | null;
+    days_since_review: number | null;
+    waiting_since: string | null;
+  }[];
+  weeks: {
+    /** The ISO week's Monday. */
+    week: string;
+    ran_at: string;
+    sample_size: number;
+    eligible: number;
+    quarterly: number;
+    sampled: number;
+  }[];
+};
+
+/**
+ * What a check is to the release under review: its approval's check
+ * (`approved`), the live release's approval check when the release is
+ * another one (`live_approved`), the check its submission passed
+ * (`submitted`), or its newest (`latest`). Null for any other check.
+ */
+export type ArcadeCheckAnchor =
+  "approved" | "live_approved" | "submitted" | "latest" | null;
+
+/** One side of a check diff: the check, its release, and why it was picked. */
+export type ArcadeCheckSide = UrlCheck & {
+  anchor: ArcadeCheckAnchor;
+  release_id: string;
+  release_number: number;
+  url: string;
+  origin: string;
+  x_frame_options: string | null;
+  frame_ancestors: string | null;
+  /** What the check found of the data events URL; null when it did not judge one. */
+  data_events: {
+    checked: boolean;
+    ok: boolean | null;
+    error: string | null;
+  } | null;
+  /** The third-party origins the side's release declared. */
+  declared_origins: string[];
+  /** This is the check the side's release was approved on. */
+  is_approval: boolean;
+};
+
+/** A check the reviewer may pick for either side, without its findings. */
+export type ArcadeCheckRef = {
+  id: string;
+  /** The raw kind (`submit`, `scheduled`, ...); the console words it. */
+  kind: string;
+  checked_at: string;
+  passed: boolean;
+  release_id: string;
+  release_number: number;
+  entry_sha256: string | null;
+  provider: string | null;
+  anchor: ArcadeCheckAnchor;
+};
+
+/**
+ * `GET /api/moderation?arcade=diff&release=...[&base=...][&head=...]`
+ * (`public.arcade_check_diff`, 0129). Without a pair, `head` is the newest
+ * check and `base` the approval's, else the live release's approval check
+ * on the same origin, else the submission's, else the one before; either
+ * side is null when there is nothing to put there. `history` is what either
+ * side may be set to, newest first: the release's newest 30 checks plus the
+ * approval checks a side may anchor on (at most 32). The console computes
+ * the difference itself.
+ */
+export type ArcadeCheckDiff = {
+  release: {
+    id: string;
+    app_id: string;
+    number: number;
+    status: string;
+    entry_origin: string;
+    approved_at: string | null;
+    approved_check_id: string | null;
+    live: boolean;
+  };
+  /** Null for a release never approved; `check_kept` is false once its check was pruned. */
+  approval: {
+    approved_at: string;
+    check_kept: boolean;
+    entry_sha256: string | null;
+    fingerprint: Record<string, unknown> | null;
+  } | null;
+  base: ArcadeCheckSide | null;
+  head: ArcadeCheckSide | null;
+  history: ArcadeCheckRef[];
 };

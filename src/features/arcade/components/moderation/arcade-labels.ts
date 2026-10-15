@@ -423,6 +423,61 @@ export function timelineLabel(kind: string, lang: UiLang) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+const REREVIEW_SOURCE: Record<string, Copy> = {
+  sample: ["Sorteio", "Sampled", "Sorteo"],
+  quarterly: ["Trimestral", "Quarterly", "Trimestral"],
+  staff: ["Agendada", "Scheduled", "Programada"],
+  provider_change: [
+    "Hospedagem mudou",
+    "Hosting changed",
+    "El alojamiento cambió",
+  ],
+};
+
+/**
+ * Why a re-review waits (`ArcadeRereviewSource`), for staff only: the weekly
+ * draw, the quarter's floor, someone on staff, or a hosting change. Null for
+ * a source this build does not know, so nothing is said rather than a code.
+ */
+export function rereviewSourceLabel(
+  source: string | null | undefined,
+  lang: UiLang,
+) {
+  const copy =
+    source && Object.hasOwn(REREVIEW_SOURCE, source)
+      ? REREVIEW_SOURCE[source]
+      : undefined;
+  return copy ? say(lang, copy) : null;
+}
+
+const SCHEDULED_BY: Record<string, Copy> = {
+  sample: ["sorteio", "sampled", "sorteo"],
+  quarterly: [
+    "cobertura trimestral",
+    "quarterly coverage",
+    "cobertura trimestral",
+  ],
+};
+
+/**
+ * What a timeline line adds after its kind, for staff: a re-review the
+ * weekly run scheduled says whether it was drawn or due for the quarter
+ * (`metadata.source`). Null for every other line.
+ */
+export function timelineSuffix(
+  kind: string,
+  metadata: Record<string, unknown> | null | undefined,
+  lang: UiLang,
+) {
+  if (kind !== "rereview_scheduled") return null;
+  const source = metadata?.source;
+  const copy =
+    typeof source === "string" && Object.hasOwn(SCHEDULED_BY, source)
+      ? SCHEDULED_BY[source]
+      : undefined;
+  return copy ? say(lang, copy) : null;
+}
+
 export function platformLabel(platform: string, lang: UiLang) {
   return platform === "desktop"
     ? tri(lang, "Computador", "Desktop", "Computadora")

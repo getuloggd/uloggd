@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!--
+  A game server's two uloggd endpoints, as an ASP.NET Core minimal API.
+  UloggdArcade.cs is the only file to copy into your own project.
+-->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../UloggdArcade.cs" />
+  </ItemGroup>
+
+</Project>

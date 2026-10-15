@@ -2953,9 +2953,9 @@ export const RESOURCES: Resource[] = [
         scope: null,
         bucket: "read",
         summary: [
-          "Tudo o que a conta escreveu, num documento só.",
-          "Everything the account has written, in one document.",
-          "Todo lo que la cuenta ha escrito, en un solo documento.",
+          "Tudo o que a conta escreveu, num documento só. Uma sessão que ainda deve o segundo fator recebe 403 com reason mfa_required.",
+          "Everything the account has written, in one document. A session that still owes its second factor gets 403 with reason mfa_required.",
+          "Todo lo que la cuenta ha escrito, en un solo documento. Una sesión que aún debe el segundo factor recibe 403 con reason mfa_required.",
         ],
       },
       {
@@ -3073,10 +3073,45 @@ export const RESOURCES: Resource[] = [
         scope: null,
         bucket: "read",
         summary: [
-          "Os aplicativos da conta, os alterados por último primeiro, com quantas chaves vivas cada um tem e quando uma delas foi usada pela última vez.",
-          "The account's apps, most recently changed first, with how many live keys each has and when one was last used.",
-          "Las aplicaciones de la cuenta, las cambiadas por último primero, con cuántas llaves vivas tiene cada una y cuándo se usó una por última vez.",
+          "Os aplicativos da conta, os alterados por último primeiro, com quantas chaves vivas cada um tem e quando uma delas foi usada pela última vez. arcade resume, numa linha, onde o jogo do aplicativo está no Arcade, ou vem null para um aplicativo sem Arcade: slug, status, hidden_reason, notice (suspended, flagged, hidden ou null), live_release_number, listing (approved, pending, draft e rejected), releases (draft, pending, ready e rejected_latest) e data_events (pending, held, que é parte de pending, e failed). É o mesmo membro em todas as respostas de aplicativo, e o Arcade tem os detalhes em /api/v1/account/apps/{id}/arcade.",
+          "The account's apps, most recently changed first, with how many live keys each has and when one was last used. arcade sums up, in one line, where the app's game stands on Arcade, or is null for an app without Arcade: slug, status, hidden_reason, notice (suspended, flagged, hidden or null), live_release_number, listing (approved, pending, draft and rejected), releases (draft, pending, ready and rejected_latest) and data_events (pending, held, which is part of pending, and failed). It is the same member in every app answer, and Arcade has the details at /api/v1/account/apps/{id}/arcade.",
+          "Las aplicaciones de la cuenta, las cambiadas por último primero, con cuántas llaves vivas tiene cada una y cuándo se usó una por última vez. arcade resume, en una línea, dónde está el juego de la aplicación en Arcade, o viene null para una aplicación sin Arcade: slug, status, hidden_reason, notice (suspended, flagged, hidden o null), live_release_number, listing (approved, pending, draft y rejected), releases (draft, pending, ready y rejected_latest) y data_events (pending, held, que es parte de pending, y failed). Es el mismo miembro en todas las respuestas de aplicación, y Arcade tiene los detalles en /api/v1/account/apps/{id}/arcade.",
         ],
+        example: `{
+  "data": [
+    {
+      "id": "...",
+      "name": "Orbit Runner",
+      "description": "",
+      "icon_url": null,
+      "scopes": [],
+      "created_at": "2026-10-14T18:00:00.000Z",
+      "updated_at": "2026-10-14T18:00:00.000Z",
+      "active_keys": 0,
+      "last_used_at": null,
+      "arcade": {
+        "slug": "orbit-runner",
+        "status": "listed",
+        "hidden_reason": null,
+        "notice": null,
+        "live_release_number": 3,
+        "listing": {
+          "approved": true,
+          "pending": null,
+          "draft": false,
+          "rejected": false
+        },
+        "releases": {
+          "draft": 1,
+          "pending": 0,
+          "ready": 0,
+          "rejected_latest": false
+        },
+        "data_events": { "pending": 0, "held": 0, "failed": 0 }
+      }
+    }
+  ]
+}`,
       },
       {
         method: "POST",
@@ -3099,9 +3134,9 @@ export const RESOURCES: Resource[] = [
         scope: null,
         bucket: "read",
         summary: [
-          "Um aplicativo e as chaves dele, as vivas primeiro.",
-          "An app and its keys, the live ones first.",
-          "Una aplicación y sus llaves, las vivas primero.",
+          "Um aplicativo e as chaves dele, as vivas primeiro, com o mesmo arcade da lista (null sem Arcade).",
+          "An app and its keys, the live ones first, with the list's arcade member (null without Arcade).",
+          "Una aplicación y sus llaves, las vivas primero, con el mismo arcade de la lista (null sin Arcade).",
         ],
       },
       {
@@ -4228,9 +4263,9 @@ export const RESOURCES: Resource[] = [
         bucket: "read",
         summary: join(
           [
-            "O lugar de um aplicativo no Arcade: { data: { eligibility, app } }. eligibility diz o que falta para publicar (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms com current e accepted, banned, e eligible quando nada falta). app vem null até o Arcade ser ativado; depois traz slug, status (draft, listed, hidden, suspended ou removed), a página da loja (listing com approved, pending, draft e rejected: a revisão recusada mais nova, quando é mais nova que a aprovada, com os motivos e a nota de quem revisou em review, ou null), releases, data_events (pending, failed e oldest_pending_at), events, a linha do tempo do jogo, sem quem agiu, e notice: null, ou o que o desenvolvedor precisa saber agora, com kind (suspended, flagged ou hidden), reason e at. Numa suspensão ou num bloqueio, reason é o motivo que a moderação escreveu para o desenvolvedor (null se não escreveu); num jogo ocultado, invariant (duas verificações falharam) ou provider_change. Um jogo bloqueado continua com status listed, mas ninguém consegue abri-lo: é notice que diz se ele está no ar.",
-            "An app's place on Arcade: { data: { eligibility, app } }. eligibility says what stands between the account and publishing (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms with current and accepted, banned, and eligible when nothing does). app is null until Arcade is enabled; then it carries slug, status (draft, listed, hidden, suspended or removed), the store page (listing with approved, pending, draft and rejected: the newest refused revision, when it is newer than the approved one, with the reviewer's reasons and note in review, or null), releases, data_events (pending, failed and oldest_pending_at), events, the game's timeline, without who acted, and notice: null, or what the developer has to know now, with kind (suspended, flagged or hidden), reason and at. For a suspension or a flag, reason is what moderation wrote for the developer (null when it wrote nothing); for a hidden game, invariant (two checks failed) or provider_change. A flagged game keeps status listed but nobody can open it: notice, not status, says whether it is on the air.",
-            "El lugar de una aplicación en Arcade: { data: { eligibility, app } }. eligibility dice lo que falta para publicar (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms con current y accepted, banned, y eligible cuando no falta nada). app es null hasta que se activa Arcade; después trae slug, status (draft, listed, hidden, suspended o removed), la página de la tienda (listing con approved, pending, draft y rejected: la revisión rechazada más reciente, cuando es más reciente que la aprobada, con los motivos y la nota de quien revisó en review, o null), releases, data_events (pending, failed y oldest_pending_at), events, la línea de tiempo del juego, sin quién actuó, y notice: null, o lo que el desarrollador necesita saber ahora, con kind (suspended, flagged o hidden), reason y at. En una suspensión o un bloqueo, reason es el motivo que la moderación escribió para el desarrollador (null si no escribió nada); en un juego ocultado, invariant (fallaron dos verificaciones) o provider_change. Un juego bloqueado sigue con status listed, pero nadie puede abrirlo: es notice lo que dice si está en el aire.",
+            "O lugar de um aplicativo no Arcade: { data: { eligibility, app } }. eligibility diz o que falta para publicar (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms com current e accepted, banned, e eligible quando nada falta). app vem null até o Arcade ser ativado; depois traz slug, status (draft, listed, hidden, suspended ou removed), a página da loja (listing com approved, pending, draft e rejected: a revisão recusada mais nova, quando é mais nova que a aprovada, com os motivos e a nota de quem revisou em review, ou null), releases, data_events (pending, todos os eventos ainda não entregues nem falhos; failed; oldest_pending_at; e held, quantos desses pendentes esperam um lançamento com URL de eventos), events, a linha do tempo do jogo, sem quem agiu, e notice: null, ou o que o desenvolvedor precisa saber agora, com kind (suspended, flagged ou hidden), reason e at. Numa suspensão ou num bloqueio, reason é o motivo que a moderação escreveu para o desenvolvedor (null se não escreveu); num jogo ocultado, invariant (duas verificações falharam) ou provider_change. Um jogo bloqueado continua com status listed, mas ninguém consegue abri-lo: é notice que diz se ele está no ar.",
+            "An app's place on Arcade: { data: { eligibility, app } }. eligibility says what stands between the account and publishing (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms with current and accepted, banned, and eligible when nothing does). app is null until Arcade is enabled; then it carries slug, status (draft, listed, hidden, suspended or removed), the store page (listing with approved, pending, draft and rejected: the newest refused revision, when it is newer than the approved one, with the reviewer's reasons and note in review, or null), releases, data_events (pending, every event neither delivered nor failed; failed; oldest_pending_at; and held, how many of those pending ones wait for a release with an events URL), events, the game's timeline, without who acted, and notice: null, or what the developer has to know now, with kind (suspended, flagged or hidden), reason and at. For a suspension or a flag, reason is what moderation wrote for the developer (null when it wrote nothing); for a hidden game, invariant (two checks failed) or provider_change. A flagged game keeps status listed but nobody can open it: notice, not status, says whether it is on the air.",
+            "El lugar de una aplicación en Arcade: { data: { eligibility, app } }. eligibility dice lo que falta para publicar (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms con current y accepted, banned, y eligible cuando no falta nada). app es null hasta que se activa Arcade; después trae slug, status (draft, listed, hidden, suspended o removed), la página de la tienda (listing con approved, pending, draft y rejected: la revisión rechazada más reciente, cuando es más reciente que la aprobada, con los motivos y la nota de quien revisó en review, o null), releases, data_events (pending, todos los eventos aún no entregados ni fallidos; failed; oldest_pending_at; y held, cuántos de esos pendientes esperan un lanzamiento con URL de eventos), events, la línea de tiempo del juego, sin quién actuó, y notice: null, o lo que el desarrollador necesita saber ahora, con kind (suspended, flagged o hidden), reason y at. En una suspensión o un bloqueo, reason es el motivo que la moderación escribió para el desarrollador (null si no escribió nada); en un juego ocultado, invariant (fallaron dos verificaciones) o provider_change. Un juego bloqueado sigue con status listed, pero nadie puede abrirlo: es notice lo que dice si está en el aire.",
           ],
           SESSION_ONLY,
         ),
@@ -4630,6 +4665,88 @@ export const RESOURCES: Resource[] = [
         ),
       },
       {
+        method: "GET",
+        path: "/api/v1/account/apps/{id}/arcade/override",
+        scope: null,
+        bucket: "read",
+        summary: join(
+          [
+            "A URL de desenvolvimento do aplicativo: { data: { override } }, null quando nenhuma foi salva. override traz url, origin, host (a origem sem o esquema, com a porta), loopback (se é a máquina do próprio dono), release_id e release_number (o lançamento de base, de onde vêm as capacidades, os escopos, a orientação e as plataformas), set_at, expires_at, expired, ready (abre agora: não expirou e nada a bloqueia), blocked_reason (o que bloqueia, no vocabulário das recusas: override_expired, not_playable, release_not_found, listing_not_found, origin_in_use ou url_denied; null quando nada bloqueia) e changes_left (o que resta dos 20 salvamentos do dia). Só o dono lê, numa sessão que passou pelo segundo fator (a URL costuma ser um túnel público para a máquina do dono): 403 com reason not_owner para outra conta, 403 com mfa_required para uma sessão que ainda deve o código, 404 com app_not_found para um aplicativo sem Arcade.",
+            "The app's development URL: { data: { override } }, null when none was saved. override carries url, origin, host (the origin without its scheme, port kept), loopback (whether it is the owner's own machine), release_id and release_number (the base release, which gives the capabilities, scopes, orientation and platforms), set_at, expires_at, expired, ready (it opens now: not expired and nothing blocks it), blocked_reason (what blocks it, in the refusal vocabulary: override_expired, not_playable, release_not_found, listing_not_found, origin_in_use or url_denied; null when nothing does) and changes_left (what is left of the day's 20 saves). Its owner only, on a session that passed its second factor (the URL is often a public tunnel to the owner's machine): 403 with reason not_owner for another account, 403 with mfa_required for a session that still owes its code, 404 with app_not_found for an app without Arcade.",
+            "La URL de desarrollo de la aplicación: { data: { override } }, null cuando no se guardó ninguna. override trae url, origin, host (el origen sin el esquema, con el puerto), loopback (si es la máquina del propio dueño), release_id y release_number (el lanzamiento base, del que vienen las capacidades, los permisos, la orientación y las plataformas), set_at, expires_at, expired, ready (se abre ahora: no caducó y nada la bloquea), blocked_reason (lo que la bloquea, en el vocabulario de los rechazos: override_expired, not_playable, release_not_found, listing_not_found, origin_in_use o url_denied; null cuando nada la bloquea) y changes_left (lo que queda de los 20 guardados del día). Solo su dueño, en una sesión que pasó el segundo factor (la URL suele ser un túnel público a la máquina del dueño): 403 con reason not_owner para otra cuenta, 403 con mfa_required para una sesión que aún debe el código, 404 con app_not_found para una aplicación sin Arcade.",
+          ],
+          SESSION_ONLY,
+        ),
+        example: `{
+  "data": {
+    "override": {
+      "url": "http://localhost:5173/",
+      "origin": "http://localhost:5173",
+      "host": "localhost:5173",
+      "loopback": true,
+      "release_id": "...",
+      "release_number": 2,
+      "set_at": "2026-10-14T18:00:00.000Z",
+      "expires_at": "2026-10-15T18:00:00.000Z",
+      "expired": false,
+      "ready": true,
+      "blocked_reason": null,
+      "changes_left": 19
+    }
+  }
+}`,
+      },
+      {
+        method: "PUT",
+        path: "/api/v1/account/apps/{id}/arcade/override",
+        scope: null,
+        bucket: "write",
+        summary: join(
+          [
+            "Salva a URL de desenvolvimento por 24 horas, que só o dono abre no player, com o que o lançamento de base pede; salvar de novo, com a mesma URL ou outra, renova as 24 horas. Responde { data: { override } }. Pede uma sessão que passou pela verificação em duas etapas. Nada é buscado na URL; um host público precisa resolver só para endereços públicos. As recusas: 400 com reason url_invalid ou url_denied (field url) ou fields_invalid (com field); 403 com not_owner, mfa_required, banned ou not_playable; 404 com app_not_found ou release_not_found; 409 com origin_in_use (a origem é de um jogo de outra conta). Até 20 salvamentos por dia por aplicativo, depois 429 rate_limited com retry_after; só conta um salvamento que fica, e uma recusa, inclusive a do host que não resolve para endereços públicos, não gasta nenhum. Um jogo aberto na URL anterior fecha em até 30 segundos quando a nova está em outra origem; na mesma origem, ele mantém o caminho e o lançamento de base com que abriu até ser aberto de novo.",
+            "Saves the development URL for 24 hours, which only the owner opens in the player, with what the base release asks for; saving again, with the same URL or another, renews the 24 hours. Answers { data: { override } }. Needs a session that passed two-factor verification. Nothing is fetched from the URL; a public host has to resolve to public addresses only. The refusals: 400 with reason url_invalid or url_denied (field url) or fields_invalid (with field); 403 with not_owner, mfa_required, banned or not_playable; 404 with app_not_found or release_not_found; 409 with origin_in_use (the origin belongs to another account's game). Up to 20 saves a day per app, then 429 rate_limited with retry_after; only a save that is kept counts, and a refusal, a host that does not resolve to public addresses included, spends none. A game open on the previous URL closes within 30 seconds when the new one is on another origin; on the same origin it keeps the path and base release it opened with until it is opened again.",
+            "Guarda la URL de desarrollo durante 24 horas, que solo su dueño abre en el reproductor, con lo que pide el lanzamiento base; guardarla de nuevo, con la misma URL u otra, renueva las 24 horas. Responde { data: { override } }. Pide una sesión que pasó la verificación en dos pasos. No se descarga nada de la URL; un host público tiene que resolver solo a direcciones públicas. Los rechazos: 400 con reason url_invalid o url_denied (field url) o fields_invalid (con field); 403 con not_owner, mfa_required, banned o not_playable; 404 con app_not_found o release_not_found; 409 con origin_in_use (el origen es de un juego de otra cuenta). Hasta 20 guardados al día por aplicación, luego 429 rate_limited con retry_after; solo cuenta un guardado que se queda, y un rechazo, incluido el de un host que no resuelve a direcciones públicas, no gasta ninguno. Un juego abierto en la URL anterior se cierra en 30 segundos como mucho cuando la nueva está en otro origen; en el mismo origen conserva la ruta y el lanzamiento base con los que se abrió hasta que se vuelve a abrir.",
+          ],
+          SESSION_ONLY,
+        ),
+        body: [
+          {
+            name: "url",
+            type: "string",
+            required: true,
+            note: [
+              "Até 512 caracteres, sem query nem fragmento. http ou https na máquina do dono (localhost, um nome em .localhost ou 127.0.0.1, em qualquer porta), ou https num host público, em qualquer porta. Nunca um endereço IP que não seja 127.0.0.1, nem o host em que o uloggd foi aberto.",
+              "Up to 512 characters, with no query or fragment. http or https on the owner's machine (localhost, a name under .localhost or 127.0.0.1, on any port), or https on a public host, on any port. Never an IP address other than 127.0.0.1, nor the host uloggd was opened on.",
+              "Hasta 512 caracteres, sin query ni fragmento. http o https en la máquina del dueño (localhost, un nombre bajo .localhost o 127.0.0.1, en cualquier puerto), o https en un host público, en cualquier puerto. Nunca una dirección IP que no sea 127.0.0.1, ni el host en el que se abrió uloggd.",
+            ],
+          },
+          {
+            name: "release_id",
+            type: "uuid",
+            required: true,
+            note: [
+              "O lançamento de base, do mesmo aplicativo: em rascunho, enviado, em revisão ou aprovado.",
+              "The base release, of the same app: a draft, submitted, in review or approved.",
+              "El lanzamiento base, de la misma aplicación: en borrador, enviado, en revisión o aprobado.",
+            ],
+          },
+        ],
+      },
+      {
+        method: "DELETE",
+        path: "/api/v1/account/apps/{id}/arcade/override",
+        scope: null,
+        bucket: "write",
+        summary: join(
+          [
+            "Apaga a URL de desenvolvimento: um jogo aberto nela é fechado em até 30 segundos. Responde { data: { override: null } }, também quando não havia nada para apagar. Não conta no limite do dia. 403 com not_owner, mfa_required ou banned; 404 com app_not_found.",
+            "Clears the development URL: a game open on it is closed within 30 seconds. Answers { data: { override: null } }, also when there was nothing to clear. It does not count against the day's limit. 403 with not_owner, mfa_required or banned; 404 with app_not_found.",
+            "Borra la URL de desarrollo: un juego abierto en ella se cierra en 30 segundos como mucho. Responde { data: { override: null } }, también cuando no había nada que borrar. No cuenta en el límite del día. 403 con not_owner, mfa_required o banned; 404 con app_not_found.",
+          ],
+          SESSION_ONLY,
+        ),
+      },
+      {
         method: "POST",
         path: "/api/v1/account/apps/{id}/arcade/remove",
         scope: null,
@@ -4726,6 +4843,15 @@ export const ERROR_CODES: { code: string; status: number; note: Text }[] = [
       "Algo falló aquí. No se dice nada sobre el esquema.",
     ],
   },
+  {
+    code: "unavailable",
+    status: 503,
+    note: [
+      "Hoje só em GET /api/v1/arcade/jwks, com reason identity_unavailable: o servidor ainda não tem as chaves que assinam a identidade do Arcade. Tente de novo mais tarde.",
+      "Only GET /api/v1/arcade/jwks today, with reason identity_unavailable: the server does not have the keys that sign Arcade identities yet. Try again later.",
+      "Hoy solo en GET /api/v1/arcade/jwks, con reason identity_unavailable: el servidor todavía no tiene las llaves que firman la identidad de Arcade. Inténtalo de nuevo más tarde.",
+    ],
+  },
 ];
 
 export const BUCKETS: { name: string; ceiling: number; note: Text }[] = [
@@ -4767,6 +4893,20 @@ export const DOCS_GUIDES = [
   "versioning",
 ];
 
+/** The Arcade developer guides, content/docs/arcade, after its index. */
+export const DOCS_ARCADE = [
+  "hosting",
+  "frame",
+  "sdk",
+  "identity",
+  "verifiers",
+  "data-events",
+  "testing",
+  "review",
+  "privacy",
+  "engines",
+];
+
 /**
  * Every path under /developers that exists, one segment or two.
  *
@@ -4775,19 +4915,6 @@ export const DOCS_GUIDES = [
  * test holds this against the files on disk, so a page can be added without
  * being reachable only by remembering to add it here too.
  */
-/** The Arcade developer guides, content/docs/arcade, after its index. */
-export const DOCS_ARCADE = [
-  "hosting",
-  "frame",
-  "sdk",
-  "identity",
-  "data-events",
-  "testing",
-  "review",
-  "privacy",
-  "engines",
-];
-
 export const DOCS_SECTIONS = new Set([
   ...DOCS_GUIDES,
   "resources",

@@ -728,9 +728,10 @@ header[data-context-actions] .profile-secondary-actions {
   background: var(--console-raised);
   color: var(--screen-white);
   transform-origin: left bottom;
-  animation:
-    profile-thought-in 320ms var(--ease-out) both,
-    profile-thought-float 4.8s cubic-bezier(0.45, 0, 0.55, 1) 700ms infinite;
+  /* Only the idle float. The bubble used to pop in as well, which it did on
+     every profile load, and a page never fades in. */
+  animation: profile-thought-float 4.8s cubic-bezier(0.45, 0, 0.55, 1) 700ms
+    infinite;
 }
 /* The tail is an SVG so its fill and outline match the bubble exactly:
    the fill hides the bubble's bottom border underneath, and only the two
@@ -759,7 +760,7 @@ header[data-context-actions] .profile-secondary-actions {
 }
 @media (prefers-reduced-motion: reduce) {
   .profile-thought-bubble {
-    animation: profile-thought-in 0.01ms both;
+    animation: none;
   }
 }
 .profile-avatar img {
@@ -1696,6 +1697,14 @@ header[data-context-actions] .profile-secondary-actions {
   gap: 9px;
   padding: 14px 0;
   animation: review-panel-in var(--motion-enter) var(--ease-out) both;
+}
+/* Only the placeholder for a comment being posted enters, since somebody has
+   just sent it. The pair that holds a thread's place while it loads comes
+   with the page, and a page never fades in; they are the only placeholders
+   with another one beside them. */
+.profile-comment-pending:has(+ .profile-comment-pending),
+.profile-comment-pending + .profile-comment-pending {
+  animation: none;
 }
 .profile-comment-replies > .profile-comment-pending {
   padding-block: 13px;

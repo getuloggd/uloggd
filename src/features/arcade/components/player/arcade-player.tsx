@@ -57,7 +57,11 @@ import {
 } from "./play-state";
 import { PlayerBar } from "./player-bar";
 import { ConsentDialog, NoticeDialog } from "./player-dialogs";
-import { PlayerStageCover, type PlayerCover } from "./player-stage";
+import {
+  PlayerStageCover,
+  type OverrideUnpinned,
+  type PlayerCover,
+} from "./player-stage";
 
 /** A second launch answering another origin within this is not reloaded again. */
 const ORIGIN_RELOAD_KEY = "uloggd:arcade:origin-reload";
@@ -144,6 +148,11 @@ type Consent = {
  * lifts when the game's origin completes the handshake. A hidden tab closes
  * the game after five minutes, and Fechar gives it a second to save before
  * it leaves for the store page, the queue or the portal.
+ *
+ * The owner's development URL (`kind` override, `arcade.md` 7) plays as a
+ * test does, under its own striped bar, and its frame is mounted in
+ * development-URL mode: that is decided from this page's kind and the pinned
+ * origin, never from what the launch answers.
  */
 export function ArcadePlayer({
   lang,
@@ -155,10 +164,14 @@ export function ArcadePlayer({
   initialIconUrl,
   initialAppId,
   displayName,
+  unpinned = null,
 }: {
   lang: UiLang;
   kind: LaunchKind;
-  /** The slug for a live play, the release id for a review or a test. */
+  /**
+   * The slug for a live play, the release id for a review or a test, the
+   * app id for a development URL.
+   */
   target: string;
   /** The origin the proxy built this document's `frame-src` for. */
   pinnedOrigin: string | null;
@@ -169,6 +182,8 @@ export function ArcadePlayer({
   initialIconUrl: string | null;
   initialAppId: string | null;
   displayName: string | null;
+  /** For a development URL without a policy, why, as its page read it. */
+  unpinned?: OverrideUnpinned | null;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLElement>(null);
@@ -400,6 +415,7 @@ export function ArcadePlayer({
               );
             }),
         },
+        { developmentUrl: kind === "override" },
       );
     } catch (error) {
       // The bridge refused the launch before building anything: no frame.
@@ -711,7 +727,9 @@ export function ArcadePlayer({
     };
   }, []);
 
-  const testMode = kind === "test" || launch?.mode === "test";
+  // The owner's own plays: a release's test, or the development URL.
+  const ownerTest = kind === "test" || kind === "override";
+  const testMode = ownerTest || launch?.mode === "test";
 
   return (
     <div
@@ -731,9 +749,10 @@ export function ArcadePlayer({
         host={host}
         asking={asking}
         fullscreen={fullscreen || expanded}
-        // Nobody reports their own game: the owner's test would only be
-        // refused. The button stays, disabled, where the bar keeps it.
-        canReport={Boolean(appId) && kind !== "test"}
+        // Nobody reports their own game: the owner's test or development URL
+        // would only be refused. The button stays, disabled, where the bar
+        // keeps it.
+        canReport={Boolean(appId) && !ownerTest}
         closing={closing}
         note={
           consentWaiting === "click"
@@ -773,12 +792,19 @@ export function ArcadePlayer({
             data-arcade-test-bar
           >
             <span className="inline-block rounded-6 bg-panel px-2 py-0.5 text-11 leading-snug font-[650] text-warning sm:text-12">
-              {tri(
-                lang,
-                "Modo de teste: versão não revisada, só você vê isto. Não digite senhas.",
-                "Test mode: unreviewed version, only you can see this. Do not type passwords.",
-                "Modo de prueba: versión no revisada, solo tú ves esto. No escribas contraseñas.",
-              )}
+              {kind === "override"
+                ? tri(
+                    lang,
+                    "Modo de teste: URL de desenvolvimento, só você vê isto. Não digite senhas.",
+                    "Test mode: development URL, only you can see this. Do not type passwords.",
+                    "Modo de prueba: URL de desarrollo, solo tú ves esto. No escribas contraseñas.",
+                  )
+                : tri(
+                    lang,
+                    "Modo de teste: versão não revisada, só você vê isto. Não digite senhas.",
+                    "Test mode: unreviewed version, only you can see this. Do not type passwords.",
+                    "Modo de prueba: versión no revisada, solo tú ves esto. No escribas contraseñas.",
+                  )}
             </span>
           </p>
         )}
@@ -820,6 +846,7 @@ export function ArcadePlayer({
           lang={lang}
           name={name}
           host={host}
+          unpinned={unpinned}
           onPlay={() => void start()}
           onClose={() => void close()}
           onReload={() => window.location.reload()}

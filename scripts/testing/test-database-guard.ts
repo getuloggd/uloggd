@@ -175,6 +175,10 @@ export const TEST_CREDENTIAL_REFUSAL =
  */
 export const INERT_CREDENTIAL = "withheld-by-the-test-guard";
 
+/** The auth secret every test run signs with; never production's. */
+export const TEST_AUTH_SECRET =
+  "uloggd-test-runs-sign-with-this-never-production";
+
 /**
  * Credentials that let a test run write to, or spend from, an external
  * production service, and what each becomes when the shell and
@@ -207,6 +211,12 @@ export const WITHHELD_CREDENTIALS: Readonly<Record<string, string>> = {
   // on the production Twitch client.
   RESEND_API_KEY: INERT_CREDENTIAL,
   TWITCH_CLIENT_SECRET: INERT_CREDENTIAL,
+  // Signs session cookies, two-factor challenges and email verification
+  // tokens, and encrypts TOTP secrets: with production's, a test run (or an
+  // agent writing a spec) could mint tokens production accepts. Test runs
+  // share this fixed value instead, so the E2E server and Playwright's
+  // workers agree; Better Auth needs at least 32 characters.
+  BETTER_AUTH_SECRET: TEST_AUTH_SECRET,
 };
 
 /**

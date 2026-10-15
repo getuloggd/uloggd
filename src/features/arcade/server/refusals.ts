@@ -66,6 +66,8 @@ const SAID: Partial<Record<ArcadeRefusalReason, string>> = {
   play_time_required: "Play the game as the reviewer persona first.",
   admin_required: "Only an admin can do this.",
   remove_from_arcade_first: "Remove the app from Arcade first.",
+  same_reviewer:
+    "A re-review needs a reviewer other than the one who approved the live release.",
   reauthentication_required:
     "Sign in again to do this: the session has to have started in the last 15 minutes.",
   app_not_found: "No Arcade app with that id.",
@@ -73,6 +75,7 @@ const SAID: Partial<Record<ArcadeRefusalReason, string>> = {
   listing_not_found: "No listing with that id.",
   play_not_found: "No play with that id.",
   check_not_found: "No check with that id.",
+  override_not_found: "There is no active development URL for this app.",
   slug_invalid: "That slug is not allowed.",
   slug_reserved: "That slug is reserved.",
   url_invalid: "That URL is not valid.",
@@ -96,6 +99,7 @@ const SAID: Partial<Record<ArcadeRefusalReason, string>> = {
   rollback_too_far: "Only the previous live release can be restored.",
   review_claimed: "Somebody else holds that review.",
   already_enabled: "Arcade is already enabled for this app.",
+  override_expired: "The development URL expired; save it again to renew it.",
   lease_lost: "The lease on this job is gone.",
   identity_unavailable: "Identity tokens are unavailable right now.",
 };

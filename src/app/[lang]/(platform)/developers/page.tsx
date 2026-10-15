@@ -10,13 +10,15 @@ type Props = PageProps<"/[lang]/developers">;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang } = await params;
   if (!hasLocale(lang)) return {};
-  const title = "Developers";
+  const title = tri(lang, "Desenvolvedores", "Developers", "Desarrolladores");
   const description = tri(
     lang,
-    "A API pública do uloggd: crie um aplicativo, escolha as permissões e leia ou escreva bibliotecas, reviews, listas e o catálogo.",
-    "uloggd's public API: create an app, choose its permissions and read or write libraries, reviews, lists and the catalogue.",
-    "La API pública de uloggd: crea una aplicación, elige sus permisos y lee o escribe bibliotecas, reseñas, listas y el catálogo.",
+    "A API pública do uloggd e o Arcade: leia e escreva bibliotecas, reviews, listas e o catálogo, ou publique um jogo de navegador que você hospeda.",
+    "uloggd's public API and Arcade: read and write libraries, reviews, lists and the catalogue, or publish a browser game you host.",
+    "La API pública de uloggd y Arcade: lee y escribe bibliotecas, reseñas, listas y el catálogo, o publica un juego de navegador que alojas tú.",
   );
+  // No image: the locale's share card is socialMetadata's fallback, and this
+  // route has no card of its own.
   return {
     title,
     description,

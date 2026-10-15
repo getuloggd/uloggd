@@ -1,7 +1,7 @@
 /**
  * Where Arcade's pages are, and the click that opens a game.
  *
- * The three player pages (`arcade.md` 4.1) are reached only by a full page
+ * The four player pages (`arcade.md` 4.1 and 7) are reached only by a full page
  * load. Each player document carries a `frame-src` built for the one origin
  * it plays, and a client-side navigation would keep the previous document's
  * policy, so every way in is a plain `<a href>` built here, never `next/link`
@@ -45,6 +45,19 @@ export function arcadeTestHref(lang: string, appId: string, releaseId: string) {
 /** The portal's Arcade section of an app, where a test closes to. */
 export function arcadePortalHref(lang: string, appId: string) {
   return `/${lang}/developers/applications/${segment(appId)}/arcade`;
+}
+
+/**
+ * The portal page of an app's development URL, where it is set and renewed,
+ * and where its player closes to. An ordinary portal page, not a player.
+ */
+export function arcadeOverrideHref(lang: string, appId: string) {
+  return `${arcadePortalHref(lang, appId)}/override`;
+}
+
+/** The owner's play of their app's development URL (`arcade.md` 7). */
+export function arcadeOverridePlayHref(lang: string, appId: string) {
+  return `${arcadeOverrideHref(lang, appId)}/play`;
 }
 
 /** The moderation console's Arcade view, where a review closes to. */

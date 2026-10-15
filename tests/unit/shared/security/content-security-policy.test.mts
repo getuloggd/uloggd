@@ -8,10 +8,16 @@ import {
   PLAYER_PATH_PATTERNS,
   PLAYER_PATH_SHAPE,
   SITE_FRAME_SOURCES,
+  isLoopbackOverrideOrigin,
+  overrideContentSecurityPolicy,
+  overridePermissionsPolicy,
   pinnableFrameOrigin,
+  pinnableOverrideOrigin,
   playerContentSecurityPolicy,
   playerPermissionsPolicy,
+  requestSiteHosts,
   siteContentSecurityPolicy,
+  sitePermissionsPolicy,
 } from "@/shared/security/content-security-policy";
 
 /**
@@ -341,4 +347,334 @@ test("every exact player path has the player shape, and no dotted path does", ()
     "/fr/arcade/star-hopper/play",
   ])
     assert.ok(!PLAYER_PATH_SHAPE.test(pathname), pathname);
+});
+
+const OVERRIDE = `/en/developers/applications/${APP}/arcade/override/play`;
+
+test("the override player path is exact, and the override portal page is no player path", () => {
+  for (const lang of ["pt-BR", "en", "es"]) {
+    const match = PLAYER_PATH_PATTERNS.override.exec(
+      `/${lang}/developers/applications/${APP}/arcade/override/play`,
+    );
+    assert.equal(match?.groups?.app, APP);
+    assert.equal(match?.groups?.lang, lang);
+  }
+  for (const pathname of [
+    `/en/developers/applications/${APP.toUpperCase()}/arcade/override/play`,
+    `/en/developers/applications/${APP}/arcade/OVERRIDE/play`,
+    `/en/developers/applications/${APP}/arcade/override/PLAY`,
+    `/EN/developers/applications/${APP}/arcade/override/play`,
+    `${OVERRIDE}/`,
+    `${OVERRIDE}/x`,
+    `${OVERRIDE}.rsc`,
+    `/en/developers/applications/${APP}.x/arcade/override/play`,
+    `/en/developers/applications/${APP}x/arcade/override/play`,
+    "/en/developers/applications/star-hopper/arcade/override/play",
+    `/en/developers/applications/${APP}/arcade/override`,
+    `/en/developers/applications/${APP}/arcade/override/${RELEASE}`,
+    `/en/developers/applications/${APP}/arcade/test/play`,
+    `/fr/developers/applications/${APP}/arcade/override/play`,
+  ])
+    for (const pattern of Object.values(PLAYER_PATH_PATTERNS))
+      assert.ok(!pattern.test(pathname), pathname);
+  // Not mistaken for the other kinds either.
+  for (const kind of ["live", "review", "test"] as const)
+    assert.ok(!PLAYER_PATH_PATTERNS[kind].test(OVERRIDE), kind);
+
+  for (const pathname of [
+    OVERRIDE,
+    `/pt-BR/developers/applications/${APP}/arcade/override/play`,
+    // Shaped like it, so the proxy answers it (with a 404) under the player policy.
+    `${OVERRIDE}/`,
+    `/en/DEVELOPERS/applications/${APP}/ARCADE/OVERRIDE/PLAY`,
+    "/en/developers/applications/not-a-uuid/arcade/override/play",
+  ])
+    assert.ok(PLAYER_PATH_SHAPE.test(pathname), pathname);
+  for (const pathname of [
+    // The portal page where the owner sets the URL keeps the site policy.
+    `/en/developers/applications/${APP}/arcade/override`,
+    `/en/developers/applications/${APP}/arcade/override/`,
+    `${OVERRIDE}/x`,
+    `${OVERRIDE}.rsc`,
+    `/en/developers/applications/${APP}.x/arcade/override/play`,
+    `/en/developers/applications/${APP}/arcade/override/player`,
+  ])
+    assert.ok(!PLAYER_PATH_SHAPE.test(pathname), pathname);
+});
+
+const SITE_HOST = "uloggd.com";
+
+test("a development URL's origin pins only under its own grammar", () => {
+  for (const origin of [
+    "http://localhost",
+    "http://localhost:5173",
+    "https://localhost:5173",
+    "http://127.0.0.1:8080",
+    "https://127.0.0.1",
+    "http://game.localhost:3000",
+    "http://a.b.localhost:65535",
+    "http://arcade-fixture.localhost:3201",
+    "https://game.example.com",
+    "https://game.example.com:8443",
+    "https://abc-123.trycloudflare.com",
+    "https://9lives.games:1",
+  ]) {
+    assert.equal(pinnableOverrideOrigin(origin, SITE_HOST), origin, origin);
+    assert.deepEqual(
+      only(
+        overrideContentSecurityPolicy(MEDIA, origin, SITE_HOST),
+        "frame-src",
+      ),
+      [origin],
+    );
+  }
+  for (const origin of [
+    null,
+    undefined,
+    "",
+    "'self'",
+    "self",
+    "*",
+    "http:",
+    "https://*.example.com",
+    "http://*.localhost:5173",
+    // IPv6, and every address but 127.0.0.1 in its one spelling.
+    "http://[::1]:5173",
+    "https://[::1]",
+    "http://[::ffff:127.0.0.1]:3000",
+    "http://127.0.0.2:5173",
+    "http://10.0.0.5:3000",
+    "http://192.168.1.10:8080",
+    "https://93.184.216.34",
+    "http://0x7f.1:3000",
+    "http://2130706433:3000",
+    "http://127.1:3000",
+    // Cleartext only on loopback, and only the two web schemes.
+    "http://game.example.com",
+    "http://game.example.com:8080",
+    "ws://localhost:5173",
+    "file://localhost",
+    // Not a serialised origin: case, a path, a query, credentials, odd ports.
+    "HTTP://localhost:5173",
+    "http://LOCALHOST:5173",
+    "https://Game.example.com",
+    "http://localhost:5173/",
+    "http://localhost:5173/play",
+    "http://localhost:5173?x=1",
+    "http://localhost:5173#x",
+    "http://user@localhost:5173",
+    "http://localhost:",
+    "http://localhost:0",
+    "http://localhost:65536",
+    "http://localhost:05173",
+    "http://localhost:80",
+    "https://localhost:443",
+    "https://game.example.com:443",
+    "http://localhost.:5173",
+    "http://.localhost:5173",
+    "http://-x.localhost:5173",
+    "http://a..localhost:5173",
+    `http://${"a".repeat(64)}.localhost:3000`,
+    "localhost:5173",
+    // Anything that would change a CSP source or a header.
+    "http://localhost:5173; script-src *",
+    "http://localhost:5173 https://evil.example",
+    "http://localhost:5173,https://evil.example",
+    'http://localhost:5173"',
+    "http://localhost:5173\n",
+    " http://localhost:5173",
+    // uloggd, look-alikes by name, and the Square hosts, on any port.
+    "https://uloggd.com",
+    "https://uloggd.com:8443",
+    "https://media.uloggd.com",
+    "http://uloggd.localhost:3000",
+    "https://my-uloggd-games.example",
+    "https://app.squareweb.app:8443",
+    "https://squareweb.app",
+    "https://blob.squarecloud.dev",
+    "https://x.blob.squarecloud.dev",
+    // The release grammar's own refusals.
+    "https://com",
+    "https://game_example.com",
+    "https://game.123",
+    `https://${"a".repeat(64)}.example.com`,
+  ]) {
+    assert.equal(
+      pinnableOverrideOrigin(origin, SITE_HOST),
+      null,
+      String(origin),
+    );
+    assert.deepEqual(
+      only(
+        overrideContentSecurityPolicy(MEDIA, origin ?? null, SITE_HOST),
+        "frame-src",
+      ),
+      ["'none'"],
+      String(origin),
+    );
+  }
+});
+
+test("a development URL is never on the site's own hostname, whatever the port", () => {
+  for (const [origin, site] of [
+    ["http://localhost:5173", "localhost"],
+    ["http://localhost:5173", "localhost:3100"],
+    ["https://localhost:5173", "LOCALHOST"],
+    ["http://localhost:5173", "localhost."],
+    ["http://127.0.0.1:5173", "127.0.0.1"],
+    ["http://127.0.0.1:5173", "127.0.0.1:3100"],
+    ["http://game.localhost:5173", "game.localhost"],
+    ["https://game.example.com:8443", "game.example.com"],
+  ])
+    assert.equal(
+      pinnableOverrideOrigin(origin, site),
+      null,
+      `${origin} under ${site}`,
+    );
+  // Another loopback name is another site: no cookie of the site's reaches it.
+  assert.equal(
+    pinnableOverrideOrigin("http://game.localhost:5173", "localhost"),
+    "http://game.localhost:5173",
+  );
+  assert.equal(
+    pinnableOverrideOrigin("http://127.0.0.1:5173", "localhost"),
+    "http://127.0.0.1:5173",
+  );
+  assert.equal(
+    pinnableOverrideOrigin("http://localhost:5173", "127.0.0.1"),
+    "http://localhost:5173",
+  );
+  // With no hostname to compare, nothing pins.
+  for (const site of ["", "   ", null, undefined, [], ["", " "]])
+    assert.equal(
+      pinnableOverrideOrigin("https://game.example.com", site),
+      null,
+      String(site),
+    );
+});
+
+test("every hostname the request may have come in on counts as the site's", () => {
+  // Next's `nextUrl.hostname` writes 127.0.0.1 as localhost, and behind its
+  // router names the listener; the Host header is what the browser used.
+  const headers = new Headers({
+    host: "127.0.0.1:3100",
+    "x-forwarded-host": "edge.example, LOCALHOST:3100",
+  });
+  const hosts = requestSiteHosts(headers, "replica-7f3a");
+  assert.deepEqual(hosts, [
+    "127.0.0.1:3100",
+    "edge.example",
+    "LOCALHOST:3100",
+    "replica-7f3a",
+  ]);
+  assert.deepEqual(requestSiteHosts(new Headers(), "localhost"), ["localhost"]);
+  for (const origin of [
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    "https://edge.example:8443",
+  ])
+    assert.equal(pinnableOverrideOrigin(origin, hosts), null, origin);
+  assert.equal(
+    pinnableOverrideOrigin("http://game.localhost:5173", hosts),
+    "http://game.localhost:5173",
+  );
+  assert.deepEqual(
+    only(
+      overrideContentSecurityPolicy(MEDIA, "http://localhost:5173", hosts),
+      "frame-src",
+    ),
+    ["'none'"],
+  );
+  assert.equal(
+    pinnableOverrideOrigin("http://localhost:5173", ["[::1]:3100"]),
+    "http://localhost:5173",
+  );
+});
+
+test("the override policy is the player policy with its own frame-src, and never 'self'", () => {
+  const override = overrideContentSecurityPolicy(
+    MEDIA,
+    "http://localhost:5173",
+    SITE_HOST,
+  );
+  assert.deepEqual(only(override, "frame-src"), ["http://localhost:5173"]);
+  assert.deepEqual(only(override, "frame-ancestors"), ["'none'"]);
+  const rest = (policy: string) =>
+    directives(policy).filter(([name]) => name !== "frame-src");
+  assert.deepEqual(
+    rest(override),
+    rest(playerContentSecurityPolicy(MEDIA, "https://game.example.com")),
+  );
+  for (const origin of [
+    null,
+    "'self'",
+    "self",
+    "http://localhost:3100",
+    "https://uloggd.com",
+    "http://localhost:5173",
+    "https://game.example.com:8443",
+  ])
+    for (const site of ["localhost", SITE_HOST, "", "'self'"]) {
+      const policy = overrideContentSecurityPolicy(MEDIA, origin, site);
+      assert.equal(
+        directives(policy).filter(([name]) => name === "frame-src").length,
+        1,
+      );
+      assert.ok(!only(policy, "frame-src").includes("'self'"), policy);
+      assert.deepEqual(only(policy, "frame-ancestors"), ["'none'"]);
+    }
+});
+
+test("the override's Permissions-Policy is the ceiling, widened only for a loopback origin and only to it", () => {
+  const ceiling = playerPermissionsPolicy();
+  for (const origin of [
+    null,
+    undefined,
+    "",
+    "https://game.example.com",
+    "https://game.example.com:8443",
+    "http://game.example.com",
+    "http://[::1]:5173",
+    "http://10.0.0.5:3000",
+    "http://localhost:5173/",
+    "http://LOCALHOST:5173",
+    "http://uloggd.localhost:3000",
+    'http://localhost:5173"), camera=*',
+  ]) {
+    assert.equal(overridePermissionsPolicy(origin), ceiling, String(origin));
+    assert.equal(isLoopbackOverrideOrigin(origin), false, String(origin));
+  }
+  for (const origin of [
+    "http://localhost:5173",
+    "https://127.0.0.1:8443",
+    "http://game.localhost",
+    "http://arcade-fixture.localhost:3201",
+  ]) {
+    assert.equal(isLoopbackOverrideOrigin(origin), true, origin);
+    const base = ceiling.split(", ");
+    const widened = overridePermissionsPolicy(origin).split(", ");
+    assert.equal(widened.length, 32);
+    const changed = base
+      .map((entry, at) => [entry, widened[at]])
+      .filter(([before, after]) => before !== after);
+    // The origin alone, without self: the player document never needs the
+    // owner's machine, only the frame it delegates the feature to.
+    assert.deepEqual(changed, [
+      ["local-network-access=()", `local-network-access=("${origin}")`],
+      ["loopback-network=()", `loopback-network=("${origin}")`],
+    ]);
+    assert.ok(widened.includes("local-network=()"));
+    assert.ok(widened.includes("fullscreen=(self)"));
+  }
+});
+
+test("every other document denies Local Network Access by the ceiling's own names", () => {
+  const site = sitePermissionsPolicy().split(", ");
+  assert.deepEqual(site, [
+    "local-network-access=()",
+    "local-network=()",
+    "loopback-network=()",
+  ]);
+  const ceiling = playerPermissionsPolicy().split(", ");
+  for (const entry of site) assert.ok(ceiling.includes(entry), entry);
 });

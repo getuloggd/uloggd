@@ -4,7 +4,7 @@
  * this string, when the page declares none. The build refuses to run when
  * it differs from package.json, or when minifying the client drops it.
  */
-export const VERSION_MARKER = "@uloggd/arcade-sdk@0.1.0";
+export const VERSION_MARKER = "@uloggd/arcade-sdk@0.2.0";
 
 /**
  * Sent in the handshake. Read out of the marker at run time: a minifier

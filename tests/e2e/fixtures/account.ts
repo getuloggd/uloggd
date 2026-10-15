@@ -41,6 +41,18 @@ export async function fixtureQuery<T>(
     async (client) => (await client.query(statement, values)).rows as T[],
   );
 }
+/**
+ * Gives a browser context a client address of its own, sent as
+ * x-forwarded-for: the header Better Auth keys its rate limits on, which the
+ * test server keeps when the client sends one. Every local client is
+ * otherwise the same address, and Better Auth allows three calls a
+ * two-factor path every ten seconds, so specs confirming codes side by side,
+ * or on both projects at once, would spend each other's calls and get 429s.
+ */
+export async function useOwnClientAddress(context: BrowserContext) {
+  const [a, b, c] = randomBytes(3);
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": `10.${a}.${b}.${c}` });
+}
 async function asAccount<T>(
   account: TestAccount,
   run: (client: Client) => Promise<T>,

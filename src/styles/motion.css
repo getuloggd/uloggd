@@ -1,17 +1,11 @@
 /* Product-wide motion: quiet feedback without moving the layout.
 
-   The entrance belongs to the route's wait state, not to the page. Next swaps
-   the loading placeholder for a new element when the page arrives, so an
-   entrance on every `main` started the real page again from transparent: the
-   skeleton went, the area went blank, and the content rose into place, which
-   undid what the skeleton was there for. Every loading root marks itself
-   `aria-busy`, so the placeholder fades in as a navigation starts and the page
-   replaces it where it stands. A page served from the router's cache has no
-   placeholder and simply appears. The reduced-motion reset covers this too. */
-.platform-content > [aria-busy="true"] {
-  animation: game-tab-in 280ms var(--ease-out) both;
-}
-
+   Nothing enters with a page. A route's wait state and the page that replaces
+   it are both drawn in their final place, fully opaque: Next swaps the loading
+   placeholder for a new element when the page arrives, so a fade on either one
+   made the screen flicker while a page rendered (the skeleton came in from
+   transparent, then the content did again). Motion here is for what the person
+   opens, presses or receives after the page is on screen. */
 button,
 a,
 [role="button"] {
@@ -244,20 +238,5 @@ a,
   to {
     opacity: 0;
     visibility: hidden;
-  }
-}
-
-/* A developer portal page coming in (developers/components/portal). */
-@keyframes portal-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-/* A card in the portal's grid, after the page: each one a little later. */
-@keyframes portal-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
   }
 }

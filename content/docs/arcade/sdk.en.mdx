@@ -10,16 +10,57 @@ npm install @uloggd/arcade-sdk
 
 - MIT licensed, with no runtime dependencies. It targets ES2020 and is safe to
   import during server rendering.
-- It ships as ES modules with type declarations. Without a bundler, copy the
-  package's `dist` folder next to your game and import `dist/client.js` from a
-  `<script type="module">`.
+- It ships as ES modules and as CommonJS, both with type declarations, and as
+  a build for a plain script tag (below).
 - `@uloggd/arcade-sdk` is the client, `@uloggd/arcade-sdk/mock` the mock, and
   `@uloggd/arcade-sdk/server` token verification for Node 20.19 or later,
-  Deno, Bun and Workers (see [Identity](/developers/docs/arcade/identity)).
+  Deno, Bun and Workers (see [Identity](/developers/docs/arcade/identity); for
+  servers in other languages, see
+  [Verifying in other languages](/developers/docs/arcade/verifiers)).
 - uloggd never serves the SDK to games: you bundle it, or host it with your
   game.
 
-## Create the client
+| Version | What it ships                                                                                                                           |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `0.1.0` | ES modules only.                                                                                                                        |
+| `0.2.0` | Adds CommonJS, loaded through `require`, and the script-tag build, `dist/uloggd-arcade.min.js`. The API and the protocol are unchanged. |
+
+## Without a bundler [#without-bundler]
+
+The package includes `dist/uloggd-arcade.min.js`, a build for a plain
+`<script>` tag that defines one global, `UloggdArcade`. Copy it from
+`node_modules/@uloggd/arcade-sdk/dist/` into your game, with
+`uloggd-arcade.min.js.map` if you want readable stack traces, and serve it
+from your game's own origin.
+
+```html
+<script src="./uloggd-arcade.min.js"></script>
+<script>
+  const arcade = UloggdArcade.createArcadeSDK({
+    appId: "YOUR_APP_ID",
+    mockWhenStandalone: true,
+  });
+  arcade.ready().then(({ context }) => startGame(context));
+</script>
+```
+
+- `UloggdArcade` holds `createArcadeSDK`, `ArcadeSDKError`, `ArcadeSDKMock`
+  and the constants (`SDK_VERSION`, `ERROR_CODES`, `HostCloseCode`,
+  `GuestCloseCode`, `PROTOCOL_VERSION`, `SUBSCRIBABLE_EVENTS` and
+  `DEFAULT_HOST_ORIGIN`). Token verification is not in it: it belongs on your
+  server.
+- Serve it yourself. uloggd does not serve it, and a copy on a public CDN is a
+  third party your release must declare, one that can change what the game
+  runs without a new review.
+- Without npm, the same file is in
+  `https://registry.npmjs.org/@uloggd/arcade-sdk/-/arcade-sdk-0.2.0.tgz`,
+  under `package/dist/`.
+- Load it as a classic script, before the scripts that use it. As a module
+  script (`type="module"`) it defines no global.
+- The ES modules in `dist` also work from a module script, which imports
+  `dist/client.js` with its `chunks` folder beside it.
+
+## Create the client [#create-client]
 
 ```ts
 import { createArcadeSDK, ArcadeSDKError } from "@uloggd/arcade-sdk";
@@ -59,7 +100,7 @@ try {
 | `close({ code, message? })`            | Ends the session, with a code from the close codes below.                                                                                                                                              |
 | `destroy()`                            | Ends the session normally, with code `1000`, as `close` would, and rejects everything pending. For an effect cleanup or a hot reload.                                                                  |
 
-## Commands
+## Commands [#commands]
 
 Every command returns a promise and times out: after 10 seconds, or after 5
 minutes for `authorize`, which waits on the player.
@@ -89,8 +130,9 @@ minutes for `authorize`, which waits on the player.
 - **`getIdentityToken`** returns a token signed by uloggd, for your server to
   verify. The nonce comes from your server: 16 to 128 characters of letters,
   digits, `_` and `-`. One token every 3 seconds, and 30 per player per hour.
-- **`getGame`** returns the approved name and slug. The slug is `null` while
-  the app has no listing yet, in your own tests.
+- **`getGame`** returns the approved name and the slug, the address reserved
+  when Arcade was enabled. The slug is never `null` today; the type allows
+  `null` for later versions.
 - **`requestFullscreen`** and **`exitFullscreen`** act on uloggd's container,
   with its bar visible. Call `requestFullscreen` from a click or a key press,
   or it fails with `requires_gesture`.
@@ -110,7 +152,7 @@ document.querySelector("#save")!.addEventListener("click", async () => {
 });
 ```
 
-## Events
+## Events [#events]
 
 ```ts
 const off = arcade.subscribe("LAYOUT_UPDATE", (layout) => {
@@ -139,7 +181,7 @@ off();
   Settings. Stop calling `getPlayer` and `getIdentityToken`, and treat the
   player as signed out of your server.
 
-## Errors
+## Errors [#errors]
 
 Every rejection is an `ArcadeSDKError`, with a `code`:
 
@@ -154,10 +196,10 @@ Every rejection is an `ArcadeSDKError`, with a `code`:
 | `rate_limited`     | Too many commands, or too many tokens.                                                                 |
 | `timeout`          | No answer in time.                                                                                     |
 | `closed`           | The session closed before the answer. When a close code ended it, the error carries it as `closeCode`. |
-| `unavailable`      | uloggd cannot do it right now, such as issuing tokens while identity is switched off.                  |
+| `unavailable`      | uloggd cannot do it right now, such as issuing identity tokens with no signing key available.          |
 | `internal`         | Something failed on uloggd's side.                                                                     |
 
-## Close codes
+## Close codes [#close-codes]
 
 uloggd ends the session with one of these, and removes the frame:
 
@@ -174,14 +216,14 @@ The game may close with `1000` (normal) or a code of its own from `4500` to
 `4599`. The `message`, up to 200 characters, reaches the browser console in
 test mode only: players only ever see uloggd's own words.
 
-## Limits
+## Limits [#limits]
 
 The SDK keeps you inside them, but they matter if you send many commands at
 once: each message is at most 64 KiB, at most 32 commands wait for an answer
 at a time, and commands are limited to 20 a second with bursts of 50. Past
 that, uloggd closes the session with `4002`.
 
-## The mock
+## The mock [#mock]
 
 On `localhost`, with `mockWhenStandalone: true`, the client is an
 `ArcadeSDKMock`, which has the same interface:
@@ -193,6 +235,8 @@ On `localhost`, with `mockWhenStandalone: true`, the client is an
   can be two players;
 - identity tokens are signed with a throwaway key and `iss: "mock"`, which the
   server verifiers refuse unless you pass `allowMock: true`.
+
+From the script-tag build, the mock is `UloggdArcade.ArcadeSDKMock`.
 
 In tests, build the mock yourself and steer it. Besides `appId` it takes
 `mode`, `locale`, `platform`, `player`, and `scopes` for a player who already

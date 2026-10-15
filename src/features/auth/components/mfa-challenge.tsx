@@ -1,91 +1,210 @@
 "use client";
 
-import { KeyRound, LoaderCircle, LogOut, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  KeyRound,
+  LoaderCircle,
+  LogOut,
+  ShieldCheck,
+  Smartphone,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { safeInternalNext } from "@/features/auth/auth-validation";
+import {
+  formatRecoveryCode,
+  isRecoveryCode,
+} from "@/features/auth/recovery-code";
 import { authClient } from "@/integrations/better-auth/client";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
-import "@/features/auth/styles/mfa.css";
-import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { OtpInput, type OtpInputHandle } from "@/components/ui/otp-input";
+import {
+  dialogActionClass,
+  dialogMarkClass,
+} from "@/components/ui/dialog-skin";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
+import { mfaCardClass } from "./mfa-challenge-frame";
 
-export function MfaChallenge({ lang }: { lang: UiLang }) {
-  const t = uiText(lang);
+type Method = "totp" | "backup";
+
+/**
+ * What went wrong last: a code refused, too many tries in a row (Better
+ * Auth allows three a path every ten seconds), a request that failed,
+ * signing out.
+ */
+type Problem = "wrong" | "busy" | "failed" | "sign_out" | null;
+
+/**
+ * The method picker: two halves of one row while both labels fit on a line,
+ * one above the other when they do not (the largest reading size on a 320px
+ * phone). An option is never narrower than its label, so a label never runs
+ * out of its option; the route's skeleton stacks where this does in
+ * Portuguese.
+ */
+const pickerClass =
+  "mt-6 flex w-full flex-wrap gap-1 rounded-12 border border-line bg-inset p-1";
+const optionItemClass = "group block min-w-max flex-1 rounded-8";
+
+/**
+ * The look of a picker option, on an inner box: `.ui-radio-item` in
+ * `lists/styles/formats.css` is unlayered and resets border, background and
+ * font, so utilities on the item itself would lose to it.
+ */
+const optionClass =
+  "flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-8 px-2 text-12 font-semibold whitespace-nowrap text-dim transition-[background-color,color,box-shadow] duration-(--motion-quick) group-hover:text-fg group-data-checked:bg-panel group-data-checked:text-fg group-data-checked:shadow-[0_1px_2px_var(--shadow-soft)] pointer-coarse:min-h-11 [&>svg]:flex-none group-data-checked:[&>svg]:text-brand-bright";
+
+const recoveryFieldClass = cn(
+  "h-13 w-full min-w-0 rounded-10 border border-control bg-inset px-3 text-center font-mono text-20 tracking-[0.12em] text-fg outline-none sm:h-14",
+  "transition-[border-color,background-color] duration-(--motion-quick) placeholder:text-muted hover:not-disabled:border-line-strong",
+  "focus:border-brand focus:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+  "disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger/5",
+);
+
+/**
+ * The second factor after signing in: six digits from the authenticator app,
+ * sent the moment the last one lands, or a recovery code.
+ *
+ * "Confiar neste dispositivo" is offered only where Better Auth honours it:
+ * the pending challenge an email and password sign-in leaves (its two-factor
+ * cookie, no session yet). A session that already exists and owes its code
+ * (a passkey or provider sign-in) is verified on its own path, which ignores
+ * the flag, so offering it there promised something that never happened.
+ */
+export function MfaChallenge({
+  lang,
+  canTrustDevice,
+}: {
+  lang: UiLang;
+  canTrustDevice: boolean;
+}) {
   const searchParams = useSearchParams();
-  const [selected, setSelected] = useState("totp");
+  const [method, setMethod] = useState<Method>("totp");
   const [trustDevice, setTrustDevice] = useState(false);
   const [code, setCode] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem>(null);
+  const otp = useRef<OtpInputHandle>(null);
+  const recovery = useRef<HTMLInputElement>(null);
+  const wrong = problem === "wrong";
 
-  async function verify(event: React.FormEvent) {
-    event.preventDefault();
-    if (pending || (selected === "totp" ? !/^\d{6}$/.test(code) : !code.trim()))
+  // A refused code is cleared, and the keyboard goes back to where the next
+  // one is typed, rather than staying on a button that is now disabled. One
+  // sent past the limit is kept, and the keyboard goes back to it, so Enter
+  // sends it again.
+  useEffect(() => {
+    if (problem !== "wrong" && problem !== "failed" && problem !== "busy")
       return;
+    if (method === "totp") otp.current?.focus();
+    else recovery.current?.focus();
+  }, [problem, method]);
+
+  async function verify(submitted: string) {
+    const ready =
+      method === "totp" ? /^\d{6}$/.test(submitted) : isRecoveryCode(submitted);
+    if (pending || !ready) return;
     setPending(true);
-    setError(null);
+    setProblem(null);
+    const trust = canTrustDevice && trustDevice;
     try {
-      const { error: actionError } =
-        selected === "totp"
-          ? await authClient.twoFactor.verifyTotp({ code, trustDevice })
+      const { error } =
+        method === "totp"
+          ? await authClient.twoFactor.verifyTotp({
+              code: submitted,
+              trustDevice: trust,
+            })
           : await authClient.twoFactor.verifyBackupCode({
-              code: code.trim(),
-              trustDevice,
+              code: submitted,
+              trustDevice: trust,
             });
-      if (actionError) {
-        setError(
-          tri(
-            lang,
-            "Código inválido ou expirado. Abra o aplicativo e tente novamente.",
-            "Invalid or expired code. Open your app and try again.",
-            "Código inválido o caducado. Abre la aplicación e inténtalo de nuevo.",
-          ),
-        );
-        setCode("");
+      // A code sent past the limit was never checked: it is kept, and the
+      // message says to wait rather than that it was wrong.
+      if (error?.status === 429) {
+        setProblem("busy");
         setPending(false);
         return;
       }
+      if (error) {
+        setCode("");
+        setProblem("wrong");
+        setPending(false);
+        return;
+      }
+      // Still pending while the next page loads: nothing here can be sent
+      // twice.
       window.location.replace(safeInternalNext(searchParams.get("next"), lang));
     } catch {
-      setError(
-        tri(
-          lang,
-          "Não foi possível verificar. Tente novamente.",
-          "Could not verify. Try again.",
-          "No se pudo verificar. Inténtalo de nuevo.",
-        ),
-      );
-    } finally {
+      setProblem("failed");
       setPending(false);
     }
   }
 
   async function signOut() {
     setPending(true);
+    setProblem(null);
     try {
       const result = await authClient.signOut();
       if (result.error) throw new Error("Sign out failed");
       window.location.replace(`/${lang}/login`);
     } catch {
-      setError(
-        tri(
-          lang,
-          "Não foi possível sair. Tente novamente.",
-          "Could not sign out. Try again.",
-          "No se pudo cerrar la sesión. Inténtalo de nuevo.",
-        ),
-      );
+      setProblem("sign_out");
       setPending(false);
     }
   }
 
+  const ready = method === "totp" ? /^\d{6}$/.test(code) : isRecoveryCode(code);
+  const message =
+    problem === "wrong"
+      ? method === "totp"
+        ? tri(
+            lang,
+            "Código inválido ou expirado. Confira o aplicativo e tente de novo.",
+            "Invalid or expired code. Check your app and try again.",
+            "Código inválido o caducado. Revisa la aplicación e inténtalo de nuevo.",
+          )
+        : tri(
+            lang,
+            "Esse código de recuperação não foi aceito. Confira o que digitou ou use outro.",
+            "That recovery code was not accepted. Check what you typed or use another one.",
+            "Ese código de recuperación no fue aceptado. Revisa lo que escribiste o usa otro.",
+          )
+      : problem === "busy"
+        ? tri(
+            lang,
+            "Muitas tentativas seguidas. Espere alguns segundos e tente de novo.",
+            "Too many tries in a row. Wait a few seconds and try again.",
+            "Demasiados intentos seguidos. Espera unos segundos y vuelve a intentarlo.",
+          )
+        : problem === "failed"
+          ? tri(
+              lang,
+              "Não foi possível verificar. Tente novamente.",
+              "Could not verify. Try again.",
+              "No se pudo verificar. Inténtalo de nuevo.",
+            )
+          : problem === "sign_out"
+            ? tri(
+                lang,
+                "Não foi possível sair. Tente novamente.",
+                "Could not sign out. Try again.",
+                "No se pudo cerrar la sesión. Inténtalo de nuevo.",
+              )
+            : null;
+  const describedBy = message ? "mfa-help mfa-problem" : "mfa-help";
+
   return (
-    <section className="mfa-challenge-card">
-      <div className="mfa-challenge-mark">
-        <ShieldCheck size={28} />
-      </div>
-      <h1>
+    <section className={mfaCardClass} aria-labelledby="mfa-title">
+      <span
+        className={dialogMarkClass({ className: "size-14 rounded-14" })}
+        aria-hidden
+      >
+        <ShieldCheck size={26} />
+      </span>
+      <h1
+        id="mfa-title"
+        className="m-0 mt-5 text-24 leading-tight font-[650] tracking-[-0.03em] text-pretty text-fg"
+      >
         {tri(
           lang,
           "Confirme que é você",
@@ -93,91 +212,159 @@ export function MfaChallenge({ lang }: { lang: UiLang }) {
           "Confirma que eres tú",
         )}
       </h1>
-      <p>
-        {tri(
-          lang,
-          "Digite o código temporário do seu aplicativo autenticador para concluir o acesso.",
-          "Enter the temporary code from your authenticator app to complete sign-in.",
-          "Escribe el código temporal de tu aplicación de autenticación para completar el acceso.",
-        )}
+      {/* Held to two lines, so switching the method does not move the
+          code up or down, and the route's skeleton has the same height. */}
+      <p
+        id="mfa-help"
+        className="m-0 mt-2 min-h-[2lh] max-w-[340px] text-13 leading-relaxed text-pretty text-dim"
+      >
+        {method === "totp"
+          ? tri(
+              lang,
+              "Digite o código de seis dígitos do seu aplicativo autenticador.",
+              "Enter the six-digit code from your authenticator app.",
+              "Escribe el código de seis dígitos de tu aplicación de autenticación.",
+            )
+          : tri(
+              lang,
+              "Use um dos códigos de recuperação que você guardou. Cada um vale uma vez.",
+              "Use one of the recovery codes you saved. Each one works once.",
+              "Usa uno de los códigos de recuperación que guardaste. Cada uno sirve una vez.",
+            )}
       </p>
-      {
-        <RadioGroup
-          className="mfa-factor-picker"
-          value={selected}
-          onValueChange={(value) => {
-            setSelected(value);
-            setCode("");
-          }}
-          aria-label={tri(
-            lang,
-            "Autenticador",
-            "Authenticator",
-            "Autenticador",
-          )}
-        >
-          <RadioGroupItem value="totp">
-            <KeyRound size={15} />
-            {t.authenticatorApp}
-          </RadioGroupItem>
-          <RadioGroupItem value="backup">
+      <RadioGroup
+        className={pickerClass}
+        value={method}
+        onValueChange={(value) => {
+          setMethod(value as Method);
+          setCode("");
+          setProblem(null);
+        }}
+        disabled={pending}
+        aria-label={tri(
+          lang,
+          "Como confirmar",
+          "How to confirm",
+          "Cómo confirmar",
+        )}
+      >
+        <RadioGroupItem value="totp" className={optionItemClass}>
+          <span className={optionClass}>
+            <Smartphone size={15} aria-hidden />
+            {tri(lang, "Autenticador", "Authenticator", "Autenticador")}
+          </span>
+        </RadioGroupItem>
+        <RadioGroupItem value="backup" className={optionItemClass}>
+          <span className={optionClass}>
+            <KeyRound size={15} aria-hidden />
+            {tri(lang, "Recuperação", "Recovery", "Recuperación")}
+          </span>
+        </RadioGroupItem>
+      </RadioGroup>
+      <form
+        className="mt-6 flex w-full min-w-0 flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void verify(code);
+        }}
+      >
+        {/* Before the code, not under it: the sixth digit sends the form,
+            so a box ticked after typing would never be read. Centred as a
+            whole; a label that wraps keeps its lines beside the box. */}
+        {canTrustDevice && (
+          <label className="flex cursor-pointer items-center justify-center gap-2.5 text-left text-12 text-dim">
+            <Checkbox
+              checked={trustDevice}
+              onCheckedChange={setTrustDevice}
+              disabled={pending}
+            />
             {tri(
               lang,
-              "Código de recuperação",
-              "Recovery code",
-              "Código de recuperación",
+              "Confiar neste dispositivo por 30 dias",
+              "Trust this device for 30 days",
+              "Confiar en este dispositivo durante 30 días",
             )}
-          </RadioGroupItem>
-        </RadioGroup>
-      }
-      <form onSubmit={verify}>
-        <label>
-          {selected === "backup"
-            ? tri(
-                lang,
-                "Código de recuperação",
-                "Recovery code",
-                "Código de recuperación",
-              )
-            : tri(
+          </label>
+        )}
+        <div className="flex min-w-0 flex-col gap-2.5">
+          {method === "totp" ? (
+            <OtpInput
+              ref={otp}
+              lang={lang}
+              value={code}
+              onChange={(value) => {
+                setCode(value);
+                if (problem !== "sign_out") setProblem(null);
+              }}
+              onComplete={(value) => void verify(value)}
+              label={tri(
                 lang,
                 "Código de seis dígitos",
                 "Six-digit code",
                 "Código de seis dígitos",
               )}
-          <input
-            value={code}
-            onChange={(event) =>
-              setCode(
-                selected === "totp"
-                  ? event.target.value.replace(/\D/g, "").slice(0, 6)
-                  : event.target.value.slice(0, 64),
-              )
-            }
-            inputMode={selected === "totp" ? "numeric" : "text"}
-            autoComplete="one-time-code"
-            pattern={selected === "totp" ? "[0-9]{6}" : undefined}
-            placeholder={selected === "totp" ? "000000" : "xxxxx-xxxxx"}
-            autoFocus
-          />
-        </label>
-        <label className="mfa-trust-device">
-          <Checkbox checked={trustDevice} onCheckedChange={setTrustDevice} />
-          {tri(
-            lang,
-            "Confiar neste dispositivo",
-            "Trust this device",
-            "Confiar en este dispositivo",
+              describedBy={describedBy}
+              disabled={pending}
+              invalid={wrong}
+              autoFocus
+            />
+          ) : (
+            <input
+              ref={recovery}
+              value={code}
+              onChange={(event) => {
+                setCode(formatRecoveryCode(event.target.value));
+                if (problem !== "sign_out") setProblem(null);
+              }}
+              aria-label={tri(
+                lang,
+                "Código de recuperação",
+                "Recovery code",
+                "Código de recuperación",
+              )}
+              aria-describedby={describedBy}
+              aria-invalid={wrong || undefined}
+              placeholder="xxxxx-xxxxx"
+              inputMode="text"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={11}
+              disabled={pending}
+              className={recoveryFieldClass}
+              data-ui
+              autoFocus
+            />
           )}
-        </label>
-        {error && <p role="alert">{error}</p>}
+          {/* Centred as a whole, like the trust row: a message that wraps
+              keeps its lines beside the icon, left-aligned, rather than
+              centred away from it. */}
+          {message && (
+            <p
+              id="mfa-problem"
+              role="alert"
+              className="m-0 flex items-start justify-center gap-1.5 text-left text-12 leading-normal text-pretty text-danger"
+            >
+              <AlertTriangle
+                className="mt-0.5 flex-none"
+                size={14}
+                aria-hidden
+              />
+              <span className="min-w-0">{message}</span>
+            </p>
+          )}
+        </div>
         <button
           type="submit"
-          disabled={
-            pending || (selected === "totp" ? code.length !== 6 : !code.trim())
-          }
+          disabled={pending || !ready}
+          className={dialogActionClass({
+            tone: "primary",
+            className: "w-full",
+          })}
+          data-ui
         >
-          {pending && <LoaderCircle className="spin" size={16} />}
+          {pending && <LoaderCircle className="spin" size={16} aria-hidden />}
           {tri(
             lang,
             "Verificar e continuar",
@@ -186,20 +373,23 @@ export function MfaChallenge({ lang }: { lang: UiLang }) {
           )}
         </button>
       </form>
-      <button
-        className="mfa-challenge-signout"
-        type="button"
-        onClick={signOut}
-        disabled={pending}
-      >
-        <LogOut size={14} />{" "}
-        {tri(
-          lang,
-          "Entrar com outra conta",
-          "Use another account",
-          "Usar otra cuenta",
-        )}
-      </button>
+      <div className="mt-5 flex w-full justify-center border-t border-line pt-4">
+        <button
+          type="button"
+          onClick={signOut}
+          disabled={pending}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-8 px-3 text-12 font-medium text-muted transition-colors duration-(--motion-quick) hover:not-disabled:bg-hover hover:not-disabled:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11"
+          data-ui
+        >
+          <LogOut size={14} aria-hidden />
+          {tri(
+            lang,
+            "Entrar com outra conta",
+            "Use another account",
+            "Usar otra cuenta",
+          )}
+        </button>
+      </div>
     </section>
   );
 }

@@ -44,7 +44,8 @@ function record(backend: boolean) {
 
 mock.module("@/server/auth/api-identity", {
   namedExports: {
-    // "Bearer key:<scopes>" is a key; anything else is a signed-in session.
+    // "Bearer key:<scopes>" is a key; anything else is a signed-in session,
+    // which `x-mfa: owed` makes one that still owes its second factor.
     identifyRequest: async (request: Request) => {
       const token = /^Bearer key:(.*)$/.exec(
         request.headers.get("authorization") ?? "",
@@ -60,7 +61,7 @@ mock.module("@/server/auth/api-identity", {
         kind: "session",
         profileId: VIEWER,
         sessionId: "session",
-        mfaVerified: true,
+        mfaVerified: request.headers.get("x-mfa") !== "owed",
         passkeyVerified: false,
       };
     },
@@ -220,6 +221,19 @@ mock.module("@/features/arcade/server/identity-keys", {
     arcadeJwks: () => ({ keys: [] }),
   },
 });
+class ProbeFetchError extends Error {
+  code: string;
+  constructor(code = "connection_failed") {
+    super(code);
+    this.code = code;
+  }
+}
+// The address check: what the next lookup answers (the addresses a name
+// has, or the code it is refused with), and every name a request looked up.
+let lookupAnswer: { addresses: string[] } | { code: string } = {
+  addresses: ["203.0.113.10"],
+};
+let lookups: string[] = [];
 mock.module("@/server/net/public-fetch", {
   namedExports: {
     publicFetch: async () => ({
@@ -230,8 +244,11 @@ mock.module("@/server/net/public-fetch", {
       address: "203.0.113.1",
       tls: null,
     }),
-    PublicFetchError: class extends Error {
-      code = "connection_failed";
+    PublicFetchError: ProbeFetchError,
+    resolvePublicAddresses: async (hostname: string) => {
+      lookups.push(hostname);
+      if ("code" in lookupAnswer) throw new ProbeFetchError(lookupAnswer.code);
+      return lookupAnswer.addresses.map((address) => ({ address, family: 4 }));
     },
   },
 });
@@ -274,6 +291,7 @@ async function run(
   } = {},
 ) {
   calls = [];
+  lookups = [];
   respond = init.responder ?? (() => []);
   const headers: Record<string, string> = { ...init.headers };
   if (init.key !== undefined) headers.authorization = `Bearer key:${init.key}`;
@@ -305,6 +323,7 @@ async function run(
     cache: response.headers.get("cache-control"),
     body,
     calls,
+    lookups,
   };
 }
 
@@ -486,6 +505,130 @@ reasons.badNickname = await run(
   { method: "PATCH", body: { nickname: "a\u202eb" } },
 );
 
+// --- The development URL ----------------------------------------------------
+
+const overrides: Record<string, Awaited<ReturnType<typeof run>>> = {};
+const override = `${arcade}/override`;
+const PUBLIC_DEV_URL = "https://dev.example-host.com:8443/play/";
+const devOverride = {
+  url: PUBLIC_DEV_URL,
+  origin: "https://dev.example-host.com:8443",
+  host: "dev.example-host.com:8443",
+  loopback: false,
+  release_id: RELEASE,
+  release_number: 2,
+  set_at: "2026-10-14T18:00:00Z",
+  expires_at: "2026-10-15T18:00:00Z",
+  expired: false,
+  ready: true,
+  blocked_reason: null,
+  changes_left: 19,
+};
+/** The read finds nothing saved; the save answers the saved URL. */
+const saves: Responder = (sql) =>
+  sql.includes("set_arcade_dev_override")
+    ? [{ value: devOverride }]
+    : sql.includes("arcade_dev_override")
+      ? [{ value: null }]
+      : [];
+/** The read passes; the save is refused as the database would. */
+const saveRefused =
+  (code: string, message: string, hint?: string): Responder =>
+  (sql, values) => {
+    if (sql.includes("set_arcade_dev_override"))
+      throw Object.assign(new Error(message), { code, hint });
+    return saves(sql, values);
+  };
+const putOverride = handler(override, "PUT");
+const saveBody = { url: PUBLIC_DEV_URL, release_id: RELEASE };
+overrides.read = await run(handler(override, "GET"), override, {
+  responder: () => [{ value: devOverride }],
+});
+overrides.readNone = await run(handler(override, "GET"), override, {
+  responder: () => [{ value: null }],
+});
+overrides.readNotOwner = await run(handler(override, "GET"), override, {
+  responder: failWith("42501", "not_owner"),
+});
+overrides.readMissing = await run(handler(override, "GET"), override, {
+  responder: failWith("P0002", "app_not_found"),
+});
+overrides.save = await run(putOverride, override, {
+  method: "PUT",
+  body: saveBody,
+  responder: saves,
+});
+overrides.saveLoopback = await run(putOverride, override, {
+  method: "PUT",
+  body: { url: "http://localhost:5173", release_id: RELEASE },
+  responder: saves,
+});
+lookupAnswer = { code: "address_refused" };
+overrides.savePrivateAddress = await run(putOverride, override, {
+  method: "PUT",
+  body: saveBody,
+  responder: saves,
+});
+lookupAnswer = { code: "dns_failed" };
+overrides.saveNoAddress = await run(putOverride, override, {
+  method: "PUT",
+  body: saveBody,
+  responder: saves,
+});
+lookupAnswer = { addresses: ["203.0.113.10"] };
+overrides.saveHttpPublic = await run(putOverride, override, {
+  method: "PUT",
+  body: { url: "http://dev.example-host.com/", release_id: RELEASE },
+  responder: saves,
+});
+// The site served on localhost:3100: a game on localhost:5173 would be
+// same-site with it, whatever the port.
+overrides.saveSiteHost = await run(putOverride, override, {
+  method: "PUT",
+  body: { url: "http://localhost:5173/", release_id: RELEASE },
+  headers: { host: "localhost:3100" },
+  responder: saves,
+});
+overrides.saveExtraField = await run(putOverride, override, {
+  method: "PUT",
+  body: { ...saveBody, expires_at: "2099-01-01T00:00:00Z" },
+  responder: saves,
+});
+overrides.saveNotOwner = await run(putOverride, override, {
+  method: "PUT",
+  body: saveBody,
+  responder: failWith("42501", "not_owner"),
+});
+overrides.saveMfaOwed = await run(putOverride, override, {
+  method: "PUT",
+  body: saveBody,
+  headers: { "x-mfa": "owed" },
+  responder: saves,
+});
+overrides.saveLimited = await run(putOverride, override, {
+  method: "PUT",
+  body: saveBody,
+  responder: saveRefused("53400", "rate limited", "3600"),
+});
+overrides.saveOriginInUse = await run(putOverride, override, {
+  method: "PUT",
+  body: saveBody,
+  responder: saveRefused("55006", "origin_in_use"),
+});
+overrides.saveReleaseMissing = await run(putOverride, override, {
+  method: "PUT",
+  body: saveBody,
+  responder: saveRefused("P0002", "release_not_found"),
+});
+overrides.clear = await run(handler(override, "DELETE"), override, {
+  method: "DELETE",
+});
+overrides.clearMfaOwed = await run(handler(override, "DELETE"), override, {
+  method: "DELETE",
+  headers: { "x-mfa": "owed" },
+  responder: failWith("42501", "mfa_required"),
+});
+
 // --- The worker routes ----------------------------------------------------
 
 const workers: Record<string, Awaited<ReturnType<typeof run>>> = {};
@@ -651,6 +794,67 @@ player.launchDenied = await run(launch, "/api/arcade/launch", {
   body: launchBody,
   responder: () => [{ value: launchRecord("https://uloggd.com/game") }],
 });
+// The owner's development URL: its own rules, and the local network for a
+// game on the owner's machine.
+const overrideBody = {
+  kind: "override",
+  target: APP,
+  platform: "desktop",
+  locale: "en",
+};
+const overrideRecord = (entry: string, origin = new URL(entry).origin) => ({
+  ...launchRecord(entry),
+  origin,
+  kind: "override",
+  mode: "test",
+  role: "owner",
+});
+player.launchOverride = await run(launch, "/api/arcade/launch", {
+  method: "POST",
+  body: overrideBody,
+  responder: () => [{ value: overrideRecord("http://localhost:5173/") }],
+});
+player.launchOverridePublic = await run(launch, "/api/arcade/launch", {
+  method: "POST",
+  body: overrideBody,
+  responder: () => [{ value: overrideRecord(PUBLIC_DEV_URL) }],
+});
+player.launchOverrideMismatch = await run(launch, "/api/arcade/launch", {
+  method: "POST",
+  body: overrideBody,
+  responder: () => [
+    {
+      value: overrideRecord("http://localhost:5173/", "http://localhost:5174"),
+    },
+  ],
+});
+player.launchOverrideSameSite = await run(launch, "/api/arcade/launch", {
+  method: "POST",
+  body: overrideBody,
+  headers: { host: "localhost:3100" },
+  responder: () => [{ value: overrideRecord("http://localhost:5173/") }],
+});
+// The same entry under a live launch: the release rules refuse it.
+player.launchLiveLoopback = await run(launch, "/api/arcade/launch", {
+  method: "POST",
+  body: launchBody,
+  responder: () => [{ value: launchRecord("http://localhost:5173/") }],
+});
+player.launchOverrideSlug = await run(launch, "/api/arcade/launch", {
+  method: "POST",
+  body: { ...overrideBody, target: "good-game" },
+});
+for (const [name, code, message] of [
+  ["launchOverrideMissing", "P0002", "override_not_found"],
+  ["launchOverrideExpired", "55006", "override_expired"],
+  ["launchOverrideOriginInUse", "55006", "origin_in_use"],
+  ["launchOverrideDenied", "22023", "url_denied"],
+] as const)
+  player[name] = await run(launch, "/api/arcade/launch", {
+    method: "POST",
+    body: overrideBody,
+    responder: failWith(code, message),
+  });
 player.consent = await run(
   handler("/api/arcade/consent", "POST"),
   "/api/arcade/consent",
@@ -923,6 +1127,26 @@ player.framePolicyBadTarget = await run(
 player.framePolicyNone = await run(
   handler("/api/arcade/frame-policy", "GET"),
   "/api/arcade/frame-policy?kind=live&target=good-game",
+);
+player.framePolicyOverride = await run(
+  handler("/api/arcade/frame-policy", "GET"),
+  `/api/arcade/frame-policy?kind=override&target=${APP}`,
+  {
+    responder: (sql) =>
+      sql.includes("arcade_frame_policy")
+        ? [
+            {
+              origin: "http://localhost:5173",
+              app_id: APP,
+              release_id: RELEASE,
+            },
+          ]
+        : [],
+  },
+);
+player.framePolicyOverrideSlug = await run(
+  handler("/api/arcade/frame-policy", "GET"),
+  "/api/arcade/frame-policy?kind=override&target=good-game",
 );
 
 // --- Reports and notifications -------------------------------------------
@@ -1316,6 +1540,99 @@ staff.itemMissing = await run(
   `/api/moderation?arcade=item&item_kind=release&target=${RELEASE}`,
   { responder: () => [{ value: null }] },
 );
+// Re-review coverage and the check diff (0129), and the rules around them.
+const ICON_KEY = `layout/${VIEWER}/${APP}.webp`;
+const coverage = {
+  quarter_days: 90,
+  floor_days: 77,
+  sample_size: 3,
+  eligible: 4,
+  covered: 3,
+  coming_due: 1,
+  overdue: 1,
+  waiting: 1,
+  apps: [
+    {
+      app_id: APP,
+      slug: "good-game",
+      name: "Bom Jogo",
+      icon_url: ICON_KEY,
+      last_reviewed_at: null,
+      days_since_review: null,
+      waiting_since: "2026-10-12T00:00:00Z",
+    },
+  ],
+  weeks: [],
+};
+staff.coverage = await run(moderation.GET, "/api/moderation?arcade=coverage", {
+  responder: (sql) =>
+    sql.includes("arcade_rereview_coverage") ? [{ value: coverage }] : [],
+});
+staff.coverageNotReviewer = await run(
+  moderation.GET,
+  "/api/moderation?arcade=coverage",
+  { responder: failWith("42501", "not_reviewer") },
+);
+const diff = {
+  release: { id: RELEASE, app_id: APP, number: 2, status: "approved" },
+  approval: null,
+  base: null,
+  head: null,
+  history: [],
+};
+staff.diff = await run(
+  moderation.GET,
+  `/api/moderation?arcade=diff&release=${RELEASE}&base=${INSTANCE}`,
+  {
+    responder: (sql) =>
+      sql.includes("arcade_check_diff") ? [{ value: diff }] : [],
+  },
+);
+staff.diffMissing = await run(
+  moderation.GET,
+  `/api/moderation?arcade=diff&release=${RELEASE}`,
+  { responder: () => [{ value: null }] },
+);
+staff.diffCheckMissing = await run(
+  moderation.GET,
+  `/api/moderation?arcade=diff&release=${RELEASE}&head=${INSTANCE}`,
+  { responder: failWith("P0002", "check_not_found") },
+);
+staff.diffSameCheck = await run(
+  moderation.GET,
+  `/api/moderation?arcade=diff&release=${RELEASE}&base=${INSTANCE}&head=${INSTANCE}`,
+  { responder: failWith("22023", "fields_invalid", undefined, "base_check") },
+);
+staff.diffBadRelease = await run(
+  moderation.GET,
+  "/api/moderation?arcade=diff&release=good-game",
+);
+staff.claimSameReviewer = await run(moderation.POST, "/api/moderation", {
+  method: "POST",
+  body: { do: "arcade_claim", item_kind: "rereview", target: APP },
+  responder: failWith("42501", "same_reviewer"),
+});
+for (const [name, size] of [
+  ["sampleNone", 0],
+  ["sampleMost", 10],
+  ["sampleTooMany", 11],
+  ["sampleHalf", 2.5],
+] as const)
+  staff[name] = await run(moderation.POST, "/api/moderation", {
+    method: "POST",
+    body: { do: "arcade_settings", changes: { rereview_sample_size: size } },
+    responder: (sql, values) =>
+      sql.includes("set_arcade_settings")
+        ? [
+            {
+              value: {
+                rereview_sample_size: JSON.parse(String(values[0]))
+                  .rereview_sample_size,
+              },
+            },
+          ]
+        : [],
+  });
 
 console.log(
   JSON.stringify({
@@ -1344,6 +1661,7 @@ console.log(
     withKey,
     recent,
     reasons,
+    overrides,
     workers,
     player,
     other,

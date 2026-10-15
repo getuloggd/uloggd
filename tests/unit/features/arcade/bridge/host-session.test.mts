@@ -1,13 +1,22 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import path from "node:path";
 import test, { type TestContext } from "node:test";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { ArcadeSDKError } from "@arcade-sdk/errors.ts";
 import {
   ArcadeMountError,
   mountArcadeFrame,
   type ArcadeFrameCallbacks,
+  type ArcadeFrameOptions,
   type FrameLaunch,
 } from "@/features/arcade/bridge/host-session.ts";
-import { ALLOW_DENIALS } from "@/features/arcade/bridge/frame-rules.ts";
+import {
+  ALLOW_DENIALS,
+  LOOPBACK_GRANTS,
+  frameAllow,
+} from "@/features/arcade/bridge/frame-rules.ts";
 import {
   endpoint,
   FakeEventTarget,
@@ -147,6 +156,7 @@ function mount(
     pinned?: string;
     callbacks?: Partial<ArcadeFrameCallbacks>;
     doc?: FakeDocument;
+    frame?: ArcadeFrameOptions;
   } = {},
 ) {
   const doc = options.doc ?? new FakeDocument();
@@ -157,6 +167,7 @@ function mount(
     { ...LAUNCH, ...launch },
     options.pinned ?? launch.origin ?? GAME,
     callbacks,
+    options.frame,
   );
   t.after(() => session.destroy());
   const iframe = session.iframe as unknown as FakeElement;
@@ -650,4 +661,257 @@ test("without platform and locale in the launch, the page's language and pointer
     env.iframe.attributes.get("src")!,
     /&platform=mobile&locale=es&/,
   );
+});
+
+/**
+ * The owner's development URL (arcade.md 7), mounted by its own player page
+ * with `{ developmentUrl: true }`. Its origin may be loopback or carry a
+ * port, so the one rule that keeps it off the site is the hostname: never the
+ * page's, whatever the port.
+ */
+const PUBLIC_SITE = "https://uloggd.com";
+const LOCAL = "http://localhost:5173";
+const DEV: ArcadeFrameOptions = { developmentUrl: true };
+
+function docAt(origin: string) {
+  const doc = new FakeDocument();
+  Object.assign(doc.defaultView, { location: { origin } });
+  return doc;
+}
+
+test("a development URL may be loopback or https with a port, never the page's origin or hostname", (t) => {
+  for (const [origin, site] of [
+    [LOCAL, PUBLIC_SITE],
+    ["https://localhost:8443", PUBLIC_SITE],
+    ["http://127.0.0.1:8080", PUBLIC_SITE],
+    ["http://my-game.localhost:3000", PUBLIC_SITE],
+    // Another loopback name than the page's is another site.
+    ["http://my-game.localhost:3000", SITE],
+    ["https://dev.studio.io:8443", PUBLIC_SITE],
+    ["https://dev.studio.io", SITE],
+  ]) {
+    const env = mount(
+      t,
+      { entry_url: `${origin}/game/index.html`, origin, mode: "test" },
+      { doc: docAt(site), frame: DEV },
+    );
+    assert.ok(
+      env.iframe.attributes
+        .get("src")!
+        .startsWith(`${origin}/game/index.html?frame_id=${FRAME}&`),
+      `${origin} under ${site}`,
+    );
+  }
+
+  const refuse = (
+    origin: string,
+    site: string,
+    reason = "origin_refused",
+    pinned = origin,
+  ) => {
+    const doc = docAt(site);
+    assert.throws(
+      () =>
+        mount(
+          t,
+          { entry_url: `${origin}/`, origin },
+          { pinned, doc, frame: DEV },
+        ),
+      (error: unknown) =>
+        error instanceof ArcadeMountError && error.reason === reason,
+      `${origin} under ${site}`,
+    );
+    assert.deepEqual(
+      doc.created.map((element) => element.tagName),
+      ["div"],
+      "no iframe was made",
+    );
+  };
+  // The page's own origin, and its hostname on another port or scheme.
+  refuse(SITE, SITE);
+  refuse(LOCAL, SITE);
+  refuse("https://localhost:5173", SITE);
+  refuse("http://127.0.0.1:5173", "http://127.0.0.1:3100");
+  refuse("https://dev.studio.io:8443", "https://dev.studio.io");
+  // Addresses, cleartext on a public host, uloggd and its look-alikes.
+  refuse("http://[::1]:5173", PUBLIC_SITE);
+  refuse("http://10.0.0.5:3000", PUBLIC_SITE);
+  refuse("http://dev.studio.io:8080", PUBLIC_SITE);
+  refuse("https://uloggd.com:8443", PUBLIC_SITE);
+  refuse("https://media.uloggd.com", PUBLIC_SITE);
+  refuse("http://uloggd.localhost:3000", PUBLIC_SITE);
+  // The origins must still agree with the pinned one.
+  refuse(LOCAL, PUBLIC_SITE, "origin_mismatch", "http://localhost:5174");
+  // A page whose own origin cannot be read mounts nothing.
+  refuse(LOCAL, "null");
+});
+
+test("without the development URL option nothing changes", (t) => {
+  for (const frame of [undefined, {}, { developmentUrl: false }]) {
+    for (const origin of [
+      LOCAL,
+      "http://127.0.0.1:8080",
+      "https://dev.studio.io:8443",
+    ]) {
+      const doc = docAt(PUBLIC_SITE);
+      assert.throws(
+        () => mount(t, { entry_url: `${origin}/`, origin }, { doc, frame }),
+        (error: unknown) =>
+          error instanceof ArcadeMountError &&
+          error.reason === "origin_refused",
+        `${origin} with ${JSON.stringify(frame)}`,
+      );
+    }
+    // The E2E fixture still mounts, and a launch asking for local network
+    // access gets the usual list.
+    const e2e = "http://arcade-fixture.localhost:3201";
+    const fixture = mount(
+      t,
+      {
+        entry_url: `${e2e}/game`,
+        origin: e2e,
+        allow: [
+          "autoplay",
+          "gamepad",
+          `local-network-access ${e2e}`,
+          "loopback-network *",
+          "local-network-access",
+        ],
+      },
+      { frame },
+    );
+    assert.equal(
+      fixture.iframe.attributes.get("allow"),
+      ["autoplay", "gamepad", ...ALLOW_DENIALS].join("; "),
+    );
+  }
+});
+
+test("the frame is delegated loopback access only as a development URL on loopback, and only for its origin", (t) => {
+  const greedy = [
+    "autoplay",
+    "gamepad",
+    "local-network-access *",
+    "loopback-network *",
+    "local-network *",
+  ];
+  const otherDenials = ALLOW_DENIALS.filter(
+    (entry) => entry !== "local-network-access 'none'",
+  );
+  for (const origin of [
+    LOCAL,
+    "https://127.0.0.1:8443",
+    "http://my-game.localhost:3000",
+  ]) {
+    const env = mount(
+      t,
+      { entry_url: `${origin}/`, origin, allow: greedy },
+      { doc: docAt(PUBLIC_SITE), frame: DEV },
+    );
+    const allow = env.iframe.attributesWhenConnected!.get("allow")!;
+    assert.equal(
+      allow,
+      [
+        "autoplay",
+        "gamepad",
+        ...LOOPBACK_GRANTS.map((feature) => `${feature} ${origin}`),
+        ...otherDenials,
+      ].join("; "),
+    );
+    // Never the LAN, never a wildcard.
+    assert.doesNotMatch(allow, /(^|; )local-network /);
+    assert.doesNotMatch(allow, /\*/);
+  }
+  // Asked for or not, the grant is the host's decision.
+  const quiet = mount(
+    t,
+    { entry_url: `${LOCAL}/`, origin: LOCAL, allow: [] },
+    { doc: docAt(PUBLIC_SITE), frame: DEV },
+  );
+  assert.equal(
+    quiet.iframe.attributes.get("allow"),
+    [
+      ...LOOPBACK_GRANTS.map((feature) => `${feature} ${LOCAL}`),
+      ...otherDenials,
+    ].join("; "),
+  );
+  // A development URL on a public host gets what any player frame gets.
+  const tunnel = mount(
+    t,
+    {
+      entry_url: "https://dev.studio.io:8443/",
+      origin: "https://dev.studio.io:8443",
+      allow: greedy,
+    },
+    { doc: docAt(PUBLIC_SITE), frame: DEV },
+  );
+  assert.equal(
+    tunnel.iframe.attributes.get("allow"),
+    ["autoplay", "gamepad", ...ALLOW_DENIALS].join("; "),
+  );
+});
+
+test("the launch answer's allow list is the one the host builds", async () => {
+  // The server's list (`frameAllowFor`) is server-only, so it is read in a
+  // child under the react-server condition, like the route probes do.
+  // origin, development URL mode, whether loopback access is delegated
+  const cases: [string, boolean, boolean][] = [
+    [LOCAL, true, true],
+    ["https://127.0.0.1:8443", true, true],
+    ["http://my-game.localhost:3000", true, true],
+    ["https://dev.studio.io:8443", true, false],
+    [LOCAL, false, false],
+    [GAME, false, false],
+    [GAME, true, false],
+    ["http://[::1]:5173", true, false],
+    ["http://localhost:5173/", true, false],
+  ];
+  const policy = pathToFileURL(
+    path.join(process.cwd(), "src/features/arcade/server/launch-policy.ts"),
+  ).href;
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--conditions=react-server",
+      "--no-warnings",
+      "--input-type=module",
+      "-e",
+      `const { FRAME_ALLOW, frameAllowFor } = await import(process.env.POLICY);
+       const cases = JSON.parse(process.env.CASES);
+       process.stdout.write(JSON.stringify({
+         base: [...FRAME_ALLOW],
+         answers: cases.map(([origin, developmentUrl]) => frameAllowFor(origin, { developmentUrl })),
+       }));`,
+    ],
+    {
+      env: { ...process.env, POLICY: policy, CASES: JSON.stringify(cases) },
+      timeout: 60_000,
+    },
+  );
+  const { base, answers } = JSON.parse(stdout) as {
+    base: string[];
+    answers: string[][];
+  };
+  assert.equal(
+    base.join("; "),
+    ["autoplay", "gamepad", ...ALLOW_DENIALS].join("; "),
+  );
+  cases.forEach(([origin, developmentUrl, widened], at) => {
+    const answer = answers[at];
+    const name = `${origin} as a development URL: ${developmentUrl}`;
+    assert.equal(
+      answer.join("; "),
+      frameAllow({ allow: answer }, { developmentUrl, pinnedOrigin: origin }),
+      name,
+    );
+    if (widened)
+      assert.deepEqual(
+        answer.filter((entry) => !base.includes(entry)),
+        LOOPBACK_GRANTS.map((feature) => `${feature} ${origin}`),
+        name,
+      );
+    else assert.deepEqual(answer, base, name);
+  });
 });

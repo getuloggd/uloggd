@@ -97,6 +97,7 @@ export function PlatformFooter({
           label: tri(lang, "Catálogo", "Catalogue", "Catálogo"),
           href: `/${lang}/search`,
         },
+        { label: d.nav.arcade, href: `/${lang}/arcade` },
         {
           label: "Qirvox",
           href: `/${lang}/qirvox`,
@@ -138,8 +139,22 @@ export function PlatformFooter({
           href: `/${lang}/developers`,
         },
         {
-          label: tri(lang, "Documentação", "Documentation", "Documentación"),
+          label: tri(
+            lang,
+            "Documentação da API",
+            "API documentation",
+            "Documentación de la API",
+          ),
           href: `/${lang}/developers/docs`,
+        },
+        {
+          label: tri(
+            lang,
+            "Documentação do Arcade",
+            "Arcade documentation",
+            "Documentación de Arcade",
+          ),
+          href: `/${lang}/developers/docs/arcade`,
         },
         {
           label: tri(
@@ -176,6 +191,12 @@ export function PlatformFooter({
           href: `/${lang}/legal/cookies`,
         },
         { label: d.legal.safety, href: `/${lang}/legal/child-safety` },
+        // Linked while still a draft, as the legal sidebar does; it stays out
+        // of the sitemap until counsel approves it.
+        {
+          label: d.legal.arcadeDeveloperTerms,
+          href: `/${lang}/legal/arcade-developer-terms`,
+        },
       ],
       cookies: true,
     },
@@ -255,6 +276,11 @@ export function PlatformFooter({
           </div>
         </div>
 
+        {/* From lg the nav is pushed to the right edge and sized to fit its
+            content, which is never wider than its cell: the four equal
+            columns take the longest label's width when there is room, and the
+            whole cell, wrapping that label, when there is not. On a phone the
+            columns pair up, two rows of two. */}
         <nav
           className="grid grid-cols-2 gap-x-6 gap-y-9 md:grid-cols-4 lg:justify-self-end lg:gap-x-12"
           aria-label={tri(

@@ -670,8 +670,10 @@ test("the queue and the item read as staff see them", skip, async () => {
     );
     assert.deepEqual(Object.keys(item).sort(), [
       "app_id",
+      "approved_by_me",
       "checks",
       "claim",
+      "claim_rule",
       "declared_origins",
       "detected_origins",
       "developer",
@@ -680,6 +682,7 @@ test("the queue and the item read as staff see them", skip, async () => {
       "listing",
       "previous_listing",
       "release",
+      "rereview",
       "slug",
       "status",
       "timeline",

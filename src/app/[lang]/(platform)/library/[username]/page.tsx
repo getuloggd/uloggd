@@ -52,6 +52,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title,
       description,
       type: "profile",
+      // The card beside this page (opengraph-image.tsx) answers, not the
+      // site-wide fallback.
+      image: null,
     }),
   };
 }

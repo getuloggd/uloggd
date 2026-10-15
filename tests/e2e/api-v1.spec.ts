@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import bcrypt from "bcrypt";
+import { randomBytes } from "node:crypto";
+import { createPublisher, signInVerified } from "./fixtures/arcade";
 import {
   canSignIn,
   createAccount,
@@ -1787,6 +1789,97 @@ test.describe("api v1", () => {
     expect(dead.status()).toBe(401);
 
     await context.close();
+  });
+
+  test("an app says where its game stands on Arcade, and a key reads none of it", async ({
+    browser,
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    // Arcade needs an account it lets publish, on a session past its
+    // second factor; the plain app and the one with a game are both its.
+    const publisher = await createPublisher("apiarc");
+    accounts.push(publisher);
+    const context = await browser.newContext();
+    try {
+      await signInVerified(context, publisher);
+      const web = context.request;
+
+      const plain = await web.post("/api/v1/account/apps", {
+        data: { name: "Without a game" },
+      });
+      expect(plain.status(), await plain.text()).toBe(201);
+      const plainApp = (await plain.json()).data;
+      // The member is there from the first answer, null without Arcade.
+      expect(plainApp.arcade).toBeNull();
+
+      const made = await web.post("/api/v1/account/apps", {
+        data: { name: "With a game" },
+      });
+      expect(made.status(), await made.text()).toBe(201);
+      const gameId = (await made.json()).data.id as string;
+      const place = await web.get(`/api/v1/account/apps/${gameId}/arcade`);
+      expect(place.status(), await place.text()).toBe(200);
+      const terms = (await place.json()).data.eligibility.terms.current;
+      const slug = `e2e-apps-${randomBytes(3).toString("hex")}`;
+      const enabled = await web.post(`/api/v1/account/apps/${gameId}/arcade`, {
+        data: { slug, terms_version: terms },
+      });
+      expect(enabled.status(), await enabled.text()).toBe(201);
+
+      const listed = await web.get("/api/v1/account/apps");
+      expect(listed.status(), await listed.text()).toBe(200);
+      const apps = (await listed.json()).data as {
+        id: string;
+        arcade: Record<string, unknown> | null;
+      }[];
+      expect(apps.find((app) => app.id === plainApp.id)?.arcade).toBeNull();
+      expect(apps.find((app) => app.id === gameId)?.arcade).toEqual({
+        slug,
+        status: "draft",
+        hidden_reason: null,
+        notice: null,
+        live_release_number: null,
+        listing: {
+          approved: false,
+          pending: null,
+          draft: false,
+          rejected: false,
+        },
+        releases: { draft: 0, pending: 0, ready: 0, rejected_latest: false },
+        data_events: { pending: 0, held: 0, failed: 0 },
+      });
+      const one = await web.get(`/api/v1/account/apps/${gameId}`);
+      expect(one.status(), await one.text()).toBe(200);
+      expect((await one.json()).data.arcade).toMatchObject({
+        slug,
+        status: "draft",
+      });
+
+      // No development URL yet, and the owner reads that as null.
+      const none = await web.get(
+        `/api/v1/account/apps/${gameId}/arcade/override`,
+      );
+      expect(none.status(), await none.text()).toBe(200);
+      expect(none.headers()["cache-control"]).toBe("no-store");
+      expect((await none.json()).data).toEqual({ override: null });
+
+      // A key reaches none of it, whatever it holds.
+      const key = await issueApiKey(publisher, ["profile.read"]);
+      for (const path of [
+        "/api/v1/account/apps",
+        `/api/v1/account/apps/${gameId}`,
+        `/api/v1/account/apps/${gameId}/arcade/override`,
+      ]) {
+        const withKey = await request.get(path, {
+          headers: bearer(key.token),
+        });
+        expect(withKey.status(), path).toBe(403);
+        expect((await withKey.json()).error.code).toBe("forbidden");
+      }
+    } finally {
+      await context.close();
+    }
   });
 
   test("clearing data and deleting the account ask the owner to be present", async ({

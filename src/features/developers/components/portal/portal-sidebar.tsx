@@ -20,6 +20,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
+import { docsHref } from "@/features/docs/docs-links";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { AppIcon } from "./app-icon";
@@ -78,20 +79,124 @@ function useSidebarBeside() {
   );
 }
 
+/** Which of the sidebar's sections the reader folded or opened. */
+type SectionId = "app" | "arcade" | "resources";
+const FOLDS_KEY = "uloggd-portal-sections";
+const FOLDS_EVENT = "uloggd-portal-sections";
+
 /**
- * A heading that folds its links away. Until the reader folds or opens it,
- * it is open beside the page; on a phone, where the sidebar sits above the
- * page, only the section holding the current page starts open, or the
- * sections' links pushed the page itself below the fold. CSS draws that
- * first paint, so nothing moves when the script learns the width, which
- * only sets the attributes (`aria-expanded`, `inert`) to match.
+ * The reader's folds as stored, as one string so the snapshot is stable;
+ * nothing (the server's answer, and a browser that refuses storage) leaves
+ * every section to its default.
+ */
+function readFolds() {
+  try {
+    return localStorage.getItem(FOLDS_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+function subscribeFolds(changed: () => void) {
+  window.addEventListener("storage", changed);
+  window.addEventListener(FOLDS_EVENT, changed);
+  return () => {
+    window.removeEventListener("storage", changed);
+    window.removeEventListener(FOLDS_EVENT, changed);
+  };
+}
+function parseFolds(raw: string): Partial<Record<SectionId, boolean>> {
+  try {
+    const value: unknown = raw ? JSON.parse(raw) : {};
+    if (!value || typeof value !== "object") return {};
+    const folds: Partial<Record<SectionId, boolean>> = {};
+    for (const id of ["app", "arcade", "resources"] as const) {
+      const open = (value as Record<string, unknown>)[id];
+      if (typeof open === "boolean") folds[id] = open;
+    }
+    return folds;
+  } catch {
+    return {};
+  }
+}
+function storeFold(id: SectionId, open: boolean) {
+  try {
+    localStorage.setItem(
+      FOLDS_KEY,
+      JSON.stringify({ ...parseFolds(readFolds()), [id]: open }),
+    );
+  } catch {}
+  window.dispatchEvent(new Event(FOLDS_EVENT));
+}
+
+function subscribeNothing() {
+  return () => {};
+}
+
+/**
+ * True on the server and while the browser hydrates what the server drew;
+ * false once the client renders on its own (after hydration, and on a client
+ * navigation, where the stored folds are read before the first render).
+ */
+function useHydrating() {
+  return useSyncExternalStore(
+    subscribeNothing,
+    () => false,
+    () => true,
+  );
+}
+
+/**
+ * The folds the reader kept, written on `<html>` before the sections are
+ * painted. The server cannot read this browser's storage, so it draws every
+ * section by its default; this runs as the parser reaches it, ahead of the
+ * sections, and names the folded ones in `data-portal-folded`, which the
+ * sections' `FOLDED_FIRST` classes read from `md` (the only width where a
+ * kept fold applies) until hydration hands over to the same storage.
+ */
+const FOLDS_BOOTSTRAP = `(()=>{try{const f=JSON.parse(localStorage.getItem(${JSON.stringify(FOLDS_KEY)})||"{}");document.documentElement.dataset.portalFolded=["app","arcade","resources"].filter(k=>f&&f[k]===false).join(" ")}catch{}})()`;
+
+/**
+ * A section the reader folded, drawn folded from `md` before hydration. One
+ * string per section, written out, so Tailwind finds every class.
+ */
+const FOLDED_FIRST: Record<SectionId, { rows: string; chevron: string }> = {
+  app: {
+    rows: "md:[[data-portal-folded~=app]_&]:invisible md:[[data-portal-folded~=app]_&]:grid-rows-[0fr] md:[[data-portal-folded~=app]_&]:opacity-0",
+    chevron: "md:[[data-portal-folded~=app]_&]:rotate-0",
+  },
+  arcade: {
+    rows: "md:[[data-portal-folded~=arcade]_&]:invisible md:[[data-portal-folded~=arcade]_&]:grid-rows-[0fr] md:[[data-portal-folded~=arcade]_&]:opacity-0",
+    chevron: "md:[[data-portal-folded~=arcade]_&]:rotate-0",
+  },
+  resources: {
+    rows: "md:[[data-portal-folded~=resources]_&]:invisible md:[[data-portal-folded~=resources]_&]:grid-rows-[0fr] md:[[data-portal-folded~=resources]_&]:opacity-0",
+    chevron: "md:[[data-portal-folded~=resources]_&]:rotate-0",
+  },
+};
+
+/**
+ * A heading that folds its links away. Beside the page, it keeps the open
+ * state its reader last gave it, on this browser; until they choose, it is
+ * open. On a phone, where the sidebar sits above the page, only the section
+ * holding the current page starts open, or the sections' links pushed the
+ * page itself below the fold, and a fold there lasts the visit.
+ *
+ * CSS draws the first paint of a full load, so nothing moves when the
+ * script hydrates: the width by media queries (the script only sets
+ * `aria-expanded` and `inert` to match), and a fold the reader kept by
+ * `FOLDED_FIRST`, from the attribute `FOLDS_BOOTSTRAP` wrote before the
+ * sections were parsed. After hydration the stored folds are React's own
+ * state and those classes go. A kept fold never animates; the animation is
+ * for the reader's clicks.
  */
 function Section({
+  id,
   icon: Icon,
   title,
   current,
   children,
 }: {
+  id: SectionId;
   icon: LucideIcon;
   title: string;
   /** Whether the page being read is one of this section's links. */
@@ -100,15 +205,26 @@ function Section({
 }) {
   const [choice, setChoice] = useState<boolean | null>(null);
   const beside = useSidebarBeside();
-  const open = choice ?? (current || beside);
-  const byWidth = choice === null && !current;
+  const kept = parseFolds(
+    useSyncExternalStore(subscribeFolds, readFolds, () => ""),
+  )[id];
+  const remembered = beside ? kept : undefined;
+  const open = choice ?? remembered ?? (current || beside);
+  const byWidth = choice === null && remembered === undefined && !current;
+  const foldedFirst = useHydrating() ? FOLDED_FIRST[id] : null;
   return (
-    <div className="flex flex-col border-b border-line pb-2 last:border-b-0">
+    <div
+      className="flex flex-col border-b border-line pb-2 last:border-b-0"
+      data-portal-section={id}
+    >
       <button
         type="button"
         className="flex min-h-11 cursor-pointer items-center gap-3 rounded-10 px-3 text-14 font-semibold text-fg transition-colors duration-(--motion-quick) hover:bg-quiet-hover"
         aria-expanded={open}
-        onClick={() => setChoice(!open)}
+        onClick={() => {
+          setChoice(!open);
+          if (beside) storeFold(id, !open);
+        }}
         data-ui
       >
         <Icon size={18} aria-hidden />
@@ -118,6 +234,7 @@ function Section({
           className={cn(
             "text-muted transition-transform duration-(--motion-quick)",
             byWidth ? "md:rotate-180" : open && "rotate-180",
+            foldedFirst?.chevron,
           )}
           aria-hidden
         />
@@ -125,12 +242,15 @@ function Section({
       {/* Folds by its own height: the grid row animates from 0 to auto. */}
       <div
         className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+          "grid",
+          choice !== null &&
+            "transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
           byWidth
             ? "invisible grid-rows-[0fr] opacity-0 md:visible md:grid-rows-[1fr] md:opacity-100"
             : open
               ? "grid-rows-[1fr] opacity-100"
               : "grid-rows-[0fr] opacity-0",
+          foldedFirst?.rows,
         )}
       >
         <div
@@ -222,6 +342,7 @@ export function PortalSidebar({ lang }: { lang: UiLang }) {
   const list = `/${lang}/developers/applications`;
   const appId = pathname.split("/")[4];
   const inApp = pathname.startsWith(`${list}/`) && UUID.test(appId ?? "");
+  const hydrating = useHydrating();
 
   if (!inApp)
     return (
@@ -250,8 +371,17 @@ export function PortalSidebar({ lang }: { lang: UiLang }) {
         {t("Aplicativos", "Applications", "Aplicaciones")}
       </NavLink>
       <AppSwitcher lang={lang} appId={appId} />
+      {/* Only in the server's HTML, where the parser runs it before the
+          sections below; a script React creates later would never run. */}
+      {hydrating && (
+        <script
+          id="uloggd-portal-folds"
+          dangerouslySetInnerHTML={{ __html: FOLDS_BOOTSTRAP }}
+        />
+      )}
       <div className="flex flex-col gap-2">
         <Section
+          id="app"
           icon={Settings2}
           title={t("Visão geral", "Overview", "Visión general")}
           current={!arcade}
@@ -278,7 +408,7 @@ export function PortalSidebar({ lang }: { lang: UiLang }) {
             {t("Chaves", "Keys", "Llaves")}
           </NavLink>
         </Section>
-        <Section icon={Gamepad2} title="Arcade" current={arcade}>
+        <Section id="arcade" icon={Gamepad2} title="Arcade" current={arcade}>
           <NavLink
             href={`${base}/arcade`}
             nested
@@ -307,10 +437,22 @@ export function PortalSidebar({ lang }: { lang: UiLang }) {
           >
             {t("Dados dos jogadores", "Player data", "Datos de los jugadores")}
           </NavLink>
+          <NavLink
+            href={`${base}/arcade/override`}
+            nested
+            active={pathname === `${base}/arcade/override`}
+          >
+            {t(
+              "URL de desenvolvimento",
+              "Development URL",
+              "URL de desarrollo",
+            )}
+          </NavLink>
         </Section>
         {/* Its links leave for the documentation: never the section of the
             page being read. */}
         <Section
+          id="resources"
           icon={Library}
           title={t("Recursos", "Resources", "Recursos")}
           current={false}
@@ -334,6 +476,13 @@ export function PortalSidebar({ lang }: { lang: UiLang }) {
             active={false}
           >
             {t("Referência da API", "API reference", "Referencia de la API")}
+          </NavLink>
+          <NavLink
+            href={docsHref(lang, "arcade")}
+            icon={Gamepad2}
+            active={false}
+          >
+            {t("Guia do Arcade", "Arcade guide", "Guía de Arcade")}
           </NavLink>
         </Section>
       </div>

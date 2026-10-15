@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import Link from "next/link";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import {
   CAPABILITIES,
@@ -17,6 +18,10 @@ import {
   portalInput,
   portalSecondary,
 } from "@/features/developers/components/portal/portal-ui";
+import {
+  arcadeGuideHref,
+  type ArcadeGuideKey,
+} from "@/features/docs/docs-links";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { orientationLabel, platformLabel } from "../moderation/arcade-labels";
@@ -142,10 +147,32 @@ export function ReleaseForm({
     value: ReleaseDraftInput[K],
   ) => onChange({ ...fields, [key]: value });
 
-  const urlHint = t(
-    "https, na porta padrão, sem consulta nem fragmento: o uloggd acrescenta os parâmetros da partida. Uma origem por jogo, de preferência um subdomínio só dele.",
-    "https, on the default port, with no query or fragment: uloggd adds the play's parameters. One origin per game, ideally a subdomain of its own.",
-    "https, en el puerto predeterminado, sin consulta ni fragmento: uloggd añade los parámetros de la partida. Un origen por juego, de preferencia un subdominio propio.",
+  // A hint, and the guide's section that says the rest.
+  const guided = (
+    hint: string,
+    key: ArcadeGuideKey,
+    label: string,
+  ): ReactNode => (
+    <>
+      {hint}{" "}
+      <Link
+        href={arcadeGuideHref(lang, key)}
+        className="font-semibold text-brand-bright no-underline hover:underline"
+        data-ui
+        data-arcade-guide={key}
+      >
+        {label}
+      </Link>
+    </>
+  );
+  const urlHint = guided(
+    t(
+      "https, na porta padrão, sem consulta nem fragmento: o uloggd acrescenta os parâmetros da partida. Uma origem por jogo, de preferência um subdomínio só dele.",
+      "https, on the default port, with no query or fragment: uloggd adds the play's parameters. One origin per game, ideally a subdomain of its own.",
+      "https, en el puerto predeterminado, sin consulta ni fragmento: uloggd añade los parámetros de la partida. Un origen por juego, de preferencia un subdominio propio.",
+    ),
+    "entryUrl",
+    t("As regras da URL", "The URL rules", "Las reglas de la URL"),
   );
   const partiesError = errorFor("third_parties", true);
 
@@ -450,10 +477,14 @@ export function ReleaseForm({
         )}
         htmlFor={`${id}-events`}
         error={errorFor("data_events_url")}
-        hint={t(
-          "Onde o uloggd avisa quando um jogador revoga, esquece o jogo, muda o apelido ou apaga a conta. Obrigatória com identify.",
-          "Where uloggd tells you when a player revokes, forgets the game, changes the nickname or deletes the account. Required with identify.",
-          "Donde uloggd te avisa cuando un jugador revoca, olvida el juego, cambia el apodo o borra la cuenta. Obligatoria con identify.",
+        hint={guided(
+          t(
+            "Onde o uloggd avisa quando um jogador revoga, esquece o jogo, muda o apelido ou apaga a conta. Obrigatória com identify.",
+            "Where uloggd tells you when a player revokes, forgets the game, changes the nickname or deletes the account. Required with identify.",
+            "Donde uloggd te avisa cuando un jugador revoca, olvida el juego, cambia el apodo o borra la cuenta. Obligatoria con identify.",
+          ),
+          "dataEventsUrl",
+          t("Como recebê-los", "How to receive them", "Cómo recibirlos"),
         )}
       >
         <input

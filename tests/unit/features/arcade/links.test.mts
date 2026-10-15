@@ -4,6 +4,8 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
 import {
+  arcadeOverrideHref,
+  arcadeOverridePlayHref,
   arcadePlayHref,
   arcadePortalHref,
   arcadeQueueHref,
@@ -35,7 +37,7 @@ const ROOT = process.cwd();
 
 /** The player paths, or the helpers that build them, in a piece of source. */
 const PLAYER =
-  /\barcade(?:Play|Review|Test)Href\b|\/arcade\/[^"'`\s]*\/play\b|moderation\/arcade\/play|\/arcade\/test\//;
+  /\barcade(?:Play|Review|Test|OverridePlay)Href\b|\/arcade\/[^"'`\s]*\/play\b|moderation\/arcade\/play|\/arcade\/test\/|\/arcade\/override\/play\b/;
 
 /** Components that navigate without a full load. */
 const SOFT_LINKS = new Set(["ShallowLink", "PaginationLink"]);
@@ -129,14 +131,19 @@ test("the scanner sees each way of navigating softly", () => {
           <ShallowLink href={\`/\${lang}/moderation/arcade/play/\${id}\`} />
           <Go href={arcadeStoreHref(lang, slug)}>Loja</Go>
           <a href={arcadePlayHref(lang, slug)}>Jogar</a>
+          <Go href={arcadeOverridePlayHref(lang, app)}>Abrir</Go>
+          <Go href={arcadeOverrideHref(lang, app)}>URL</Go>
         </>
       );
     }`;
   const found = softNavigations("sample.tsx", sample);
-  assert.equal(found.length, 4, found.join("\n"));
-  // The store page is not a player page, and a plain anchor is a full load.
+  assert.equal(found.length, 5, found.join("\n"));
+  // The store page and the development URL's portal page are not player
+  // pages, and a plain anchor is a full load.
   assert.ok(found.every((line) => !line.includes("arcadeStoreHref")));
+  assert.ok(found.every((line) => !line.includes("arcadeOverrideHref(")));
   assert.ok(found.every((line) => !line.startsWith("13:")));
+  assert.ok(found.some((line) => line.includes("arcadeOverridePlayHref")));
 });
 
 test("no next/link, router push or redirect leads to a player page", async () => {
@@ -154,7 +161,7 @@ test("no next/link, router push or redirect leads to a player page", async () =>
   );
 });
 
-test("the links point at the three player pages and their ways out", () => {
+test("the links point at the four player pages and their ways out", () => {
   assert.equal(
     arcadePlayHref("pt-BR", "neon-run"),
     "/pt-BR/arcade/neon-run/play",
@@ -180,6 +187,22 @@ test("the links point at the three player pages and their ways out", () => {
   assert.match(arcadePlayHref("pt-BR", "neon-run"), PLAYER_PATH_PATTERNS.live);
   assert.match(arcadeReviewHref("en", release), PLAYER_PATH_PATTERNS.review);
   assert.match(arcadeTestHref("es", app, release), PLAYER_PATH_PATTERNS.test);
+  // The development URL's player, and the portal page it closes to, which
+  // is an ordinary page and no player path at all.
+  assert.equal(
+    arcadeOverridePlayHref("pt-BR", app),
+    `/pt-BR/developers/applications/${app}/arcade/override/play`,
+  );
+  assert.match(
+    arcadeOverridePlayHref("en", app),
+    PLAYER_PATH_PATTERNS.override,
+  );
+  assert.equal(
+    arcadeOverrideHref("es", app),
+    `/es/developers/applications/${app}/arcade/override`,
+  );
+  for (const pattern of Object.values(PLAYER_PATH_PATTERNS))
+    assert.doesNotMatch(arcadeOverrideHref("es", app), pattern);
   // A value that is not a slug cannot leave its segment.
   assert.equal(
     arcadePlayHref("pt-BR", "../../settings"),
@@ -228,4 +251,23 @@ test("a reviewer's Fechar returns to the review the game was played from", () =>
     arcadeReviewCloseHref("pt-BR", "x&view=audit", null),
     "/pt-BR/moderation?view=arcade&item=release:x%26view%3Daudit",
   );
+});
+
+test("leaving unsaved edits for a player page leaves by a full load", async () => {
+  // The guard catches every same-origin link while a form is dirty and, on
+  // "Sair mesmo assim", navigates itself. A router push to a player page
+  // would reach it without its frame policy, so the guard must check the
+  // player shape first and load the page in full.
+  const source = await readFile(
+    path.join(process.cwd(), "src/components/ui/unsaved-changes.tsx"),
+    "utf8",
+  );
+  const shape = source.indexOf("PLAYER_PATH_SHAPE.test(");
+  const push = source.indexOf("router.push(next)");
+  assert.ok(
+    shape > 0,
+    "the guard never asks whether the target is a player page",
+  );
+  assert.ok(push > shape, "the guard pushes before asking about player pages");
+  assert.match(source.slice(shape, push), /window\.location\.href = next/);
 });

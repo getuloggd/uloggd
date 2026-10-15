@@ -97,10 +97,12 @@ export default defineConfig({
       },
     },
     {
-      // The Arcade specs' outside origins: the developer's game on 3201 and
-      // the attacker on 3202 (scripts/testing/arcade-fixture-server.ts). Small
-      // and loopback only, and every spec sets the state it reads, so a
-      // running one is reused.
+      // The Arcade specs' outside origins: the developer's game on 3201, the
+      // attacker on 3202 and the development URL's game on 3203
+      // (scripts/testing/arcade-fixture-server.ts). Small and loopback only,
+      // and every spec sets the state it reads, so a running one is reused;
+      // one started before 3203 existed must be stopped first, since only
+      // 3201 is probed here.
       command: "node --import tsx scripts/testing/arcade-fixture-server.ts",
       url: "http://127.0.0.1:3201/__health",
       reuseExistingServer: true,

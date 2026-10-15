@@ -7,7 +7,7 @@ description: Where the game lives, the rules its URL must pass, and the checks u
 uloggd frames the URL you register and nothing else. The game, its assets and
 its APIs stay on your hosting; uloggd never fetches them for players.
 
-## One origin per game
+## One origin per game [#one-origin]
 
 Give every game its own origin, in practice its own subdomain:
 `https://orbit.example.com`, not `https://example.com/orbit`.
@@ -24,26 +24,32 @@ approving one would vouch for the other. So an origin belongs to one app.
 - The origins of a removed app stay reserved to you, and are never given to
   anyone else.
 
-## The URL rules
+## The URL rules [#url-rules]
 
 A release's entry URL must pass every rule below. The portal says which one
 failed: `url_invalid`, or `url_denied` for the denylist.
 
-| Rule                | What passes                                                                                                                                                                                                                                    |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shape               | At most 512 characters, with no spaces, control characters, backslashes or `%00`. The URL must already be canonical: parsing may not change its host or its path, so `https://uloggd.com%2Eevil.com` is refused.                               |
-| Scheme and port     | `https://` only, on port 443.                                                                                                                                                                                                                  |
-| Credentials         | None: `https://user:pass@...` is refused.                                                                                                                                                                                                      |
-| Host                | Lowercase letters, digits and hyphens, at least two labels, at most 253 characters, no trailing dot. No IP address in any form.                                                                                                                |
-| Reserved names      | No `localhost`, and nothing ending in `.localhost`, `.local`, `.internal`, `.lan`, `.home.arpa`, `.test`, `.example`, `.invalid` or `.onion`.                                                                                                  |
-| International names | No `xn--` label during the preview.                                                                                                                                                                                                            |
-| uloggd              | Nothing on `uloggd.com` or its subdomains, `blob.squarecloud.dev` or `*.squareweb.app`, and no host that spells "uloggd" once look-alike characters and hyphens are folded away (`u1oggd`, `ulo-ggd`).                                         |
-| Path                | Normalised, at most 256 characters, without `..`, `//`, `%2e`, `%2f` or `%5c`.                                                                                                                                                                 |
-| Query and fragment  | None: uloggd adds its own query (see [The frame](/developers/docs/arcade/frame)).                                                                                                                                                              |
-| Denylist            | URL shorteners, and hosts where unrelated games share an origin, such as `html-classic.itch.zone`, `*.hwcdn.net`, `raw.githubusercontent.com`, `cdn.jsdelivr.net`, `unpkg.com`, `codepen.io`, `storage.googleapis.com` and `s3.amazonaws.com`. |
+| Rule                | What passes                                                                                                                                                                                                                                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shape               | At most 512 characters, with no spaces, control characters, backslashes or `%00`. The URL must already be canonical: parsing may not change its host or its path, so `https://uloggd.com%2Eevil.com` is refused.                                                                                                       |
+| Scheme and port     | `https://` only, on port 443.                                                                                                                                                                                                                                                                                          |
+| Credentials         | None: `https://user:pass@...` is refused.                                                                                                                                                                                                                                                                              |
+| Host                | Lowercase letters, digits and hyphens, at least two labels, at most 253 characters, no trailing dot. No IP address in any form.                                                                                                                                                                                        |
+| Reserved names      | No `localhost`, and nothing ending in `.localhost`, `.local`, `.internal`, `.lan`, `.home.arpa`, `.test`, `.example`, `.invalid` or `.onion`.                                                                                                                                                                          |
+| International names | No `xn--` label during the preview.                                                                                                                                                                                                                                                                                    |
+| uloggd              | Nothing on `uloggd.com` or its subdomains, `blob.squarecloud.dev` or `*.squareweb.app`, and no host that spells "uloggd" once look-alike characters and hyphens are folded away (`u1oggd`, `ulo-ggd`).                                                                                                                 |
+| Path                | Normalised, at most 256 characters, without `..`, `//`, `%2e`, `%2f` or `%5c`.                                                                                                                                                                                                                                         |
+| Query and fragment  | None: uloggd adds its own query (see [The frame](/developers/docs/arcade/frame)).                                                                                                                                                                                                                                      |
+| Denylist            | URL shorteners, ephemeral tunnels such as `*.trycloudflare.com` and `*.ngrok-free.app`, and hosts where unrelated games share an origin, such as `html-classic.itch.zone`, `*.hwcdn.net`, `raw.githubusercontent.com`, `cdn.jsdelivr.net`, `unpkg.com`, `codepen.io`, `storage.googleapis.com` and `s3.amazonaws.com`. |
 
 The data events URL follows the same rules, except that its origin and path
 need not match the entry's.
+
+These rules are for releases, which players open: port 443, no `localhost`,
+and a denylist that includes ephemeral tunnels. The
+[development URL](/developers/docs/arcade/testing#local-url), which only you
+open, has rules of its own: your own machine on any port, or a tunnel, with no
+proof file and no check.
 
 <Callout type="warn">
   Never use a `*.squareweb.app` address for anything Arcade: not to host a game,
@@ -52,7 +58,7 @@ need not match the entry's.
   customers.
 </Callout>
 
-## The proof file
+## The proof file [#proof-file]
 
 Serve this file at the root of the game's origin,
 `/.well-known/uloggd-arcade.json`:
@@ -69,7 +75,7 @@ Serve this file at the root of the game's origin,
 - The array exists for one case, handing the origin from one of your apps to
   another. Otherwise keep one id in it.
 
-## Let uloggd frame it
+## Let uloggd frame it [#framing]
 
 The entry URL must answer `200` with `text/html`, directly, and allow uloggd
 as a parent:
@@ -81,8 +87,12 @@ Content-Security-Policy: frame-ancestors https://uloggd.com 'self'
 - Send no `X-Frame-Options`: any value of it fails the check.
 - A redirect (any 3xx) fails the check. Register the final URL instead.
 - `'self'` keeps your own pages able to frame the game, for your own previews.
+- With no `frame-ancestors` at all the check passes too, as long as there is
+  no `X-Frame-Options`, but then any site can frame the game. Sending
+  `frame-ancestors https://uloggd.com 'self'` still keeps other sites from
+  framing it.
 
-## What the check does
+## What the check does [#check]
 
 uloggd's servers check the URL when you press **Check URL**, before
 submission, before approval, before a release goes live, once a day (at a
@@ -97,8 +107,8 @@ time that varies by a few hours), and after a player reports the game.
 - It records the network fingerprint: the addresses, the CNAME chain, the TLS
   certificate's issuer and key, and HSTS. It also records a hash of the entry
   document.
-- It reads the entry document and up to 8 of its same-origin scripts, and
-  extracts signals for the reviewer: the origins the page loads, password and
+- It reads the entry document and up to 8 of its same-origin scripts,
+  records a hash of each script, and extracts signals for the reviewer: the origins the page loads, password and
   payment fields, instructions to run commands, known trackers, and anything
   that imitates uloggd. Signals are shown to people; they never decide on
   their own.
@@ -110,7 +120,18 @@ On a live game, two failed checks at least an hour apart hide it until a
 check passes again. A new hosting provider together with a new TLS key hides
 it until a moderator reviews it again.
 
-## What may change behind a URL
+After approval, every check of a release is compared with the check that
+approved it. Reviewers see what changed between the two: the three results,
+the origins the page loads, forms and sensitive fields, the hash of the page
+and of each script, and the hosting provider and network.
+
+In the portal, a check whose entry document differs from the one approved
+shows **Changed since review**. It is not a refusal and hides nothing: updates
+within what was reviewed may stay on the same URL, and the rest needs a new
+release (see
+[What may change behind a URL](/developers/docs/arcade/hosting#what-may-change)).
+
+## What may change behind a URL [#what-may-change]
 
 The same URL can keep serving a game that evolves. Without a new release you
 may ship fixes and content updates that stay within the reviewed description,
@@ -133,7 +154,7 @@ Serving reviewers or uloggd's checks something different from what players
 get (cloaking), or switching the game's behaviour after approval, ends the
 account.
 
-## Immutable deployment URLs
+## Immutable deployment URLs [#immutable-urls]
 
 Prefer URLs whose content never changes once deployed, one per build. A
 change then shows up as a new release, and rolling back means something.

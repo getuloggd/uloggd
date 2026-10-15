@@ -25,6 +25,14 @@ type Policy =
 type Case = {
   name: string;
   path: string;
+  /**
+   * The address the request arrives at; `http://localhost:3100` unless set.
+   * Its host is also the Host header, as a browser sends it, unless the case
+   * gives one. The development URL is refused on the site's own hostname, so
+   * a case pinning a localhost origin arrives at a site that is not on
+   * localhost.
+   */
+  site?: string;
   headers?: Record<string, string>;
   session?: "none" | "signed-in" | "owes-mfa" | "throws";
   policy?: Policy;
@@ -97,8 +105,9 @@ for (const item of cases) {
   session = item.session ?? "none";
   policy = item.policy ?? { status: 200, body: {} };
   reached.length = 0;
-  const request = new NextRequest(new URL(item.path, "http://localhost:3100"), {
-    headers: item.headers,
+  const url = new URL(item.path, item.site ?? "http://localhost:3100");
+  const request = new NextRequest(url, {
+    headers: { host: url.host, ...item.headers },
   });
   const response = await proxy(request);
   const headers = response.headers;

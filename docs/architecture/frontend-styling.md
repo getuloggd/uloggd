@@ -132,6 +132,36 @@ Keep CSS for what CSS does better, and say why in a comment:
 No new feature stylesheet, and nothing new in `globals.css`. `@apply` is not a
 way to keep the old CSS: utilities belong next to the markup.
 
+## Motion
+
+**Pages never fade or rise in.** The owner's rule (2026-10-14): a page that
+animates while it renders looks like the page flickering, so only the
+elements on a page may move, never the page.
+
+- No entrance animation when a page renders or is navigated to: none on a
+  page wrapper, a route key, a hero, a panel, a section, or a card grid on its
+  first paint, and no `template.tsx` transitions.
+- What may still move:
+  - elements that appear through interaction: dialogs, menus, popovers,
+    drawers, toasts, tooltips, press and hover states, a confirm check, a
+    section the reader folds;
+  - skeleton pulses (`skeleton-block`);
+  - spinners and progress bars;
+  - a newly added item, arriving in a list already on screen;
+  - the splash screen.
+- The question that tells the two apart: **does it run because the page
+  rendered** (or part of its first content did, or it was navigated to)? Then
+  it goes. If it runs because the person did something, or because something
+  arrived live after the page was shown, it may stay, and it still honours
+  reduced motion (the site's switch and the OS setting).
+
+`tests/unit/shared/ui/no-page-entrance-animation.test.mts` guards the rule:
+it fails when a route renders through a `template.tsx`, when anything keyed
+on the address animates, when a removed page entrance comes back (by its
+keyframe's name or on its selector), when a keyframe outlives its last use,
+and when a component painted with the page starts from transparent. Keep it
+green; never loosen it to let an entrance through.
+
 ## Layers: why a utility sometimes does nothing
 
 Tailwind's utilities are in `@layer utilities`, and **unlayered CSS beats every
@@ -251,6 +281,40 @@ mostrar" on a fine pointer and "Toque para mostrar" otherwise
 (`staffRemoveClass({ compact, overlay })`, with an over-a-picture corner
 variant); `.staff-remove-action` and `data-armed` remain only as hooks for the
 e2e specs.
+
+Sign-in's second factor: the code step (`/auth/mfa`) is utilities, and
+`features/auth/styles/mfa.css` is gone. The page and its `loading.tsx` share
+one frame, `MfaChallengeFrame` and `MfaChallengeSkeleton` in
+`features/auth/components/mfa-challenge-frame.tsx`. A six-digit code is the
+`OtpInput` primitive (`components/ui/otp-input.tsx`, its pure logic in
+`otp-input-model.ts`): one cell per digit holding one value string, a pasted
+or autofilled code filling every cell, `autocomplete="one-time-code"` on the
+first cell, each cell labelled "Dígito N de 6" in three languages, and
+`onComplete` when the code is whole (the caller decides whether that
+submits). Use it for every authenticator code; Settings' two-factor screens
+and the presence proof use it through `SecondFactorCodeField`, which adds the
+switch to a recovery code. The rules that still named the old classes
+(`.mfa-challenge-card` in `settings/styles/preferences.css`,
+`.mfa-factor-picker` and `@keyframes mfa-card-in` in
+`styles/state-overrides.css`) were removed with the page.
+
+Developer portal: one calm surface. The page sits on `bg-panel`, framed by
+the header and the sidebar on `bg-canvas` (no glass), each ruled off by a
+hairline, so a group on the page (`portalCard`) is an outline on the page's
+own colour, never a panel floating on a darker ground; inputs are wells
+(`bg-inset`) and secondary buttons are filled (`bg-raised`). The frame runs
+edge to edge, so it drops the site's scrollbar gutter. The strings live in
+`features/developers/components/portal/portal-ui.ts` (`portalCard`,
+`portalTitle`, `portalLead`, `portalSectionTitle` and the buttons), which the
+Arcade pages of the portal (`ArcadeHeading`) and their skeletons read too.
+Each page and its route's `loading.tsx` share one placeholder
+(`PortalHomeSkeleton`, `AppsGridSkeleton`, `AppPageSkeleton`,
+`ArcadePageSkeleton`), and the route's sidebar placeholder opens the section
+the real sidebar opens on a phone. The sidebar's sections remember a fold on
+this browser (localStorage); a full load draws the kept folds before
+hydration from an attribute an inline script sets on `<html>`
+(`data-portal-folded`, in `portal-sidebar.tsx`), so a folded section never
+paints open and then snaps shut.
 
 Next: the rest of the layout (header, footer, page frame), then feature by
 feature: global search,

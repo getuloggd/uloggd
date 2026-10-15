@@ -24,6 +24,7 @@ import {
   arcadeErrorMessage,
   arcadeRefusalFrom,
 } from "@/features/arcade/refusal-messages";
+import { announceAppsChanged } from "@/features/developers/components/portal/portal-ui";
 import { ApiError, api } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { withDraftMedia, withReleaseCheck } from "./portal-rules";
@@ -35,7 +36,11 @@ import { signInNeedFor, type SignInNeed } from "./sign-in-again";
  * keeps the section mounted across them), the way the portal shares its
  * apps: moving between Visão geral, Página da loja, Lançamentos and Dados
  * dos jogadores reads nothing again, and a write's answer replaces the copy
- * in place.
+ * in place. Every write that changes where the game stands (turning Arcade
+ * on, a release saved, checked, sent, withdrawn or made live, the store page
+ * saved or sent, the game removed) also asks the portal to read its apps
+ * list again (`announceAppsChanged`), so the home and the grid follow; the
+ * page itself does not wait for it.
  */
 
 export type ArcadePortalState =
@@ -185,9 +190,11 @@ export function ArcadePortalProvider({
     setState((current) =>
       current.phase === "ready" ? { ...current, app } : current,
     );
+    announceAppsChanged();
   }, []);
 
   const storeRelease = useCallback((release: Release) => {
+    announceAppsChanged();
     setState((current) => {
       if (current.phase !== "ready" || !current.app) return current;
       const known = current.app.releases.some((one) => one.id === release.id);
@@ -206,6 +213,7 @@ export function ArcadePortalProvider({
   }, []);
 
   const storeListing = useCallback((listing: Listing) => {
+    announceAppsChanged();
     setState((current) => {
       if (current.phase !== "ready" || !current.app) return current;
       const drafted = listing.status === "draft";
@@ -224,6 +232,7 @@ export function ArcadePortalProvider({
   }, []);
 
   const storeCheck = useCallback((releaseId: string, check: UrlCheck) => {
+    announceAppsChanged();
     setState((current) =>
       current.phase === "ready" && current.app
         ? { ...current, app: withReleaseCheck(current.app, releaseId, check) }

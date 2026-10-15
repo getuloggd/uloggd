@@ -8,7 +8,7 @@ El juego se ejecuta en un iframe, en una página de uloggd hecha solo para ese
 juego. La política de la página deja que el frame contenga tu origen y ningún
 otro, y el frame queda cubierto hasta que el SDK completa el handshake.
 
-## El sandbox
+## El sandbox [#sandbox]
 
 ```html
 <iframe
@@ -35,7 +35,7 @@ presentación. En la práctica:
   los enlaces a tu política de privacidad, tus términos y tu soporte.
 - `alert`, `confirm` y `prompt` no hacen nada. Dibuja tus propios diálogos.
 
-## Permisos
+## Permisos [#permissions]
 
 El atributo `allow` delega `autoplay` y `gamepad`. Todo lo demás se niega, con
 el atributo y con la Permissions-Policy de la página del reproductor: cámara,
@@ -45,13 +45,19 @@ de ventanas, detección de inactividad, picture-in-picture, las APIs del
 privacy sandbox y el acceso a la red local. Firefox ignora la cabecera
 Permissions-Policy.
 
+El acceso a la red local se niega en todas las páginas de uloggd menos una: la
+página de tu [URL de desarrollo](/developers/docs/arcade/testing#local-url), y
+solo cuando esa URL está en tu propia máquina. Allí, la política de la página y
+el `allow` del frame dejan que el frame alcance ese origen local, y nada más de
+tu red. El navegador todavía puede preguntarte antes.
+
 La pantalla completa es de la página de uloggd, y el juego la pide con el SDK
 (abajo).
 
 La primera petición a tu URL de entrada lleva `Referer: https://uloggd.com/`,
 nunca la ruta de la página.
 
-## Almacenamiento y cookies
+## Almacenamiento y cookies [#storage-and-cookies]
 
 - **El almacenamiento está particionado** por el sitio superior.
   localStorage, IndexedDB, la Cache API y los service workers dentro de uloggd
@@ -70,7 +76,7 @@ nunca la ruta de la página.
   servidor hoy, y las verificaciones de uloggd no lo ven. Si usas uno, ata su
   caché al build.
 
-## Un documento, de principio a fin
+## Un documento, de principio a fin [#one-document]
 
 - Cualquier navegación del frame saca el juego de la pantalla: un segundo
   evento `load`, un canal de mensajes cerrado o una navegación que bloqueó la
@@ -85,7 +91,7 @@ nunca la ruta de la página.
 - Nunca llames a `history.back()`: desde un frame con sandbox puede mover la
   pestaña entera del jugador.
 
-## Empezar, seguir vivo, cerrar
+## Empezar, seguir vivo, cerrar [#lifecycle]
 
 - **Handshake.** `createArcadeSDK` envía a uloggd un handshake, y uloggd
   responde con un canal de mensajes privado. El frame queda cubierto hasta
@@ -106,7 +112,7 @@ nunca la ruta de la página.
   rechazan al instante, y los frames en marcha se cierran con el código 4010
   en menos de 60 segundos.
 
-## Pantalla completa y bloqueo del puntero
+## Pantalla completa y bloqueo del puntero [#fullscreen-and-pointer-lock]
 
 - El frame no puede pasar a pantalla completa por su cuenta. Llama a
   `arcade.commands.requestFullscreen()` desde un clic o una tecla: uloggd pone
@@ -120,7 +126,7 @@ nunca la ruta de la página.
   Responder y avisa que Esc libera el puntero, y el diálogo se abre desde ese
   clic. Sin la capacidad, `authorize` abre el diálogo directamente.
 
-## Parámetros de apertura
+## Parámetros de apertura [#launch-parameters]
 
 uloggd añade su propia query a tu URL de entrada:
 
@@ -128,20 +134,20 @@ uloggd añade su propia query a tu URL de entrada:
 ?frame_id=Q1r9...&instance_id=0b7e...&platform=desktop&locale=es&mode=live&protocol=1
 ```
 
-| Parámetro     | Valor                                                                                              |
-| ------------- | -------------------------------------------------------------------------------------------------- |
-| `frame_id`    | 22 caracteres base64url, que el SDK usa en el handshake.                                           |
-| `instance_id` | Un uuid de esta partida.                                                                           |
-| `platform`    | `desktop` o `mobile`.                                                                              |
-| `locale`      | `pt-BR`, `en` o `es`.                                                                              |
-| `mode`        | `live`, o `test` cuando abres un lanzamiento tuyo en modo de prueba. Quien revisa juega en `live`. |
-| `protocol`    | `1`.                                                                                               |
+| Parámetro     | Valor                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `frame_id`    | 22 caracteres base64url, que el SDK usa en el handshake.                                                                  |
+| `instance_id` | Un uuid de esta partida.                                                                                                  |
+| `platform`    | `desktop` o `mobile`.                                                                                                     |
+| `locale`      | `pt-BR`, `en` o `es`.                                                                                                     |
+| `mode`        | `live`, o `test` cuando abres un lanzamiento tuyo en modo de prueba o tu URL de desarrollo. Quien revisa juega en `live`. |
+| `protocol`    | `1`.                                                                                                                      |
 
 Nada en ella identifica al jugador, así que tus registros y analíticas pueden
 guardarla. El SDK la lee por ti, y los mismos valores llegan en `context`
 cuando `ready()` se resuelve.
 
-## Límites que debes conocer
+## Límites que debes conocer [#limits]
 
 - La revisión certifica un momento, no un build. Las verificaciones diarias,
   las nuevas revisiones, las denuncias de jugadores y la suspensión son como

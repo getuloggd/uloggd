@@ -4,9 +4,13 @@ import test from "node:test";
 import { hasDatabase, withRollback, type Tx } from "./harness.mts";
 import {
   act,
+  approve,
   asSuperuser,
+  check,
   consent,
   dataEvents,
+  draftGame,
+  freshSlug,
   launch,
   liveGame,
   person,
@@ -242,10 +246,11 @@ test(
         last_error: "status_500",
       });
 
-      // Seven days on, the next failure is final. The owner was emailed at
-      // the first failure today; a day later they are emailed again.
+      // Seven days after its first attempt (0129: not after it was written),
+      // the next failure is final. The owner was emailed at the first
+      // failure today; a day later they are emailed again.
       await tx.query(
-        "update private.arcade_data_events set created_at = now() - interval '7 days', next_attempt_at = now() - interval '1 second' where id = $1",
+        "update private.arcade_data_events set created_at = now() - interval '7 days', first_attempted_at = now() - interval '7 days', next_attempt_at = now() - interval '1 second' where id = $1",
         [id],
       );
       await tx.query(
@@ -275,6 +280,7 @@ test(
         pending: 0,
         failed: 1,
         oldest_pending_at: null,
+        held: 0,
       });
 
       // A second failure the same day is not the first.
@@ -576,3 +582,261 @@ test("a consent that renames counts as a rename", skip, async () => {
     );
   });
 });
+
+/**
+ * The owner's own grant on a game with no events URL yet (a draft release
+ * names one, but only a live or approved release's counts): a test play,
+ * consent, then a revoke, which writes one event. Answers the game.
+ */
+async function heldEvent(tx: Tx) {
+  const game = await draftGame(tx);
+  await check(tx, game.owner, game.app, game.release, "manual");
+  const record = await launch(tx, game.owner, "test", game.release);
+  await consent(tx, record.instance_id);
+  await tx.query("select public.revoke_arcade_grant($1)", [game.app]);
+  await asSuperuser(tx);
+  return game;
+}
+
+/** What the worker leases now, of this app's events. */
+async function leasedOf(tx: Tx, app: string) {
+  await act(tx, "backend");
+  const leases = await tx.query<{ event_id: string; lease_token: string }>(
+    "select * from private.claim_arcade_data_events(10)",
+  );
+  await asSuperuser(tx);
+  const mine = await tx.query<{ id: string }>(
+    "select id::text from private.arcade_data_events where id = any($1::uuid[]) and app_id = $2",
+    [leases.map((lease) => lease.event_id), app],
+  );
+  return leases.filter((lease) =>
+    mine.some((row) => row.id === lease.event_id),
+  );
+}
+
+test(
+  "an event of a game with no events URL waits unleased, and gets its week once a URL exists",
+  skip,
+  async () => {
+    await withRollback(async (tx) => {
+      await quietQueue(tx);
+      const game = await heldEvent(tx);
+      const ownerView = async () => {
+        await act(tx, "authenticated", game.owner);
+        const [row] = await tx.query<{
+          view: { data_events: Record<string, unknown> };
+        }>("select public.arcade_owner_view($1) as view", [game.app]);
+        return row.view.data_events;
+      };
+
+      // Held: never leased, never attempted, nobody emailed, however long it
+      // waits. Still pending, as v1 has always counted it, and `held` says
+      // it waits for a URL.
+      assert.deepEqual(await leasedOf(tx, game.app), []);
+      const waiting = await ownerView();
+      assert.deepEqual(
+        [waiting.pending, waiting.failed, waiting.held],
+        [1, 0, 1],
+      );
+      assert.ok(waiting.oldest_pending_at, "the held event is the oldest");
+      await asSuperuser(tx);
+      await tx.query(
+        "update private.arcade_data_events set created_at = now() - interval '10 days', next_attempt_at = now() - interval '10 days' where app_id = $1",
+        [game.app],
+      );
+      assert.deepEqual(await leasedOf(tx, game.app), []);
+      const [waited] = await tx.query<{
+        attempts: number;
+        first_attempted_at: string | null;
+        mailed: string | null;
+      }>(
+        `select e.attempts, e.first_attempted_at, a.data_events_mailed_at as mailed
+           from private.arcade_data_events e join public.arcade_apps a on a.id = e.app_id
+          where e.app_id = $1`,
+        [game.app],
+      );
+      assert.deepEqual(waited, {
+        attempts: 0,
+        first_attempted_at: null,
+        mailed: null,
+      });
+
+      // A release naming a URL is approved: the event is due, and leased.
+      await approve(tx, game.release);
+      const due = await ownerView();
+      assert.equal(due.pending, 1);
+      assert.equal(due.held, 0);
+      assert.ok(due.oldest_pending_at);
+      const [lease] = await leasedOf(tx, game.app);
+      assert.ok(lease, "leased once a URL exists");
+      const [stamped] = await tx.query<{ first: boolean }>(
+        "select first_attempted_at = now() as first from private.arcade_data_events where id = $1",
+        [lease.event_id],
+      );
+      assert.equal(stamped.first, true);
+
+      // Ten days held is not ten days of retries: the first failure is a
+      // retry, not final. It is the app's first failure, so the owner is
+      // told, once, as for any first failure (5.5).
+      await act(tx, "backend");
+      const [failed] = await tx.query<{ outcome: Record<string, unknown> }>(
+        "select private.complete_arcade_data_event($1, $2, false, 'http_500') as outcome",
+        [lease.event_id, lease.lease_token],
+      );
+      assert.deepEqual(failed.outcome, {
+        state: "retry",
+        app_id: game.app,
+        first_failure_today: true,
+      });
+    });
+  },
+);
+
+test(
+  "an event already retrying before 0129 keeps its week; one never attempted starts its own",
+  skip,
+  async () => {
+    await withRollback(async (tx) => {
+      await quietQueue(tx);
+      const game = await liveGame(tx, {
+        url: `https://${freshSlug("week")}.example.com/play/`,
+      });
+      const retrying = await grantedPlayer(tx, game.slug, "Primeira");
+      const fresh = await grantedPlayer(tx, game.slug, "Segunda");
+      for (const who of [retrying, fresh]) {
+        await act(tx, "authenticated", who.player);
+        await tx.query("select public.revoke_arcade_grant($1)", [game.app]);
+      }
+      // Both written eight days ago; the first was attempted twice by the
+      // previous build, which stamped no first attempt.
+      await asSuperuser(tx);
+      await tx.query(
+        `update private.arcade_data_events
+            set created_at = now() - interval '8 days',
+                next_attempt_at = now() - interval '1 second',
+                attempts = case when subject = $2 then 2 else 0 end,
+                first_attempted_at = null
+          where app_id = $1`,
+        [game.app, retrying.subject],
+      );
+      const leases = await leasedOf(tx, game.app);
+      assert.equal(leases.length, 2);
+      const stamped = await tx.query<{
+        subject: string;
+        from_written: boolean;
+      }>(
+        `select subject::text, first_attempted_at = created_at as from_written
+           from private.arcade_data_events where app_id = $1 order by subject`,
+        [game.app],
+      );
+      assert.deepEqual(
+        Object.fromEntries(
+          stamped.map((row) => [row.subject, row.from_written]),
+        ),
+        { [retrying.subject]: true, [fresh.subject]: false },
+      );
+      // So the one that was retrying fails now, past its seven days, and the
+      // other retries.
+      await act(tx, "backend");
+      const outcomes: Record<string, unknown> = {};
+      for (const lease of leases) {
+        const [row] = await tx.query<{ outcome: { state: string } }>(
+          "select private.complete_arcade_data_event($1, $2, false, 'http_500') as outcome",
+          [lease.event_id, lease.lease_token],
+        );
+        await asSuperuser(tx);
+        const [{ subject }] = await tx.query<{ subject: string }>(
+          "select subject::text from private.arcade_data_events where id = $1",
+          [lease.event_id],
+        );
+        outcomes[subject] = row.outcome.state;
+        await act(tx, "backend");
+      }
+      assert.deepEqual(outcomes, {
+        [retrying.subject]: "failed",
+        [fresh.subject]: "retry",
+      });
+    });
+  },
+);
+
+test(
+  "the prune drops a held event 30 days after its first attempt or its writing, and keeps a younger one, or one with a URL",
+  skip,
+  async () => {
+    await withRollback(async (tx) => {
+      const held = await heldEvent(tx);
+      // Three more held events: the owner consents again and renames.
+      for (const nickname of ["Outro Nome", "Mais Um Nome", "Nome Final"]) {
+        const record = await launch(tx, held.owner, "test", held.release);
+        await consent(tx, record.instance_id, nickname);
+      }
+      await asSuperuser(tx);
+      const events = await tx.query<{ id: string }>(
+        "select id::text from private.arcade_data_events where app_id = $1 order by created_at, id",
+        [held.app],
+      );
+      assert.equal(events.length, 4);
+      const [old, young, triedLongAgo, triedLately] = events.map(
+        (event) => event.id,
+      );
+      await tx.query(
+        "update private.arcade_data_events set created_at = now() - interval '31 days' where id = $1",
+        [old],
+      );
+      await tx.query(
+        "update private.arcade_data_events set created_at = now() - interval '29 days' where id = $1",
+        [young],
+      );
+      // Two attempted while a URL existed and held again since it went: the
+      // 30 days run from the first attempt, so the one attempted 31 days ago
+      // goes (its seven days are long over) and the one attempted 29 days
+      // ago stays, though both were written 40 days ago.
+      for (const [id, days, attempts] of [
+        [triedLongAgo, 31, 3],
+        [triedLately, 29, 1],
+      ] as const)
+        await tx.query(
+          `update private.arcade_data_events
+              set created_at = now() - interval '40 days',
+                  first_attempted_at = now() - make_interval(days => $2::int),
+                  attempts = $3, last_error = 'http_500'
+            where id = $1`,
+          [id, days, attempts],
+        );
+      // An event of a game with a URL is never dropped unattempted.
+      const live = await liveGame(tx, {
+        url: `https://${freshSlug("held")}.example.com/play/`,
+      });
+      const player = await person(tx, 30);
+      const played = await launch(tx, player, "live", live.slug);
+      await consent(tx, played.instance_id);
+      await tx.query("select public.revoke_arcade_grant($1)", [live.app]);
+      await asSuperuser(tx);
+      await tx.query(
+        "update private.arcade_data_events set created_at = now() - interval '31 days' where app_id = $1",
+        [live.app],
+      );
+
+      await act(tx, "backend");
+      await tx.query("select private.prune_arcade()");
+      await asSuperuser(tx);
+      const left = await tx.query<{ id: string }>(
+        "select id::text from private.arcade_data_events where app_id = any($1::uuid[]) order by app_id",
+        [[held.app, live.app]],
+      );
+      assert.equal(left.length, 3);
+      for (const kept of [young, triedLately])
+        assert.ok(
+          left.some((row) => row.id === kept),
+          kept,
+        );
+      for (const gone of [old, triedLongAgo])
+        assert.equal(
+          left.some((row) => row.id === gone),
+          false,
+          gone,
+        );
+    });
+  },
+);

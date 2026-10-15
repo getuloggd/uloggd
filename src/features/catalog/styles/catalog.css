@@ -14,7 +14,6 @@
   border: 1px solid var(--surface-border);
   border-radius: 13px;
   background: var(--console-panel);
-  animation: catalog-hero-in var(--motion-normal) var(--ease-out) both;
 }
 .catalog-search-hero-copy {
   display: grid;
@@ -123,7 +122,6 @@
   color: var(--tonal-brand-text);
   font-size: 0.6875rem;
   font-weight: 560;
-  animation: catalog-chip-in var(--motion-quick) var(--ease-out) both;
 }
 .catalog-active-filters > a.entity-active-filter {
   border-color: rgb(88 101 242 / 24%);
@@ -586,7 +584,6 @@
 .catalog-results-panel {
   position: relative;
   min-width: 0;
-  animation: catalog-panel-in var(--motion-normal) var(--ease-out) 70ms both;
   transition: opacity var(--motion-quick) var(--ease-out);
 }
 .catalog-context-rail {
@@ -830,8 +827,6 @@
 }
 .catalog-result-entry {
   min-width: 0;
-  animation: catalog-panel-in var(--motion-normal) var(--ease-out) both;
-  animation-delay: calc(var(--result-index) * 24ms);
 }
 .catalog-results-empty {
   display: grid;
@@ -970,8 +965,6 @@
     top: 80px;
     display: grid;
     gap: 12px;
-    animation: catalog-rail-in var(--motion-normal) var(--ease-out)
-      var(--motion-instant) both;
   }
 }
 @media (max-width: 960px) {
@@ -1084,12 +1077,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .catalog-active-filters button,
-  .catalog-search-hero,
   .catalog-filter-group[open] > div,
-  .catalog-results-panel,
-  .catalog-context-rail,
-  .catalog-result-entry,
   .catalog-search-page[data-pending] .catalog-results-panel::before {
     animation: none;
     transform: none;

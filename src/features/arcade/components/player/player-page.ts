@@ -2,8 +2,14 @@ import "server-only";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import type { DevOverrideResponse } from "@/features/arcade/contracts";
+import {
+  arcadeRefusalFrom,
+  isArcadeRefusalReason,
+} from "@/features/arcade/refusal-messages";
 import type { DeveloperApp } from "@/features/developers/app-types";
 import { serverApi, settleServer } from "@/server/api/api-server";
+import type { OverrideUnpinned } from "./player-stage";
 import { getAuthUser } from "@/server/auth/session";
 import {
   PINNED_ORIGIN_HEADER,
@@ -56,11 +62,45 @@ export async function requirePlayerSession(lang: string, path: string) {
 }
 
 /**
- * The app an owner's test belongs to, through the owner-only route, which
- * answers 404 for an app that is not the reader's. Read once per request:
- * the test's layout decides the 404 with it, and the page draws the bar's
- * name and icon from the same answer.
+ * The app an owner's test or development URL belongs to, through the
+ * owner-only route, which answers 404 for an app that is not the reader's.
+ * Read once per request: the layout decides the 404 with it, and the page
+ * draws the bar's name and icon from the same answer.
  */
 export const readTestApp = cache((id: string) =>
   settleServer(serverApi.get<{ data: DeveloperApp }>(`/account/apps/${id}`)),
 );
+
+/**
+ * Why a development URL's page has no policy, from the owner's read of it
+ * (`GET /arcade/override`), which answers what a launch would refuse with:
+ * none saved, expired, what blocks it, or the read's own refusal (a session
+ * that still owes its code reads `mfa_required`). Null when the answer says
+ * nothing more than that it would open, and the cover says it in general
+ * words. Asked only when the proxy pinned nothing.
+ */
+export function overrideUnpinnedFrom(read: {
+  data: DevOverrideResponse | null;
+  error: unknown;
+}): OverrideUnpinned | null {
+  if (read.data) {
+    const override = read.data.data.override;
+    if (!override) return { why: "none" };
+    if (override.expired) return { why: "expired" };
+    return override.blocked_reason
+      ? { why: "refused", reason: override.blocked_reason }
+      : null;
+  }
+  const { reason } = arcadeRefusalFrom(read.error);
+  return isArcadeRefusalReason(reason) ? { why: "refused", reason } : null;
+}
+
+export async function readOverrideUnpinned(appId: string) {
+  return overrideUnpinnedFrom(
+    await settleServer(
+      serverApi.get<DevOverrideResponse>(
+        `/account/apps/${encodeURIComponent(appId)}/arcade/override`,
+      ),
+    ),
+  );
+}

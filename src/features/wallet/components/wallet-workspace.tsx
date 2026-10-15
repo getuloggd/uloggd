@@ -268,18 +268,17 @@ export function WalletWorkspace({
           </p>
         </header>
         <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-          {ranked.map((holding, index) => {
+          {ranked.map((holding) => {
             const missing = holding.amount === 0;
             return (
               <li
                 key={holding.mineral}
                 className={cn(
-                  "flex animate-[portal-card-in_260ms_cubic-bezier(0.2,0.8,0.2,1)_both] flex-col items-center gap-3 rounded-14 px-3 pt-6 pb-4 text-center motion-reduce:animate-none",
+                  "flex flex-col items-center gap-3 rounded-14 px-3 pt-6 pb-4 text-center",
                   missing
                     ? "border border-dashed border-line-strong"
                     : "border border-line bg-panel",
                 )}
-                style={{ animationDelay: `${index * 40}ms` }}
               >
                 <MineralArt
                   mineral={holding.mineral}

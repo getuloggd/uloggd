@@ -447,7 +447,7 @@ export function SafetyPage({
           <div className="flex max-w-[720px] flex-col gap-3">
             <h2
               id="safety-children"
-              className="text-[clamp(1.5rem,3vw,2rem)] leading-[1.1] font-[740] tracking-[-0.035em] text-fg"
+              className="text-[clamp(1.5rem,3vw,2rem)] leading-[1.1] font-[740] tracking-[-0.035em] text-balance text-fg"
             >
               {t(
                 "Crianças e adolescentes",

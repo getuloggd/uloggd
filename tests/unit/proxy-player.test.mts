@@ -4,6 +4,10 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
+import {
+  overridePermissionsPolicy,
+  playerPermissionsPolicy,
+} from "@/shared/security/content-security-policy";
 
 /**
  * The proxy's Arcade player branch (arcade.md 4.2), run for real in a child
@@ -25,6 +29,7 @@ const require = createRequire(import.meta.url);
 type Case = {
   name: string;
   path: string;
+  site?: string;
   headers?: Record<string, string>;
   session?: "none" | "signed-in" | "owes-mfa" | "throws";
   policy?:
@@ -533,4 +538,269 @@ test("a signed-in visit to the login page goes on to its next, never back to the
   assert.equal(at("itself").pathname, "/en");
   assert.equal(at("elsewhere").pathname, "/en");
   assert.equal(at("elsewhere").host, at("next").host);
+});
+
+/**
+ * The development URL's player document (arcade.md 7): the app's owner
+ * frames a URL they set, on loopback or https with a port. Its target is the
+ * app, its policy answer names the base release (which the path does not
+ * carry), and only its final answer gets the widened policy.
+ */
+const OVERRIDE = `/en/developers/applications/${APP}/arcade/override/play`;
+const BASE_RELEASE = "22222222-3333-4444-8555-666666666666";
+const LOCAL = "http://localhost:5173";
+const SITE = "https://uloggd.com";
+const CEILING = playerPermissionsPolicy();
+const overrideAt = (origin: string, app: unknown = APP) => ({
+  status: 200,
+  body: { origin, app_id: app, release_id: BASE_RELEASE },
+});
+
+test("the development URL's page needs a session that passed its second factor, and frames nothing before", async () => {
+  const { answers } = await probe([
+    {
+      name: "signed out",
+      path: `${OVERRIDE}?from=portal`,
+      site: SITE,
+      policy: overrideAt(LOCAL),
+    },
+    {
+      name: "owes mfa",
+      path: OVERRIDE,
+      site: SITE,
+      headers: { ...COOKIE, "x-uloggd-frame-origin": LOCAL },
+      session: "owes-mfa",
+      policy: overrideAt(LOCAL),
+    },
+    {
+      name: "trailing slash",
+      path: `${OVERRIDE}/`,
+      site: SITE,
+      headers: COOKIE,
+      session: "signed-in",
+      policy: overrideAt(LOCAL),
+    },
+    {
+      name: "uppercase",
+      path: OVERRIDE.toUpperCase().replace("/EN/", "/en/"),
+      site: SITE,
+      headers: COOKIE,
+      session: "signed-in",
+      policy: overrideAt(LOCAL),
+    },
+    {
+      name: "not an app",
+      path: "/en/developers/applications/not-a-uuid/arcade/override/play",
+      site: SITE,
+      headers: COOKIE,
+      session: "signed-in",
+      policy: overrideAt(LOCAL),
+    },
+  ]);
+  const login = new URL(answers["signed out"].location!);
+  assert.equal(answers["signed out"].status, 307);
+  assert.equal(login.pathname, "/en/login");
+  assert.equal(login.searchParams.get("next"), `${OVERRIDE}?from=portal`);
+  const mfa = new URL(answers["owes mfa"].location!);
+  assert.equal(answers["owes mfa"].status, 307);
+  assert.equal(mfa.pathname, "/en/auth/mfa");
+  assert.equal(mfa.searchParams.get("next"), OVERRIDE);
+  for (const name of ["trailing slash", "uppercase", "not an app"]) {
+    assert.equal(answers[name].status, 404, name);
+    assert.match(answers[name].rewrite ?? "", /\/en\/not-found$/, name);
+  }
+  for (const [name, answer] of Object.entries(answers)) {
+    // The ceiling, untouched, and nothing framed: the loopback grant is
+    // only ever on the document that pinned its origin.
+    playerHeaders(answer, ["'none'"]);
+    assert.equal(answer.permissions, CEILING, name);
+    assert.deepEqual(answer.reached, [], `${name} asked for a policy`);
+    assert.equal(answer.pinned, null, name);
+    assert.ok(!answer.overridden?.includes("x-uloggd-frame-origin"), name);
+  }
+});
+
+test("the development URL pins its own origin by app, and only its final document is widened", async () => {
+  const { answers } = await probe([
+    {
+      name: "loopback",
+      // The kind is the path's, whatever the query says.
+      path: `${OVERRIDE}?kind=live&target=star-hopper`,
+      site: SITE,
+      headers: { ...COOKIE, "x-uloggd-frame-origin": "https://evil.example" },
+      session: "signed-in",
+      policy: overrideAt(LOCAL),
+    },
+    {
+      name: "https with a port",
+      path: OVERRIDE,
+      site: SITE,
+      headers: COOKIE,
+      session: "signed-in",
+      policy: overrideAt("https://dev.studio.io:8443"),
+    },
+    {
+      // The answer's release is the base release, never in the path; an
+      // answer without one still pins.
+      name: "no release",
+      path: OVERRIDE,
+      site: SITE,
+      headers: COOKIE,
+      session: "signed-in",
+      policy: {
+        status: 200,
+        body: { origin: LOCAL, app_id: APP, release_id: null },
+      },
+    },
+    {
+      // Another loopback name than the site's own is another site.
+      name: "local site, other name",
+      path: OVERRIDE,
+      headers: COOKIE,
+      session: "signed-in",
+      policy: overrideAt("http://my-game.localhost:5173"),
+    },
+  ]);
+  const loopback = answers.loopback;
+  assert.equal(loopback.status, 200);
+  assert.equal(loopback.next, "1");
+  playerHeaders(loopback, [LOCAL]);
+  assert.equal(loopback.pinned, LOCAL);
+  assert.ok(loopback.overridden?.includes("x-uloggd-frame-origin"));
+  assert.deepEqual(loopback.reached, [
+    `/api/arcade/frame-policy?kind=override&target=${APP} cookie=uloggd.session_token=fixture-token`,
+  ]);
+  assert.equal(loopback.permissions, overridePermissionsPolicy(LOCAL));
+  assert.notEqual(loopback.permissions, CEILING);
+  assert.match(
+    loopback.permissions!,
+    /(^|, )local-network-access=\("http:\/\/localhost:5173"\)(,|$)/,
+  );
+  assert.match(
+    loopback.permissions!,
+    /(^|, )loopback-network=\("http:\/\/localhost:5173"\)(,|$)/,
+  );
+  assert.match(loopback.permissions!, /(^|, )local-network=\(\)(,|$)/);
+
+  const https = answers["https with a port"];
+  playerHeaders(https, ["https://dev.studio.io:8443"]);
+  assert.equal(https.pinned, "https://dev.studio.io:8443");
+  // Not loopback: the ceiling, exactly.
+  assert.equal(https.permissions, CEILING);
+
+  playerHeaders(answers["no release"], [LOCAL]);
+  assert.equal(answers["no release"].pinned, LOCAL);
+
+  const local = answers["local site, other name"];
+  playerHeaders(local, ["http://my-game.localhost:5173"]);
+  assert.equal(
+    local.permissions,
+    overridePermissionsPolicy("http://my-game.localhost:5173"),
+  );
+});
+
+test("a development URL that is not the app's, or is on the site's own hostname, pins nothing", async () => {
+  const forged = { ...COOKIE, "x-uloggd-frame-origin": LOCAL };
+  const cases: Omit<Case, "path">[] = [
+    {
+      name: "other app",
+      policy: overrideAt(LOCAL, "11111111-2222-4333-8444-555555555555"),
+    },
+    { name: "no app", policy: overrideAt(LOCAL, null) },
+    { name: "app as array", policy: overrideAt(LOCAL, [APP]) },
+    // A local run of the site: the game would share its cookies.
+    {
+      name: "site hostname",
+      site: "http://localhost:3100",
+      policy: overrideAt(LOCAL),
+    },
+    {
+      name: "site hostname, same port",
+      site: "http://localhost:3100",
+      policy: overrideAt("http://localhost:3100"),
+    },
+    {
+      // Next writes 127.0.0.1 as localhost in `nextUrl`; the Host header is
+      // what the browser used.
+      name: "site address",
+      site: "http://127.0.0.1:3100",
+      policy: overrideAt("http://127.0.0.1:5173"),
+    },
+    {
+      // Behind a router the request's URL names the listener, not the site:
+      // the browser's Host still decides.
+      name: "listener name",
+      site: "http://replica-7f3a:80",
+      headers: { host: "localhost:3100" },
+      policy: overrideAt(LOCAL),
+    },
+    {
+      name: "forwarded host",
+      site: "http://replica-7f3a:80",
+      headers: { "x-forwarded-host": "edge.example, localhost:3100" },
+      policy: overrideAt(LOCAL),
+    },
+    { name: "ipv6 loopback", policy: overrideAt("http://[::1]:5173") },
+    { name: "private address", policy: overrideAt("http://10.0.0.5:3000") },
+    {
+      name: "cleartext public",
+      policy: overrideAt("http://dev.studio.io:8080"),
+    },
+    { name: "uloggd", policy: overrideAt("https://uloggd.com:8443") },
+    { name: "path", policy: overrideAt(`${LOCAL}/play`) },
+    { name: "injection", policy: overrideAt(`${LOCAL}; script-src *`) },
+    { name: "self", policy: overrideAt("'self'") },
+    {
+      name: "refused",
+      policy: { status: 403, body: { origin: LOCAL, app_id: APP } },
+    },
+    { name: "unreachable", policy: { throws: "ECONNREFUSED" } },
+    { name: "not json", policy: { text: "<html>" } },
+  ];
+  const { answers } = await probe(
+    cases.map((item) => ({
+      site: SITE,
+      session: "signed-in" as const,
+      ...item,
+      path: OVERRIDE,
+      headers: { ...forged, ...item.headers },
+    })),
+  );
+  for (const { name } of cases) {
+    const answer = answers[name];
+    assert.equal(answer.status, 200, name);
+    assert.equal(answer.next, "1", name);
+    playerHeaders(answer, ["'none'"]);
+    assert.equal(answer.permissions, CEILING, name);
+    assert.equal(answer.pinned, null, name);
+    assert.ok(
+      !answer.overridden?.includes("x-uloggd-frame-origin"),
+      `${name} passed the forged header on`,
+    );
+  }
+});
+
+test("the other kinds keep the release grammar: a development URL's origin pins none of them", async () => {
+  const { answers } = await probe([
+    {
+      name: "test",
+      path: TEST,
+      site: SITE,
+      headers: COOKIE,
+      session: "signed-in",
+      policy: allowed(LOCAL),
+    },
+    {
+      name: "live",
+      path: LIVE,
+      site: SITE,
+      headers: COOKIE,
+      session: "signed-in",
+      policy: allowed("https://game.example.com:8443"),
+    },
+  ]);
+  for (const [name, answer] of Object.entries(answers)) {
+    playerHeaders(answer, ["'none'"]);
+    assert.equal(answer.permissions, CEILING, name);
+  }
 });

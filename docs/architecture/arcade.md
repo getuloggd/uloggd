@@ -1,6 +1,6 @@
 # Uloggd Arcade
 
-Status: phase 1 design, revision 4 (developer-hosted games), being built from commit `d095a46a` (latest migration then `0124_moderation_cases.sql`). The contracts between the database, the routes, the platform modules, the SDK and the interface are in [`arcade-contract.md`](arcade-contract.md). The product is called "Arcade" in pt-BR, en and es.
+Status: phase 1 design, revision 4 (developer-hosted games), built from commit `d095a46a` (latest migration then `0124_moderation_cases.sql`) and live since 2026-10-14 (`bb15233c`, migrations 0125 to 0128). Phase 1.5 is built on `18361abc` with migration 0129 (section 13). The contracts between the database, the routes, the platform modules, the SDK and the interface are in [`arcade-contract.md`](arcade-contract.md). The product is called "Arcade" in pt-BR, en and es.
 
 ## 0. Decisions and scope
 
@@ -29,14 +29,20 @@ Status: phase 1 design, revision 4 (developer-hosted games), being built from co
 - **Arcade player age floor**: a database setting, default 16 during the preview, until counsel answers on the ECA Digital (5.7). The owner can lower it to 12, the site minimum.
 - **Publishers must be 18 or older**, for contract capacity (5.6).
 - **Session only.** Every Arcade route that reads or changes a developer's or a player's Arcade state refuses API keys in phase 1.
-- **Phase 1.5** takes the owner URL override and tunnels, the Python, Go and C# verification examples, the CJS and IIFE builds, weighted random re-reviews and the origin-diff view, so phase 1 fits about five weeks.
+- **Phase 1.5** took the owner URL override and tunnels, the Python, Go and C# verification examples, the CJS and IIFE builds, weighted random re-reviews and the origin-diff view, so phase 1 fitted about five weeks. Phase 1.5 is built in one release with migration 0129:
+  - the development URL (owner override), its own player document and portal page (7);
+  - weekly re-review sampling with a quarterly floor, and the rule that the approver of a live release does not re-review it (10.2, 10.3);
+  - "O que mudou", the check diff in the console, with per-script hashes recorded by the checker (3.3, 10.1);
+  - SDK 0.2.0 with CommonJS and the script-tag IIFE (6.1);
+  - Python, Go and C# verifier examples with a conformance harness (6.4): Python proven and published, Go and C# waiting for their toolchains (13);
+  - the developer surfaces: the footer links, the `/developers` landing presenting Arcade beside the API, corrected Arcade docs with stable anchors, and a portal that shows each app's Arcade status and next step (2.2, 11).
 
 ### 0.3 What is guaranteed, and what is not
 
 Guaranteed by the browser or the database:
 
 - Game code never runs with a uloggd origin or on a uloggd site, and no uloggd credential enters the frame. The only uloggd-issued secret a game ever sees is a five-minute identity token bound to its own app.
-- The game frame can only hold the approved origin. Each player document carries a `frame-src` naming exactly that origin, and the frame stays covered until that origin completes a handshake.
+- The game frame can only hold the approved origin. Each player document carries a `frame-src` naming exactly that origin, and the frame stays covered until that origin completes a handshake. One document is the exception, and only for one person: the development URL's player document (7) pins an origin nobody proved or reviewed, the owner's own, for the owner alone and for at most 24 hours.
 - Launches, identity tokens and new player documents are refused within seconds of a suspension or kill. Running frames close within 60 s, unless the game blocks the main thread (4.5).
 
 Not guaranteed, and said so to players, developers and staff:
@@ -154,7 +160,15 @@ The portal section is `/[lang]/developers/applications/[id]/arcade/*`. `/develop
   Deleting the developer app from the portal is refused while it has an Arcade app that is not removed: "Remova do Arcade primeiro".
 
 - **Sensitive actions** are submitting a release, making one live, rolling back, submitting the listing and removing the app. Each needs an MFA-verified session that signed in recently (`signedInRecently`), is refused to keys, and emails the developer through Resend.
-- **Dados dos jogadores**: pending and failing deliveries to the data events URL.
+- **Dados dos jogadores**: pending and failing deliveries to the data events URL, and since 0129 the events held while no release names an events URL (5.5).
+- **URL de desenvolvimento** (phase 1.5): the fifth Arcade page of the portal, `/[lang]/developers/applications/[id]/arcade/override`, where the owner saves, renews and clears the development URL and opens it on uloggd (7).
+- **Every Arcade page links its guide** ("Guia"), through `arcadeGuideHref` in `src/features/docs/docs-links.ts`, and a failed gate of a check links how to fix it.
+- **The apps list knows Arcade** (phase 1.5). `GET /api/v1/account/apps` and `/{id}` carry an additive `arcade` member, `ArcadeOwnerSummary` from `public.arcade_owner_summary`, which never raises. The portal's home lists "Seus jogos no Arcade" and the apps grid badges each game, both with the next step from one pure function (`arcadeNextStep` in `src/features/arcade/components/portal/next-step.ts`). The delete dialog reads the same member, read again when the dialog opens: while the game is not removed it says so before any attempt ("Remova o jogo do Arcade primeiro e depois exclua o aplicativo"), keeps "Excluir para sempre" disabled and links the Arcade page's removal section (`#arcade-remove`). Any other refusal of the delete is named by its cause, with the answer's code.
+
+**The public pages** (phase 1.5):
+
+- The `/developers` landing presents Arcade beside the API: a two-card chooser, the API sections, then an Arcade section, a tile for each Arcade docs page and three facts. Its claims mirror `content/docs/arcade`: publishing is invite-only during the preview, players are 16 or older, games self-rate ClassInd L to 16, and the development URL tests a game before review. The 16+ figure is coupled to `private.arcade_settings.min_player_age`: lowering the floor means changing the landing, the docs and the terms in the same release.
+- The footer links Arcade (Produto, `/[lang]/arcade`), the Arcade docs (Recursos, beside "Documentação da API") and the Arcade Developer Terms (Políticas, `/[lang]/legal/arcade-developer-terms`). The terms are linked while still a draft and stay out of the sitemap until counsel approves them.
 
 ### 2.3 Golden path
 
@@ -207,6 +221,18 @@ The denylist lives in the database, and the definer functions check it.
   - The game's assets and APIs are governed by the game's own CSP, so they need no list.
   - Extra navigation origins would be useless, because any navigation unmounts the frame (4.4).
 
+**The development URL** (phase 1.5, 7) has rules of its own: `parseOverrideUrl` in `url-rules.ts`, run by the save route and again at every launch; `private.arcade_override_origin_valid`, a CHECK on the table and in the definers; and `pinnableOverrideOrigin` in the CSP builder, run by the proxy and the bridge. They differ from a release's only where the table says:
+
+| Rule                | Development URL                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parse, path, query  | as a release's: at most 512 characters, no credentials, query, fragment, backslash or `%00`, a parse that changes nothing, a clean path                                                                                                                                                                                                                                                         |
+| Loopback            | `http` or `https` on `localhost`, a name under `.localhost`, or `127.0.0.1` written exactly so, on any port. Never looked up, never fetched                                                                                                                                                                                                                                                     |
+| Public hosts        | `https` only, on any port, LDH host grammar as a release's. At save time the route resolves the name and refuses one that resolves to a private, reserved or IPv4-embedding address (`url_denied`); the URL itself is never fetched                                                                                                                                                             |
+| Refused             | `[::1]` and every other IP literal; `http` on a public host; uloggd, its look-alikes and the Square hosts; any hostname the request reached uloggd on, on any port (cookies are not isolated by port)                                                                                                                                                                                           |
+| Denylist (database) | every entry except the six ephemeral tunnels 0127 seeded (`*.trycloudflare.com`, `*.ngrok.io`, `*.ngrok.app`, `*.ngrok-free.app`, `*.loca.lt`, `*.serveo.net`) as it seeded them (no `added_by`, reason `ephemeral tunnel`), which stay refused for releases. A condition in `private.arcade_override_host_denied`, not a column: an entry staff add, or a seed lifted and added again, applies |
+| Origins             | never claimed; an origin another account's game holds is `origin_in_use`                                                                                                                                                                                                                                                                                                                        |
+| E2E                 | `ARCADE_E2E_ORIGINS` plays no part; under E2E the site itself is `http://localhost:3100`, so `http://localhost:<port>` is `url_denied` and the fixture uses `http://arcade-dev.localhost:3203`                                                                                                                                                                                                  |
+
 ### 3.2 One app per origin
 
 Two apps on one origin would share localStorage, IndexedDB, cookies and service workers inside uloggd's storage partition. One could read the other's tokens and pairwise ids, and approving one would re-admit whatever the other was suspended for. So each origin belongs to one app.
@@ -216,6 +242,7 @@ Two apps on one origin would share localStorage, IndexedDB, cookies and service 
 - **Hand-over**: the holder may give the origin to another app of the same owner, but only while it has no submitted, approved or live release on it.
 - **Removed apps**: their origins stay reserved to their owner, and to nobody once the owner's account is deleted.
 - **The docs** require one subdomain per game. The proof file's array exists only for the hand-over between apps of one developer.
+- **A development URL never claims an origin** (7). It may use an origin another game of the same owner holds, never one another account's game holds (`origin_in_use`).
 
 ### 3.3 The server-side check
 
@@ -239,7 +266,7 @@ The check runs from the replicas on Verificar URL, before submission, before app
   - a fixed `uloggd-arcade-check/1` User-Agent.
 - **Tests**: `ARCADE_E2E_ORIGINS` exempts exactly those origins from the scheme, host, port and address rules, only when `ULOGGD_E2E=1`.
 
-**What is recorded** in `arcade_url_checks`, one row per check, kept 180 days:
+**What is recorded** in `arcade_url_checks`, one row per check, kept 180 days (since 0129 the approved check of a live or previous live release is kept longer, 5.6):
 
 1. **Proof of control.** `https://{origin}/.well-known/uloggd-arcade.json` must be at most 4 KiB and parse to `{"apps": [...]}` containing the app id. Only whoever controls the origin root can publish that file, which also excludes hosts where tenants share an origin.
 2. **No redirect.** The entry answers 200 with `text/html`. A 3xx is refused, and its `Location` recorded.
@@ -247,6 +274,7 @@ The check runs from the replicas on Verificar URL, before submission, before app
 4. **Network fingerprint**: the resolved addresses, the CNAME chain, the TLS leaf issuer and SPKI sha256, and HSTS.
 5. **Signals for reviewers, never verdicts.** They are extracted with linear-time scanning (no backtracking regex over 512 KiB) from the entry document and from up to 8 same-origin scripts (1 MiB each, 4 MiB in all):
    - the entry document's sha256, and the `sdk_version` the page declares when visible;
+   - since phase 1.5, `script_hashes`: each same-origin script the checker attempted, at most 8, sorted by URL, with its URL (at most 300 characters), HTTP status (null when the fetch failed), byte count, the sha256 of the bytes read (only for a 200) and whether the read stopped at the allowance, in which case the hash covers only the start. A script's allowance is what the scripts before it in the page left (1 MiB each, 4 MiB in all), never what answered first, so an unchanged site gives the same list on every check; one the 4 MiB left nothing for is listed but never requested, with no status or hash and `truncated` set. In the diff a script without a hash or with a cut read, on either side, reads "Não lido nesta verificação", never unchanged or changed. A check made before phase 1.5 has no `script_hashes` and reads "Não registrado nesta verificação" in the diff;
    - the origins in `script`, `iframe`, `form action`, `preconnect`/`dns-prefetch` and meta refresh;
    - password and payment-looking fields;
    - "ClickFix" strings: `Win+R`, `powershell`, `mshta`, `cmd /c`, and `Ctrl+V` near "Enter";
@@ -289,17 +317,20 @@ The host appends:
 
 ### 4.1 One document per play
 
-Three pages live in a new `(player)` route group, `src/app/[lang]/(player)/`:
+Four pages live in a new `(player)` route group, `src/app/[lang]/(player)/` (the fourth since phase 1.5):
 
-| Page   | Path                                                           | Who may open it                                  |
-| ------ | -------------------------------------------------------------- | ------------------------------------------------ |
-| Live   | `/[lang]/arcade/[slug]/play`                                   | any signed-in player who passes the launch rules |
-| Review | `/[lang]/moderation/arcade/play/[releaseId]`                   | the named reviewer holding that review           |
-| Test   | `/[lang]/developers/applications/[id]/arcade/test/[releaseId]` | the app's owner; anyone else gets a 404          |
+| Page            | Path                                                           | Who may open it                                                |
+| --------------- | -------------------------------------------------------------- | -------------------------------------------------------------- |
+| Live            | `/[lang]/arcade/[slug]/play`                                   | any signed-in player who passes the launch rules               |
+| Review          | `/[lang]/moderation/arcade/play/[releaseId]`                   | the named reviewer holding that review                         |
+| Test            | `/[lang]/developers/applications/[id]/arcade/test/[releaseId]` | the app's owner; anyone else gets a 404                        |
+| Development URL | `/[lang]/developers/applications/[id]/arcade/override/play`    | the app's owner, on an MFA session; anyone else gets a 404 (7) |
+
+The development URL's portal page, `/[lang]/developers/applications/[id]/arcade/override` without `/play`, is an ordinary portal page with the site policy. Its player page names the app alone: the URL and the base release come from the database at each request. With nothing to pin, it shows why ("Nenhuma URL de desenvolvimento ativa", "A URL de desenvolvimento expirou", or "A URL de desenvolvimento não pode ser aberta agora" with the refusal) instead of a frame.
 
 - **The layout** is minimal, like `(editor)`: no sidebar, header, footer or `next/link`. It reserves `--bottom-notice`, so the cookie notice never covers the bar.
 - **Full loads only, in and out.**
-  - **In**: every entry point uses a plain `<a href>` from `arcadePlayHref`, `arcadeReviewHref` or `arcadeTestHref`. A unit test fails on `next/link`, `router.push` or `router.replace` toward the player paths.
+  - **In**: every entry point uses a plain `<a href>` from `arcadePlayHref`, `arcadeReviewHref`, `arcadeTestHref` or `arcadeOverridePlayHref`. A unit test fails on `next/link`, `router.push` or `router.replace` toward the player paths.
   - **Self-check**: before mounting anything, the page compares the path in `performance.getEntriesByType("navigation")[0].name` with `location.pathname`, and reloads itself when they differ. A soft navigation that slipped in would otherwise keep the previous document's policy.
   - **Out**: the root layout still renders components that can navigate (`CookieConsent`, `SiteContextMenu`, `InstallPrompt`). `PlayerDocumentGuard`, in the `(player)` layout:
     - turns every same-origin anchor click into `location.assign`, in the capture phase;
@@ -325,16 +356,17 @@ Three pages live in a new `(player)` route group, `src/app/[lang]/(player)/`:
 **Static headers, in `next.config.ts`:**
 
 - The site rule gains `frame-src https://www.spawnd.gg https://www.youtube-nocookie.com https://challenges.cloudflare.com`, the three origins framed today. Re-check with a grep for `<iframe` whenever the rule changes.
-- The site rule's `source` stops matching the three player paths, through a negative look-ahead. A second CSP header could only narrow the first, so the player documents must not receive the static one. A unit test runs Next's own matcher over the rule and the three paths.
+- The site rule's `source` stops matching the player paths (three in phase 1, four since phase 1.5), through a negative look-ahead. A second CSP header could only narrow the first, so the player documents must not receive the static one. A unit test runs Next's own matcher over the rule and the paths.
+- **Local Network Access is denied site-wide** (phase 1.5). The same rule sends `Permissions-Policy: local-network-access=(), local-network=(), loopback-network=()` (`sitePermissionsPolicy()`). An owner who lets uloggd.com reach their machine at Chrome's prompt, to try a development URL on localhost, grants it to the whole site. The denial is defence in depth, whose effect depends on Chrome's version: in a Chromium 149 probe, with the permission granted through DevTools, a page under it still fetched loopback. What keeps that grant away from the site's other pages is CSP: in production `connect-src` names no loopback origin on any page, and `frame-src` names one only on the development URL's player document, exactly the pinned origin and port. In Chromium `local-network-access` is an alias of `local-network` and `loopback-network`, and when a policy lists a feature twice the first entry wins.
 - `/api/:path*` gets `frame-ancestors 'none'` and `X-Frame-Options: DENY`.
 - `Cross-Origin-Opener-Policy: same-origin` goes on the store pages, the directory, `/[lang]/login` and `/[lang]/auth/*`. It becomes site-wide if phase 0 confirms no flow needs a cross-origin opener; every `window.open` in `src` already passes `noopener`. This stops a developer's page that opened uloggd from later sending that tab to a look-alike sign-in page.
 
 **Per-request headers, in `src/proxy.ts`:**
 
 - **A player branch runs first.** It runs right after the locale is found, before every other branch: the docs redirects, the E2E early return and the signout return.
-  - It matches the three paths with `PLAYER_PATH_PATTERNS`. Slugs must match `^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$` and ids must be uuids; otherwise the branch answers 404.
+  - It matches the player paths with `PLAYER_PATH_PATTERNS` (`live`, `review`, `test`, and since phase 1.5 `override`). Slugs must match `^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$` and ids must be uuids; otherwise the branch answers 404.
   - Every response it returns passes through one wrapper that sets the headers, defaulting to `frame-src 'none'`.
-- **Session.** It requires a session; a signed-out visitor is redirected to login with `next`. Review and test also require an MFA-verified session (`mfaChallengeRequired`).
+- **Session.** It requires a session; a signed-out visitor is redirected to login with `next`. Every kind but live also requires an MFA-verified session (`mfaChallengeRequired`).
 - **The policy read.** It reads `GET /api/arcade/frame-policy?kind={live|review|test}&target={slug|uuid}` through `reachApi`, not `apiReader`, which always prefixes `/api/v1`.
   - The query is built with `URLSearchParams` from the validated segments.
   - The kind comes from the matched path, never from the request.
@@ -343,6 +375,7 @@ Three pages live in a new `(player)` route group, `src/app/[lang]/(player)/`:
   - **live**: the live release's origin of a playable app. It does not depend on the viewer, and is cached in Redis for 30 s by slug.
   - **review**: the release's origin, only for the reviewer holding its claim. Never cached.
   - **test**: the release's origin, only for the app's owner and a release whose last check passed within 24 h. Never cached.
+  - **override** (phase 1.5), by app id: the development URL's origin, only for the app's owner on an MFA session while the URL is usable (7). Never cached. The proxy also refuses an origin whose hostname is one the request came in on (`requestSiteHosts`: the Host header, each `X-Forwarded-Host`, Next's hostname), and requires the answer's app to be the path's.
 
 - **The headers it sets**:
   - `Content-Security-Policy`: the site directives plus `frame-src {origin}` and `frame-ancestors 'none'`;
@@ -350,7 +383,10 @@ Three pages live in a new `(player)` route group, `src/app/[lang]/(player)/`:
   - the Permissions-Policy ceiling;
   - `Cross-Origin-Opener-Policy: same-origin`;
   - `Cache-Control: private, no-store`.
-- **Never `'self'`.** `frame-src` never includes `'self'`, so the frame can never hold a uloggd document, where `allow-same-origin` would let it reach the host. The builder re-validates the origin against `^https://[a-z0-9.-]+$`, or the exact E2E origins, and emits `frame-src 'none'` on any mismatch.
+
+  The development URL's document, once an origin is pinned, gets `overrideContentSecurityPolicy` (the same policy with `frame-src` exactly that origin, under its own grammar) and `overridePermissionsPolicy`: the ceiling, except that for a loopback origin `local-network-access` and `loopback-network` are `("<origin>")`, that origin and not `self`: with `self` in the alias's entry, which comes first, Chromium grants `local-network` (the LAN) as well. Without `self` the header delegates nothing in Chromium, where a document cannot hand its frame a feature its own origin does not hold (a Chromium 149 probe reports all three features off in the document and in the frame). Whether the frame reaches the owner's machine then rests on the permission Chrome's prompt gives the site, and the manual Chrome check in `docs/operations/arcade.md` ("Development URL, to verify after the deploy") decides whether the development URL works at all; `frame-src` is what holds the frame to the pinned origin. `local-network` stays denied, and an https development URL gets the ceiling unchanged. Its 404, login and second-factor answers keep the ceiling and frame nothing, like every other player path's.
+
+- **Never `'self'`.** `frame-src` never includes `'self'`, so the frame can never hold a uloggd document, where `allow-same-origin` would let it reach the host. The builder re-validates the origin against `^https://[a-z0-9.-]+$`, or the exact E2E origins, and emits `frame-src 'none'` on any mismatch. A development URL's origin is re-validated by `pinnableOverrideOrigin` instead: the grammar of 3.1, and never a hostname the site was reached on, whatever the port.
 - **Fail closed per document.** The proxy strips any incoming `x-uloggd-frame-origin` header and forwards the origin it pinned in that header, through `NextResponse.next({ request: { headers } })`.
   - The page reads the header with `headers()` and passes it to the player.
   - The player mounts the frame only when the launch answer's origin equals the pinned one.
@@ -375,7 +411,7 @@ fullscreen=(self)
 
 `autoplay` and `gamepad` keep their default, so the `allow` attribute can delegate them.
 
-**The edges in front of the replicas** can change the player document after it leaves the replica. Cloudflare rules must, on the three player paths:
+**The edges in front of the replicas** can change the player document after it leaves the replica. Cloudflare rules must, on every player path (the development URL's included, which is a precondition for deploying it):
 
 - bypass the cache;
 - disable content injection: Rocket Loader, Email Obfuscation, JavaScript Detections, Web Analytics injection and Zaraz.
@@ -411,6 +447,7 @@ HSTS with `includeSubDomains` is confirmed in Cloudflare. Phase 0 diffs the head
 - **The host never trusts the launch answer for these.**
   - It intersects the returned sandbox tokens and `allow` entries with constants in the client: the three tokens above plus `allow-pointer-lock`; `autoplay`, `gamepad` and the `'none'` entries.
   - It builds `src` with the URL API. Before mounting, it asserts that `new URL(src).origin` equals both the pinned origin and the launch origin, with https (loopback only for the E2E origins).
+- **Local Network Access is delegated in one case only** (phase 1.5): development-URL mode (`mountArcadeFrame(..., { developmentUrl: true })`, passed only by the development URL's page) with a loopback pinned origin. Then `allow` carries `local-network-access <origin>` and `loopback-network <origin>` in place of the `local-network-access 'none'` denial; `local-network` is never delegated. The host decides it from its own mode and pinned origin, whatever the launch lists (`frameAllow`, `LOOPBACK_GRANTS` in `bridge/frame-rules.ts`); the launch route answers the same list from `frameAllowFor(origin, {developmentUrl})` so the two ends can be compared. In that mode the origin is held to `pinnableOverrideOrigin` (loopback on http or https, or https on a public host, with a port) instead of the release grammar. In Chromium this attribute cannot delegate what the document's own origin does not hold, and the document's Permissions-Policy (4.2) leaves the document out, so it may delegate nothing: the manual Chrome check decides whether the frame reaches the owner's machine, and CSP `frame-src` is what holds the frame to the pinned origin.
 - **Never** `srcdoc`, never an `about:blank` assignment, never a reused iframe element. Each launch gets a new element, unmounted by removal. A unit test greps `src/features/arcade` for `srcdoc` and `about:blank`.
 - **Fullscreen** is the SDK command. The host container goes fullscreen with the bar visible, or uses `100dvh` on iPhone. A gesture inside the frame gives the host transient activation, which the command uses.
 - **`credentialless`, rejected for v1**:
@@ -505,7 +542,7 @@ HSTS with `includeSubDomains` is confirmed in Cloudflare. Phase 0 diffs the head
   - **A cancel** sticks until relaunch.
   - **Proof**: the grant stores the consent text version and the sha256 of the rendered text (art. 8 §2).
 
-- **Test mode** shows a permanent striped bar: "Modo de teste: versão não revisada, só você vê isto. Não digite senhas."
+- **Test mode** shows a permanent striped bar: "Modo de teste: versão não revisada, só você vê isto. Não digite senhas." On the development URL's page it reads "Modo de teste: URL de desenvolvimento, só você vê isto. Não digite senhas.", and the bar names the host with its port. Denunciar is disabled on the test and development URL pages: the only player is the owner.
 - **Strings**: host UI shows only uloggd's own strings, in three locales. The game's close messages go to the browser console, in test mode only.
 - **Styling**: Tailwind tokens and `components/ui`.
 
@@ -595,8 +632,9 @@ When a player revokes, forgets, edits the nickname or deletes the account, ulogg
 
   `verifyEventToken` in `@uloggd/arcade-sdk/server` checks it.
 
-- **Retries**: after 1 min, 5 min, 30 min, 2 h and 6 h, then every 12 h for 7 days, then failed.
-  - The portal shows the pending and failed counts.
+- **Held while no events URL exists** (0129). An event of a game with no live or approved release that names a data events URL (the owner's own test and development plays grant too) is not leased, so it is neither being delivered nor failing, and it is not mailed about. The owner view still counts it in `pending`, as v1 always has, and `held` says how many of the pending wait for a URL, so what is being delivered is `pending - held`. It goes out once such a release is approved, or is dropped 30 days after it was first attempted, or written when it never was.
+- **Retries**: after 1 min, 5 min, 30 min, 2 h and 6 h, then every 12 h for 7 days from the first attempt (`first_attempted_at`, 0129), then failed.
+  - The portal shows the queue (pending minus held), the events waiting for an events URL (held) and the failed count.
   - The owner gets at most one email per app per day while failures exist.
   - Staff see failing apps in Publicados.
 - **Every release that requests `identify` must declare a data events URL.** The same URL rules check it, and the review covers it. The terms require acting on each event within 15 days (art. 19 II).
@@ -630,7 +668,14 @@ When a player revokes, forgets, edits the nickname or deletes the account, ulogg
 - **Export and deletion**:
   - `export_account_data()` covers `developer_apps`, which it misses today, and every Arcade table;
   - account deletion removes grants (with their events) and notices, anonymises plays, and marks owned Arcade apps removed.
-- **Retention**: plays 90 days, checks 180 days, delivered or failed data events 30 days, and the evidence of removed apps 180 days. The legitimate-interest assessment, the RIPD and the record of processing are owner to-dos.
+- **Retention** (`private.prune_arcade`, merged into one function in 0129):
+  - plays 90 days;
+  - checks 180 days, except the approved check of a live or previous live release of an app that is not removed, which is kept as long as the release is one of the two, so "O que mudou" can always compare with what was approved and a takedown can show it;
+  - delivered or failed data events 30 days, and an event never attempted because its game has no events URL 30 days after it was written;
+  - development URLs 30 days after they expired, so the portal can offer the last one again;
+  - the evidence of removed apps 180 days.
+
+  The legitimate-interest assessment, the RIPD and the record of processing are owner to-dos.
 
 ### 5.7 Minors and the ECA Digital (Lei 15.211/2025)
 
@@ -646,13 +691,13 @@ uloggd accounts start at 12, and games never learn a player's age, so developers
   - how the site closes the guardian link of art. 24.
 - **The `profile` scope** (phase 2) is never offered to anyone under 18.
 
-## 6. SDK `@uloggd/arcade-sdk` 0.1
+## 6. SDK `@uloggd/arcade-sdk` 0.2
 
 ### 6.1 Package
 
 - **Shape**:
   - public, MIT, with its own `LICENSE` (the repository stays GPL-3.0);
-  - `"type": "module"`, `sideEffects: false`, `files: ["dist"]`;
+  - `"type": "module"`, `sideEffects: false`, `files: ["dist", "CHANGELOG.md"]`;
   - zero runtime dependencies, ES2020, safe under SSR;
   - a 6 KB gzipped budget for the client.
 - **Exports**:
@@ -660,13 +705,19 @@ uloggd accounts start at 12, and games never learn a player's age, so developers
   - `./mock`;
   - `./host`, used by uloggd's player and by the phase 2 emulator;
   - `./server`: token verification on WebCrypto, for Node 20.19+, Deno, Bun and Workers.
-- **Builds**: phase 1 ships ESM plus `.d.ts` (esbuild plus `tsc --emitDeclarationOnly`). CJS and the IIFE (`window.UloggdArcade`) come in phase 1.5.
+- **Builds**: 0.1.0 shipped ESM plus `.d.ts` (esbuild plus `tsc --emitDeclarationOnly`). 0.2.0 (phase 1.5, `scripts/build-steps.mjs`, run by `scripts/build.mjs` and by the dist test into a temporary directory) writes:
+  - ES modules for the four entry points, sharing chunks named by their content (`dist/chunks/`);
+  - CommonJS as one `.cjs` per source module, requiring its siblings, so each class exists once however a project mixes entry points, each with a `.d.cts` twin of its declarations;
+  - the IIFE `dist/uloggd-arcade.min.js`, minified, which defines only `window.UloggdArcade`: the client's exports plus `ArcadeSDKMock`, never `./host` or `./server`. It is the only file with a source map.
+
+  The `exports` conditions are ordered `module-sync`, `import`, `require`, `default`, so Node 20.19 and later (22.12 and later on the 22 line) load the ES modules for `require()` too and a project that mixes the two gets one copy of each class; Node 22.0 to 22.11 gives `require()` the CommonJS build. `main`, `types` and `typesVersions` serve resolvers that predate `exports`, such as TypeScript's `node10`. Both minified clients, the ES client and the IIFE, must stay within 6 KB (6144 bytes gzipped) and carry the `@uloggd/arcade-sdk@<version>` marker, or the build fails. Nothing in the output depends on the machine, the clock or the output directory, so a commit gives the same bytes. `prepack` builds, so `npm pack` and `npm publish` never ship a stale `dist`. `.gitattributes` pins LF under `packages/arcade-sdk/**`.
+
 - **Sources**: `protocol.ts`, `client.ts`, `host.ts`, `mock.ts`, `errors.ts`, `version.ts`, `server/jwt.ts`, `server/index.ts`.
 - **No drift between host and SDK.**
   - uloggd imports `protocol.ts` and `host.ts` through the path alias `@arcade-sdk/*` (`packages/arcade-sdk/src/*`).
   - `src/features/arcade/bridge/schemas.ts` validates every inbound payload with zod 4 schemas declared `satisfies z.ZodType<CommandArgs[K]>`.
   - A unit test proves both sides cover the same commands.
-- **Delivery**: games bundle it from npm, or self-host the build. uloggd never serves it.
+- **Delivery**: games bundle it from npm, or self-host the IIFE or the ES modules on the game's own origin. uloggd never serves it. A copy loaded from a public CDN is a third party like any other, declared in the release.
 - **Publishing**:
   - only the owner publishes, from the workstation, with npm org 2FA;
   - the org owns placeholders for the unscoped names;
@@ -782,6 +833,7 @@ verifyEventToken(token, { appId, jwksUrl?, issuer?, fetch? })
   - `expired`, `not_yet_valid`, `too_old`;
   - `nonce_mismatch`, `mock_refused`, `test_refused`;
   - `jwks_unavailable`.
+- **Other languages** (phase 1.5). `packages/arcade-sdk/examples` holds verifiers in Python (3.10 or newer, with `cryptography` as its one dependency), Go (standard library) and C# (.NET 8, BCL only), each with endpoints for a game server and a conformance runner. They use no JWT library: each follows `server/jwt.ts` check for check, with the same refusal codes in the same order and the same key cache. They follow the same rules, with two documented differences that change no answer to any token: a bad configuration (an empty app id, a key set URL outside `https://uloggd.com`) fails when the verifier is constructed, not on each call, and the key set fetch has a 5 s timeout, read as `jwks_unavailable`. A third follows from the platforms' date types: an identity token whose `exp` falls after the year 9999 is refused as `malformed`, which uloggd never signs. The examples are MIT like the SDK and never published to npm. `npm run arcade-sdk:examples` (`scripts/testing/arcade-verifier-conformance.mts`) runs each against the Node verifier's scenarios (`scripts/testing/arcade-verifier-scenarios.mts`): a language whose toolchain is missing is skipped and named, and one that does not build or answers differently fails. The docs page `arcade/verifiers` publishes a language only after its runner has passed on a real toolchain (13).
 
 ### 6.5 Mock, proof file and template
 
@@ -811,13 +863,18 @@ verifyEventToken(token, { appId, jwksUrl?, issuer?, fetch? })
   - the striped bar;
   - `mode=test` in the URL and in the token;
   - "Versão não revisada" in the consent dialog.
-- **Phase 1.5, the URL override** (`arcade_dev_overrides`):
-  - loopback `http` on any port, or any public https host such as a tunnel;
-  - no proof, a 24 h expiry, the owner only, 20 changes per day;
-  - its own page, whose policy may allow local network access;
-  - an override origin held by another owner's app is refused.
+- **Phase 1.5, the development URL** (the owner URL override, `public.arcade_dev_overrides`, 0129). The owner tries a game that is not deployed yet, or a build on their own machine, inside the real player:
+  - **One per app.** Saved on the portal's "URL de desenvolvimento" page (`GET`, `PUT` and `DELETE /api/v1/account/apps/{id}/arcade/override`, session only), by the owner, on a session that passed its second factor, not banned, with the app playable for tests. Reading it asks the second factor too: the URL is often a tunnel into the owner's machine, an address that lets whoever holds it in.
+  - **The base release.** The URL borrows what the game may ask for (capabilities, scopes, orientation, platforms) from a release of the same app that is a draft, submitted, in review or approved; the portal preselects the newest draft. Launching also needs a saved listing (`listing_not_found`), as a test launch does.
+  - **The URL** (3.1): loopback `http` or `https` on any port; or `https` on a public host on any port, after a DNS check at save time that refuses a name resolving to a non-public address. uloggd never fetches it and needs no proof file. The denylist applies, except the six seeded ephemeral tunnels; an origin another account's game holds is refused (`origin_in_use`); the origin is never claimed.
+  - **Limits.** 24 hours from each save; saving again, with the same URL or another, renews it. 20 saves per app a day (`claim_rate_limit`, 8.2); clearing is free. An expired URL is kept 30 days so the portal can offer it again, then pruned.
+  - **Its own page** (4.1), reached by full load, whose `frame-src` is exactly the development URL's origin and whose Permissions-Policy and iframe `allow` let a loopback origin, and only that origin, reach the owner's machine (4.2, 4.3).
+  - **Plays** are `owner`, `test` and `via_override` (a database CHECK holds the three together), on the URL's origin, with the base release's manifest, under the same 60 launches an hour and the same age rules as any test. Identity tokens say `mode: "test"`; nothing new is in the token.
+  - **Plays close on change.** Clearing the URL, moving it to another origin, letting it expire, or anything that blocks it (the game no longer playable, the owner banned, the base release leaving the four statuses, the listing gone, the origin taken by another account, the host denied) closes a running play with 4010 at its next heartbeat and refuses its identity at once.
+  - **The first-play notice is shown**, recorded per owner, app and origin like any other.
+  - **Quiet.** A development URL writes no timeline event, notification or email, and the routes never log the URL.
 
-  Chrome's Local Network Access may prompt when a public page frames localhost, so the docs recommend tunnels.
+  Chrome's Local Network Access may prompt when a public page frames localhost: the docs explain the prompt, and recommend a tunnel when it gets in the way.
 
 - **Phase 2**: up to 25 accepted testers, who may play pending releases but never the override.
 
@@ -825,26 +882,28 @@ verifyEventToken(token, { appId, jwksUrl?, issuer?, fetch? })
 
 ### 8.1 Threats and controls
 
-| Threat                                     | Controls                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Session theft, CSRF                        | the cross-site origin, enforced by the URL rules, a CHECK and re-validation at launch; Lax cookies; `sameOrigin()`; never in `trustedOrigins` or CORS; `frame-src` never `'self'`; `/api/*` unframeable; only the app-bound identity token enters the frame                                                                                                                                            |
-| Staff phishing and staff-targeted exploits | passkey sessions to claim and decide reviews (phishing-resistant, and the frame is denied WebAuthn anyway); review on desktop Chromium, which isolates the cross-site frame in its own process, in a fresh guest or incognito window, through a VPN with rotating exits; any credential or 2FA prompt in a pending game means rejection and a flag; developer-controlled text rendered as escaped text |
-| Phishing players                           | permanent bar and warning line; host in ASCII; dialogs attached to the bar; covered until the handshake and on silence; per-document `frame-src`; no popups, modals or top navigation; fullscreen never delegated; credential and payment fields forbidden in v1 and flagged; look-alike signals; persona review; `SCAM` reports first; passkeys promoted to players                                   |
-| ClickFix and scareware                     | the content policy: instructions to run commands, paste into the system, or install software or extensions mean rejection and account termination; static signals; `SCAM` reports first. Clipboard writes on a gesture cannot be blocked by Permissions-Policy, so policy and reports are the control                                                                                                  |
-| Malicious redirects                        | refused at registration and in re-checks; browser-enforced `frame-src`; the violation event unmounts; the navigation guard                                                                                                                                                                                                                                                                             |
-| Content changed after review, cloaking     | daily re-checks, as signals; "Alterado desde a revisão"; re-reviews by a different reviewer on a different exit; weekly mystery-shopper plays from ordinary accounts and networks; a fresh persona per review; reports carry the instance, release, origin and last check; the kill switch; the terms                                                                                                  |
-| Shared origins                             | one app per origin (3.2)                                                                                                                                                                                                                                                                                                                                                                               |
-| Domain expiry, takeover, ban evasion       | proof file plus network fingerprint on every check; a simultaneous provider and key change hides the app pending re-review; make-live and rollback compare the provider and refuse approvals older than 90 days; a site ban or abuse suspension adds the exact host to the denylist (registrable domain and RDAP in phase 2)                                                                           |
-| Reverse tabnabbing                         | COOP `same-origin` on the player, store, directory and auth pages                                                                                                                                                                                                                                                                                                                                      |
-| Crypto mining                              | mount on click; unmount after 5 minutes hidden and on heartbeat loss; reports and review (the host cannot measure CPU use)                                                                                                                                                                                                                                                                             |
-| Player IP, cookies, tracking               | first-play notice and store lines; declared third parties shown beside detected origins and known trackers; trackers and ad SDKs forbidden in v1; privacy-sandbox features denied; pairwise ids; a generated nickname by default                                                                                                                                                                       |
-| Minors                                     | the age floor and ClassInd enforced at launch in every mode; the rules of 5.7 in review; lowering a rating needs review                                                                                                                                                                                                                                                                                |
-| LAN attacks through DNS                    | https only; private and IPv4-embedding addresses refused by the fetcher; a LAN device lacks a valid certificate for the name; Local Network Access denied by the ceiling where supported                                                                                                                                                                                                               |
-| Developer account takeover                 | two-factor, MFA session, recent sign-in plus email for sensitive actions, session-only routes. A takeover of the developer's hosting bypasses all of this; re-checks, reports and the kill switch remain                                                                                                                                                                                               |
-| API keys on Arcade routes                  | every Arcade route is `sessionOnly`, and a unit test refuses a key on each                                                                                                                                                                                                                                                                                                                             |
-| Edge changes to the player document        | Cloudflare cache bypass and injection off on the player paths; HSTS; the phase 0 diff                                                                                                                                                                                                                                                                                                                  |
-| Evasion by deletion                        | `removed` keeps the evidence; slugs and origins never reused; deleting the developer app is refused until removal; account deletion marks apps removed                                                                                                                                                                                                                                                 |
-| Moderator identity                         | system notifications and pushes carry no actor, which also fixes today's leak in the `moderation_*` kinds; emails never name the reviewer; reviewers use a VPN                                                                                                                                                                                                                                         |
+| Threat                                     | Controls                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Session theft, CSRF                        | the cross-site origin, enforced by the URL rules, a CHECK and re-validation at launch; Lax cookies; `sameOrigin()`; never in `trustedOrigins` or CORS; `frame-src` never `'self'`; `/api/*` unframeable; only the app-bound identity token enters the frame                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Staff phishing and staff-targeted exploits | passkey sessions to claim and decide reviews (phishing-resistant, and the frame is denied WebAuthn anyway); review on desktop Chromium, which isolates the cross-site frame in its own process, in a fresh guest or incognito window, through a VPN with rotating exits; any credential or 2FA prompt in a pending game means rejection and a flag; developer-controlled text rendered as escaped text                                                                                                                                                                                                                                                                         |
+| Phishing players                           | permanent bar and warning line; host in ASCII; dialogs attached to the bar; covered until the handshake and on silence; per-document `frame-src`; no popups, modals or top navigation; fullscreen never delegated; credential and payment fields forbidden in v1 and flagged; look-alike signals; persona review; `SCAM` reports first; passkeys promoted to players                                                                                                                                                                                                                                                                                                           |
+| ClickFix and scareware                     | the content policy: instructions to run commands, paste into the system, or install software or extensions mean rejection and account termination; static signals; `SCAM` reports first. Clipboard writes on a gesture cannot be blocked by Permissions-Policy, so policy and reports are the control                                                                                                                                                                                                                                                                                                                                                                          |
+| Malicious redirects                        | refused at registration and in re-checks; browser-enforced `frame-src`; the violation event unmounts; the navigation guard                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Content changed after review, cloaking     | daily re-checks, as signals; "Alterado desde a revisão"; re-reviews by a different reviewer on a different exit; weekly mystery-shopper plays from ordinary accounts and networks; a fresh persona per review; reports carry the instance, release, origin and last check; the kill switch; the terms                                                                                                                                                                                                                                                                                                                                                                          |
+| Shared origins                             | one app per origin (3.2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Domain expiry, takeover, ban evasion       | proof file plus network fingerprint on every check; a simultaneous provider and key change hides the app pending re-review; make-live and rollback compare the provider and refuse approvals older than 90 days; a site ban or abuse suspension adds the exact host to the denylist (registrable domain and RDAP in phase 2)                                                                                                                                                                                                                                                                                                                                                   |
+| Reverse tabnabbing                         | COOP `same-origin` on the player, store, directory and auth pages                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Crypto mining                              | mount on click; unmount after 5 minutes hidden and on heartbeat loss; reports and review (the host cannot measure CPU use)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Player IP, cookies, tracking               | first-play notice and store lines; declared third parties shown beside detected origins and known trackers; trackers and ad SDKs forbidden in v1; privacy-sandbox features denied; pairwise ids; a generated nickname by default                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Minors                                     | the age floor and ClassInd enforced at launch in every mode; the rules of 5.7 in review; lowering a rating needs review                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| LAN attacks through DNS                    | https only; private and IPv4-embedding addresses refused by the fetcher; a LAN device lacks a valid certificate for the name; Local Network Access denied by the ceiling and, since phase 1.5, on every page of the site, as defence in depth that depends on Chrome's version; a grant given for a development URL is kept from other pages by CSP (no loopback origin in any `connect-src`, and in `frame-src` only the development URL's pinned one)                                                                                                                                                                                                                        |
+| LAN and loopback through a development URL | only the owner opens it, on an MFA session; `local-network` (the LAN) is never delegated, and `self` stays out of the document's policy because, with the alias first, it would grant the LAN; `local-network-access` and `loopback-network` named only for a loopback origin, in that one document's Permissions-Policy and the frame's `allow`, which in Chromium may delegate nothing (the manual Chrome check decides); CSP holds loopback to that document (`frame-src` exactly the pinned origin, none in any `connect-src`); never on a hostname the site is served from, whatever the port, so a game on another port of the same host cannot be same-site with uloggd |
+| Abuse of the development URL               | an owner-only page that 404s for everyone else, players and staff included; 24 h expiry; 20 saves a day; the denylist except the seeded tunnels; another account's origin refused; `owner` and `test` plays only (a CHECK); the striped test bar and "Não digite senhas"; closed at the next heartbeat when it is cleared, moves to another origin or expires; no claim of the origin, so it can never become a release's                                                                                                                                                                                                                                                      |
+| Developer account takeover                 | two-factor, MFA session, recent sign-in plus email for sensitive actions, session-only routes. A takeover of the developer's hosting bypasses all of this; re-checks, reports and the kill switch remain                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| API keys on Arcade routes                  | every Arcade route is `sessionOnly`, and a unit test refuses a key on each                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Edge changes to the player document        | Cloudflare cache bypass and injection off on the player paths; HSTS; the phase 0 diff                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Evasion by deletion                        | `removed` keeps the evidence; slugs and origins never reused; deleting the developer app is refused until removal; account deletion marks apps removed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Moderator identity                         | system notifications and pushes carry no actor, which also fixes today's leak in the `moderation_*` kinds; emails never name the reviewer; reviewers use a VPN                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ### 8.2 Rate limits
 
@@ -858,6 +917,7 @@ verifyEventToken(token, { appId, jwksUrl?, issuer?, fetch? })
 | Media uploads                            | 30 per app per day                                            | `claim_rate_limit`       |
 | Nickname changes                         | 10 per account per day                                        | `claim_rate_limit`       |
 | Enabling Arcade                          | 5 per account per day                                         | `claim_rate_limit`       |
+| Development URL saves (phase 1.5)        | 20 per app per day; clearing is not counted                   | `claim_rate_limit`       |
 | Report-triggered re-checks               | 1 per app per hour                                            | definer                  |
 | Heartbeat                                | bound to the instance and frame id; no counter                | route                    |
 | Bridge commands                          | 20/s, burst 50                                                | host                     |
@@ -877,13 +937,14 @@ These are stated in the docs and the runbooks, not solved:
 
 ### 9.1 Migrations (claimed by data-guardian)
 
-| File                            | Contents                                                                                                                                                                        | Ships with          |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `0125_arcade_report_reason.sql` | only `ALTER TYPE public."ReportReason" ADD VALUE IF NOT EXISTS 'SCAM'`. As in 0116, a new enum value cannot be used in the transaction that adds it, so later SQL compares text | phase 1             |
-| `0126_passkey_sessions.sql`     | `uloggd_auth.session.passkey_verified boolean NOT NULL DEFAULT false`; `private.current_passkey_verified()`                                                                     | phase 0 prep deploy |
-| `0127_arcade.sql`               | Arcade tables; owner, player, backend and reader functions; triggers; `export_account_data`                                                                                     | phase 1             |
-| `0128_arcade_moderation.sql`    | staff functions; reports and cases; notifications; `moderation_actions`; the ban trigger                                                                                        | phase 1             |
-| next free number                | dev overrides, re-review sampling                                                                                                                                               | phase 1.5           |
+| File                            | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Ships with          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `0125_arcade_report_reason.sql` | only `ALTER TYPE public."ReportReason" ADD VALUE IF NOT EXISTS 'SCAM'`. As in 0116, a new enum value cannot be used in the transaction that adds it, so later SQL compares text                                                                                                                                                                                                                                                                                                                                                                               | phase 1             |
+| `0126_passkey_sessions.sql`     | `uloggd_auth.session.passkey_verified boolean NOT NULL DEFAULT false`; `private.current_passkey_verified()`                                                                                                                                                                                                                                                                                                                                                                                                                                                   | phase 0 prep deploy |
+| `0127_arcade.sql`               | Arcade tables; owner, player, backend and reader functions; triggers; `export_account_data`                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | phase 1             |
+| `0128_arcade_moderation.sql`    | staff functions; reports and cases; notifications; `moderation_actions`; the ban trigger                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | phase 1             |
+| `0129_arcade_phase_1_5.sql`     | the development URL (`arcade_dev_overrides`, `arcade_plays.via_override`, the denylist exemption of the seeded tunnels, its owner definers, and the `override` kind in the frame policy, the launch and the play state); re-review sampling and rotation (`arcade_rereview_weeks`, `rereview_sample_size`, the backend sampler, the coverage reader, `same_reviewer` in the claim and the decision); `arcade_check_diff` and the approved-check index; `arcade_owner_summary`; held data events (`first_attempted_at`); the export; one merged `prune_arcade` | phase 1.5           |
+| next free number: 0130          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |                     |
 
 Every table has RLS. Writes go through SECURITY DEFINER functions with `SET search_path TO ''` that check `private.current_profile_id()`.
 
@@ -909,7 +970,18 @@ Every table has RLS. Writes go through SECURITY DEFINER functions with `SET sear
 | `private.arcade_data_events`                                                                                                         | `app_id`, `subject`, `event`, `nickname`, `created_at`, `attempts`, `next_attempt_at`, `lease_token`, `lease_until`, `delivered_at`, `failed_at`, `last_error`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                |
 | `private.arcade_flags`, `arcade_publishers`, `arcade_reviewers`, `arcade_host_denylist`, `arcade_developer_terms`, `arcade_settings` | the flags (`global` or `app`); the preview allowlist; the named reviewers, who must be MODERATOR or ADMIN; the denylist; accepted terms (version, sha256, time); the settings singleton: `require_staff_passkey` (true), `min_player_age` (16), `terms_version`, `consent_version`                                                                                                                                                                                                                                                                                                                                                                                                                                             | none; staff through definers                                                        |
 
-**What the owner never reads**, so reviews and reports stay unannounced: `report_check_at`, `rereview_requested_at`, `next_check_at`, a check's `kind` (report, staff and post-approval checks show as `scheduled`; a report's re-check runs at a random moment within 50 minutes), re-review events, reviewer ids and staff notes. An Arcade app id is never given out again, even after pruning. A terms or consent version changes only together with its text, its build constant and a migration; the console's settings change only `require_staff_passkey` and `min_player_age`.
+**Added in 0129** (phase 1.5):
+
+| Table or column                                 | Key columns and rules                                                                                                                                                                                                                                                                                                                       | Read access                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `arcade_dev_overrides`                          | `app_id` PK (cascades from `arcade_apps`), `profile_id`, `release_id` (the base release), `entry_url`, `origin`, `entry_path`, `set_at`, `expires_at`<br>CHECKs: the origin grammar of 3.1, the release path rules, `entry_url = origin \|\| entry_path` within 512 characters, expiry within 24 h of `set_at`<br>Kept 30 days after expiry | the owner's own row, on an MFA session (RLS); writes only through the definers |
+| `arcade_plays.via_override`                     | boolean, default false; CHECK `arcade_plays_override_owner`: an override play is `owner` and `test`, added `NOT VALID` (every older row is false)                                                                                                                                                                                           | as `arcade_plays`                                                              |
+| `private.arcade_settings.rereview_sample_size`  | smallint 0 to 10, default 3: how many games the weekly draw samples beside those at the floor                                                                                                                                                                                                                                               | none; staff through the access view                                            |
+| `private.arcade_rereview_weeks`                 | `week_start` PK (an ISO week's Monday), `ran_at`, `sample_size`, `eligible`, `quarterly`, `sampled`, `picks jsonb`. The once-a-week guard and the coverage strip's history. Never pruned                                                                                                                                                    | none; staff through the coverage reader                                        |
+| `private.arcade_data_events.first_attempted_at` | null until the first lease; the 7 days of retries run from it                                                                                                                                                                                                                                                                               | none                                                                           |
+| index `arcade_releases_approved_check_idx`      | releases by `approved_check_id`, for the prune exemption and the foreign key check when a check is deleted                                                                                                                                                                                                                                  |                                                                                |
+
+**What the owner never reads**, so reviews and reports stay unannounced: `report_check_at`, `rereview_requested_at`, `next_check_at`, a check's `kind` (report, staff and post-approval checks show as `scheduled`; a report's re-check runs at a random moment within 50 minutes), re-review events (the weekly draw's included, and why a re-review waits), reviewer ids and staff notes. An Arcade app id is never given out again, even after pruning. A terms or consent version changes only together with its text, its build constant and a migration; the console's settings change only `require_staff_passkey`, `min_player_age` and, since 0129, `rereview_sample_size`.
 
 **Reserved words** are refused in names, slugs and taglines after normalisation:
 
@@ -961,6 +1033,14 @@ The exact signatures, return shapes and refusal reasons are in `arcade-contract.
 
   Each staff function writes `moderation_actions`, `arcade_app_events` and the notification in one transaction, and nobody decides on their own app.
 
+- **Added in 0129** (phase 1.5):
+  - owner: `arcade_dev_override`, `set_arcade_dev_override`, `clear_arcade_dev_override` (all three, like opening the URL, on an MFA session), and `arcade_owner_summary`, which never raises and answers null for anyone but the owner;
+  - player, replaced with the same signatures: `arcade_frame_policy` and `launch_arcade_app` learn the `override` kind; `private.arcade_play_state_json` and `private.arcade_live_play` close an override play once its URL is no longer usable;
+  - staff: `arcade_rereview_coverage` and `arcade_check_diff`, read-only, for any MODERATOR or ADMIN; replaced with the same signatures, `claim_arcade_review` and `decide_arcade_rereview` (the different-reviewer rule, 10.2), the queue row, the item and the published game (new keys), and `set_arcade_settings` (`rereview_sample_size`);
+  - backend: `private.sample_arcade_rereviews` (the weekly draw, 10.3); replaced, `private.claim_arcade_data_events` and `private.complete_arcade_data_event` (held events, 5.5) and `private.prune_arcade` (5.6).
+
+  The exact signatures, defaults and refusals are in `arcade-contract.md` section 2.
+
 ### 9.4 Changes to existing objects
 
 - **Notifications** (0128):
@@ -993,8 +1073,9 @@ The exact signatures, return shapes and refusal reasons are in `arcade-contract.
   - `AuthUser`, the API identity and `asOwner` carry the flag.
 - **`src/proxy.ts`**:
   - `arcade` joins `publicSegments`;
-  - the player branch (4.2);
-  - `/developers/applications/*/arcade` joins `mfaProtected`.
+  - the player branch (4.2), which learns the `override` kind in phase 1.5;
+  - `/developers/applications/*/arcade` joins `mfaProtected` (since `18361abc` all of `/developers/home` and `/developers/applications` is behind the second factor).
+- **`next.config.ts`** (phase 1.5): the site rule also sends `sitePermissionsPolicy()`, the Local Network Access denial (4.2).
 - **`apiRoute`**: a new `recentSignIn: true` option refuses an old session with `reauthentication_required`, as the password route does.
 
 ### 9.5 Routes
@@ -1007,11 +1088,15 @@ Routes are built through the `api-endpoint` skill. The v1 routes are documented 
 | `POST /api/arcade/{launch,heartbeat,end,notice,consent,identity,violation}`, `GET /api/arcade/player`                                                                                                                             | session, same-origin                                                                                                       | the player                                                                                                                                                                                  |
 | `POST /api/arcade/recheck`, `POST /api/arcade/deliver-event`                                                                                                                                                                      | `x-arcade-secret` (`timingSafeEqual`), a body of at most 512 bytes, strict zod `{id, token}`, 503 when the secret is unset | the worker only. Reachable from outside like `/api/push/dispatch` and safe the same way: without the secret and a live lease nothing happens, and the URL always comes from the claimed row |
 | `GET`/`POST /api/v1/account/apps/{id}/arcade`; `PUT /listing`; `POST /listing/submit`; `POST`/`DELETE /media`; `GET`/`POST /releases`; `PUT /releases/{rid}`; `POST /releases/{rid}/{check,submit,withdraw,live}`; `POST /remove` | `sessionOnly`, MFA in the database; `recentSignIn` on submit, live, listing submit and remove                              | the developer                                                                                                                                                                               |
+| `GET`/`PUT`/`DELETE /api/v1/account/apps/{id}/arcade/override` (phase 1.5)                                                                                                                                                        | `sessionOnly`, `noStore`, MFA in the database (and checked by the PUT before its DNS lookup)                               | the owner's development URL (7)                                                                                                                                                             |
+| `GET /api/v1/account/apps`, `GET /api/v1/account/apps/{id}`                                                                                                                                                                       | `sessionOnly`                                                                                                              | each app gains the additive `arcade` member, `ArcadeOwnerSummary` or null (phase 1.5)                                                                                                       |
 | `GET /api/v1/account/arcade/grants`; `PATCH`/`DELETE /api/v1/account/arcade/grants/{appId}[?forget=true]`                                                                                                                         | `sessionOnly`                                                                                                              | the player's Settings                                                                                                                                                                       |
 | `GET /api/v1/arcade/apps`, `GET /api/v1/arcade/apps/{slug}`                                                                                                                                                                       | public                                                                                                                     | the directory and store pages, read through `serverApi`                                                                                                                                     |
 | `GET /api/v1/arcade/jwks`                                                                                                                                                                                                         | public                                                                                                                     | keys                                                                                                                                                                                        |
 | `POST /api/v1/reports` with `on: "ARCADE_APP"`                                                                                                                                                                                    | as today                                                                                                                   | reports                                                                                                                                                                                     |
-| `/api/moderation` actions `arcade_*`                                                                                                                                                                                              | staff session                                                                                                              | the console                                                                                                                                                                                 |
+| `/api/moderation` actions `arcade_*`; reads `?arcade=queue\|item\|published\|access`, and since phase 1.5 `coverage` and `diff` (`release`, optional `base` and `head`)                                                           | staff session                                                                                                              | the console                                                                                                                                                                                 |
+
+`GET /api/arcade/frame-policy` and `POST /api/arcade/launch` take the kind `override` (by app id) since phase 1.5; the launch re-validates its URL with `parseOverrideUrl`.
 
 ### 9.6 Caches and jobs
 
@@ -1024,8 +1109,9 @@ Routes are built through the `api-endpoint` skill. The v1 routes are documented 
 
 - **The worker**: `src/server/runtime/arcade-worker.js`, modelled on `push-worker.js`. It is gated on `ULOGGD_MAINTENANCE`, and starts only with `DATABASE_URL` and `ARCADE_DISPATCH_SECRET`.
   - Every 60 s it claims due re-checks (`claim_arcade_rechecks(4)`) and posts them to `/api/arcade/recheck` on its own replica, at the internal origin `src/server/runtime/internal-origin.js` finds (`ULOGGD_INTERNAL_ORIGIN`, then `HOSTNAME` unless a wildcard, then the loopbacks), as the push worker now does: Square Cloud binds the process to its hostname, not to `127.0.0.1`.
-  - It then claims data events (`claim_arcade_data_events(10)`) and posts them to `/api/arcade/deliver-event`. Only the oldest open event of each player and game is ever claimed, so a developer receives one subject's events in order.
+  - It then claims data events (`claim_arcade_data_events(10)`) and posts them to `/api/arcade/deliver-event`. Only the oldest open event of each player and game is ever claimed, so a developer receives one subject's events in order. Since 0129 an event of a game with no events URL is held, never claimed (5.5).
   - Hourly, it runs `prune_arcade()`.
+  - Since phase 1.5, hourly too, after the prune and only on a tick whose claims and prune succeeded, it asks for the weekly re-review draw: `select private.sample_arcade_rereviews() as value`, on its own `uloggd_backend` pool. Every replica asks; the database makes it once per ISO week, through a try-advisory-lock and the week's row in `arcade_rereview_weeks`, both in the draw's own transaction, so a second replica, or a later hour of the same week, gets null. The hour restarts whatever the outcome, so a failing draw (the function missing before 0129, a lock or statement timeout) costs one error an hour and never holds up the claims or the prune. It logs `[arcade] re-reviews for the week of <week>: <n> quarterly, <n> sampled` when it drew, nothing on null, and `[arcade] re-review sampling failed; it will be retried` once per run of failures.
   - It is wired into `server.js`, `package-square.sh` and `verify-deploy-tree.sh`, and gets a row in `horizontal-scaling.md`.
 - **Re-check schedule**: each listed app daily, with ±3 h of jitter; reported apps within the hour, at most once per hour.
 
@@ -1037,7 +1123,7 @@ Routes are built through the `api-endpoint` skill. The v1 routes are documented 
 
 ### 9.8 Rolling deploy
 
-0125 to 0128 only add objects, widen CHECKs, make a column nullable, or replace functions with the same signatures.
+0125 to 0128 only add objects, widen CHECKs, make a column nullable, or replace functions with the same signatures. So does 0129 (phase 1.5), whose header says what the build before it does against it.
 
 - **The old build ignores the new objects.** Its notification reader left-joins the actor.
 - **Old replicas answer 404** on the new paths during the roll.
@@ -1045,7 +1131,9 @@ Routes are built through the `api-endpoint` skill. The v1 routes are documented 
 - **The order**:
   1. the prep deploy, with 0126;
   2. 0125, 0127 and 0128;
-  3. the phase 1 build.
+  3. the phase 1 build;
+  4. for phase 1.5, 0129, then its build, one replica at a time.
+- **Phase 1.5 during the roll.** A replica still on the phase 1 build answers 404 on the development URL pages and routes, never samples, and makes checks without `script_hashes` ("not recorded" in the diff). Its console shows `same_reviewer` as its generic refusal. A new-build override launch that lands on an old replica gets 400 `fields_invalid` (the old route does not know the kind) until the roll ends. The new build needs 0129 first: its apps list calls `arcade_owner_summary`, and its worker's draw needs `sample_arcade_rereviews` (without it, one logged failure an hour, nothing else).
 
 ## 10. Moderation
 
@@ -1058,20 +1146,28 @@ A fourth view, `arcade`, joins `MODERATION_VIEWS`, with three tabs.
   - the declared third parties beside the detected origins and known trackers;
   - the capabilities and scopes with their justifications, and the notes, as text;
   - the data events URL;
-  - the signals of the last two checks side by side (a real diff view arrives in 1.5);
+  - the signals of the latest check, in one column, and since phase 1.5 "O que mudou" (below);
   - listing revisions field by field, old next to new.
+
+  Since phase 1.5:
+  - **Re-revisões** opens on the coverage strip (`arcade-coverage.tsx`, reading `?arcade=coverage` on its own): how many eligible games a person reviewed within the quarter, how many come due (77 to 90 days), how many are overdue (over 90 days, or never), and how many wait now; a line on what the last weekly draw scheduled (or that the draw is off); and a fold with the games coming due or overdue, oldest review first.
+  - Each re-review row names its source in the meta line (the draw, the quarterly floor, staff, or a provider change), and a row whose live release the viewer approved carries "Você aprovou".
+  - A re-review item says why it waits and, for one the draw scheduled, the factors it used; the claim panel applies the different-reviewer rule (10.2) and shows "Exceção: mesma pessoa" on a claim held by the approver alone. A hint asks for a VPN exit other than the last review's.
+  - **"O que mudou"** sits between "O lançamento" and "Verificação" in release and re-review items. It compares two checks of the game (`?arcade=diff`): by default the newest against the approval's (else the live release's approval on the same origin, else the submission's, else the previous check), and the reviewer may pick any two of the release's 30 newest checks and the anchors. The difference is computed in the browser (`check-diff-rules.ts`): the gates, the network fingerprint, the provider, each signal list as added and removed items, the entry hash and the script hashes, with headlines sorted danger first (stopped passing, a new tracker, an undeclared or new origin, a form, sensitive fields, ClickFix, a look-alike), then warnings, then success, then neutral changes. Developer values reach it only as capped React text.
+  - The timeline marks a re-review the weekly run scheduled as "sorteio" or "cobertura trimestral", for staff only.
 
   Actions:
   - **Jogar como revisor**: a full load of the review page.
   - **Aprovar**: runs a fresh check, and needs 3 minutes of persona play in this claim.
   - **Recusar**: canned reasons, a note to the developer, and a staff note.
 
-- **Publicados**: the live release, the last check, "Alterado desde a revisão", failing data events and the app's timeline. Actions: Verificar agora, Agendar re-revisão, Suspender, Restaurar. The global kill is ADMIN only.
-- **Acesso** (ADMIN): publishers, reviewers, the denylist and the settings.
+- **Publicados**: the live release, the last check, "Alterado desde a revisão", failing data events and the app's timeline; since phase 1.5 also when the live release was last reviewed, with an overdue pill past the quarter and a waiting pill with the source while a re-review waits, and "O que mudou" after "Lançamento ao vivo". Actions: Verificar agora, Agendar re-revisão, Suspender, Restaurar. The global kill is ADMIN only.
+- **Acesso** (ADMIN): publishers, reviewers, the denylist and the settings, which since phase 1.5 include how many games the weekly draw samples ("Por semana", 0 to 10, default 3; a passkey session, like every settings change).
 
 ### 10.2 Review rules and staff safety
 
 - **Named reviewers only**, and nobody reviews their own app.
+- **A second pair of eyes for re-reviews** (phase 1.5). Whoever approved the live release may not claim its re-review (`same_reviewer`) while another eligible reviewer exists: a named reviewer who is still MODERATOR or ADMIN, not under a site ban and not the game's developer. Alone, the approver may; the claim and the decision then record `same_reviewer: true` (the item's `claim.same_reviewer`, the decision's event and audit metadata), so the exception can be found. A claim already held is kept when a colleague is named meanwhile. The VPN exit rule (a different exit from the last review) stays a runbook rule.
 - **Passkey sessions.** While `require_staff_passkey` is on (the default), these refuse a session that did not sign in with a passkey:
   - `claim_arcade_review`, and every decision that approves (a release, a listing, a re-review that passes);
   - restore, clearing a flag, access and settings changes, and removing a denylist entry (ADMIN only).
@@ -1103,8 +1199,17 @@ A fourth view, `arcade`, joins `MODERATION_VIEWS`, with three tabs.
 
 - **Two invariant failures at least an hour apart** (proof, redirect or framing) hide the app (`invariant`). A passing check re-lists it.
 - **A provider change together with an SPKI change** hides the app (`provider_change`) until a re-review passes.
-- **Hash changes** show "Alterado desde a revisão". They are signals only, since a site can serve the checker the reviewed bytes.
-- **Re-reviews** are scheduled by hand in phase 1, by a different reviewer on a different exit. They are never announced: the owner's view and export leave out re-review events, and show report, staff and post-approval checks as `scheduled`. A passed re-review certifies the reviewer's own `staff` or `approval` check run since the claim; the release's approved check, hash and fingerprint move only when the pass answers a provider change. Phase 1.5 adds a weekly sample weighted by players and hash changes, with every app reviewed at least once a quarter.
+- **Hash changes** show "Alterado desde a revisão". They are signals only, since a site can serve the checker the reviewed bytes. `changed_since_approval` compares the entry document's hash with the approval's, and stays entry-only. In "O que mudou" the same change reads "Alterado desde a revisão" when the base is the approval's check and "Página mudou" against any other check, and an unchanged hash carries "inalterado para o verificador".
+- **Script hashes** (phase 1.5, 3.3) are a signal of the same kind: a game bundle changed behind an unchanged entry page shows in the diff as a script change. Nothing hides or flags a game on them.
+- **Re-reviews** are scheduled by hand, by a provider change, and since phase 1.5 by the weekly draw, and taken by a different reviewer on a different exit. They are never announced: the owner's view and export leave out re-review events, and show report, staff and post-approval checks as `scheduled`. A passed re-review certifies the reviewer's own `staff` or `approval` check run since the claim; the release's approved check, hash and fingerprint move only when the pass answers a provider change.
+- **The weekly draw** (phase 1.5, `private.sample_arcade_rereviews`, asked for hourly by the worker, 9.6):
+  - **Eligible**: a listed game that is playable as far as the game goes (`arcade_live_ready`) and whose developer is not banned. Suspended, hidden, flagged, draft and removed games are not; a global kill changes nothing here.
+  - **Last review**: the live release's approval or its latest approving or passing review, whichever is newer; none counts as overdue.
+  - **The floor**: every eligible game last reviewed 77 days ago or more, or never, is scheduled as `quarterly`, whatever the sample size, so no game goes a quarter (90 days) without a review. 77 is a constant, never a setting.
+  - **The sample**: up to `rereview_sample_size` (default 3, 0 to 10) games last reviewed 7 to 76 days ago are drawn as `sample`, with probability in proportion to their weight (Efraimidis-Spirakis: the smallest `-ln(u) / weight`). A game reviewed in the last 7 days is never drawn, nor one already waiting.
+  - **The weight** is `(1 + ln(1 + players)) x (1 + 2 x min(hashes, 5)) x (0.25 + min(days, 77) / 77)`: distinct live players of the last 28 days, entry hashes the checks of the live release saw since the last review that no review vouched for, and days since the last review. Each factor is at least a quarter, so a quiet game is still drawn now and then. The weights live only in the migration and are not published to developers: a weight they could compute is one they could game.
+  - **Once a week**: the ISO week (its Monday, in UTC) is the key. A try-advisory-lock and the week's row, inserted first in the same transaction, make it once-only across replicas; the row then records what was eligible and what was scheduled, with each pick's factors, and is the coverage strip's history.
+  - **Covert**, as a re-review asked for by hand: `rereview_requested_at` and a staff-only `rereview_scheduled` event with no actor and the draw's factors; no notification, email or audit line, and no `updated_at` or `next_check_at` moved. A game is scheduled only if it is still listed with the same live release and nothing waiting.
 - **Mystery-shopper plays**, weekly, from an ordinary account on an ordinary network (the runbook).
 
 ### 10.4 Reports
@@ -1130,7 +1235,7 @@ A site ban does the same for the developer's games, and denylists their hosts. T
   - `CHILD_SAFETY`: immediate suspension, within 1 h while staff are online;
   - `SCAM`: the same day;
   - everything else: 2 business days.
-- **Preserving evidence**: the case, the latest `arcade_url_checks` rows and the app's timeline. Never download or collect abusive images.
+- **Preserving evidence**: the case, the latest `arcade_url_checks` rows and the app's timeline; since 0129 the approved check of the live and previous live release outlives the 180 days, so what was approved can be shown beside what is served now. Never download or collect abusive images.
 - **CSAM** is reported to SaferNet and to the Polícia Federal.
 - **Copyright**: notices arrive at the contact address. Unlicensed IP is a refusal reason.
 - **The terms**: account termination for cloaking, behaviour switches, and abuse of minors.
@@ -1140,6 +1245,10 @@ A site ban does the same for the developer's games, and denylists their hosts. T
 | Path                                                                                                                              | Contents                                                                                                                                                                                                  |
 | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/arcade-sdk/`                                                                                                            | the SDK, its tests' fixtures and the template                                                                                                                                                             |
+| `packages/arcade-sdk/examples/` (phase 1.5)                                                                                       | the Python, Go and C# verifiers with their endpoints and conformance runners; MIT, never published (6.4)                                                                                                  |
+| `scripts/testing/arcade-verifier-scenarios.mts`, `scripts/testing/arcade-verifier-conformance.mts` (phase 1.5)                    | the scenarios the Node verifier answers, and `npm run arcade-sdk:examples`, which runs each language against them                                                                                         |
+| `src/features/docs/docs-links.ts` (phase 1.5)                                                                                     | `docsHref` and `arcadeGuideHref`: every link from the site into the docs, held against the pages and anchors on disk by a unit test                                                                       |
+| `src/features/developers/components/developers-landing.tsx` (phase 1.5)                                                           | the public `/developers` landing, API and Arcade                                                                                                                                                          |
 | `src/features/arcade/`                                                                                                            | `url-rules.ts`, `scopes.ts`, `contracts.ts`, `arcade-links.ts`; `bridge/`; `components/`; `server/` (readers, `url-check.ts`, `html-signals.ts`, `identity-keys.ts`, `arcade-cache.ts`, `arcade-mail.ts`) |
 | `src/server/net/public-fetch.ts`                                                                                                  | the SSRF-safe fetcher                                                                                                                                                                                     |
 | `src/shared/security/content-security-policy.ts`                                                                                  | the CSP, Permissions-Policy and COOP builder                                                                                                                                                              |
@@ -1161,7 +1270,15 @@ A site ban does the same for the developer's games, and denylists their hosts. T
 - testing;
 - the review policy, with the ECA rules and canned reasons;
 - privacy duties;
-- engines.
+- engines;
+- since phase 1.5, verifying in other languages (`arcade/verifiers`, after identity): the data event token, the refusal codes in the order the SDK gives them, and what to check when using a JWT library. A language's copy-ready section is published only after its runner passed the harness on a real toolchain; none has yet (13), so the page carries the language-neutral rules alone.
+
+Phase 1.5 decisions about the docs:
+
+- **Stable anchors.** Headings that the site links to are written `## Title [#id]`, with the same id in all three locales, so one link serves the three. Every link from the site into the docs goes through `docsHref` or `arcadeGuideHref` (`src/features/docs/docs-links.ts`), and `tests/unit/features/docs/docs-links.test.mts` fails on a page or anchor that does not exist. Each Arcade page of the portal links its guide, and a failed check gate links how to fix it.
+- **The quick start** uses `npm create vite` plus `npm install @uloggd/arcade-sdk`, not the template package, which nobody can install: there is no `@uloggd/create-arcade` yet, and the template stays in the repository as a reference.
+- **The landing** (`/developers`) and the footer present Arcade beside the API (2.2). The landing's Arcade docs tiles (`ARCADE_DOCS_TILES`) follow `DOCS_ARCADE` and each page's front-matter title and icon; a unit test holds them together, so a new Arcade page or a renamed one updates the tiles in the same change.
+- **Invitations**: the docs index and the portal's not-allowlisted criterion point to the About page's contact; the landing only says publishing is invite-only.
 
 **Documents updated in the same change**:
 
@@ -1171,6 +1288,8 @@ A site ban does the same for the developer's games, and denylists their hosts. T
 - `horizontal-scaling.md`;
 - `CLAUDE.md` and `.claude/agents`: `platform-engineer` owns the SDK, the fetcher, the worker and the security headers;
 - the `local-test-stack` skill: the fixture server, its ports and the E2E variables.
+
+Phase 1.5 updated this file, `arcade-contract.md` (sections 1 to 5 and 7), `database.md`, `docs/operations/arcade.md`, `horizontal-scaling.md`, `project-structure.md`, `public-api.md`, `local-ci-and-deploy.md` and `frontend-styling.md`.
 
 ## 12. Tests
 
@@ -1265,6 +1384,19 @@ Both are cross-site to `localhost:3100`. A control endpoint switches the fixture
 
 `browser-qa` takes phone and desktop screenshots in three locales.
 
+**Added in phase 1.5**
+
+- **`tests/db`**:
+  - `arcade-overrides`: only the owner sets, reads and clears a development URL, each on an MFA session; a banned owner, an unplayable or removed game and a base release that is not open are refused; the origin grammar; another account's origin refused, the owner's other game's not, nothing claimed; twenty saves a day, clearing never limited, each save renewing the 24 hours; the frame policy and the launch for the owner alone while it lasts; live, test and review launches keep their release's origin; the launch limit and the age rules; a running play closes, and loses its identity, once the URL stops being usable; a seeded tunnel host runs until staff deny it; the ban trigger, the export, account deletion and the prune.
+  - `arcade-rereview-sampling`: the candidates' factors and eligibility; every game at the floor scheduled at any sample size; exactly the sample size drawn among games reviewed 7 to 76 days ago, never one waiting; the weights; once a week, a second run and a second replica answering null; covertness; the sampler backend only and the draw callable by nobody; what staff read; the setting, ADMIN on a passkey session, 0 to 10.
+  - `arcade-rereview-rotation`: the approver refused while another named moderator could take it; who does not count as another reviewer; a claim already held survives a colleague's arrival; a live release without an approving review restricts nobody; `own_app` and `passkey_required` come first; the rule follows the live release.
+  - `arcade-check-diff`: staff only, no claim or passkey; the default pairs; the history of 30 plus the anchors; a side's raw fields; the prune keeps the approved check past 180 days.
+  - `arcade-owner-summary`: the owner's alone (null for anyone else, no Arcade app, no account); the counts; held events in the summary and the owner view.
+  - `arcade-data-events`: an event of a game with no events URL waits unleased and gets its week once a URL exists; the prune drops a held event after 30 days.
+- **Unit**: `parseOverrideUrl`; the override CSP, the Permissions-Policy for loopback and https, the site LNA denial and Next's matcher over the four player paths; the proxy branch for `override` (404 above the loading boundary for anyone but the owner, the pinned origin, the site's own hostname refused); the bridge's development mode and `frameAllowFor`; the override routes refusing keys, the launch's re-validation and the DNS mapping; the `coverage` and `diff` reads; the `same_reviewer` reason; the settings bounds; the apps `arcade` member; the worker's hourly draw and its isolation from the claims; script hashes in the checker and the collector; the SDK manifest and dist (CommonJS, the IIFE in a vm, sizes, reproducibility); the verifier scenarios against the Node verifier; the check diff's rules and rendering; the next step; the portal, the override page and the player's override bar and covers; the links (no soft navigation to the override player); the footer, the SEO fallback image, the landing, the Arcade docs and `docs-links`.
+- **Playwright**: `arcade-override.spec.ts` (the owner saves a URL on a draft base release and the rules refuse what is not theirs; Abrir no uloggd loads its own document and the game hands over a test-mode token; anyone else gets a 404 that frames nothing; the live and test pages keep their origins; the page at 375 px and on desktop; Remover closes the running game at its next heartbeat), with a third fixture origin, `http://arcade-dev.localhost:3203`, that has no proof file and is not in `ARCADE_E2E_ORIGINS`; `arcade-check-diff.spec.ts`; a new serial test in `arcade-staff-flows.spec.ts`; `developers-landing.spec.ts`; and new cases in `developer-portal`, `api-v1` and `share-cards`. Chrome's Local Network Access prompt and mixed content cannot be tested in E2E: they are a manual check after the deploy (`docs/operations/arcade.md`).
+- **Harness**: `npm run arcade-sdk:examples`, with `--require=<language>` for the toolchains installed.
+
 ## 13. Phases
 
 **Phase 0 (days; mostly the owner)**
@@ -1295,13 +1427,18 @@ Both are cross-site to `localhost:3100`. A control endpoint switches the fixture
 
 **Phase 1: public Arcade, invite-only publishers (about 5 weeks).** Its acceptance criteria close `arcade-contract.md`.
 
-**Phase 1.5 (about 2 weeks)**:
+**Phase 1.5 (about 2 weeks)**: built on `18361abc` with 0129, uncommitted and not deployed when this was written (2026-10-14).
 
-- the URL override, tunnels and Local Network Access;
-- the Python, Go and C# examples;
-- the CJS and IIFE builds;
-- weighted re-review sampling with quarterly coverage;
-- the origin-diff view.
+- the URL override, tunnels and Local Network Access: built (7);
+- the Python, Go and C# examples: written with the conformance harness.
+  - **Python is proven.** On 2026-10-14 the harness (`npm run arcade-sdk:examples`) passed for Python, 44 scenarios and 440 steps against the Node verifier, with Python 3.14 and `cryptography` 46.0.7 in an isolated venv the owner allowed (the harness takes the venv's interpreter from `ARCADE_EXAMPLES_PYTHON`). The verifiers page publishes it, and `tests/unit/features/docs/arcade-docs.test.mts` pins the published set.
+  - **Go and C# are not proven.** Go and .NET are not installed on the workstation, so both skip, and the page publishes neither. They wait for the owner's decision on those toolchains (Go 1.22 or newer, a .NET 8 SDK); each is published once `npm run arcade-sdk:examples -- --require=<language>` passes. `.github/workflows/checks.yml` also runs the step, and its runners have Go and .NET, so the first build of those two may happen there;
+- the CJS and IIFE builds: SDK 0.2.0, to be published by the owner before the deploy that carries the docs;
+- weighted re-review sampling with quarterly coverage, and the different-reviewer rule: built (10.2, 10.3);
+- the origin-diff view: built as "O que mudou", with per-script hashes (10.1, 10.3);
+- the developer surfaces: the footer, the `/developers` landing, the Arcade docs' corrections and anchors, the portal's Arcade status, next step and delete refusal (2.2, 11).
+
+Its acceptance criteria are `arcade-contract.md` section 7. Before the deploy: 0129 in production first, the Cloudflare rules for the development URL's player path, and SDK 0.2.0 on npm (`docs/operations/arcade.md`).
 
 **Phase 2 (about 4 weeks)**:
 

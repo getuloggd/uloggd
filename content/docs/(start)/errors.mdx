@@ -19,6 +19,27 @@ description: Um formato só, sempre, inclusive no 500.
 
 <ErrorTable />
 
+## Outros membros [#other-members]
+
+Ao lado de `code` e `message`, uma recusa pode trazer:
+
+- `reason`: uma palavra para agir, mais precisa que o `code`, nas recusas do
+  Arcade e em algumas da conta, como `reauthentication_required` e
+  `mfa_required`. Um cliente que encontra uma que não conhece age pelo
+  `code`.
+- `field`: o campo recusado, com `invalid_request`.
+- `detail`: uma causa mais fina, como `too_large` num `media_invalid`.
+- `retry_after`: quantos segundos esperar, com `rate_limited`.
+- `scope`: o escopo que faltou, com `insufficient_scope`.
+- `check`: o resultado da verificação de URL, quando enviar um lançamento do
+  Arcade ou torná-lo ao vivo é recusado.
+- `second_factor`: com `reauthentication_required`, nas rotas que aceitam
+  um código no lugar de entrar de novo, se um código da verificação em duas
+  etapas serve.
+
+As recusas do Arcade, com cada `reason`, estão na
+[tabela de recusas do Arcade](/developers/docs/resources/arcade#refusals).
+
 ## De onde vem uma recusa
 
 A maioria das recusas é do banco, não do handler. Uma constraint, uma coluna não

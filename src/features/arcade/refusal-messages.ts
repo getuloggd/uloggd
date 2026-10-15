@@ -37,12 +37,14 @@ export const ARCADE_REFUSAL_REASONS = [
   "play_time_required",
   "admin_required",
   "remove_from_arcade_first",
+  "same_reviewer",
   // P0002 (404)
   "app_not_found",
   "release_not_found",
   "listing_not_found",
   "play_not_found",
   "check_not_found",
+  "override_not_found",
   // 22023 (400)
   "slug_invalid",
   "slug_reserved",
@@ -67,6 +69,7 @@ export const ARCADE_REFUSAL_REASONS = [
   "rollback_too_far",
   "review_claimed",
   "already_enabled",
+  "override_expired",
   // The data-events worker's, never a person's request; worded anyway so it
   // cannot surface as a code.
   "lease_lost",
@@ -216,6 +219,11 @@ const MESSAGES: Record<Exclude<ArcadeRefusalReason, "rate_limited">, Copy> = {
     "Remove it from Arcade first.",
     "Quítala de Arcade primero.",
   ],
+  same_reviewer: [
+    "Quem aprovou o lançamento no ar não faz a re-revisão dele. Fica para outra pessoa da equipe.",
+    "Whoever approved the live release does not re-review it. It goes to someone else on the team.",
+    "Quien aprobó el lanzamiento publicado no hace su nueva revisión. Queda para otra persona del equipo.",
+  ],
   app_not_found: [
     "Este jogo do Arcade não foi encontrado.",
     "This Arcade game was not found.",
@@ -243,6 +251,11 @@ const MESSAGES: Record<Exclude<ArcadeRefusalReason, "rate_limited">, Copy> = {
     "Esta verificação não foi encontrada.",
     "This check was not found.",
     "No se encontró esta verificación.",
+  ],
+  override_not_found: [
+    "Nenhuma URL de desenvolvimento ativa para este jogo.",
+    "There is no active development URL for this game.",
+    "No hay ninguna URL de desarrollo activa para este juego.",
   ],
   slug_invalid: [
     "O endereço deve ter de 3 a 40 caracteres: letras minúsculas, números e hífens, sem hífen no começo ou no fim.",
@@ -353,6 +366,11 @@ const MESSAGES: Record<Exclude<ArcadeRefusalReason, "rate_limited">, Copy> = {
     "O Arcade já está ativado neste aplicativo.",
     "Arcade is already enabled on this application.",
     "Arcade ya está activado en esta aplicación.",
+  ],
+  override_expired: [
+    "A URL de desenvolvimento expirou. Salve de novo para renovar.",
+    "The development URL expired. Save it again to renew it.",
+    "La URL de desarrollo caducó. Guárdala de nuevo para renovarla.",
   ],
   lease_lost: [
     "Esta entrega de eventos já foi encerrada ou passou do prazo.",

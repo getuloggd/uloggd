@@ -53,6 +53,13 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
 Only stop processes you or a previous test run started; another agent may be
 using the server (ask the main session).
 
+Stopping the background command that ran `npm run e2e:serve` (Claude Code's
+TaskStop) ends only the shell: npm, tsx and `.next/standalone/server.js` live
+on and keep 3100 and the standalone DLLs (the next build fails with `EPERM`
+unlinking `sharp-win32-x64/lib/libvips-42.dll`). Check the port after
+stopping, and end the whole tree from npm's process with
+`taskkill /PID <npm pid> /T /F` or the command above.
+
 ## 3. Serve and run specs
 
 Build once, serve it, run specs against it as many times as needed:
@@ -96,11 +103,12 @@ null)` to bind the owner when the row is keyed on something else).
 
 **Arcade specs** also need the fixture game origins:
 
-- **The fixture server**: `scripts/testing/arcade-fixture-server.ts` serves the developer origin at `http://arcade-fixture.localhost:3201` and the attacker origin at `http://arcade-evil.localhost:3202`. Playwright starts it as the second `webServer` entry, or reuses one already running.
+- **The fixture server**: `scripts/testing/arcade-fixture-server.ts` serves the developer origin at `http://arcade-fixture.localhost:3201`, the attacker origin at `http://arcade-evil.localhost:3202` and the development URL game at `http://arcade-dev.localhost:3203` (role `local`, no proof file, not in `ARCADE_E2E_ORIGINS`, used by `tests/e2e/arcade-override.spec.ts`). Playwright starts it as the second `webServer` entry, or reuses one already running. It probes only 3201, so a fixture server started before 3203 existed must be stopped first.
+- **Not testable locally**: Chrome's Local Network Access prompt and mixed content on the development URL page. They are a manual check after deploy (`docs/operations/arcade.md`). `npm run e2e:serve` does not run the Arcade worker, so it never draws the weekly re-review sample.
 - **The variables**: `npm run e2e:serve` generates a throwaway identity key and dispatch secret per run and sets `ARCADE_E2E_ORIGINS` and `ARCADE_E2E_HEARTBEAT_SECONDS=5`. These are honoured only under `ULOGGD_E2E=1`.
 - **The shared secret**: the dispatch secret is shared with a Playwright run in another terminal through `uloggd-e2e-arcade.json` in the system temp directory, which is removed when the server stops.
 - **The helpers**: `tests/e2e/fixtures/arcade.ts` seeds apps, switches the fixture's behaviour per scenario and reads what it recorded.
-- **Migrations**: Arcade needs 0125 to 0128 applied to the local test database.
+- **Migrations**: Arcade needs 0125 to 0129 applied to the local test database.
 
 Every account a spec creates is destroyed in a `finally` (a unit test checks
 this for committed specs). The cookie banner appears after hydration and

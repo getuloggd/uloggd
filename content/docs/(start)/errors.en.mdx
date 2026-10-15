@@ -19,6 +19,26 @@ log and is **not** a contract: it can be reworded at any time.
 
 <ErrorTable />
 
+## Other members [#other-members]
+
+Beside `code` and `message`, a refusal can carry:
+
+- `reason`: a word to act on, finer than the `code`, on Arcade refusals and
+  on some account ones, such as `reauthentication_required` and
+  `mfa_required`. A client that meets one it does not know acts on the
+  `code`.
+- `field`: the field refused, with `invalid_request`.
+- `detail`: a finer cause, such as `too_large` on a `media_invalid`.
+- `retry_after`: how many seconds to wait, with `rate_limited`.
+- `scope`: the scope that was missing, with `insufficient_scope`.
+- `check`: the URL check result, when submitting an Arcade release or making
+  it live is refused.
+- `second_factor`: with `reauthentication_required`, on the routes that
+  take a code instead of a new sign-in, whether a two-factor code would do.
+
+Arcade's refusals, with each `reason`, are in the
+[Arcade refusal table](/developers/docs/resources/arcade#refusals).
+
 ## Where a refusal comes from
 
 Most refusals are the database's, not the handler's. A check constraint, a

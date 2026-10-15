@@ -1,3 +1,5 @@
+import type { ArcadeOwnerSummary } from "@/features/arcade/contracts";
+
 /**
  * What the developer portal reads, as the API answers it
  * (/api/v1/account/apps). Shared by the server readers and the portal's
@@ -14,6 +16,12 @@ export type DeveloperApp = {
   updated_at: string;
   active_keys: number;
   last_used_at: string | null;
+  /**
+   * Where the app's game stands on Arcade, for the portal's list: null for
+   * an app without Arcade. Optional because it was added to an answer that
+   * existed before it (an older replica, during a deploy, leaves it out).
+   */
+  arcade?: ArcadeOwnerSummary | null;
 };
 
 export type DeveloperAppKey = {

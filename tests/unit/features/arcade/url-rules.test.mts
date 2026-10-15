@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   arcadeE2eOrigins,
   parseArcadeUrl,
+  parseOverrideUrl,
   uloggdSkeleton,
 } from "@/features/arcade/url-rules.ts";
 
@@ -372,4 +373,291 @@ test("non-strings and oversized input never throw", () => {
     42 as unknown as string,
   ])
     assert.equal(parseArcadeUrl(input, "entry").ok, false);
+});
+
+/**
+ * The owner's development URL (arcade.md 7). Loopback on any port is the
+ * point of it, so the rules that matter most are the ones that keep it off
+ * the site itself: the site's own hostname, any port, and every address but
+ * 127.0.0.1.
+ */
+type OverrideOptions = Parameters<typeof parseOverrideUrl>[1];
+const SITE: OverrideOptions = { siteHost: "uloggd.com" };
+
+function override(input: unknown, options = SITE) {
+  return parseOverrideUrl(input, options);
+}
+function overrideRefused(
+  input: unknown,
+  reason: "url_invalid" | "url_denied",
+  options = SITE,
+) {
+  const verdict = override(input, options);
+  assert.equal(verdict.ok, false, `${String(input)} was accepted`);
+  if (!verdict.ok) assert.equal(verdict.reason, reason, String(input));
+}
+
+test("a development URL on loopback or public https is accepted, on any port, in canonical form", () => {
+  const table: [string, string, string, string, string, boolean][] = [
+    // input, href, origin, host, path, loopback
+    [
+      "http://localhost:5173",
+      "http://localhost:5173/",
+      "http://localhost:5173",
+      "localhost:5173",
+      "/",
+      true,
+    ],
+    [
+      "http://localhost:5173/",
+      "http://localhost:5173/",
+      "http://localhost:5173",
+      "localhost:5173",
+      "/",
+      true,
+    ],
+    [
+      "https://localhost:8443/game/index.html",
+      "https://localhost:8443/game/index.html",
+      "https://localhost:8443",
+      "localhost:8443",
+      "/game/index.html",
+      true,
+    ],
+    [
+      "http://localhost/",
+      "http://localhost/",
+      "http://localhost",
+      "localhost",
+      "/",
+      true,
+    ],
+    [
+      "http://127.0.0.1:8080/play",
+      "http://127.0.0.1:8080/play",
+      "http://127.0.0.1:8080",
+      "127.0.0.1:8080",
+      "/play",
+      true,
+    ],
+    [
+      "http://my-game.localhost:3000/",
+      "http://my-game.localhost:3000/",
+      "http://my-game.localhost:3000",
+      "my-game.localhost:3000",
+      "/",
+      true,
+    ],
+    [
+      "https://abc-123.trycloudflare.com/",
+      "https://abc-123.trycloudflare.com/",
+      "https://abc-123.trycloudflare.com",
+      "abc-123.trycloudflare.com",
+      "/",
+      false,
+    ],
+    [
+      "https://dev.studio.io:8443/build/",
+      "https://dev.studio.io:8443/build/",
+      "https://dev.studio.io:8443",
+      "dev.studio.io:8443",
+      "/build/",
+      false,
+    ],
+    // A default port written out is the same origin without it.
+    [
+      "https://dev.studio.io:443/",
+      "https://dev.studio.io/",
+      "https://dev.studio.io",
+      "dev.studio.io",
+      "/",
+      false,
+    ],
+    [
+      "http://localhost:80/",
+      "http://localhost/",
+      "http://localhost",
+      "localhost",
+      "/",
+      true,
+    ],
+  ];
+  for (const [input, href, origin, host, path, loopback] of table)
+    assert.deepEqual(
+      override(input),
+      { ok: true, href, origin, host, path, loopback },
+      input,
+    );
+});
+
+test("a development URL is never on the site's own hostname, on any port", () => {
+  const local = { siteHost: "localhost" };
+  overrideRefused("http://localhost:5173/", "url_denied", local);
+  overrideRefused("https://localhost:8443/", "url_denied", local);
+  overrideRefused("http://localhost:3100/", "url_denied", local);
+  // The way a Host header or a URL carries it.
+  overrideRefused("http://localhost:5173/", "url_denied", {
+    siteHost: "localhost:3100",
+  });
+  overrideRefused("http://localhost:5173/", "url_denied", {
+    siteHost: "LOCALHOST",
+  });
+  overrideRefused("http://127.0.0.1:5173/", "url_denied", {
+    siteHost: "127.0.0.1:3100",
+  });
+  overrideRefused("https://dev.studio.io:8443/", "url_denied", {
+    siteHost: "dev.studio.io",
+  });
+  // Another loopback name is another site.
+  assert.ok(override("http://my-game.localhost:5173/", local).ok);
+  assert.ok(override("http://127.0.0.1:5173/", local).ok);
+  // Every hostname the request may have come in on, as a route passes them.
+  const several = {
+    siteHost: ["127.0.0.1:3100", "edge.studio.io", "localhost"],
+  };
+  overrideRefused("http://127.0.0.1:5173/", "url_denied", several);
+  overrideRefused("http://localhost:5173/", "url_denied", several);
+  overrideRefused("https://edge.studio.io:8443/", "url_denied", several);
+  assert.ok(override("http://my-game.localhost:5173/", several).ok);
+  // No site to compare with: nothing passes.
+  for (const options of [
+    { siteHost: "" },
+    { siteHost: "  " },
+    { siteHost: [] },
+    { siteHost: ["", " "] },
+    { siteHost: undefined as unknown as string },
+    undefined as unknown as { siteHost: string },
+    null as unknown as { siteHost: string },
+  ])
+    assert.deepEqual(
+      parseOverrideUrl("https://dev.studio.io/", options),
+      { ok: false, reason: "url_denied" },
+      JSON.stringify(options),
+    );
+});
+
+test("IPv6 and every address but 127.0.0.1, written so, are denied", () => {
+  for (const input of [
+    "http://[::1]:5173/",
+    "https://[::1]/",
+    "http://[::ffff:127.0.0.1]:3000/",
+    "https://[2001:db8::1]:8443/",
+    "http://127.0.0.2:5173/",
+    "http://10.0.0.5:3000/",
+    "http://192.168.1.10:8080/",
+    "https://93.184.216.34/",
+    "https://93.184.216.34:8443/",
+    "http://0.0.0.0:3000/",
+    // 127.0.0.1 to the parser, but not as written.
+    "http://127.1:3000/",
+    "http://0x7f.1:3000/",
+    "http://2130706433:3000/",
+    "http://0177.0.0.1:3000/",
+    "http://127.000.000.001:3000/",
+  ])
+    overrideRefused(input, "url_denied");
+});
+
+test("cleartext is for loopback only, and uloggd, look-alikes and Square hosts are denied", () => {
+  for (const input of [
+    "http://dev.studio.io/",
+    "http://dev.studio.io:8080/",
+    "http://abc.trycloudflare.com/",
+    "https://uloggd.com/",
+    "https://uloggd.com:8443/",
+    "https://www.uloggd.com/",
+    "https://u1oggd.com:3000/",
+    "https://ulo-ggd.dev/",
+    "https://my-uloggd-preview.dev/",
+    "http://uloggd.localhost:3000/",
+    "http://u1oggd.localhost:3000/",
+    "https://any-app.squareweb.app/",
+    "https://blob.squarecloud.dev:8443/",
+  ])
+    overrideRefused(input, "url_denied");
+});
+
+test("anything malformed is invalid, with the entry URL's shape rules", () => {
+  for (const input of [
+    // Not a string, or not the shape of one.
+    "",
+    "localhost:5173",
+    "//localhost:5173/",
+    "http:/localhost:5173/",
+    "http:localhost:5173",
+    "ws://localhost:5173/",
+    "ftp://dev.studio.io/",
+    "javascript://localhost/",
+    "HTTP://localhost:5173/",
+    "Https://dev.studio.io/",
+    // Credentials, query, fragment, backslash, %00, whitespace.
+    "http://user@localhost:5173/",
+    "http://user:pass@localhost:5173/",
+    "http://@localhost:5173/",
+    "http://localhost:5173/?x=1",
+    "http://localhost:5173/#start",
+    "http://localhost:5173\\@evil.example/",
+    "http://localhost:5173/a\\b",
+    "http://localhost:5173/%00",
+    "http://localhost:5173/ x",
+    " http://localhost:5173/",
+    `http://localhost:5173/${String.fromCharCode(0x200b)}`,
+    // An unstable parse: case, encoding, dot segments.
+    "http://LOCALHOST:5173/",
+    "https://Dev.studio.io/",
+    "https://dev%2Estudio.io/",
+    "http://localhost:5173/a/../b",
+    "http://localhost:5173/a/%2e%2e/b",
+    // A bad path.
+    "http://localhost:5173//index.html",
+    "http://localhost:5173/a%2fb",
+    `http://localhost:5173/${"a".repeat(256)}`,
+    // Ports as the parser would not write them, or out of range.
+    "http://localhost:/",
+    "http://localhost:0/",
+    "http://localhost:05173/",
+    "http://localhost:65536/",
+    "http://localhost:99999/",
+    // Hosts outside LDH, special-use names other than localhost, IDN.
+    "https://dev_studio.io/",
+    "https://dev.studio.io./",
+    "http://localhost.:5173/",
+    "http://-x.localhost:5173/",
+    "http://a..localhost:5173/",
+    `http://${"a".repeat(64)}.localhost:5173/`,
+    "https://com/",
+    "https://printer.local/",
+    "https://svc.internal/",
+    "https://nas.lan:8443/",
+    "https://router.home.arpa/",
+    "https://game.test/",
+    "https://game.example/",
+    "https://xn--ulggd-9qa.com/",
+    "http://xn--80ak6aa92e.localhost:3000/",
+    `https://ul${String.fromCharCode(0x00f6)}ggd.com/`,
+    // Over 512 characters.
+    `https://dev.studio.io/${"x".repeat(600)}`,
+  ])
+    overrideRefused(input, "url_invalid");
+});
+
+test("parseOverrideUrl never throws, whatever it is given", () => {
+  for (const input of [
+    undefined,
+    null,
+    42,
+    true,
+    {},
+    [],
+    ["http://localhost:5173/"],
+    { href: "http://localhost:5173/" },
+    new URL("http://localhost:5173/"),
+    Symbol("x"),
+    () => "http://localhost:5173/",
+  ]) {
+    const verdict = override(input);
+    assert.deepEqual(verdict, { ok: false, reason: "url_invalid" });
+  }
+  // ARCADE_E2E_ORIGINS plays no part: there is no option for it.
+  assert.ok(override("http://arcade-fixture.localhost:3201/game/").ok);
 });

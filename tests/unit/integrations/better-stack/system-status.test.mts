@@ -147,7 +147,7 @@ test("labels in pt-BR, en and es", () => {
     operational: [
       "Todos os sistemas operacionais.",
       "All systems operational.",
-      "Todos los sistemas operativos.",
+      "Todos los sistemas funcionan con normalidad.",
     ],
     degraded: [
       "Alguns sistemas estão degradados.",

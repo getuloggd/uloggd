@@ -48,7 +48,7 @@ export function SectionHeading({
       <span className="text-12 font-semibold text-brand-bright">{eyebrow}</span>
       <h2
         id={id}
-        className="text-[clamp(1.625rem,3.4vw,2.375rem)] leading-[1.1] font-[740] tracking-[-0.035em] text-fg"
+        className="text-[clamp(1.625rem,3.4vw,2.375rem)] leading-[1.1] font-[740] tracking-[-0.035em] text-balance text-fg"
       >
         {title}
       </h2>
@@ -59,7 +59,7 @@ export function SectionHeading({
 
 /** The page's title, at the size a page opens with. */
 export const pageTitleClass =
-  "text-[clamp(2.25rem,6.2vw,4rem)] leading-[1.02] font-[780] tracking-[-0.045em] text-fg";
+  "text-[clamp(2.25rem,6.2vw,4rem)] leading-[1.02] font-[780] tracking-[-0.045em] text-balance text-fg";
 
 /**
  * The column every long-form page sits in: the full width, with the

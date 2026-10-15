@@ -30,13 +30,13 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { LoadError } from "@/components/ui/load-error";
+import { OtpInput, type OtpInputHandle } from "@/components/ui/otp-input";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { authClient } from "@/integrations/better-auth/client";
 import { toDataURL } from "qrcode";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import {
-  cleanSecondFactorInput,
   parseSecondFactorCode,
   type SecondFactorCode,
 } from "@/features/settings/second-factor-code";
@@ -50,7 +50,6 @@ import {
 } from "./settings-card";
 import {
   SettingsListSkeleton,
-  settingsCodeInputClass,
   settingsIconButtonClass,
   settingsInputClass,
   settingsLabelClass,
@@ -58,6 +57,7 @@ import {
 } from "./settings-parts";
 import {
   PresenceFields,
+  SecondFactorCodeField,
   SignInAgainStep,
   mustSignInFirst,
   needsRecentSignIn,
@@ -82,6 +82,23 @@ type Confirming = "remove" | "recovery" | null;
  * error, because no code or password would get past it.
  */
 type SignInPlace = "card" | "enroll" | "remove" | "recovery";
+
+/**
+ * Better Auth answers 429 past three two-factor calls a path in ten seconds.
+ * The code sent was never checked, so it is not called wrong.
+ */
+function tooManyTries(error: { status?: number } | null | undefined) {
+  return error?.status === 429;
+}
+
+function tooManyTriesText(lang: UiLang) {
+  return tri(
+    lang,
+    "Muitas tentativas seguidas. Espere alguns segundos e tente de novo.",
+    "Too many tries in a row. Wait a few seconds and try again.",
+    "Demasiados intentos seguidos. Espera unos segundos y vuelve a intentarlo.",
+  );
+}
 
 function verifySecondFactor(code: SecondFactorCode) {
   return code.kind === "totp"
@@ -238,6 +255,10 @@ export function TwoFactorSettings({
   const [savedBackupCodes, setSavedBackupCodes] = useState(false);
   const [setupCode, setSetupCode] = useState("");
   const [setupError, setSetupError] = useState<string | null>(null);
+  // The confirmation code was refused: the cells are cleared and marked,
+  // and the keyboard goes back to the first one for the app's next code.
+  const [setupWrong, setSetupWrong] = useState(false);
+  const setupField = useRef<OtpInputHandle>(null);
   const [copiedSecret, setCopiedSecret] = useState(false);
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [confirmCode, setConfirmCode] = useState("");
@@ -301,6 +322,10 @@ export function TwoFactorSettings({
     onStatusChange?.(enabled === null && readFailed ? "failed" : enabled);
   }, [enabled, readFailed, onStatusChange]);
 
+  useEffect(() => {
+    if (setupWrong) setupField.current?.focus();
+  }, [setupWrong]);
+
   // Turning two-factor on or off hands back a session dated now, so the
   // sign-in time is read again with the state.
   async function refresh() {
@@ -345,6 +370,7 @@ export function TwoFactorSettings({
         });
         setSavedBackupCodes(false);
         setSetupCode("");
+        setSetupWrong(false);
         setSetupError(null);
       }
     } catch {
@@ -421,7 +447,10 @@ export function TwoFactorSettings({
         code: setupCode,
       });
       if (needsRecentSignIn(failed)) setSignInAt("enroll");
-      else if (failed)
+      else if (tooManyTries(failed)) setSetupError(tooManyTriesText(lang));
+      else if (failed) {
+        setSetupCode("");
+        setSetupWrong(true);
         setSetupError(
           tri(
             lang,
@@ -430,7 +459,7 @@ export function TwoFactorSettings({
             "Código inválido o caducado. Revisa la aplicación.",
           ),
         );
-      else {
+      } else {
         setEnrollment(null);
         setEnrollPassword("");
         setSetupCode("");
@@ -569,6 +598,10 @@ export function TwoFactorSettings({
         setSignInAt("remove");
         return;
       }
+      if (tooManyTries(verification.error) || tooManyTries(removal?.error)) {
+        setConfirmError(tooManyTriesText(lang));
+        return;
+      }
       if (verification.error || removal?.error) {
         setConfirmError(
           tri(
@@ -626,12 +659,20 @@ export function TwoFactorSettings({
         setSignInAt("recovery");
         return;
       }
+      if (tooManyTries(verification.error)) {
+        setConfirmError(tooManyTriesText(lang));
+        return;
+      }
       if (verification.error) throw new Error("Invalid verification");
       const generated = await authClient.twoFactor.generateBackupCodes({
         password: confirmPassword || undefined,
       });
       if (needsRecentSignIn(generated.error)) {
         setSignInAt("recovery");
+        return;
+      }
+      if (tooManyTries(generated.error)) {
+        setConfirmError(tooManyTriesText(lang));
         return;
       }
       if (generated.error || !generated.data)
@@ -662,39 +703,27 @@ export function TwoFactorSettings({
   }
 
   const codeField = (
-    <label className={settingsLabelClass}>
-      {tri(
-        lang,
-        "Código do app ou de recuperação",
-        "App or recovery code",
-        "Código de la app o de recuperación",
-      )}
-      <input
-        value={confirmCode}
-        onChange={(event) =>
-          setConfirmCode(cleanSecondFactorInput(event.target.value))
-        }
-        inputMode="text"
-        autoComplete="one-time-code"
-        autoCapitalize="none"
-        spellCheck={false}
-        placeholder="000000"
-        aria-describedby="two-factor-code-hint"
-        className={settingsCodeInputClass}
-        autoFocus
-      />
-      <small
-        id="two-factor-code-hint"
-        className="text-11 font-normal text-muted"
-      >
-        {tri(
+    <SecondFactorCodeField
+      lang={lang}
+      id="two-factor-code"
+      labels={{
+        totp: tri(
           lang,
-          "Os seis dígitos do autenticador ou um código de recuperação (xxxxx-xxxxx).",
-          "The six digits from your authenticator or a recovery code (xxxxx-xxxxx).",
-          "Los seis dígitos del autenticador o un código de recuperación (xxxxx-xxxxx).",
-        )}
-      </small>
-    </label>
+          "Código do app autenticador",
+          "Authenticator app code",
+          "Código de la app autenticadora",
+        ),
+        backup: tri(
+          lang,
+          "Código de recuperação",
+          "Recovery code",
+          "Código de recuperación",
+        ),
+      }}
+      value={confirmCode}
+      onChange={setConfirmCode}
+      autoFocus
+    />
   );
 
   const passwordField = hasPassword && (
@@ -1097,26 +1126,31 @@ export function TwoFactorSettings({
                     )}
                   </label>
                 </section>
-                <label className={settingsLabelClass}>
-                  {tri(
-                    lang,
-                    "Código de confirmação",
-                    "Confirmation code",
-                    "Código de confirmación",
-                  )}
-                  <input
+                <div className="flex min-w-0 flex-col gap-2">
+                  <span
+                    id="two-factor-setup-label"
+                    className={settingsLabelClass}
+                  >
+                    {tri(
+                      lang,
+                      "Código de confirmação",
+                      "Confirmation code",
+                      "Código de confirmación",
+                    )}
+                  </span>
+                  <OtpInput
+                    ref={setupField}
+                    lang={lang}
+                    labelledBy="two-factor-setup-label"
                     value={setupCode}
-                    onChange={(event) =>
-                      setSetupCode(
-                        event.target.value.replace(/\D/g, "").slice(0, 6),
-                      )
-                    }
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    placeholder="000000"
-                    className={settingsCodeInputClass}
+                    onChange={(value) => {
+                      setSetupCode(value);
+                      setSetupWrong(false);
+                    }}
+                    invalid={setupWrong}
+                    className="justify-start"
                   />
-                </label>
+                </div>
                 {setupError && (
                   <p className={settingsErrorClass} role="alert">
                     {setupError}

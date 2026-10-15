@@ -8,7 +8,7 @@ uloggd abre en un frame la URL que registras, y nada más. El juego, sus
 archivos y sus APIs se quedan en tu alojamiento; uloggd nunca los descarga
 para los jugadores.
 
-## Un origen por juego
+## Un origen por juego [#one-origin]
 
 Dale a cada juego su propio origen, en la práctica su propio subdominio:
 `https://orbit.example.com`, no `https://example.com/orbit`.
@@ -27,27 +27,33 @@ aplicación.
 - Los orígenes de una aplicación quitada siguen reservados para ti, y nunca
   pasan a otra persona.
 
-## Las reglas de la URL
+## Las reglas de la URL [#url-rules]
 
 La URL de entrada de un lanzamiento debe cumplir todas las reglas de abajo. El
 portal dice cuál falló: `url_invalid`, o `url_denied` para la lista de
 bloqueo.
 
-| Regla                   | Lo que pasa                                                                                                                                                                                                                                        |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Forma                   | Hasta 512 caracteres, sin espacios, caracteres de control, barras invertidas ni `%00`. La URL ya debe estar en forma canónica: leerla no puede cambiar el host ni la ruta, así que `https://uloggd.com%2Eevil.com` se rechaza.                     |
-| Esquema y puerto        | Solo `https://`, en el puerto 443.                                                                                                                                                                                                                 |
-| Credenciales            | Ninguna: `https://usuario:clave@...` se rechaza.                                                                                                                                                                                                   |
-| Host                    | Letras minúsculas, dígitos y guiones, al menos dos etiquetas, hasta 253 caracteres, sin punto final. Ninguna dirección IP, en ninguna forma.                                                                                                       |
-| Nombres reservados      | Nada de `localhost`, ni nada que termine en `.localhost`, `.local`, `.internal`, `.lan`, `.home.arpa`, `.test`, `.example`, `.invalid` u `.onion`.                                                                                                 |
-| Nombres internacionales | Ninguna etiqueta `xn--` durante la vista previa.                                                                                                                                                                                                   |
-| uloggd                  | Nada en `uloggd.com` ni en sus subdominios, en `blob.squarecloud.dev` ni en `*.squareweb.app`, y ningún host que forme "uloggd" al deshacer caracteres parecidos y guiones (`u1oggd`, `ulo-ggd`).                                                  |
-| Ruta                    | Normalizada, hasta 256 caracteres, sin `..`, `//`, `%2e`, `%2f` ni `%5c`.                                                                                                                                                                          |
-| Query y fragmento       | Ninguno: uloggd añade su propia query (consulta [El frame](/developers/docs/arcade/frame)).                                                                                                                                                        |
-| Lista de bloqueo        | Acortadores de URL y hosts donde juegos sin relación comparten un origen, como `html-classic.itch.zone`, `*.hwcdn.net`, `raw.githubusercontent.com`, `cdn.jsdelivr.net`, `unpkg.com`, `codepen.io`, `storage.googleapis.com` y `s3.amazonaws.com`. |
+| Regla                   | Lo que pasa                                                                                                                                                                                                                                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Forma                   | Hasta 512 caracteres, sin espacios, caracteres de control, barras invertidas ni `%00`. La URL ya debe estar en forma canónica: leerla no puede cambiar el host ni la ruta, así que `https://uloggd.com%2Eevil.com` se rechaza.                                                                                          |
+| Esquema y puerto        | Solo `https://`, en el puerto 443.                                                                                                                                                                                                                                                                                      |
+| Credenciales            | Ninguna: `https://usuario:clave@...` se rechaza.                                                                                                                                                                                                                                                                        |
+| Host                    | Letras minúsculas, dígitos y guiones, al menos dos etiquetas, hasta 253 caracteres, sin punto final. Ninguna dirección IP, en ninguna forma.                                                                                                                                                                            |
+| Nombres reservados      | Nada de `localhost`, ni nada que termine en `.localhost`, `.local`, `.internal`, `.lan`, `.home.arpa`, `.test`, `.example`, `.invalid` u `.onion`.                                                                                                                                                                      |
+| Nombres internacionales | Ninguna etiqueta `xn--` durante la vista previa.                                                                                                                                                                                                                                                                        |
+| uloggd                  | Nada en `uloggd.com` ni en sus subdominios, en `blob.squarecloud.dev` ni en `*.squareweb.app`, y ningún host que forme "uloggd" al deshacer caracteres parecidos y guiones (`u1oggd`, `ulo-ggd`).                                                                                                                       |
+| Ruta                    | Normalizada, hasta 256 caracteres, sin `..`, `//`, `%2e`, `%2f` ni `%5c`.                                                                                                                                                                                                                                               |
+| Query y fragmento       | Ninguno: uloggd añade su propia query (consulta [El frame](/developers/docs/arcade/frame)).                                                                                                                                                                                                                             |
+| Lista de bloqueo        | Acortadores de URL, túneles temporales como `*.trycloudflare.com` y `*.ngrok-free.app`, y hosts donde juegos sin relación comparten un origen, como `html-classic.itch.zone`, `*.hwcdn.net`, `raw.githubusercontent.com`, `cdn.jsdelivr.net`, `unpkg.com`, `codepen.io`, `storage.googleapis.com` y `s3.amazonaws.com`. |
 
 La URL de eventos de datos sigue las mismas reglas, salvo que su origen y su
 ruta no tienen que coincidir con los de la entrada.
+
+Estas reglas son para los lanzamientos, que abren los jugadores: puerto 443,
+nada de `localhost` y una lista de bloqueo que incluye los túneles temporales.
+La [URL de desarrollo](/developers/docs/arcade/testing#local-url), que solo
+abres tú, tiene reglas propias: tu máquina en cualquier puerto, o un túnel, sin
+archivo de prueba y sin verificación.
 
 <Callout type="warn">
   Nunca uses una dirección `*.squareweb.app` para nada de Arcade: ni para alojar
@@ -56,7 +62,7 @@ ruta no tienen que coincidir con los de la entrada.
   nombre que quede libre allí.
 </Callout>
 
-## El archivo de prueba
+## El archivo de prueba [#proof-file]
 
 Sirve este archivo en la raíz del origen del juego,
 `/.well-known/uloggd-arcade.json`:
@@ -73,7 +79,7 @@ Sirve este archivo en la raíz del origen del juego,
 - La lista existe para un único caso, pasar el origen de una de tus
   aplicaciones a otra. Si no, deja un solo id.
 
-## Deja que uloggd lo abra en un frame
+## Deja que uloggd lo abra en un frame [#framing]
 
 La URL de entrada debe responder `200` con `text/html`, directamente, y
 aceptar a uloggd como página contenedora:
@@ -88,8 +94,12 @@ Content-Security-Policy: frame-ancestors https://uloggd.com 'self'
   URL final.
 - `'self'` permite que tus propias páginas abran el juego en un frame, para
   tus vistas previas.
+- Sin ningún `frame-ancestors`, la verificación también pasa, siempre que no
+  haya `X-Frame-Options`, pero entonces cualquier sitio puede abrir el juego
+  en un frame. Enviar `frame-ancestors https://uloggd.com 'self'` sigue
+  impidiendo que otros sitios lo abran.
 
-## Qué hace la verificación
+## Qué hace la verificación [#check]
 
 Los servidores de uloggd verifican la URL cuando pulsas **Verificar URL**,
 antes del envío, antes de la aprobación, antes de que un lanzamiento pase a
@@ -105,8 +115,8 @@ jugador denuncie el juego.
 - Registra la huella de red: las direcciones, la cadena de CNAME, el emisor y
   la llave del certificado TLS, y el HSTS. También registra un hash del
   documento de entrada.
-- Lee el documento de entrada y hasta 8 de sus scripts del mismo origen, y
-  extrae señales para quien revisa: los orígenes que carga la página, campos
+- Lee el documento de entrada y hasta 8 de sus scripts del mismo origen,
+  registra un hash de cada script y extrae señales para quien revisa: los orígenes que carga la página, campos
   de contraseña y de pago, instrucciones para ejecutar comandos, rastreadores
   conocidos y cualquier cosa que imite a uloggd. Las señales se muestran a
   personas; nunca deciden solas.
@@ -119,7 +129,18 @@ ellas ocultan el juego hasta que una verificación vuelva a pasar. Un proveedor
 de alojamiento nuevo junto con una llave TLS nueva lo ocultan hasta que un
 moderador lo revise otra vez.
 
-## Qué puede cambiar detrás de una URL
+Tras la aprobación, cada verificación de un lanzamiento se compara con la
+verificación que lo aprobó. Quien revisa ve qué cambió entre las dos: los tres
+resultados, los orígenes que carga la página, formularios y campos sensibles,
+el hash de la página y de cada script, y el proveedor de alojamiento y la red.
+
+En el portal, una verificación cuyo documento de entrada es distinto del
+aprobado muestra **Cambiado desde la revisión**. No es un rechazo y no oculta
+nada: las actualizaciones dentro de lo revisado pueden seguir en la misma URL,
+y el resto requiere un lanzamiento nuevo (consulta
+[Qué puede cambiar detrás de una URL](/developers/docs/arcade/hosting#what-may-change)).
+
+## Qué puede cambiar detrás de una URL [#what-may-change]
 
 La misma URL puede seguir sirviendo un juego que evoluciona. Sin un
 lanzamiento nuevo, puedes publicar correcciones y actualizaciones de contenido
@@ -143,7 +164,7 @@ Servir a quien revisa, o a las verificaciones de uloggd, algo distinto de lo
 que reciben los jugadores (cloaking), o cambiar el comportamiento del juego
 tras la aprobación, termina la cuenta.
 
-## URLs de despliegue inmutables
+## URLs de despliegue inmutables [#immutable-urls]
 
 Prefiere URLs cuyo contenido nunca cambia una vez desplegado, una por build.
 Así un cambio aparece como un lanzamiento nuevo, y deshacer un cambio

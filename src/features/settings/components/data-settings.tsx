@@ -1,7 +1,6 @@
 "use client";
 
 import { api, ApiError, settle } from "@/shared/api/api-client";
-import { Reveal } from "@/components/ui/reveal";
 import * as Dialog from "@/components/ui/dialog";
 import {
   dialogActionClass,
@@ -441,11 +440,9 @@ export function DataSettings({
         )}
       >
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-2 p-0">
-          {CATEGORIES.map(({ id, Icon, label, note }, index) => (
-            <Reveal
-              as="li"
+          {CATEGORIES.map(({ id, Icon, label, note }) => (
+            <li
               key={id}
-              index={index}
               className={cn(settingsRowClass, "max-[480px]:flex-wrap")}
             >
               <Icon
@@ -526,7 +523,7 @@ export function DataSettings({
                   {t.clear}
                 </button>
               )}
-            </Reveal>
+            </li>
           ))}
         </ul>
         <span className="sr-only" aria-live="polite">

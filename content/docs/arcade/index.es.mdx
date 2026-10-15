@@ -12,12 +12,13 @@ los archivos de un juego.
 
 <Callout type="warn">
   Arcade es una vista previa solo con invitación. Publicar está abierto a las
-  cuentas de la lista de la vista previa. La documentación, el SDK y la
-  plantilla están abiertos a todos, así que un juego se puede construir y probar
-  en el simulador antes de recibir la invitación.
+  cuentas de la lista de la vista previa. La documentación y el SDK están
+  abiertos a todos, así que un juego se puede construir y probar en el simulador
+  antes de recibir la invitación (consulta [Estado de la vista
+  previa](/developers/docs/arcade#preview-status)).
 </Callout>
 
-## Cómo encajan las piezas
+## Cómo encajan las piezas [#how-it-fits]
 
 - **El juego** es tu sitio, en su propio origen: un subdominio por juego. Se
   ejecuta en un frame con sandbox en
@@ -30,12 +31,14 @@ los archivos de un juego.
 - **Tu servidor** verifica los tokens de identidad sin conexión, con las
   llaves públicas de uloggd, y recibe eventos de datos cuando un jugador
   revoca, olvida el juego, cambia el apodo o elimina la cuenta.
-- **El portal**, en la sección Arcade de tu aplicación, guarda la página de la
-  tienda y los lanzamientos. Todo cambio en la página de la tienda y toda URL
-  nueva pasa por la revisión de un moderador con nombre antes de llegar a los
-  jugadores.
+- **El portal**, en la sección Arcade de tu aplicación, tiene cinco páginas:
+  **Visión general**, donde activas Arcade, **Página de la tienda**,
+  **Lanzamientos**, **Datos de los jugadores** y **URL de desarrollo**, donde
+  abres el juego en uloggd desde tu propia máquina. Todo cambio en la página
+  de la tienda y toda URL nueva pasa por la revisión de un moderador con
+  nombre antes de llegar a los jugadores.
 
-## Lo que ven los jugadores, y lo que recibes tú
+## Lo que ven los jugadores, y lo que recibes tú [#what-players-see]
 
 - Solo juega quien ha iniciado sesión. Durante la vista previa, un jugador de
   Arcade tiene al menos 16 años, y todo juego lleva una autoclasificación
@@ -48,7 +51,7 @@ los archivos de un juego.
   lo dicen al jugador.
 - No hay monetización en la v1: ni compras ni anuncios.
 
-## Quién puede publicar
+## Quién puede publicar [#who-can-publish]
 
 La base de datos comprueba cada condición cuando activas Arcade en una
 aplicación:
@@ -64,23 +67,54 @@ Una aplicación de Arcade es una de tus aplicaciones de desarrollador, así que
 cuenta para el límite de 10 aplicaciones por cuenta. Activar Arcade reserva el
 slug de la aplicación, la dirección de su página de la tienda.
 
-## Inicio rápido
+## Estado de la vista previa [#preview-status]
 
-1. **Empieza por la plantilla**, `packages/arcade-sdk/template` en el
-   repositorio de uloggd: un juego en Vite conectado al SDK, el archivo de
-   prueba `public/.well-known/uloggd-arcade.json` y un pequeño servidor Node
-   que verifica tokens de identidad y recibe eventos de datos.
+- Durante la vista previa, publicar es solo con invitación: Arcade solo se
+  activa en las aplicaciones de una cuenta de la lista de la vista previa, y
+  una cuenta fuera de ella recibe `not_allowlisted`.
+- Para pedir una invitación, escribe al contacto de la página
+  [Sobre nosotros](/about).
+- La llave de identidad en uso es `arc-2026-10` (consulta
+  [Llaves públicas actuales](/developers/docs/arcade/identity#current-keys)).
+- El SDK está en la versión 0.2.0: módulos ES, CommonJS y un build para una
+  etiqueta script común (consulta [SDK](/developers/docs/arcade/sdk)).
+
+## Inicio rápido [#quick-start]
+
+1. **Crea un proyecto Vite** con `npm create vite@latest`, e instala el SDK,
+   que está en npm: `npm install @uloggd/arcade-sdk`. Crea el cliente como en
+   el ejemplo de abajo.
 2. **Ejecuta `npm run dev`.** Abierto directamente en `localhost`, el SDK
    funciona con el simulador, sin conexión: un jugador falso, tokens falsos,
    todos los comandos respondidos. Consulta [Pruebas](/developers/docs/arcade/testing).
-3. **Despliega en cualquier alojamiento HTTPS**, un origen por juego,
-   enviando `Content-Security-Policy: frame-ancestors https://uloggd.com 'self'`,
-   con el id de tu aplicación en el archivo de prueba. Consulta
-   [Alojamiento](/developers/docs/arcade/hosting).
-4. **En el portal**, abre la sección Arcade de la aplicación, completa la
-   página de la tienda y crea un lanzamiento con la URL. Después, **Verificar
-   URL**, **Probar** y **Enviar a revisión**.
-5. **Tras la aprobación**, **Poner en vivo**. Los jugadores encuentran el
+3. **Prepara la aplicación en el portal.** En
+   [Aplicaciones](/developers/applications), abre la aplicación y, en su
+   sección Arcade, activa Arcade en **Visión general**. Usa
+   **Guardar borrador** en la **Página de la tienda** y, en **Lanzamientos**,
+   crea un **Nuevo lanzamiento** con la URL que tendrá el juego una vez
+   desplegado. Por ahora, un borrador basta.
+4. **Prueba dentro de uloggd con la URL de desarrollo.** En
+   **URL de desarrollo**, define `http://localhost:5173/` con ese borrador
+   como lanzamiento base y luego **Abrir en uloggd**: el juego corre en el
+   reproductor del propio uloggd mientras sigue en tu máquina (consulta
+   [URL de desarrollo](/developers/docs/arcade/testing#local-url)).
+5. **Prepara el alojamiento.** Añade `public/.well-known/uloggd-arcade.json`
+   con el id de la aplicación que muestra el portal (consulta
+   [El archivo de prueba](/developers/docs/arcade/hosting#proof-file)) y envía
+   la cabecera
+   `Content-Security-Policy: frame-ancestors https://uloggd.com 'self'`
+   (consulta
+   [Deja que uloggd lo abra en un frame](/developers/docs/arcade/hosting#framing)).
+   Despliega en cualquier alojamiento HTTPS, un origen por juego.
+6. **En tu servidor**, copia los fragmentos de
+   [Identidad](/developers/docs/arcade/identity#node), que verifica los tokens
+   de identidad, y de
+   [Eventos de datos](/developers/docs/arcade/data-events#event-token), que
+   recibe los eventos de datos.
+7. **De vuelta en el portal**, en el lanzamiento, **Verificar URL**,
+   **Probar** y **Enviar a revisión**, y envía también la página de la tienda a
+   revisión.
+8. **Tras la aprobación**, **Poner en vivo**. Los jugadores encuentran el
    juego cuando su página de la tienda está aprobada y hay un lanzamiento en
    vivo.
 
@@ -95,7 +129,10 @@ const { context } = await arcade.ready();
 console.log(context.mode, context.locale);
 ```
 
-## La página de la tienda y los lanzamientos
+¿Sin bundler? El SDK también viene como un solo archivo para una etiqueta
+script común: consulta [SDK](/developers/docs/arcade/sdk).
+
+## La página de la tienda y los lanzamientos [#store-page-and-releases]
 
 - **La página de la tienda** tiene el nombre, el eslogan, la descripción, las
   imágenes, las etiquetas, la clasificación y quién responde por los datos de
@@ -116,10 +153,12 @@ console.log(context.mode, context.locale);
   Para deshacer un cambio, pon en vivo otra vez el lanzamiento que estaba en
   vivo antes; cualquiera más antiguo pasa de nuevo por revisión, con
   **Reenviar como nuevo lanzamiento**.
-- **Quitar de Arcade** termina la página para siempre. El slug y el origen
-  nunca pasan a otra persona, y las pruebas se guardan durante 180 días. Una
-  aplicación de desarrollador con una aplicación de Arcade no se puede
-  eliminar hasta quitarla de Arcade.
+- **Quitar de Arcade**, en **Visión general**, termina la página para
+  siempre. El slug y el origen nunca pasan a otra persona, y las pruebas se
+  guardan durante 180 días. Una aplicación de desarrollador con una aplicación
+  de Arcade no se puede eliminar hasta quitarla de Arcade, incluso en
+  borrador: hasta entonces, eliminarla se rechaza con `409 conflict` y
+  `reason` `remove_from_arcade_first`.
 
 Enviar un lanzamiento, poner uno en vivo, enviar la página de la tienda y
 quitar la aplicación exigen una sesión iniciada hace poco, con la verificación
@@ -127,10 +166,35 @@ en dos pasos, y cada acción te envía un correo. Una sesión más antigua recib
 `403 forbidden` con `reason` `reauthentication_required`: vuelve a iniciar
 sesión.
 
-## La API detrás del portal
+## La API detrás del portal [#api-behind-the-portal]
 
 El portal lee y escribe con las rutas de `/api/v1` documentadas en
 [Recursos: Arcade](/developers/docs/resources/arcade). Toda ruta que toca tus
 aplicaciones o los juegos de un jugador es solo para sesión, y rechaza una
 llave con `403 forbidden`. El directorio, las páginas de la tienda y las
 llaves de identidad son públicos.
+
+## Adónde ir ahora [#where-next]
+
+- [Alojamiento](/developers/docs/arcade/hosting): el origen, las reglas de la
+  URL, el archivo de prueba y la verificación.
+- [El frame](/developers/docs/arcade/frame): el sandbox, los permisos, el
+  almacenamiento y los parámetros de apertura.
+- [SDK](/developers/docs/arcade/sdk): cada comando, evento, error y código de
+  cierre, y el simulador.
+- [Identidad](/developers/docs/arcade/identity): el token, cómo verificarlo y
+  las llaves públicas.
+- [Verificación en otros lenguajes](/developers/docs/arcade/verifiers): las
+  mismas comprobaciones para servidores que no ejecutan JavaScript, y los
+  códigos de rechazo.
+- [Eventos de datos](/developers/docs/arcade/data-events): lo que recibe tu
+  servidor cuando un jugador revoca, olvida el juego, cambia el apodo o
+  elimina la cuenta.
+- [Pruebas](/developers/docs/arcade/testing): el simulador, el modo de
+  prueba y la URL de desarrollo, antes de enviar.
+- [Política de revisión](/developers/docs/arcade/review): lo que comprueba
+  quien revisa y los motivos de rechazo.
+- [Deberes de privacidad](/developers/docs/arcade/privacy): los campos de
+  responsable y lo que piden los términos.
+- [Motores](/developers/docs/arcade/engines): sin bundler, Vite, Phaser,
+  Construct 3, Godot 4 y Unity.

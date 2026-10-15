@@ -277,7 +277,11 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
   filter: saturate(0.72);
   cursor: not-allowed;
 }
-:where(button[aria-pressed="true"] > svg) {
+/* The pop confirms a press, so it waits for the control the person is on. A
+   toggle already pressed when a page renders (liked, played, the active view)
+   is not focused and appears still, instead of every one popping on each
+   load and navigation. */
+:where(button[aria-pressed="true"]:focus > svg) {
   animation: global-state-confirm var(--motion-normal) var(--ease-out);
 }
 :where(

@@ -12,6 +12,7 @@ import { PlayerBar } from "@/features/arcade/components/player/player-bar.tsx";
 import { PlayerSkeleton } from "@/features/arcade/components/player/player-skeleton.tsx";
 import {
   PlayerStageCover,
+  type OverrideUnpinned,
   type PlayerCover,
 } from "@/features/arcade/components/player/player-stage.tsx";
 import { ArcadeGrantRowsSkeleton } from "@/features/arcade/components/settings/grant-rows-skeleton.tsx";
@@ -253,8 +254,9 @@ test("the Arcade developer terms are a legal document of their own, in two langu
 
 function cover(
   shown: PlayerCover,
-  kind: "live" | "review" | "test",
+  kind: "live" | "review" | "test" | "override",
   lang: (typeof LANGS)[number] = "pt-BR",
+  unpinned: OverrideUnpinned | null = null,
 ) {
   return renderToStaticMarkup(
     createElement(PlayerStageCover, {
@@ -263,12 +265,125 @@ function cover(
       lang,
       name: "Neon Run",
       host: "neon.faisca.dev",
+      unpinned,
       onPlay: () => {},
       onClose: () => {},
       onReload: () => {},
     }),
   );
 }
+
+/** The owner's play of a development URL, as the server first draws it. */
+function overridePlayer(
+  lang: (typeof LANGS)[number],
+  pinnedOrigin: string | null = "http://localhost:5173",
+) {
+  return renderToStaticMarkup(
+    createElement(ArcadePlayer, {
+      lang,
+      kind: "override",
+      target: app.app_id,
+      pinnedOrigin,
+      closeHref: `/${lang}/developers/applications/${app.app_id}/arcade/override`,
+      initialName: "Neon Run",
+      initialIconUrl: null,
+      initialAppId: app.app_id,
+      displayName: null,
+      unpinned: null,
+    }),
+  );
+}
+
+test("the development URL plays under its own striped bar, with the host and its port", () => {
+  const bars = {
+    "pt-BR":
+      /Modo de teste: URL de desenvolvimento, só você vê isto\. Não digite senhas\./,
+    en: /Test mode: development URL, only you can see this\. Do not type passwords\./,
+    es: /Modo de prueba: URL de desarrollo, solo tú ves esto\. No escribas contraseñas\./,
+  } as const;
+  for (const lang of LANGS) {
+    const html = overridePlayer(lang);
+    assert.match(html, /data-arcade-test-bar/, lang);
+    assert.match(html, bars[lang], lang);
+    // Not the release test's words: nothing here was submitted.
+    assert.doesNotMatch(html, /versão não revisada|unreviewed version/, lang);
+    assert.match(html, /data-arcade-bar-host="true">localhost:5173/, lang);
+    assert.ok(!html.includes(EM_DASH), lang);
+  }
+});
+
+test("the owner's development URL offers no report it could only have refused", () => {
+  const report =
+    overridePlayer("pt-BR").match(
+      /<button[^>]*aria-label="Denunciar"[^>]*>/,
+    )?.[0] ?? "";
+  assert.match(report, /disabled=""/);
+});
+
+test("a development URL's page with no policy says why, and how to fix it", () => {
+  const unpinned = { at: "unpinned" } as const;
+  const none = cover(unpinned, "override", "pt-BR", { why: "none" });
+  assert.match(none, /Nenhuma URL de desenvolvimento ativa/);
+  assert.match(none, /Defina uma no portal e abra de novo\./);
+  const expired = cover(unpinned, "override", "pt-BR", { why: "expired" });
+  assert.match(expired, /A URL de desenvolvimento expirou/);
+  assert.match(
+    expired,
+    /Ela vale por 24 horas\. Salve de novo no portal para renovar\./,
+  );
+  // Anything else is said in the refusal's own words.
+  const refused = cover(unpinned, "override", "pt-BR", {
+    why: "refused",
+    reason: "listing_not_found",
+  });
+  assert.match(refused, /A URL de desenvolvimento não pode ser aberta agora/);
+  assert.match(refused, /ainda não tem uma página da loja salva/);
+  const unknown = cover(unpinned, "override");
+  assert.match(unknown, /Confira no portal se ela continua ativa/);
+  // Never what a release's test needs.
+  for (const html of [none, expired, refused, unknown])
+    assert.doesNotMatch(html, /Verificar URL/);
+
+  const english = cover(unpinned, "override", "en", { why: "none" });
+  assert.match(english, /No active development URL/);
+  assert.match(english, /Set one in the portal and open it again\./);
+  assert.match(
+    cover(unpinned, "override", "en", { why: "expired" }),
+    /It lasts 24 hours\. Save it again in the portal to renew it\./,
+  );
+  const spanish = cover(unpinned, "override", "es", { why: "none" });
+  assert.match(spanish, /Ninguna URL de desarrollo activa/);
+  assert.match(spanish, /Define una en el portal y ábrela de nuevo\./);
+  assert.match(
+    cover(unpinned, "override", "es", { why: "expired" }),
+    /La URL de desarrollo caducó/,
+  );
+  for (const lang of LANGS)
+    for (const why of [
+      { why: "none" },
+      { why: "expired" },
+      { why: "refused", reason: "not_playable" },
+      null,
+    ] as const)
+      assert.ok(
+        !cover(unpinned, "override", lang, why).includes(EM_DASH),
+        lang,
+      );
+});
+
+test("a development URL that does not load names the server's two usual causes", () => {
+  const failed = { at: "ended", why: "failed" } as const;
+  const words = {
+    "pt-BR":
+      /Confira se o servidor está rodando e se permite o uloggd\.com em frame-ancestors\./,
+    en: /Check that the server is running and allows uloggd\.com in frame-ancestors\./,
+    es: /Comprueba que el servidor esté en marcha y permita uloggd\.com en frame-ancestors\./,
+  } as const;
+  for (const lang of LANGS) {
+    assert.match(cover(failed, "override", lang), words[lang], lang);
+    assert.doesNotMatch(cover(failed, "test", lang), /frame-ancestors/, lang);
+  }
+});
 
 test("a play uloggd closed is not told as a suspended game", () => {
   // CLOSE 4010 is also a suspended player, an ended play or a reviewer's

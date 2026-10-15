@@ -1,4 +1,4 @@
-import type { Signals } from "../contracts";
+import type { ScriptHash, Signals } from "../contracts";
 import { uloggdSkeleton } from "../url-rules";
 import { trackerHostFor } from "./tracker-origins";
 
@@ -15,12 +15,19 @@ import { trackerHostFor } from "./tracker-origins";
  * revisits it: `indexOf` from the current position and character loops, no
  * regular expression over the document. Output is capped at 50 items per
  * list and 300 characters per string.
+ *
+ * The scripts the checker fetched are also listed with the hash of what they
+ * served, so the staff diff shows a changed game bundle behind an unchanged
+ * entry page. They are sorted by URL: the checker fetches a few at a time,
+ * and two checks of the same site must not differ by which answered first.
  */
 
 export const SIGNAL_ITEMS = 50;
 export const SIGNAL_TEXT = 300;
 /** How many same-origin scripts the collector offers for fetching. */
 const SCRIPT_URLS = 16;
+/** Script hashes kept, as many as the checker fetches. */
+export const SCRIPT_HASHES = 8;
 /** Attributes read per tag; the rest are skipped, not parsed. */
 const TAG_ATTRIBUTES = 64;
 
@@ -404,6 +411,7 @@ export function createSignalCollector(input: {
   const undeclared = new CappedList();
   const clickfixSeen = new Set<string>();
   const scriptUrls: string[] = [];
+  const scriptHashes: ScriptHash[] = [];
   let passwordFields = 0;
   let paymentFields = 0;
   let lookalike = false;
@@ -627,6 +635,19 @@ export function createSignalCollector(input: {
       scanText(source, lowerCase(source));
     },
 
+    /** What one fetched script answered; its body is not kept, only hashed. */
+    scriptHash(record: ScriptHash) {
+      // Never more than the collector offered for fetching.
+      if (scriptHashes.length >= SCRIPT_URLS) return;
+      scriptHashes.push({
+        url: record.url.slice(0, SIGNAL_TEXT),
+        status: record.status,
+        sha256: record.sha256,
+        bytes: record.bytes,
+        truncated: record.truncated,
+      });
+    },
+
     result(): Signals {
       return {
         script_origins: scriptOrigins.values(),
@@ -642,6 +663,9 @@ export function createSignalCollector(input: {
         uloggd_lookalike: lookalike,
         sdk_version: sdkVersion,
         scripts_scanned: scriptsScanned,
+        script_hashes: scriptHashes
+          .toSorted((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0))
+          .slice(0, SCRIPT_HASHES),
       };
     },
   };
@@ -663,5 +687,6 @@ export function emptySignals(): Signals {
     uloggd_lookalike: false,
     sdk_version: null,
     scripts_scanned: 0,
+    script_hashes: [],
   };
 }

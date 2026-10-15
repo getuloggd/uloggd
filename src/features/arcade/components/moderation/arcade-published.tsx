@@ -35,6 +35,7 @@ import {
   consoleFieldClass,
 } from "@/features/moderation/components/console-classes";
 import { useWideConsole } from "@/features/moderation/components/use-wide-console";
+import { useNow } from "@/shared/hooks/use-now";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import {
@@ -48,26 +49,30 @@ import {
   asciiUrl,
   cappedText,
   hiddenReasonLabel,
+  rereviewSourceLabel,
 } from "./arcade-labels";
 import {
   arcadeAct,
   arcadeFailure,
   readArcadeAccess,
+  readArcadeCoverage,
   readArcadePublished,
   type ArcadeAnswer,
   type ArcadeFailure,
 } from "./arcade-request";
 import { ArcadeRowSkeleton } from "./arcade-skeletons";
 import { ArcadeTimeline } from "./arcade-timeline";
+import { CheckDiff } from "./check-diff";
 import { CheckDetails } from "./check-result";
 import { StaffActionDialog } from "./staff-action-dialog";
 
 /**
- * The games players can reach, and what staff can do to them: read the live
- * release and its last check ("Alterado desde a revisão" when the checker saw
- * different bytes), failing data events and the timeline; check it now,
- * schedule a re-review, suspend, restore, or block it. The global kill, which
- * closes every game at once, is for admins.
+ * The games players can reach, and what staff can do to them: read when the
+ * live release was last reviewed, what changed since ("O que mudou"), its
+ * last check ("Alterado desde a revisão" when the checker saw different
+ * bytes), failing data events and the timeline; check it now, schedule a
+ * re-review, suspend, restore, or block it. The global kill, which closes
+ * every game at once, is for admins.
  */
 export function ArcadePublished({
   lang,
@@ -89,6 +94,22 @@ export function ArcadePublished({
   const [more, setMore] = useState(false);
   const wide = useWideConsole();
   const rowRef = useRef<HTMLElement | null>(null);
+
+  // The quarter a game falls overdue after, as the server counts it for the
+  // coverage strip (`quarter_days`), read once here, so the strip and a
+  // game's page never disagree about the same game. Until it lands, or if
+  // it fails, a game says when it was last reviewed and nothing more.
+  const [quarterDays, setQuarterDays] = useState<number | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void readArcadeCoverage(controller.signal)
+      .catch(() => null)
+      .then((answer) => {
+        if (answer?.ok && !controller.signal.aborted)
+          setQuarterDays(answer.data.quarter_days);
+      });
+    return () => controller.abort();
+  }, []);
 
   const apply = useCallback(
     (answer: ArcadeAnswer<ArcadePublishedPage> | null) => {
@@ -161,6 +182,7 @@ export function ArcadePublished({
       key={selected}
       lang={lang}
       item={current}
+      quarterDays={quarterDays}
       onChanged={onChanged}
     />
   );
@@ -375,6 +397,7 @@ export function ArcadePublished({
                 key={current.app_id}
                 lang={lang}
                 item={current}
+                quarterDays={quarterDays}
                 closeControl={close}
                 onChanged={onChanged}
               />
@@ -436,11 +459,14 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 function PublishedGame({
   lang,
   item,
+  quarterDays,
   onChanged,
   closeControl,
 }: {
   lang: UiLang;
   item: ArcadePublishedItem;
+  /** The server's quarter in days; null until the coverage read lands. */
+  quarterDays: number | null;
   onChanged: () => void;
   closeControl?: ReactNode;
 }) {
@@ -564,6 +590,9 @@ function PublishedGame({
           <p className="m-0 mt-2 text-12 leading-normal text-warning">
             {hidden}
           </p>
+        )}
+        {item.live_release_id && (
+          <ReviewAge item={item} quarterDays={quarterDays} lang={lang} />
         )}
       </header>
 
@@ -809,6 +838,16 @@ function PublishedGame({
             )}
           </Block>
 
+          {item.live_release_id && latest && (
+            <CheckDiff
+              lang={lang}
+              releaseId={item.live_release_id}
+              refreshKey={check?.id}
+              headingId={`arcade-published-${item.app_id}-diff`}
+              className="gap-2.5"
+            />
+          )}
+
           <Block
             title={tri(
               lang,
@@ -818,12 +857,7 @@ function PublishedGame({
             )}
           >
             {latest ? (
-              <CheckDetails
-                check={latest}
-                previous={check ? item.last_check : undefined}
-                lang={lang}
-                staff
-              />
+              <CheckDetails check={latest} lang={lang} staff />
             ) : (
               <p className="m-0 text-12 text-muted">
                 {tri(
@@ -872,6 +906,116 @@ function PublishedGame({
         </div>
       </div>
     </article>
+  );
+}
+
+/**
+ * Whether a game is overdue for the quarter, by the rule the coverage strip's
+ * figures are counted with (`arcade_rereview_coverage`): never reviewed, or
+ * last reviewed more than `quarterDays` ago, to the millisecond rather than
+ * in whole days, so a game is overdue here exactly when it is there.
+ */
+export function overdueForQuarter(
+  lastReviewedAt: string | null,
+  quarterDays: number,
+  now: number,
+) {
+  if (!lastReviewedAt) return true;
+  return now - Date.parse(lastReviewedAt) > quarterDays * 86_400_000;
+}
+
+/**
+ * When a person last vouched for the live release, whether that is past the
+ * quarter (once the server's quarter is known), and a re-review waiting with
+ * why.
+ */
+function ReviewAge({
+  item,
+  quarterDays,
+  lang,
+}: {
+  item: ArcadePublishedItem;
+  quarterDays: number | null;
+  lang: UiLang;
+}) {
+  const now = useNow();
+  const days = item.last_reviewed_at
+    ? Math.max(
+        0,
+        Math.floor((now - Date.parse(item.last_reviewed_at)) / 86_400_000),
+      )
+    : null;
+  const overdue =
+    quarterDays !== null &&
+    overdueForQuarter(item.last_reviewed_at, quarterDays, now);
+  const source = item.rereview
+    ? rereviewSourceLabel(item.rereview.source, lang)
+    : null;
+  return (
+    <p
+      className="m-0 mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-12 text-muted"
+      data-review-age={days ?? "never"}
+    >
+      <span>
+        {days === null
+          ? tri(
+              lang,
+              "Sem revisão registrada",
+              "No review recorded",
+              "Sin revisión registrada",
+            )
+          : days === 0
+            ? tri(
+                lang,
+                "Última revisão hoje",
+                "Last reviewed today",
+                "Última revisión hoy",
+              )
+            : days === 1
+              ? tri(
+                  lang,
+                  "Última revisão há 1 dia",
+                  "Last reviewed 1 day ago",
+                  "Última revisión hace 1 día",
+                )
+              : tri(
+                  lang,
+                  `Última revisão há ${days} dias`,
+                  `Last reviewed ${days} days ago`,
+                  `Última revisión hace ${days} días`,
+                )}
+      </span>
+      {overdue && (
+        <span className={statusPillClass({ tone: "warning" })}>
+          {tri(
+            lang,
+            "Atrasado para o trimestre",
+            "Overdue for the quarter",
+            "Atrasado para el trimestre",
+          )}
+        </span>
+      )}
+      {item.rereview && (
+        <span
+          className={statusPillClass({ tone: "brand" })}
+          data-rereview-source={item.rereview.source}
+        >
+          {source
+            ? tri(
+                lang,
+                `Re-revisão na fila · ${source}`,
+                `Re-review waiting · ${source}`,
+                `Nueva revisión en cola · ${source}`,
+              )
+            : tri(
+                lang,
+                "Re-revisão na fila",
+                "Re-review waiting",
+                "Nueva revisión en cola",
+              )}
+        </span>
+      )}
+    </p>
   );
 }
 

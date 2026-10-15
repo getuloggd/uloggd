@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, LoaderCircle, Send } from "lucide-react";
 import { statusPillClass } from "@/components/ui/status-pill";
@@ -32,6 +33,7 @@ import {
 } from "@/features/developers/components/portal/portal-ui";
 import { api } from "@/shared/api/api-client";
 import { RelativeTime } from "@/components/shared/relative-time";
+import { arcadeGuideHref } from "@/features/docs/docs-links";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import {
@@ -441,6 +443,18 @@ export function ArcadeListing({
                 {review.note_to_developer}
               </p>
             )}
+            <Link
+              href={arcadeGuideHref(lang, "refusalReasons")}
+              className="self-start text-13 font-semibold text-brand-bright no-underline hover:underline"
+              data-ui
+              data-arcade-guide="refusalReasons"
+            >
+              {t(
+                "O que cada motivo quer dizer",
+                "What each reason means",
+                "Qué significa cada motivo",
+              )}
+            </Link>
           </section>
         )}
 
@@ -469,6 +483,23 @@ export function ArcadeListing({
               label={uiText(lang).name}
               htmlFor={`${id}-name`}
               error={errorFor("name")}
+              hint={
+                <>
+                  {t(
+                    'Não pode conter "uloggd", "oficial" nem "verificado".',
+                    'It cannot contain "uloggd", "official" or "verified".',
+                    'No puede contener "uloggd", "oficial" ni "verificado".',
+                  )}{" "}
+                  <Link
+                    href={arcadeGuideHref(lang, "names")}
+                    className="font-semibold text-brand-bright no-underline hover:underline"
+                    data-ui
+                    data-arcade-guide="names"
+                  >
+                    {t("Regras de nomes", "Name rules", "Reglas de nombres")}
+                  </Link>
+                </>
+              }
             >
               <input
                 id={`${id}-name`}
@@ -477,6 +508,7 @@ export function ArcadeListing({
                 maxLength={LISTING_LIMITS.name[1]}
                 aria-invalid={bad("name")}
                 aria-describedby={fieldDescribedBy(`${id}-name`, {
+                  hint: true,
                   error: errorFor("name"),
                 })}
                 onChange={(event) => set("name", event.target.value)}
@@ -702,7 +734,19 @@ export function ArcadeListing({
                 "Aparece na loja e no aviso que o jogador lê antes de jogar: quem trata os dados do jogador, de onde, e como falar sobre privacidade.",
                 "It shows in the store and in the notice players read before playing: who handles their data, from where, and how to ask about privacy.",
                 "Aparece en la tienda y en el aviso que el jugador lee antes de jugar: quién trata sus datos, desde dónde, y cómo consultar sobre privacidad.",
-              )}
+              )}{" "}
+              <Link
+                href={arcadeGuideHref(lang, "controller")}
+                className="font-semibold text-brand-bright no-underline hover:underline"
+                data-ui
+                data-arcade-guide="controller"
+              >
+                {t(
+                  "O que cada campo pede",
+                  "What each field asks for",
+                  "Qué pide cada campo",
+                )}
+              </Link>
             </p>
             <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_12rem]">
               <PortalField

@@ -2,7 +2,7 @@
 
 import { RelativeTime } from "@/components/shared/relative-time";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-import { timelineLabel } from "./arcade-labels";
+import { timelineLabel, timelineSuffix } from "./arcade-labels";
 
 /** A line of an app's timeline, as the owner view and the staff readers send it. */
 export type TimelineEvent = {
@@ -11,6 +11,11 @@ export type TimelineEvent = {
   release_id: string | null;
   /** Staff only: who did it, by handle. Owners never see a reviewer. */
   actor?: string | null;
+  /**
+   * Staff only: what the line recorded, such as why a re-review was
+   * scheduled (`source`). Read for the few words it adds, never shown raw.
+   */
+  metadata?: Record<string, unknown> | null;
 };
 
 /**
@@ -47,6 +52,11 @@ export function ArcadeTimeline({
         const number = event.release_id
           ? releaseNumbers?.get(event.release_id)
           : undefined;
+        // A re-review the weekly run scheduled has no actor; what it says
+        // instead is whether it was drawn or due for the quarter.
+        const suffix = staff
+          ? timelineSuffix(event.kind, event.metadata, lang)
+          : null;
         return (
           <li
             key={`${event.kind}-${event.at}-${index}`}
@@ -61,6 +71,7 @@ export function ArcadeTimeline({
             <span className="grid min-w-0 gap-0.5">
               <span className="text-13 text-fg">
                 {timelineLabel(event.kind, lang)}
+                {suffix && <span className="text-muted"> · {suffix}</span>}
                 {typeof number === "number" && (
                   <span className="text-muted">
                     {tri(

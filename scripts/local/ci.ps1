@@ -7,7 +7,8 @@
 .DESCRIPTION
   checks.yml (Ubuntu, Node 22):
     npm ci, next typegen, tsc --noEmit, lint, check:architecture,
-    check:independence, format:check, test:unit, build
+    check:independence, format:check, test:unit, arcade-sdk:examples
+    (Python only), build
   qirvox.yml (Linux x64 and Windows x64):
     cargo fmt --check, clippy -D warnings, cargo test,
     the Node-API module built (napi), loaded from Node, and npm test
@@ -22,8 +23,11 @@
   Off by default: it reinstalls node_modules.
 
 .PARAMETER Skip
-  Steps to leave out: app, build, qirvox. deploy.ps1 uses this to run the
-  checks its own workflow runs and build once, in the packager.
+  Steps to leave out: app, build, qirvox, examples. deploy.ps1 uses this to
+  run the checks its own workflow runs and build once, in the packager.
+  examples is the Arcade verifier examples' conformance run, Python only as
+  in CI: required when ARCADE_EXAMPLES_PYTHON names an interpreter, else
+  skipped by itself when no Python here has cryptography.
 
 .PARAMETER Linux
   Also cross compile the Linux Qirvox module and inspect it.
@@ -34,7 +38,7 @@
 #>
 param(
   [switch]$Install,
-  [ValidateSet("app", "build", "qirvox")][string[]]$Skip = @(),
+  [ValidateSet("app", "build", "qirvox", "examples")][string[]]$Skip = @(),
   [switch]$Linux
 )
 
@@ -63,6 +67,19 @@ if ($Skip -notcontains "app") {
   # which is what CI checks. Formatting is checked the same; line endings not.
   Invoke-Step "format:check (line endings as checked out)" { npx prettier --check . --end-of-line auto }
   Invoke-Step "test:unit" { npm run test:unit }
+  if ($Skip -notcontains "examples") {
+    # The Python example against the Node verifier's scenarios, as
+    # checks.yml runs it; Go and C# stay out until they are proven here.
+    # With ARCADE_EXAMPLES_PYTHON naming an interpreter that has
+    # cryptography (the owner's venv), Python is required, as in CI; without
+    # it a Python lacking cryptography is skipped and named. An example that
+    # does not build, or answers differently, fails the step either way.
+    if ($env:ARCADE_EXAMPLES_PYTHON) {
+      Invoke-Step "arcade verifier examples (Python, required)" { npm run arcade-sdk:examples -- --only=python --require=python }
+    } else {
+      Invoke-Step "arcade verifier examples (Python if it can run)" { npm run arcade-sdk:examples -- --only=python }
+    }
+  }
   if ($Skip -notcontains "build") { Invoke-Step "build" { npm run build } }
 }
 

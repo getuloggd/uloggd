@@ -1514,14 +1514,8 @@ export function CatalogSearchWorkspace({
             ) : (results.error || results.loading) &&
               !games.length ? null : games.length ? (
               <div className="catalog-results-grid" key={filters.page}>
-                {games.map((game, index) => (
-                  <div
-                    className="catalog-result-entry"
-                    key={game.id}
-                    style={
-                      { "--result-index": index % 8 } as React.CSSProperties
-                    }
-                  >
+                {games.map((game) => (
+                  <div className="catalog-result-entry" key={game.id}>
                     <QuickGameCard
                       game={game}
                       initial={saved[game.id] ?? null}

@@ -6,10 +6,11 @@ import test from "node:test";
 
 /**
  * The Arcade worker claims due re-checks and data events in PostgreSQL and
- * hands each claim to its own replica's routes. It must do nothing at all
- * without its secret, post exactly what it claimed, and keep going through a
- * database outage. The pool and the network are replaced; the worker is the
- * real CommonJS module the launcher requires.
+ * hands each claim to its own replica's routes, prunes, and asks for the
+ * weekly re-review draw. It must do nothing at all without its secret, post
+ * exactly what it claimed, keep going through a database outage, and never
+ * let the draw hold up the rest. The pool and the network are replaced; the
+ * worker is the real CommonJS module the launcher requires.
  */
 const require = createRequire(import.meta.url);
 const ROOT = process.cwd();
@@ -38,6 +39,8 @@ const EVENTS = [
     lease_token: "dddddddd-0000-4000-8000-000000000001",
   },
 ];
+const DRAW = "select private.sample_arcade_rereviews() as value";
+const DRAW_FAILED = "[arcade] re-review sampling failed; it will be retried";
 
 type Call = { url: string; init: RequestInit };
 
@@ -49,10 +52,20 @@ function harness({
   const queries: string[] = [];
   const calls: Call[] = [];
   let ended = false;
+  // What the weekly draw answers: null (another replica drew, or the week is
+  // done) unless a test says otherwise, or an error while `fail` is set.
+  const draw = { answer: null as unknown, fail: false };
   const pool = {
     async query(sql: string) {
       queries.push(sql);
       if (fail) throw new Error("database unavailable");
+      if (sql === DRAW) {
+        if (draw.fail)
+          throw new Error(
+            "function private.sample_arcade_rereviews() does not exist",
+          );
+        return { rows: [{ value: draw.answer }] };
+      }
       if (sql.includes("claim_arcade_rechecks"))
         return {
           rows: queries.filter((q) => q === sql).length === 1 ? CHECKS : [],
@@ -77,6 +90,7 @@ function harness({
     pool,
     fetcher,
     env,
+    draw,
     get ended() {
       return ended;
     },
@@ -125,10 +139,12 @@ test("it posts each claimed re-check and data event to its own replica", async (
   await worker.stop();
   assert.equal(h.ended, true);
 
+  // The weekly draw comes last, after the prune.
   assert.deepEqual(h.queries, [
     "select * from private.claim_arcade_rechecks(4)",
     "select * from private.claim_arcade_data_events(10)",
     "select private.prune_arcade()",
+    DRAW,
   ]);
   assert.deepEqual(
     h.calls.map(({ url, init }) => ({
@@ -384,6 +400,163 @@ test("a database outage is survived and retried, quietly", async () => {
   assert.ok(h.queries.length >= 3, "it kept trying");
   assert.equal(warnings.length, 1, "one warning per outage, not per try");
   assert.deepEqual(h.calls, []);
+  // The draw waits for a tick that reached the database.
+  assert.ok(!h.queries.includes(DRAW));
+});
+
+test("the weekly draw is asked for after the prune, hourly, not every minute", async () => {
+  const h = harness();
+  let clock = 0;
+  const worker = startArcadeWorker({
+    port: 3000,
+    env: { DATABASE_URL: "postgres://x", ARCADE_DISPATCH_SECRET: SECRET },
+    pool: h.pool,
+    fetcher: h.fetcher,
+    startDelayMs: 0,
+    intervalMs: 10,
+    now: () => clock,
+  });
+  await settle(80);
+  const early = h.queries.filter((sql) => sql === DRAW).length;
+  clock = 60 * 60_000;
+  await settle(80);
+  await worker.stop();
+  const later = h.queries.filter((sql) => sql === DRAW).length;
+  assert.deepEqual(h.queries.slice(0, 3), [
+    "select * from private.claim_arcade_rechecks(4)",
+    "select private.prune_arcade()",
+    DRAW,
+  ]);
+  assert.ok(
+    h.queries.filter((sql) => sql.includes("claim_arcade_rechecks")).length > 2,
+    "the ticks in between claimed without drawing",
+  );
+  assert.equal(early, 1);
+  assert.equal(later, 2);
+});
+
+test("a drawn week is logged in one line, without naming a game", async () => {
+  const h = harness();
+  h.draw.answer = {
+    week: "2026-10-12",
+    sample_size: 3,
+    eligible: 14,
+    quarterly: 2,
+    sampled: 3,
+  };
+  let clock = 0;
+  const infos: unknown[] = [];
+  const info = console.info;
+  console.info = (...args: unknown[]) => infos.push(args);
+  try {
+    const worker = startArcadeWorker({
+      port: 3000,
+      env: { DATABASE_URL: "postgres://x", ARCADE_DISPATCH_SECRET: SECRET },
+      pool: h.pool,
+      fetcher: h.fetcher,
+      startDelayMs: 0,
+      intervalMs: 10,
+      now: () => clock,
+    });
+    await settle(60);
+    // An hour on, the week is already drawn: null, and nothing to say.
+    h.draw.answer = null;
+    clock = 60 * 60_000;
+    await settle(60);
+    await worker.stop();
+  } finally {
+    console.info = info;
+  }
+  assert.equal(h.queries.filter((sql) => sql === DRAW).length, 2);
+  assert.deepEqual(infos, [
+    ["[arcade] re-reviews for the week of 2026-10-12: 2 quarterly, 3 sampled"],
+  ]);
+});
+
+test("a failed draw holds up nothing, says so once per outage, and waits for the next hour", async () => {
+  const h = harness();
+  h.draw.fail = true;
+  let clock = 0;
+  const warnings: unknown[] = [];
+  const warn = console.warn;
+  console.warn = (...args: unknown[]) => warnings.push(args);
+  const count = (part: string) =>
+    h.queries.filter((sql) => sql.includes(part)).length;
+  try {
+    const worker = startArcadeWorker({
+      port: 3456,
+      env: {
+        DATABASE_URL: "postgres://x",
+        ARCADE_DISPATCH_SECRET: SECRET,
+        ARCADE_ID_KEYS: "[]",
+      },
+      pool: h.pool,
+      fetcher: h.fetcher,
+      startDelayMs: 0,
+      intervalMs: 10,
+      now: () => clock,
+    });
+    await settle(80);
+    // Re-checks, data events and the prune all ran; the draw was asked once
+    // and not again on the ticks that followed.
+    assert.deepEqual(
+      h.calls.map(({ url }) => url),
+      [
+        ...CHECKS.map(() => "http://127.0.0.1:3456/api/arcade/recheck"),
+        ...EVENTS.map(() => "http://127.0.0.1:3456/api/arcade/deliver-event"),
+      ],
+    );
+    assert.ok(count("claim_arcade_rechecks") > 2, "the ticks went on");
+    assert.ok(count("claim_arcade_data_events") > 2, "the ticks went on");
+    assert.equal(count("prune_arcade"), 1);
+    assert.equal(count("sample_arcade_rereviews"), 1);
+    // Still failing an hour later: the same outage, no second line.
+    clock = 60 * 60_000;
+    await settle(60);
+    assert.equal(count("sample_arcade_rereviews"), 2);
+    assert.equal(count("prune_arcade"), 2);
+    // It recovers, then fails again: a new outage, a new line.
+    h.draw.fail = false;
+    clock = 2 * 60 * 60_000;
+    await settle(60);
+    h.draw.fail = true;
+    clock = 3 * 60 * 60_000;
+    await settle(60);
+    await worker.stop();
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(count("sample_arcade_rereviews"), 4);
+  // Its own line only, never the shared "background work paused".
+  assert.deepEqual(warnings, [[DRAW_FAILED], [DRAW_FAILED]]);
+});
+
+test("stop() during the prune does not ask for the draw", async () => {
+  const h = harness();
+  let stopping: Promise<void> | undefined;
+  const worker: { stop(): Promise<void> } = startArcadeWorker({
+    port: 3000,
+    env: { DATABASE_URL: "postgres://x", ARCADE_DISPATCH_SECRET: SECRET },
+    pool: {
+      ...h.pool,
+      async query(sql: string) {
+        const answer = await h.pool.query(sql);
+        if (sql.includes("prune_arcade")) stopping ??= worker.stop();
+        return answer;
+      },
+    },
+    fetcher: h.fetcher,
+    startDelayMs: 0,
+    intervalMs: 5,
+  });
+  await settle();
+  await stopping;
+  await settle(30);
+  assert.equal(h.ended, true);
+  assert.deepEqual(h.queries, [
+    "select * from private.claim_arcade_rechecks(4)",
+    "select private.prune_arcade()",
+  ]);
 });
 
 test("its own pool acts as uloggd_backend, and the launcher starts it", async () => {

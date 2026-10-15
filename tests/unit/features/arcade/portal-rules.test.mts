@@ -22,7 +22,6 @@ import {
   withDraftMedia,
   withReleaseCheck,
 } from "@/features/arcade/components/portal/portal-rules";
-import { portalFrameKey } from "@/features/developers/components/portal/portal-shell";
 
 /**
  * The portal's Arcade rules that are not markup: the store page editor
@@ -260,14 +259,21 @@ test("a check and an image land on the newest copy, so neither undoes the other"
   assert.equal(withDraftMedia(owner({}), one, one), null);
 });
 
-test("the four Arcade pages of an app share the portal's frame, so their one read is kept", () => {
-  const base =
-    "/pt-BR/developers/applications/6a3f2c1e-0b4d-4e7a-9c2b-1d0e5f6a7b8c";
-  const key = portalFrameKey(`${base}/arcade`);
-  for (const page of ["", "/listing", "/releases", "/players"])
-    assert.equal(portalFrameKey(`${base}/arcade${page}`), key);
-  // Every other page is its own.
-  assert.equal(portalFrameKey(base), base);
-  assert.equal(portalFrameKey(`${base}/keys`), `${base}/keys`);
-  assert.notEqual(portalFrameKey(`${base}/keys`), key);
+test("the Arcade pages of an app share the portal's frame, so their one read is kept", async () => {
+  // The Arcade section's layout holds the one read of the app's Arcade
+  // state its pages share. A key on the portal's page area (the address, to
+  // replay an entrance) would mount that layout again and read again on
+  // every move between them; a portal page has no entrance, so nothing needs
+  // one.
+  const shell = await readFile(
+    path.join(
+      process.cwd(),
+      "src/features/developers/components/portal/portal-shell.tsx",
+    ),
+    "utf8",
+  );
+  const main = shell.match(/<main\b(?:=>|[^>])*>/)?.[0];
+  assert.ok(main, "the portal frame has its page area");
+  assert.doesNotMatch(main, /\bkey=/);
+  assert.doesNotMatch(main, /animate-/);
 });

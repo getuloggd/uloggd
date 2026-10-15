@@ -68,7 +68,22 @@ test("the two-factor card says nothing about the state before it knows it", () =
 test("removing a factor and new recovery codes both check the recovery form", async () => {
   const source = await component("two-factor-settings");
   assert.match(source, /verifyBackupCode\(\{ code: code\.code \}\)/);
-  assert.match(source, /Código do app ou de recuperação/);
+  // One field asks for either: the app's six digits in the one-time code
+  // cells, or a recovery code behind the switch under them.
+  assert.match(source, /const codeField = \(\s*<SecondFactorCodeField/);
+  const field = await component("presence-proof");
+  const shared = field.slice(
+    field.indexOf("export function SecondFactorCodeField"),
+    field.indexOf("function SecondFactorStep"),
+  );
+  assert.match(shared, /<OtpInput/);
+  assert.match(shared, /formatRecoveryCode\(event\.target\.value\)/);
+  for (const words of [
+    "Usar um código de recuperação",
+    "Use a recovery code",
+    "Usar un código de recuperación",
+  ])
+    assert.ok(shared.includes(words), words);
   // The recovery dialog is not painted as destructive, and closing a code
   // dialog clears what was typed.
   const recovery = source.slice(

@@ -6,6 +6,7 @@ import {
   OPENER_POLICY,
   mediaOriginOf,
   siteContentSecurityPolicy,
+  sitePermissionsPolicy,
 } from "@/shared/security/content-security-policy";
 
 /**
@@ -92,14 +93,60 @@ test("the player documents get no static header at all", async () => {
       `/${lang}/arcade/star-hopper/play`,
       `/${lang}/moderation/arcade/play/${RELEASE}`,
       `/${lang}/developers/applications/${APP}/arcade/test/${RELEASE}`,
+      // The development URL's document: its CSP and its Permissions-Policy,
+      // the one that may name a loopback origin, both come from the proxy.
+      `/${lang}/developers/applications/${APP}/arcade/override/play`,
       // Shaped like a player path but invalid: the proxy answers these with a
       // 404 under the player policy, so the site rule must leave them too.
       `/${lang}/arcade/Star_Hopper/play`,
       `/${lang}/arcade/star-hopper/play/`,
       `/${lang}/ARCADE/star-hopper/PLAY`,
       `/${lang}/moderation/arcade/play/not-a-uuid`,
+      `/${lang}/developers/applications/not-a-uuid/arcade/override/play`,
+      `/${lang}/developers/applications/${APP}/arcade/override/play/`,
+      `/${lang}/developers/applications/${APP}/ARCADE/OVERRIDE/PLAY`,
     ])
       assert.deepEqual(await headersFor(pathname), [], pathname);
+});
+
+test("every other page denies Local Network Access, once", async () => {
+  const denial = sitePermissionsPolicy();
+  for (const pathname of [
+    "/pt-BR",
+    "/en/search",
+    "/en/arcade",
+    "/en/arcade/star-hopper",
+    // The portal page where the owner sets the development URL is an
+    // ordinary page: only the player document may name the origin.
+    `/en/developers/applications/${APP}/arcade/override`,
+    `/en/developers/applications/${APP}/arcade/override/play/more`,
+    `/en/developers/applications/${APP}/arcade`,
+    "/en/developers",
+    "/en/login",
+    // A dotted path never reaches the proxy, so it keeps the site's headers.
+    `/en/developers/applications/${APP}/arcade/override/play.txt`,
+  ])
+    assert.deepEqual(
+      named(await headersFor(pathname), "permissions-policy"),
+      [denial],
+      pathname,
+    );
+  assert.match(denial, /(^|, )local-network-access=\(\)(,|$)/);
+  assert.match(denial, /(^|, )local-network=\(\)(,|$)/);
+  assert.match(denial, /(^|, )loopback-network=\(\)(,|$)/);
+  // The proxy sets the player documents' own. A second copy here would be
+  // joined to it as one dictionary, where the later of two values for a
+  // feature wins: the override's loopback grant would hang on header order.
+  for (const pathname of [
+    "/en/arcade/star-hopper/play",
+    `/en/developers/applications/${APP}/arcade/override/play`,
+    "/api/v1/me",
+  ])
+    assert.deepEqual(
+      named(await headersFor(pathname), "permissions-policy"),
+      [],
+      pathname,
+    );
 });
 
 test("every other page keeps exactly one site policy", async () => {
@@ -126,6 +173,7 @@ test("every other page keeps exactly one site policy", async () => {
     `/en/developers/applications/${APP}/arcade`,
     `/en/developers/applications/${APP}/arcade/test`,
     `/en/developers/applications/${APP}/arcade/releases/${RELEASE}`,
+    `/en/developers/applications/${APP}/arcade/override`,
     "/en/login",
     "/en/auth/mfa",
   ]) {

@@ -24,6 +24,10 @@ type Answer = {
   status: number;
   headers?: Record<string, string | string[]>;
   body?: string | Buffer;
+  /** Close the connection without answering: a fetch that fails. */
+  drop?: boolean;
+  /** Milliseconds before answering, to choose which script answers first. */
+  delay?: number;
 };
 let routes: Record<string, Answer> = {};
 let hits: string[] = [];
@@ -39,8 +43,16 @@ before(async () => {
     const path = request.url ?? "/";
     hits.push(path);
     const answer = routes[path] ?? { status: 404, body: "not found" };
-    response.writeHead(answer.status, answer.headers ?? {});
-    response.end(answer.body ?? "");
+    if (answer.drop) {
+      request.socket.destroy();
+      return;
+    }
+    const send = () => {
+      response.writeHead(answer.status, answer.headers ?? {});
+      response.end(answer.body ?? "");
+    };
+    if (answer.delay) setTimeout(send, answer.delay);
+    else send();
   });
   await new Promise<void>((resolve) =>
     server.listen(0, "127.0.0.1", () => resolve()),
@@ -130,6 +142,17 @@ test("a site that passes: proof, no redirect, framing and signals", async () => 
   assert.equal(result.network.tlsIssuer, null);
   assert.equal(result.network.provider, null);
   assert.equal(result.signals.scripts_scanned, 1);
+  // The script it fetched, with the hash of what it served.
+  const script = 'console.log("@uloggd/arcade-sdk@0.1.0")';
+  assert.deepEqual(result.signals.script_hashes, [
+    {
+      url: `${origin}/assets/index.js`,
+      status: 200,
+      sha256: createHash("sha256").update(script).digest("hex"),
+      bytes: Buffer.byteLength(script),
+      truncated: false,
+    },
+  ]);
   assert.equal(result.signals.sdk_version, "0.1.0");
   assert.deepEqual(result.signals.tracker_origins, [
     "https://www.googletagmanager.com",
@@ -193,6 +216,7 @@ test("a redirect fails the check, records Location and is not followed", async (
   );
   assert.equal(result.entry.sha256, null);
   assert.equal(result.signals.scripts_scanned, 0);
+  assert.deepEqual(result.signals.script_hashes, []);
   assert.ok(!hits.includes("/assets/index.js"));
 });
 
@@ -308,6 +332,164 @@ test("at most 8 same-origin scripts are fetched", async () => {
   const fetched = hits.filter((path) => /^\/s\d+\.js$/.test(path));
   assert.equal(fetched.length, 8);
   assert.equal(result.signals.scripts_scanned, 8);
+  // Each one hashed, in URL order whichever answered first.
+  assert.deepEqual(
+    result.signals.script_hashes,
+    Array.from({ length: 8 }, (_, index) => ({
+      url: `${origin}/s${index}.js`,
+      status: 200,
+      sha256: createHash("sha256").update(`// script ${index}`).digest("hex"),
+      bytes: Buffer.byteLength(`// script ${index}`),
+      truncated: false,
+    })),
+  );
+});
+
+test("a script that does not answer 200 is listed without a hash", async () => {
+  routes["/game/"] = {
+    status: 200,
+    headers: { "content-type": "text/html" },
+    body: `<!doctype html><script src="/ok.js"></script><script src="/missing.js"></script><script src="/dropped.js"></script><script src="/moved.js"></script>`,
+  };
+  routes["/ok.js"] = { status: 200, body: "let ok = 1;" };
+  routes["/dropped.js"] = { status: 200, drop: true };
+  routes["/moved.js"] = {
+    status: 301,
+    headers: { location: "/ok.js" },
+  };
+  const result = await check();
+  assert.equal(result.entry.ok, true);
+  assert.equal(result.error, null);
+  assert.equal(result.signals.scripts_scanned, 1);
+  assert.deepEqual(result.signals.script_hashes, [
+    {
+      url: `${origin}/dropped.js`,
+      status: null,
+      sha256: null,
+      bytes: 0,
+      truncated: false,
+    },
+    {
+      url: `${origin}/missing.js`,
+      status: 404,
+      sha256: null,
+      bytes: Buffer.byteLength("not found"),
+      truncated: false,
+    },
+    {
+      url: `${origin}/moved.js`,
+      status: 301,
+      sha256: null,
+      bytes: 0,
+      truncated: false,
+    },
+    {
+      url: `${origin}/ok.js`,
+      status: 200,
+      sha256: createHash("sha256").update("let ok = 1;").digest("hex"),
+      bytes: Buffer.byteLength("let ok = 1;"),
+      truncated: false,
+    },
+  ]);
+});
+
+test("a script cut at its allowance is hashed from its start, and one past the total is listed unread", async () => {
+  // Six scripts of 1.5 MiB: the first four each read their 1 MiB, which is
+  // the 4 MiB total, so the last two are never requested. They are still
+  // listed, cut short with no status or hash, so a later check that does
+  // read them is not "added" and one that does not is not "removed".
+  const big = Buffer.alloc(1.5 * 1024 * 1024, "a");
+  const tags = Array.from(
+    { length: 6 },
+    (_, index) => `<script src="/big${index}.js"></script>`,
+  ).join("");
+  routes["/game/"] = {
+    status: 200,
+    headers: { "content-type": "text/html" },
+    body: `<!doctype html>${tags}`,
+  };
+  for (let index = 0; index < 6; index++)
+    routes[`/big${index}.js`] = { status: 200, body: big };
+  const result = await check();
+  const start = big.subarray(0, 1024 * 1024);
+  assert.deepEqual(result.signals.script_hashes, [
+    ...Array.from({ length: 4 }, (_, index) => ({
+      url: `${origin}/big${index}.js`,
+      status: 200,
+      sha256: createHash("sha256").update(start).digest("hex"),
+      bytes: 1024 * 1024,
+      truncated: true,
+    })),
+    ...[4, 5].map((index) => ({
+      url: `${origin}/big${index}.js`,
+      status: null,
+      sha256: null,
+      bytes: 0,
+      truncated: true,
+    })),
+  ]);
+  assert.equal(
+    hits.filter((path) => path.startsWith("/big")).length,
+    4,
+    JSON.stringify(hits),
+  );
+});
+
+test("the same site gives the same script hashes whichever script answers first", async () => {
+  const KiB = 1024;
+  const layouts: { sizes: number[]; fifth: number; cut: boolean }[] = [
+    // A bundle cut at its 1 MiB, then small ones: the fifth still gets a
+    // whole allowance, even when the bundle answers before the small ones.
+    {
+      sizes: [1536 * KiB, 10 * KiB, 10 * KiB, 10 * KiB, 600 * KiB],
+      fifth: 600 * KiB,
+      cut: false,
+    },
+    // No script reaches 1 MiB, and the fifth is read whole either way.
+    {
+      sizes: [900 * KiB, 10 * KiB, 10 * KiB, 10 * KiB, 600 * KiB],
+      fifth: 600 * KiB,
+      cut: false,
+    },
+    // The first four leave 124 KiB: the fifth is cut there in either order.
+    {
+      sizes: [1536 * KiB, 1536 * KiB, 1536 * KiB, 900 * KiB, 600 * KiB],
+      fifth: 124 * KiB,
+      cut: true,
+    },
+  ];
+  routes["/game/"] = {
+    status: 200,
+    headers: { "content-type": "text/html" },
+    body: `<!doctype html>${[0, 1, 2, 3, 4].map((index) => `<script src="/s${index}.js"></script>`).join("")}`,
+  };
+  for (const { sizes, fifth, cut } of layouts) {
+    const lists = [];
+    // First the large first script answers last, then first.
+    for (const late of [[0], [1, 2, 3]]) {
+      sizes.forEach((size, index) => {
+        routes[`/s${index}.js`] = {
+          status: 200,
+          body: Buffer.alloc(size, String.fromCharCode(97 + index)),
+          delay: late.includes(index) ? 300 : 0,
+        };
+      });
+      lists.push((await check()).signals.script_hashes ?? []);
+    }
+    const label = sizes.map((size) => size / KiB).join(", ");
+    assert.deepEqual(lists[1], lists[0], label);
+    assert.equal(lists[0].length, 5, label);
+    const last = lists[0][4];
+    assert.equal(last.url, `${origin}/s4.js`, label);
+    assert.equal(last.status, 200, label);
+    assert.equal(last.bytes, fifth, label);
+    assert.equal(last.truncated, cut, label);
+    assert.equal(
+      last.sha256,
+      createHash("sha256").update(Buffer.alloc(fifth, "e")).digest("hex"),
+      label,
+    );
+  }
 });
 
 test("a URL the rules refuse is never requested", async () => {

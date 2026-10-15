@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -8,6 +8,7 @@ import {
   LogIn,
   LoaderCircle,
   ShieldCheck,
+  Smartphone,
 } from "lucide-react";
 import { ApiError } from "@/shared/api/api-client";
 import { authClient } from "@/integrations/better-auth/client";
@@ -16,17 +17,16 @@ import {
   leaveWithoutAsking,
   useUnsavedWork,
 } from "@/components/ui/unsaved-changes";
+import { OtpInput, type OtpInputHandle } from "@/components/ui/otp-input";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import { formatRecoveryCode } from "@/features/auth/recovery-code";
 import {
   settingsSecondFactorPath,
   settingsSignInPath,
   type SettingsTab,
 } from "@/features/settings/settings-tabs";
-import {
-  cleanSecondFactorInput,
-  parseSecondFactorCode,
-} from "@/features/settings/second-factor-code";
+import { parseSecondFactorCode } from "@/features/settings/second-factor-code";
 import { settingsButtonClass, settingsErrorClass } from "./settings-card";
 import {
   settingsCodeInputClass,
@@ -274,6 +274,125 @@ export function SignInAgainStep({
 }
 
 /**
+ * A second-factor code: the authenticator's six digits in the one-time code
+ * cells, or a recovery code (`xxxxx-xxxxx`) in a text field behind a switch
+ * under them, for somebody who lost the phone. One value either way, read by
+ * `parseSecondFactorCode`. Switching clears it and takes the keyboard to the
+ * other field. Turning two-factor off, new recovery codes and the presence
+ * check all ask with this, so the question looks the same in each.
+ */
+export function SecondFactorCodeField({
+  ref,
+  lang,
+  id,
+  labels,
+  value,
+  onChange,
+  disabled = false,
+  invalid = false,
+  autoFocus = false,
+}: {
+  ref?: React.Ref<OtpInputHandle>;
+  lang: UiLang;
+  /** Prefix for the field ids, unique per form on the page. */
+  id: string;
+  /** What the field is called for each kind of code. */
+  labels: { totp: string; backup: string };
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  invalid?: boolean;
+  autoFocus?: boolean;
+}) {
+  const [kind, setKind] = useState<"totp" | "backup">("totp");
+  const switched = useRef(false);
+  const otp = useRef<OtpInputHandle>(null);
+  const text = useRef<HTMLInputElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    focus: () =>
+      kind === "totp" ? otp.current?.focus() : text.current?.focus(),
+  }));
+
+  // After a switch, not on the first draw: the dialog decides where the
+  // keyboard starts.
+  useEffect(() => {
+    if (!switched.current) return;
+    if (kind === "totp") otp.current?.focus();
+    else text.current?.focus();
+  }, [kind]);
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <span id={`${id}-label`} className={settingsLabelClass}>
+        {labels[kind]}
+      </span>
+      {kind === "totp" ? (
+        <OtpInput
+          ref={otp}
+          lang={lang}
+          labelledBy={`${id}-label`}
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          invalid={invalid}
+          autoFocus={autoFocus}
+          className="justify-start"
+        />
+      ) : (
+        <input
+          ref={text}
+          id={`${id}-recovery`}
+          aria-labelledby={`${id}-label`}
+          className={cn(settingsCodeInputClass, "font-mono")}
+          value={value}
+          onChange={(event) => onChange(formatRecoveryCode(event.target.value))}
+          placeholder="xxxxx-xxxxx"
+          inputMode="text"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={11}
+          disabled={disabled}
+          aria-invalid={invalid || undefined}
+        />
+      )}
+      <button
+        type="button"
+        className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-8 text-11 font-semibold text-brand-bright underline-offset-2 transition-colors duration-(--motion-quick) hover:not-disabled:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-45"
+        disabled={disabled}
+        onClick={() => {
+          switched.current = true;
+          onChange("");
+          setKind(kind === "totp" ? "backup" : "totp");
+        }}
+        data-ui
+      >
+        {kind === "totp" ? (
+          <KeyRound size={14} aria-hidden />
+        ) : (
+          <Smartphone size={14} aria-hidden />
+        )}
+        {kind === "totp"
+          ? tri(
+              lang,
+              "Usar um código de recuperação",
+              "Use a recovery code",
+              "Usar un código de recuperación",
+            )
+          : tri(
+              lang,
+              "Usar o app autenticador",
+              "Use the authenticator app",
+              "Usar la app autenticadora",
+            )}
+      </button>
+    </div>
+  );
+}
+
+/**
  * The step for a session that still owes its second factor: the server
  * refuses to clear or delete anything until the code is in, and no password
  * or code typed in this dialog would change that. The link goes to the same
@@ -357,6 +476,7 @@ export function PresenceFields({
   tab?: SettingsTab;
 }) {
   const field = useRef<HTMLInputElement>(null);
+  const codeField = useRef<OtpInputHandle>(null);
   const shown = useRef(false);
   const wrong =
     (ask.need === "password" && ask.wrong) ||
@@ -366,7 +486,10 @@ export function PresenceFields({
   // dialog puts focus on its first field, and taking it from there would
   // skip the handle the person is asked to type first.
   useEffect(() => {
-    if (shown.current || focus) field.current?.focus();
+    if (shown.current || focus) {
+      field.current?.focus();
+      codeField.current?.focus();
+    }
     shown.current = true;
   }, [ask, focus]);
 
@@ -436,28 +559,28 @@ export function PresenceFields({
       <SignInAgainStep lang={lang} tab={tab} disabled={disabled} />
       {ask.secondFactor && (
         <div className="grid gap-1.5">
-          <label htmlFor={`${id}-code`} className={settingsLabelClass}>
-            {tri(
-              lang,
-              "Ou digite um código do app autenticador ou de recuperação",
-              "Or enter a code from your authenticator app, or a recovery code",
-              "O escribe un código de la app autenticadora o de recuperación",
-            )}
-          </label>
-          <input
-            ref={field}
+          <SecondFactorCodeField
+            ref={codeField}
+            lang={lang}
             id={`${id}-code`}
-            className={settingsCodeInputClass}
+            labels={{
+              totp: tri(
+                lang,
+                "Ou digite o código do app autenticador",
+                "Or enter the code from your authenticator app",
+                "O escribe el código de la app autenticadora",
+              ),
+              backup: tri(
+                lang,
+                "Ou digite um código de recuperação",
+                "Or enter a recovery code",
+                "O escribe un código de recuperación",
+              ),
+            }}
             value={code}
-            onChange={(event) =>
-              onCode(cleanSecondFactorInput(event.target.value))
-            }
-            inputMode="text"
-            autoComplete="one-time-code"
-            autoCapitalize="none"
-            spellCheck={false}
+            onChange={onCode}
             disabled={disabled}
-            aria-invalid={wrong || undefined}
+            invalid={wrong}
           />
           {wrong && (
             <p className={settingsErrorClass} role="alert">

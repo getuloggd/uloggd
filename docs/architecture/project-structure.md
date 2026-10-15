@@ -49,7 +49,7 @@ tests/
   db/ e2e/ helpers/
 qirvox/                Qirvox search engine (Rust workspace): core/, node/, server/, bench/
 packages/
-  arcade-sdk/          @uloggd/arcade-sdk (MIT, published by the owner): src/, template/, scripts/
+  arcade-sdk/          @uloggd/arcade-sdk (MIT, published by the owner): src/, template/, scripts/, examples/
 docs/
   architecture/ operations/ product/ legal/ development/ qirvox/
 supabase/migrations/   Existing migration history, unchanged
@@ -83,7 +83,7 @@ Domain readers use the existing API and PostgreSQL queries. Better Auth verifies
 - **Hook:** Domain hooks stay in that feature; generic clock/motion/API hooks belong to `shared/hooks`.
 - **Type:** Domain contracts live outside component implementation files. For example, activity entries and connection people are in their domain's `types.ts`; settings profile shapes are in settings contracts. Provider declarations live beside the provider, including Backloggd's parser declaration and IGDB's plain Node clients.
 - **Script:** Database checks in `scripts/db`, media maintenance in `scripts/media`, deployment in `scripts/deploy`, the search engine's export, indexer and benchmarks in `scripts/qirvox`. Keep the existing npm command as the stable entrypoint.
-- **Published package:** `packages/arcade-sdk` is the Arcade SDK games install from npm, under MIT while the repository stays GPL-3.0. It imports nothing from `src`; uloggd imports its `src` through the `@arcade-sdk/*` alias, and only from `src/features/arcade`, the Arcade fixture server and tests (`check:architecture` enforces both). It is built with `npm run arcade-sdk:build` and published only by the owner (`docs/architecture/arcade.md` 6.1).
+- **Published package:** `packages/arcade-sdk` is the Arcade SDK games install from npm, under MIT while the repository stays GPL-3.0. It imports nothing from `src`; uloggd imports its `src` through the `@arcade-sdk/*` alias, and only from `src/features/arcade`, the Arcade fixture server and tests (`check:architecture` enforces both). It is built with `npm run arcade-sdk:build` and published only by the owner (`docs/architecture/arcade.md` 6.1). `packages/arcade-sdk/examples` holds the Python, Go and C# token verifiers for game servers: MIT like the SDK, not part of the npm package (its `files` are `dist` and the changelog), and tested against the Node verifier by `scripts/testing/arcade-verifier-conformance.mts` (`npm run arcade-sdk:examples`), which skips a language whose toolchain is missing (`arcade.md` 6.4).
 - **Search engine:** Qirvox's Rust code lives in `qirvox/` (see `docs/qirvox/README.md`). `qirvox/core` stays free of Node, HTTP and database code; adapters (`qirvox/node`, `qirvox/server`) wrap it. Product rules for a kind of document (games today) live in its adapter on the TypeScript side, not in the engine.
 - **Style:** Tailwind utilities in the component (see `frontend-styling.md`). Tokens, reset, base and motion in `src/styles`; a stylesheet only for what CSS does better, beside its component.
 

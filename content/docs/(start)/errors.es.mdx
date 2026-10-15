@@ -19,6 +19,27 @@ description: Una sola forma, siempre, incluso en el 500.
 
 <ErrorTable />
 
+## Otros miembros [#other-members]
+
+Junto a `code` y `message`, un rechazo puede traer:
+
+- `reason`: una palabra para actuar, más precisa que el `code`, en los
+  rechazos de Arcade y en algunos de la cuenta, como
+  `reauthentication_required` y `mfa_required`. Un cliente que encuentra uno
+  que no conoce actúa según el `code`.
+- `field`: el campo rechazado, con `invalid_request`.
+- `detail`: una causa más fina, como `too_large` en un `media_invalid`.
+- `retry_after`: cuántos segundos esperar, con `rate_limited`.
+- `scope`: el permiso que faltó, con `insufficient_scope`.
+- `check`: el resultado de la verificación de URL, cuando se rechaza enviar
+  un lanzamiento de Arcade o ponerlo en vivo.
+- `second_factor`: con `reauthentication_required`, en las rutas que
+  aceptan un código en lugar de iniciar sesión de nuevo, si sirve un código de
+  la verificación en dos pasos.
+
+Los rechazos de Arcade, con cada `reason`, están en la
+[tabla de rechazos de Arcade](/developers/docs/resources/arcade#refusals).
+
 ## De dónde viene un rechazo
 
 La mayoría de los rechazos son de la base de datos, no del handler. Una

@@ -34,4 +34,19 @@ jobs:
       - run: npm run check:independence
       - run: npm run format:check
       - run: npm run test:unit
+      # The Python verifier example against the Node verifier's scenarios,
+      # on a Python set up here so the proof does not depend on the runner
+      # image, and required, so a missing toolchain fails instead of
+      # skipping. Go and C# stay out until they are proven on the owner's
+      # workstation (docs/operations/local-ci-and-deploy.md).
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.14"
+      - name: Check the Arcade verifier examples
+        env:
+          ARCADE_EXAMPLES_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          "$ARCADE_EXAMPLES_PYTHON" -m pip install -r packages/arcade-sdk/examples/python/requirements.txt
+          npm run arcade-sdk:examples -- --only=python --require=python
       - run: npm run build

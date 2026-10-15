@@ -5,6 +5,7 @@ import type {
   ArcadeMedia,
   ArcadeMediaKind,
   ConsentResponse,
+  DevOverride,
   Grant,
   LaunchKind,
   LaunchRecord,
@@ -178,6 +179,35 @@ export function removeArcadeApp(client: PoolClient, appId: string) {
   return rowId(
     client,
     "select id from public.remove_arcade_app(target_app => $1::uuid)",
+    [appId],
+  );
+}
+
+/**
+ * Saves the app's development URL for 24 hours (0129), borrowing what the
+ * game may ask for from `releaseId`. The URL is the canonical one the route
+ * made of the request, after its own rules and the address check; the
+ * database checks the owner, the grammar, the denylist and the origin's
+ * holder again, and counts the save against the day's 20.
+ */
+export function setDevOverride(
+  client: PoolClient,
+  appId: string,
+  releaseId: string,
+  url: string,
+) {
+  return value<DevOverride>(
+    client,
+    `select public.set_arcade_dev_override(target_app => $1::uuid,
+       target_release => $2::uuid, wanted_url => $3::text) as value`,
+    [appId, releaseId, url],
+  );
+}
+
+/** Clears it: a play running on it closes at its next heartbeat. */
+export async function clearDevOverride(client: PoolClient, appId: string) {
+  await client.query(
+    "select public.clear_arcade_dev_override(target_app => $1::uuid)",
     [appId],
   );
 }

@@ -391,11 +391,14 @@ export async function liveGame(
   return { owner, app, slug, listing, release };
 }
 
-/** Launches as a player; answers the LaunchRecord. */
+/**
+ * Launches as a player; answers the LaunchRecord. `override` (0129) opens
+ * the app's development URL, by app id, for its owner.
+ */
 export async function launch(
   tx: Tx,
   player: string,
-  kind: "live" | "review" | "test",
+  kind: "live" | "review" | "test" | "override",
   target: string,
   identity: Identity = {},
 ) {
@@ -431,4 +434,68 @@ export async function dataEvents(tx: Tx, app: string) {
     "select subject::text, event, nickname from private.arcade_data_events where app_id = $1 order by created_at, id",
     [app],
   );
+}
+
+/**
+ * A game its owner can test and nobody can play yet: an Arcade app with a
+ * saved store page (never submitted) and a draft release, asking for
+ * `identify` unless told otherwise. Its URL is on a host of its own, so
+ * several in one test never contend for an origin. The caller is left as
+ * the superuser.
+ */
+export async function draftGame(tx: Tx, over: Record<string, unknown> = {}) {
+  const { owner, app, slug } = await arcadeApp(tx);
+  await act(tx, "authenticated", owner);
+  await tx.query("select id from public.save_arcade_listing($1, $2::jsonb)", [
+    app,
+    JSON.stringify(listingFields()),
+  ]);
+  const release = await draftRelease(tx, owner, app, {
+    entry_url: `https://${freshSlug("draft")}.example.com/play/`,
+    ...over,
+  });
+  await asSuperuser(tx);
+  return { owner, app, slug, release };
+}
+
+/** DevOverride (0129), as set_arcade_dev_override and arcade_dev_override answer it. */
+export type DevOverride = {
+  url: string;
+  origin: string;
+  host: string;
+  loopback: boolean;
+  release_id: string;
+  release_number: number;
+  set_at: string;
+  expires_at: string;
+  expired: boolean;
+  ready: boolean;
+  blocked_reason: string | null;
+  changes_left: number;
+};
+
+/**
+ * Sets the app's development URL as its owner, on an MFA session, borrowing
+ * from `release`. Answers DevOverride; the caller is left as the owner.
+ */
+export async function setOverride(
+  tx: Tx,
+  owner: string,
+  app: string,
+  release: string,
+  url: string,
+) {
+  await act(tx, "authenticated", owner);
+  const [row] = await tx.query<{ override: DevOverride }>(
+    "select public.set_arcade_dev_override($1, $2, $3) as override",
+    [app, release, url],
+  );
+  return row.override;
+}
+
+/** Deletes an account as the server does: the backend role, as that account. */
+export async function deleteAccount(tx: Tx, id: string) {
+  await act(tx, "backend", id, { mfa: true });
+  await tx.query(`delete from uloggd_auth."user" where id = $1`, [id]);
+  await asSuperuser(tx);
 }

@@ -2,48 +2,46 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Gamepad2, SearchX } from "lucide-react";
+import { BookOpen, Gamepad2, SearchX } from "lucide-react";
 import { LoadError } from "@/components/ui/load-error";
 import type { ArcadeOwnerView, Eligibility } from "@/features/arcade/contracts";
-import { portalPrimary } from "@/features/developers/components/portal/portal-ui";
+import {
+  portalLead,
+  portalPrimary,
+  portalTitle,
+} from "@/features/developers/components/portal/portal-ui";
 import { arcadePortalHref } from "@/features/arcade/arcade-links";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 import { useArcadePortal } from "./arcade-portal-data";
 import { ArcadePageSkeleton, type ArcadePage } from "./arcade-skeletons";
-
-/**
- * An Arcade page's frame in the portal: the heading the other app pages
- * have (`AppScreen`), the page's own skeleton while the Arcade state is
- * read, and the two answers that are not the page: an app that is not the
- * reader's, and (on every page but the overview) an app where Arcade is not
- * on yet, which points at the overview, where it is turned on. Each page
- * comes in with the portal's rise itself: the portal keeps the section
- * mounted across its pages (`portalFrameKey`), so its frame does not.
- */
-export function ArcadeScreen(props: ArcadeScreenProps) {
-  return (
-    <div className="animate-[portal-in_240ms_cubic-bezier(0.2,0.8,0.2,1)_both] motion-reduce:animate-none">
-      <ArcadeScreenBody {...props} />
-    </div>
-  );
-}
 
 type ArcadeScreenProps = {
   lang: UiLang;
   page: ArcadePage;
   title: string;
   lead: string;
+  guide?: string;
   children: (data: {
     eligibility: Eligibility;
     app: ArcadeOwnerView | null;
   }) => ReactNode;
 };
 
-function ArcadeScreenBody({
+/**
+ * An Arcade page's frame in the portal: the heading the other app pages
+ * have (`AppScreen`), the page's own skeleton while the Arcade state is
+ * read, and the two answers that are not the page: an app that is not the
+ * reader's, and (on every page but the overview) an app where Arcade is not
+ * on yet, which points at the overview, where it is turned on. `guide` is
+ * the page's section of the Arcade guide (`arcadeGuideHref`).
+ */
+export function ArcadeScreen({
   lang,
   page,
   title,
   lead,
+  guide,
   children,
 }: ArcadeScreenProps) {
   const { appId, state, reload } = useArcadePortal();
@@ -86,12 +84,7 @@ function ArcadeScreenBody({
 
   return (
     <div className="flex flex-col gap-6" data-arcade-page={page}>
-      <header className="flex max-w-[720px] flex-col gap-2">
-        <h1 className="text-[clamp(1.5rem,3vw,2rem)] leading-[1.1] font-[740] tracking-[-0.035em] text-fg">
-          {title}
-        </h1>
-        <p className="text-15 leading-relaxed text-dim">{lead}</p>
-      </header>
+      <ArcadeHeading lang={lang} title={title} lead={lead} guide={guide} />
       {state.phase === "failed" ? (
         <LoadError
           lang={lang}
@@ -126,5 +119,44 @@ function ArcadeScreenBody({
         children({ eligibility: state.eligibility, app: state.app })
       )}
     </div>
+  );
+}
+
+/**
+ * The page's title and lead, in the portal's heading sizes (`portalTitle`,
+ * `portalLead`), and its guide when it has one: one link, below the lead on
+ * a phone, and from `md` right after the title's text, where it is no taller
+ * than the title's line, so the lead does not move. The title's column is
+ * only as wide as the title, so the link stays beside it rather than at the
+ * far side of the heading's 720px. The skeleton's heading
+ * (`arcade-skeletons.tsx`) draws the same rows.
+ */
+export function ArcadeHeading({
+  lang,
+  title,
+  lead,
+  guide,
+}: {
+  lang: UiLang;
+  title: string;
+  lead: string;
+  guide?: string;
+}) {
+  return (
+    <header className="grid max-w-[720px] gap-2 md:grid-cols-[minmax(0,max-content)_1fr] md:gap-x-4">
+      <h1 className={portalTitle}>{title}</h1>
+      <p className={cn(portalLead, "md:col-span-2")}>{lead}</p>
+      {guide && (
+        <Link
+          href={guide}
+          className="inline-flex h-8 items-center gap-1.5 justify-self-start text-13 font-semibold text-brand-bright no-underline hover:underline md:col-start-2 md:row-start-1 md:h-6 md:self-center"
+          data-ui
+          data-arcade-guide
+        >
+          <BookOpen size={15} aria-hidden />
+          {tri(lang, "Guia", "Guide", "Guía")}
+        </Link>
+      )}
+    </header>
   );
 }

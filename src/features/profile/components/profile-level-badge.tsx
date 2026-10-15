@@ -77,13 +77,19 @@ const ACTIVITY_PRESENTATION: Record<
  * gradient version cannot round its own ends, and at this size the difference
  * between a rounded arc and a hard-cut one is most of what makes it read as a
  * progress bar rather than a slice.
+ *
+ * In a dialog the ring fills from empty as it opens. Beside a name it is
+ * `drawn`: part of the page, so it is painted at its value from the first
+ * frame (the server's included) rather than filling on every load.
  */
 export function LevelRing({
   level,
   progress,
+  drawn = false,
 }: {
   level: number;
   progress: number;
+  drawn?: boolean;
 }) {
   const still = useStill();
   return (
@@ -98,7 +104,7 @@ export function LevelRing({
         // Drawn from the top rather than from three o'clock, so a nearly empty
         // ring still points where a person expects a progress bar to start.
         transform="rotate(-90 18 18)"
-        initial={{ strokeDashoffset: CIRCUMFERENCE }}
+        initial={drawn ? false : { strokeDashoffset: CIRCUMFERENCE }}
         animate={{ strokeDashoffset: CIRCUMFERENCE * (1 - progress) }}
         transition={
           still
@@ -138,7 +144,11 @@ export function LevelMark({
   );
   return (
     <span className="level-badge" data-static>
-      <LevelRing level={standing.level} progress={levelProgress(standing)} />
+      <LevelRing
+        level={standing.level}
+        progress={levelProgress(standing)}
+        drawn
+      />
       <span className="sr-only">{label}</span>
     </span>
   );
@@ -190,7 +200,7 @@ export function ProfileLevelBadge({
             `Nivel ${standing.level}. Ver detalles de XP`,
           )}
         >
-          <LevelRing level={standing.level} progress={progress} />
+          <LevelRing level={standing.level} progress={progress} drawn />
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

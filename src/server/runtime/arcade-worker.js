@@ -16,7 +16,13 @@ const { internalFetcher } = require("./internal-origin.js");
  * - then the data events to deliver to developers, claimed with
  *   `private.claim_arcade_data_events(10)` and posted to
  *   `/api/arcade/deliver-event`, which signs and sends them;
- * - hourly, `private.prune_arcade()`.
+ * - hourly, `private.prune_arcade()`;
+ * - hourly too, after the prune, `private.sample_arcade_rereviews()`, the
+ *   weekly re-review draw. Every replica asks; the database makes it once a
+ *   week: a try-lock and the week's ledger row, in the draw's own
+ *   transaction, so the replica that loses the race, or asks later in the
+ *   week, gets null back. Its failures are its own: they never hold up the
+ *   claims or the prune, and a draw that failed waits for the next hour.
  *
  * Every claim carries a token and a lease in PostgreSQL, so N replicas
  * running this at once share the work without knowing about each other, and
@@ -63,10 +69,13 @@ function startArcadeWorker({
   let timer;
   let running;
   let lastPruned = -Infinity;
+  let lastSampled = -Infinity;
   let failures = 0;
   let refusals = 0;
+  let samplingFailures = 0;
   const pending = new Set();
   const PRUNE_EVERY_MS = 60 * 60_000;
+  const SAMPLE_EVERY_MS = 60 * 60_000;
 
   /** One claimed job to this replica's route. The status, or 0 if none. */
   async function post(route, id, token) {
@@ -95,6 +104,36 @@ function startArcadeWorker({
     } finally {
       clearTimeout(timeout);
       pending.delete(controller);
+    }
+  }
+
+  /**
+   * The weekly re-review draw, asked for at most hourly. It catches its own
+   * errors, so a draw that fails (the function missing before its
+   * migration, a lock or statement timeout) leaves the claims, the prune and
+   * the shared failure count alone. The hour starts again whatever the
+   * outcome: the week has days to run, and a failure retried every minute
+   * would cost the database an error, or up to a statement timeout, each
+   * time.
+   */
+  async function sample() {
+    try {
+      const { rows } = await pool.query(
+        "select private.sample_arcade_rereviews() as value",
+      );
+      samplingFailures = 0;
+      // Null: another replica holds the draw, or this week was drawn.
+      const week = rows[0]?.value;
+      if (week)
+        console.info(
+          `[arcade] re-reviews for the week of ${week.week}: ${week.quarterly} quarterly, ${week.sampled} sampled`,
+        );
+    } catch {
+      samplingFailures = Math.min(samplingFailures + 1, 5);
+      if (samplingFailures === 1)
+        console.warn("[arcade] re-review sampling failed; it will be retried");
+    } finally {
+      lastSampled = now();
     }
   }
 
@@ -140,6 +179,8 @@ function startArcadeWorker({
         lastPruned = now();
       }
       failures = 0;
+      if (stopped) return;
+      if (now() - lastSampled >= SAMPLE_EVERY_MS) await sample();
     } catch {
       failures = Math.min(failures + 1, 5);
       if (failures === 1)

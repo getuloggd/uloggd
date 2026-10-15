@@ -11,6 +11,10 @@ const headers = {
 export default defineConfig({
   server: {
     headers,
+    // Testing through an HTTPS tunnel (README, "Test inside uloggd"): Vite
+    // answers only the hosts it knows, so name the tunnel's, for example
+    // allowedHosts: [".trycloudflare.com"],
+
     // `npm run dev:server` answers these; Vite forwards them, so the game
     // and its server share one origin, as in production.
     proxy: {

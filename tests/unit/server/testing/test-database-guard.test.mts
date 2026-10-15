@@ -4,6 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import {
   GUARDED_CONNECTION_VARIABLES,
   INERT_CREDENTIAL,
+  TEST_AUTH_SECRET,
   TEST_CREDENTIAL_REFUSAL,
   TEST_DATABASE_REFUSAL,
   WITHHELD_CREDENTIALS,
@@ -187,6 +188,42 @@ test("Arcade's signing keys and dispatch secret never reach a test run", () => {
   }
 });
 
+test("a test run signs with its own auth secret, never production's", () => {
+  // Production's would let a test run, or an agent writing a spec, mint
+  // email verification tokens and two-factor challenges that production
+  // accepts, and read TOTP secrets it encrypted. It was once kept here as
+  // "signs this server's own cookies"; it does more than that.
+  const name = "BETTER_AUTH_SECRET";
+  assert.equal(WITHHELD_CREDENTIALS[name], TEST_AUTH_SECRET);
+  assert.ok(TEST_AUTH_SECRET.length >= 32, "Better Auth needs 32 characters");
+  const { values, withheld } = withheldCredentials({}, [
+    { [name]: "production-auth-secret-value-0123456789" },
+  ]);
+  assert.equal(values[name], TEST_AUTH_SECRET);
+  assert.deepEqual(withheld, [name]);
+  // A test secret of the run's own, in .env.test.local, is kept.
+  assert.deepEqual(
+    withheldCredentials({ [name]: "a-test-secret-of-its-own-0123456789" }, [
+      { [name]: "production-auth-secret-value-0123456789" },
+    ]).values,
+    {
+      ...Object.fromEntries(
+        Object.entries(WITHHELD_CREDENTIALS).filter(([key]) => key !== name),
+      ),
+    },
+  );
+  assert.throws(
+    () =>
+      withheldCredentials(
+        { [name]: "production-auth-secret-value-0123456789" },
+        [{ [name]: "production-auth-secret-value-0123456789" }],
+      ),
+    (error: Error) =>
+      error.message.startsWith(`${TEST_CREDENTIAL_REFUSAL} ${name} `) &&
+      !error.message.includes("production-auth-secret-value"),
+  );
+});
+
 test("every production secret is withheld, guarded or kept for a stated reason", () => {
   // Kept in a test run, because none writes to or spends from a service:
   const kept: Record<string, string> = {
@@ -199,7 +236,6 @@ test("every production secret is withheld, guarded or kept for a stated reason",
     CATALOG_DATABASE_CLIENT_KEY: "the same",
     SOURCE_DATABASE_CA_CERT: "the same",
     REDIS_CA_CERT: "the same",
-    BETTER_AUTH_SECRET: "signs this server's own cookies",
     TURNSTILE_SECRET_KEY: "checking a challenge is free and changes nothing",
     GOOGLE_CLIENT_SECRET:
       "only exchanges a code issued after a person signs in",

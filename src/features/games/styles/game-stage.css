@@ -306,11 +306,13 @@ catalog modules second. */
   min-width: 0;
 }
 
+/* No entrance. The panel is keyed on the tab, so it also mounts with the page
+   (and with a ?tab= link), and a page never fades in; telling a tab press
+   apart from the first paint would need the component to mark it. */
 .game-tab-panel {
   min-width: 0;
   padding-top: 16px;
   outline: 0;
-  animation: game-tab-in var(--motion-normal) var(--ease-out) both;
 }
 
 .game-tab-stack,
@@ -498,17 +500,6 @@ catalog modules second. */
   .game-language-table thead th {
     font-size: 0.5625rem;
     letter-spacing: 0;
-  }
-}
-
-@keyframes game-tab-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 

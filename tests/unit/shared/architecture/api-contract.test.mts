@@ -210,3 +210,61 @@ test("every documentation page is reachable, and every reachable one exists", as
       `${section} is let through to a page that was never written`,
     );
 });
+
+/** Each handler of a route file, and whether it refuses keys outright. */
+async function sessionOnlyInCode() {
+  const found: { method: string; path: string; sessionOnly: boolean }[] = [];
+  for (const file of await routeFiles(ROUTES)) {
+    const source = await readFile(file, "utf8");
+    const exports = [
+      ...source.matchAll(/export const (GET|POST|PATCH|PUT|DELETE)\b/g),
+    ];
+    exports.forEach((match, index) => {
+      const chunk = source.slice(match.index, exports[index + 1]?.index);
+      found.push({
+        method: match[1],
+        path: pathOf(file),
+        sessionOnly: /\b(sessionOnly|recentSignIn): true\b/.test(chunk),
+      });
+    });
+  }
+  return found;
+}
+
+// The authentication page tells a key holder where a key gets 403 by naming
+// `/api/v1/account` as a whole and the few session-only places outside it. A
+// key route added under it, or a session-only one added elsewhere, would make
+// that list wrong without anyone touching the page.
+test("the authentication page names every place a key is refused", async () => {
+  const handlers = await sessionOnlyInCode();
+  const account = "/api/v1/account";
+  for (const handler of handlers.filter((one) =>
+    one.path.startsWith(`${account}/`),
+  ))
+    assert.ok(
+      handler.sessionOnly,
+      `${handler.method} ${handler.path} takes keys, but the docs say all of ${account} refuses them`,
+    );
+  const elsewhere = handlers.filter(
+    (one) => one.sessionOnly && !one.path.startsWith(`${account}/`),
+  );
+  for (const locale of ["", ".en", ".es"]) {
+    const file = `content/docs/(start)/authentication${locale}.mdx`;
+    const text = await read(file);
+    const start = text.search(/^## .*\[#session-only\]\s*$/m);
+    assert.ok(start >= 0, `${file} has [#session-only]`);
+    const next = text.slice(start + 1).search(/^## /m);
+    const section = text.slice(start, next < 0 ? undefined : start + 1 + next);
+    const named = [
+      ...section.matchAll(/`(?:[A-Z]+ )?(\/api\/v1\/[^`\s]+)`/g),
+    ].map((match) => match[1]);
+    assert.ok(named.includes(account), `${file} names ${account}`);
+    for (const handler of elsewhere)
+      assert.ok(
+        named.some(
+          (one) => handler.path === one || handler.path.startsWith(`${one}/`),
+        ),
+        `${file} [#session-only] does not name ${handler.method} ${handler.path}`,
+      );
+  }
+});

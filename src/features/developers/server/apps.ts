@@ -11,12 +11,16 @@ import type {
  * another account's app is simply not there.
  */
 
+// `arcade`: the app's game on Arcade in one line (0129), or null for an app
+// without one. The function answers the owner alone and never refuses, so a
+// list with one odd row still reads whole.
 const APP_SHAPE = `a.id, a.name, a.description, a.icon_url, a.scopes,
   a.created_at, a.updated_at,
   (select count(*) from public.api_keys k
     where k.app_id = a.id and k.revoked_at is null)::int as active_keys,
   (select max(k.last_used_at) from public.api_keys k
-    where k.app_id = a.id) as last_used_at`;
+    where k.app_id = a.id) as last_used_at,
+  public.arcade_owner_summary(a.id) as arcade`;
 
 const KEY_SHAPE = `id, name, prefix, scopes, last_used_at, expires_at,
   revoked_at, created_at`;

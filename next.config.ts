@@ -6,6 +6,7 @@ import {
   SITE_DOCUMENT_SOURCE,
   mediaOriginOf,
   siteContentSecurityPolicy,
+  sitePermissionsPolicy,
 } from "./src/shared/security/content-security-policy";
 
 const nextConfig: NextConfig = {
@@ -70,8 +71,8 @@ const nextConfig: NextConfig = {
       {
         // Document and RSC requests use the same explicit browser connections.
         // No default/script directive is added: Next inline hydration remains intact.
-        // Every locale page except the three Arcade player documents, which
-        // get their whole policy from the proxy: a second CSP header can only
+        // Every locale page except the Arcade player documents, which get
+        // their whole policy from the proxy: a second CSP header can only
         // narrow the first, so the site's frame-src must never reach them.
         // The builder holds both policies (arcade.md 4.2).
         source: SITE_DOCUMENT_SOURCE,
@@ -81,6 +82,17 @@ const nextConfig: NextConfig = {
             value: siteContentSecurityPolicy(
               mediaOriginOf(process.env.NEXT_PUBLIC_MEDIA_BASE_URL),
             ),
+          },
+          {
+            // Local Network Access denied on every page and every frame on
+            // it, as defence in depth whose effect depends on Chrome's
+            // version. An owner who lets uloggd.com reach their machine at
+            // Chrome's prompt, to try a development URL on localhost, grants
+            // it to the whole site; what keeps these pages from using it is
+            // the CSP above, whose connect-src and frame-src name no loopback
+            // origin (content-security-policy.ts, LOCAL_NETWORK_DENIALS).
+            key: "Permissions-Policy",
+            value: sitePermissionsPolicy(),
           },
         ],
       },

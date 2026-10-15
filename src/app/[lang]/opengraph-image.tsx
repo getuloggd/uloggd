@@ -11,11 +11,15 @@ type Props = { params: Promise<{ lang: string }> };
 /**
  * The card every page without one of its own falls back to.
  *
- * Metadata files are inherited by nested segments, so this single card covers
- * the home page, search, the workspace indexes, the legal pages and the sign
- * in screen at once. Those were unfurling with the raw logo file, which is a
- * square picture of a mark with no words on it: a link to the site looked like
- * a link to an image.
+ * It reaches those pages two ways. A page that sets no Open Graph of its own
+ * (the sign in screen, the workspace indexes) inherits it as a metadata file.
+ * A page that does set Open Graph, which is every page built on
+ * `socialMetadata` (search, the developers page, Arcade, the legal pages and
+ * the rest), does not: Next replaces nested metadata objects rather than
+ * merging them, and the inherited image goes with the rest. `socialMetadata`
+ * names this card for those pages instead. Before either, they unfurled with
+ * the raw logo file or with nothing, and the logo is a square picture of a
+ * mark with no words on it: a link to the site looked like a link to an image.
  *
  * Anything with something specific to say still says it. A profile, a game, a
  * review and the rest each define their own and override this.

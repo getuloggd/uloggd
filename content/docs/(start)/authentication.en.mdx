@@ -76,6 +76,28 @@ saying which identity you want, and a key that keeps working after it is
 revoked, for as long as its author is signed in, is a revocation nobody can
 test.
 
+## Session-only routes [#session-only]
+
+Some routes answer only a session of the site itself, never a key, because a
+key must not gain more power than it was given or change the account that
+made it:
+
+- everything under `/api/v1/account`: apps and keys, sessions, the account's
+  state and bootstrap, the export, the data, the username, the birth date,
+  identities and connections, and every Arcade developer and player route,
+  the development URL's
+  (`GET`, `PUT` and `DELETE /api/v1/account/apps/{id}/arcade/override`)
+  included;
+- the profile layout's images (`/api/v1/profile/layout/media`), which spend
+  the account's own storage;
+- a report on an Arcade game (`POST /api/v1/reports` with `on`
+  `ARCADE_APP`).
+
+A key gets `403 forbidden` on them. The Arcade ones are in
+[Resources: Arcade](/developers/docs/resources/arcade). The development URL's
+also want a session verified with two-factor, even to read it (see
+[The development URL](/developers/docs/resources/arcade#development-url)).
+
 ## Keeping a key
 
 - Treat it like a password, because it is one that skips the password.

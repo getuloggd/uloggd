@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: MIT
+# uloggd_arcade.py needs only this: ECDSA over P-256 from OpenSSL.
+cryptography>=46,<47

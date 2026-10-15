@@ -57,6 +57,7 @@ import {
   revisionStatusTone,
   reviewReasonLabel,
 } from "../moderation/arcade-labels";
+import { arcadeGuideHref } from "@/features/docs/docs-links";
 import { CheckDetails } from "../moderation/check-result";
 import { ReleaseFacts } from "../moderation/release-facts";
 import {
@@ -628,6 +629,18 @@ function ReleaseBody({
               {release.review.note_to_developer}
             </p>
           )}
+          <Link
+            href={arcadeGuideHref(lang, "refusalReasons")}
+            className="self-start text-13 font-semibold text-brand-bright no-underline hover:underline"
+            data-ui
+            data-arcade-guide="refusalReasons"
+          >
+            {t(
+              "O que cada motivo quer dizer",
+              "What each reason means",
+              "Qué significa cada motivo",
+            )}
+          </Link>
         </section>
       )}
 
@@ -656,7 +669,37 @@ function ReleaseBody({
           <h3 className="text-14 font-semibold text-fg">
             {t("Última verificação", "Last check", "Última verificación")}
           </h3>
-          <CheckDetails check={release.last_check} lang={lang} />
+          {/* What "Alterado desde a revisão" means for the developer: what
+              may change on the same URL, and what needs a new release. */}
+          {release.last_check.changed_since_approval && (
+            <p
+              className="text-13 leading-relaxed text-dim"
+              data-arcade-changed-since-approval
+            >
+              {t(
+                "A página de entrada mudou desde a verificação que aprovou este lançamento. Atualizações dentro do que foi revisado podem continuar na mesma URL; um terceiro novo, coleta de dados nova, login ou monetização pedem um lançamento novo.",
+                "The entry page changed since the check that approved this release. Updates within what was reviewed can stay on the same URL; a new third party, new data collection, sign-in or monetization need a new release.",
+                "La página de entrada cambió desde la verificación que aprobó este lanzamiento. Las actualizaciones dentro de lo revisado pueden seguir en la misma URL; un tercero nuevo, una nueva recolección de datos, inicio de sesión o monetización requieren un lanzamiento nuevo.",
+              )}{" "}
+              <Link
+                href={arcadeGuideHref(lang, "whatMayChange")}
+                className="font-semibold text-brand-bright no-underline hover:underline"
+                data-ui
+                data-arcade-guide="whatMayChange"
+              >
+                {t("O que pode mudar", "What can change", "Qué puede cambiar")}
+              </Link>
+            </p>
+          )}
+          <CheckDetails
+            check={release.last_check}
+            lang={lang}
+            guides={{
+              proof: arcadeGuideHref(lang, "proof"),
+              redirect: arcadeGuideHref(lang, "redirect"),
+              framing: arcadeGuideHref(lang, "framing"),
+            }}
+          />
         </section>
       ) : (
         checkable &&

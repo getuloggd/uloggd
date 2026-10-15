@@ -48,6 +48,7 @@ export function AppPermissionsPage({
       lang={lang}
       appId={appId}
       title={tri(lang, "Permissões", "Permissions", "Permisos")}
+      shape="permissions"
       lead={tri(
         lang,
         "O que as chaves deste aplicativo podem ler e escrever em nome da sua conta.",
@@ -74,6 +75,7 @@ export function AppKeysPage({ lang, appId }: { lang: UiLang; appId: string }) {
       lang={lang}
       appId={appId}
       title={tri(lang, "Chaves", "Keys", "Llaves")}
+      shape="keys"
       lead={tri(
         lang,
         "As chaves que seu código usa para falar com a API, com as permissões do aplicativo.",

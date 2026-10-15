@@ -81,10 +81,12 @@ test(
         rejected: null,
       });
       assert.deepEqual(view.view.releases, []);
+      // `held` (0129): events waiting for the game's first events URL.
       assert.deepEqual(view.view.data_events, {
         pending: 0,
         failed: 0,
         oldest_pending_at: null,
+        held: 0,
       });
       assert.deepEqual(
         (view.view.events as { kind: string }[]).map((event) => event.kind),

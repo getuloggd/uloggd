@@ -1,8 +1,5 @@
 "use client";
 
-import { motion } from "motion/react";
-import { useStill } from "@/shared/hooks/use-still";
-import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
 import { SiSteam } from "react-icons/si";
 import { Tooltip } from "@/components/ui/tooltip";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -29,14 +26,13 @@ export function SteamPlayingCard({
   lang: UiLang;
 }) {
   const t = uiText(lang);
-  const still = useStill();
   const playing = t.playing;
   return (
     // The chip truncates a long title, so the whole one lives in a tooltip.
     // The site's own, never the browser's: a native `title` cannot be reached
     // by touch or by keyboard, and it is styled by the operating system.
     <Tooltip label={`${playing} ${game}`}>
-      <motion.a
+      <a
         className="steam-playing-card"
         // The store page when Steam named the app, the person's profile
         // otherwise: a game with no id is a non-Steam shortcut, and the store
@@ -48,13 +44,6 @@ export function SteamPlayingCard({
         }
         target="_blank"
         rel="noreferrer"
-        initial={{ opacity: 0, y: 3 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={
-          still
-            ? { duration: 0 }
-            : { duration: MOTION_MS.normal / 1000, ease: EASE_OUT }
-        }
       >
         <span className="steam-playing-mark" aria-hidden>
           <SiSteam size={12} />
@@ -63,7 +52,7 @@ export function SteamPlayingCard({
           <span className="steam-playing-label">{playing}</span>
           <strong>{game}</strong>
         </span>
-      </motion.a>
+      </a>
     </Tooltip>
   );
 }

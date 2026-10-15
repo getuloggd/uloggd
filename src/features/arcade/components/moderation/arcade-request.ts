@@ -1,8 +1,10 @@
 import type {
   ArcadeAccessOverview,
+  ArcadeCheckDiff,
   ArcadeModerationAction,
   ArcadePublishedPage,
   ArcadeQueuePage,
+  ArcadeRereviewCoverage,
   ArcadeReviewItem,
 } from "@/features/arcade/contracts";
 import { arcadeRefusalMessage } from "@/features/arcade/refusal-messages";
@@ -45,7 +47,7 @@ export async function arcadeAct<T>(
   };
 }
 
-type ReadKind = "queue" | "item" | "published" | "access";
+type ReadKind = "queue" | "item" | "published" | "access" | "coverage" | "diff";
 
 /**
  * The definer readers' JSON, whether the route sends it as it is or under
@@ -73,6 +75,18 @@ const SHAPES: Record<ReadKind, (value: unknown) => boolean> = {
     typeof value === "object" &&
     value !== null &&
     typeof (value as { settings?: unknown }).settings === "object",
+  coverage: (value) =>
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { eligible?: unknown }).eligible === "number" &&
+    Array.isArray((value as { apps?: unknown }).apps) &&
+    Array.isArray((value as { weeks?: unknown }).weeks),
+  // `base` and `head` may both be null (a release with no check yet); the
+  // list of checks to pick from is always there.
+  diff: (value) =>
+    typeof value === "object" &&
+    value !== null &&
+    Array.isArray((value as { history?: unknown }).history),
 };
 
 async function arcadeRead<T>(
@@ -172,6 +186,29 @@ export function readArcadePublished(
 
 export function readArcadeAccess(signal?: AbortSignal) {
   return arcadeRead<ArcadeAccessOverview>("access", {}, signal);
+}
+
+/** The re-review coverage strip: the quarter's figures and the last draws. */
+export function readArcadeCoverage(signal?: AbortSignal) {
+  return arcadeRead<ArcadeRereviewCoverage>("coverage", {}, signal);
+}
+
+/**
+ * Two checks of a release side by side. Without `base` or `head` the reader
+ * picks the pair a reviewer most often wants: the newest check against the
+ * approval's (or the submission's, or the one before).
+ */
+export function readArcadeCheckDiff(
+  releaseId: string,
+  base: string | null,
+  head: string | null,
+  signal?: AbortSignal,
+) {
+  return arcadeRead<ArcadeCheckDiff>(
+    "diff",
+    { release: releaseId, base, head },
+    signal,
+  );
 }
 
 /** What the view says for a failure: the reason's words, or the route's. */

@@ -284,7 +284,6 @@ export function ListItemsGrid({
                 // what red is. A literal is exactly what the author picked.
                 style={
                   {
-                    "--item-index": index % 12,
                     ...(item.mark_color?.startsWith("#")
                       ? { "--mark-ink": item.mark_color }
                       : {}),

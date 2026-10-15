@@ -14,8 +14,18 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { LaunchKind } from "@/features/arcade/contracts";
+import { arcadeRefusalMessage } from "@/features/arcade/refusal-messages";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+
+/**
+ * Why an owner's development URL has no policy on its player page, as the
+ * page read it from the owner-only route: none saved, saved but expired, or
+ * what blocks it, in the refusal vocabulary. Null when the read said nothing
+ * more, and the cover says it in general words.
+ */
+export type OverrideUnpinned =
+  { why: "none" } | { why: "expired" } | { why: "refused"; reason: string };
 
 /** What covers the game, or nothing once it has answered and is talking. */
 export type PlayerCover =
@@ -120,6 +130,7 @@ export function PlayerStageCover({
   lang,
   name,
   host,
+  unpinned = null,
   onPlay,
   onClose,
   onReload,
@@ -130,6 +141,8 @@ export function PlayerStageCover({
   lang: UiLang;
   name: string | null;
   host: string | null;
+  /** For a development URL, why its page has no policy. */
+  unpinned?: OverrideUnpinned | null;
   onPlay: () => void;
   onClose: () => void;
   onReload: () => void;
@@ -229,6 +242,66 @@ export function PlayerStageCover({
         </Cover>
       );
     case "unpinned":
+      // A development URL's page read why itself (none saved, expired, or
+      // what blocks it), so it says that rather than what a test needs.
+      if (kind === "override")
+        return unpinned?.why === "none" ? (
+          <Cover
+            icon={CloudOff}
+            title={tri(
+              lang,
+              "Nenhuma URL de desenvolvimento ativa",
+              "No active development URL",
+              "Ninguna URL de desarrollo activa",
+            )}
+            actions={close}
+          >
+            {tri(
+              lang,
+              "Defina uma no portal e abra de novo.",
+              "Set one in the portal and open it again.",
+              "Define una en el portal y ábrela de nuevo.",
+            )}
+          </Cover>
+        ) : unpinned?.why === "expired" ? (
+          <Cover
+            icon={CloudOff}
+            title={tri(
+              lang,
+              "A URL de desenvolvimento expirou",
+              "The development URL expired",
+              "La URL de desarrollo caducó",
+            )}
+            actions={close}
+          >
+            {tri(
+              lang,
+              "Ela vale por 24 horas. Salve de novo no portal para renovar.",
+              "It lasts 24 hours. Save it again in the portal to renew it.",
+              "Dura 24 horas. Guárdala de nuevo en el portal para renovarla.",
+            )}
+          </Cover>
+        ) : (
+          <Cover
+            icon={CloudOff}
+            title={tri(
+              lang,
+              "A URL de desenvolvimento não pode ser aberta agora",
+              "The development URL cannot be opened right now",
+              "La URL de desarrollo no se puede abrir ahora",
+            )}
+            actions={close}
+          >
+            {unpinned?.why === "refused"
+              ? arcadeRefusalMessage(unpinned.reason, lang)
+              : tri(
+                  lang,
+                  "O uloggd não conseguiu preparar esta página para a URL de desenvolvimento. Confira no portal se ela continua ativa e abra de novo.",
+                  "uloggd could not prepare this page for the development URL. Check in the portal that it is still active and open it again.",
+                  "uloggd no pudo preparar esta página para la URL de desarrollo. Comprueba en el portal que siga activa y ábrela de nuevo.",
+                )}
+          </Cover>
+        );
       // No policy was built for this document. For a test or a review that
       // is almost always the owner's check or the reviewer's claim, which
       // the launch never gets to name, so each kind says what it needs.
@@ -376,6 +449,15 @@ export function PlayerStageCover({
                 "The developer's site did not answer the way uloggd expects.",
                 "El sitio del desarrollador no respondió como uloggd espera.",
               )}
+              {/* A development URL is a server the owner runs, so the two
+                  usual causes are named. */}
+              {kind === "override" &&
+                ` ${tri(
+                  lang,
+                  "Confira se o servidor está rodando e se permite o uloggd.com em frame-ancestors.",
+                  "Check that the server is running and allows uloggd.com in frame-ancestors.",
+                  "Comprueba que el servidor esté en marcha y permita uloggd.com en frame-ancestors.",
+                )}`}
             </Cover>
           );
         case "hidden":

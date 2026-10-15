@@ -2,7 +2,6 @@
 
 import { motion } from "motion/react";
 import { useStill } from "@/shared/hooks/use-still";
-import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
 import { Eye, Radio } from "lucide-react";
 import { SiTwitch } from "react-icons/si";
 import { RelativeTime } from "@/components/shared/relative-time";
@@ -28,19 +27,15 @@ export function TwitchLiveCard({
   lang: UiLang;
 }) {
   const still = useStill();
+  // No entrance: the card comes with the profile page, and a page never fades
+  // in. Motion wrote its starting frame into the server's HTML, so the card
+  // arrived transparent and rose into place as the page hydrated.
   return (
-    <motion.a
+    <a
       className="twitch-live-card"
       href={`https://twitch.tv/${stream.login}`}
       target="_blank"
       rel="noreferrer"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={
-        still
-          ? { duration: 0 }
-          : { duration: MOTION_MS.normal / 1000, ease: EASE_OUT }
-      }
     >
       <span className="twitch-live-thumb">
         {stream.thumbnailUrl ? (
@@ -100,6 +95,6 @@ export function TwitchLiveCard({
           <RelativeTime value={stream.startedAt} lang={lang} />
         </span>
       </span>
-    </motion.a>
+    </a>
   );
 }

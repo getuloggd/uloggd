@@ -77,6 +77,29 @@ presentar una llave es decir qué identidad se quiere, y una llave que sigue
 funcionando tras ser revocada, mientras quien la creó esté dentro, es una
 revocación que nadie puede probar.
 
+## Rutas solo para sesión [#session-only]
+
+Algunas rutas responden solo a una sesión del propio sitio, nunca a una llave,
+porque una llave no puede ganar más poder del que recibió ni tocar la cuenta
+que la creó:
+
+- todo lo que está bajo `/api/v1/account`: las aplicaciones y las llaves, las
+  sesiones, el estado y la preparación de la cuenta, la exportación, los
+  datos, el nombre de usuario, la fecha de nacimiento, las identidades y las
+  conexiones, y toda ruta de desarrollador y de jugador de Arcade, incluidas
+  las de la URL de desarrollo (`GET`, `PUT` y
+  `DELETE /api/v1/account/apps/{id}/arcade/override`);
+- las imágenes del layout del perfil (`/api/v1/profile/layout/media`), que
+  gastan el espacio de la propia cuenta;
+- la denuncia de un juego de Arcade (`POST /api/v1/reports` con `on`
+  `ARCADE_APP`).
+
+Una llave recibe `403 forbidden` en ellas. Las de Arcade están en
+[Recursos: Arcade](/developers/docs/resources/arcade). Las de la URL de
+desarrollo también piden una sesión verificada con la verificación en dos
+pasos, incluso para leer (consulta
+[La URL de desarrollo](/developers/docs/resources/arcade#development-url)).
+
 ## Cuidar una llave
 
 - Trátala como una contraseña, porque es una que se salta la contraseña.

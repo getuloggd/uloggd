@@ -10,7 +10,7 @@ revisa juega al menos tres minutos como un jugador cualquiera, con una
 identidad nueva en cada revisión, desde redes que no puedes distinguir. Nadie
 revisa su propio juego, y nunca sabrás quién revisó el tuyo.
 
-## Lo que comprueba quien revisa
+## Lo que comprueba quien revisa [#what-reviewers-check]
 
 - El juego funciona como se describe, y su clasificación es honesta.
 - Ningún formulario de inicio de sesión, de credenciales, de verificación en
@@ -29,7 +29,7 @@ revisa su propio juego, y nunca sabrás quién revisó el tuyo.
 Cualquier petición de contraseña o de código de verificación dentro de un
 juego en revisión es un rechazo, y una marca en la aplicación.
 
-## Reglas para menores
+## Reglas para menores [#rules-for-minors]
 
 Las cuentas de uloggd empiezan a los 12 años, y los juegos nunca saben la edad
 de un jugador, así que todo juego se hace para un posible jugador de 12 años,
@@ -48,7 +48,7 @@ cada juego lleva una autoclasificación ClassInd de L a 16, aplicada al
 abrirlo. Una clasificación más alta vale en cuanto envías la página de la
 tienda; una más baja espera a la revisión.
 
-## Nombres
+## Nombres [#names]
 
 Los nombres, slugs y eslóganes no pueden contener "uloggd" en ninguna forma,
 ni "oficial", "official", "verificado", "verified", "suporte", "support",
@@ -56,7 +56,7 @@ ni "oficial", "official", "verificado", "verified", "suporte", "support",
 que uloggd usa en sus propias direcciones están reservados. "Arcade" como
 palabra corriente en el nombre de un juego está bien.
 
-## Motivos de rechazo
+## Motivos de rechazo [#refusal-reasons]
 
 Un rechazo nombra uno o más de estos motivos, con una nota de quien revisó:
 
@@ -81,22 +81,28 @@ Un rechazo nombra uno o más de estos motivos, con una nota de quien revisó:
 Corrige lo que dice la nota, y después envía un lanzamiento nuevo o una nueva
 versión de la página de la tienda.
 
-## Tras la aprobación
+## Tras la aprobación [#after-approval]
 
 - uloggd verifica la URL cada día, y tras cada denuncia de un jugador
-  (consulta [Alojamiento](/developers/docs/arcade/hosting)).
-- Los moderadores pueden programar una nueva revisión en cualquier momento,
-  hecha por otra persona. No se anuncia: si no encuentra nada, no te enteras;
-  si suspende el juego, te llega como una suspensión, con el motivo.
+  (consulta [Alojamiento](/developers/docs/arcade/hosting#check)).
+- Todo juego publicado pasa por una nueva revisión al menos una vez por
+  trimestre, algunos sorteados cada semana, y los moderadores pueden programar una nueva
+  revisión en cualquier momento. La hace otra persona, no quien aprobó el
+  lanzamiento, siempre que el equipo tenga a alguien más. No se anuncia: si no
+  encuentra nada, no te enteras; si suspende el juego, te llega como una
+  suspensión, con el motivo.
+- En una nueva revisión, quien revisa compara el sitio tal como está hoy con
+  lo que vio la verificación que aprobó el lanzamiento (consulta
+  [Qué hace la verificación](/developers/docs/arcade/hosting#check)).
 - Los jugadores denuncian juegos desde el reproductor y desde la página de la
-  tienda. Las denuncias sobre seguridad infantil, contenido sexual y estafas
-  se atienden primero.
+  tienda. Las denuncias sobre seguridad infantil, autolesiones y violencia se
+  leen primero, y las de estafa justo después.
 - Un moderador puede suspender un juego al instante: las aperturas se detienen
   en el acto, y los juegos en marcha se cierran en menos de un minuto.
 - Las decisiones te llegan como notificaciones y correos, que nunca nombran a
   quien revisó.
 
-## Lo que termina una cuenta
+## Lo que termina una cuenta [#what-ends-an-account]
 
 - Cloaking: servir a quien revisa, o a las verificaciones de uloggd, algo
   distinto de lo que reciben los jugadores.

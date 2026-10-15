@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   canSignIn,
   createAccount,
@@ -35,8 +35,10 @@ import {
  * passkey session who claims a release, plays it as the review persona and
  * approves it once three minutes are credited, while the same reviewer on a
  * session signed in with a code alone is refused and told how to sign in
- * with a passkey; and a report from the player bar arriving in the console
- * as an Arcade case, with where it was made.
+ * with a passkey; a report from the player bar arriving in the console as
+ * an Arcade case, with where it was made; and the re-review queue saying why
+ * each re-review waits, how the quarter is covered, and that whoever
+ * approved a live release leaves its re-review to a colleague.
  *
  * The persona's three minutes run on a test clock: the play is dated back on
  * the server, whose clock credits it, and the console's own clock jumps to
@@ -100,6 +102,115 @@ async function listed(page: Page, app: ArcadeApp) {
 /** The open review, wherever the width puts it: the pane, or the sheet. */
 const reviewOf = (page: Page, releaseId: string) =>
   page.locator(`[data-arcade-item="release:${releaseId}"]`);
+
+/** The Monday of this ISO week, as the weekly draw records its week. */
+function thisWeek() {
+  const now = new Date();
+  return new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() - ((now.getUTCDay() + 6) % 7),
+    ),
+  )
+    .toISOString()
+    .slice(0, 10);
+}
+
+type SeededGame = { appId: string; releaseId: string };
+
+/**
+ * A live game of `owner`'s with a re-review waiting since `requestedAt`,
+ * written straight into the test database, since no route can date an
+ * approval back: an approved store page, and a release approved
+ * `approvedDaysAgo` days ago and live on a loopback origin of its own that
+ * nothing serves and no test opens. `removeSeededGames` deletes them.
+ */
+async function seedRereviewGame(
+  owner: TestAccount,
+  name: string,
+  approvedDaysAgo: number,
+  requestedAt: string,
+): Promise<SeededGame> {
+  const run = randomBytes(3).toString("hex");
+  const appId = randomUUID();
+  const listingId = randomUUID();
+  const releaseId = randomUUID();
+  const origin = `http://e2e-rereview-${run}.localhost:3204`;
+  const mine =
+    "(select a.id from public.arcade_apps a where a.id = $2 and a.profile_id = $1)";
+  await fixtureQuery(
+    owner,
+    "insert into public.arcade_apps(id,profile_id,slug) values($2,$1,$3)",
+    [owner.id, appId, `e2e-rereview-${run}`],
+  );
+  await fixtureQuery(
+    owner,
+    `insert into public.arcade_listings(id,app_id,number,status,name,tagline,description,tags,age_rating,orientation,platforms,
+       privacy_url,terms_url,support_url,controller_name,controller_country,privacy_contact,submitted_at,decided_at)
+     values($3,${mine},1,'approved',$4,$5,$6::jsonb,$7::text[],$8,$9,$10::text[],$11,$12,$13,$14,$15,$16,
+       now()-make_interval(days => $17::int),now()-make_interval(days => $17::int))`,
+    [
+      owner.id,
+      appId,
+      listingId,
+      name,
+      FIXTURE_LISTING.tagline,
+      JSON.stringify(FIXTURE_LISTING.description),
+      FIXTURE_LISTING.tags,
+      FIXTURE_LISTING.age_rating,
+      FIXTURE_LISTING.orientation,
+      FIXTURE_LISTING.platforms,
+      FIXTURE_LISTING.privacy_url,
+      FIXTURE_LISTING.terms_url,
+      FIXTURE_LISTING.support_url,
+      FIXTURE_LISTING.controller_name,
+      FIXTURE_LISTING.controller_country,
+      FIXTURE_LISTING.privacy_contact,
+      approvedDaysAgo + 1,
+    ],
+  );
+  await fixtureQuery(
+    owner,
+    `insert into public.arcade_releases(id,app_id,number,status,entry_url,entry_origin,entry_path,platforms,
+       submitted_at,decided_at,approved_at,went_live_at)
+     values($3,${mine},1,'approved',$4::text||'/',$4,'/',$5::text[],
+       now()-make_interval(days => $6::int),now()-make_interval(days => $6::int),
+       now()-make_interval(days => $6::int),now()-make_interval(days => $6::int))`,
+    [owner.id, appId, releaseId, origin, ["desktop"], approvedDaysAgo],
+  );
+  // The live release's origin must be the app's for it to be listed.
+  await fixtureQuery(
+    owner,
+    "insert into private.arcade_origins(origin,app_id,profile_id) values($3,$2,$1)",
+    [owner.id, appId, origin],
+  );
+  await fixtureQuery(
+    owner,
+    `update public.arcade_apps
+        set status='listed',listed_at=now()-make_interval(days => $5::int),
+            approved_listing_id=$3,live_release_id=$4,
+            next_check_at=now()+interval '1 day',rereview_requested_at=$6::timestamptz
+      where id=$2 and profile_id=$1`,
+    [owner.id, appId, listingId, releaseId, approvedDaysAgo, requestedAt],
+  );
+  return { appId, releaseId };
+}
+
+/** Deletes every game `owner` was seeded, with their origins. */
+async function removeSeededGames(owner: TestAccount) {
+  await fixtureQuery(
+    owner,
+    `delete from private.arcade_origins o using public.arcade_apps a
+      where o.app_id = a.id and a.profile_id = $1`,
+    [owner.id],
+  );
+  await fixtureQuery(
+    owner,
+    "delete from public.arcade_apps where profile_id = $1",
+    [owner.id],
+  );
+}
 
 test.describe("arcade staff flows", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
@@ -575,6 +686,144 @@ test.describe("arcade staff flows", () => {
       );
     } finally {
       for (const one of contexts) await one.close();
+      for (const account of accounts) await destroyAccount(account);
+    }
+  });
+
+  test("the re-review queue says where each re-review came from and how the quarter is covered", async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(3 * 60_000);
+    const accounts: TestAccount[] = [];
+    const seeded: TestAccount[] = [];
+    try {
+      const owner = await createAccount("arcrrown");
+      accounts.push(owner);
+      const reviewer = await createModerator();
+      accounts.push(reviewer);
+      // A second named reviewer: with one, the approver may re-review alone.
+      const colleague = await createModerator();
+      accounts.push(colleague);
+      for (const named of [reviewer, colleague])
+        await fixtureQuery(
+          named,
+          "insert into private.arcade_reviewers(profile_id,note) values($1,'E2E re-review rotation') on conflict do nothing",
+          [named.id],
+        );
+
+      // Seeded rather than drawn: a game the weekly run sampled, reviewed
+      // 80 days ago, and a game the signed-in reviewer approved.
+      seeded.push(owner);
+      const requestedAt = new Date(Date.now() - 2 * 86_400_000).toISOString();
+      const drawn = await seedRereviewGame(
+        owner,
+        "Rerevisão Sorteada",
+        80,
+        requestedAt,
+      );
+      await fixtureQuery(
+        owner,
+        `insert into public.arcade_app_events(app_id,kind,actor_id,release_id,metadata,at)
+         values((select a.id from public.arcade_apps a where a.id = $2 and a.profile_id = $1),
+           'rereview_scheduled',null,$3,$4::jsonb,$5::timestamptz)`,
+        [
+          owner.id,
+          drawn.appId,
+          drawn.releaseId,
+          JSON.stringify({
+            source: "sample",
+            week: thisWeek(),
+            weight: 6.5,
+            players_28d: 12,
+            hash_changes: 2,
+            days_since_review: 78,
+          }),
+          requestedAt,
+        ],
+      );
+      const approved = await seedRereviewGame(
+        owner,
+        "Rerevisão Aprovada",
+        20,
+        requestedAt,
+      );
+      await fixtureQuery(
+        owner,
+        `insert into public.arcade_reviews(kind,app_id,release_id,reviewer_id,decision,claimed_at,decided_at)
+         values('release',(select a.id from public.arcade_apps a where a.id = $2 and a.profile_id = $1),
+           $3,$4,'approved',now()-interval '20 days',now()-interval '20 days')`,
+        [owner.id, approved.appId, approved.releaseId, reviewer.id],
+      );
+
+      await signInVerified(context, reviewer);
+      await page.goto(`/${LANG}/moderation?view=arcade`);
+      await dismissCookies(page);
+      const queue = page.locator("[data-arcade-queue]");
+      await queue
+        .getByRole("button", { name: "Re-revisões", exact: true })
+        .click();
+
+      // The quarter's coverage above the list: the seeded game is coming
+      // due, and both wait.
+      const coverage = queue.locator("[data-arcade-coverage]");
+      await expect(coverage).toContainText("Cobertura do trimestre");
+      const figure = (name: string) =>
+        coverage.locator(`[data-coverage-figure="${name}"] dd`);
+      await expect(figure("covered")).toHaveText(/^\d+ de \d+$/);
+      await expect(figure("overdue")).toHaveText(/^\d+$/);
+      expect(
+        Number(await figure("coming_due").textContent()),
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        Number(await figure("waiting").textContent()),
+      ).toBeGreaterThanOrEqual(2);
+      await expect(coverage.locator("[data-coverage-draw]")).not.toBeEmpty();
+
+      // Each row says why it waits; the approver's says so instead of a claim.
+      await expect(
+        queue.locator(
+          `[data-arcade-row="rereview:${drawn.appId}"] [data-rereview-source="sample"]`,
+        ),
+      ).toHaveText("Sorteio");
+      await expect(
+        queue.locator(
+          `[data-arcade-row="rereview:${approved.appId}"] [data-approved-by-me]`,
+        ),
+      ).toHaveText("Você aprovou");
+
+      // The games coming due open their waiting re-review.
+      await coverage
+        .getByRole("button", { name: /^Ver atrasados e vencendo/ })
+        .click();
+      const listed = coverage.locator(`[data-coverage-app="${drawn.appId}"]`);
+      await expect(listed).toContainText("revisado há 80 dias");
+      await listed.click();
+      const drawnItem = page.locator(
+        `[data-arcade-item="rereview:${drawn.appId}"]`,
+      );
+      await expect(
+        drawnItem.locator('[data-rereview-reason="sample"]'),
+      ).toContainText("Sorteada na semana de");
+      await expect(drawnItem).toContainText("Re-revisão agendada · sorteio");
+      await expect(drawnItem.locator("[data-vpn-hint]")).toBeVisible();
+
+      // Whoever approved the live release leaves its re-review to the
+      // colleague: no claim, and the reason why.
+      await page.goto(
+        `/${LANG}/moderation?view=arcade&item=rereview:${approved.appId}`,
+      );
+      const approvedItem = page.locator(
+        `[data-arcade-item="rereview:${approved.appId}"]`,
+      );
+      await expect(
+        approvedItem.locator('[data-claim-rule="same_reviewer"]'),
+      ).toHaveText(
+        "Você aprovou este lançamento, então a re-revisão fica com outra pessoa da equipe.",
+      );
+      await expect(approvedItem.locator("[data-arcade-claim]")).toHaveCount(0);
+    } finally {
+      for (const owner of seeded) await removeSeededGames(owner);
       for (const account of accounts) await destroyAccount(account);
     }
   });

@@ -11,12 +11,13 @@ para ele, está nos [guias do Arcade](/developers/docs/arcade).
 - **Públicas**: o diretório, uma página da loja e as chaves de identidade
   respondem a qualquer um, sem chave e sem sessão.
 - **As do desenvolvedor**, em `/api/v1/account/apps/{id}/arcade`: a página da
-  loja e os lançamentos de um jogo. Só para sessão, e o banco não muda nada
-  para uma sessão que não passou pela verificação em duas etapas (`403` com
-  `reason` `mfa_required`). Enviar um lançamento ou a página da loja, tornar
-  um lançamento ao vivo e remover o jogo exigem também uma sessão que entrou
-  nos últimos 15 minutos: uma mais antiga recebe `403 forbidden` com `reason`
-  `reauthentication_required`, e o caminho é entrar de novo.
+  loja, os lançamentos e a URL de desenvolvimento de um jogo. Só para sessão,
+  e o banco não muda nada para uma sessão que não passou pela verificação em
+  duas etapas (`403` com `reason` `mfa_required`). Enviar um lançamento ou a
+  página da loja, tornar um lançamento ao vivo e remover o jogo exigem também
+  uma sessão que entrou nos últimos 15 minutos: uma mais antiga recebe
+  `403 forbidden` com `reason` `reauthentication_required`, e o caminho é
+  entrar de novo.
 - **As do jogador**, em `/api/v1/account/arcade/grants`: os jogos que o
   jogador deixou saber quem ele é. Só para sessão.
 
@@ -29,10 +30,26 @@ Set comum que qualquer verificador lê.
 
 <Resource slug="arcade" />
 
-## Recusas
+## A URL de desenvolvimento [#development-url]
+
+`GET`, `PUT` e `DELETE /api/v1/account/apps/{id}/arcade/override` leem, salvam
+e apagam a
+[URL de desenvolvimento](/developers/docs/arcade/testing#local-url) de um
+aplicativo, o endereço que o dono abre no player do uloggd enquanto o jogo
+roda na própria máquina ou atrás de um túnel. São só para sessão, e as três
+pedem uma sessão verificada com a verificação em duas etapas, até para ler: a
+URL costuma ser um túnel até a máquina do desenvolvedor.
+
+Abri-la é uma abertura do tipo `override`, só para o dono do aplicativo, em
+`mode` `test`, em `/developers/applications/{id}/arcade/override/play`. Essa
+abertura é recusada com `override_not_found` quando nenhuma URL está salva, e
+com `override_expired` depois das 24 horas dela. Salvar de novo as renova.
+
+## Recusas [#refusals]
 
 Uma recusa do Arcade traz um `reason`, uma palavra para agir, ao lado do
-`code` de sempre:
+`code` de sempre (os outros membros que uma recusa pode trazer estão em
+[Erros](/developers/docs/errors#other-members)):
 
 ```json
 {
@@ -44,19 +61,19 @@ Uma recusa do Arcade traz um `reason`, uma palavra para agir, ao lado do
 }
 ```
 
-| Status | `code`            | `reason` nestas rotas                                                                                                                                                                                                                                 |
-| ------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 403    | `forbidden`       | `not_owner`, `not_allowlisted`, `two_factor_required`, `mfa_required`, `email_unverified`, `account_too_new`, `adult_required`, `terms_required`, `banned`, `grant_required`, `reauthentication_required`                                             |
-| 404    | `not_found`       | `app_not_found`, `release_not_found`, `listing_not_found`, `check_not_found`                                                                                                                                                                          |
-| 400    | `invalid_request` | `slug_invalid`, `slug_reserved`, `url_invalid`, `url_denied`, `data_events_url_required`, `nickname_invalid`, `fields_invalid` (com `field`, o nome de um campo, também nos de URL), `media_invalid` (com `detail`)                                   |
-| 409    | `conflict`        | `slug_taken`, `already_enabled`, `origin_in_use`, `release_locked`, `listing_locked`, `release_not_approved`, `check_required`, `check_failed`, `check_stale`, `approval_too_old`, `provider_changed`, `rollback_too_far`, `remove_from_arcade_first` |
-| 429    | `rate_limited`    | `rate_limited`, com `retry_after` em segundos                                                                                                                                                                                                         |
-| 503    | `unavailable`     | `identity_unavailable`, do conjunto de chaves enquanto nenhuma chave está configurada                                                                                                                                                                 |
+| Status | `code`            | `reason` nestas rotas                                                                                                                                                                                                                                                     |
+| ------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 403    | `forbidden`       | `not_owner`, `not_allowlisted`, `two_factor_required`, `mfa_required`, `email_unverified`, `account_too_new`, `adult_required`, `terms_required`, `banned`, `grant_required`, `reauthentication_required`, `not_playable`                                                 |
+| 404    | `not_found`       | `app_not_found`, `release_not_found`, `listing_not_found`, `check_not_found`, `override_not_found`                                                                                                                                                                        |
+| 400    | `invalid_request` | `slug_invalid`, `slug_reserved`, `url_invalid`, `url_denied`, `data_events_url_required`, `nickname_invalid`, `fields_invalid` (com `field`, o nome de um campo, também nos de URL), `media_invalid` (com `detail`)                                                       |
+| 409    | `conflict`        | `slug_taken`, `already_enabled`, `origin_in_use`, `release_locked`, `listing_locked`, `release_not_approved`, `check_required`, `check_failed`, `check_stale`, `approval_too_old`, `provider_changed`, `rollback_too_far`, `remove_from_arcade_first`, `override_expired` |
+| 429    | `rate_limited`    | `rate_limited`, com `retry_after` em segundos                                                                                                                                                                                                                             |
+| 503    | `unavailable`     | `identity_unavailable`, do conjunto de chaves enquanto nenhuma chave está configurada                                                                                                                                                                                     |
 
 Motivos novos podem aparecer. Um cliente que encontra um que não conhece deve
 agir pelo `code`.
 
-## Limites
+## Limites [#limits]
 
 | O quê                                          | Limite                                                                 |
 | ---------------------------------------------- | ---------------------------------------------------------------------- |
@@ -65,3 +82,4 @@ agir pelo `code`.
 | Envios de lançamento, envios da página da loja | 5 de cada por aplicativo por dia                                       |
 | Envios de imagem                               | 30 por aplicativo por dia                                              |
 | Trocas de apelido                              | 10 por conta por dia                                                   |
+| Salvamentos da URL de desenvolvimento          | 20 por aplicativo por dia; apagá-la não conta                          |

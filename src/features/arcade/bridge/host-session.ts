@@ -38,10 +38,17 @@ import {
   frameSandbox,
   frameSource,
   type FrameLaunch,
+  type FrameOptions,
 } from "./frame-rules";
 import { parseCommandArgs } from "./schemas";
 
 export { ArcadeMountError, type FrameLaunch } from "./frame-rules";
+
+/**
+ * `developmentUrl`: the owner's development URL page (arcade.md 7) mounts
+ * with it.
+ */
+export type ArcadeFrameOptions = FrameOptions;
 
 export type ArcadeFrameStage = HostStage;
 export type ArcadeFrameViolation = HostViolation;
@@ -105,16 +112,22 @@ function pagePlatform(win: Window): Platform {
  * Builds the iframe into `container` and starts the session. Throws an
  * `ArcadeMountError`, before creating anything, when the launch is malformed
  * or its origin is not exactly the pinned one.
+ *
+ * Only the development URL's page passes `{ developmentUrl: true }`: its
+ * origin may then be loopback or carry a port, and on loopback the frame is
+ * delegated Local Network Access. Every other page mounts as before.
  */
 export function mountArcadeFrame(
   container: HTMLElement,
   launch: FrameLaunch,
   pinnedOrigin: string,
   callbacks: ArcadeFrameCallbacks,
+  options: ArcadeFrameOptions = {},
 ): ArcadeFrameSession {
   const doc = container.ownerDocument;
   const win = doc.defaultView;
   if (!win) throw new ArcadeMountError("launch_invalid");
+  const developmentUrl = options.developmentUrl === true;
   const platform = launch.platform ?? pagePlatform(win);
   let locale: Locale = launch.locale ?? pageLocale(doc);
   const src = frameSource(
@@ -122,6 +135,7 @@ export function mountArcadeFrame(
     pinnedOrigin,
     { platform, locale },
     win.location.origin,
+    { developmentUrl },
   );
 
   // A new element per launch, its sandbox set before it is connected: the
@@ -129,7 +143,10 @@ export function mountArcadeFrame(
   // into it (no inline document, no blank one, no reuse).
   const iframe = doc.createElement("iframe");
   iframe.setAttribute("sandbox", frameSandbox(launch));
-  iframe.setAttribute("allow", frameAllow(launch));
+  iframe.setAttribute(
+    "allow",
+    frameAllow(launch, { developmentUrl, pinnedOrigin }),
+  );
   iframe.setAttribute("referrerpolicy", FRAME_REFERRER_POLICY);
   iframe.setAttribute("loading", "eager");
   iframe.setAttribute("title", launch.game.name);

@@ -107,6 +107,19 @@ export function ArcadeView({
               setItem(key);
               onAddress({ arcade: "queue", item: key });
             }}
+            onOpenGame={(appId, waiting) => {
+              // A game coming due or overdue opens where staff act on it:
+              // its waiting re-review, or else its page in Publicados.
+              if (waiting) {
+                const key = `rereview:${appId}`;
+                setItem(key);
+                onAddress({ arcade: "queue", item: key });
+              } else {
+                setTab("published");
+                setApp(appId);
+                onAddress({ arcade: "published", app: appId });
+              }
+            }}
           />
         )}
         {shown === "published" && (

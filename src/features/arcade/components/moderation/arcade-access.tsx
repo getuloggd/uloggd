@@ -4,7 +4,10 @@ import { LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { LoadError } from "@/components/ui/load-error";
 import { Switch } from "@/components/ui/switch";
-import type { ArcadeAccessOverview } from "@/features/arcade/contracts";
+import {
+  REREVIEW_SAMPLE_MAX,
+  type ArcadeAccessOverview,
+} from "@/features/arcade/contracts";
 import {
   consoleButtonClass,
   consoleEmptyClass,
@@ -35,6 +38,12 @@ const HOST_PATTERN = /^(\*\.)?[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/;
 
 /** The youngest a player may be, as the settings take it. */
 const AGE_FLOOR_CHOICES = [12, 13, 14, 15, 16, 17, 18] as const;
+
+/** How many games the weekly draw may sample, 0 (off) to the most it takes. */
+const SAMPLE_CHOICES = Array.from(
+  { length: REREVIEW_SAMPLE_MAX + 1 },
+  (_, count) => count,
+);
 
 type Feedback = { error: string | null; need: SignInNeed | null };
 
@@ -96,7 +105,7 @@ function Card({
 }
 
 /**
- * Who may publish and review, which hosts are refused, and the two settings
+ * Who may publish and review, which hosts are refused, and the settings
  * staff can change. Admins only, which the database checks on every write;
  * anything that widens access (removing a denylist entry, taking a reviewer
  * off, turning the passkey rule off) needs a passkey session.
@@ -528,7 +537,11 @@ function Settings({
 
   async function save(
     name: string,
-    changes: { require_staff_passkey?: boolean; min_player_age?: number },
+    changes: {
+      require_staff_passkey?: boolean;
+      min_player_age?: number;
+      rereview_sample_size?: number;
+    },
   ) {
     setPending(name);
     clear();
@@ -609,6 +622,37 @@ function Settings({
           }))}
           onChange={(value) =>
             void save("age", { min_player_age: Number(value) })
+          }
+        />
+      </div>
+      <div className="grid min-w-0 gap-1.5" data-rereview-sample-size>
+        <span className="text-13 font-semibold text-fg">
+          {tri(
+            lang,
+            "Re-revisões sorteadas por semana",
+            "Sampled re-reviews per week",
+            "Nuevas revisiones sorteadas por semana",
+          )}
+        </span>
+        <span className="text-12 leading-relaxed text-muted">
+          {tri(
+            lang,
+            "Sorteadas entre os jogos no ar, com mais chance para os mais jogados, os que mudaram e os revisados há mais tempo. Além delas, todo jogo sem revisão há 77 dias entra na fila. Zero desliga o sorteio, não a cobertura do trimestre.",
+            "Drawn among live games, more likely for the most played, the changed and the longest unreviewed. On top of these, every game not reviewed for 77 days joins the queue. Zero turns the draw off, not the quarter's coverage.",
+            "Sorteadas entre los juegos publicados, con más probabilidad para los más jugados, los que cambiaron y los revisados hace más tiempo. Además, todo juego sin revisión hace 77 días entra en la cola. Cero apaga el sorteo, no la cobertura del trimestre.",
+          )}
+        </span>
+        <ConsoleSelect
+          label={tri(lang, "Por semana", "Per week", "Por semana")}
+          value={String(settings.rereview_sample_size ?? 3)}
+          disabled={Boolean(pending)}
+          className="justify-self-start"
+          options={SAMPLE_CHOICES.map((count) => ({
+            value: String(count),
+            label: String(count),
+          }))}
+          onChange={(value) =>
+            void save("sample", { rereview_sample_size: Number(value) })
           }
         />
       </div>

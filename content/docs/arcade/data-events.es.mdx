@@ -11,16 +11,16 @@ el acceso de tu juego, olvida tu juego, cambia el apodo o elimina la cuenta,
 uloggd envía a tu servidor un evento firmado, y tú repites la corrección o el
 borrado en un plazo de 15 días.
 
-## Declara la URL
+## Declara la URL [#url]
 
 Todo lanzamiento que pide `identify` debe declarar una URL de eventos de
 datos; sin ella, se rechaza con `data_events_url_required`. La URL sigue las
 mismas reglas que la URL de entrada (https, puerto 443, un host público,
-consulta [Alojamiento](/developers/docs/arcade/hosting)), salvo que su origen
+consulta [Alojamiento](/developers/docs/arcade/hosting#url-rules)), salvo que su origen
 y su ruta pueden ser distintos de los de la entrada. Quien revisa comprueba
 que funciona.
 
-## Los eventos
+## Los eventos [#events]
 
 | `event`            | Cuándo                                                       | Qué haces                                                                                                                                                                                                                                            |
 | ------------------ | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -29,7 +29,10 @@ que funciona.
 | `nickname_changed` | El jugador editó el apodo.                                   | Sustituye el apodo guardado por el `nickname` del evento.                                                                                                                                                                                            |
 | `account_deleted`  | Se eliminó la cuenta de uloggd del jugador.                  | Borra todo lo ligado a ese `sub`.                                                                                                                                                                                                                    |
 
-## Entrega
+Solo los jugadores generan eventos: las identidades que usa quien revisa en
+una revisión nunca generan ninguno.
+
+## Entrega [#delivery]
 
 ```http
 POST /uloggd-events HTTP/1.1
@@ -41,7 +44,9 @@ Content-Type: application/json
 
 - uloggd envía a la URL de eventos de datos del lanzamiento en vivo de la
   aplicación, o de su lanzamiento aprobado más reciente cuando ninguno está en
-  vivo.
+  vivo. Nunca a tu
+  [URL de desarrollo](/developers/docs/arcade/testing#local-url), que solo
+  cambia la dirección del juego.
 - Cualquier 2xx respondido en menos de 5 segundos es una entrega. Responde en
   cuanto el token esté verificado, y haz el trabajo después.
 - No se siguen redirecciones, y no se envía ninguna cookie.
@@ -54,8 +59,21 @@ Content-Type: application/json
 - El mismo evento puede llegar más de una vez: una entrega que agotó el tiempo
   después de que la trataras se reintenta. Haz que cada tratamiento sea
   idempotente.
+- El `jti` del token es el id del evento, y es el mismo en cada reintento.
+  Elimina duplicados por `jti`.
+- Los eventos de un jugador llegan de uno en uno y en orden: el siguiente
+  espera mientras el anterior se está entregando o aguarda su reintento.
 
-## El token del evento
+## Antes de la aprobación [#before-approval]
+
+- Hasta que un lanzamiento de la aplicación esté aprobado o en vivo, no hay
+  URL de eventos de datos a la que enviar.
+- Los eventos de los permisos que diste tú mismo en tus pruebas, en modo de
+  prueba o en la URL de desarrollo, esperan sin intentarse.
+- Se entregan cuando se aprueba un lanzamiento con URL de eventos de datos.
+- Un evento que sigue esperando después de 30 días se descarta.
+
+## El token del evento [#event-token]
 
 ```
 header  { "alg": "ES256", "typ": "uloggd-arcade-event+jwt", "kid": "arc-2026-10" }
@@ -73,9 +91,11 @@ payload {
 
 Compruébalo como compruebas un token de identidad (consulta
 [Identidad](/developers/docs/arcade/identity)), con el mismo conjunto de
-llaves, con estas diferencias: `typ` es `uloggd-arcade-event+jwt`; no hay
-`nonce`, `scope` ni `mode`; y vale durante 7 días, así que recházalo solo
-cuando `exp` haya pasado.
+llaves y la misma tolerancia de 60 segundos en el reloj, con estas
+diferencias: `typ` es `uloggd-arcade-event+jwt`; no hay `nonce`, `scope` ni
+`mode`; y vale durante 7 días, así que recházalo solo cuando `exp` haya
+pasado. En un servidor que no ejecuta JavaScript, sigue
+[Verificación en otros lenguajes](/developers/docs/arcade/verifiers#event-tokens).
 
 ```ts
 import { verifyEventToken } from "@uloggd/arcade-sdk/server";
@@ -95,7 +115,7 @@ app.post("/uloggd-events", express.json({ limit: "8kb" }), async (req, res) => {
 });
 ```
 
-## Tu deber
+## Tu deber [#your-duty]
 
 Los términos de desarrollador de Arcade te exigen actuar sobre cada evento en
 un plazo de 15 días, y borrar los datos de los jugadores cuando tu aplicación

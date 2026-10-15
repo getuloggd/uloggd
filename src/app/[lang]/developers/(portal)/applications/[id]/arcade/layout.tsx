@@ -4,7 +4,7 @@ import { ArcadePortalProvider } from "@/features/arcade/components/portal/arcade
 import { hasLocale } from "@/shared/i18n/dictionaries";
 
 /**
- * The Arcade section of an app: its four pages share one read of the app's
+ * The Arcade section of an app: its five pages share one read of the app's
  * Arcade state, held here so moving between them reads nothing again.
  */
 export default async function ArcadeLayout({
