@@ -70,6 +70,30 @@ build saved, and refuses an autosave the load balancer hands it, until it is
 replaced too (about a minute). `docs/architecture/profile-studio.md` has all
 of it.
 
+### Migrations come first
+
+A build that needs a migration ships after it: the owner runs `db:migrate`
+or `catalog:migrate` first, and the migration is written so the build still
+running keeps working against it. Neither the deploy script nor the workflow
+reads a database, so nothing in steps 1 to 9 checks that order.
+
+`scripts/deploy/verify-runtime.mts` (packaged as
+`src/server/runtime/verify-runtime.mjs`) checks the migrations a build cannot
+run without, and the launcher keeps the workers stopped when one is missing:
+
+- the product database's `public.commit_profile_media` (the media pipeline);
+- catalogue migration 0007, as `uloggd_catalog`: `catalog.game_websites` must
+  exist, or it stops with `Catalogue migration 0007 missing`. From field
+  policy 4 the games upsert writes that table in every transaction, so
+  without it every catalogue games write fails (webhooks, reconciliation,
+  bootstrap) while reads and search go on. The order is in
+  `catalog-operations.md`, "Field policy 4 and website history".
+
+That check runs only on a replica whose environment sets
+`ULOGGD_RUNTIME_VERIFY=1`, a one-shot benchmark the production replicas do
+not set. On an ordinary deploy it does not run: the first replica reports
+healthy without the migration, and the rollout goes on to the next.
+
 ### Configuration
 
 `.env.deploy.local` at the repository root (ignored by git, as every `.env*`
