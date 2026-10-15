@@ -207,6 +207,18 @@ test("a replica whose catalogue lacks this build's migration holds the deploy, a
     ).reason,
     "down",
   );
+  // An unreachable catalogue fails both probes: that is no migration to run.
+  const unreachable = replicaReady(
+    {
+      status: "down",
+      checks: { database: true, catalog: false, catalogSchema: false },
+      build: { commit },
+    },
+    commit,
+  );
+  assert.equal(unreachable.ready, false);
+  assert.doesNotMatch(unreachable.reason, /catalog:migrate/);
+  assert.equal(unreachable.reason, "down: the catalogue does not answer");
   // A build before the schema check reports no catalogSchema at all.
   assert.equal(
     replicaReady(

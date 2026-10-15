@@ -102,7 +102,8 @@ const SHOWN = new Set([
  * runs the commit just deployed. A replica down because the catalogue lacks
  * a table its build writes says so, since the cure is a migration rather
  * than waiting: once `catalog:migrate` has run, the next answer is healthy
- * and the deploy goes on.
+ * and the deploy goes on. Only when the catalogue itself answered: an
+ * unreachable one fails both probes, and is not a missing migration.
  */
 export function replicaReady(health, commit) {
   if (!health || typeof health !== "object")
@@ -111,9 +112,12 @@ export function replicaReady(health, commit) {
     return {
       ready: false,
       reason:
+        health.checks?.catalog === true &&
         health.checks?.catalogSchema === false
           ? "down: the catalogue lacks a migration this build needs (catalog:migrate)"
-          : "down",
+          : health.checks?.catalog === false
+            ? "down: the catalogue does not answer"
+            : "down",
     };
   if (health.status !== "up" && health.status !== "degraded")
     return { ready: false, reason: "unknown status" };

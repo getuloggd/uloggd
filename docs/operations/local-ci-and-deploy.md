@@ -90,7 +90,10 @@ and every catalogue games write it makes fails until the migration exists;
 reads and search go on. Running `catalog:migrate` inside those 15 minutes lets the
 deploy go on by itself (the probe asks again on every poll until it is
 true, then keeps the answer); after a stop, run it and deploy again, or
-roll that replica back. The product database's migrations have no such
+roll that replica back. When the catalogue does not answer at all, both
+probes fail and the deploy prints `waiting: down: the catalogue does not
+answer` instead: that is a connection to look at, not a migration to run.
+The product database's migrations have no such
 probe yet: their order is still the owner's.
 
 `scripts/deploy/verify-runtime.mts` (packaged as
