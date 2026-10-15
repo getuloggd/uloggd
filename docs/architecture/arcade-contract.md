@@ -689,7 +689,7 @@ Host-internal
 Developer, `/api/v1/account/apps/{id}/arcade` (writes `bucket: "write"`, reads `"read"`; R = `recentSignIn`)
 
 - `GET` returns `{eligibility: Eligibility, app: ArcadeOwnerView | null}`
-- `POST` body `{slug, terms_version}` returns 201 `{app: ArcadeOwnerView}`
+- `POST` body `{slug, terms_version}` returns 201 `{app: ArcadeOwnerView}`. The hash recorded is `arcadeTermsSha256()`, as on `POST /api/v1/account/arcade/terms`, and so is the guard: a version other than the build's `ARCADE_DEVELOPER_TERMS_VERSION` is 403 `terms_required` with `field: "terms_version"` without reaching the database, and the database's own `terms_required` carries the same field; its other refusals pass through unchanged.
 - `PUT /listing` body `ListingDraftInput` returns `{listing: Listing}`
 - `POST /listing/submit` (R) returns `{listing: Listing}`
 - `POST /media` multipart `kind`, `position`, `file` returns 201 `{kind, position, image_url}`; `DELETE /media?kind&position` returns 204. Icon and tile through the avatar preset, cover and screenshots through the layout preset (static), existing NSFW screening.

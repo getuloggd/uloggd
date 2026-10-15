@@ -728,6 +728,43 @@ for (const [name, code, message, hint] of [
     responder: failWith(code, message, hint),
   });
 
+// Enabling records the same hash, so it holds the version to this build's
+// too: while a deploy rolls, the database may already call a newer one
+// current.
+const enable = handler(arcade, "POST");
+const enabling =
+  (refuse?: [code: string, message: string]): Responder =>
+  (sql) => {
+    if (sql.includes("enable_arcade_app")) {
+      if (refuse)
+        throw Object.assign(new Error(refuse[1]), { code: refuse[0] });
+      return [{ id: APP }];
+    }
+    if (sql.includes("arcade_owner_view"))
+      return [{ value: { slug: "good-game" } }];
+    return sql.includes("public.developer_apps") ? [{ id: APP }] : [];
+  };
+terms.enable = await run(enable, arcade, {
+  method: "POST",
+  body: { slug: "good-game", ...current },
+  responder: enabling(),
+});
+terms.enableOtherVersion = await run(enable, arcade, {
+  method: "POST",
+  body: { slug: "good-game", terms_version: "2020-01-01" },
+  responder: enabling(),
+});
+terms.enableNotCurrent = await run(enable, arcade, {
+  method: "POST",
+  body: { slug: "good-game", ...current },
+  responder: enabling(["42501", "terms_required"]),
+});
+terms.enableNotInvited = await run(enable, arcade, {
+  method: "POST",
+  body: { slug: "good-game", ...current },
+  responder: enabling(["42501", "not_allowlisted"]),
+});
+
 // --- The worker routes ----------------------------------------------------
 
 const workers: Record<string, Awaited<ReturnType<typeof run>>> = {};

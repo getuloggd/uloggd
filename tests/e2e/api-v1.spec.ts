@@ -1828,6 +1828,17 @@ test.describe("api v1", () => {
       expect(eligibility.blocked).toBe(false);
       expect(eligibility.arcade_apps).toEqual({ used: 0, limit: null });
       const slug = `e2e-apps-${randomBytes(3).toString("hex")}`;
+      // A version other than the one this server shows is named and
+      // refused, and enables nothing.
+      const oldTerms = await web.post(`/api/v1/account/apps/${gameId}/arcade`, {
+        data: { slug, terms_version: "2020-01-01" },
+      });
+      expect(oldTerms.status(), await oldTerms.text()).toBe(403);
+      expect((await oldTerms.json()).error).toMatchObject({
+        code: "forbidden",
+        reason: "terms_required",
+        field: "terms_version",
+      });
       const enabled = await web.post(`/api/v1/account/apps/${gameId}/arcade`, {
         data: { slug, terms_version: terms },
       });

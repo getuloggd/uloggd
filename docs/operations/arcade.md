@@ -764,12 +764,6 @@ question, not a bug; changing one is a later migration.
   safety hold has no shield; "Cancelar ocultação" and dismissing every open
   report of the game (not only those that counted) are the console's
   choices.
-- **Terms and a rolling deploy.** The terms route refuses a version other
-  than its build's; enabling Arcade (`POST /api/v1/account/apps/{id}/arcade`)
-  has no such guard, so during a deploy that moved the database's terms
-  version before the build, a third-party client could record the old text's
-  hash under the new version. The portal sends the build's version and is
-  not affected.
 - **Domains under a private suffix** (`me.github.io`) are not known to their
   registry's RDAP, so their age is never known. Building an ICANN-only
   registrable domain for RDAP is undecided.

@@ -1072,6 +1072,37 @@ test("the terms route takes no hash from the client and names the version when i
   assert.equal(keyed.calls.length, 0);
 });
 
+test("enabling records this build's text only under this build's version", async () => {
+  const { terms, ids } = await probe();
+  assert.equal(terms.enable.status, 201, JSON.stringify(terms.enable.body));
+  assert.deepEqual(terms.enable.body, { data: { app: { slug: "good-game" } } });
+  const call = terms.enable.calls.find((one) =>
+    one.sql.includes("enable_arcade_app"),
+  )!;
+  assert.equal(call.backend, false);
+  process.env.NEXT_PUBLIC_SITE_URL ??= "https://uloggd.com";
+  const texts = legalLocales.map((lang) =>
+    getLegalContent(lang, "arcade-developer-terms"),
+  );
+  assert.deepEqual(call.values, [
+    ids.app,
+    "good-game",
+    ARCADE_DEVELOPER_TERMS_VERSION,
+    createHash("sha256").update(JSON.stringify(texts)).digest("hex"),
+  ]);
+  // Another version, even one the database calls current while a deploy
+  // rolls, never reaches it with this build's hash.
+  refused(terms.enableOtherVersion, 403, "forbidden", "terms_required");
+  assert.equal(terms.enableOtherVersion.body?.error?.field, "terms_version");
+  assert.equal(terms.enableOtherVersion.calls.length, 0);
+  // The database's own terms_required is about the same input.
+  refused(terms.enableNotCurrent, 403, "forbidden", "terms_required");
+  assert.equal(terms.enableNotCurrent.body?.error?.field, "terms_version");
+  // Its other refusals pass through as they were.
+  refused(terms.enableNotInvited, 403, "forbidden", "not_allowlisted");
+  assert.equal(terms.enableNotInvited.body?.error?.field, undefined);
+});
+
 test("releasing a report hold puts the game back, forgets its state and says so once", async () => {
   const { staff, staffMails, cacheState, ids } = await probe();
   assert.equal(staff.releaseHold.status, 200);
