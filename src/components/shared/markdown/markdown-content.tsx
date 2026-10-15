@@ -41,6 +41,7 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import { visit } from "unist-util-visit";
 import { rehypeEmoji } from "@/shared/text/rehype-emoji";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { useStill } from "@/shared/hooks/use-still";
 import { cssUrl } from "@/shared/utils/css-url";
 
 // Ported from the legacy uloggd markdown editor: shortcut syntax becomes
@@ -583,12 +584,13 @@ function MdGameCarousel({
     while (node.scrollLeft < loopWidth * 0.25) node.scrollLeft += loopWidth;
   }
 
+  // Motion only where it is wanted, as on every auto shelf: a reader who asked
+  // for less, in either place, gets a strip that holds still and still drags.
+  const still = useStill();
+
   useEffect(() => {
     const node = viewport.current;
     if (!node) return;
-    const reducedMotion =
-      document.documentElement.dataset.reduceMotion === "true" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const placeInMiddleCopy = () => {
       const loopWidth = node.scrollWidth / 3;
       if (loopWidth > 0 && node.scrollLeft === 0) node.scrollLeft = loopWidth;
@@ -596,7 +598,21 @@ function MdGameCarousel({
     placeInMiddleCopy();
     const resizeObserver = new ResizeObserver(placeInMiddleCopy);
     resizeObserver.observe(node);
-    if (reducedMotion) return () => resizeObserver.disconnect();
+    return () => resizeObserver.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const node = viewport.current;
+    // `useStill` learns of the site's own switch in an effect of its own, a
+    // render after this one first runs, so the attribute it watches is read
+    // here as well: with the switch on, not one frame of drift is requested.
+    // Turning the switch on later stops the strip where it is.
+    if (
+      !node ||
+      still ||
+      document.documentElement.dataset.reduceMotion === "true"
+    )
+      return;
     let frame = 0;
     let previous = performance.now();
     // The position is kept as a float. The drift is well under a pixel a
@@ -622,11 +638,8 @@ function MdGameCarousel({
       frame = window.requestAnimationFrame(tick);
     };
     frame = window.requestAnimationFrame(tick);
-    return () => {
-      resizeObserver.disconnect();
-      window.cancelAnimationFrame(frame);
-    };
-  }, []);
+    return () => window.cancelAnimationFrame(frame);
+  }, [still]);
 
   function onPointerDown(event: ReactPointerEvent<HTMLSpanElement>) {
     if (!event.isPrimary || event.button !== 0) return;
