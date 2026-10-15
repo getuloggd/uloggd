@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ARCADE_URL_DENIED_DETAILS } from "@/features/arcade/contracts.ts";
 import {
   arcadeE2eOrigins,
   parseArcadeUrl,
@@ -198,12 +199,134 @@ test("a trailing dot, an empty label and bad label shapes are refused", () => {
   refused(`https://${longHost}/`, "url_invalid");
 });
 
-test("IDN is refused: punycode labels and anything the parser maps", () => {
-  refused("https://xn--ulggd-9qa.com/", "url_denied");
-  refused("https://game.xn--p1ai/", "url_denied");
-  // Unicode in the host is never ASCII text, so it never reaches IDNA.
+/**
+ * IDN under the label rules of src/shared/security/idn.ts. Whether IDN is
+ * open at all is the `allow_idn` switch, which the database holds; these
+ * rules decide which international names could ever be framed, and they run
+ * again at every launch. The decoded words are in the comments: the test
+ * text itself stays ASCII.
+ */
+function denied(input: string, detail?: string) {
+  const verdict = parseArcadeUrl(input, "entry");
+  assert.equal(verdict.ok, false, `${input} was accepted`);
+  if (verdict.ok) return;
+  assert.equal(verdict.reason, "url_denied", input);
+  assert.equal(verdict.detail, detail, input);
+}
+
+test("an international name passes only under the IDN rules, kept in ASCII", () => {
+  for (const host of [
+    "jogo.xn--ao-siap.br", // jogo.ação.br
+    "xn--80afo7a.example.com", // игра, Cyrillic
+    "xn--hxargifdar.example.com", // ελληνικά, Greek
+    "xn--abc-ck4b4i1fn609a0ecl32k.example.com", // 日本語ゲームabc
+    "xn--fiq228cli4cbtwa.example.com", // 게임中文
+    "xn--bcher-kva.example.com", // bücher
+    "game.xn--p1ai", // game.рф
+    // A top-level domain is the registry's: .рус is Cyrillic made only of
+    // Latin look-alikes, and still a top-level domain.
+    "xn--80afo7a.xn--p1acf", // игра.рус
+  ]) {
+    const verdict = parseArcadeUrl(`https://${host}/play/`, "entry");
+    assert.ok(verdict.ok, host);
+    assert.equal(verdict.ok && verdict.host, host);
+    assert.equal(verdict.ok && verdict.href, `https://${host}/play/`);
+  }
+
+  // pаypal: a Cyrillic a among Latin letters.
+  denied("https://xn--pypal-4ve.com/", "idn_script");
+  // A Devanagari word with a Devanagari 1 and an ASCII 2.
+  denied("https://xn--2-vud8fudvh.example.com/", "idn_script");
+  // аррӏе: Cyrillic only, every letter a Latin look-alike.
+  denied("https://xn--80ak6aa92e.com/", "idn_confusable");
+  // The same label under a Cyrillic top-level domain: still refused.
+  denied("https://xn--80ak6aa92e.xn--p1ai/", "idn_confusable");
+  // ulöggd: uloggd once the diacritic is folded away.
+  denied("https://xn--ulggd-kua.com/", "idn_confusable");
+  denied("https://play.xn--ulggd-kua.example.com/", "idn_confusable");
+  // Emoji: letters, digits and hyphens only.
+  denied("https://xn--game-u973c.com/", "idn_invalid");
+  denied("https://xn--ls8h.example.com/", "idn_invalid");
+
+  // A label the parser itself refuses (one that does not decode, or decodes
+  // to a control character) is malformed, and Unicode in the host is never
+  // ASCII text, so it never reaches IDNA.
+  refused("https://xn--zz.com/", "url_invalid");
+  refused("https://xn--abc-.com/", "url_invalid");
+  refused("https://xn--a.example.com/", "url_invalid");
   refused(`https://ul${String.fromCharCode(0x00f6)}ggd.com/`, "url_invalid");
   refused(`https://game${String.fromCharCode(0x3002)}example.com/`);
+});
+
+test("every IDN refusal says why in words the contract has", () => {
+  // The routes send `detail` as it is, and the interface finds its sentence
+  // by it (`arcadeUrlRefusal`), so each one must be a contract word.
+  const details = new Set<string>();
+  for (const host of [
+    "xn--pypal-4ve.com",
+    "xn--80ak6aa92e.com",
+    "xn--ls8h.example.com",
+  ]) {
+    for (const use of ["entry", "data_events", "third_party"] as const) {
+      const input =
+        use === "third_party" ? `https://${host}` : `https://${host}/`;
+      const verdict = parseArcadeUrl(input, use);
+      assert.equal(verdict.ok, false, `${use} ${input}`);
+      if (verdict.ok) continue;
+      assert.equal(verdict.reason, "url_denied");
+      assert.ok(verdict.detail, `${use} ${input}`);
+      details.add(verdict.detail);
+    }
+  }
+  assert.deepEqual([...details].sort(), [
+    "idn_confusable",
+    "idn_invalid",
+    "idn_script",
+  ]);
+  for (const detail of details)
+    assert.ok(
+      (ARCADE_URL_DENIED_DETAILS as readonly string[]).includes(detail),
+      detail,
+    );
+  // Every other refusal says nothing beside its reason.
+  for (const input of [
+    "https://uloggd.com/",
+    "https://127.0.0.1/",
+    "https://game.local/",
+  ]) {
+    const verdict = parseArcadeUrl(input, "entry");
+    assert.ok(!verdict.ok && verdict.detail === undefined, input);
+  }
+});
+
+test("the skeleton folds the look-alike letters the database folds", () => {
+  const cyrillicO = String.fromCharCode(0x043e);
+  const greekO = String.fromCharCode(0x03bf);
+  const armenianO = String.fromCharCode(0x0585);
+  for (const o of [cyrillicO, greekO, armenianO])
+    assert.equal(uloggdSkeleton(`ul${o}ggd`), "uloggd");
+  // Diacritics and strokes go: u-acute, l-stroke, o-diaeresis.
+  assert.equal(
+    uloggdSkeleton(`${String.fromCharCode(0xfa, 0x142, 0xf6)}ggd`),
+    "uloggd",
+  );
+  // ASCII reads exactly as it did before the fold: lowercased, the hyphen
+  // dropped, the usual swaps.
+  for (let code = 0x21; code < 0x7f; code++) {
+    const character = String.fromCharCode(code);
+    const lower = character.toLowerCase();
+    const expected =
+      lower === "0"
+        ? "o"
+        : lower === "1" || lower === "i" || lower === "|"
+          ? "l"
+          : lower === "9" || lower === "q"
+            ? "g"
+            : lower === "-"
+              ? ""
+              : lower;
+    assert.equal(uloggdSkeleton(character), expected, character);
+  }
 });
 
 test("parsing must not change the host or the path", () => {

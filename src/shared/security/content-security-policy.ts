@@ -9,12 +9,15 @@
  * drift from it, and a player document that kept the site's `frame-src`
  * would let a game frame go anywhere the site's own embeds may.
  *
- * Dependency free on purpose. `next.config.ts` loads this file through Next's
- * config transpiler, which resolves relative imports only (no `@/` alias),
- * and `src/shared` must not reach into features, server code or providers.
+ * Dependency free on purpose but for its neighbour `./idn` (the IDN rules,
+ * pure as well). `next.config.ts` loads this file through Next's config
+ * transpiler, which resolves relative imports only (no `@/` alias), and
+ * `src/shared` must not reach into features, server code or providers.
  *
  * The design and its reasons: docs/architecture/arcade.md 4.2.
  */
+
+import { idnLabelVerdict } from "./idn";
 
 /** The site's locales, repeated here because the dictionaries are server-only. */
 const LOCALES = ["pt-BR", "en", "es"] as const;
@@ -100,7 +103,12 @@ function sharesUloggdSite(host: string) {
   );
 }
 
-/** Lowercase LDH labels, two or more, not an address, and not uloggd's. */
+/**
+ * Lowercase LDH labels, two or more, not an address, and not uloggd's. An
+ * `xn--` label must pass the IDN rules the URL rules apply (it decodes, its
+ * scripts are allowed, it passes neither for Latin nor for uloggd), so a
+ * name read as uloggd only once decoded is refused here too.
+ */
 function publicHost(host: string) {
   if (host.length > 253) return false;
   const labels = host.split(".");
@@ -109,6 +117,12 @@ function publicHost(host: string) {
   // No top-level domain is numeric, so an all-digit last label is an IPv4
   // literal, which the URL rules refuse in every form.
   if (/^[0-9]+$/.test(labels[labels.length - 1])) return false;
+  for (const [index, label] of labels.entries())
+    if (
+      label.startsWith("xn--") &&
+      !idnLabelVerdict(label, { topLevel: index === labels.length - 1 }).ok
+    )
+      return false;
   return !sharesUloggdSite(host);
 }
 /**
@@ -130,6 +144,8 @@ const E2E_ORIGIN =
  * whitespace, a path, a port, uppercase, a trailing dot) fails here, and so
  * does any host that is or imitates uloggd: `frame-src` must never admit a
  * uloggd document, where `allow-same-origin` would hand the game the site.
+ * An `xn--` label is held to the IDN rules (`idnLabelVerdict`), so one that
+ * does not decode, mixes scripts or reads as uloggd once decoded fails too.
  */
 export function pinnableFrameOrigin(
   origin: string | null | undefined,
@@ -175,6 +191,9 @@ function overrideOriginHost(origin: string | null | undefined) {
   )
     return null;
   if (sharesUloggdSite(host)) return null;
+  // The development URL takes no international name at all, on loopback or
+  // not (`parseOverrideUrl`, `set_arcade_dev_override`).
+  if (host.split(".").some((label) => label.startsWith("xn--"))) return null;
   if (loopbackHost(host)) return { host, loopback: true };
   return scheme === "https" && publicHost(host)
     ? { host, loopback: false }

@@ -4,21 +4,41 @@
  * URL, and the origins declared as third parties; and, under rules of its
  * own (`parseOverrideUrl`, arcade.md 7), the owner's development URL.
  *
- * Pure: no dependencies, no I/O, no environment. It runs in the routes, again
+ * Pure: no I/O, no environment, and no dependency but the IDN rules
+ * (src/shared/security/idn.ts), pure as well. It runs in the routes, again
  * at every launch (so a rule tightened later reaches apps already live), in
  * the server-side check and in the phase 2 CLI. The denylist lives in the
- * database and the definer functions check it; DNS and addresses are the
- * fetcher's (src/server/net/public-fetch.ts).
+ * database and the definer functions check it, as does the `allow_idn`
+ * switch; DNS and addresses are the fetcher's (src/server/net/public-fetch.ts).
  *
  * Two reasons only. `url_invalid` is a URL that is malformed or not in the
  * one canonical shape accepted; `url_denied` is a well-formed URL that points
  * somewhere Arcade never frames: an address, a special-use name, uloggd or a
- * look-alike, an IDN.
+ * look-alike, an international name that fails the IDN rules. That last one
+ * says why in `detail`, so the reader learns what to change: `idn_invalid`
+ * (emoji, symbols, invisible or rewritten characters), `idn_script` (a
+ * script, or a mix of scripts or of digits, the rules do not take) or
+ * `idn_confusable` (a name that passes for Latin or for uloggd). Each is an
+ * `ArcadeUrlDeniedDetail` (contracts.ts) with words of its own.
  */
+
+import {
+  decodePunycode,
+  foldConfusables,
+  idnLabelVerdict,
+  type IdnRefusal,
+} from "@/shared/security/idn";
 
 export type ArcadeUrlUse = "entry" | "data_events" | "third_party";
 
-type UrlRefusal = { ok: false; reason: "url_invalid" | "url_denied" };
+/** Why an international name was denied, for the words the reader gets. */
+export type UrlDenialDetail = IdnRefusal;
+
+type UrlRefusal = {
+  ok: false;
+  reason: "url_invalid" | "url_denied";
+  detail?: UrlDenialDetail;
+};
 
 export type UrlVerdict =
   | { ok: true; href: string; origin: string; host: string; path: string }
@@ -80,46 +100,79 @@ function underSuffix(host: string, suffix: string) {
 
 // The hyphen and the characters that read as one (U+2010 to U+2015, the
 // minus sign, the small and fullwidth hyphen-minus).
-const DASHES = new Set(
-  [
-    0x2d, 0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212, 0xfe58,
-    0xfe63, 0xff0d,
-  ].map((code) => String.fromCharCode(code)),
-);
+const DASHES = [
+  0x2d, 0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212, 0xfe58, 0xfe63,
+  0xff0d,
+];
 
 // Characters that render as nothing: the soft hyphen, the zero-width space,
-// joiners, the word joiner and the byte order mark. NFKC keeps them.
-const INVISIBLE = new Set(
-  [0xad, 0x200b, 0x200c, 0x200d, 0x2060, 0xfeff].map((code) =>
-    String.fromCharCode(code),
-  ),
+// joiners, the word joiner and the byte order mark. NFKD keeps them.
+const INVISIBLE = [0xad, 0x200b, 0x200c, 0x200d, 0x2060, 0xfeff];
+
+/** The dashes and the invisible characters, which the skeleton drops. */
+const UNSEEN = new RegExp(
+  `[${[...DASHES, ...INVISIBLE].map((code) => `\\u{${code.toString(16)}}`).join("")}]`,
+  "gu",
 );
+
+const SWAPS: Readonly<Record<string, string>> = {
+  "0": "o",
+  "1": "l",
+  i: "l",
+  "|": "l",
+  "9": "g",
+  q: "g",
+};
 
 /**
  * The host as a reader might see it, to catch names dressed up as uloggd:
- * NFKC and case folding, hyphens (and the dash look-alikes) and invisible
- * characters removed, then the usual letter swaps. `u1oggd`, `ul0ggd`,
- * `ulo-ggd` and `uIoqqd` all become `uloggd`. Page text goes through it too.
+ * folded as the database folds names (`foldConfusables`: compatibility
+ * forms, diacritics, the Cyrillic, Greek and Armenian look-alikes, case),
+ * hyphens (and the dash look-alikes) and invisible characters removed, then
+ * the usual letter swaps. `u1oggd`, `ul0ggd`, `ulo-ggd`, `uIoqqd` and
+ * `ulоggd` with a Cyrillic o all become `uloggd`. Page text goes through it
+ * too, so every step is a native pass. ASCII reads exactly as it did before
+ * the fold.
  */
 export function uloggdSkeleton(host: string): string {
-  const folded = host.normalize("NFKC").toLowerCase();
-  let skeleton = "";
-  for (const character of folded) {
-    if (DASHES.has(character) || INVISIBLE.has(character)) continue;
-    if (character === "0") skeleton += "o";
-    else if (character === "1" || character === "i" || character === "|")
-      skeleton += "l";
-    else if (character === "9" || character === "q") skeleton += "g";
-    else skeleton += character;
-  }
-  return skeleton;
+  return foldConfusables(host)
+    .replace(UNSEEN, "")
+    .replace(/[01i|9q]/g, (character) => SWAPS[character]);
+}
+
+/** The host with each `xn--` label read as the Unicode it stands for. */
+function decodedHost(host: string) {
+  return host
+    .split(".")
+    .map((label) =>
+      label.startsWith("xn--") ? (decodePunycode(label) ?? label) : label,
+    )
+    .join(".");
 }
 
 function isUloggdHost(host: string) {
   return (
     ULOGGD_SUFFIXES.some((suffix) => underSuffix(host, suffix)) ||
-    uloggdSkeleton(host).includes("uloggd")
+    uloggdSkeleton(host).includes("uloggd") ||
+    uloggdSkeleton(decodedHost(host)).includes("uloggd")
   );
+}
+
+/**
+ * The IDN rules for every `xn--` label of a host, or null when it has none
+ * or they all pass. The first label that fails says why.
+ */
+function idnRefusal(host: string): UrlRefusal | null {
+  const labels = host.split(".");
+  for (const [index, label] of labels.entries()) {
+    if (!label.startsWith("xn--")) continue;
+    const verdict = idnLabelVerdict(label, {
+      topLevel: index === labels.length - 1,
+    });
+    if (!verdict.ok)
+      return { ok: false, reason: "url_denied", detail: verdict.reason };
+  }
+  return null;
 }
 
 function isIpLiteral(hostname: string) {
@@ -199,8 +252,10 @@ export function parseArcadeUrl(
     // (`0x7f.1`, `2130706433`) the parser canonicalises to dotted first.
     if (isIpLiteral(url.hostname)) return refused("url_denied");
     if (!validHostGrammar(url.hostname)) return refused("url_invalid");
-    if (url.hostname.split(".").some((label) => label.startsWith("xn--")))
-      return refused("url_denied");
+    // An international name only under the IDN rules. Whether IDN is open
+    // at all is the `allow_idn` switch, which the database holds.
+    const idn = idnRefusal(url.hostname);
+    if (idn) return idn;
     if (SPECIAL_SUFFIXES.some((suffix) => underSuffix(url.hostname, suffix)))
       return refused("url_denied");
     if (isUloggdHost(url.hostname)) return refused("url_denied");
@@ -337,6 +392,9 @@ export function parseOverrideUrl(
     // `localhost` is the one single-label name allowed.
     if (host !== "localhost" && !validHostGrammar(host))
       return refused("url_invalid");
+    // No international name here, whatever `allow_idn` says: the
+    // development URL is never reviewed, so it gets the narrowest grammar
+    // (and `set_arcade_dev_override` refuses `xn--` too).
     if (host.split(".").some((label) => label.startsWith("xn--")))
       return refused("url_invalid");
     if (

@@ -186,6 +186,51 @@ test("anything but a plain public https origin pins nothing", () => {
     assert.equal(pinnableFrameOrigin(origin), origin);
 });
 
+/**
+ * An `xn--` label pins only under the IDN rules the URL rules apply
+ * (src/shared/security/idn.ts): the frame-src source is the last check, and
+ * a name that decodes to uloggd must not reach it whatever the database
+ * holds. The decoded names are in the comments.
+ */
+test("an international origin pins only when every label passes the IDN rules", () => {
+  for (const origin of [
+    "https://jogo.xn--ao-siap.br", // jogo.ação.br
+    "https://xn--80afo7a.example.com", // игра
+    "https://xn--hxargifdar.example", // ελληνικά
+    "https://xn--abc-ck4b4i1fn609a0ecl32k.example", // 日本語ゲームabc
+    "https://xn--fiq228cli4cbtwa.example", // 게임中文
+    "https://game.xn--p1ai", // game.рф
+    "https://xn--80afo7a.xn--p1acf", // игра.рус: a top-level domain may be
+  ]) {
+    assert.equal(pinnableFrameOrigin(origin), origin, origin);
+    assert.deepEqual(
+      only(playerContentSecurityPolicy(MEDIA, origin), "frame-src"),
+      [origin],
+    );
+  }
+  for (const origin of [
+    "https://xn--ulggd-kua.example", // ulöggd
+    "https://play.xn--ulggd-kua.example", // play.ulöggd
+    "https://xn--ulggd-kua.xn--p1ai", // ulöggd.рф
+    "https://xn--pypal-4ve.example", // pаypal, Cyrillic a
+    "https://xn--80ak6aa92e.example", // аррӏе, all Cyrillic look-alikes
+    "https://xn--p1acf.example", // рус, but not as the top-level domain
+    "https://xn--ls8h.example", // an emoji
+    "https://xn--game-u973c.example", // emoji and Latin
+    "https://xn--zz.example", // does not decode
+    "https://xn--abc-.example", // decodes to ASCII
+    "https://xn--a.example", // decodes to a control character
+    "https://game.xn--", // an empty A-label
+  ]) {
+    assert.equal(pinnableFrameOrigin(origin), null, origin);
+    assert.deepEqual(
+      only(playerContentSecurityPolicy(MEDIA, origin), "frame-src"),
+      ["'none'"],
+      origin,
+    );
+  }
+});
+
 test("E2E origins pin only when listed, and only loopback subdomains with a port", () => {
   const e2eOrigins = [FIXTURE, EVIL];
   assert.deepEqual(
@@ -498,6 +543,12 @@ test("a development URL's origin pins only under its own grammar", () => {
     "https://game_example.com",
     "https://game.123",
     `https://${"a".repeat(64)}.example.com`,
+    // No international name at all, on loopback or not, even one a release
+    // could use: the development URL takes none (parseOverrideUrl).
+    "https://xn--bcher-kva.example.com",
+    "https://xn--bcher-kva.example.com:8443",
+    "https://game.xn--p1ai",
+    "http://xn--80afo7a.localhost:5173",
   ]) {
     assert.equal(
       pinnableOverrideOrigin(origin, SITE_HOST),
