@@ -1,11 +1,19 @@
 import "../../scripts/testing/require-test-database";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
 import { Client, Pool } from "pg";
 import { PostgresCatalogRepository } from "../../src/integrations/catalog-postgres/catalog-repository";
 import { isOfficialWebsiteTypeName } from "../../src/integrations/igdb/catalog-websites";
 import type { CatalogDocument } from "../../src/integrations/igdb/catalog-document";
+import { catalogStatus } from "../../src/features/catalog/sync/catalog-status";
+import type {
+  GameWebsites,
+  OfficialGamesByHost,
+} from "../../src/features/catalog/server/game-websites";
 import {
   readMigrations,
   applyMigrations,
@@ -712,4 +720,614 @@ test(
         assert(final[C].removed_at, "the first document's link is gone");
       }
     }),
+);
+
+// ── The readers the Arcade builds on (game-websites.ts) ─────────────────
+
+const run = promisify(execFile);
+const PROBE = path.join(
+  process.cwd(),
+  "tests/db/fixtures/game-websites-probe.mts",
+);
+type ProbeStep = { game: number } | { hosts: string[] } | { refresh: number };
+
+/**
+ * Runs the readers in a child process, as the site runs them (see the probe):
+ * against this catalogue, with the catalogue switched off, or under the
+ * end-to-end harness.
+ */
+async function readers<T>(
+  steps: ProbeStep[],
+  mode: "catalogue" | "no-catalogue" | "e2e" = "catalogue",
+): Promise<T[]> {
+  const { stdout } = await run(
+    process.execPath,
+    ["--import", "tsx", "--conditions=react-server", "--no-warnings", PROBE],
+    {
+      env: {
+        ...process.env,
+        CATALOG_DATABASE_URL: url ?? "",
+        ULOGGD_E2E: mode === "e2e" ? "1" : "0",
+        GAME_WEBSITES_PROBE_CATALOGUE: mode === "no-catalogue" ? "off" : "on",
+        GAME_WEBSITES_PROBE_STEPS: JSON.stringify(steps),
+      },
+      timeout: 90_000,
+    },
+  );
+  return JSON.parse(stdout.trim().split("\n").pop()!);
+}
+
+type Listed = Extract<GameWebsites, { typesKnown: boolean }>;
+function listed(answer: GameWebsites): Listed {
+  assert(
+    answer.available && answer.game !== null,
+    "the game is in the catalogue",
+  );
+  return answer as Listed;
+}
+type Hosts = Extract<OfficialGamesByHost, { available: true }>;
+function hosts(answer: OfficialGamesByHost): Hosts {
+  assert(answer.available, "the catalogue answers");
+  return answer as Hosts;
+}
+
+const DAY = 86_400_000;
+/** `at` lies `days` before now, give or take one. */
+function daysAgo(at: string | null, days: number, what: string) {
+  assert(at, `${what} is set`);
+  const age = (Date.now() - Date.parse(at)) / DAY;
+  assert(Math.abs(age - days) < 1, `${what} (${at}) is ${days} days old`);
+}
+const ms = (at: string) => new Date(at).toISOString();
+
+/**
+ * `website_types` id 1 named as a test needs, and put back as it was after:
+ * other suites and a real bootstrap share the row.
+ */
+async function withOfficialType(
+  pool: Pool,
+  body: (name: (value: string | null) => Promise<void>) => Promise<void>,
+) {
+  const { rows } = await pool.query(
+    "select name, slug, payload from catalog.entities where kind = 'website_types' and id = 1",
+  );
+  const name = async (value: string | null) => {
+    if (value === null)
+      await pool.query(
+        "delete from catalog.entities where kind = 'website_types' and id = 1",
+      );
+    else
+      await pool.query(
+        `insert into catalog.entities(kind, id, name, slug, payload)
+         values ('website_types', 1, $1, $2, $3)
+         on conflict (kind, id) do update
+           set name = excluded.name, slug = excluded.slug, payload = excluded.payload`,
+        [value, null, { id: 1, type: value }],
+      );
+  };
+  try {
+    await body(name);
+  } finally {
+    if (rows[0])
+      await pool.query(
+        `insert into catalog.entities(kind, id, name, slug, payload)
+         values ('website_types', 1, $1, $2, $3)
+         on conflict (kind, id) do update
+           set name = excluded.name, slug = excluded.slug, payload = excluded.payload`,
+        [rows[0].name, rows[0].slug, rows[0].payload],
+      );
+    else await name(null);
+  }
+}
+
+const COMPANIES = {
+  involved_companies: [
+    { developer: true, company: { id: 1, name: "Reader Studio" } },
+    { publisher: true, company: { id: 2, name: "Reader Publishing" } },
+    {
+      developer: true,
+      publisher: true,
+      company: { id: 1, name: "Reader Studio" },
+    },
+  ],
+};
+
+test(
+  "readGameWebsites: official only under a verified type table, since when, assumed or not, and whether the types are known",
+  { skip: !url },
+  () =>
+    withCatalog(async (pool, repo) =>
+      withOfficialType(pool, async (officialTypeName) => {
+        // 101: observed with its types, 300 days ago.
+        await repo.upsert([
+          game(
+            101,
+            [
+              { id: 11, url: "https://store.example/app/101", type: 13 },
+              {
+                id: 10,
+                url: "https://reader-a.example",
+                type: 1,
+                trusted: true,
+              },
+            ],
+            COMPANIES,
+          ),
+        ]);
+        await pool.query(
+          `update catalog.game_websites set first_seen_at = first_seen_at - interval '300 days',
+             present_since = present_since - interval '300 days',
+             type_since = type_since - interval '300 days',
+             type_observed_at = type_observed_at - interval '300 days'
+           where game_id = $1`,
+          [BASE + 101],
+        );
+        // 102: listed by a document stored before tracking, typed now.
+        const stored = await storedLongAgo(
+          pool,
+          game(102, [{ id: 20, url: "https://reader-a.example/play" }]),
+        );
+        const from = await clock(pool);
+        await repo.upsert([
+          game(102, [
+            { id: 20, url: "https://reader-a.example/play", type: 1 },
+          ]),
+        ]);
+        const to = await clock(pool);
+        // 103: an observed type dated before its listing (no writer does
+        // that; the reader still never states it).
+        await repo.upsert([
+          game(103, [{ id: 30, url: "https://reader-c.example", type: 1 }]),
+        ]);
+        await pool.query(
+          "update catalog.game_websites set type_since = present_since - interval '10 days' where game_id = $1",
+          [BASE + 103],
+        );
+        // 104: restamped under policy 4 from its stored payload, untyped.
+        await storedLongAgo(
+          pool,
+          game(104, [{ id: 40, url: "https://reader-d.example" }]),
+        );
+        await repo.upsert([
+          game(104, [{ id: 40, url: "https://reader-d.example" }]),
+        ]);
+        // 105: one link dropped since.
+        await repo.upsert([
+          game(105, [
+            { id: 50, url: "https://reader-e.example", type: 1 },
+            { id: 51, url: "https://store.example/app/105", type: 13 },
+          ]),
+        ]);
+        await repo.upsert([
+          game(105, [{ id: 50, url: "https://reader-e.example", type: 1 }], {
+            updated_at: 200,
+          }),
+        ]);
+        // 106: deleted by IGDB. 107: only ever a card. 108: policy 3.
+        await repo.upsert([
+          game(106, [{ id: 60, url: "https://reader-f.example", type: 1 }]),
+        ]);
+        await repo.tombstone("games", [BASE + 106]);
+        await repo.upsert(
+          [game(107, [{ id: 70, url: "https://reader-g.example", type: 1 }])],
+          false,
+        );
+        await storedLongAgo(
+          pool,
+          game(108, [{ id: 80, url: "https://reader-h.example" }]),
+        );
+
+        await officialTypeName("Official Website");
+        const [observed, assumed, clamped, untyped, dropped, deleted, card] = (
+          await readers<GameWebsites>(
+            [101, 102, 103, 104, 105, 106, 107].map((n) => ({
+              game: BASE + n,
+            })),
+          )
+        ).map(listed);
+        const [untracked, missing, invalid] = await readers<GameWebsites>([
+          { game: BASE + 108 },
+          { game: BASE + 999 },
+          { game: 0 },
+        ]);
+
+        assert.deepEqual(observed.game, {
+          id: BASE + 101,
+          slug: "fixture-websites-101",
+          name: "Website fixture 101",
+          gameType: 0,
+          deleted: false,
+          coverUrl:
+            "https://images.igdb.com/igdb/image/upload/t_cover_big/cover.jpg",
+          developers: ["Reader Studio"],
+          publishers: ["Reader Publishing", "Reader Studio"],
+        });
+        assert.equal(observed.typeTableVerified, true);
+        assert.equal(observed.typesKnown, true);
+        assert.deepEqual(
+          observed.websites.map((link) => [link.url, link.igdbWebsiteId]),
+          [
+            ["https://reader-a.example/", 10],
+            ["https://store.example/app/101", 11],
+          ],
+          "oldest IGDB entry first",
+        );
+        const [site, store] = observed.websites;
+        assert.equal(site.host, "reader-a.example");
+        assert.equal(site.official, true);
+        assert.equal(site.trusted, true);
+        assert.equal(site.firstSeenBasis, "observed");
+        daysAgo(site.officialSince, 300, "officialSince");
+        assert.equal(site.officialSince, site.presentSince);
+        assert.equal(site.firstSeenAt, site.presentSince);
+        assert.equal(site.officialSinceAssumed, false);
+        assert.equal(site.typeObservedAt, site.officialSince);
+        assert.equal(store.type, 13);
+        assert.equal(store.official, false, "a store page is not official");
+        assert.equal(store.officialSince, null);
+        assert.equal(store.officialSinceAssumed, false);
+        assert(store.typeObservedAt, "its type is still dated");
+
+        const play = assumed.websites[0];
+        assert.equal(play.official, true);
+        assert.equal(play.firstSeenBasis, "stored_document");
+        assert.equal(play.presentSince, ms(stored));
+        assert.equal(
+          play.officialSince,
+          play.presentSince,
+          "an assumed type dates from the listing",
+        );
+        assert.equal(play.officialSinceAssumed, true);
+        within(play.typeObservedAt, from, to, "typeObservedAt");
+
+        assert.equal(
+          clamped.websites[0].officialSince,
+          clamped.websites[0].presentSince,
+          "never before the listing",
+        );
+        assert.equal(clamped.websites[0].officialSinceAssumed, false);
+
+        assert.equal(untyped.typesKnown, false, "restamped links stay untyped");
+        assert.deepEqual(
+          untyped.websites.map((link) => [link.type, link.official]),
+          [[null, false]],
+        );
+        assert.equal(untyped.websites[0].firstSeenBasis, "stored_document");
+        assert.equal(untyped.websites[0].typeObservedAt, null);
+
+        assert.deepEqual(
+          dropped.websites.map((link) => link.url),
+          ["https://reader-e.example/"],
+          "a removed link is not listed",
+        );
+
+        assert.equal(deleted.game.deleted, true);
+        assert.deepEqual(deleted.websites, []);
+        assert.equal(card.typesKnown, false, "a card was never tracked");
+        assert.deepEqual(card.websites, []);
+        assert.equal(listed(untracked).typesKnown, false);
+        assert.deepEqual(listed(untracked).websites, []);
+        assert.deepEqual(missing, { available: true, game: null });
+        assert.deepEqual(invalid, { available: true, game: null });
+
+        // Without the type table saying what 1 means, nothing is official.
+        await officialTypeName(null);
+        const [absent] = await readers<GameWebsites>([{ game: BASE + 101 }]);
+        await officialTypeName("Steam");
+        const [renamed] = await readers<GameWebsites>([{ game: BASE + 101 }]);
+        for (const answer of [listed(absent), listed(renamed)]) {
+          assert.equal(answer.typeTableVerified, false);
+          assert.equal(answer.typesKnown, true);
+          assert.deepEqual(
+            answer.websites.map((link) => [
+              link.type,
+              link.official,
+              link.officialSince,
+              link.officialSinceAssumed,
+            ]),
+            [
+              [1, false, null, false],
+              [13, false, null, false],
+            ],
+          );
+        }
+
+        // Back in order for the check every test of this file ends with.
+        await pool.query(
+          "update catalog.game_websites set type_since = present_since where game_id = $1",
+          [BASE + 103],
+        );
+      }),
+    ),
+);
+
+test(
+  "readOfficialGamesByHost: games per host, counted once, deleted and removed left out, at most 50 listed, nothing under an unverified table",
+  { skip: !url },
+  () =>
+    withCatalog(async (pool, repo) =>
+      withOfficialType(pool, async (officialTypeName) => {
+        await storedLongAgo(
+          pool,
+          game(201, [{ id: 10, url: "https://hosts-a.example/old" }]),
+        );
+        await repo.upsert([
+          game(201, [{ id: 10, url: "https://hosts-a.example/old", type: 1 }]),
+          // Two official links on one host: one game.
+          game(202, [
+            { id: 21, url: "https://hosts-a.example/fr", type: 1 },
+            { id: 20, url: "https://hosts-a.example/en", type: 1 },
+          ]),
+          // Listed, but as something else.
+          game(203, [{ id: 30, url: "https://hosts-a.example/wiki", type: 2 }]),
+          game(204, [{ id: 40, url: "https://hosts-a.example/gone", type: 1 }]),
+          game(205, [{ id: 50, url: "https://hosts-a.example/dead", type: 1 }]),
+          game(206, [{ id: 60, url: "https://café.example/", type: 1 }]),
+        ]);
+        await repo.upsert([game(204, [], { updated_at: 200 })]);
+        await repo.tombstone("games", [BASE + 205]);
+        const crowd = Array.from({ length: 51 }, (_, index) => 300 + index);
+        await repo.upsert(
+          crowd.map((n) =>
+            game(n, [{ id: n, url: "https://crowded.example/", type: 1 }]),
+          ),
+        );
+
+        await officialTypeName("Official Website");
+        const asked = [
+          "hosts-a.example",
+          "HOSTS-A.example.",
+          "café.example",
+          "crowded.example",
+          "nobody.example",
+          "hosts-a.example/old",
+          "",
+        ];
+        const [answer, tooMany] = await readers<OfficialGamesByHost | object>([
+          { hosts: asked },
+          {
+            hosts: Array.from({ length: 51 }, (_, n) => `h${n}.example`),
+          },
+        ]);
+        const { byHost, typeTableVerified } = hosts(
+          answer as OfficialGamesByHost,
+        );
+        assert.equal(typeTableVerified, true);
+        assert.deepEqual(Object.keys(byHost).sort(), [...asked].sort());
+
+        const a = byHost["hosts-a.example"];
+        assert.equal(a.total, 2);
+        assert.deepEqual(
+          a.games.map((one) => [one.id, one.url]),
+          [
+            [BASE + 201, "https://hosts-a.example/old"],
+            [BASE + 202, "https://hosts-a.example/en"],
+          ],
+          "longest official first; one game, its earliest link",
+        );
+        const [old, recent] = a.games;
+        assert.equal(old.slug, "fixture-websites-201");
+        assert.equal(old.name, "Website fixture 201");
+        daysAgo(old.officialSince, 400, "an assumed officialSince");
+        assert.equal(old.officialSinceAssumed, true);
+        daysAgo(old.typeObservedAt, 0, "its typeObservedAt");
+        assert.equal(recent.officialSinceAssumed, false);
+        assert.equal(recent.officialSince, recent.typeObservedAt);
+        assert.equal(recent.presentSince, recent.officialSince);
+
+        assert.deepEqual(byHost["HOSTS-A.example."], a, "normalised");
+        assert.deepEqual(
+          byHost["café.example"].games.map((one) => one.id),
+          [BASE + 206],
+          "an IDN is matched as punycode",
+        );
+        const crowded = byHost["crowded.example"];
+        assert.equal(crowded.total, 51);
+        assert.deepEqual(
+          crowded.games.map((one) => one.id),
+          crowd.slice(0, 50).map((n) => BASE + n),
+        );
+        for (const nothing of ["nobody.example", "hosts-a.example/old", ""])
+          assert.deepEqual(byHost[nothing], { total: 0, games: [] });
+        assert.deepEqual(tooMany, {
+          error: "RangeError",
+          message: "readOfficialGamesByHost answers at most 50 hosts",
+        });
+
+        await officialTypeName(null);
+        const [unverified] = await readers<OfficialGamesByHost>([
+          { hosts: ["hosts-a.example", "crowded.example"] },
+        ]);
+        assert.deepEqual(unverified, {
+          available: true,
+          typeTableVerified: false,
+          byHost: {
+            "hosts-a.example": { total: 0, games: [] },
+            "crowded.example": { total: 0, games: [] },
+          },
+        });
+      }),
+    ),
+);
+
+test("without a catalogue the readers are unavailable, and under the harness the fixtures answer", async () => {
+  const [game, byHost, refresh] = await readers<unknown>(
+    [
+      { game: BASE + 101 },
+      { hosts: ["old-game.example.com"] },
+      { refresh: BASE + 101 },
+    ],
+    "no-catalogue",
+  );
+  assert.deepEqual(game, { available: false });
+  assert.deepEqual(byHost, { available: false });
+  assert.equal(refresh, null);
+
+  const [old, young, plain, real, fixtureHosts] = await readers<unknown>(
+    [
+      { game: 900_057 },
+      { game: 900_058 },
+      { game: 900_001 },
+      // A catalogue game: the harness never reads the database.
+      { game: BASE + 101 },
+      {
+        hosts: [
+          "old-game.example.com",
+          "young-game.example.com",
+          "store.steampowered.com",
+          "OLD-GAME.example.com.",
+        ],
+      },
+      { refresh: 900_057 },
+    ],
+    "e2e",
+  );
+  const oldGame = listed(old as GameWebsites);
+  assert.equal(oldGame.game.name, "E2E Game 57");
+  assert.equal(oldGame.typeTableVerified, true);
+  assert.deepEqual(
+    oldGame.websites.map((link) => [link.url, link.type, link.official]),
+    [
+      ["https://old-game.example.com/", 1, true],
+      ["https://store.steampowered.com/app/957057/", 13, false],
+    ],
+  );
+  daysAgo(oldGame.websites[0].officialSince, 400, "the old official site");
+  assert.equal(oldGame.websites[0].officialSinceAssumed, false);
+  const youngGame = listed(young as GameWebsites);
+  assert.equal(youngGame.game.slug, "e2e-game-58");
+  daysAgo(youngGame.websites[0].officialSince, 5, "the young official site");
+  assert.deepEqual(listed(plain as GameWebsites).websites, []);
+  assert.deepEqual(real, { available: true, game: null });
+  const { byHost: fixtures } = hosts(fixtureHosts as OfficialGamesByHost);
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(fixtures).map(([host, entry]) => [
+        host,
+        entry.games.map((one) => one.id),
+      ]),
+    ),
+    {
+      "old-game.example.com": [900_057],
+      "young-game.example.com": [900_058],
+      "store.steampowered.com": [],
+      "OLD-GAME.example.com.": [900_057],
+    },
+  );
+});
+
+test(
+  "queueGameRefresh queues one repair per game and hour, on the queue a page's miss uses",
+  { skip: !url },
+  () =>
+    withCatalog(async (pool) => {
+      const clear = () =>
+        pool.query(
+          "delete from catalog.webhook_inbox where entity_id > $1 and entity_id < $1 + 1000",
+          [BASE],
+        );
+      await clear();
+      try {
+        const answers = await readers<unknown>([
+          { refresh: BASE + 101 },
+          { refresh: BASE + 101 },
+          { refresh: 0 },
+        ]);
+        assert.deepEqual(answers, [null, null, null]);
+        const { rows } = await pool.query(
+          `select endpoint, operation, entity_id::int as id, fingerprint
+           from catalog.webhook_inbox where entity_id > $1 and entity_id < $1 + 1000`,
+          [BASE],
+        );
+        const hour = Math.floor(Date.now() / 3_600_000);
+        assert.equal(rows.length, 1, "once per game and hour");
+        assert.equal(rows[0].endpoint, "games");
+        assert.equal(rows[0].operation, "repair");
+        assert.equal(rows[0].id, BASE + 101);
+        assert.match(
+          rows[0].fingerprint,
+          new RegExp(`^repair:games:${BASE + 101}:(${hour - 1}|${hour})$`),
+        );
+      } finally {
+        await clear();
+      }
+    }),
+);
+
+test(
+  "catalog:status counts the website history, and still answers before 0007",
+  { skip: !url },
+  () =>
+    withCatalog(async (pool, repo) =>
+      withOfficialType(pool, async (officialTypeName) => {
+        await officialTypeName("Official Website");
+        const before = (await catalogStatus(pool)).websites;
+        assert(before, "the table exists");
+        await repo.upsert([
+          game(401, [
+            { id: 10, url: "https://status-a.example", type: 1 },
+            { id: 11, url: "https://status-b.example", type: 13 },
+          ]),
+        ]);
+        await repo.upsert([
+          game(401, [{ id: 10, url: "https://status-a.example", type: 1 }], {
+            updated_at: 200,
+          }),
+        ]);
+        await storedLongAgo(
+          pool,
+          game(402, [{ id: 20, url: "https://status-c.example" }]),
+        );
+        await repo.upsert([
+          game(402, [{ id: 20, url: "https://status-c.example" }]),
+        ]);
+        await storedLongAgo(pool, game(403, []));
+        const after = (await catalogStatus(pool)).websites;
+        assert(after);
+        const delta = (key: keyof typeof after) =>
+          Number(after[key]) - Number(before[key]);
+        assert.deepEqual(
+          {
+            website_rows: delta("website_rows"),
+            official_rows: delta("official_rows"),
+            removed_rows: delta("removed_rows"),
+            games_total: delta("games_total"),
+            games_tracked: delta("games_tracked"),
+            games_with_types: delta("games_with_types"),
+          },
+          {
+            website_rows: 3,
+            official_rows: 1,
+            removed_rows: 1,
+            games_total: 3,
+            games_tracked: 2,
+            games_with_types: 1,
+          },
+        );
+        assert.equal(after.type_table_verified, true);
+        assert(after.bytes > 0);
+        await officialTypeName("Steam");
+        assert.equal(
+          (await catalogStatus(pool)).websites?.type_table_verified,
+          false,
+        );
+
+        // Before catalog 0007 the rest of the status still answers. One
+        // connection, so every query of the status sees the table hidden by
+        // a transaction that is never committed.
+        const single = new Pool({ connectionString: url, max: 1 });
+        try {
+          await single.query("begin");
+          await single.query(
+            "alter table catalog.game_websites rename to game_websites_hidden",
+          );
+          const status = await catalogStatus(single);
+          assert.equal(status.websites, null);
+          assert.equal(typeof status.remaining_bytes_until_ceiling, "number");
+        } finally {
+          await single.query("rollback").catch(() => {});
+          await single.end();
+        }
+      }),
+    ),
 );

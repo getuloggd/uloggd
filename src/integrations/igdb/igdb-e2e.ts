@@ -5,6 +5,11 @@ import {
 } from "@/features/catalog/catalog-policy";
 import type { Series } from "@/features/series/series-policy";
 import type {
+  CatalogWebsite,
+  GameWebsites,
+  OfficialHostGames,
+} from "@/features/catalog/server/game-websites";
+import type {
   CatalogGame,
   CatalogSearchFilters,
   CatalogSearchOptions,
@@ -201,6 +206,156 @@ export function e2eSeriesGames(seriesId: number): SeriesGame[] {
           }
         : {}),
     }));
+}
+
+const DAY_MS = 86_400_000;
+
+/** A fixture link as `catalog.game_websites` would hold it, observed `daysAgo`. */
+type E2EWebsite = {
+  igdbWebsiteId: number;
+  url: string;
+  host: string;
+  type: number;
+  trusted: boolean;
+  daysAgo: number;
+};
+
+type E2EOfficialGame = {
+  id: number;
+  slug: string;
+  name: string;
+  officialUrl: string;
+  officialHost: string;
+  websites: E2EWebsite[];
+};
+
+/**
+ * Two fixture games whose official site the catalogue has known for long and
+ * for a few days, for the Arcade's Oficial flows under the harness
+ * (`readGameWebsites` and `readOfficialGamesByHost` in game-websites.ts).
+ * Both links were observed with their type, not assumed, and each date is
+ * counted back from the moment of the read, so the ages never drift.
+ * Nothing ever requests these addresses.
+ */
+export const E2E_OFFICIAL_GAME_OLD: E2EOfficialGame = {
+  id: 900_057,
+  slug: "e2e-game-57",
+  name: "E2E Game 57",
+  officialUrl: "https://old-game.example.com/",
+  officialHost: "old-game.example.com",
+  websites: [
+    {
+      igdbWebsiteId: 957_001,
+      url: "https://old-game.example.com/",
+      host: "old-game.example.com",
+      type: 1,
+      trusted: true,
+      daysAgo: 400,
+    },
+    {
+      // Steam: a store page, never the official site.
+      igdbWebsiteId: 957_002,
+      url: "https://store.steampowered.com/app/957057/",
+      host: "store.steampowered.com",
+      type: 13,
+      trusted: true,
+      daysAgo: 400,
+    },
+  ],
+};
+
+export const E2E_OFFICIAL_GAME_YOUNG: E2EOfficialGame = {
+  id: 900_058,
+  slug: "e2e-game-58",
+  name: "E2E Game 58",
+  officialUrl: "https://young-game.example.com/",
+  officialHost: "young-game.example.com",
+  websites: [
+    {
+      igdbWebsiteId: 958_001,
+      url: "https://young-game.example.com/",
+      host: "young-game.example.com",
+      type: 1,
+      trusted: true,
+      daysAgo: 5,
+    },
+  ],
+};
+
+const OFFICIAL_FIXTURES = [E2E_OFFICIAL_GAME_OLD, E2E_OFFICIAL_GAME_YOUNG];
+
+function e2eWebsite(website: E2EWebsite, now: number): CatalogWebsite {
+  const seen = new Date(now - website.daysAgo * DAY_MS).toISOString();
+  const official = website.type === 1;
+  return {
+    url: website.url,
+    host: website.host,
+    igdbWebsiteId: website.igdbWebsiteId,
+    type: website.type,
+    official,
+    trusted: website.trusted,
+    firstSeenAt: seen,
+    firstSeenBasis: "observed",
+    presentSince: seen,
+    officialSince: official ? seen : null,
+    officialSinceAssumed: false,
+    typeObservedAt: seen,
+  };
+}
+
+/** `readGameWebsites` under the harness: every fixture game, typed. */
+export function e2eGameWebsites(
+  igdbId: number,
+  now = Date.now(),
+): GameWebsites {
+  const game = allGames.find((item) => item.id === igdbId);
+  if (!game) return { available: true, game: null };
+  const fixture = OFFICIAL_FIXTURES.find((item) => item.id === igdbId);
+  return {
+    available: true,
+    game: {
+      id: game.id,
+      slug: game.slug,
+      name: game.name,
+      gameType: game.type ?? null,
+      deleted: false,
+      coverUrl: game.coverUrl,
+      developers: game.developers,
+      publishers: game.publishers,
+    },
+    typesKnown: true,
+    typeTableVerified: true,
+    websites: (fixture?.websites ?? []).map((website) =>
+      e2eWebsite(website, now),
+    ),
+  };
+}
+
+/** `readOfficialGamesByHost` under the harness, for hosts already normalised. */
+export function e2eOfficialGamesByHost(hosts: string[], now = Date.now()) {
+  const byHost = new Map<string, OfficialHostGames>();
+  for (const host of hosts) {
+    const games = OFFICIAL_FIXTURES.flatMap((fixture) =>
+      fixture.websites
+        .filter((website) => website.type === 1 && website.host === host)
+        .slice(0, 1)
+        .map((website) => {
+          const listed = e2eWebsite(website, now);
+          return {
+            id: fixture.id,
+            slug: fixture.slug,
+            name: fixture.name,
+            url: listed.url,
+            presentSince: listed.presentSince,
+            officialSince: listed.officialSince!,
+            officialSinceAssumed: false,
+            typeObservedAt: listed.typeObservedAt!,
+          };
+        }),
+    );
+    if (games.length) byHost.set(host, { total: games.length, games });
+  }
+  return { verified: true, byHost };
 }
 
 export function e2eGamesByIds(ids: number[]): Game[] {

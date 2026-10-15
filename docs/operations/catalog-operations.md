@@ -13,7 +13,7 @@ in [Catalog and community](../architecture/catalog-and-community.md).
 | `npm run catalog:reconcile`                                | incremental games and companies by `updated_at`, then drains the webhook inbox      |
 | `npm run catalog:backfill`                                 | rewrites stored rows from an older field policy, locally, without IGDB              |
 | `npm run catalog:relevance:rebuild`                        | recomputes every relevance tier in batches, then `ANALYZE`                          |
-| `npm run catalog:status`                                   | sizes, room under the ceiling, tiers, jobs, inbox, community, embeds                |
+| `npm run catalog:status`                                   | sizes, room under the ceiling, tiers, jobs, inbox, community, embeds, websites      |
 | `npm run catalog:benchmark`                                | search relevance corpus (fails on a miss) and p50/p95/p99 of search and page reads  |
 | `npm run community:stats:rebuild`                          | rebuilds uloggd's popularity, trending and ratings and projects them to the catalog |
 | `npm run community:trending:rebuild`                       | the same job (trending is part of it)                                               |
@@ -97,6 +97,11 @@ so the order is strict:
 4. `ANALYZE catalog.game_websites` on the catalog database: the
    bootstrap's closing `ANALYZE` does not cover this table.
 5. `catalog:status`: complete counts, room under the ceiling, recent jobs.
+   Under `websites`, `games_tracked` comes close to `games_total` once the
+   re-walk is done (a game IGDB no longer returns stays behind),
+   `games_with_types` is well above zero (IGDB sent the types) and
+   `type_table_verified` is `true` (`website_types` id 1 is still "Official
+   Website"; while it is `false`, no link counts as official).
 
 What the re-walk costs:
 

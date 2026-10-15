@@ -175,6 +175,37 @@ Type 1 is IGDB's numbering. Before trusting it, a reader checks that the
 `isOfficialWebsiteTypeName` (TypeScript, not `catalog.fold`, which treats
 spacing differently), so a renumbering upstream fails closed.
 
+### Reading the history
+
+`src/features/catalog/server/game-websites.ts` is how the rest of uloggd reads
+the table: server only, from the catalog database, never IGDB and never
+Redis.
+
+- `readGameWebsites(igdbId)`: the game (name, type, cover, IGDB developers and
+  publishers, whether IGDB deleted it) and the links it lists now, oldest IGDB
+  entry first. A link is `official` only when its type is 1 and `website_types`
+  id 1 still names the official site (`typeTableVerified`). `officialSince` is
+  the observed `type_since`, never before `present_since`, or `present_since`
+  when the type is `first_typed` (`officialSinceAssumed`); `typeObservedAt` is
+  `type_observed_at`, which an age rule reads for an assumed type. A deleted
+  game lists no links. `typesKnown` is false while any listed link has no
+  type: a game not yet written under policy 4 (its links are not in the table
+  yet) or one `catalog:backfill` restamped.
+- `readOfficialGamesByHost(hosts)`: for up to 50 hosts, how many games that
+  IGDB has not deleted list each one as their official site today, and the 50
+  that have done so longest. A game with several official links on one host
+  counts once. A host is normalised as a link on it would be, and nothing is
+  official while the type table is unverified.
+- `queueGameRefresh(igdbId)` (`persistent-catalog.ts`): asks the worker to
+  fetch the game from IGDB again, on the repair queue a page miss uses and
+  with its hourly fingerprint, so a game whose types are not known yet reaches
+  policy 4 without waiting for a re-walk.
+
+Without a catalog database the readers answer `available: false`. Under the
+end-to-end harness the fixtures `E2E_OFFICIAL_GAME_OLD` (official site observed
+400 days ago, plus a Steam link) and `E2E_OFFICIAL_GAME_YOUNG` (5 days) in
+`igdb-e2e.ts` answer.
+
 ### Arcade availability is not a catalogue fact
 
 The catalog stores what IGDB says about a game's websites and nothing more.

@@ -19,6 +19,7 @@ import {
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { buildInfo, instanceFields } from "@/server/runtime/instance";
+import { E2E_ENABLED } from "@/server/testing/e2e";
 import { join } from "node:path";
 
 /**
@@ -35,6 +36,19 @@ async function queueRepair(ids: number[]) {
      on conflict(fingerprint) do nothing`,
     [ids.slice(0, 100), hour],
   );
+}
+
+/**
+ * Asks the worker to fetch one stored game from IGDB again, through the same
+ * repair queue and hourly fingerprint as a page's miss: for a game whose
+ * links the catalogue has not typed yet (`typesKnown` in game-websites.ts),
+ * so a newer field policy reaches it without waiting for a re-walk. Nothing
+ * under the end-to-end harness or without a catalog database.
+ */
+export async function queueGameRefresh(igdbId: number) {
+  if (E2E_ENABLED || !process.env.CATALOG_DATABASE_URL) return;
+  if (!Number.isSafeInteger(igdbId) || igdbId <= 0) return;
+  await queueRepair([igdbId]);
 }
 
 let service: CatalogService | undefined;
