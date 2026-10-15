@@ -9,7 +9,7 @@ import { HEALTH_TIMEOUT_MS } from "./health-check";
  * /api/health/replica.
  *
  * Each is one lookup (a primary key, or the system catalogue for the schema
- * probe) on the pool the real feature uses, under the role the real feature
+ * probes) on the pool the real feature uses, under the role the real feature
  * uses, so "ok" means what a sign-in or a game page needs actually works: a
  * connection, the role switch, the schema and the read privilege. Nothing is
  * written, no row content is read, and the query carries its own timeout so
@@ -105,4 +105,67 @@ export async function catalogSchemaAnswers() {
   );
   catalogSchemaPresent = rows[0]?.present === true;
   return catalogSchemaPresent;
+}
+
+/**
+ * One object per product database migration this build needs, which that
+ * migration creates and this build calls: a function by its signature
+ * (to_regprocedure) or a table (to_regclass). Migrations come first
+ * (docs/operations/local-ci-and-deploy.md), but nothing else checks the
+ * order on a deploy: the runtime verifier runs only on a replica that sets
+ * ULOGGD_RUNTIME_VERIFY=1, which production does not. A build that comes to
+ * need a newer migration adds its object here in the same change, and one
+ * that drops or renames an object listed here replaces it.
+ */
+export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
+  { function: string } | { table: string }
+))[] = [
+  // The weekly re-review draw the Arcade worker asks for (phase 1.5).
+  { migration: "0129", function: "private.sample_arcade_rereviews()" },
+  // Open publishing: the terms route.
+  { migration: "0130", function: "public.accept_arcade_terms(text,text)" },
+  // Network hardening: the staff network denylist route.
+  {
+    migration: "0131",
+    function: "public.set_arcade_network_denylist(text,text,text,boolean,text)",
+  },
+  // Report holds: the Arcade worker settles them every minute.
+  {
+    migration: "0132",
+    function: "private.settle_arcade_report_holds(integer)",
+  },
+];
+
+/** Kept once true, as the catalogue's: a cache of this process only. */
+let databaseSchemaPresent = false;
+
+/**
+ * Whether the product database has every object in PRODUCT_SCHEMA, asked
+ * through the API pool as `uloggd_backend`, the role the routes and the
+ * workers call them as. The replica health reports a replica without them
+ * as down, so a rolling deploy that ships this build before `db:apply`
+ * stops at the first replica instead of moving on to the rest. Until it is
+ * true it costs one system catalogue read per health request; after that,
+ * none.
+ */
+export async function databaseSchemaAnswers() {
+  if (databaseSchemaPresent) return true;
+  const rows = await readWithDeadline(
+    apiPool(),
+    `select coalesce(bool_and(
+       case when kind = 'function' then to_regprocedure(name) is not null
+            else to_regclass(name) is not null end
+     ), true) as present
+     from unnest($1::text[], $2::text[]) as wanted(kind, name)`,
+    [
+      PRODUCT_SCHEMA.map((entry) =>
+        "function" in entry ? "function" : "table",
+      ),
+      PRODUCT_SCHEMA.map((entry) =>
+        "function" in entry ? entry.function : entry.table,
+      ),
+    ],
+  );
+  databaseSchemaPresent = rows[0]?.present === true;
+  return databaseSchemaPresent;
 }

@@ -154,12 +154,16 @@ mind.
 
 `/api/health/replica` is cheap: one indexed read on each database and a Redis
 lookup, each under a 2 s deadline; no IGDB. `down` (HTTP 503) means the
-product database or the catalogue does not answer, or the catalogue lacks a
-table this build writes (`checks.catalogSchema: false`: the build went out
-before its catalogue migration; that probe is a system catalogue read until
-it first answers true, then a kept answer). `degraded` (200) means it serves
-with less: Redis unreachable, or Qirvox not ready and search on PostgreSQL.
-It never includes hosts, errors or credentials.
+product database or the catalogue does not answer, or the build went out
+before a migration it needs: the product database lacks an object of a
+migration this build calls (`checks.databaseSchema: false`, `PRODUCT_SCHEMA`
+in `src/server/health/health-probes.ts`), or the catalogue a table this
+build writes (`checks.catalogSchema: false`). Each schema probe is a system
+catalogue read until it first answers true, then an answer kept in that
+process's memory, a cache only: a migration is never undone under a running
+build. `degraded` (200) means it serves with less: Redis unreachable, or
+Qirvox not ready and search on PostgreSQL. It never includes hosts, errors
+or credentials.
 
 Qirvox reports `indexVersion` (when the base index was built),
 `sourceVersion` (the catalogue `updated_at` of the last change applied) and the

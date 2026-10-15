@@ -129,8 +129,28 @@ true, then keeps the answer); after a stop, run it and deploy again, or
 roll that replica back. When the catalogue does not answer at all, both
 probes fail and the deploy prints `waiting: down: the catalogue does not
 answer` instead: that is a connection to look at, not a migration to run.
-The product database's migrations have no such
-probe yet: their order is still the owner's.
+
+The product database has the same stop. `checks.databaseSchema` says
+whether it has one object of every product migration the build needs
+(`PRODUCT_SCHEMA` in the same file: a function by its signature, or a table,
+that the migration creates and the build calls; today 0129 to 0132), asked
+as `uloggd_backend` through the API pool. When it is `false` the replica is
+`down` and the deploy prints `waiting: down: the database lacks a migration
+this build needs (db:apply)`; running `db:apply` (the same script as
+`db:migrate`) inside the 15 minutes lets it go on by itself. Until then that
+first replica fails whatever calls the missing objects, and the rest of the
+site works. A product database that does not answer prints `waiting: down:
+the database does not answer`, and both databases behind print both
+commands, the product database's first.
+
+Every build that needs a new product migration adds that migration's object
+to `PRODUCT_SCHEMA` in the same change: one the migration creates and no
+earlier one does (a `create or replace` of an older function proves
+nothing), and that the build calls. A migration that drops or renames a
+listed object replaces its entry. Without an entry, a build shipped before
+its migration passes the first replica and reaches every replica.
+`tests/db/replica-health.test.mts` checks each entry against its migration
+file, and that the probe answers true on the local test database.
 
 `scripts/deploy/verify-runtime.mts` (packaged as
 `src/server/runtime/verify-runtime.mjs`) checks the migrations a build cannot

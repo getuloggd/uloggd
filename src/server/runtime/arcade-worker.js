@@ -13,6 +13,12 @@ const { internalFetcher } = require("./internal-origin.js");
  *   `private.claim_arcade_rechecks(4)`, each posted to this replica's
  *   `POST /api/arcade/recheck` (at the address `internal-origin.js` finds,
  *   which is not always the loopback), which runs the check and completes it;
+ * - then the report holds that are due, settled in the database by
+ *   `private.settle_arcade_report_holds(10)` (0132), which hides each game
+ *   its reports still hold. A try-lock in the function makes any other
+ *   replica's call at the same moment answer nothing, and rows another
+ *   transaction holds are skipped until the next minute, so it never waits
+ *   and is safe on every replica. Its failures are its own, as the draw's;
  * - then the data events to deliver to developers, claimed with
  *   `private.claim_arcade_data_events(10)` and posted to
  *   `/api/arcade/deliver-event`, which signs and sends them;
@@ -73,6 +79,7 @@ function startArcadeWorker({
   let failures = 0;
   let refusals = 0;
   let samplingFailures = 0;
+  let holdFailures = 0;
   const pending = new Set();
   const PRUNE_EVERY_MS = 60 * 60_000;
   const SAMPLE_EVERY_MS = 60 * 60_000;
@@ -137,6 +144,34 @@ function startArcadeWorker({
     }
   }
 
+  /**
+   * The report holds that are due, every tick. It catches its own errors, as
+   * the draw does, so a failure (the function missing before 0132, a
+   * timeout) leaves the data events, the prune, the draw and the shared
+   * failure count alone, and is said once per run of failures. Unlike the
+   * draw it is asked again on the next tick: a hold is due within minutes
+   * of its reports, and the function costs one try-lock when nothing is due.
+   *
+   * The games it hid keep their cached frame policy and play state in Redis
+   * for at most the keys' 30 s: this process has no Redis client, and the
+   * routes that forget a game's keys do so for a change they made
+   * themselves. Its count is logged, never a game.
+   */
+  async function settleHolds() {
+    try {
+      const { rows } = await pool.query(
+        "select * from private.settle_arcade_report_holds(10)",
+      );
+      holdFailures = 0;
+      if (rows.length)
+        console.info(`[arcade] report holds hid ${rows.length} game(s)`);
+    } catch {
+      holdFailures = Math.min(holdFailures + 1, 5);
+      if (holdFailures === 1)
+        console.warn("[arcade] report holds paused; they will be retried");
+    }
+  }
+
   async function tick() {
     try {
       const statuses = [];
@@ -151,6 +186,8 @@ function startArcadeWorker({
       // Stopped mid-tick: claim nothing more, prune nothing, and do not count
       // the posts stop() aborted as refusals. The finally below does not
       // schedule another tick.
+      if (stopped) return;
+      await settleHolds();
       if (stopped) return;
       if (env.ARCADE_ID_KEYS) {
         const { rows: events } = await pool.query(

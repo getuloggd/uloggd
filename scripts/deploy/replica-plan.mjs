@@ -97,28 +97,43 @@ const SHOWN = new Set([
 ]);
 
 /**
+ * Why a replica reports down, as far as its checks say. A database that
+ * answers but lacks what the build needs is named with its migration
+ * command, since the cure is a migration rather than waiting; one that does
+ * not answer fails its schema probe too, and that is a connection to look
+ * at, not a migration to run. The product database comes first, as its
+ * migrations do. A build older than a check reports no such key, which
+ * names nothing.
+ */
+function downReason(checks) {
+  const databaseBehind =
+    checks?.database === true && checks?.databaseSchema === false;
+  const catalogueBehind =
+    checks?.catalog === true && checks?.catalogSchema === false;
+  if (databaseBehind && catalogueBehind)
+    return "down: the database and the catalogue lack migrations this build needs (db:apply, catalog:migrate)";
+  if (databaseBehind)
+    return "down: the database lacks a migration this build needs (db:apply)";
+  if (checks?.database === false) return "down: the database does not answer";
+  if (catalogueBehind)
+    return "down: the catalogue lacks a migration this build needs (catalog:migrate)";
+  if (checks?.catalog === false) return "down: the catalogue does not answer";
+  return "down";
+}
+
+/**
  * Whether a replica's /api/health/replica answer lets a rolling deploy move
  * on: it serves (up, or degraded while Qirvox warms or Redis is out) and it
- * runs the commit just deployed. A replica down because the catalogue lacks
- * a table its build writes says so, since the cure is a migration rather
- * than waiting: once `catalog:migrate` has run, the next answer is healthy
- * and the deploy goes on. Only when the catalogue itself answered: an
- * unreachable one fails both probes, and is not a missing migration.
+ * runs the commit just deployed. A replica down because a database lacks
+ * what its build needs says which (downReason): once `db:apply` or
+ * `catalog:migrate` has run, the next answer is healthy and the deploy goes
+ * on.
  */
 export function replicaReady(health, commit) {
   if (!health || typeof health !== "object")
     return { ready: false, reason: "no answer" };
   if (health.status === "down")
-    return {
-      ready: false,
-      reason:
-        health.checks?.catalog === true &&
-        health.checks?.catalogSchema === false
-          ? "down: the catalogue lacks a migration this build needs (catalog:migrate)"
-          : health.checks?.catalog === false
-            ? "down: the catalogue does not answer"
-            : "down",
-    };
+    return { ready: false, reason: downReason(health.checks) };
   if (health.status !== "up" && health.status !== "degraded")
     return { ready: false, reason: "unknown status" };
   if (commit && health.build?.commit !== commit)
