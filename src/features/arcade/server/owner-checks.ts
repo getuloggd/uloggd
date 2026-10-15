@@ -1,12 +1,14 @@
 import "server-only";
 import type { ArcadeOwnerView, UrlCheck } from "@/features/arcade/contracts";
 import { parseArcadeUrl } from "@/features/arcade/url-rules";
+import { registrableDomain } from "@/server/net/registrable-domain";
 import {
   arcadeUrlCheckJson,
   runArcadeUrlCheck,
   type ArcadeUrlCheckResult,
 } from "./url-check";
 import { emptySignals } from "./html-signals";
+import { gatherNetworkFacts } from "./network-facts";
 import { arcadeIssuer } from "./identity-keys";
 import { e2eOrigins } from "./route-input";
 import { forgetArcadeApp } from "./playability";
@@ -28,9 +30,13 @@ import {
 /**
  * What a check records when it could not run (the rules refuse the URL now,
  * or the checker itself failed): every gate closed, so nothing passes on an
- * error, and the reason kept.
+ * error, and the reason kept. The registrable domain is kept only for a host
+ * the rules accepted (`host`), and no facts.
  */
-function failedResult(error: string): ArcadeUrlCheckResult {
+function failedResult(
+  error: string,
+  host: string | null = null,
+): ArcadeUrlCheckResult {
   return {
     proof: { ok: false, status: null, error },
     entry: {
@@ -49,6 +55,8 @@ function failedResult(error: string): ArcadeUrlCheckResult {
       tlsSpkiSha256: null,
       hsts: null,
       provider: null,
+      registrableDomain: host === null ? null : registrableDomain(host),
+      facts: null,
     },
     signals: emptySignals(),
     dataEvents: { checked: false, ok: null, error: null },
@@ -75,19 +83,25 @@ export async function runOpenedCheck(
   if (!verdict.ok) result = failedResult(verdict.reason);
   else
     try {
-      result = await runArcadeUrlCheck({
-        appId,
-        url: verdict.href,
-        dataEventsUrl: target.data_events_url,
-        // The site the game must admit in frame-ancestors: the one players
-        // open, which is the token issuer too. Not NEXT_PUBLIC_SITE_URL, which
-        // the build inlines, so a build served for E2E would demand
-        // https://uloggd.com from the fixture on localhost.
-        siteOrigin: arcadeIssuer(),
-        declaredOrigins,
-      });
+      result = await runArcadeUrlCheck(
+        {
+          appId,
+          url: verdict.href,
+          dataEventsUrl: target.data_events_url,
+          // The site the game must admit in frame-ancestors: the one
+          // players open, which is the token issuer too. Not
+          // NEXT_PUBLIC_SITE_URL, which the build inlines, so a build
+          // served for E2E would demand https://uloggd.com from the
+          // fixture on localhost.
+          siteOrigin: arcadeIssuer(),
+          declaredOrigins,
+        },
+        // The network facts, while staff have lookups on: gathered with
+        // the check, recorded with it, never deciding it.
+        { networkFacts: gatherNetworkFacts },
+      );
     } catch {
-      result = failedResult("checker_failed");
+      result = failedResult("checker_failed", new URL(verdict.origin).hostname);
     }
   const outcome = await completeUrlCheck(
     target.check_id,
