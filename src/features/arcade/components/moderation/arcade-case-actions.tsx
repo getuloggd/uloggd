@@ -3,7 +3,7 @@
 import { Ban, Gamepad2, LoaderCircle, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
 import {
   dialogActionClass,
@@ -21,10 +21,19 @@ import {
   consoleLabelClass,
 } from "@/features/moderation/components/console-classes";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { arcadeAct, arcadeFailure } from "./arcade-request";
-
-/** The most reports one `arcade_app` action resolves, as the route takes it. */
-const ARCADE_ACTION_REPORTS = 100;
+import type { ArcadePublishedItem } from "@/features/arcade/contracts";
+import {
+  ARCADE_ACTION_REPORTS,
+  arcadeAct,
+  arcadeFailure,
+  readArcadePublished,
+} from "./arcade-request";
+import {
+  ReleaseHoldAction,
+  ReportHoldPill,
+  reportHoldState,
+  reportHoldText,
+} from "./report-hold";
 
 /**
  * What a case about an Arcade game offers beyond deciding its reports: the
@@ -32,6 +41,12 @@ const ARCADE_ACTION_REPORTS = 100;
  * suspending it, which closes running frames within a minute and resolves
  * the case's open reports in the same transaction. A suspension is a
  * restrictive action, so it never waits on a passkey (`arcade.md` 10.2).
+ *
+ * A game a report hold hid, or is about to hide (0132), says so here as
+ * Publicados does, with the same action to put it back or cancel the hide,
+ * which dismisses this case's open reports when asked to. The case's
+ * snapshot knows the game's state but not the hold, so a game that is live
+ * or hidden is read once from the published list, by its id.
  */
 export function ArcadeCaseActions({
   lang,
@@ -58,6 +73,22 @@ export function ArcadeCaseActions({
   const [error, setError] = useState<string | null>(null);
   const suspendable =
     reports.length > 0 && status !== "suspended" && status !== "removed";
+  const holdable = status === "listed" || status === "hidden";
+  const [game, setGame] = useState<ArcadePublishedItem | null>(null);
+  const [reading, setReading] = useState(0);
+
+  useEffect(() => {
+    if (!holdable) return;
+    const controller = new AbortController();
+    void readArcadePublished(appId, null, "all", controller.signal)
+      .catch(() => null)
+      .then((answer) => {
+        if (answer?.ok && !controller.signal.aborted)
+          setGame(answer.data.data.find((one) => one.app_id === appId) ?? null);
+      });
+    return () => controller.abort();
+  }, [appId, holdable, reading]);
+  const hold = holdable && game ? reportHoldState(game) : null;
 
   async function suspend() {
     if (!reason.trim() || sending) return;
@@ -79,6 +110,18 @@ export function ArcadeCaseActions({
 
   return (
     <div className="flex min-w-0 flex-wrap gap-2">
+      {hold && game && (
+        // A row of its own above the buttons.
+        <p
+          className="m-0 flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-1 text-12 leading-normal text-warning"
+          data-arcade-case-hold={hold}
+        >
+          <ReportHoldPill state={hold} lang={lang} />
+          <span className="min-w-0">
+            {reportHoldText(hold, game.report_hold, lang)}
+          </span>
+        </p>
+      )}
       <Link
         href={`/${lang}/moderation?view=arcade&arcade=published&app=${appId}`}
         className={consoleButtonClass({ size: "sm" })}
@@ -205,6 +248,19 @@ export function ArcadeCaseActions({
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
+      )}
+      {hold && (
+        <ReleaseHoldAction
+          lang={lang}
+          appId={appId}
+          state={hold}
+          reports={reports}
+          disabled={busy}
+          onDone={() => {
+            setReading((count) => count + 1);
+            router.refresh();
+          }}
+        />
       )}
     </div>
   );

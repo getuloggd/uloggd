@@ -343,6 +343,24 @@ export function ArcadeQueue({
                               </span>
                             </>
                           )}
+                          {row.network?.flagged && (
+                            // A network denylist entry matches the host
+                            // (0131): the review says which and why.
+                            <>
+                              <span aria-hidden>·</span>
+                              <span
+                                className="flex-none text-warning"
+                                data-network-flagged
+                              >
+                                {tri(
+                                  lang,
+                                  "Rede marcada",
+                                  "Network flagged",
+                                  "Red marcada",
+                                )}
+                              </span>
+                            </>
+                          )}
                           <span aria-hidden>·</span>
                           <ModerationTime
                             value={row.submitted_at}

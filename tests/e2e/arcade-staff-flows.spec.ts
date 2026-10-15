@@ -25,6 +25,7 @@ import {
   setBehaviour,
   signInVerified,
   testRelease,
+  withArcadeSettings,
   withLiveLock,
   type ArcadeApp,
 } from "./fixtures/arcade";
@@ -38,7 +39,11 @@ import {
  * with a passkey; a report from the player bar arriving in the console as
  * an Arcade case, with where it was made; and the re-review queue saying why
  * each re-review waits, how the quarter is covered, and that whoever
- * approved a live release leaves its re-review to a colleague.
+ * approved a live release leaves its re-review to a colleague. And Acesso
+ * (2b): open publishing locked until the terms counsel approved are
+ * published, a switch that needs a passkey to go on and none to go off, the
+ * report hold caps, publisher blocks, a whole domain on the host denylist
+ * and an ASN on the network denylist.
  *
  * The persona's three minutes run on a test clock: the play is dated back on
  * the server, whose clock credits it, and the console's own clock jumps to
@@ -195,6 +200,30 @@ async function seedRereviewGame(
     [owner.id, appId, listingId, releaseId, approvedDaysAgo, requestedAt],
   );
   return { appId, releaseId };
+}
+
+/** The Acesso tab, where admins change who publishes and what is refused. */
+const ACCESS = `/${LANG}/moderation?view=arcade&arcade=access`;
+
+/** The settings the Acesso spec reads back, by column. */
+type ReadSetting = "allow_idn" | "report_hold_child_safety_daily_cap";
+
+/** One Arcade setting as the database keeps it. */
+async function setting(account: TestAccount, column: ReadSetting) {
+  const [row] = await fixtureQuery<{ value: unknown }>(
+    account,
+    `select ${column} as value from private.arcade_settings where id and $1::uuid is not null`,
+    [account.id],
+  );
+  return row?.value;
+}
+
+/** A page of its own for a context, at the phone width on the mobile project. */
+async function pageFor(context: BrowserContext) {
+  const page = await context.newPage();
+  if (test.info().project.name.startsWith("mobile"))
+    await page.setViewportSize({ width: 375, height: 760 });
+  return page;
 }
 
 /** Deletes every game `owner` was seeded, with their origins. */
@@ -824,6 +853,249 @@ test.describe("arcade staff flows", () => {
       await expect(approvedItem.locator("[data-arcade-claim]")).toHaveCount(0);
     } finally {
       for (const owner of seeded) await removeSeededGames(owner);
+      for (const account of accounts) await destroyAccount(account);
+    }
+  });
+
+  test("Acesso: open publishing waits for the approved terms, a switch needs a passkey to go on and not to go off, and the caps save", async ({
+    browser,
+    page,
+    context,
+  }) => {
+    test.setTimeout(3 * 60_000);
+    const accounts: TestAccount[] = [];
+    const contexts: BrowserContext[] = [];
+    try {
+      const admin = await createAccount("arcacc");
+      accounts.push(admin);
+      await makeStaff(admin, "ADMIN");
+      // The settings are one row every spec shares: changed under its lock,
+      // and each column this test moves is put back after.
+      await withArcadeSettings(
+        {
+          open_publishing: false,
+          open_publishing_min_terms: null,
+          allow_idn: false,
+          report_hold_child_safety_daily_cap: 5,
+        },
+        async (waited) => {
+          creditWait(waited);
+          // A session signed in with a code alone.
+          await signInVerified(context, admin);
+          await page.goto(ACCESS);
+          await dismissCookies(page);
+
+          // Until counsel's terms version is published, open publishing
+          // cannot be turned on, and says why.
+          const publishing = page.locator(
+            '[data-access-card="open-publishing"]',
+          );
+          await expect(
+            publishing.getByRole("switch", { name: "Publicação aberta" }),
+          ).toBeDisabled();
+          await expect(
+            publishing.locator("[data-open-publishing-locked]"),
+          ).toHaveText(
+            "Bloqueada até a versão dos termos aprovada pela assessoria ser publicada.",
+          );
+
+          // Turning a switch on needs a passkey: refused, with the way to
+          // sign in with one, and nothing changed.
+          const addresses = page.locator('[data-access-card="address-rules"]');
+          const idn = addresses.getByRole("switch", {
+            name: "Endereços internacionais",
+          });
+          await idn.click();
+          await expect(addresses).toContainText(
+            "Esta ação exige uma sessão iniciada com passkey",
+          );
+          await expect(
+            addresses.locator('[data-sign-in-again="passkey"]'),
+          ).toBeVisible();
+          await expect(idn).toHaveAttribute("aria-checked", "false");
+          expect(await setting(admin, "allow_idn")).toBe(false);
+
+          // On a passkey session it goes on, and the child safety cap saves
+          // beside the volume one, within its range only.
+          const keyed = await browser.newContext({ baseURL: SITE });
+          contexts.push(keyed);
+          await signInVerified(keyed, admin, { passkey: true });
+          const keyedPage = await pageFor(keyed);
+          await keyedPage.goto(ACCESS);
+          await dismissCookies(keyedPage);
+          const keyedIdn = keyedPage
+            .locator('[data-access-card="address-rules"]')
+            .getByRole("switch", { name: "Endereços internacionais" });
+          await keyedIdn.click();
+          await expect(keyedIdn).toHaveAttribute("aria-checked", "true");
+          expect(await setting(admin, "allow_idn")).toBe(true);
+          const cap = keyedPage.locator(
+            '[data-setting="report_hold_child_safety_daily_cap"]',
+          );
+          const save = cap.getByRole("button", { name: "Salvar" });
+          await cap.getByRole("spinbutton").fill("51");
+          await expect(save).toBeDisabled();
+          await cap.getByRole("spinbutton").fill("7");
+          await save.click();
+          await expect
+            .poll(() => setting(admin, "report_hold_child_safety_daily_cap"))
+            .toBe(7);
+
+          // Turning it off needs no passkey: the code-only session can.
+          await page.reload();
+          const idnAgain = page
+            .locator('[data-access-card="address-rules"]')
+            .getByRole("switch", { name: "Endereços internacionais" });
+          await expect(idnAgain).toHaveAttribute("aria-checked", "true");
+          await idnAgain.click();
+          await expect(idnAgain).toHaveAttribute("aria-checked", "false");
+          expect(await setting(admin, "allow_idn")).toBe(false);
+        },
+      );
+    } finally {
+      for (const one of contexts) await one.close();
+      for (const account of accounts) await destroyAccount(account);
+    }
+  });
+
+  test("Acesso: a publisher block is added by name with a reason, and lifted only on a passkey session", async ({
+    browser,
+    page,
+    context,
+  }) => {
+    test.setTimeout(2 * 60_000);
+    const accounts: TestAccount[] = [];
+    const contexts: BrowserContext[] = [];
+    const blocked = async (admin: TestAccount, target: TestAccount) =>
+      (
+        await fixtureQuery<{ value: boolean }>(
+          admin,
+          "select exists(select 1 from private.arcade_publisher_blocks where profile_id = $2) as value where $1::uuid is not null",
+          [admin.id, target.id],
+        )
+      )[0]?.value;
+    try {
+      const admin = await createAccount("arcblkadm");
+      accounts.push(admin);
+      await makeStaff(admin, "ADMIN");
+      const target = await createAccount("arcblk");
+      accounts.push(target);
+
+      await signInVerified(context, admin, { passkey: true });
+      await page.goto(ACCESS);
+      await dismissCookies(page);
+      const card = page.locator('[data-access-card="publisher-blocks"]');
+      await card.getByLabel("Nome de usuário").fill(`@${target.username}`);
+      await card
+        .getByLabel("Motivo", { exact: true })
+        .fill("E2E: contas clonadas");
+      await card.getByRole("button", { name: "Bloquear" }).click();
+      const entry = card.locator(`[data-publisher-block="${target.username}"]`);
+      await expect(entry).toContainText(`@${target.username}`);
+      await expect(entry).toContainText("E2E: contas clonadas");
+      expect(await blocked(admin, target)).toBe(true);
+
+      // Lifting a block on a session signed in with a code alone is refused.
+      const codeOnly = await browser.newContext({ baseURL: SITE });
+      contexts.push(codeOnly);
+      await signInVerified(codeOnly, admin);
+      const codePage = await pageFor(codeOnly);
+      await codePage.goto(ACCESS);
+      await dismissCookies(codePage);
+      const codeCard = codePage.locator(
+        '[data-access-card="publisher-blocks"]',
+      );
+      await codeCard
+        .locator(`[data-publisher-block="${target.username}"]`)
+        .getByRole("button", { name: "Retirar" })
+        .click();
+      await expect(codeCard).toContainText(
+        "Esta ação exige uma sessão iniciada com passkey",
+      );
+      expect(await blocked(admin, target)).toBe(true);
+
+      // On the passkey session it goes.
+      await entry.getByRole("button", { name: "Retirar" }).click();
+      await expect(entry).toHaveCount(0);
+      expect(await blocked(admin, target)).toBe(false);
+    } finally {
+      for (const one of contexts) await one.close();
+      for (const account of accounts) await destroyAccount(account);
+    }
+  });
+
+  test("Acesso: the host denylist refuses a whole domain from its preview, and the network denylist adds and lifts an ASN", async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(2 * 60_000);
+    const accounts: TestAccount[] = [];
+    const run = randomBytes(3).toString("hex");
+    const domain = `e2e-deny-${run}.com`;
+    // A private-use ASN (RFC 6996), which no real network announces.
+    const asn = String(4_200_000_000 + Math.floor(Math.random() * 90_000_000));
+    let admin: TestAccount | null = null;
+    try {
+      admin = await createAccount("arcdenyadm");
+      accounts.push(admin);
+      await makeStaff(admin, "ADMIN");
+      await signInVerified(context, admin, { passkey: true });
+      await page.goto(ACCESS);
+      await dismissCookies(page);
+
+      // A whole domain is previewed from the server's Public Suffix List:
+      // a public suffix has none and cannot be denied whole.
+      const hosts = page.locator('[data-access-card="host-denylist"]');
+      await hosts.getByRole("checkbox").click();
+      const host = hosts.getByLabel("Host", { exact: true });
+      await host.fill("github.io");
+      await expect(hosts.getByRole("status")).toContainText(
+        "não tem domínio registrável",
+      );
+      await expect(
+        hosts.getByRole("button", { name: "Recusar domínio" }),
+      ).toBeDisabled();
+      await host.fill(`play.${domain}`);
+      await expect(
+        hosts.locator(`[data-domain-preview="*.${domain}"]`),
+      ).toContainText(`*.${domain}`);
+      await hosts
+        .getByLabel("Motivo", { exact: true })
+        .fill("E2E: domínio inteiro");
+      await hosts.getByRole("button", { name: "Recusar domínio" }).click();
+      const denied = hosts.locator(`[data-denylist-entry="*.${domain}"]`);
+      await expect(denied).toBeVisible();
+      await denied.getByRole("button", { name: "Tirar" }).click();
+      await expect(denied).toHaveCount(0);
+
+      // An ASN that only marks a review, typed as "AS" and its number.
+      const networks = page.locator('[data-access-card="network-denylist"]');
+      await networks.getByRole("combobox", { name: "Ação" }).click();
+      await page.getByRole("option", { name: "Só marca" }).click();
+      await networks.getByLabel("Número do ASN").fill(`AS${asn}`);
+      await networks
+        .getByLabel("Motivo", { exact: true })
+        .fill("E2E: rede de teste");
+      await networks.getByRole("button", { name: "Adicionar" }).click();
+      const listed = networks.locator(`[data-network-entry="asn:${asn}"]`);
+      await expect(listed).toContainText(`AS${asn}`);
+      await expect(listed).toContainText("Só marca");
+      await listed.getByRole("button", { name: "Tirar" }).click();
+      await expect(listed).toHaveCount(0);
+    } finally {
+      // Whatever a failure left on the lists every release is checked against.
+      if (admin) {
+        await fixtureQuery(
+          admin,
+          "delete from private.arcade_host_denylist where pattern = $2 and $1::uuid is not null",
+          [admin.id, `*.${domain}`],
+        );
+        await fixtureQuery(
+          admin,
+          "delete from private.arcade_network_denylist where kind = 'asn' and value = $2 and $1::uuid is not null",
+          [admin.id, asn],
+        );
+      }
       for (const account of accounts) await destroyAccount(account);
     }
   });

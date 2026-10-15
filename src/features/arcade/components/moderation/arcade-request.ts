@@ -3,11 +3,15 @@ import type {
   ArcadeCheckDiff,
   ArcadeModerationAction,
   ArcadePublishedPage,
+  ArcadePublishedState,
   ArcadeQueuePage,
   ArcadeRereviewCoverage,
   ArcadeReviewItem,
 } from "@/features/arcade/contracts";
-import { arcadeRefusalMessage } from "@/features/arcade/refusal-messages";
+import {
+  arcadeRefusalMessage,
+  arcadeUrlRefusal,
+} from "@/features/arcade/refusal-messages";
 import {
   busyMessage,
   moderate,
@@ -29,6 +33,10 @@ export type ArcadeFailure = {
   /** The reason code from the vocabulary, when the database named one. */
   reason: string | null;
   retryAfter: number | null;
+  /** The input the refusal is about (`pattern`, `entry_url`), when it named one. */
+  field?: string | null;
+  /** Why, when the reason alone does not say (`network` on `url_denied`). */
+  detail?: string | null;
 };
 
 export type ArcadeAnswer<T> =
@@ -44,10 +52,25 @@ export async function arcadeAct<T>(
     error: answer.error ?? "refused",
     reason: answer.reason ?? null,
     retryAfter: answer.retryAfter ?? null,
+    field: answer.field ?? null,
+    detail: answer.detail ?? null,
   };
 }
 
-type ReadKind = "queue" | "item" | "published" | "access" | "coverage" | "diff";
+/**
+ * What a whole-domain denylist entry for a host would keep
+ * (`GET /api/moderation?arcade=domain`): the host's registrable domain under
+ * the Public Suffix List and the pattern, `*.` and that domain, both null for
+ * a host that has none (a public suffix itself, such as `github.io`).
+ */
+export type ArcadeDomainPreview = {
+  host: string;
+  registrable_domain: string | null;
+  pattern: string | null;
+};
+
+type ReadKind =
+  "queue" | "item" | "published" | "access" | "coverage" | "diff" | "domain";
 
 /**
  * The definer readers' JSON, whether the route sends it as it is or under
@@ -64,29 +87,63 @@ const isPage = (value: unknown) =>
   value !== null &&
   Array.isArray((value as { data?: unknown }).data);
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
 const SHAPES: Record<ReadKind, (value: unknown) => boolean> = {
   queue: isPage,
   published: isPage,
-  item: (value) =>
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { item_kind?: unknown }).item_kind === "string",
+  item: (value) => isObject(value) && typeof value.item_kind === "string",
   access: (value) =>
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { settings?: unknown }).settings === "object",
+    isObject(value) &&
+    isObject(value.settings) &&
+    Array.isArray(value.publishers) &&
+    Array.isArray(value.reviewers) &&
+    Array.isArray(value.denylist),
   coverage: (value) =>
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { eligible?: unknown }).eligible === "number" &&
-    Array.isArray((value as { apps?: unknown }).apps) &&
-    Array.isArray((value as { weeks?: unknown }).weeks),
+    isObject(value) &&
+    typeof value.eligible === "number" &&
+    Array.isArray(value.apps) &&
+    Array.isArray(value.weeks),
   // `base` and `head` may both be null (a release with no check yet); the
   // list of checks to pick from is always there.
-  diff: (value) =>
-    typeof value === "object" &&
-    value !== null &&
-    Array.isArray((value as { history?: unknown }).history),
+  diff: (value) => isObject(value) && Array.isArray(value.history),
+  // A pattern is a string or null, never missing: a body without it is not
+  // the preview.
+  domain: (value) =>
+    isObject(value) &&
+    typeof value.host === "string" &&
+    (typeof value.pattern === "string" || value.pattern === null),
+};
+
+/** A refused read, from its status and the body the route sent. */
+function readFailure(response: Response, payload: unknown): ArcadeFailure {
+  const body = isObject(payload) ? payload : null;
+  const inner = isObject(body?.error) ? body.error : null;
+  const reason = inner?.reason ?? body?.reason;
+  const wait = inner?.retry_after ?? body?.retry_after;
+  const field = inner?.field ?? body?.field;
+  const detail = inner?.detail ?? body?.detail;
+  return {
+    error:
+      typeof body?.error === "string"
+        ? body.error
+        : typeof inner?.code === "string"
+          ? inner.code
+          : response.status === 404
+            ? "not_found"
+            : "refused",
+    reason: typeof reason === "string" ? reason : null,
+    retryAfter: typeof wait === "number" ? wait : null,
+    field: typeof field === "string" ? field : null,
+    detail: typeof detail === "string" ? detail : null,
+  };
+}
+
+const NETWORK_FAILURE: ArcadeFailure = {
+  error: "network",
+  reason: null,
+  retryAfter: null,
 };
 
 async function arcadeRead<T>(
@@ -103,36 +160,7 @@ async function arcadeRead<T>(
       cache: "no-store",
     });
     const payload = (await response.json().catch(() => null)) as unknown;
-    if (!response.ok) {
-      const body = payload as {
-        error?: unknown;
-        reason?: unknown;
-        retry_after?: unknown;
-      } | null;
-      const inner =
-        typeof body?.error === "object" && body.error !== null
-          ? (body.error as {
-              code?: unknown;
-              reason?: unknown;
-              retry_after?: unknown;
-            })
-          : null;
-      const reason = inner?.reason ?? body?.reason;
-      const wait = inner?.retry_after ?? body?.retry_after;
-      return {
-        ok: false,
-        error:
-          typeof body?.error === "string"
-            ? body.error
-            : typeof inner?.code === "string"
-              ? inner.code
-              : response.status === 404
-                ? "not_found"
-                : "refused",
-        reason: typeof reason === "string" ? reason : null,
-        retryAfter: typeof wait === "number" ? wait : null,
-      };
-    }
+    if (!response.ok) return { ok: false, ...readFailure(response, payload) };
     const data = unwrap<T>(payload, SHAPES[kind]);
     if (!data)
       return {
@@ -144,7 +172,7 @@ async function arcadeRead<T>(
     return { ok: true, data };
   } catch (error) {
     if ((error as { name?: string })?.name === "AbortError") throw error;
-    return { ok: false, error: "network", reason: null, retryAfter: null };
+    return { ok: false, ...NETWORK_FAILURE };
   }
 }
 
@@ -172,14 +200,25 @@ export function readArcadeItem(
   );
 }
 
+/**
+ * The published games, by name, address or app id, narrowed to a state
+ * (0132): all of them, those a report hold hid, those with open reports, or
+ * the suspended ones. `all` is the reader's default, so it is not sent.
+ */
 export function readArcadePublished(
   search: string,
   cursor: string | null,
+  state: ArcadePublishedState = "all",
   signal?: AbortSignal,
 ) {
   return arcadeRead<ArcadePublishedPage>(
     "published",
-    { q: search.trim() || null, cursor, limit: "50" },
+    {
+      q: search.trim() || null,
+      cursor,
+      limit: "50",
+      state: state === "all" ? null : state,
+    },
     signal,
   );
 }
@@ -211,6 +250,57 @@ export function readArcadeCheckDiff(
   );
 }
 
+/** What a whole-domain denylist entry for `host` would keep, before it is added. */
+export function readArcadeDomain(host: string, signal?: AbortSignal) {
+  return arcadeRead<ArcadeDomainPreview>("domain", { host }, signal);
+}
+
+/** The most reports one `arcade_app` action takes, as the route does. */
+export const ARCADE_ACTION_REPORTS = 100;
+
+/**
+ * The open reports of a game, as its case lists them (`GET
+ * /api/moderation?case=ARCADE_APP:<id>`, open first): what putting back a
+ * game a report hold hid dismisses, when staff ask for it. A game nobody
+ * reported has no case, which is no report rather than a failure.
+ */
+export async function readArcadeOpenReports(
+  appId: string,
+  signal?: AbortSignal,
+): Promise<ArcadeAnswer<string[]>> {
+  const query = new URLSearchParams({ case: `ARCADE_APP:${appId}` });
+  try {
+    const response = await fetch(`/api/moderation?${query}`, {
+      signal,
+      cache: "no-store",
+    });
+    if (response.status === 404) return { ok: true, data: [] };
+    const payload = (await response.json().catch(() => null)) as unknown;
+    if (!response.ok) return { ok: false, ...readFailure(response, payload) };
+    const detail = isObject(payload) ? payload.case : null;
+    const reports = isObject(detail) ? detail.reports : null;
+    if (!Array.isArray(reports))
+      return {
+        ok: false,
+        error: "invalid_response",
+        reason: null,
+        retryAfter: null,
+      };
+    const ids = reports
+      .filter(
+        (report): report is { id: string; status: string } =>
+          isObject(report) &&
+          typeof report.id === "string" &&
+          (report.status === "OPEN" || report.status === "REVIEWING"),
+      )
+      .map((report) => report.id);
+    return { ok: true, data: ids.slice(0, ARCADE_ACTION_REPORTS) };
+  } catch (error) {
+    if ((error as { name?: string })?.name === "AbortError") throw error;
+    return { ok: false, ...NETWORK_FAILURE };
+  }
+}
+
 /** What the view says for a failure: the reason's words, or the route's. */
 export function arcadeFailure(failure: ArcadeFailure, lang: UiLang) {
   // In the console a locked release or store page is one that left review
@@ -226,6 +316,10 @@ export function arcadeFailure(failure: ArcadeFailure, lang: UiLang) {
       "This item left review: it was withdrawn or already decided. Refresh the queue.",
       "Este elemento salió de la revisión: se retiró o ya se decidió. Actualiza la cola.",
     );
+  // A refused address that says why (an approval the network denylist
+  // stops, 0131) says it in those words rather than the generic refusal.
+  const address = arcadeUrlRefusal(failure.reason, failure.detail, lang);
+  if (address) return address;
   if (failure.reason)
     return arcadeRefusalMessage(failure.reason, lang, failure.retryAfter);
   switch (failure.error) {

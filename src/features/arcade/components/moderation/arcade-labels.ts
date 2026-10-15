@@ -73,7 +73,11 @@ export function arcadeStatusTone(
   }
 }
 
-/** Why an app is hidden: two failed checks, or its hosting changed under it. */
+/**
+ * Why an app is hidden: two failed checks, its hosting changed under it, or
+ * the reports against it reached a hold (0132). The console says a hold
+ * with its numbers (`reportHoldText`); this is the sentence without them.
+ */
 export function hiddenReasonLabel(
   reason: string | null | undefined,
   lang: UiLang,
@@ -93,9 +97,94 @@ export function hiddenReasonLabel(
         "The hosting and the certificate changed at once. It returns after a re-review.",
         "El alojamiento y el certificado cambiaron a la vez. Vuelve tras una nueva revisión.",
       );
+    case "reports":
+      return tri(
+        lang,
+        "Escondido automaticamente por denúncias. Volta ao ar só por decisão da moderação.",
+        "Hidden automatically by reports. It returns only by a moderation decision.",
+        "Ocultado automáticamente por denuncias. Vuelve solo por decisión de la moderación.",
+      );
     default:
       return null;
   }
+}
+
+/**
+ * A report hold as a short pill (0132): `applied`, the game hidden for
+ * reports, in place of "Oculto"; `due`, a hold the worker applies within
+ * minutes unless staff act first.
+ */
+export function reportHoldLabel(state: "due" | "applied", lang: UiLang) {
+  return state === "applied"
+    ? tri(
+        lang,
+        "Escondido por denúncias",
+        "Hidden by reports",
+        "Oculto por denuncias",
+      )
+    : tri(lang, "Ocultação pendente", "Hide pending", "Ocultación pendiente");
+}
+
+/** What started a hold: many weighted reports, or one of child safety. */
+export function reportHoldKindLabel(
+  kind: string | null | undefined,
+  lang: UiLang,
+) {
+  switch (kind) {
+    case "volume":
+      return tri(
+        lang,
+        "volume de denúncias",
+        "volume of reports",
+        "volumen de denuncias",
+      );
+    case "child_safety":
+      return tri(
+        lang,
+        "segurança infantil",
+        "child safety",
+        "seguridad infantil",
+      );
+    default:
+      return null;
+  }
+}
+
+/** A network denylist entry's kind (0131), as the console names it. */
+export function networkKindLabel(kind: string, lang: UiLang) {
+  switch (kind) {
+    case "asn":
+      return tri(
+        lang,
+        "Sistema autônomo (ASN)",
+        "Autonomous system (ASN)",
+        "Sistema autónomo (ASN)",
+      );
+    case "registrar":
+      return tri(lang, "Registrador", "Registrar", "Registrador");
+    default:
+      return kind;
+  }
+}
+
+/**
+ * What a network denylist entry does: refuse submitting, approving and
+ * going live (`deny`), or only mark the review for a person (`flag`).
+ */
+export function networkActionLabel(action: string, lang: UiLang) {
+  switch (action) {
+    case "deny":
+      return tri(lang, "Recusa", "Denies", "Rechaza");
+    case "flag":
+      return tri(lang, "Só marca", "Flags only", "Solo marca");
+    default:
+      return action;
+  }
+}
+
+/** An ASN or a registrar as the lists show it: `AS13335`, or the name. */
+export function networkValueText(kind: string, value: string) {
+  return kind === "asn" ? `AS${value}` : cappedText(value, 200);
 }
 
 // A release ("lançamento", "lanzamiento") is masculine and a store page
@@ -409,6 +498,18 @@ const TIMELINE: Record<string, Copy> = {
     "Developer account suspended",
     "Cuenta del desarrollador suspendida",
   ],
+  // 0132, staff's alone: the day's cap stopped a hold the reports reached,
+  // so auto-hide did not act on this game; and a hold dropped while due.
+  report_hold_capped: [
+    "Ocultação automática parada pelo limite do dia",
+    "Auto-hide stopped by the daily cap",
+    "Ocultación automática detenida por el límite del día",
+  ],
+  report_hold_released: [
+    "Ocultação pendente cancelada",
+    "Pending hide cancelled",
+    "Ocultación pendiente cancelada",
+  ],
 };
 
 /**
@@ -432,12 +533,20 @@ const REREVIEW_SOURCE: Record<string, Copy> = {
     "Hosting changed",
     "El alojamiento cambió",
   ],
+  // 0131: another account's ban kept this game's registrable domain off the
+  // denylist, because this game holds an origin under it.
+  domain_withheld: [
+    "Domínio de uma conta suspensa",
+    "A suspended account's domain",
+    "Dominio de una cuenta suspendida",
+  ],
 };
 
 /**
  * Why a re-review waits (`ArcadeRereviewSource`), for staff only: the weekly
- * draw, the quarter's floor, someone on staff, or a hosting change. Null for
- * a source this build does not know, so nothing is said rather than a code.
+ * draw, the quarter's floor, someone on staff, a hosting change, or another
+ * account's ban on the same domain. Null for a source this build does not
+ * know, so nothing is said rather than a code.
  */
 export function rereviewSourceLabel(
   source: string | null | undefined,
@@ -457,25 +566,77 @@ const SCHEDULED_BY: Record<string, Copy> = {
     "quarterly coverage",
     "cobertura trimestral",
   ],
+  domain_withheld: [
+    "domínio de uma conta suspensa",
+    "a suspended account's domain",
+    "dominio de una cuenta suspendida",
+  ],
 };
+
+/** The hold kinds a line's metadata names (`hold`, or the list `holds`), in words. */
+function holdKinds(
+  metadata: Record<string, unknown> | null | undefined,
+  lang: UiLang,
+) {
+  const named = Array.isArray(metadata?.holds)
+    ? metadata.holds
+    : [metadata?.hold];
+  const words = named
+    .map((kind) =>
+      typeof kind === "string" ? reportHoldKindLabel(kind, lang) : null,
+    )
+    .filter((word): word is string => Boolean(word));
+  return words.length ? words.join(", ") : null;
+}
 
 /**
  * What a timeline line adds after its kind, for staff: a re-review the
- * weekly run scheduled says whether it was drawn or due for the quarter
- * (`metadata.source`). Null for every other line.
+ * weekly run scheduled says whether it was drawn, due for the quarter or
+ * kept for a banned account's domain (`metadata.source`); a game hidden or
+ * put back for a report hold, a hold the cap stopped and a hold dropped
+ * while due say which kind of hold (0132). Null for every other line.
  */
 export function timelineSuffix(
   kind: string,
   metadata: Record<string, unknown> | null | undefined,
   lang: UiLang,
 ) {
-  if (kind !== "rereview_scheduled") return null;
-  const source = metadata?.source;
-  const copy =
-    typeof source === "string" && Object.hasOwn(SCHEDULED_BY, source)
-      ? SCHEDULED_BY[source]
-      : undefined;
-  return copy ? say(lang, copy) : null;
+  switch (kind) {
+    case "rereview_scheduled": {
+      const source = metadata?.source;
+      const copy =
+        typeof source === "string" && Object.hasOwn(SCHEDULED_BY, source)
+          ? SCHEDULED_BY[source]
+          : undefined;
+      return copy ? say(lang, copy) : null;
+    }
+    case "auto_hidden": {
+      if (metadata?.reason !== "reports") return null;
+      const holds = holdKinds(metadata, lang);
+      return holds
+        ? tri(
+            lang,
+            `por denúncias: ${holds}`,
+            `by reports: ${holds}`,
+            `por denuncias: ${holds}`,
+          )
+        : tri(lang, "por denúncias", "by reports", "por denuncias");
+    }
+    case "restored":
+      return metadata?.release_hold === true
+        ? tri(
+            lang,
+            "ocultação por denúncias retirada",
+            "report hold released",
+            "ocultación por denuncias retirada",
+          )
+        : null;
+    case "report_hold_capped":
+    case "report_hold_released":
+      return holdKinds(metadata, lang);
+    default:
+      return null;
+  }
 }
 
 export function platformLabel(platform: string, lang: UiLang) {

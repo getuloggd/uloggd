@@ -1,5 +1,9 @@
+import type { ReactNode } from "react";
 import { TabBarSkeleton } from "@/components/ui/tabs";
-import { consolePanelClass } from "@/features/moderation/components/console-classes";
+import {
+  consolePanelClass,
+  consoleSectionClass,
+} from "@/features/moderation/components/console-classes";
 import { cn } from "@/shared/utils/utils";
 
 /**
@@ -140,6 +144,187 @@ export function CheckDiffSkeleton() {
           </span>
         ))}
       </span>
+    </div>
+  );
+}
+
+/** One Acesso card: its title's line, two lines of lead, then what it holds. */
+function AccessCardSkeleton({ children }: { children: ReactNode }) {
+  return (
+    <span
+      className={cn(consoleSectionClass, "grid min-w-0 content-start gap-3.5")}
+    >
+      <span className="grid gap-1">
+        <span className="flex h-[1.375em] items-center text-15">
+          <span className="skeleton-block h-4 w-44 max-w-full" />
+        </span>
+        <span className="grid text-12">
+          <span className="flex h-[1.625em] items-center">
+            <span className="skeleton-block h-3 w-full" />
+          </span>
+          <span className="flex h-[1.625em] items-center">
+            <span className="skeleton-block h-3 w-3/5" />
+          </span>
+        </span>
+      </span>
+      {children}
+    </span>
+  );
+}
+
+/** A card's list: rows of a name, a line under it and a button. */
+function AccessListSkeleton({ rows }: { rows: number }) {
+  return (
+    <span className="grid max-h-80 min-w-0 gap-1.5 overflow-hidden">
+      {Array.from({ length: rows }, (_, index) => (
+        <span
+          key={index}
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-8 border border-edge bg-inset px-3 py-2"
+        >
+          <span className="skeleton-block h-3.5 w-2/5" />
+          <span className="skeleton-block row-span-2 h-8 w-16 rounded-8 pointer-coarse:h-10" />
+          <span className="skeleton-block h-3 w-3/5" />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * A card's form under its list: two labelled fields (side by side from
+ * `sm`), the selects or the checkbox some cards add, and the button.
+ */
+function AccessFormSkeleton({
+  selects = false,
+  check = false,
+}: {
+  selects?: boolean;
+  check?: boolean;
+}) {
+  const field = (
+    <span className="grid gap-1.5">
+      <span className="skeleton-block h-3 w-24" />
+      <span className="skeleton-block h-[42px] rounded-8" />
+    </span>
+  );
+  return (
+    <span className="grid min-w-0 gap-2 border-t border-line pt-3">
+      {selects && (
+        <span className="flex gap-2">
+          <span className="skeleton-block h-9 w-36 rounded-8 pointer-coarse:h-10" />
+          <span className="skeleton-block h-9 w-32 rounded-8 pointer-coarse:h-10" />
+        </span>
+      )}
+      <span className="grid min-w-0 gap-2 sm:grid-cols-2">
+        {field}
+        {field}
+      </span>
+      {check && (
+        <span className="flex items-start gap-2.5">
+          <span className="skeleton-block size-4 flex-none rounded-4" />
+          <span className="grid flex-1 gap-1.5">
+            <span className="skeleton-block h-3.5 w-28" />
+            <span className="skeleton-block h-3 w-4/5" />
+          </span>
+        </span>
+      )}
+      <span className="skeleton-block h-10 w-32 rounded-8" />
+    </span>
+  );
+}
+
+/**
+ * A setting: its name and what it does, then its control: a switch beside
+ * the text, a menu, or a number with its button.
+ */
+function AccessSettingSkeleton({
+  control,
+}: {
+  control: "switch" | "select" | "number";
+}) {
+  const text = (
+    <span className="grid min-w-0 flex-1 gap-1.5">
+      <span className="skeleton-block h-3.5 w-40 max-w-full" />
+      <span className="skeleton-block h-3 w-full" />
+      <span className="skeleton-block h-3 w-1/2" />
+    </span>
+  );
+  if (control === "switch")
+    return (
+      <span className="flex min-w-0 items-start justify-between gap-4">
+        {text}
+        <span className="skeleton-block h-[22px] w-10 flex-none rounded-full" />
+      </span>
+    );
+  return (
+    <span className="grid min-w-0 gap-1.5">
+      {text}
+      {control === "select" ? (
+        <span className="skeleton-block h-9 w-36 rounded-8 pointer-coarse:h-10" />
+      ) : (
+        <span className="flex items-center gap-2">
+          <span className="skeleton-block h-[38px] w-24 rounded-8" />
+          <span className="skeleton-block h-8 w-20 rounded-8 pointer-coarse:h-10" />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The Acesso tab before its read lands: its nine cards in the order and
+ * the grid `ArcadeAccessCards` draws them (two a row from `lg`), each with
+ * its heading, its lead and the shape of what it holds. The refused hosts
+ * start with the seeded list, so theirs is drawn at the list's full height.
+ */
+export function ArcadeAccessSkeleton() {
+  return (
+    <div
+      className="grid min-w-0 gap-3 p-3 sm:p-4 lg:grid-cols-2"
+      aria-busy="true"
+      data-arcade-access-skeleton
+    >
+      {[2, 2].map((rows, index) => (
+        <AccessCardSkeleton key={index}>
+          <AccessListSkeleton rows={rows} />
+          <AccessFormSkeleton />
+        </AccessCardSkeleton>
+      ))}
+      <AccessCardSkeleton>
+        <AccessSettingSkeleton control="switch" />
+        <AccessSettingSkeleton control="select" />
+      </AccessCardSkeleton>
+      <AccessCardSkeleton>
+        <AccessListSkeleton rows={1} />
+        <AccessFormSkeleton />
+      </AccessCardSkeleton>
+      <AccessCardSkeleton>
+        <AccessListSkeleton rows={6} />
+        <AccessFormSkeleton check />
+      </AccessCardSkeleton>
+      <AccessCardSkeleton>
+        <AccessListSkeleton rows={1} />
+        <AccessFormSkeleton selects />
+      </AccessCardSkeleton>
+      <AccessCardSkeleton>
+        <AccessSettingSkeleton control="switch" />
+        <AccessSettingSkeleton control="switch" />
+        <AccessSettingSkeleton control="number" />
+      </AccessCardSkeleton>
+      <AccessCardSkeleton>
+        <AccessSettingSkeleton control="select" />
+        <span className="grid min-w-0 gap-3 sm:grid-cols-2">
+          {Array.from({ length: 4 }, (_, index) => (
+            <AccessSettingSkeleton key={index} control="number" />
+          ))}
+        </span>
+      </AccessCardSkeleton>
+      <AccessCardSkeleton>
+        <AccessSettingSkeleton control="switch" />
+        <AccessSettingSkeleton control="select" />
+        <AccessSettingSkeleton control="select" />
+        <span className="skeleton-block h-3 w-3/4" />
+      </AccessCardSkeleton>
     </div>
   );
 }

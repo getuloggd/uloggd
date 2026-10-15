@@ -19,15 +19,18 @@ import {
 } from "react";
 import { LoadError } from "@/components/ui/load-error";
 import { statusPillClass } from "@/components/ui/status-pill";
-import type {
-  ArcadePublishedItem,
-  ArcadePublishedPage,
-  ArcadeStaffCheckResult,
-  UrlCheck,
+import {
+  ARCADE_PUBLISHED_STATES,
+  type ArcadePublishedItem,
+  type ArcadePublishedPage,
+  type ArcadePublishedState,
+  type ArcadeStaffCheckResult,
+  type UrlCheck,
 } from "@/features/arcade/contracts";
 import { arcadeStoreHref } from "@/features/arcade/arcade-links";
 import { ArcadeIcon } from "@/features/arcade/components/common/arcade-icon";
 import { CaseSheet } from "@/features/moderation/components/case-sheet";
+import { ConsoleSelect } from "@/features/moderation/components/console-select";
 import {
   consoleButtonClass,
   consoleEmptyClass,
@@ -64,15 +67,47 @@ import { ArcadeRowSkeleton } from "./arcade-skeletons";
 import { ArcadeTimeline } from "./arcade-timeline";
 import { CheckDiff } from "./check-diff";
 import { CheckDetails } from "./check-result";
+import {
+  ReleaseHoldAction,
+  ReportHoldPill,
+  reportHoldState,
+  reportHoldText,
+} from "./report-hold";
 import { StaffActionDialog } from "./staff-action-dialog";
+
+/** The list's state filter (0132), as its menu says each choice. */
+export function publishedStateLabel(state: ArcadePublishedState, lang: UiLang) {
+  switch (state) {
+    case "report_hidden":
+      return tri(
+        lang,
+        "Escondidos por denúncias",
+        "Hidden by reports",
+        "Ocultos por denuncias",
+      );
+    case "reported":
+      return tri(
+        lang,
+        "Com denúncias abertas",
+        "With open reports",
+        "Con denuncias abiertas",
+      );
+    case "suspended":
+      return tri(lang, "Suspensos", "Suspended", "Suspendidos");
+    default:
+      return uiText(lang).all;
+  }
+}
 
 /**
  * The games players can reach, and what staff can do to them: read when the
  * live release was last reviewed, what changed since ("O que mudou"), its
  * last check ("Alterado desde a revisão" when the checker saw different
  * bytes), failing data events and the timeline; check it now, schedule a
- * re-review, suspend, restore, or block it. The global kill, which closes
- * every game at once, is for admins.
+ * re-review, suspend, restore, block it, or put back a game a report hold
+ * hid (0132). The list narrows to a state: the games hidden by reports,
+ * those with open reports, the suspended ones. The global kill, which
+ * closes every game at once, is for admins.
  */
 export function ArcadePublished({
   lang,
@@ -91,6 +126,7 @@ export function ArcadePublished({
   const [failure, setFailure] = useState<ArcadeFailure | null>(null);
   const [search, setSearch] = useState("");
   const [searched, setSearched] = useState("");
+  const [state, setState] = useState<ArcadePublishedState>("all");
   const [more, setMore] = useState(false);
   const wide = useWideConsole();
   const rowRef = useRef<HTMLElement | null>(null);
@@ -123,23 +159,23 @@ export function ArcadePublished({
     [],
   );
   const load = useCallback(
-    async (term: string) =>
-      apply(await readArcadePublished(term, null).catch(() => null)),
+    async (term: string, filter: ArcadePublishedState) =>
+      apply(await readArcadePublished(term, null, filter).catch(() => null)),
     [apply],
   );
 
   useEffect(() => {
     const controller = new AbortController();
-    void readArcadePublished(searched, null, controller.signal)
+    void readArcadePublished(searched, null, state, controller.signal)
       .catch(() => null)
       .then((answer) => apply(answer));
     return () => controller.abort();
-  }, [apply, searched]);
+  }, [apply, searched, state]);
 
   async function loadMore() {
     if (!next || more) return;
     setMore(true);
-    const answer = await readArcadePublished(searched, next);
+    const answer = await readArcadePublished(searched, next, state);
     setMore(false);
     if (answer.ok) {
       setItems((current) => [...(current ?? []), ...answer.data.data]);
@@ -156,7 +192,7 @@ export function ArcadePublished({
   useEffect(() => {
     if (!missing || !selected || alone?.id === selected) return;
     const controller = new AbortController();
-    void readArcadePublished(selected, null, controller.signal)
+    void readArcadePublished(selected, null, "all", controller.signal)
       .catch(() => null)
       .then((answer) => {
         if (!controller.signal.aborted) setAlone(aloneAfter(selected, answer));
@@ -164,7 +200,7 @@ export function ArcadePublished({
     return () => controller.abort();
   }, [missing, selected, alone?.id]);
   const readAloneAgain = (id: string) =>
-    void readArcadePublished(id, null)
+    void readArcadePublished(id, null, "all")
       .catch(() => null)
       .then((answer) => setAlone(aloneAfter(id, answer)));
   const found = alone?.id === selected ? alone : null;
@@ -174,7 +210,7 @@ export function ArcadePublished({
   // the one on screen stays until the new read replaces it: dropping it
   // first would unmount the open game, and on a phone close its sheet.
   const onChanged = () => {
-    void load(searched);
+    void load(searched, state);
     if (!listed && found) readAloneAgain(found.id);
   };
   const detail = selected && current && (
@@ -213,42 +249,58 @@ export function ArcadePublished({
   return (
     <div data-arcade-published>
       {actorRole === "ADMIN" && <GlobalKill lang={lang} />}
-      <form
-        role="search"
-        className="flex min-w-0 items-center gap-2 border-b border-line px-2.5 py-2 sm:px-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setItems(null);
-          setSearched(search.trim());
-        }}
-      >
-        <input
-          type="search"
-          className={cn(
-            consoleFieldClass,
-            "min-h-9 min-w-0 flex-1 py-1.5 pointer-coarse:min-h-10",
-          )}
-          value={search}
-          maxLength={80}
-          placeholder={tri(
-            lang,
-            "Buscar por nome ou endereço",
-            "Search by name or address",
-            "Buscar por nombre o dirección",
-          )}
-          aria-label={tri(
-            lang,
-            "Buscar jogos",
-            "Search games",
-            "Buscar juegos",
-          )}
-          onChange={(event) => setSearch(event.target.value)}
+      <div className="grid min-w-0 gap-2 border-b border-line px-2.5 py-2 sm:flex sm:items-center sm:px-3">
+        <form
+          role="search"
+          className="flex min-w-0 flex-1 items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setItems(null);
+            setSearched(search.trim());
+          }}
+        >
+          <input
+            type="search"
+            className={cn(
+              consoleFieldClass,
+              "min-h-9 min-w-0 flex-1 py-1.5 pointer-coarse:min-h-10",
+            )}
+            value={search}
+            maxLength={80}
+            placeholder={tri(
+              lang,
+              "Buscar por nome ou endereço",
+              "Search by name or address",
+              "Buscar por nombre o dirección",
+            )}
+            aria-label={tri(
+              lang,
+              "Buscar jogos",
+              "Search games",
+              "Buscar juegos",
+            )}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <button type="submit" className={consoleButtonClass()} data-ui>
+            <Search size={14} aria-hidden />
+            {uiText(lang).search}
+          </button>
+        </form>
+        <ConsoleSelect
+          label={tri(lang, "Estado", "State", "Estado")}
+          value={state}
+          options={ARCADE_PUBLISHED_STATES.map((one) => ({
+            value: one,
+            label: publishedStateLabel(one, lang),
+          }))}
+          onChange={(value) => {
+            const picked = ARCADE_PUBLISHED_STATES.find((one) => one === value);
+            if (!picked || picked === state) return;
+            setItems(null);
+            setState(picked);
+          }}
         />
-        <button type="submit" className={consoleButtonClass()} data-ui>
-          <Search size={14} aria-hidden />
-          {uiText(lang).search}
-        </button>
-      </form>
+      </div>
 
       <div className="lg:grid lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
         <div className="min-w-0 lg:border-r lg:border-line">
@@ -257,7 +309,7 @@ export function ArcadePublished({
               <LoadError
                 lang={lang}
                 message={arcadeFailure(failure, lang)}
-                onRetry={() => void load(searched)}
+                onRetry={() => void load(searched, state)}
               />
             </div>
           ) : !items ? (
@@ -276,18 +328,26 @@ export function ArcadePublished({
                       "No game with that name or address.",
                       "Ningún juego con ese nombre o dirección.",
                     )
-                  : tri(
-                      lang,
-                      "Nenhum jogo publicado ainda.",
-                      "No game published yet.",
-                      "Ningún juego publicado aún.",
-                    )}
+                  : state !== "all"
+                    ? tri(
+                        lang,
+                        "Nenhum jogo neste estado.",
+                        "No game in this state.",
+                        "Ningún juego en este estado.",
+                      )
+                    : tri(
+                        lang,
+                        "Nenhum jogo publicado ainda.",
+                        "No game published yet.",
+                        "Ningún juego publicado aún.",
+                      )}
               </p>
             </div>
           ) : (
             <ul className="m-0 grid min-w-0 list-none p-0">
               {items.map((row) => {
                 const isCurrent = row.app_id === selected;
+                const hold = reportHoldState(row);
                 return (
                   <li
                     key={row.app_id}
@@ -328,13 +388,20 @@ export function ArcadePublished({
                         </span>
                       </span>
                       <span className="flex flex-col items-end gap-1">
-                        <span
-                          className={statusPillClass({
-                            tone: arcadeStatusTone(row.status),
-                          })}
-                        >
-                          {arcadeStatusLabel(row.status, lang)}
-                        </span>
+                        {hold === "applied" ? (
+                          <ReportHoldPill state={hold} lang={lang} />
+                        ) : (
+                          <span
+                            className={statusPillClass({
+                              tone: arcadeStatusTone(row.status),
+                            })}
+                          >
+                            {arcadeStatusLabel(row.status, lang)}
+                          </span>
+                        )}
+                        {hold === "due" && (
+                          <ReportHoldPill state={hold} lang={lang} />
+                        )}
                         {row.changed_since_approval && (
                           <span
                             className={statusPillClass({ tone: "warning" })}
@@ -456,7 +523,7 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** One published game: its state, its live release, its checks and what staff can do. */
-function PublishedGame({
+export function PublishedGame({
   lang,
   item,
   quarterDays,
@@ -475,7 +542,12 @@ function PublishedGame({
   const [error, setError] = useState<string | null>(null);
   const [need, setNeed] = useState<SignInNeed | null>(null);
   const latest = check ?? item.last_check;
-  const hidden = hiddenReasonLabel(item.hidden_reason, lang);
+  const hold = reportHoldState(item);
+  const hidden = hold
+    ? reportHoldText(hold, item.report_hold, lang)
+    : item.status === "hidden"
+      ? hiddenReasonLabel(item.hidden_reason, lang)
+      : null;
 
   async function checkNow() {
     if (!item.live_release_id || checking) return;
@@ -539,11 +611,18 @@ function PublishedGame({
     >
       <header className="flex-none border-b border-line px-4 pt-3 pb-3.5 sm:px-5">
         <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span
-            className={statusPillClass({ tone: arcadeStatusTone(item.status) })}
-          >
-            {arcadeStatusLabel(item.status, lang)}
-          </span>
+          {hold === "applied" ? (
+            <ReportHoldPill state={hold} lang={lang} />
+          ) : (
+            <span
+              className={statusPillClass({
+                tone: arcadeStatusTone(item.status),
+              })}
+            >
+              {arcadeStatusLabel(item.status, lang)}
+            </span>
+          )}
+          {hold === "due" && <ReportHoldPill state={hold} lang={lang} />}
           {item.flagged && (
             <span className={statusPillClass({ tone: "danger" })}>
               {tri(lang, "Bloqueado", "Blocked", "Bloqueado")}
@@ -586,8 +665,11 @@ function PublishedGame({
             )}
           </div>
         </div>
-        {hidden && item.status === "hidden" && (
-          <p className="m-0 mt-2 text-12 leading-normal text-warning">
+        {hidden && (
+          <p
+            className="m-0 mt-2 text-12 leading-normal text-warning"
+            data-hidden-reason={hold ? "reports" : item.hidden_reason}
+          >
             {hidden}
           </p>
         )}
@@ -599,6 +681,15 @@ function PublishedGame({
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="grid min-w-0 content-start gap-6 px-4 py-4 sm:px-5">
           <div className="flex min-w-0 flex-wrap gap-2">
+            {hold && (
+              <ReleaseHoldAction
+                lang={lang}
+                appId={item.app_id}
+                state={hold}
+                reports={null}
+                onDone={onChanged}
+              />
+            )}
             <button
               type="button"
               className={consoleButtonClass({ size: "sm" })}
