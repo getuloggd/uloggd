@@ -504,7 +504,11 @@ function ReleaseBody({
       await work();
     } catch (error) {
       const failed = portalFailure(error, lang);
-      const marked = fieldRefusal(failed);
+      // Only a draft draws its fields. A release past it (one made live,
+      // refused for its address or its domain) shows its facts instead, so
+      // the refusal's own words stand rather than "some fields are not
+      // right" about inputs that are not on screen.
+      const marked = draft && !removed ? fieldRefusal(failed) : null;
       setFailure(marked ? invalidMessage(lang) : failed);
       if (marked) {
         setInvalid(marked.invalid);

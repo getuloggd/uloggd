@@ -27,7 +27,7 @@ import {
 import { announceAppsChanged } from "@/features/developers/components/portal/portal-ui";
 import { ApiError, api } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-import { withDraftMedia, withReleaseCheck } from "./portal-rules";
+import { refusalField, withDraftMedia, withReleaseCheck } from "./portal-rules";
 import { signInNeedFor, type SignInNeed } from "./sign-in-again";
 
 /**
@@ -63,6 +63,8 @@ type ArcadePortalData = {
   refresh: () => Promise<void>;
   /** After a write that answered the whole app. */
   storeApp: (app: ArcadeOwnerView) => void;
+  /** After the developer terms were accepted again (`POST /terms`). */
+  storeTerms: (terms: Eligibility["terms"]) => void;
   /** After a write that answered one release. */
   storeRelease: (release: Release) => void;
   /** After the store page's draft was saved or submitted. */
@@ -122,7 +124,7 @@ export function portalFailure(error: unknown, lang: UiLang): PortalFailure {
     reason: refusal.reason,
     need: signInNeedFor(refusal.reason),
     message: arcadeErrorMessage(error, lang),
-    field: typeof field === "string" ? field : null,
+    field: refusalField(refusal.reason, field),
     check:
       typeof check === "object" && check !== null ? (check as UrlCheck) : null,
   };
@@ -191,6 +193,14 @@ export function ArcadePortalProvider({
       current.phase === "ready" ? { ...current, app } : current,
     );
     announceAppsChanged();
+  }, []);
+
+  const storeTerms = useCallback((terms: Eligibility["terms"]) => {
+    setState((current) =>
+      current.phase === "ready"
+        ? { ...current, eligibility: { ...current.eligibility, terms } }
+        : current,
+    );
   }, []);
 
   const storeRelease = useCallback((release: Release) => {
@@ -271,6 +281,7 @@ export function ArcadePortalProvider({
       reload,
       refresh,
       storeApp,
+      storeTerms,
       storeRelease,
       storeListing,
       storeCheck,
@@ -283,6 +294,7 @@ export function ArcadePortalProvider({
       reload,
       refresh,
       storeApp,
+      storeTerms,
       storeRelease,
       storeListing,
       storeCheck,

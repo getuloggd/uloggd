@@ -12,10 +12,12 @@ import {
 } from "react";
 import {
   ArrowUpRight,
+  Ban,
   Check,
   Gamepad2,
   LoaderCircle,
   Trash2,
+  TriangleAlert,
   X,
 } from "lucide-react";
 import { RelativeTime } from "@/components/shared/relative-time";
@@ -29,6 +31,7 @@ import {
   type Eligibility,
 } from "@/features/arcade/contracts";
 import { arcadeStoreHref } from "@/features/arcade/arcade-links";
+import { arcadeRefusalMessage } from "@/features/arcade/refusal-messages";
 import { arcadeGuideHref } from "@/features/docs/docs-links";
 import {
   dialogOverlay,
@@ -41,6 +44,7 @@ import {
   portalPrimary,
   portalSecondary,
 } from "@/features/developers/components/portal/portal-ui";
+import { ARCADE_DEVELOPER_TERMS_VERSION } from "@/features/legal/legal-versions";
 import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -67,9 +71,7 @@ import {
 } from "./next-step";
 import { rejectedListing } from "./portal-rules";
 import { ArcadeSignInAgain } from "./sign-in-again";
-
-/** The Arcade developer terms' version this build shows and accepts. */
-export const ARCADE_TERMS_VERSION = "2026-10-13";
+import { ArcadeTermsDialog } from "./terms-dialog";
 
 /** How old an account must be to publish, in days. */
 const ACCOUNT_AGE_DAYS = 30;
@@ -101,38 +103,70 @@ function criteria(
   const termsOk =
     eligibility.terms.accepted !== null &&
     eligibility.terms.accepted === eligibility.terms.current;
+  const invitation: Criterion = {
+    key: "allowlisted",
+    ok: eligibility.allowlisted,
+    title: t(
+      "Convite para a prévia",
+      "Preview invitation",
+      "Invitación a la vista previa",
+    ),
+    said: eligibility.allowlisted ? (
+      t(
+        "Sua conta foi convidada.",
+        "Your account was invited.",
+        "Tu cuenta fue invitada.",
+      )
+    ) : (
+      <>
+        {t(
+          "O Arcade está em prévia fechada, aberto só a contas convidadas pela equipe do uloggd. ",
+          "Arcade is in a closed preview, open only to accounts the uloggd team invited. ",
+          "Arcade está en vista previa cerrada, abierto solo a cuentas invitadas por el equipo de uloggd. ",
+        )}
+        {t(
+          "Peça um convite pelo contato da página ",
+          "Ask for an invitation through the contact on the ",
+          "Pide una invitación con el contacto de la página ",
+        )}
+        {link(`/${lang}/about`, t("Sobre nós", "About us", "Sobre nosotros"))}
+        {t(".", " page.", ".")}
+      </>
+    ),
+  };
+  // Open publishing (0130) needs no invitation: an invited account has
+  // nothing more to meet (the heading says it is invited), and any other
+  // holds up to the limit of games that are not removed.
+  const { used, limit } = eligibility.arcade_apps;
+  const publishing: Criterion[] = !eligibility.open_publishing
+    ? [invitation]
+    : limit === null
+      ? []
+      : [
+          {
+            key: "arcade_apps",
+            ok: used < limit,
+            title: t(
+              `Jogos no Arcade: ${used} de ${limit}`,
+              `Arcade games: ${used} of ${limit}`,
+              `Juegos en Arcade: ${used} de ${limit}`,
+            ),
+            said:
+              used < limit
+                ? t(
+                    `Uma conta sem convite publica até ${limit} ${limit === 1 ? "jogo" : "jogos"}.`,
+                    `An account without an invitation publishes up to ${limit} ${limit === 1 ? "game" : "games"}.`,
+                    `Una cuenta sin invitación publica hasta ${limit} ${limit === 1 ? "juego" : "juegos"}.`,
+                  )
+                : t(
+                    "Você chegou ao limite de jogos no Arcade. Os jogos removidos do Arcade não contam.",
+                    "You reached the limit of Arcade games. Games removed from Arcade do not count.",
+                    "Llegaste al límite de juegos en Arcade. Los juegos quitados de Arcade no cuentan.",
+                  ),
+          },
+        ];
   return [
-    {
-      key: "allowlisted",
-      ok: eligibility.allowlisted,
-      title: t(
-        "Convite para a prévia",
-        "Preview invitation",
-        "Invitación a la vista previa",
-      ),
-      said: eligibility.allowlisted ? (
-        t(
-          "Sua conta foi convidada.",
-          "Your account was invited.",
-          "Tu cuenta fue invitada.",
-        )
-      ) : (
-        <>
-          {t(
-            "O Arcade está em prévia fechada, aberto só a contas convidadas pela equipe do uloggd. ",
-            "Arcade is in a closed preview, open only to accounts the uloggd team invited. ",
-            "Arcade está en vista previa cerrada, abierto solo a cuentas invitadas por el equipo de uloggd. ",
-          )}
-          {t(
-            "Peça um convite pelo contato da página ",
-            "Ask for an invitation through the contact on the ",
-            "Pide una invitación con el contacto de la página ",
-          )}
-          {link(`/${lang}/about`, t("Sobre nós", "About us", "Sobre nosotros"))}
-          {t(".", " page.", ".")}
-        </>
-      ),
-    },
+    ...publishing,
     {
       key: "two_factor",
       ok: eligibility.two_factor,
@@ -336,7 +370,9 @@ function CriterionRow({ item }: { item: Criterion }) {
  * The Arcade section's first page: whether the account may publish, and
  * turning Arcade on with an address and the developer terms; once on, the
  * game's state, its live release, its store page, its players' data events,
- * what happened to it, and removing it from Arcade.
+ * what happened to it, and removing it from Arcade. A block staff put on the
+ * account comes first on both, and, once on, so do terms that changed since
+ * the account accepted them.
  */
 export function ArcadeOverview({
   lang,
@@ -350,41 +386,60 @@ export function ArcadeOverview({
   const here = usePathname() ?? "";
   const list = criteria(eligibility, lang, here);
   const missing = list.filter((one) => !one.ok && one.key !== "terms");
+  const open = eligibility.open_publishing;
 
   if (!app)
     return (
       <div className="flex flex-col gap-6">
+        {eligibility.blocked && <BlockedNotice lang={lang} />}
         <section
           className={cn(portalCard, "flex flex-col gap-4 p-5 sm:p-6")}
           aria-labelledby="arcade-requirements"
         >
           <div className="flex flex-col gap-1.5">
-            <h2
-              id="arcade-requirements"
-              className="text-17 font-semibold text-fg"
-            >
-              {tri(lang, "Requisitos", "Requirements", "Requisitos")}
-            </h2>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              <h2
+                id="arcade-requirements"
+                className="text-17 font-semibold text-fg"
+              >
+                {tri(lang, "Requisitos", "Requirements", "Requisitos")}
+              </h2>
+              {open && eligibility.allowlisted && (
+                <span
+                  className={statusPillClass({ tone: "brand" })}
+                  data-arcade-invited
+                >
+                  {tri(lang, "Convidado", "Invited", "Invitado")}
+                </span>
+              )}
+            </div>
             <p className="text-13 leading-relaxed text-dim">
               {tri(
                 lang,
                 "O banco de dados confere cada um quando você ativa o Arcade. Os que faltam dizem como resolver.",
                 "The database checks each one when you enable Arcade. The ones missing say how to fix them.",
                 "La base de datos comprueba cada uno cuando activas Arcade. Los que faltan dicen cómo resolverlos.",
-              )}{" "}
-              <Link
-                href={arcadeGuideHref(lang, "invite")}
-                className="font-semibold text-brand-bright no-underline hover:underline"
-                data-ui
-                data-arcade-guide="invite"
-              >
-                {tri(
-                  lang,
-                  "Como funciona a prévia",
-                  "How the preview works",
-                  "Cómo funciona la vista previa",
-                )}
-              </Link>
+              )}
+              {/* The guide's part on the invitation, which holds only while
+                  publishing is by invitation. */}
+              {!open && (
+                <>
+                  {" "}
+                  <Link
+                    href={arcadeGuideHref(lang, "invite")}
+                    className="font-semibold text-brand-bright no-underline hover:underline"
+                    data-ui
+                    data-arcade-guide="invite"
+                  >
+                    {tri(
+                      lang,
+                      "Como funciona a prévia",
+                      "How the preview works",
+                      "Cómo funciona la vista previa",
+                    )}
+                  </Link>
+                </>
+              )}
             </p>
           </div>
           <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
@@ -393,14 +448,105 @@ export function ArcadeOverview({
             ))}
           </ul>
         </section>
-        <EnableForm lang={lang} ready={missing.length === 0} />
+        <EnableForm
+          lang={lang}
+          unmet={missing.length > 0}
+          blocked={eligibility.blocked}
+        />
       </div>
     );
 
-  return <EnabledOverview lang={lang} app={app} />;
+  return (
+    <EnabledOverview
+      lang={lang}
+      app={app}
+      blocked={eligibility.blocked}
+      terms={eligibility.terms}
+    />
+  );
 }
 
-function EnableForm({ lang, ready }: { lang: UiLang; ready: boolean }) {
+/**
+ * Staff blocked the account from publishing (`publisher_blocked`), invited
+ * or not: said first, in the refusal's own words, since the database refuses
+ * enabling, saving, checking, sending and going live until it is lifted.
+ */
+function BlockedNotice({ lang }: { lang: UiLang }) {
+  return (
+    <div
+      className="flex min-w-0 items-start gap-3 rounded-16 border border-danger/30 bg-danger/6 p-5 sm:p-6"
+      data-arcade-blocked
+    >
+      <Ban size={17} className="mt-0.5 flex-none text-danger" aria-hidden />
+      <p className="text-14 leading-relaxed font-semibold text-pretty text-fg">
+        {arcadeRefusalMessage("publisher_blocked", lang)}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The developer terms changed since the account accepted them: until it
+ * accepts the new version, the database refuses sending releases and store
+ * pages and going live (`terms_required`). The way to accept is a dialog
+ * here, not enabling anything again.
+ */
+function TermsChanged({
+  lang,
+  accepted,
+}: {
+  lang: UiLang;
+  accepted: string | null;
+}) {
+  return (
+    <section
+      className="flex flex-col gap-3 rounded-16 border border-warning/40 bg-warning/10 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-6"
+      aria-labelledby="arcade-terms-changed"
+      data-arcade-terms-changed
+    >
+      <p
+        id="arcade-terms-changed"
+        className="flex min-w-0 flex-1 items-start gap-3 text-14 leading-relaxed font-semibold text-pretty text-fg"
+      >
+        <TriangleAlert
+          size={17}
+          className="mt-0.5 flex-none text-warning"
+          aria-hidden
+        />
+        <span className="min-w-0">
+          {tri(
+            lang,
+            "Os termos do Arcade mudaram. Aceite a nova versão para enviar lançamentos e páginas da loja.",
+            "The Arcade terms changed. Accept the new version to submit releases and store pages.",
+            "Los términos de Arcade cambiaron. Acepta la nueva versión para enviar lanzamientos y páginas de la tienda.",
+          )}
+        </span>
+      </p>
+      <ArcadeTermsDialog lang={lang} accepted={accepted}>
+        <button
+          type="button"
+          className={cn(portalPrimary, "w-full flex-none sm:w-auto")}
+          data-ui
+        >
+          {tri(lang, "Ler e aceitar", "Read and accept", "Leer y aceptar")}
+        </button>
+      </ArcadeTermsDialog>
+    </section>
+  );
+}
+
+function EnableForm({
+  lang,
+  unmet,
+  blocked,
+}: {
+  lang: UiLang;
+  /** A requirement above is not met. */
+  unmet: boolean;
+  /** Staff blocked the account, as the notice above says. */
+  blocked: boolean;
+}) {
+  const ready = !unmet && !blocked;
   const { appId, storeApp } = useArcadePortal();
   const slugId = useId();
   const [slug, setSlug] = useState("");
@@ -418,7 +564,7 @@ function EnableForm({ lang, ready }: { lang: UiLang; ready: boolean }) {
     try {
       const { data } = await api.post<ArcadeAppResponse>(arcadePath(appId), {
         slug: clean,
-        terms_version: ARCADE_TERMS_VERSION,
+        terms_version: ARCADE_DEVELOPER_TERMS_VERSION,
       });
       storeApp(data.app);
     } catch (error) {
@@ -510,13 +656,13 @@ function EnableForm({ lang, ready }: { lang: UiLang; ready: boolean }) {
           </a>
           {tri(
             lang,
-            `, versão ${ARCADE_TERMS_VERSION}.`,
-            `, version ${ARCADE_TERMS_VERSION}.`,
-            `, versión ${ARCADE_TERMS_VERSION}.`,
+            `, versão ${ARCADE_DEVELOPER_TERMS_VERSION}.`,
+            `, version ${ARCADE_DEVELOPER_TERMS_VERSION}.`,
+            `, versión ${ARCADE_DEVELOPER_TERMS_VERSION}.`,
           )}
         </span>
       </label>
-      {!ready && (
+      {unmet && (
         <p className="text-13 leading-relaxed text-muted">
           {tri(
             lang,
@@ -578,9 +724,13 @@ function SummaryCard({
 function EnabledOverview({
   lang,
   app,
+  blocked,
+  terms,
 }: {
   lang: UiLang;
   app: ArcadeOwnerView;
+  blocked: boolean;
+  terms: Eligibility["terms"];
 }) {
   const { appId } = useArcadePortal();
   const base = `/${lang}/developers/applications/${appId}/arcade`;
@@ -600,10 +750,24 @@ function EnabledOverview({
   const notice = app.notice;
   const flagged = notice?.kind === "flagged";
   const onAir = app.status === "listed" && !flagged;
-  const hidden = hiddenReasonLabel(
-    (notice?.kind === "hidden" ? notice.reason : null) ?? app.hidden_reason,
-    lang,
-  );
+  const hiddenWhy =
+    (notice?.kind === "hidden" ? notice.reason : null) ?? app.hidden_reason;
+  // Reports reached a hold (0132): the game is down until a person decides,
+  // which is all the developer is told; a hold that is only due is never
+  // said.
+  const reportHold = app.status === "hidden" && hiddenWhy === "reports";
+  const hidden = reportHold
+    ? tri(
+        lang,
+        "O jogo saiu do ar enquanto a moderação analisa denúncias. Toda ocultação automática é revisada por uma pessoa.",
+        "The game was taken down while moderation looks at reports. A person reviews every automatic hide.",
+        "El juego se retiró mientras moderación revisa denuncias. Una persona revisa cada ocultación automática.",
+      )
+    : hiddenReasonLabel(hiddenWhy, lang);
+  // Terms newer than the ones the account accepted refuse every submission,
+  // so they come first; a removed game has nothing left to send.
+  const termsChanged =
+    app.status !== "removed" && terms.accepted !== terms.current;
   const staffReason =
     notice && notice.kind !== "hidden" && notice.reason?.trim()
       ? notice.reason.trim()
@@ -643,6 +807,8 @@ function EnabledOverview({
 
   return (
     <div className="flex flex-col gap-6">
+      {blocked && <BlockedNotice lang={lang} />}
+      {termsChanged && <TermsChanged lang={lang} accepted={terms.accepted} />}
       <NextStepCard lang={lang} app={app} />
       <section
         className={cn(portalCard, "flex flex-col gap-3 p-5 sm:p-6")}
@@ -686,7 +852,12 @@ function EnabledOverview({
           </p>
         ) : (
           <>
-            <p className="text-13 leading-relaxed text-dim">{statusText}</p>
+            <p
+              className="text-13 leading-relaxed text-dim"
+              data-arcade-report-hold={reportHold || undefined}
+            >
+              {statusText}
+            </p>
             {staffReason && (
               <div
                 className="flex flex-col gap-1 rounded-12 border border-danger/30 bg-danger/6 px-4 py-3"

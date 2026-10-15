@@ -74,6 +74,16 @@ const STATES: [NextStepKey, ArcadeOwnerSummary, RegExp][] = [
   ],
   ["flagged", summary({ ...live, notice: "flagged" }), /^Bloqueado/],
   [
+    "hidden_reports",
+    summary({
+      ...live,
+      status: "hidden",
+      hidden_reason: "reports",
+      notice: "hidden",
+    }),
+    /^Fora do ar enquanto a moderação analisa denúncias\.$/,
+  ],
+  [
     "hidden_invariant",
     summary({
       ...live,
@@ -249,7 +259,12 @@ test("only the steps that name the game's state have nothing to do", () => {
   const stateOnly = STATES.filter(
     ([, state]) => !isActionable(arcadeNextStep(state)),
   ).map(([key]) => key);
-  assert.deepEqual(stateOnly, ["removed", "suspended", "flagged"]);
+  assert.deepEqual(stateOnly, [
+    "removed",
+    "suspended",
+    "flagged",
+    "hidden_reports",
+  ]);
 });
 
 test("a refused store page stops counting once a newer one is in review", () => {

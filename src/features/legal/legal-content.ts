@@ -4,10 +4,9 @@ export type LegalDocument =
   "terms" | "privacy" | "cookies" | "child-safety" | "arcade-developer-terms";
 
 /**
- * The version of the Arcade developer terms a publisher accepts. The database
- * stores it with the sha256 of the document's text in both languages
- * (`features/arcade/server/terms.ts`), so any change to the wording below is
- * a new version and a new acceptance.
+ * The version of the Arcade developer terms a publisher accepts, kept in
+ * `legal-versions.ts` so client pages can name it without this text. Any
+ * change to the wording below is a new version and a new acceptance.
  *
  * DRAFT: the Arcade developer terms, and the Arcade paragraphs added to the
  * Privacy Policy, the Cookie Policy and the Terms of Use on 2026-10-13, were
@@ -20,7 +19,7 @@ export type LegalDocument =
  * inside the hash, and bump the version; until then no publisher whose
  * controller is outside Brazil is approved.
  */
-export const ARCADE_DEVELOPER_TERMS_VERSION = "2026-10-13";
+export { ARCADE_DEVELOPER_TERMS_VERSION } from "./legal-versions";
 
 type Section = { title: string; paragraphs: string[]; bullets?: string[] };
 export type LegalContent = {

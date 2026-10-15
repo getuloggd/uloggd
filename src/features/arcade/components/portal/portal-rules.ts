@@ -108,6 +108,50 @@ export function releaseFieldShown(field: string | null | undefined) {
   );
 }
 
+/**
+ * The input a refusal is about: the one the server named, or the entry URL
+ * for `domain_too_new`, which the database raises about the domain of the
+ * release's entry URL without naming the input.
+ */
+export function refusalField(
+  reason: string | null | undefined,
+  field: unknown,
+): string | null {
+  if (typeof field === "string" && field) return field;
+  return reason === "domain_too_new" ? "entry_url" : null;
+}
+
+/**
+ * An address as it will be saved, when that is not what was typed. The
+ * server takes printable ASCII only, so a name with accents or another
+ * script goes in the form the browser's URL parser writes (`xn--` labels,
+ * a path percent-encoded), the form Arcade stores and shows everywhere.
+ * Null when the text is already ASCII, has an ASCII control character (which
+ * the parser would drop unseen) or does not parse: then it is sent as typed,
+ * and the form's own rules say what is wrong. A third party is saved as its
+ * origin.
+ */
+export function savedUrl(
+  input: string,
+  as: "url" | "origin" = "url",
+): string | null {
+  const typed = input.trim();
+  const codes = [...typed].map((one) => one.codePointAt(0) ?? 0);
+  if (!codes.some((code) => code > 0x7f)) return null;
+  if (codes.some((code) => code < 0x20 || code === 0x7f)) return null;
+  let url: URL;
+  try {
+    url = new URL(typed);
+  } catch {
+    return null;
+  }
+  const saved =
+    as === "origin" && url.pathname === "/" && !url.search && !url.hash
+      ? url.origin
+      : url.href;
+  return saved === typed ? null : saved;
+}
+
 /** The paths a set of refused paths marks at `path`, the schema's way. */
 export function pathRefused(paths: Iterable<string>, path: string) {
   for (const one of paths)
