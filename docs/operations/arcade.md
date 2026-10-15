@@ -2,8 +2,10 @@
 
 How Arcade is run in production: its secrets, the Cloudflare rules it needs,
 the phase 0 browser checks, the background work, re-review sampling, the kill
-switch and the takedown runbook, how reviewers and mystery shoppers work, and
-how the SDK is published. The design and
+switch and the takedown runbook, how reviewers and mystery shoppers work, how
+the SDK is published, and since phase 2b the publishing controls: what each
+setting means, the checklist before a switch goes on, the Public Suffix
+List, the network denylist, network lookups and report holds. The design and
 its reasons are in `docs/architecture/arcade.md`; the section numbers below
 refer to it.
 
@@ -20,6 +22,10 @@ app.
 | `ARCADE_DISPATCH_SECRET`                             | Every replica's environment | Guards `/api/arcade/recheck` and `/api/arcade/deliver-event`. Without it the worker does not start |
 | `REDIS_URL`                                          | Already set                 | Arcade's caches share the catalogue's Redis; without it every read goes to PostgreSQL              |
 | `ARCADE_E2E_ORIGINS`, `ARCADE_E2E_HEARTBEAT_SECONDS` | Test runs only              | Ignored unless `ULOGGD_E2E=1`, which `check-production-env.mjs` refuses                            |
+
+Phase 2b adds no variable: its switches and values live in
+`private.arcade_settings` and change in the console (Arcade, Acesso), and the
+Public Suffix List is part of the build.
 
 Both secrets are `required: false` in `scripts/deploy/production-env.mjs`:
 the site runs without them, with Arcade's identity, data events and re-checks
@@ -212,16 +218,22 @@ replica unless `ULOGGD_MAINTENANCE=1`, and only with `DATABASE_URL` and
 1. it claims due re-checks (`private.claim_arcade_rechecks(4)`) and posts each
    `{id, token}` to its own replica's `POST /api/arcade/recheck`, which runs the
    check and completes it;
-2. when `ARCADE_ID_KEYS` is set, it claims data events
+2. since phase 2b, it settles the report holds that are due
+   (`select * from private.settle_arcade_report_holds(10)`), every tick. A
+   try-lock inside the function makes another replica's call at the same
+   moment answer nothing, and games another transaction holds are skipped
+   until the next minute, so it never waits and is safe on every replica.
+   Its failures are its own, as the draw's (see "Report holds");
+3. when `ARCADE_ID_KEYS` is set, it claims data events
    (`private.claim_arcade_data_events(10)`) and posts each to
    `/api/arcade/deliver-event`, which signs and sends it;
-3. hourly, it runs `private.prune_arcade()`;
-4. since phase 1.5, hourly too, after the prune and only on a tick whose
+4. hourly, it runs `private.prune_arcade()`;
+5. since phase 1.5, hourly too, after the prune and only on a tick whose
    claims and prune succeeded, it asks for the weekly re-review draw
    (`select private.sample_arcade_rereviews()`). Every replica asks; the
    database draws once per ISO week (a try-lock and the week's row, in the
    draw's own transaction), and answers null to every other ask. A failure
-   waits for the next hour and never holds up steps 1 to 3 (see "Re-review
+   waits for the next hour and never holds up steps 1 to 4 (see "Re-review
    sampling").
 
 Every claim has a lease and a token in PostgreSQL, so the replicas share the
@@ -235,6 +247,9 @@ ends. Its log lines, each written once per outage rather than per try:
 | `[arcade] Redis unavailable; reading the database`                       | A web worker could not reach Redis; Arcade reads PostgreSQL until it can (at most once a minute)                                                              |
 | `[arcade] re-reviews for the week of <week>: <n> quarterly, <n> sampled` | This replica made the week's draw. Once a week across all replicas; nothing is logged when another replica drew, or the week was drawn already                |
 | `[arcade] re-review sampling failed; it will be retried`                 | The draw failed (0129 not applied yet, a lock or statement timeout). Once per run of failures; retried an hour later. The claims and the prune are unaffected |
+| `[arcade] report holds hid N game(s)`                                    | This replica's settle hid N games for reports (phase 2b). Never names a game; read Publicados, filtered to "Escondido por denúncias"                          |
+| `[arcade] report holds paused; they will be retried`                     | The settle failed (0132 not applied yet, a timeout). Once per run of failures; asked again the next minute. Everything else in the tick is unaffected         |
+| `[arcade] network facts unavailable; checks record none`                 | A web worker could not read the network facts cache (phase 2b), so its checks record no facts. At most once a minute; never a host or an address              |
 
 ### Re-checks
 
@@ -276,7 +291,10 @@ Errors are codes, never hosts: `dns_failed`, `address_refused` (the name
 resolved to a private, reserved or IPv4-embedding address), `timeout`,
 `tls_failed`, `too_large`, `connection_failed`, `url_invalid`, `url_denied`,
 and for the proof `proof_status`, `proof_invalid`, `proof_too_large`,
-`proof_app_missing`.
+`proof_app_missing`. Since phase 2b every check also records its host's
+registrable domain and, with `network_lookups` on, the network facts; those
+never fail a check, and their errors live in the facts, not in `error` (see
+"Network lookups").
 
 ### Data events
 
@@ -304,6 +322,12 @@ automatically.
 (`src/features/arcade/server/arcade-cache.ts`). Every change to an app's
 playability deletes its keys; with Redis down every read goes to PostgreSQL,
 and an invalidation that could not reach Redis is bounded by the 30 s TTL.
+Since phase 2b, adding or lifting a host denylist entry forgets the keys of
+the live games it covers, and releasing a report hold forgets its game's. A
+game the worker hides for reports keeps its keys until they expire (the
+worker has no Redis client), so for up to 30 s after a hold applies a launch
+may still start and a running frame keep beating; then the frame closes with
+4010 at its next heartbeat.
 
 ## Kill switch
 
@@ -323,10 +347,17 @@ notification; the request then deletes the Redis keys. From then on:
   share it with a cross-site frame).
 
 A site ban also adds the exact hosts of the developer's releases to the
-denylist. Their site keeps existing; uloggd stops framing it.
+denylist and, since phase 2b, their registrable domains (`*.` and the
+domain), unless another account holds something under one; that domain is
+withheld and the other accounts' live games under it are sent to a covert
+re-review (source `domain_withheld`; claim and decide them as any other).
+Their site keeps existing; uloggd stops framing it. The `banned` line on each
+game's timeline lists `domains_denied` and `domains_withheld`.
 
 Restrictive actions never wait for a passkey: suspend, set a flag, reject,
-schedule a re-review, add a denylist entry. Undoing them does.
+schedule a re-review, add a denylist entry, and since phase 2b block a
+publisher, add a network denylist entry and turn a switch off. Undoing them
+does, and so does releasing a report hold.
 
 ## Takedown runbook
 
@@ -483,6 +514,223 @@ commits that week's row there, and a second run in the same week then draws
 nothing. The database tests make their draws inside rolled-back
 transactions, which delete the week's row first.
 
+## Publishing controls (phase 2b)
+
+Migrations 0130 to 0132 (`arcade.md` 2.2, 3.1, 3.3, 8.1, 10.4). Everything
+here is changed in the console, Arcade, Acesso, by an ADMIN, and every
+change writes an `ARCADE_ACCESS_CHANGED` audit line.
+
+### What each setting means
+
+| Setting                              | Default | Range                        | What it does                                                                                                                                                                                                              |
+| ------------------------------------ | ------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open_publishing`                    | off     | on, off                      | Accounts need no invitation to publish. Refused (`terms_not_ready`) until the terms counsel approved for it are published by the 2i migration; the console shows it locked until then                                     |
+| `open_publisher_app_limit`           | 3       | 1 to 10                      | How many Arcade games that are not removed an account that is not invited may hold. Lowering it never touches games already enabled. Only acts with open publishing on                                                    |
+| `allow_idn`                          | off     | on, off                      | Releases may name internationalized (`xn--`) hosts that pass the IDN label rules. Off refuses saving, submitting and going live with one; it hides no game already live                                                   |
+| `network_lookups`                    | off     | on, off                      | Checks ask RDAP about the domain and RIPEstat about the addresses, and keep what they learn. Off: no outbound lookup at all, and no network denial or domain age can refuse anything                                      |
+| `min_domain_age_days`                | 0       | 0 to 90                      | For accounts that are not invited, submitting, approving and going live refuse a domain registered more recently (`domain_too_new`). 0 is no minimum. Acts only with `network_lookups` on, and only when the age is known |
+| `report_hold_mode`                   | `off`   | `off`, `child_safety`, `all` | Whether reports can take a game off the air until a person looks: never, on one trusted child safety report, or also on enough weighted reports                                                                           |
+| `report_hold_threshold`              | 3.0     | 2 to 20, one decimal         | The weighted reports a volume hold needs (from two people at least)                                                                                                                                                       |
+| `report_hold_window_hours`           | 24      | 1 to 168                     | How far back reports count                                                                                                                                                                                                |
+| `report_hold_daily_cap`              | 5       | 0 to 50                      | Volume holds over a rolling 24 hours, across all games; past it, holds stop and the game's timeline says so                                                                                                               |
+| `report_hold_child_safety_daily_cap` | 5       | 0 to 50                      | The same for child safety holds, counted apart                                                                                                                                                                            |
+
+Turning `open_publishing`, `allow_idn` or `network_lookups` off, or
+`report_hold_mode` to `off`, works on any ADMIN session, without a passkey,
+so a lost passkey never keeps a switch on. Anything else (turning one on,
+changing a number, lowering a cap) needs an ADMIN signed in with a passkey;
+the console then offers to sign in again. The terms version, the consent
+version and `open_publishing_min_terms` are not settings: each changes only
+with its text, in a release and a migration.
+
+### Opening checklist
+
+Every switch defaults off, and the 2b build changes nothing players or
+developers see until one goes on. Before turning one on, all of its row must
+be true. The legal texts are in `docs/legal/arcade-phase-2-drafts.md`; they
+move into the site only in the counsel revision (2i).
+
+| Switch                    | Its legal text live                                                                                                                   | Also before                                                                                                                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allow_idn`               | Developer Terms section 1, the IDN paragraph                                                                                          | the 2b build on both replicas (an older replica's routes refuse every `xn--` host)                                                                                                                                                                                     |
+| `network_lookups`         | Developer Terms section 3 (the checks) and the Privacy Policy paragraph on lookups; the RIPD, LIA and record of processing cover them | RIPEstat's terms of use and fair-use rules and IANA's RDAP bootstrap terms read by the owner, and the endpoint names checked (`stat.ripe.net/data/network-info`, `as-overview`, `data.iana.org/rdap/dns.json`): written from the agent's own knowledge, unverified     |
+| `min_domain_age_days` > 0 | as `network_lookups`                                                                                                                  | `network_lookups` on: the age comes from RDAP                                                                                                                                                                                                                          |
+| `report_hold_mode`        | Developer Terms section 8 (report holds), the Terms of Use line on reports and the Privacy Policy paragraph on report weight          | the 2b build on both replicas (only its worker settles holds); a reviewer reachable to decide holds within a day; `child_safety` before `all`                                                                                                                          |
+| `open_publishing`         | Developer Terms section 2 with a new version, published by the 2i migration (`open_publishing_min_terms`)                             | the ECA Digital opinion and the other legal gates (`arcade.md` 14); a second named reviewer with a passkey; `report_hold_mode` at least `child_safety`; preferably `network_lookups` on with a domain age, so accounts that are not invited are judged on their domain |
+
+Publisher blocks, the whole-domain denial on a ban and the terms
+re-acceptance flow have no switch: they work as soon as the 2b build is
+deployed, on the general texts (Terms of Use section 4, Developer Terms
+section 8). Whether that is enough is question 7 for counsel.
+
+### Public Suffix List
+
+`registrableDomain` reads a copy of the Public Suffix List committed in
+`src/server/net/public-suffix-data.ts` (both sections, every rule as
+A-labels). Replicas never download it. The first copy is list version
+`2026-10-07_07-28-19_UTC`, downloaded 2026-10-15.
+
+Refresh it a few times a year, and whenever a hosting provider a game uses
+appears upstream as a public suffix (a provider missing from the copy reads
+as one ordinary domain, so a ban could deny all its customers' games, see
+"Open decisions"):
+
+1. On the workstation, `npm run psl:update` (it downloads
+   `https://publicsuffix.org/list/public_suffix_list.dat`, refuses a short or
+   oversized download or a rule it cannot read, and writes the module only
+   when all is well).
+2. `node --import tsx --test tests/unit/server/net/registrable-domain.test.mts tests/unit/server/net/public-suffix-data.test.mts`.
+3. Commit the module alone, and ship it with the next deploy. The file keeps
+   the list's MPL 2.0 notice.
+
+A refresh changes which domain a ban or a whole-domain entry denies from
+then on; entries already on the denylist stay as they were written. If a
+refresh shows that a denied `*.domain` is really a shared hosting suffix,
+an ADMIN lifts that entry in Acesso.
+
+### Publisher blocks
+
+Any staff member blocks an account in Acesso, by name, with a reason staff
+alone read (the console offers it to ADMINs). From then on the account
+cannot enable a game, save, check, submit or make live a release or a store
+page, or use the development URL (`publisher_blocked`); it can still
+withdraw a submission and remove a game, and its games stay live. To take a
+game down as well, suspend it. Lifting a block is an ADMIN's, on a passkey
+session. A developer who asks for a review writes to the About page's
+contact.
+
+### Network denylist
+
+An autonomous system (its number, without "AS") or a registrar (its name as
+the review's "Rede e domínio" card shows it; case does not matter), to
+**deny** or to **flag**:
+
+- **deny** refuses submitting, approving and making live a release whose
+  host's network or registrar matches (`url_denied` with `detail` `network`).
+  Use it for a network or registrar that has carried abuse more than once.
+- **flag** refuses nothing: the review card and the queue row ("Rede
+  marcada") say so, for the reviewer to weigh. Start there.
+
+Any staff member adds an entry or makes a flag a denial; an ADMIN on a
+passkey session lifts one or makes a denial a flag (add it again with the
+other action). Entries act only on checks that looked the network up, so
+nothing happens while `network_lookups` is off, and a game already live is
+not hidden by a new entry (see "Open decisions"): suspend it if it must go.
+
+### Network lookups
+
+With `network_lookups` on, each check makes at most one RDAP request about
+its domain and asks RIPEstat about up to four addresses, each at most 3 s,
+and only for facts older than 7 days (a failure is tried again after an
+hour). Answers are shared by every replica through the database. The
+requests leave each replica for `data.iana.org` (once a day per process),
+the registries' RDAP servers and `stat.ripe.net`, with the User-Agent
+`uloggd-arcade-check/1` and RIPEstat's `sourceapp=uloggd-arcade`. What is
+sent: the domain to RDAP, the server's addresses to RIPEstat, the ASN to its
+overview. Never the registrant's name or contacts back.
+
+**When a provider is down** (IANA, a registry's RDAP, RIPEstat), checks go on
+and pass or fail on their own gates. The facts record an error code
+(`bootstrap_failed`, `no_service`, `not_found`, `rate_limited`, `timeout`,
+`status`, ...), or keep the last answer that did not fail, which the next
+check retries. Nothing is logged for a provider failure; the
+`network facts unavailable` line means the database's cache could not be
+read. A domain whose registry lacks RDAP, or one under a private suffix
+(`me.github.io`), keeps recording `no_service` or `not_found` (asked again at
+most once an hour): its age stays unknown and `min_domain_age_days` never
+refuses it. To see how lookups fare,
+from an operations connection:
+
+```sql
+SELECT error, count(*) FROM private.arcade_domain_facts
+WHERE fetched_at > now() - interval '1 day' GROUP BY 1 ORDER BY 2 DESC;
+
+SELECT error, count(*) FROM private.arcade_address_facts
+WHERE fetched_at > now() - interval '1 day' GROUP BY 1 ORDER BY 2 DESC;
+```
+
+To stop all lookups at once (a provider asks, or the terms change), turn
+`network_lookups` off: no passkey needed, and the next check makes no
+request. Facts already kept stay with their checks and are pruned on
+schedule.
+
+### Report holds
+
+With `report_hold_mode` on, a game whose reports reach a hold is hidden a few
+minutes later by the worker ("Escondido por denúncias" in Publicados, and
+the `report holds hid` log line), and the developer gets the "hidden"
+notice in the inbox and as a push, not by email. A hold that is only due
+shows "Ocultação pendente"; the developer is not told.
+
+Every hold is decided by a person, within the takedown runbook's target for
+its reason (child safety within the hour while staff are online, scams the
+same day, the rest within two business days):
+
+1. Open the game in Publicados (filter "Escondido por denúncias") or its
+   `ARCADE_APP` case. The sentence under the pill says how many people
+   reported it, over how many hours, and the reason most gave.
+2. Play it and read the reports, as for any report.
+3. **The reports hold up**: suspend the game (Suspender) with the canned
+   reason; the hold no longer matters. For `CHILD_SAFETY`, follow the CSAM
+   steps of the takedown runbook.
+4. **They do not**: "Devolver ao ar" (passkey). With "Descartar as denúncias
+   que o esconderam" ticked, the default, the game's open reports are
+   dismissed with it. The game is listed again and re-checked within the
+   minute, the developer is told it is back, and for 7 days volume reports
+   cannot hold it again (a child safety report still can).
+5. A due hold that should not apply: "Cancelar ocultação" (passkey) drops it
+   before it does.
+
+When a cap stops a hold, the game's timeline gets "report_hold_capped" and
+the game stays up: check that game by hand, and consider raising the cap for
+the day. A brigade shows as many new accounts' reports on one game: they
+weigh little or nothing, and the 7 days after a release protect the game
+from repeats.
+
+## Open decisions, phase 2b
+
+Behaviour as built, which the owner has not confirmed. Each is a scope
+question, not a bug; changing one is a later migration.
+
+- **Live games stay live.** Turning `allow_idn` off, adding a network
+  denial, raising `min_domain_age_days` or blocking a publisher refuses new
+  submissions and go-lives, but hides no game already live: re-checks and
+  checks do not consult them. Staff suspend a game that must go.
+- **A ban can catch a shared host.** A ban's whole-domain denial (`*.domain`)
+  is decided with the vendored Public Suffix List. A shared hosting domain
+  missing from it reads as one customer's domain, so a ban can deny every
+  later account's games under it until an admin lifts the entry (another
+  account already holding something there withholds it). Keep the list
+  fresh; lift such an entry when it shows up.
+- **The top-level label** is exempt from the whole-script look-alike rule
+  (`.рус` and `.ком` are Cyrillic words made of Latin look-alikes), never from
+  the uloggd rule.
+- **No email when a hold hides a game**: the developer gets the inbox notice
+  and a push. Releasing a hold mails "back on Arcade", with staff's reason as
+  the note.
+- **The worker forgets no cache** for a game it hides, so it may launch and
+  beat for up to 30 s more. A route the worker posts to, which settles and
+  forgets, would close that gap.
+- **Report holds as designed**: caps over a rolling 24 hours, not a calendar
+  day; a hold on a game hidden for failing checks replaces that reason, and
+  releasing it relists the game and re-checks it at once; the 7-day shield
+  comes only from a release, not from a restore after a suspension; a child
+  safety hold has no shield; "Cancelar ocultação" and dismissing every open
+  report of the game (not only those that counted) are the console's
+  choices.
+- **Terms and a rolling deploy.** The terms route refuses a version other
+  than its build's; enabling Arcade (`POST /api/v1/account/apps/{id}/arcade`)
+  has no such guard, so during a deploy that moved the database's terms
+  version before the build, a third-party client could record the old text's
+  hash under the new version. The portal sends the build's version and is
+  not affected.
+- **Domains under a private suffix** (`me.github.io`) are not known to their
+  registry's RDAP, so their age is never known. Building an ICANN-only
+  registrable domain for RDAP is undecided.
+- **Network lookups fail open towards the last good answer**: a failed lookup
+  keeps the older answer that did not fail, so a denied registrar or network
+  cannot dodge the verdict by making its lookup fail.
+
 ## Publishing @uloggd/arcade-sdk (owner only; agents never publish)
 
 The SDK is published from the workstation by the owner, with npm org 2FA,
@@ -527,6 +775,19 @@ does.
       `cryptography` lives in `~/.cache/uloggd/arcade-examples-venv`, named by
       `ARCADE_EXAMPLES_PYTHON`, and the Python verifier passed (2026-10-14).
 
+## Owner to-dos (phase 2b)
+
+- [ ] Apply 0130, 0131 and 0132 in production before the build
+      (`npm run db:apply`, when the owner asks). Replica health enforces it
+      (below).
+- [ ] Read RIPEstat's and IANA's terms of use and check the endpoint names
+      before turning `network_lookups` on ("Opening checklist").
+- [ ] Send `docs/legal/arcade-phase-2-drafts.md` to counsel; each switch
+      waits for its text.
+- [ ] Decide the open decisions above, or confirm them.
+- [ ] Refresh the Public Suffix List when needed (`npm run psl:update`, then
+      commit); the copy in the build is from 2026-10-15.
+
 ## Rolling deploy
 
 Migrations 0125 to 0128 go first (`npm run db:apply`, when the owner asks),
@@ -556,3 +817,26 @@ time. The new build cannot run before 0129: its apps list calls
 - a new replica's worker on a database without 0129 logs
   `[arcade] re-review sampling failed` once and retries hourly; re-checks,
   data events and the prune are unaffected.
+
+**Phase 2b (0130 to 0132).** The three migrations first, in order, then the
+build, one replica at a time. The build calls what they create, and replica
+health checks it: `PRODUCT_SCHEMA` in `src/server/health/health-probes.ts`
+names one object of each, so a replica on the 2b build against a database
+without them answers `down` (HTTP 503, `checks.databaseSchema: false`). The
+deploy then prints `waiting: down: the database lacks a migration this build
+needs (db:apply)` and goes on by itself if the migrations are applied within
+its 15 minutes; otherwise it stops with the other replicas untouched, and
+the first one stays on the new build, failing what calls the missing
+functions until they exist (`docs/operations/local-ci-and-deploy.md`). While
+the build rolls:
+
+- a replica still on the previous build reports no `databaseSchema` key,
+  which the deploy reads as no verdict; its worker never settles holds (none
+  is scheduled while `report_hold_mode` is off), its checks store no
+  registrable domain, and a ban it handles denies exact hosts only;
+- its console sends only the old settings keys and does not know the new
+  actions, so change the 2b settings, blocks and network entries once the
+  roll has finished;
+- its routes refuse every `xn--` host before the database, which changes
+  nothing while `allow_idn` is off;
+- nothing a player sees changes, since every switch is off.

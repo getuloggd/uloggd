@@ -12,6 +12,7 @@ import {
 import {
   ARCADE_REFUSALS,
   ARCADE_REVIEW_REASONS,
+  ARCADE_URL_DENIED_DETAILS,
 } from "@/features/arcade/contracts.ts";
 import {
   ERROR_CODES,
@@ -317,6 +318,35 @@ test("the review policy lists every refusal reason the review console offers", a
         text.includes(`\`${reason}\``),
         `review${locale}.mdx lists ${reason}`,
       );
+  }
+});
+
+// A `url_denied` that says why (0130, 0131) is only useful to a developer who
+// can look the why up: each detail the API can send, and the domain age
+// refusal, are explained on the hosting page.
+test("the hosting page explains every detail a url_denied can carry, and the domain age refusal", async () => {
+  for (const locale of LOCALES) {
+    const text = await page("hosting", locale);
+    for (const word of [...ARCADE_URL_DENIED_DETAILS, "domain_too_new"])
+      assert.ok(
+        text.includes(`\`${word}\``),
+        `hosting${locale}.mdx explains ${word}`,
+      );
+  }
+});
+
+// The report hold criteria are published, their figures are not
+// (docs/architecture/arcade.md 10.4): a threshold, a window or a weight a
+// developer can read is one a brigade can aim at.
+test("the report holds section gives the criteria without a single figure", async () => {
+  for (const locale of LOCALES) {
+    const section = sectionOf(await page("review", locale), "report-holds");
+    assert.ok(section, `review${locale}.mdx has [#report-holds]`);
+    assert.doesNotMatch(
+      section,
+      /\d/,
+      `review${locale}.mdx [#report-holds] publishes a figure`,
+    );
   }
 });
 

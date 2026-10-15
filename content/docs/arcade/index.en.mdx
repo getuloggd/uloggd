@@ -54,11 +54,27 @@ The database checks every condition when you enable Arcade on an app:
 - the email is verified, and the account is at least 30 days old;
 - you are 18 or older;
 - you accepted the current Arcade developer terms;
-- the account is not banned from the site.
+- the account is not banned from the site, and staff have not blocked it
+  from publishing.
 
 An Arcade app is one of your developer apps, so it counts toward the 10 apps
 an account may have. Enabling Arcade reserves the app's slug, the address of
 its store page.
+
+**When the terms change.** uloggd records the version of the Arcade
+developer terms you accepted, with a hash of its text. When a new version
+comes out, **Overview** asks you to read and accept it. Until you do, you can
+still edit drafts, check URLs, use the development URL, withdraw a
+submission and remove a game, and your games already live stay live; but
+submitting a release or the store page, and making a release live, answer
+`403 forbidden` with `reason` `terms_required`.
+
+**A publishing block.** Staff can block an account from publishing. A
+blocked account cannot enable Arcade, edit, check, submit or make live
+anything, or save a development URL: those answer `403 forbidden` with
+`reason` `publisher_blocked`. It can still withdraw a submission and remove a
+game. To ask for a block to be reviewed, write to the contact on the
+[About us](/about) page.
 
 ## Preview status [#preview-status]
 

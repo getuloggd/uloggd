@@ -27,7 +27,11 @@ approving one would vouch for the other. So an origin belongs to one app.
 ## The URL rules [#url-rules]
 
 A release's entry URL must pass every rule below. The portal says which one
-failed: `url_invalid`, or `url_denied` for the denylist.
+failed: `url_invalid`, or `url_denied` for the denylist and the names uloggd
+never frames. A `url_denied` about an international name or about the network
+also carries `detail`, which says why (see
+[International names](/developers/docs/arcade/hosting#international-names)
+and [The domain and the network](/developers/docs/arcade/hosting#network-checks)).
 
 | Rule                | What passes                                                                                                                                                                                                                                                                                                            |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,7 +40,7 @@ failed: `url_invalid`, or `url_denied` for the denylist.
 | Credentials         | None: `https://user:pass@...` is refused.                                                                                                                                                                                                                                                                              |
 | Host                | Lowercase letters, digits and hyphens, at least two labels, at most 253 characters, no trailing dot. No IP address in any form.                                                                                                                                                                                        |
 | Reserved names      | No `localhost`, and nothing ending in `.localhost`, `.local`, `.internal`, `.lan`, `.home.arpa`, `.test`, `.example`, `.invalid` or `.onion`.                                                                                                                                                                          |
-| International names | No `xn--` label during the preview.                                                                                                                                                                                                                                                                                    |
+| International names | Written in ASCII (`xn--`), and accepted only while uloggd allows international names; otherwise `url_denied` with `detail` `idn`. See [International names](/developers/docs/arcade/hosting#international-names).                                                                                                      |
 | uloggd              | Nothing on `uloggd.com` or its subdomains, `blob.squarecloud.dev` or `*.squareweb.app`, and no host that spells "uloggd" once look-alike characters and hyphens are folded away (`u1oggd`, `ulo-ggd`).                                                                                                                 |
 | Path                | Normalised, at most 256 characters, without `..`, `//`, `%2e`, `%2f` or `%5c`.                                                                                                                                                                                                                                         |
 | Query and fragment  | None: uloggd adds its own query (see [The frame](/developers/docs/arcade/frame)).                                                                                                                                                                                                                                      |
@@ -57,6 +61,31 @@ proof file and no check.
   provider, and a name released there can be claimed by another of its
   customers.
 </Callout>
+
+## International names [#international-names]
+
+An address with characters outside ASCII, such as accented letters or
+another alphabet, has an ASCII form that starts with `xn--`: `jogo.ação.br`
+is `jogo.xn--ao-siap.br`. That is the form uloggd keeps and shows, to
+players and in the portal, so that no address passes for another.
+
+- **Send the ASCII form.** The API takes printable ASCII only, and refuses
+  anything else with `url_invalid`. The portal converts what you type and
+  shows the address it will save under the field.
+- **Allowed only while uloggd accepts them.** Otherwise saving, submitting
+  and making live a release that names one (the entry URL, the data events
+  URL or a third party) answer `url_denied` with `detail` `idn`, and `field`
+  naming the input.
+- **Even then, each label must read as one honest name**, or the answer is
+  `url_denied` with one of these in `detail`:
+
+| `detail`         | The label                                                                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `idn_invalid`    | does not decode, is not the form a browser writes, or holds something other than letters, marks, digits and inner hyphens (emoji, symbols, invisible characters)      |
+| `idn_script`     | mixes scripts, or digits of different systems, beyond the usual mixes (Latin with Han and kana, Han with Bopomofo or Hangul), or uses a script uloggd does not accept |
+| `idn_confusable` | is written in another alphabet with letters that pass for Latin ones, or reads as uloggd                                                                              |
+
+The development URL never takes an international name.
 
 ## The proof file [#proof-file]
 
@@ -130,6 +159,39 @@ shows **Changed since review**. It is not a refusal and hides nothing: updates
 within what was reviewed may stay on the same URL, and the rest needs a new
 release (see
 [What may change behind a URL](/developers/docs/arcade/hosting#what-may-change)).
+
+## The domain and the network [#network-checks]
+
+Every check records the registrable domain of the game's host: the name a
+registrar sells, found in the Public Suffix List, a public list uloggd keeps
+a copy of. `orbit.example.com` is under `example.com`; a host under a shared
+suffix such as `github.io` is a domain of its own. Working it out asks
+nothing of anyone. A check returned by the API carries it in
+`network.registrable_domain`.
+
+When uloggd turns on network lookups, a check also asks:
+
+- the domain registry's RDAP service, for the registrar, the dates of
+  registration, expiry and last change, the status and the name servers;
+- RIPEstat, run by RIPE NCC, for the network (ASN), its holder and the
+  prefix of up to four of the host's IP addresses.
+
+uloggd never keeps the name or the contacts of whoever registered the
+domain. What it learns is shown to moderators and is in your account's data
+export. A lookup that fails or finds nothing never fails a check.
+
+These can refuse a release when you submit it, when a moderator approves it
+and when you make it live:
+
+- `url_denied` with `detail` `network` and `field` `entry_url`: the host's
+  network or its registrar is on uloggd's denylist. Some entries only flag
+  the release for the reviewer.
+- `domain_too_new` (`409 conflict`): for an account that was not invited,
+  the domain was registered more recently than the minimum uloggd sets.
+
+Both need the lookups: while they are off, nothing about the network or the
+domain's age refuses a release. To ask for such a refusal to be reviewed,
+write to the contact on the [About us](/about) page.
 
 ## What may change behind a URL [#what-may-change]
 

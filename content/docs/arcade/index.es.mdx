@@ -61,11 +61,28 @@ aplicación:
 - el correo está verificado, y la cuenta tiene al menos 30 días;
 - tienes 18 años o más;
 - aceptaste los términos de desarrollador de Arcade vigentes;
-- la cuenta no está suspendida del sitio de forma permanente.
+- la cuenta no está suspendida del sitio de forma permanente, y el equipo no
+  la bloqueó para publicar.
 
 Una aplicación de Arcade es una de tus aplicaciones de desarrollador, así que
 cuenta para el límite de 10 aplicaciones por cuenta. Activar Arcade reserva el
 slug de la aplicación, la dirección de su página de la tienda.
+
+**Cuando cambian los términos.** uloggd registra la versión de los términos
+de desarrollador de Arcade que aceptaste, con un resumen de su texto. Cuando
+sale una versión nueva, la **Visión general** te pide leerla y aceptarla.
+Hasta entonces puedes seguir editando borradores, verificando URLs, usando la
+URL de desarrollo, retirando un envío y quitando un juego, y tus juegos que
+ya están en vivo siguen en vivo; pero enviar un lanzamiento o la página de la
+tienda, y poner un lanzamiento en vivo, responden `403 forbidden` con
+`reason` `terms_required`.
+
+**Bloqueo para publicar.** El equipo puede bloquear una cuenta para publicar.
+Una cuenta bloqueada no activa Arcade, no edita, verifica, envía ni pone en
+vivo nada y no guarda una URL de desarrollo: esas acciones responden
+`403 forbidden` con `reason` `publisher_blocked`. Sigue pudiendo retirar un
+envío y quitar un juego. Para pedir que se revise un bloqueo, escribe al
+contacto de la página [Sobre nosotros](/about).
 
 ## Estado de la vista previa [#preview-status]
 

@@ -13,6 +13,12 @@ conta própria (endereços IP, dados de jogo, análises, o que os seus terceiros
 recolherem) é tratamento seu, sob a sua política de privacidade. Você não é
 operador do uloggd, e o uloggd não é operador seu.
 
+Sobre você, as verificações da URL do jogo registram a sua hospedagem e,
+quando o uloggd liga as consultas de rede, dados públicos sobre o seu domínio
+e a sua rede, nunca quem registrou o domínio (veja
+[O domínio e a rede](/developers/docs/arcade/hosting#network-checks)). Os
+moderadores os veem, e a exportação de dados da sua conta os traz.
+
 ## O que o jogador fica sabendo [#what-the-player-is-told]
 
 Antes da primeira partida de um jogo, o uloggd mostra o próprio aviso:
@@ -58,7 +64,10 @@ do Arcade trazem como anexo as cláusulas-padrão contratuais da ANPD
 ## Os termos de desenvolvedor do Arcade [#developer-terms]
 
 Você os lê e aceita no portal ao ativar o Arcade num aplicativo, e o uloggd
-guarda a versão aceita com um hash do texto. Eles exigem:
+guarda a versão aceita com um hash do texto. Quando sai uma versão nova, você
+a aceita de novo na **Visão geral** antes de enviar ou tornar ao vivo qualquer
+coisa (veja [Quem pode publicar](/developers/docs/arcade#who-can-publish)), e
+o uloggd guarda cada versão que você aceita. Eles exigem:
 
 - uma política de privacidade, e uma base legal para o que você trata;
 - resposta aos pedidos dos jogadores sobre os dados deles em até 15 dias;

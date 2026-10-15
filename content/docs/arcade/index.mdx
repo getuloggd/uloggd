@@ -57,11 +57,27 @@ O banco confere cada condição quando você ativa o Arcade num aplicativo:
 - o e-mail está verificado, e a conta tem pelo menos 30 dias;
 - você tem 18 anos ou mais;
 - você aceitou os termos de desenvolvedor do Arcade atuais;
-- a conta não está banida do site.
+- a conta não está banida do site, e a equipe não a bloqueou para publicar.
 
 Um aplicativo do Arcade é um dos seus aplicativos de desenvolvedor, então
 conta para o limite de 10 aplicativos por conta. Ativar o Arcade reserva o
 slug do aplicativo, o endereço da página da loja.
+
+**Quando os termos mudam.** O uloggd registra a versão dos termos de
+desenvolvedor do Arcade que você aceitou, com um resumo do texto. Quando sai
+uma versão nova, a **Visão geral** pede que você a leia e aceite. Até lá, você
+continua podendo editar rascunhos, verificar URLs, usar a URL de
+desenvolvimento, retirar um envio e remover um jogo, e os jogos que já estão
+no ar continuam no ar; mas enviar um lançamento ou a página da loja, e tornar
+um lançamento ao vivo, respondem `403 forbidden` com `reason`
+`terms_required`.
+
+**Bloqueio para publicar.** A equipe pode bloquear uma conta para publicar.
+Uma conta bloqueada não ativa o Arcade, não edita, verifica, envia nem torna
+ao vivo nada e não salva uma URL de desenvolvimento: essas ações respondem
+`403 forbidden` com `reason` `publisher_blocked`. Ela continua podendo retirar
+um envio e remover um jogo. Para pedir que um bloqueio seja revisto, escreva
+para o contato da página [Sobre nós](/about).
 
 ## Status da prévia [#preview-status]
 

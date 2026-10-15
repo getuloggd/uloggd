@@ -95,11 +95,34 @@ da página da loja.
   [O que a verificação faz](/developers/docs/arcade/hosting#check)).
 - Os jogadores denunciam jogos pelo player e pela página da loja. Denúncias
   sobre segurança infantil, automutilação e violência são lidas primeiro, e
-  as de golpe logo em seguida.
+  as de golpe logo em seguida. Denúncias também podem tirar um jogo do ar até
+  um moderador olhar (veja
+  [Retenção por denúncias](/developers/docs/arcade/review#report-holds)).
 - Um moderador pode suspender um jogo na hora: as aberturas param no mesmo
   instante, e os jogos em execução fecham em até um minuto.
 - As decisões chegam a você como notificações e e-mails, que nunca dizem quem
   revisou.
+
+## Retenção por denúncias [#report-holds]
+
+Quando o uloggd liga a retenção por denúncias, as denúncias de jogadores
+podem tirar um jogo do ar automaticamente enquanto a moderação as analisa. O
+uloggd pesa cada denúncia em vez de só contá-las: quantas pessoas diferentes
+denunciaram o jogo e em quanto tempo, a gravidade do motivo (segurança
+infantil e golpe pesam mais), se a pessoa jogou o jogo e o histórico dela com
+denúncias. Não contam denúncias da sua própria conta, nem de contas recentes,
+sem e-mail verificado ou suspensas. Uma única denúncia de segurança infantil
+de uma conta confiável que jogou o jogo pode bastar. O uloggd não divulga os
+números por trás desses critérios, para que ninguém os use para burlar o
+sistema.
+
+- Toda retenção é revisada por uma pessoa, sem você precisar pedir, e só essa
+  pessoa devolve o jogo ao ar: uma verificação da URL aprovada não devolve.
+- Você é avisado quando o jogo sai do ar e quando volta. Enquanto isso,
+  continua podendo testá-lo pelo portal.
+- Você nunca fica sabendo quem denunciou o jogo.
+- Para explicar o caso, ou pedir que a decisão seja revista, escreva para o
+  contato da página [Sobre nós](/about).
 
 ## O que encerra uma conta [#what-ends-an-account]
 
@@ -109,3 +132,8 @@ da página da loja.
 - Instruções para rodar comandos, colar algo no sistema ou instalar programas
   ou extensões.
 - Abuso de menores.
+
+Quando uma conta é banida, o uloggd deixa de aceitar os hosts dos jogos dela,
+pode deixar de aceitar o domínio registrável inteiro deles (veja
+[O domínio e a rede](/developers/docs/arcade/hosting#network-checks)) e pode
+revisar de novo outros jogos sob esse domínio.

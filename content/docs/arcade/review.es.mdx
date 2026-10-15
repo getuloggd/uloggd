@@ -96,11 +96,34 @@ versión de la página de la tienda.
   [Qué hace la verificación](/developers/docs/arcade/hosting#check)).
 - Los jugadores denuncian juegos desde el reproductor y desde la página de la
   tienda. Las denuncias sobre seguridad infantil, autolesiones y violencia se
-  leen primero, y las de estafa justo después.
+  leen primero, y las de estafa justo después. Las denuncias también pueden
+  sacar un juego del aire hasta que un moderador lo mire (consulta
+  [Retención por denuncias](/developers/docs/arcade/review#report-holds)).
 - Un moderador puede suspender un juego al instante: las aperturas se detienen
   en el acto, y los juegos en marcha se cierran en menos de un minuto.
 - Las decisiones te llegan como notificaciones y correos, que nunca nombran a
   quien revisó.
+
+## Retención por denuncias [#report-holds]
+
+Cuando uloggd activa la retención por denuncias, las denuncias de los
+jugadores pueden sacar un juego del aire automáticamente mientras la
+moderación las analiza. uloggd pondera cada denuncia en vez de solo
+contarlas: cuántas personas distintas denunciaron el juego y en cuánto
+tiempo, la gravedad del motivo (la seguridad infantil y las estafas pesan
+más), si la persona jugó el juego y su historial con denuncias. No cuentan las
+denuncias de tu propia cuenta, ni las de cuentas recientes, sin correo
+verificado o suspendidas. Una sola denuncia de seguridad infantil de una
+cuenta de confianza que jugó el juego puede bastar. uloggd no publica las
+cifras detrás de estos criterios, para que nadie pueda burlarlos.
+
+- Toda retención la revisa una persona, sin que lo pidas, y solo esa persona
+  devuelve el juego al aire: una verificación de la URL superada no lo hace.
+- Se te avisa cuando el juego sale del aire y cuando vuelve. Mientras tanto
+  puedes seguir probándolo desde el portal.
+- Nunca se te dice quién denunció el juego.
+- Para explicar el caso, o pedir que se revise la decisión, escribe al
+  contacto de la página [Sobre nosotros](/about).
 
 ## Lo que termina una cuenta [#what-ends-an-account]
 
@@ -110,3 +133,8 @@ versión de la página de la tienda.
 - Instrucciones para ejecutar comandos, pegar algo en el sistema o instalar
   programas o extensiones.
 - Abuso de menores.
+
+Cuando una cuenta es suspendida de forma permanente, uloggd deja de aceptar
+los hosts de sus juegos, puede dejar de aceptar su dominio registrable entero
+(consulta [El dominio y la red](/developers/docs/arcade/hosting#network-checks))
+y puede volver a revisar otros juegos bajo ese dominio.
