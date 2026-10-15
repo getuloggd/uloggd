@@ -24,17 +24,18 @@ The catalog lives in its own PostgreSQL database (`CATALOG_DATABASE_URL`,
 schema `catalog`, mTLS, role `uloggd_catalog`), separate from the main
 database that holds people and their data.
 
-| Table                             | What it holds                                                                                             |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `catalog.games`                   | every IGDB game: hot columns for filters and ranking, plus the policy document (`payload`) a page renders |
-| `catalog.companies`               | every IGDB company, with `developed` and `published` id arrays                                            |
-| `catalog.entities`                | genres, themes, modes, perspectives, engines, platforms, game types, franchises, collections              |
-| `catalog.objects`                 | other IGDB objects a page actually uses (events)                                                          |
-| `catalog.external_game_durations` | time to beat, by source (`igdb`)                                                                          |
-| `catalog.community_signals`       | a read copy of uloggd's own numbers, projected from the main database for ranking                         |
-| `catalog.webhook_inbox`           | IGDB webhook events, durable, processed out of any request                                                |
-| `catalog.game_embeds`             | the playable demo registry (spawnd)                                                                       |
-| `catalog.sync_checkpoints`        | where each job stands: cursor, high water mark, status, counts                                            |
+| Table                             | What it holds                                                                                               |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `catalog.games`                   | every IGDB game: hot columns for filters and ranking, plus the policy document (`payload`) a page renders   |
+| `catalog.companies`               | every IGDB company, with `developed` and `published` id arrays                                              |
+| `catalog.entities`                | genres, themes, modes, perspectives, engines, platforms, game types, website types, franchises, collections |
+| `catalog.game_websites`           | each game's websites, one row per address, with when uloggd first saw it and since when it has had its type |
+| `catalog.objects`                 | other IGDB objects a page actually uses (events)                                                            |
+| `catalog.external_game_durations` | time to beat, by source (`igdb`)                                                                            |
+| `catalog.community_signals`       | a read copy of uloggd's own numbers, projected from the main database for ranking                           |
+| `catalog.webhook_inbox`           | IGDB webhook events, durable, processed out of any request                                                  |
+| `catalog.game_embeds`             | the playable demo registry (spawnd)                                                                         |
+| `catalog.sync_checkpoints`        | where each job stands: cursor, high water mark, status, counts                                              |
 
 Relations between games are id arrays on the game (`dlcs`, `remakes`, `ports`,
 `bundles`, `similar_games`, `parent_game_id`, `version_parent_id`,
@@ -72,6 +73,21 @@ cannot leak into storage by accident.
 bumping the version; a row from a newer policy replaces an older one even with
 the same `updated_at`, and `catalog:backfill` reprocesses stored rows.
 
+Policy 4 asks for each website's `type` (a `website_types` id; 1 is "Official
+Website") and IGDB's `trusted` flag, and copies the `website_types` lookup
+table, so the Arcade can tell a game's own site from a store page or a fan
+wiki. It never asks for `websites.category`, the deprecated enum `type`
+replaced. `src/integrations/igdb/catalog-websites.ts` turns the websites of a
+document of any policy into the rows of `catalog.game_websites` (below).
+
+The types exist only in IGDB's answer, so policy 4 reaches stored games
+through IGDB: the games re-walk in
+[Catalog operations](../operations/catalog-operations.md), webhooks and
+reconciliation. `catalog:backfill` rewrites stored payloads, and only those
+below policy 3, so a row it stamps 4 still has untyped links. That is why a
+type counts as learned when it goes from none to a value, not when the policy
+number changes.
+
 ## Write rules
 
 `PostgresCatalogRepository.upsert` is the only writer of games, and it is
@@ -84,7 +100,89 @@ idempotent:
 - a tombstone is lifted only by a document IGDB updated after the deletion;
 - a slug that moved to another id is released first (renamed `slug~id`), in the
   same transaction;
-- unchanged payloads are skipped, so a re-run writes nothing.
+- unchanged payloads are skipped, so a re-run writes nothing;
+- the websites of every complete document it writes are brought up to date in
+  `catalog.game_websites`, in the same transaction (next section).
+
+## Website types and first-seen dates
+
+A game's payload only knows what IGDB says today. The Arcade asks a question
+it cannot answer: has this host been this game's official site for long?
+`catalog.game_websites` (catalog migration 0007) keeps the answer, one row
+per game and address (`url` as `catalog-websites.ts` serialises it, `host`
+without the root dot). `PostgresCatalogRepository.upsert` is its only writer,
+inside the transaction that writes the game. Rows are never deleted, and the
+runtime role has no `DELETE` on the table: a link IGDB drops gets
+`removed_at`.
+
+- `first_seen_at` and `first_seen_basis`: when the link first appeared.
+  `stored_document` when a document stored before tracking already listed it,
+  else `observed` at the write. Kept for ever.
+- `present_since`: when the current unbroken listing began. Equal to
+  `first_seen_at` until the link is removed and comes back.
+- `type_since` and `type_since_basis`: when the current type began.
+  `first_typed` (assumed equal to `present_since`) for the first type of a
+  link known only from documents before policy 4, else `observed`.
+- `type_observed_at`: when uloggd first wrote the current type value. Reset
+  when the type changes or the link comes back; never backdated.
+- `removed_at`: a complete document no longer lists the link. Cleared when it
+  comes back.
+- `igdb_website_id`, `type`, `trusted`: as the latest complete document says;
+  a document that gives no type clears it.
+
+How the dates are kept:
+
+- **Stored documents.** For a game stored before tracking (field policy below
+  4, or only ever a card), the write reads the stored payload and locks the
+  row (`FOR UPDATE`) before replacing it. A link that payload listed is dated
+  by its `refreshed_at`, when that document was written: a lower bound on the
+  link's age, never a guess past it. A link it listed and the new document
+  dropped is kept as removed. The lock matters: an older build rewriting the
+  game in between would otherwise leave a date that belongs to a document no
+  longer stored.
+- **Types.** Documents before policy 4 carry no type, so the first type a
+  stored link receives is assumed to date from `present_since`
+  (`first_typed`). That assumption is for display only. Someone who controlled
+  a fan site listed for years could switch its IGDB type to Official Website
+  just before the re-walk, and `type_since` would claim years. Every rule
+  about how long a link has been official reads `type_observed_at` when the
+  basis is `first_typed`. A type gained later, a changed type and the type of
+  a link that came back are `observed`.
+- **Order.** Each of `first_seen_at`, `present_since`, `type_since` and
+  `type_observed_at` is at least the one before it, also when two writes race:
+  a transaction that started earlier has an older `now()`, so a new date is
+  taken as `greatest(now(), ...)` against the dates already on the row.
+- **What changes nothing.** A stale, unchanged, card or tombstone-blocked
+  document is not written, so its links are not touched, and a rewrite of a
+  game whose links did not change updates no row. A batch goes in id order,
+  so two writers sharing games queue instead of deadlocking.
+- **Tombstones.** Deleting a game leaves its rows as they were. Readers join
+  `catalog.games` and skip `deleted_at is not null`.
+- **Edits IGDB does not announce.** A website object has no `updated_at` of
+  its own, and whether editing one moves its game's `updated_at` is not
+  documented (not verified). If it does not, webhooks and reconciliation see
+  the change only when the game changes for another reason, or at the next
+  games re-walk.
+
+`game_websites_official_host` (partial: `host` where `type = 1` and
+`removed_at is null`) answers which games list a host as their official site
+today. On 1.2 million local fixture rows it found one host in 0.02 ms and four
+in 0.07 ms by index scan; the table took 223 MB, its primary key 105 MB and
+that index 25 MB, about 300 bytes a row.
+
+Type 1 is IGDB's numbering. Before trusting it, a reader checks that the
+`website_types` entity with id 1 still names the official site with
+`isOfficialWebsiteTypeName` (TypeScript, not `catalog.fold`, which treats
+spacing differently), so a renumbering upstream fails closed.
+
+### Arcade availability is not a catalogue fact
+
+The catalog stores what IGDB says about a game's websites and nothing more.
+Whether a game is playable on the Arcade, or confirmed as its developer's,
+belongs to the main database. It never enters `catalog.games`, its payload,
+`catalog.game_websites`, the Qirvox index, the relevance tier or score, or
+search order. Policy 4 does not move a tier or a score either: they count
+whether a game has a website, and the number of links stays the same.
 
 ## Relevance tier
 

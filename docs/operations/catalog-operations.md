@@ -76,6 +76,45 @@ covers the gap until it is re-registered.
 7. Verify: `catalog:status` shows complete counts, an empty inbox backlog and
    recent job times.
 
+### Field policy 4 and website history (catalog 0007)
+
+The build with field policy 4 writes `catalog.game_websites` in every games
+transaction ([Website types and first-seen dates](../architecture/catalog-and-community.md#website-types-and-first-seen-dates)),
+so the order is strict:
+
+1. `catalog:migrate` (catalog 0007): re-adds the lookup kinds check with
+   `website_types`, creates the table, its index and the runtime grant.
+   Additive; the running build ignores the new table. Deployed first, the new
+   build would fail every games write on the missing table, and a
+   `website_types` bootstrap would fail the kinds check.
+2. Deploy the policy 4 build. From then on webhooks and reconciliation move
+   the games they rewrite to policy 4.
+3. `catalog:bootstrap -- --only=website_types,games`: the lookup table first,
+   then every game again, so every stored game carries website types and its
+   links get dated rows. Expected, not measured: about 760 IGDB requests
+   (about 377,000 games at 500 a request, through the shared gate) and about
+   40 minutes. Resumable like any bootstrap.
+4. `ANALYZE catalog.game_websites` on the catalog database: the
+   bootstrap's closing `ANALYZE` does not cover this table.
+5. `catalog:status`: complete counts, room under the ceiling, recent jobs.
+
+What the re-walk costs:
+
+- Every game row is rewritten once, which leaves about one dead tuple per game
+  in `catalog.games` (and its TOAST) until autovacuum makes the space
+  reusable. On-disk size grows and does not shrink. Before starting, check in
+  `catalog:status` that there is room for about another copy of
+  `catalog.games` plus the new table (about 300 bytes a link, measured on
+  local fixtures); the storage guard stops the phase before the ceiling.
+  Never `VACUUM FULL` to win it back: it locks the table and needs the space
+  twice.
+- Each process's Qirvox change feed sees almost every game change during the
+  walk and syncs it incrementally. No index rebuild is needed; tiers and
+  scores do not change.
+- Rolling back to a build before policy 4 leaves the table in place, unused. A
+  lower policy never replaces a higher one, so games already rewritten under
+  policy 4 are not updated by that build until policy 4 is deployed again.
+
 ## Rules
 
 - Never `DROP` or `TRUNCATE` `catalog.games`, recreate the schema, or run
@@ -94,4 +133,5 @@ covers the gap until it is re-registered.
 | inbox `given_up` above 0                 | read `last_error`; once fixed, `update catalog.webhook_inbox set attempts=0, available_at=now() where processed_at is null` |
 | a game page says the game does not exist | a `repair` event was queued; `catalog:reconcile` drains it                                                                  |
 | tiers look wrong after a rule change     | `catalog:relevance:rebuild`                                                                                                 |
+| games writes fail: no `game_websites`    | catalog 0007 is missing under policy 4: `catalog:migrate`, then rerun a failed bootstrap phase and reset any `given_up`     |
 | community numbers stale                  | `community:stats:rebuild`; check the worker's `community` checkpoint                                                        |
