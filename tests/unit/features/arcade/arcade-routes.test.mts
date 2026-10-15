@@ -6,6 +6,11 @@ import test from "node:test";
 import { promisify } from "node:util";
 import { arcadeConsentText } from "@/features/arcade/consent";
 import { arcadeModerationActionSchema } from "@/features/arcade/contracts";
+import {
+  ARCADE_DEVELOPER_TERMS_VERSION,
+  getLegalContent,
+  legalLocales,
+} from "@/features/legal/legal-content";
 
 /**
  * What Arcade's routes answer, and what they ask the database.
@@ -33,6 +38,7 @@ type Answer = {
       reason?: string;
       retry_after?: number;
       field?: string;
+      detail?: string;
     };
     [key: string]: unknown;
   } | null;
@@ -62,6 +68,8 @@ type Probed = {
     scopesAfterConsentRace: unknown;
     rememberedAfterRevoke: boolean;
     stateAfterGlobalFlag: unknown;
+    stateAfterReleaseHold: unknown;
+    stateAfterDenyDomain: unknown;
   };
   signals: { afterForeign: number; logged: Record<string, unknown>[] };
   claimIdentity: { passkeyVerified?: boolean } | null;
@@ -69,6 +77,7 @@ type Probed = {
   recent: Section;
   reasons: Section;
   overrides: Section;
+  terms: Section;
   workers: Section;
   player: Section;
   other: Section;
@@ -778,10 +787,43 @@ test("nobody but the owner, past the second factor, makes a replica look a name 
       `${name} reached the save`,
     );
   }
-  // The ownership read comes first, then the lookup, then the save.
+  // The ownership read comes first, then the lookup's claim, the lookup
+  // (between the two statements), then the save.
   const sqls = overrides.save.calls.map((call) => call.sql);
+  assert.equal(sqls.length, 3);
   assert.match(sqls[0], /public\.arcade_dev_override\(/);
-  assert.match(sqls[1], /public\.set_arcade_dev_override\(/);
+  assert.match(sqls[1], /public\.claim_arcade_override_lookup\(/);
+  assert.match(sqls[2], /public\.set_arcade_dev_override\(/);
+});
+
+test("every lookup is claimed against its own hourly ceiling before the name is resolved", async () => {
+  const overrides = await section("overrides");
+  const { app } = (await probe()).ids;
+  const claims = (name: string) =>
+    overrides[name].calls.filter((call) =>
+      call.sql.includes("claim_arcade_override_lookup"),
+    );
+  // Claimed with the app, once, and counted even when the lookup then fails.
+  for (const name of ["save", "savePrivateAddress", "saveNoAddress"]) {
+    assert.equal(claims(name).length, 1, name);
+    assert.deepEqual(claims(name)[0].values, [app], name);
+    assert.equal(overrides[name].lookups.length, 1, name);
+  }
+  // The owner's machine is not looked up, so nothing is claimed for it.
+  assert.equal(claims("saveLoopback").length, 0);
+  // A refused claim resolves nothing and saves nothing.
+  refused(overrides.saveLookupLimited, 429, "rate_limited", "rate_limited");
+  assert.equal(overrides.saveLookupLimited.body?.error?.retry_after, 1800);
+  refused(overrides.saveLookupBlocked, 403, "forbidden", "publisher_blocked");
+  for (const name of ["saveLookupLimited", "saveLookupBlocked"]) {
+    assert.deepEqual(overrides[name].lookups, [], `${name} looked a name up`);
+    assert.ok(
+      !overrides[name].calls.some((call) =>
+        call.sql.includes("set_arcade_dev_override"),
+      ),
+      `${name} reached the save`,
+    );
+  }
 });
 
 test("a development URL the rules refuse never reaches a lookup or the save", async () => {
@@ -947,4 +989,265 @@ test("the weekly sample size is a whole number from 0 to 10", async () => {
     assert.equal(staff[name].status, 400, name);
     assert.equal(staff[name].calls.length, 0, name);
   }
+});
+
+// --- 2b: publishing controls, network hardening, report holds ------------
+
+test("the developer routes answer 2b's refusals with their class, and a url_denied that says why names its input", async () => {
+  const reasons = await section("reasons");
+  refused(reasons.blocked, 403, "forbidden", "publisher_blocked");
+  refused(reasons.termsChanged, 403, "forbidden", "terms_required");
+  refused(reasons.appLimit, 409, "conflict", "arcade_app_limit");
+  refused(reasons.domainTooNew, 409, "conflict", "domain_too_new");
+  refused(reasons.idnDenied, 400, "invalid_request", "url_denied");
+  assert.equal(reasons.idnDenied.body?.error?.detail, "idn");
+  assert.equal(reasons.idnDenied.body?.error?.field, "third_parties.1.origin");
+  refused(reasons.networkDenied, 400, "invalid_request", "url_denied");
+  assert.equal(reasons.networkDenied.body?.error?.detail, "network");
+  assert.equal(reasons.networkDenied.body?.error?.field, "entry_url");
+  // A HINT that is not an input's name is not passed on as one.
+  assert.equal(reasons.deniedOddHint.body?.error?.detail, "idn");
+  assert.equal(reasons.deniedOddHint.body?.error?.field, undefined);
+});
+
+test("an international name the label rules refuse says why and where, before the database", async () => {
+  const reasons = await section("reasons");
+  refused(reasons.idnEntry, 400, "invalid_request", "url_denied");
+  assert.equal(reasons.idnEntry.body?.error?.detail, "idn_confusable");
+  assert.equal(reasons.idnEntry.body?.error?.field, "entry_url");
+  refused(reasons.idnThirdParty, 400, "invalid_request", "url_denied");
+  assert.equal(reasons.idnThirdParty.body?.error?.detail, "idn_script");
+  assert.equal(
+    reasons.idnThirdParty.body?.error?.field,
+    "third_parties.1.origin",
+  );
+  for (const name of ["idnEntry", "idnThirdParty"])
+    assert.equal(reasons[name].calls.length, 0, `${name} reached the database`);
+});
+
+test("accepting the terms again records this build's text under the version named", async () => {
+  const terms = await section("terms");
+  assert.equal(terms.accept.status, 200, JSON.stringify(terms.accept.body));
+  assert.deepEqual(terms.accept.body, {
+    data: {
+      terms: {
+        current: ARCADE_DEVELOPER_TERMS_VERSION,
+        accepted: ARCADE_DEVELOPER_TERMS_VERSION,
+      },
+    },
+  });
+  assert.equal(terms.accept.calls.length, 1);
+  const [call] = terms.accept.calls;
+  assert.match(call.sql, /public\.accept_arcade_terms\(/);
+  assert.equal(call.backend, false);
+  // The hash covers every binding language of the text, as enabling's does.
+  // The text names the site, so it is read with the probe's address.
+  process.env.NEXT_PUBLIC_SITE_URL ??= "https://uloggd.com";
+  const texts = legalLocales.map((lang) =>
+    getLegalContent(lang, "arcade-developer-terms"),
+  );
+  assert.deepEqual(call.values, [
+    ARCADE_DEVELOPER_TERMS_VERSION,
+    createHash("sha256").update(JSON.stringify(texts)).digest("hex"),
+  ]);
+});
+
+test("the terms route takes no hash from the client and names the version when it refuses", async () => {
+  const terms = await section("terms");
+  refused(terms.clientHash, 400, "invalid_request", "fields_invalid");
+  assert.equal(terms.clientHash.calls.length, 0);
+  for (const name of ["otherVersion", "notCurrent"]) {
+    refused(terms[name], 403, "forbidden", "terms_required");
+    assert.equal(terms[name].body?.error?.field, "terms_version", name);
+  }
+  assert.equal(terms.otherVersion.calls.length, 0);
+  refused(terms.mfaOwed, 403, "forbidden", "mfa_required");
+  refused(terms.banned, 403, "forbidden", "banned");
+  refused(terms.limited, 429, "rate_limited", "rate_limited");
+  assert.equal(terms.limited.body?.error?.retry_after, 40000);
+  // A key is refused before the database, as on every Arcade write.
+  const withKey = await section("withKey");
+  const keyed = withKey["POST /api/v1/account/arcade/terms"];
+  refused(keyed, 403, "forbidden");
+  assert.equal(keyed.calls.length, 0);
+});
+
+test("releasing a report hold puts the game back, forgets its state and says so once", async () => {
+  const { staff, staffMails, cacheState, ids } = await probe();
+  assert.equal(staff.releaseHold.status, 200);
+  const call = staff.releaseHold.calls.find((one) =>
+    one.sql.includes("moderate_arcade_app"),
+  )!;
+  assert.deepEqual(call.values, [
+    ids.app,
+    "release_hold",
+    "The reports did not hold up",
+    "played it through",
+    [ids.instance],
+  ]);
+  assert.equal(cacheState.stateAfterReleaseHold, null);
+  const [mail, ...more] = staffMails.releaseHold;
+  assert.equal(more.length, 0);
+  assert.match(mail.subject, /is back on Arcade/);
+  assert.doesNotMatch(mail.paragraphs.join("\n"), /played it through/);
+  // A hold that was only due never took the game away: nothing to say.
+  assert.equal(staff.releaseDueHold.status, 200);
+  assert.deepEqual(staffMails.releaseDueHold, []);
+  // A report that is not this game's open one is named as the field.
+  assert.equal(staff.releaseHoldForeignReport.status, 400);
+  assert.deepEqual(staff.releaseHoldForeignReport.body, {
+    error: "invalid_request",
+    reason: "fields_invalid",
+    field: "report_ids",
+  });
+});
+
+test("a whole-domain denylist entry keeps the registrable domain, and the games under it are forgotten", async () => {
+  const { staff, cacheState } = await probe();
+  assert.equal(staff.denyDomain.status, 200);
+  assert.deepEqual((staff.denyDomain.body as { data: unknown }).data, {
+    pattern: "*.example.co.uk",
+  });
+  const [write, under] = staff.denyDomain.calls;
+  assert.match(write.sql, /public\.set_arcade_host_denylist\(/);
+  assert.deepEqual(write.values, ["*.example.co.uk", true, "Phishing kit"]);
+  assert.match(under.sql, /from public\.arcade_apps a/);
+  assert.deepEqual(under.values, ["example.co.uk", true]);
+  assert.equal(cacheState.stateAfterDenyDomain, null);
+  // Without a scope the pattern is the host as typed, matched exactly.
+  assert.deepEqual((staff.denyHost.body as { data: unknown }).data, {
+    pattern: "play.example-host.com",
+  });
+  assert.deepEqual(staff.denyHost.calls[0].values, [
+    "play.example-host.com",
+    true,
+    "Phishing kit",
+  ]);
+  assert.deepEqual(staff.denyHost.calls[1].values, [
+    "play.example-host.com",
+    false,
+  ]);
+});
+
+test("a host with no registrable domain is refused as the pattern, never denied whole", async () => {
+  const { staff } = await probe();
+  for (const name of ["denyDomainSuffix", "denyDomainAddress"]) {
+    assert.equal(staff[name].status, 400, name);
+    assert.deepEqual(staff[name].body, {
+      error: "invalid_request",
+      reason: "fields_invalid",
+      field: "pattern",
+    });
+    assert.equal(staff[name].calls.length, 0, `${name} reached the database`);
+  }
+  // A domain is read from a host; a wildcard is not one.
+  assert.equal(staff.denyDomainWildcard.status, 400);
+  assert.equal(staff.denyDomainWildcard.calls.length, 0);
+});
+
+test("the console previews the whole-domain pattern from the vendored list, never the database", async () => {
+  const { staff } = await probe();
+  assert.equal(staff.domainPreview.status, 200);
+  assert.equal(staff.domainPreview.cache, "private, no-store");
+  assert.deepEqual(staff.domainPreview.body, {
+    host: "play.games.example.co.uk",
+    registrable_domain: "example.co.uk",
+    pattern: "*.example.co.uk",
+  });
+  assert.deepEqual(staff.domainPreviewSuffix.body, {
+    host: "github.io",
+    registrable_domain: null,
+    pattern: null,
+  });
+  refused(staff.domainPreviewBad, 400, "invalid_request", "fields_invalid");
+  for (const name of [
+    "domainPreview",
+    "domainPreviewSuffix",
+    "domainPreviewBad",
+  ])
+    assert.equal(staff[name].calls.length, 0, name);
+});
+
+test("publisher blocks and the network denylist reach their definers, and their refusals say why", async () => {
+  const { staff, ids } = await probe();
+  assert.equal(staff.block.status, 200);
+  assert.match(
+    staff.block.calls[0].sql,
+    /public\.set_arcade_publisher_block\(/,
+  );
+  assert.deepEqual(staff.block.calls[0].values, [
+    ids.viewer,
+    true,
+    "Spam games",
+  ]);
+  // A block needs a reason; the schema says so before the database.
+  assert.equal(staff.blockWithoutReason.status, 400);
+  assert.equal(staff.blockWithoutReason.calls.length, 0);
+  assert.deepEqual(staff.unblockNotAdmin.body, {
+    error: "refused",
+    reason: "admin_required",
+  });
+  assert.deepEqual(staff.blockReasonRefused.body, {
+    error: "invalid_request",
+    reason: "fields_invalid",
+    field: "reason",
+  });
+  assert.equal(staff.network.status, 200);
+  assert.match(
+    staff.network.calls[0].sql,
+    /public\.set_arcade_network_denylist\(/,
+  );
+  assert.deepEqual(staff.network.calls[0].values, [
+    "asn",
+    "64500",
+    "deny",
+    true,
+    "Bulletproof host",
+  ]);
+  assert.equal(staff.networkAsText.status, 400);
+  assert.equal(staff.networkAsText.calls.length, 0);
+  assert.deepEqual(staff.networkLiftWithoutPasskey.body, {
+    error: "refused",
+    reason: "passkey_required",
+  });
+  // Neither changes what a player reaches, so neither reads apps to forget.
+  for (const name of ["block", "network"])
+    assert.equal(staff[name].calls.length, 1, name);
+});
+
+test("an approval the network verdict refuses says why and where to the console", async () => {
+  const { staff } = await probe();
+  assert.equal(staff.decideNetworkDenied.status, 400);
+  assert.deepEqual(staff.decideNetworkDenied.body, {
+    error: "invalid_request",
+    reason: "url_denied",
+    field: "entry_url",
+    detail: "network",
+  });
+});
+
+test("the published list filters by state, all by default, and a state it does not know is refused", async () => {
+  const { staff } = await probe();
+  assert.equal(staff.published.status, 200);
+  assert.match(staff.published.calls[0].sql, /state_filter => \$4::text/);
+  assert.deepEqual(staff.published.calls[0].values, [null, null, 50, "all"]);
+  assert.deepEqual(staff.publishedHidden.calls[0].values, [
+    "orbit",
+    null,
+    50,
+    "report_hidden",
+  ]);
+  refused(staff.publishedBadState, 400, "invalid_request", "fields_invalid");
+  assert.equal(staff.publishedBadState.calls.length, 0);
+});
+
+test("the settings 2b added pass to the database as asked, within their range", async () => {
+  const { staff } = await probe();
+  assert.equal(staff.settings2b.status, 200);
+  assert.deepEqual(JSON.parse(String(staff.settings2b.calls[0].values[0])), {
+    report_hold_child_safety_daily_cap: 7,
+    open_publishing: false,
+  });
+  assert.equal(staff.settings2bTooHigh.status, 400);
+  assert.equal(staff.settings2bTooHigh.calls.length, 0);
 });

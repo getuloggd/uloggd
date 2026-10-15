@@ -124,6 +124,14 @@ const BY_CLASS: Record<ApiErrorCode, string> = {
   internal: "The request could not be completed.",
 };
 
+/**
+ * Whether a word from the database reads as an input's name, the shape the
+ * routes give `field`. Anything else (a sentence, a value) is not passed on.
+ */
+function fieldName(word: string | null): word is string {
+  return !!word && /^[a-z0-9_.-]{1,60}$/.test(word);
+}
+
 /** A refusal the route itself decides, in the same shape as the database's. */
 export function arcadeFailure(
   reason: Exclude<ArcadeRefusalReason, "identity_unavailable" | "rate_limited">,
@@ -160,13 +168,12 @@ export function arcadeRefusal(error: unknown): ApiFailure | null {
   // An input refusal names the field in DETAIL (`entry_url`,
   // `tags.2`), as the route's own refusals do in `field`. A `url_denied`
   // may say why instead (`idn`, `network`, 0130 and 0131): that goes out
-  // as `detail`, and the route names the field where it knows it.
+  // as `detail`, and the input it is about, which those functions put in
+  // HINT (`entry_url`, `third_parties.1.origin`, `url`), as `field`.
   const beside =
     reason === "url_denied" && isArcadeUrlDeniedDetail(detail)
-      ? { detail }
-      : known === "invalid_request" &&
-          detail &&
-          /^[a-z0-9_.-]{1,60}$/.test(detail)
+      ? { ...(fieldName(hint) ? { field: hint } : {}), detail }
+      : known === "invalid_request" && fieldName(detail)
         ? { field: detail }
         : {};
   if (known)

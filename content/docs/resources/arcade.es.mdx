@@ -11,7 +11,9 @@ para él, está en las [guías de Arcade](/developers/docs/arcade).
 - **Públicas**: el directorio, una página de la tienda y las llaves de
   identidad responden a cualquiera, sin llave y sin sesión.
 - **Las del desarrollador**, en `/api/v1/account/apps/{id}/arcade`: la página
-  de la tienda, los lanzamientos y la URL de desarrollo de un juego. Solo para
+  de la tienda, los lanzamientos y la URL de desarrollo de un juego; y
+  `/api/v1/account/arcade/terms`, que acepta de nuevo los términos de
+  desarrollador después de que cambian. Solo para
   sesión, y la base de datos no cambia nada para una sesión que no pasó por la
   verificación en dos pasos (`403` con `reason` `mfa_required`). Enviar un
   lanzamiento o la página de la tienda, poner un lanzamiento en vivo y quitar
@@ -64,14 +66,14 @@ Un rechazo de Arcade trae un `reason`, una palabra para actuar, junto al
 }
 ```
 
-| Estado | `code`            | `reason` en estas rutas                                                                                                                                                                                                                                                   |
-| ------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 403    | `forbidden`       | `not_owner`, `not_allowlisted`, `two_factor_required`, `mfa_required`, `email_unverified`, `account_too_new`, `adult_required`, `terms_required`, `banned`, `grant_required`, `reauthentication_required`, `not_playable`                                                 |
-| 404    | `not_found`       | `app_not_found`, `release_not_found`, `listing_not_found`, `check_not_found`, `override_not_found`                                                                                                                                                                        |
-| 400    | `invalid_request` | `slug_invalid`, `slug_reserved`, `url_invalid`, `url_denied`, `data_events_url_required`, `nickname_invalid`, `fields_invalid` (con `field`, el nombre de un campo, como en los de URL), `media_invalid` (con `detail`)                                                   |
-| 409    | `conflict`        | `slug_taken`, `already_enabled`, `origin_in_use`, `release_locked`, `listing_locked`, `release_not_approved`, `check_required`, `check_failed`, `check_stale`, `approval_too_old`, `provider_changed`, `rollback_too_far`, `remove_from_arcade_first`, `override_expired` |
-| 429    | `rate_limited`    | `rate_limited`, con `retry_after` en segundos                                                                                                                                                                                                                             |
-| 503    | `unavailable`     | `identity_unavailable`, del conjunto de llaves mientras no hay ninguna llave configurada                                                                                                                                                                                  |
+| Estado | `code`            | `reason` en estas rutas                                                                                                                                                                                                                                                                                         |
+| ------ | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 403    | `forbidden`       | `not_owner`, `not_allowlisted`, `two_factor_required`, `mfa_required`, `email_unverified`, `account_too_new`, `adult_required`, `terms_required`, `banned`, `publisher_blocked`, `grant_required`, `reauthentication_required`, `not_playable`                                                                  |
+| 404    | `not_found`       | `app_not_found`, `release_not_found`, `listing_not_found`, `check_not_found`, `override_not_found`                                                                                                                                                                                                              |
+| 400    | `invalid_request` | `slug_invalid`, `slug_reserved`, `url_invalid`, `url_denied` (con `field` y `detail` cuando dice el porqué, como en un nombre internacionalizado), `data_events_url_required`, `nickname_invalid`, `fields_invalid` (con `field`, el nombre de un campo, como en los de URL), `media_invalid` (con `detail`)    |
+| 409    | `conflict`        | `slug_taken`, `already_enabled`, `origin_in_use`, `release_locked`, `listing_locked`, `release_not_approved`, `check_required`, `check_failed`, `check_stale`, `approval_too_old`, `provider_changed`, `rollback_too_far`, `remove_from_arcade_first`, `override_expired`, `arcade_app_limit`, `domain_too_new` |
+| 429    | `rate_limited`    | `rate_limited`, con `retry_after` en segundos                                                                                                                                                                                                                                                                   |
+| 503    | `unavailable`     | `identity_unavailable`, del conjunto de llaves mientras no hay ninguna llave configurada                                                                                                                                                                                                                        |
 
 Pueden aparecer motivos nuevos. Un cliente que encuentra uno que no conoce
 debe actuar según el `code`.
@@ -86,3 +88,5 @@ debe actuar según el `code`.
 | Subidas de imagen                                       | 30 por aplicación al día                                         |
 | Cambios de apodo                                        | 10 por cuenta al día                                             |
 | Guardados de la URL de desarrollo                       | 20 por aplicación al día; borrarla no cuenta                     |
+| Aceptar de nuevo los términos de desarrollador          | 10 por cuenta al día                                             |
+| Consultas del host público de la URL de desarrollo      | 60 por cuenta por hora, contando las rechazadas                  |
