@@ -327,7 +327,7 @@ export function ArcadeQueue({
                           {row.name}
                         </span>
                         <span className="flex min-w-0 items-center gap-1.5 text-11 text-muted">
-                          <span className="truncate">
+                          <span className="flex-none">
                             {itemKindLabel(row.item_kind, row.number, lang)}
                           </span>
                           {source && (
@@ -351,7 +351,7 @@ export function ArcadeQueue({
                             <>
                               <span aria-hidden>·</span>
                               <span
-                                className="flex-none text-warning"
+                                className="min-w-0 truncate text-warning"
                                 data-network-flagged
                               >
                                 {queueNetworkLabel(lang)}

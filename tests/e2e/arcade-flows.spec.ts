@@ -596,7 +596,9 @@ test.describe("arcade player flows", () => {
       const since = await lastSeq();
       await page.locator("[data-arcade-play]").click();
       await expect(page).toHaveURL(new RegExp(`${playPath(app.slug)}$`));
-      const bar = page.locator("[data-arcade-bar]");
+      // For a moment after the load, the server's streamed copy of the player
+      // (with its own bar) still sits hidden in the page.
+      const bar = page.locator("[data-arcade-bar]").filter({ visible: true });
       await expect(bar).toContainText(LIVE_NAME);
       await expect(bar).toContainText("Jogo da comunidade");
       await expect(bar.locator("[data-arcade-bar-host]")).toHaveText(

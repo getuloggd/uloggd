@@ -582,10 +582,12 @@ function PublisherBlocks({
                 )}
                 {tri(lang, "Retirar", "Lift", "Quitar")}
               </button>
-              <span className="flex min-w-0 flex-wrap gap-x-1.5 text-11 text-muted">
+              {/* The reason on a line of its own, whole: it is what staff
+                  read before lifting a block. */}
+              <span className="flex min-w-0 flex-col gap-0.5 text-11 text-muted">
                 <ModerationTime value={block.added_at} lang={lang} />
-                <span className="min-w-0 truncate">
-                  · {cappedText(block.reason, 160)}
+                <span className="min-w-0 wrap-break-word">
+                  {cappedText(block.reason, 160)}
                 </span>
               </span>
             </li>
@@ -924,6 +926,31 @@ const noDomain = (lang: UiLang) =>
   );
 
 /**
+ * What the console sends to add, change or lift a network denylist entry.
+ * The fields are named one by one: a listed entry also carries reason and
+ * added_at, and the action's schema is strict, so spreading one refused every
+ * removal.
+ */
+export function networkDenylistAction(
+  entry: {
+    kind: ArcadeNetworkListKind;
+    value: string;
+    action: ArcadeNetworkListAction;
+  },
+  active: boolean,
+  reason: string | null,
+) {
+  return {
+    do: "arcade_network_denylist" as const,
+    kind: entry.kind,
+    value: entry.value,
+    action: entry.action,
+    active,
+    reason,
+  };
+}
+
+/**
  * The network denylist (0131): autonomous systems and registrars whose
  * hosts a release may not use (`deny`), or that only mark a review for a
  * person (`flag`). Any staff member adds an entry; lifting one, or turning a
@@ -962,12 +989,7 @@ function NetworkDenylist({
   ) {
     setPending(key);
     clear();
-    const answer = await arcadeAct({
-      do: "arcade_network_denylist",
-      ...entry,
-      active,
-      reason: why,
-    });
+    const answer = await arcadeAct(networkDenylistAction(entry, active, why));
     setPending(null);
     if (!answer.ok) {
       fail(answer, lang);
@@ -1020,7 +1042,7 @@ function NetworkDenylist({
                   >
                     {networkActionLabel(entry.action, lang)}
                   </span>
-                  <code className="min-w-0 truncate font-mono text-12 text-fg">
+                  <code className="min-w-0 font-mono text-12 wrap-break-word text-fg">
                     {networkValueText(entry.kind, entry.value)}
                   </code>
                 </span>
@@ -1039,11 +1061,11 @@ function NetworkDenylist({
                   )}
                   {tri(lang, "Tirar", "Remove", "Quitar")}
                 </button>
-                <span className="flex min-w-0 flex-wrap gap-x-1.5 text-11 text-muted">
+                <span className="flex min-w-0 flex-col gap-0.5 text-11 text-muted">
                   <span>{networkKindLabel(entry.kind, lang)}</span>
                   {entry.reason && (
-                    <span className="min-w-0 truncate">
-                      · {cappedText(entry.reason, 160)}
+                    <span className="min-w-0 wrap-break-word">
+                      {cappedText(entry.reason, 160)}
                     </span>
                   )}
                 </span>

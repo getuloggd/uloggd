@@ -53,6 +53,12 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
 Only stop processes you or a previous test run started; another agent may be
 using the server (ask the main session).
 
+A worktree has no `.env.local` (on purpose), so `npm run build` there fails
+collecting page data ("NEXT_PUBLIC_SITE_URL must be an absolute HTTP or
+HTTPS origin"): the public values are inlined at build time. Typecheck, lint,
+unit and DB tests work in a worktree; build and serve from the main checkout
+after the merge, or for a browser check of a branch.
+
 Stopping the background command that ran `npm run e2e:serve` (Claude Code's
 TaskStop) ends only the shell: npm, tsx and `.next/standalone/server.js` live
 on and keep 3100 and the standalone DLLs (the next build fails with `EPERM`

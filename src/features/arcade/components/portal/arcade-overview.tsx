@@ -809,7 +809,9 @@ function EnabledOverview({
     <div className="flex flex-col gap-6">
       {blocked && <BlockedNotice lang={lang} />}
       {termsChanged && <TermsChanged lang={lang} accepted={terms.accepted} />}
-      <NextStepCard lang={lang} app={app} />
+      {/* A blocked account can take no step: the notice above is the whole
+          story, and every step would be refused. */}
+      {!blocked && <NextStepCard lang={lang} app={app} />}
       <section
         className={cn(portalCard, "flex flex-col gap-3 p-5 sm:p-6")}
         aria-labelledby="arcade-state"

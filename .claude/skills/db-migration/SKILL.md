@@ -55,6 +55,18 @@ npx tsx --import ./scripts/testing/require-test-database.ts scripts/db/apply-mig
 The local PostgreSQL must be running (see `local-test-stack`, step 1). If the
 guard refuses, stop and report the message; do not work around it.
 
+**Line endings decide the checksum.** The runner hashes each file's raw bytes,
+and the local ledger (like production's) holds the hashes of the main
+checkout's working copies: `db/migrations`, `db/drizzle` and
+`db/baseline` as LF; `db/catalog` 0000-0005 LF, 0006 and 0007 CRLF. A
+worktree from `npm run worktree` (core.autocrlf=true) checks the older files
+out as CRLF, so the guarded command fails with "Applied migration was changed"
+there. Rewrite those working copies to the main checkout's line endings
+(uncommitted; the content does not change), write new migrations as LF, and
+after merging a branch into the main checkout make its new migration files LF
+again before `db:apply` (a merge writes them CRLF). Never commit a line-ending
+change to an applied migration.
+
 ## 3. Test it as the roles would
 
 Add or extend `tests/db/<topic>.test.mts`:

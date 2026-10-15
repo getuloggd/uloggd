@@ -579,6 +579,29 @@ test("a network denylist entry is an autonomous system by number or a registrar"
   assert.equal(arcadeAsnValid("99999999999"), false);
 });
 
+test("the console lifts a listed network entry with an action the schema accepts", async () => {
+  // A listed entry carries reason and added_at as well; spreading it into the
+  // strict action refused every removal until the fields were named.
+  const { networkDenylistAction } =
+    await import("@/features/arcade/components/moderation/arcade-access");
+  const listed = {
+    kind: "asn" as const,
+    value: "4238558381",
+    action: "flag" as const,
+    reason: "E2E: rede de teste",
+    added_at: "2026-10-15T20:50:00Z",
+  };
+  assert.ok(acts(networkDenylistAction(listed, false, null)));
+  assert.ok(acts(networkDenylistAction(listed, true, "Moved to deny.")));
+  assert.equal(
+    acts({
+      ...networkDenylistAction(listed, false, null),
+      added_at: listed.added_at,
+    }),
+    false,
+  );
+});
+
 test("a host denylist entry may cover the host's whole registrable domain", () => {
   const entry = {
     do: "arcade_denylist",

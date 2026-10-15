@@ -75,6 +75,13 @@ read-only replica checks, the first replica alone until its search reports
   Running `catalog:migrate` is the owner's call; within the 15-minute wait
   the deploy then goes on by itself. `down: the catalogue does not answer`
   is a connection problem, not a migration.
+- The same for the product database (since sub-phase 2b):
+  `down: the database lacks a migration this build needs (db:apply)` means
+  `checks.databaseSchema: false` (the `PRODUCT_SCHEMA` sentinels in
+  `src/server/health/health-probes.ts`); running `db:apply` is the owner's
+  call, and within the 15 minutes the deploy goes on by itself.
+  `down: the database does not answer` is a connection problem. When both
+  are behind, the line names `db:apply` and `catalog:migrate`.
 - After the first replica: the script stops before touching the next one and
   says which replicas run which build. Report that exactly; rolling back is
   redeploying the previous commit, and it is the user's decision.

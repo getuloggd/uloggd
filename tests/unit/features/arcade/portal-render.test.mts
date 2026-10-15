@@ -880,6 +880,8 @@ test("a blocked account reads why first, before and after enabling, in the refus
     enabled.indexOf("data-arcade-blocked") <
       enabled.indexOf('id="arcade-state"'),
   );
+  // No next step: every one would be refused while the block lasts.
+  assert.doesNotMatch(enabled, /data-next-step=/);
   const free = render(
     createElement(ArcadeOverview, {
       lang: "pt-BR",
