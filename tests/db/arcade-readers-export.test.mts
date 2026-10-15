@@ -5,8 +5,13 @@ import { randomUUID } from "node:crypto";
 import { hasDatabase, withRollback } from "./harness.mts";
 import {
   act,
+  arcadeApp,
+  arcadeSettings,
   asSuperuser,
+  check,
+  checkResult,
   consent,
+  draftRelease,
   launch,
   liveGame,
   person,
@@ -272,6 +277,68 @@ test(
       );
       assert.equal("lease_token" in events[0], false);
       assert.equal("lease_until" in events[0], false);
+    });
+  },
+);
+
+test(
+  "the export carries each check's registrable domain and network facts, never a registrant",
+  skip,
+  async () => {
+    await withRollback(async (tx) => {
+      await arcadeSettings(tx, { network_lookups: true });
+      const domain = `export-${randomUUID().slice(0, 8)}.example.com`;
+      const { owner, app } = await arcadeApp(tx);
+      const release = await draftRelease(tx, owner, app, {
+        entry_url: `https://play.${domain}/`,
+      });
+      const base = checkResult();
+      // What this build's checker sends, beside what it must never keep.
+      const found = {
+        ...base,
+        network: {
+          ...base.network,
+          registrable_domain: domain,
+          facts: {
+            domain: {
+              registrar: "Example Registrar, Inc.",
+              registered_at: "2020-01-02T03:04:05Z",
+              registrant: {
+                name: "Fulano de Tal",
+                email: "fulano@example.com",
+              },
+            },
+            addresses: [
+              { address: "203.0.113.7", asn: 64500, holder: "EXAMPLE-NET" },
+            ],
+          },
+        },
+      };
+      const done = await check(tx, owner, app, release, "manual", found);
+
+      await act(tx, "authenticated", owner);
+      const [{ data }] = await tx.query<{
+        data: { arcade_apps: { checks: Record<string, unknown>[] }[] };
+      }>("select public.export_account_data() as data");
+      const exported = data.arcade_apps[0].checks.find(
+        (one) => one.id === done.id,
+      );
+      assert.ok(exported);
+      assert.equal(exported.registrable_domain, domain);
+      const facts = exported.network_facts as {
+        domain: { registrar: string; registered_at: string };
+        addresses: { asn: number }[];
+      };
+      assert.equal(facts.domain.registrar, "Example Registrar, Inc.");
+      assert.equal(
+        new Date(facts.domain.registered_at).toISOString(),
+        "2020-01-02T03:04:05.000Z",
+      );
+      assert.deepEqual(
+        facts.addresses.map((one) => one.asn),
+        [64500],
+      );
+      assert.equal(JSON.stringify(data).includes("Fulano"), false);
     });
   },
 );
@@ -572,6 +639,11 @@ test(
         "select * from private.arcade_data_events",
         "select * from private.arcade_flags",
         "select * from private.arcade_publisher_blocks",
+        // 0131: the network facts, the origins' domains, the network denylist.
+        "select * from private.arcade_domain_facts",
+        "select * from private.arcade_address_facts",
+        "select * from private.arcade_origin_domains",
+        "select * from private.arcade_network_denylist",
       ]) {
         await act(tx, "authenticated", game.owner);
         assert.equal((await refusal(tx, sql))?.slice(0, 5), "42501", sql);
