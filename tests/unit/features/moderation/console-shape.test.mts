@@ -11,7 +11,10 @@ import path from "node:path";
 const ROOT = process.cwd();
 const APP = "src/app/[lang]/(platform)";
 const COMPONENTS = "src/features/moderation/components";
-const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
+// As LF: the slices below look for "\n  }\n", and a core.autocrlf
+// checkout (every worktree on Windows) has CRLF on disk.
+const read = async (file: string) =>
+  (await readFile(path.join(ROOT, file), "utf8")).replace(/\r\n/g, "\n");
 
 test("the console's skeleton draws its sections, the queue's tabs and the view asked for", async () => {
   const loading = await read(`${APP}/moderation/loading.tsx`);

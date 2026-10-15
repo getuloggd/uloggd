@@ -114,6 +114,7 @@ test(
         "open_publisher_app_limit",
         "open_publishing",
         "open_publishing_min_terms",
+        "report_hold_child_safety_daily_cap",
         "report_hold_daily_cap",
         "report_hold_mode",
         "report_hold_threshold",

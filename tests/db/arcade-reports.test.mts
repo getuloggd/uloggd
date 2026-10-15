@@ -226,6 +226,13 @@ test(
         "update public.arcade_apps set next_check_at = now() - interval '1 second' where id = $1",
         [app],
       );
+      // The claim takes at most 50, null dates first, and the test database
+      // is shared with E2E runs that leave games due: inside this rolled-back
+      // transaction, the others wait a day so this one is claimed.
+      await tx.query(
+        "update public.arcade_apps set next_check_at = now() + interval '1 day' where id <> $1 and coalesce(next_check_at, '-infinity'::timestamptz) <= now()",
+        [app],
+      );
       await act(tx, "backend");
       const claimed = await tx.query<{ check_id: string; check_token: string }>(
         "select * from private.claim_arcade_rechecks(50)",

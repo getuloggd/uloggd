@@ -738,6 +738,7 @@ test("the published games read as staff see them", skip, async () => {
         "live_release_id",
         "name",
         "open_reports",
+        "report_hold",
         "rereview",
         "slug",
         "status",
