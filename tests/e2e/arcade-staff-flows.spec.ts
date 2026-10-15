@@ -273,171 +273,185 @@ test.describe("arcade staff flows", () => {
         "insert into public.developer_apps(profile_id,name,description) values($1,$2,$3) returning id",
         [publisher.id, "Gato Espacial", "E2E Arcade portal"],
       );
-      await signInVerified(context, publisher);
-      const base = `/${LANG}/developers/applications/${appId}/arcade`;
+      // Open publishing off, the default, held under the settings lock: the
+      // overview lists "allowlisted" only while it is off, and a spec that
+      // turns it on for its run would take the criterion away mid-test. The
+      // lock also keeps the report holds spec, which hides the fixture game,
+      // from running while the game's owner sends a release below.
+      await withArcadeSettings({ open_publishing: false }, async (waited) => {
+        creditWait(waited);
+        await signInVerified(context, publisher);
+        const base = `/${LANG}/developers/applications/${appId}/arcade`;
 
-      // Every requirement holds but the terms, which enabling accepts.
-      await page.goto(base);
-      await dismissCookies(page);
-      await expect(
-        page.getByRole("heading", { name: "Requisitos" }),
-      ).toBeVisible();
-      for (const key of [
-        "allowlisted",
-        "two_factor",
-        "mfa_session",
-        "email",
-        "age",
-        "adult",
-        "banned",
-      ])
-        await expect(page.locator(`[data-criterion="${key}"]`)).toHaveAttribute(
-          "data-ok",
-          "true",
+        // Every requirement holds but the terms, which enabling accepts.
+        await page.goto(base);
+        await dismissCookies(page);
+        await expect(
+          page.getByRole("heading", { name: "Requisitos" }),
+        ).toBeVisible();
+        for (const key of [
+          "allowlisted",
+          "two_factor",
+          "mfa_session",
+          "email",
+          "age",
+          "adult",
+          "banned",
+        ])
+          await expect(
+            page.locator(`[data-criterion="${key}"]`),
+          ).toHaveAttribute("data-ok", "true");
+
+        // An address and the developer terms, then Arcade is on.
+        const slug = `e2e-pub-${randomBytes(3).toString("hex")}`;
+        const enable = page.getByRole("button", { name: "Ativar o Arcade" });
+        await page.getByLabel("Endereço na loja").fill(slug);
+        await expect(enable).toBeDisabled();
+        await expect(
+          page.getByRole("link", {
+            name: /Termos do Arcade para desenvolvedores/,
+          }),
+        ).toHaveAttribute("href", `/${LANG}/legal/arcade-developer-terms`);
+        await page.getByRole("checkbox").click();
+        await enable.click();
+        await expect(page.locator("[data-arcade-status]")).toHaveAttribute(
+          "data-arcade-status",
+          "draft",
+        );
+        await expect(page.getByText(`uloggd.com/arcade/${slug}`)).toBeVisible();
+
+        // The store page: a draft, saved, then sent for review, with nothing
+        // approved beside it yet.
+        await page
+          .getByRole("navigation", { name: "Aplicativo" })
+          .getByRole("link", { name: "Página da loja" })
+          .click();
+        await expect(page).toHaveURL(new RegExp(`${base}/listing$`));
+        await page.getByLabel("Nome", { exact: true }).fill("Gato Espacial");
+        await page
+          .getByLabel("Frase de apresentação")
+          .fill("Um gato que pilota uma nave");
+        await page
+          .getByLabel("Português", { exact: true })
+          .fill("Desvie dos asteroides e salve a frota.\nTrês fases.");
+        await page
+          .getByLabel("Responsável (pessoa ou empresa)")
+          .fill("Estúdio Gato");
+        await page
+          .getByLabel("Contato de privacidade")
+          .fill("privacidade@gato-espacial.dev");
+        await page
+          .getByLabel("Política de privacidade")
+          .fill("https://gato-espacial.dev/privacidade");
+        await page
+          .getByLabel("Suporte", { exact: true })
+          .fill("https://gato-espacial.dev/suporte");
+        await page.getByRole("button", { name: "Salvar rascunho" }).click();
+        await expect(page.getByText("Rascunho salvo.")).toBeVisible();
+        await expect(
+          page.getByText("Nada aprovado ainda.", { exact: false }),
+        ).toBeVisible();
+        await page.getByRole("button", { name: "Enviar para revisão" }).click();
+        await expect(
+          page.getByText("Enviada para revisão.", { exact: false }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("heading", { name: "Em revisão" }),
+        ).toBeVisible();
+
+        // A release whose URL the rules refuse says so in the reader's words.
+        await page
+          .getByRole("navigation", { name: "Aplicativo" })
+          .getByRole("link", { name: "Lançamentos" })
+          .click();
+        await page.getByRole("button", { name: "Novo lançamento" }).click();
+        await page.getByLabel("URL de entrada").fill("https://localhost/jogo/");
+        await page.getByRole("button", { name: "Criar rascunho" }).click();
+        // The page's own line, not the router's announcer, which is an alert too.
+        await expect(
+          page.getByText("Esta URL não segue as regras", { exact: false }),
+        ).toBeVisible();
+        await page.getByRole("button", { name: "Cancelar" }).click();
+
+        // Removing from Arcade asks for the address, then the game is gone.
+        await page
+          .getByRole("navigation", { name: "Aplicativo" })
+          .getByRole("link", { name: "Visão geral" })
+          .last()
+          .click();
+        await page.getByRole("button", { name: "Remover do Arcade" }).click();
+        const remove = page.getByRole("dialog");
+        await remove.getByLabel("Endereço do jogo").fill(slug);
+        await remove
+          .getByRole("button", { name: "Remover para sempre" })
+          .click();
+        await expect(page.locator("[data-arcade-status]")).toHaveAttribute(
+          "data-arcade-status",
+          "removed",
         );
 
-      // An address and the developer terms, then Arcade is on.
-      const slug = `e2e-pub-${randomBytes(3).toString("hex")}`;
-      const enable = page.getByRole("button", { name: "Ativar o Arcade" });
-      await page.getByLabel("Endereço na loja").fill(slug);
-      await expect(enable).toBeDisabled();
-      await expect(
-        page.getByRole("link", {
-          name: /Termos do Arcade para desenvolvedores/,
-        }),
-      ).toHaveAttribute("href", `/${LANG}/legal/arcade-developer-terms`);
-      await page.getByRole("checkbox").click();
-      await enable.click();
-      await expect(page.locator("[data-arcade-status]")).toHaveAttribute(
-        "data-arcade-status",
-        "draft",
-      );
-      await expect(page.getByText(`uloggd.com/arcade/${slug}`)).toBeVisible();
-
-      // The store page: a draft, saved, then sent for review, with nothing
-      // approved beside it yet.
-      await page
-        .getByRole("navigation", { name: "Aplicativo" })
-        .getByRole("link", { name: "Página da loja" })
-        .click();
-      await expect(page).toHaveURL(new RegExp(`${base}/listing$`));
-      await page.getByLabel("Nome", { exact: true }).fill("Gato Espacial");
-      await page
-        .getByLabel("Frase de apresentação")
-        .fill("Um gato que pilota uma nave");
-      await page
-        .getByLabel("Português", { exact: true })
-        .fill("Desvie dos asteroides e salve a frota.\nTrês fases.");
-      await page
-        .getByLabel("Responsável (pessoa ou empresa)")
-        .fill("Estúdio Gato");
-      await page
-        .getByLabel("Contato de privacidade")
-        .fill("privacidade@gato-espacial.dev");
-      await page
-        .getByLabel("Política de privacidade")
-        .fill("https://gato-espacial.dev/privacidade");
-      await page
-        .getByLabel("Suporte", { exact: true })
-        .fill("https://gato-espacial.dev/suporte");
-      await page.getByRole("button", { name: "Salvar rascunho" }).click();
-      await expect(page.getByText("Rascunho salvo.")).toBeVisible();
-      await expect(
-        page.getByText("Nada aprovado ainda.", { exact: false }),
-      ).toBeVisible();
-      await page.getByRole("button", { name: "Enviar para revisão" }).click();
-      await expect(
-        page.getByText("Enviada para revisão.", { exact: false }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("heading", { name: "Em revisão" }),
-      ).toBeVisible();
-
-      // A release whose URL the rules refuse says so in the reader's words.
-      await page
-        .getByRole("navigation", { name: "Aplicativo" })
-        .getByRole("link", { name: "Lançamentos" })
-        .click();
-      await page.getByRole("button", { name: "Novo lançamento" }).click();
-      await page.getByLabel("URL de entrada").fill("https://localhost/jogo/");
-      await page.getByRole("button", { name: "Criar rascunho" }).click();
-      // The page's own line, not the router's announcer, which is an alert too.
-      await expect(
-        page.getByText("Esta URL não segue as regras", { exact: false }),
-      ).toBeVisible();
-      await page.getByRole("button", { name: "Cancelar" }).click();
-
-      // Removing from Arcade asks for the address, then the game is gone.
-      await page
-        .getByRole("navigation", { name: "Aplicativo" })
-        .getByRole("link", { name: "Visão geral" })
-        .last()
-        .click();
-      await page.getByRole("button", { name: "Remover do Arcade" }).click();
-      const remove = page.getByRole("dialog");
-      await remove.getByLabel("Endereço do jogo").fill(slug);
-      await remove.getByRole("button", { name: "Remover para sempre" }).click();
-      await expect(page.locator("[data-arcade-status]")).toHaveAttribute(
-        "data-arcade-status",
-        "removed",
-      );
-
-      // The fixture's owner, on the origin their app holds: a release made
-      // in the portal, checked, offered to test, sent and withdrawn.
-      const owner = await browser.newContext({ baseURL: SITE });
-      contexts.push(owner);
-      await signInVerified(owner, app.owner);
-      // Testing needs a saved store page, which the fixture app has had
-      // since it was made (fixtures/arcade.ts).
-      const ownerPage = await owner.newPage();
-      const scenario = await newScenario("normal");
-      await ownerPage.goto(
-        `/${LANG}/developers/applications/${app.id}/arcade/releases`,
-      );
-      await dismissCookies(ownerPage);
-      await ownerPage.getByRole("button", { name: "Novo lançamento" }).click();
-      // The newest draft opens with its own form and the same labels, and
-      // the fixture app always has drafts, so the fields are the new form's.
-      const newForm = ownerPage.getByRole("form", {
-        name: "Novo lançamento",
-        exact: true,
-      });
-      await newForm.getByLabel("URL de entrada").fill(scenario.entryUrl);
-      await newForm
-        .getByRole("checkbox", { name: /Saber quem você é neste jogo/ })
-        .click();
-      await newForm
-        .getByLabel("URL de eventos de dados")
-        .fill(`${FIXTURE_ORIGIN}/uloggd-events`);
-      await newForm
-        .getByLabel("Notas para a revisão")
-        .fill("Um jogo de teste: identify para o placar.");
-      await newForm.getByRole("button", { name: "Criar rascunho" }).click();
-      const release = ownerPage
-        .locator("[data-release]")
-        .filter({ hasText: scenario.id });
-      await expect(release).toHaveAttribute("data-release-status", "draft");
-      await release.locator("[data-arcade-check]").click();
-      await expect(release.locator("[data-check]")).toContainText("Passou", {
-        timeout: 30_000,
-      });
-      const testLink = release.locator("[data-arcade-test]");
-      await expect(testLink).toHaveAttribute(
-        "href",
-        new RegExp(
-          `/${LANG}/developers/applications/${app.id}/arcade/test/[0-9a-f-]{36}$`,
-        ),
-      );
-      await release.locator("[data-arcade-submit]").click();
-      await expect(release).toHaveAttribute(
-        "data-release-status",
-        "submitted",
-        {
+        // The fixture's owner, on the origin their app holds: a release made
+        // in the portal, checked, offered to test, sent and withdrawn.
+        const owner = await browser.newContext({ baseURL: SITE });
+        contexts.push(owner);
+        await signInVerified(owner, app.owner);
+        // Testing needs a saved store page, which the fixture app has had
+        // since it was made (fixtures/arcade.ts).
+        const ownerPage = await owner.newPage();
+        const scenario = await newScenario("normal");
+        await ownerPage.goto(
+          `/${LANG}/developers/applications/${app.id}/arcade/releases`,
+        );
+        await dismissCookies(ownerPage);
+        await ownerPage
+          .getByRole("button", { name: "Novo lançamento" })
+          .click();
+        // The newest draft opens with its own form and the same labels, and
+        // the fixture app always has drafts, so the fields are the new form's.
+        const newForm = ownerPage.getByRole("form", {
+          name: "Novo lançamento",
+          exact: true,
+        });
+        await newForm.getByLabel("URL de entrada").fill(scenario.entryUrl);
+        await newForm
+          .getByRole("checkbox", { name: /Saber quem você é neste jogo/ })
+          .click();
+        await newForm
+          .getByLabel("URL de eventos de dados")
+          .fill(`${FIXTURE_ORIGIN}/uloggd-events`);
+        await newForm
+          .getByLabel("Notas para a revisão")
+          .fill("Um jogo de teste: identify para o placar.");
+        await newForm.getByRole("button", { name: "Criar rascunho" }).click();
+        const release = ownerPage
+          .locator("[data-release]")
+          .filter({ hasText: scenario.id });
+        await expect(release).toHaveAttribute("data-release-status", "draft");
+        await release.locator("[data-arcade-check]").click();
+        await expect(release.locator("[data-check]")).toContainText("Passou", {
           timeout: 30_000,
-        },
-      );
-      await release.getByRole("button", { name: "Retirar" }).click();
-      await expect(release).toHaveAttribute("data-release-status", "withdrawn");
+        });
+        const testLink = release.locator("[data-arcade-test]");
+        await expect(testLink).toHaveAttribute(
+          "href",
+          new RegExp(
+            `/${LANG}/developers/applications/${app.id}/arcade/test/[0-9a-f-]{36}$`,
+          ),
+        );
+        await release.locator("[data-arcade-submit]").click();
+        await expect(release).toHaveAttribute(
+          "data-release-status",
+          "submitted",
+          {
+            timeout: 30_000,
+          },
+        );
+        await release.getByRole("button", { name: "Retirar" }).click();
+        await expect(release).toHaveAttribute(
+          "data-release-status",
+          "withdrawn",
+        );
+      });
     } finally {
       for (const one of contexts) await one.close();
       for (const account of accounts) await destroyAccount(account);

@@ -41,6 +41,7 @@ import {
   escapedHost,
 } from "@/features/arcade/components/moderation/release-facts";
 import {
+  releaseHoldOption,
   reportHoldState,
   reportHoldText,
 } from "@/features/arcade/components/moderation/report-hold";
@@ -506,6 +507,27 @@ test("the hold's sentence reads well for one person, and without its numbers", (
     hiddenReasonLabel("reports", "es"),
   );
   assert.match(reportHoldText("due", null, "en"), /^A report hold will hide/);
+});
+
+test("ending a hold says it dismisses every open report of the game, ticked only where they are on screen", () => {
+  // Publicados reads the reports when the action is sent and shows none of
+  // them: the box starts empty, since a dismissal weighs against its
+  // reporter in the next hold.
+  assert.deepEqual(releaseHoldOption(null, "pt-BR"), {
+    label: "Descartar todas as denúncias abertas do jogo",
+    defaultChecked: false,
+  });
+  // The case lists them beside the action.
+  assert.deepEqual(releaseHoldOption(["report-1"], "en"), {
+    label: "Dismiss all of the game's open reports",
+    defaultChecked: true,
+  });
+  assert.equal(
+    releaseHoldOption(["report-1"], "es")?.label,
+    "Descartar todas las denuncias abiertas del juego",
+  );
+  // Reports the reader may not decide: the hold ends, no box.
+  assert.equal(releaseHoldOption([], "pt-BR"), undefined);
 });
 
 test("the published list filters by each state, said in three languages", () => {

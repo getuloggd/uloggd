@@ -8,6 +8,7 @@ import {
   type TestAccount,
 } from "./fixtures/account";
 import {
+  FIXTURE_LISTING,
   createPublisher,
   creditWait,
   dismissCookies,
@@ -20,7 +21,9 @@ import {
  * open publishing on, an account nobody invited enables Arcade up to the
  * limit of games, and an invited one is told it is invited; an account staff
  * blocked reads why first and cannot enable; and terms that changed since the
- * account accepted them are accepted again from the overview, in a dialog.
+ * account accepted them are accepted again from the overview, in a dialog,
+ * or from the store page that a submission refused for them, under the
+ * refusal.
  *
  * The settings are one row every spec shares, so the specs that change them
  * do it through `withArcadeSettings`, which takes turns with every other
@@ -270,6 +273,71 @@ test.describe("Arcade open publishing", () => {
           current: ARCADE_DEVELOPER_TERMS_VERSION,
           accepted: ARCADE_DEVELOPER_TERMS_VERSION,
         });
+      },
+    );
+  });
+
+  test("a store page refused for changed terms offers the dialog under the refusal, and goes through once they are accepted", async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(120_000);
+    const developer = await createPublisher("arctermsl");
+    accounts.push(developer);
+    await signInVerified(context, developer);
+    const app = await makeApp(page, "Jogo da página");
+
+    await withArcadeSettings(
+      { terms_version: ARCADE_DEVELOPER_TERMS_VERSION },
+      async (waited) => {
+        creditWait(waited);
+        expect((await enableArcade(page, app.id)).status()).toBe(201);
+        // A saved store page, and terms that changed after the account
+        // accepted them, which saving never asks about and sending does.
+        const saved = await page.request.put(
+          `/api/v1/account/apps/${app.id}/arcade/listing`,
+          { data: FIXTURE_LISTING },
+        );
+        expect(saved.ok(), await saved.text()).toBe(true);
+        await fixtureQuery(
+          developer,
+          "update private.arcade_developer_terms set version = '2026-01-01' where profile_id = $1",
+          [developer.id],
+        );
+
+        await page.goto(`${overviewPath(app.id)}/listing`);
+        await dismissCookies(page);
+        const send = page.getByRole("button", { name: "Enviar para revisão" });
+        await send.click();
+        await expect(
+          page.getByText(
+            "Aceite os termos do Arcade para desenvolvedores antes de continuar.",
+          ),
+        ).toBeVisible();
+        // The way to accept them is here, not a page away on the overview.
+        const step = page.locator("[data-arcade-terms-again]");
+        await expect(step).toContainText(
+          "Os termos do Arcade para desenvolvedores mudaram desde que você os aceitou.",
+        );
+        const read = step.getByRole("button", { name: "Ler e aceitar" });
+        await expect(read).toBeFocused();
+        await read.click();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog).toContainText(
+          `Você aceitou a versão 2026-01-01. Leia a versão ${ARCADE_DEVELOPER_TERMS_VERSION} antes de aceitar.`,
+        );
+        await dialog.getByRole("checkbox").click();
+        await dialog.getByRole("button", { name: "Aceitar os termos" }).click();
+        await expect(dialog).toBeHidden();
+        // The refusal goes with its step, and the dialog's own submit did
+        // not also save the store page's form it was opened from.
+        await expect(step).toHaveCount(0);
+        await expect(page.getByText("Rascunho salvo.")).toHaveCount(0);
+
+        await send.click();
+        await expect(
+          page.getByText("Enviada para revisão.", { exact: false }),
+        ).toBeVisible();
       },
     );
   });

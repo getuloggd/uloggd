@@ -81,6 +81,7 @@ import {
   type ReleaseFieldRefusal,
 } from "./release-form";
 import { ArcadeSignInAgain } from "./sign-in-again";
+import { ArcadeTermsAgain } from "./terms-dialog";
 
 /** The paths the schema refuses, plus the one rule it cannot see alone. */
 function refusedPaths(fields: ReleaseDraftInput) {
@@ -724,6 +725,9 @@ function ReleaseBody({
         </p>
       )}
       {failure?.need && <ArcadeSignInAgain lang={lang} need={failure.need} />}
+      {failure?.reason === "terms_required" && (
+        <ArcadeTermsAgain lang={lang} onAccepted={() => setFailure(null)} />
+      )}
       {notice && (
         <p className="text-13 text-success" role="status">
           {notice}

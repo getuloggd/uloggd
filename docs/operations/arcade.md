@@ -679,11 +679,15 @@ same day, the rest within two business days):
 3. **The reports hold up**: suspend the game (Suspender) with the canned
    reason; the hold no longer matters. For `CHILD_SAFETY`, follow the CSAM
    steps of the takedown runbook.
-4. **They do not**: "Devolver ao ar" (passkey). With "Descartar as denúncias
-   que o esconderam" ticked, the default, the game's open reports are
-   dismissed with it. The game is listed again and re-checked within the
-   minute, the developer is told it is back, and for 7 days volume reports
-   cannot hold it again (a child safety report still can).
+4. **They do not**: "Devolver ao ar" (passkey). With "Descartar todas as
+   denúncias abertas do jogo" ticked, every open report of the game is
+   dismissed with it, not only those the hold counted, and each dismissal
+   weighs against its reporter in later holds. The box starts ticked in the
+   game's case, which lists those reports, and empty in Publicados, which
+   does not: read them in the case before ticking it there. The game is
+   listed again and re-checked within the minute, the developer is told it
+   is back, and for 7 days volume reports cannot hold it again (a child
+   safety report still can).
 5. A due hold that should not apply: "Cancelar ocultação" (passkey) drops it
    before it does.
 
@@ -762,8 +766,9 @@ question, not a bug; changing one is a later migration.
   releasing it relists the game and re-checks it at once; the 7-day shield
   comes only from a release, not from a restore after a suspension; a child
   safety hold has no shield; "Cancelar ocultação" and dismissing every open
-  report of the game (not only those that counted) are the console's
-  choices.
+  report of the game (not only those that counted, offered ticked only in
+  the game's case) are the console's choices. Narrowing the dismissal to
+  the reports the hold counted is undecided.
 - **Domains under a private suffix** (`me.github.io`) are not known to their
   registry's RDAP, so their age is never known. Building an ICANN-only
   registrable domain for RDAP is undecided.

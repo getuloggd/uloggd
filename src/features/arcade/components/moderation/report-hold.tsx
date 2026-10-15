@@ -122,10 +122,35 @@ export function reportHoldText(
 }
 
 /**
+ * The box beside ending a hold: dismissing every open report of the game,
+ * not only those the hold counted, which is what `release_hold` is sent
+ * (the case's `reports`, or else those its case lists, read when the action
+ * is sent). A dismissal weighs against its reporter in the next hold
+ * (0132), so it starts ticked only in the case, where those reports are on
+ * screen; Publicados (`reports` null) shows none of them. A case whose
+ * reports the reader may not decide (about staff, for a moderator) passes
+ * none: the hold can still end, its reports stay, and there is no box.
+ */
+export function releaseHoldOption(
+  reports: readonly string[] | null,
+  lang: UiLang,
+): { label: string; defaultChecked: boolean } | undefined {
+  if (reports !== null && reports.length === 0) return undefined;
+  return {
+    label: tri(
+      lang,
+      "Descartar todas as denúncias abertas do jogo",
+      "Dismiss all of the game's open reports",
+      "Descartar todas las denuncias abiertas del juego",
+    ),
+    defaultChecked: reports !== null,
+  };
+}
+
+/**
  * "Devolver ao ar" for a game a hold hid, "Cancelar ocultação" for one
- * due: `release_hold`, on a passkey session. Ticked by default, it also
- * dismisses the game's open reports: those the case already holds
- * (`reports`), or else those its case lists, read when the action is sent.
+ * due: `release_hold`, on a passkey session, dismissing the game's open
+ * reports with it when its box is ticked (`releaseHoldOption`).
  */
 export function ReleaseHoldAction({
   lang,
@@ -144,9 +169,6 @@ export function ReleaseHoldAction({
   onDone: () => void;
 }) {
   const applied = state === "applied";
-  // A case whose reports the reader may not decide (about staff, for a
-  // moderator) passes none: the hold can still end, its reports stay.
-  const dismissible = reports === null || reports.length > 0;
   const label = applied
     ? tri(lang, "Devolver ao ar", "Relist", "Volver a publicar")
     : tri(lang, "Cancelar ocultação", "Cancel the hide", "Cancelar ocultación");
@@ -251,26 +273,7 @@ export function ReleaseHoldAction({
           : uiText(lang).reason
       }
       withNote
-      option={
-        dismissible
-          ? {
-              label: applied
-                ? tri(
-                    lang,
-                    "Descartar as denúncias que o esconderam",
-                    "Dismiss the reports that hid it",
-                    "Descartar las denuncias que lo ocultaron",
-                  )
-                : tri(
-                    lang,
-                    "Descartar as denúncias abertas",
-                    "Dismiss the open reports",
-                    "Descartar las denuncias abiertas",
-                  ),
-              defaultChecked: true,
-            }
-          : undefined
-      }
+      option={releaseHoldOption(reports, lang)}
       onConfirm={release}
     />
   );

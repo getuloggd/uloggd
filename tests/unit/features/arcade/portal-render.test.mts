@@ -33,6 +33,7 @@ import {
   fieldDescribedBy,
 } from "@/features/arcade/components/portal/portal-fields";
 import { savedUrl } from "@/features/arcade/components/portal/portal-rules";
+import { ArcadeTermsAgain } from "@/features/arcade/components/portal/terms-dialog";
 import {
   ReleaseForm,
   blankRelease,
@@ -929,6 +930,42 @@ test("terms that changed since the account accepted them come first, with the wa
     ),
     /data-arcade-terms-changed/,
   );
+});
+
+test("a submission refused for changed terms offers the dialog there, as a sign-in refusal offers its step", () => {
+  const said = {
+    "pt-BR": [
+      "Os termos do Arcade para desenvolvedores mudaram desde que você os aceitou. Leia e aceite a nova versão aqui, depois tente de novo.",
+      "Ler e aceitar",
+    ],
+    en: [
+      "The Arcade developer terms changed since you accepted them. Read and accept the new version here, then try again.",
+      "Read and accept",
+    ],
+    es: [
+      "Los términos de Arcade para desarrolladores cambiaron desde que los aceptaste. Lee y acepta la nueva versión aquí, y luego inténtalo de nuevo.",
+      "Leer y aceptar",
+    ],
+  } as const;
+  for (const lang of ["pt-BR", "en", "es"] as const) {
+    const html = render(
+      createElement(ArcadeTermsAgain, { lang, onAccepted() {} }),
+    );
+    const [sentence, action] = said[lang];
+    assert.match(html, /data-arcade-terms-again/, lang);
+    assert.ok(html.includes(sentence), `${lang}: ${sentence}`);
+    // The dialog's own trigger, a button that does not submit the form the
+    // store page's refusal sits in.
+    assert.match(
+      html,
+      new RegExp(
+        `<button[^>]*type="button"[^>]*>(?:<svg[\\s\\S]*?</svg>)?${action}</button>`,
+      ),
+      lang,
+    );
+    assert.ok(!html.includes(String.fromCharCode(0x2014)), lang);
+    assert.doesNotMatch(html, /\stitle="/, lang);
+  }
 });
 
 test("a game held while moderation looks at reports says so, and that a person reviews every hide", () => {
