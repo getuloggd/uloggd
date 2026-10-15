@@ -88,7 +88,10 @@ so the order is strict:
    build would fail every games write on the missing table, and a
    `website_types` bootstrap would fail the kinds check.
 2. Deploy the policy 4 build. From then on webhooks and reconciliation move
-   the games they rewrite to policy 4.
+   the games they rewrite to policy 4. Deployed before step 1, its first
+   replica reports `down` with `checks.catalogSchema: false` and the deploy
+   waits there, then stops, without touching the others
+   (`local-ci-and-deploy.md`, "Migrations come first").
 3. `catalog:bootstrap -- --only=website_types,games`: the lookup table first,
    then every game again, so every stored game carries website types and its
    links get dated rows. Expected, not measured: about 760 IGDB requests

@@ -184,6 +184,39 @@ test("a rolling deploy moves on only when the replica serves the new build", () 
   );
 });
 
+test("a replica whose catalogue lacks this build's migration holds the deploy, and says why", () => {
+  const commit = "c0ffee".padEnd(40, "0");
+  const behind = replicaReady(
+    {
+      status: "down",
+      checks: { database: true, catalog: true, catalogSchema: false },
+      build: { commit },
+    },
+    commit,
+  );
+  assert.equal(behind.ready, false);
+  assert.match(behind.reason, /catalog:migrate/);
+  assert.equal(
+    replicaReady(
+      {
+        status: "down",
+        checks: { database: false, catalog: true, catalogSchema: true },
+        build: { commit },
+      },
+      commit,
+    ).reason,
+    "down",
+  );
+  // A build before the schema check reports no catalogSchema at all.
+  assert.equal(
+    replicaReady(
+      { status: "up", checks: { database: true }, build: { commit } },
+      commit,
+    ).ready,
+    true,
+  );
+});
+
 test("version drift lists which replica runs which build", () => {
   assert.deepEqual(
     versionDrift([

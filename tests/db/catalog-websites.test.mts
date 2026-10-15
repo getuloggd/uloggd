@@ -729,7 +729,11 @@ const PROBE = path.join(
   process.cwd(),
   "tests/db/fixtures/game-websites-probe.mts",
 );
-type ProbeStep = { game: number } | { hosts: string[] } | { refresh: number };
+type ProbeStep =
+  | { game: number }
+  | { hosts: string[] }
+  | { refresh: number }
+  | { schema: true };
 
 /**
  * Runs the readers in a child process, as the site runs them (see the probe):
@@ -1251,6 +1255,28 @@ test(
       } finally {
         await clear();
       }
+    }),
+);
+
+test(
+  "the replica health sees 0007 as the runtime role, and no catalogue as no schema",
+  { skip: !url },
+  () =>
+    withCatalog(async () => {
+      // The probe a rolling deploy waits on: true here, where 0007 is
+      // applied, asked through the site's catalogue pool as uloggd_catalog.
+      // Twice, so the answer it keeps is the same answer.
+      assert.deepEqual(
+        await readers<unknown>([{ schema: true }, { schema: true }]),
+        [true, true],
+      );
+      // Without a catalogue it throws, which the route counts as false and
+      // the replica as down.
+      const [none] = await readers<{ error?: string }>(
+        [{ schema: true }],
+        "no-catalogue",
+      );
+      assert.equal(typeof none?.error, "string");
     }),
 );
 
