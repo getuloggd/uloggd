@@ -193,6 +193,8 @@ export const ARCADE_REFUSALS = {
     "remove_from_arcade_first",
     "reauthentication_required",
     "same_reviewer",
+    // 0130: staff blocked the account from publishing, invited or not.
+    "publisher_blocked",
   ],
   not_found: [
     "app_not_found",
@@ -229,6 +231,13 @@ export const ARCADE_REFUSALS = {
     "already_enabled",
     "lease_lost",
     "override_expired",
+    // 0130: an account that is not invited holds as many Arcade games as
+    // open publishing allows.
+    "arcade_app_limit",
+    // 0131: the domain's registration is younger than the setting allows.
+    "domain_too_new",
+    // 0130: open publishing waits for the terms version counsel approved.
+    "terms_not_ready",
   ],
   rate_limited: ["rate_limited"],
   unavailable: ["identity_unavailable"],
@@ -238,11 +247,40 @@ export type ArcadeRefusalReason =
   (typeof ARCADE_REFUSALS)[keyof typeof ARCADE_REFUSALS][number];
 
 /**
+ * What a `url_denied` refusal adds in `detail` when it is about more than
+ * the address's shape (0130, 0131): an internationalized name while those
+ * are not accepted (`idn`), or one the label rules refuse
+ * (`idnLabelVerdict` in `src/shared/security/idn.ts`: `idn_invalid`,
+ * `idn_script`, `idn_confusable`), and a host whose network or registrar
+ * staff refused (`network`). A `url_denied` without it is the denylist or
+ * the address rules, as before.
+ */
+export const ARCADE_URL_DENIED_DETAILS = [
+  "idn",
+  "idn_invalid",
+  "idn_script",
+  "idn_confusable",
+  "network",
+] as const;
+export type ArcadeUrlDeniedDetail = (typeof ARCADE_URL_DENIED_DETAILS)[number];
+
+export function isArcadeUrlDeniedDetail(
+  value: unknown,
+): value is ArcadeUrlDeniedDetail {
+  return (
+    typeof value === "string" &&
+    (ARCADE_URL_DENIED_DETAILS as readonly string[]).includes(value)
+  );
+}
+
+/**
  * Every error body: `reason` is present on every Arcade refusal. `field`
  * names the one input a refusal is about, when it is about one: the
  * database's DETAIL (`name`, `entry_url`, `tags.2`, `name_reserved`) or the
  * first segment of the first path the schema refused. Always one, never a
- * list, so a reader looks in one place.
+ * list, so a reader looks in one place. `detail` says why, when the reason
+ * alone does not: the image's own reason on `media_invalid`, and an
+ * `ArcadeUrlDeniedDetail` on `url_denied`.
  */
 export type ArcadeErrorBody = {
   error: {
@@ -251,6 +289,7 @@ export type ArcadeErrorBody = {
     reason?: ArcadeRefusalReason;
     retry_after?: number;
     field?: string;
+    detail?: string;
   };
 };
 
@@ -312,6 +351,12 @@ export const urlCheckSchema = z.object({
     tls_issuer: z.string().nullable(),
     tls_spki_sha256: z.string().nullable(),
     hsts: z.string().nullable(),
+    // The host's registrable domain under the Public Suffix List (0131),
+    // null when it has none (a public suffix, or no list vendored yet).
+    // Optional because checks recorded before 0131 lack it. The registrar,
+    // dates and networks the checker looked up are staff's only
+    // (`ArcadeReviewNetwork`), never here.
+    registrable_domain: z.string().nullable().optional(),
   }),
   signals: signalsSchema,
   error: z.string().nullable(),
@@ -527,6 +572,20 @@ export type Release = ReleaseDraftInput & {
 
 // --- The developer's view -----------------------------------------------
 
+/**
+ * Why a game is hidden (`hidden_reason`): two failed checks (`invariant`),
+ * its hosting and certificate changed at once (`provider_change`), or the
+ * reports against it reached a hold (`reports`, 0132), which only staff
+ * lift. The readers keep `hidden_reason` as plain text, so a reason this
+ * build does not know yet (a newer database during a deploy) is still read.
+ */
+export const ARCADE_HIDDEN_REASONS = [
+  "invariant",
+  "provider_change",
+  "reports",
+] as const;
+export type ArcadeHiddenReason = (typeof ARCADE_HIDDEN_REASONS)[number];
+
 export type ArcadeOwnerView = {
   id: string;
   slug: string;
@@ -569,9 +628,11 @@ export type ArcadeOwnerView = {
   /**
    * What the developer has to know now, or null. A suspension and an app
    * flag carry the reason staff wrote for the developer (null when none was
-   * given); a hidden game carries why: `invariant` (two failed checks) or
-   * `provider_change`. A flagged game keeps `status: "listed"` but is not
-   * playable, so this, not the status, says whether it is on the air.
+   * given); a hidden game carries why (`ArcadeHiddenReason`): `invariant`,
+   * `provider_change`, or `reports` once a report hold has hidden it (a
+   * hold that is only due is never said). A flagged game keeps
+   * `status: "listed"` but is not playable, so this, not the status, says
+   * whether it is on the air.
    */
   notice: ArcadeOwnerNotice | null;
 };
@@ -615,6 +676,12 @@ export type ArcadeOwnerSummary = {
   data_events: { pending: number; held: number; failed: number };
 };
 
+/**
+ * Whether the account may put a game on Arcade, and each criterion
+ * (`public.arcade_eligibility`). Since 0130 `eligible` also needs the
+ * account to be invited (`allowlisted`) or open publishing to be on, and,
+ * when it is not invited, a game left under the limit.
+ */
 export type Eligibility = {
   eligible: boolean;
   allowlisted: boolean;
@@ -623,8 +690,22 @@ export type Eligibility = {
   email_verified: boolean;
   account_age_days: number;
   adult: boolean;
+  /** `accepted` is the newest version the account accepted; a newer `current` means accepting again. */
   terms: { current: string; accepted: string | null };
   banned: boolean;
+  /**
+   * Open publishing is on (0130): an account need not be invited to
+   * publish. The one field for the publishing mode.
+   */
+  open_publishing: boolean;
+  /** Staff blocked this account from publishing (`publisher_blocked`), invited or not. */
+  blocked: boolean;
+  /**
+   * The account's Arcade games that count against the limit, and the limit
+   * open publishing sets. `limit` is null for an invited account, which no
+   * limit binds.
+   */
+  arcade_apps: { used: number; limit: number | null };
 };
 
 // --- Public reads -------------------------------------------------------
@@ -905,6 +986,21 @@ export type DevOverrideInput = z.infer<typeof devOverrideInputSchema>;
 /** `GET`, `PUT` and `DELETE /arcade/override`; `DELETE` answers `override: null`. */
 export type DevOverrideResponse = V1<{ override: DevOverride | null }>;
 
+// --- Developer terms, /api/v1/account/arcade/terms ----------------------
+
+/**
+ * `POST /terms` (0130, session only): accepting the current developer terms
+ * again, after they changed, without enabling a game. The body names the
+ * version the developer read; the route adds the text's hash itself, so a
+ * client never vouches for a text it was not shown.
+ */
+export const termsAcceptRequestSchema = z
+  .object({ terms_version: z.string().min(1).max(32) })
+  .strict();
+export type TermsAcceptRequest = z.infer<typeof termsAcceptRequestSchema>;
+/** The terms as `Eligibility.terms` reads them after accepting. */
+export type TermsAcceptResponse = V1<{ terms: Eligibility["terms"] }>;
+
 // --- Player routes, /api/v1/account/arcade ------------------------------
 
 export type GrantsResponse = V1<Grant[]>;
@@ -958,15 +1054,18 @@ export type ArcadeItemKind = (typeof ARCADE_ITEM_KINDS)[number];
 
 /**
  * Why a re-review is waiting: the weekly draw (`sample`), the quarterly
- * floor (`quarterly`), staff by hand (`staff`), or a hosting provider that
- * changed (`provider_change`). Staff only: the developer is never told a
- * re-review was drawn.
+ * floor (`quarterly`), staff by hand (`staff`), a hosting provider that
+ * changed (`provider_change`), or another account's ban that kept this
+ * game's registrable domain off the denylist, because this game holds an
+ * origin under it (`domain_withheld`, 0131). Staff only: the developer is
+ * never told a re-review was drawn.
  */
 export const ARCADE_REREVIEW_SOURCES = [
   "sample",
   "quarterly",
   "staff",
   "provider_change",
+  "domain_withheld",
 ] as const;
 export type ArcadeRereviewSource = (typeof ARCADE_REREVIEW_SOURCES)[number];
 
@@ -1014,6 +1113,147 @@ const reviewNote = z.string().trim().max(2000).nullable();
 const reviewReasons = z
   .array(z.enum(ARCADE_REVIEW_REASONS))
   .max(ARCADE_REVIEW_REASONS.length);
+
+/**
+ * The range `set_arcade_settings` holds each numeric setting to, both ends
+ * included (0128 to 0132). The action below and the console's inputs read
+ * them here, so a value the database would refuse is refused before the
+ * round trip.
+ */
+export const ARCADE_SETTING_RANGES = {
+  min_player_age: [12, 18],
+  rereview_sample_size: [0, REREVIEW_SAMPLE_MAX],
+  open_publisher_app_limit: [1, 10],
+  min_domain_age_days: [0, 90],
+  report_hold_threshold: [2, 20],
+  report_hold_window_hours: [1, 168],
+  report_hold_daily_cap: [0, 50],
+  report_hold_child_safety_daily_cap: [0, 50],
+} as const;
+
+/**
+ * What report holds may hide (0132): nothing (`off`), a game one trusted
+ * report of child safety names (`child_safety`), or that and a game enough
+ * weighted reports name (`all`).
+ */
+export const ARCADE_REPORT_HOLD_MODES = ["off", "child_safety", "all"] as const;
+export type ArcadeReportHoldMode = (typeof ARCADE_REPORT_HOLD_MODES)[number];
+
+/** What started a hold: enough weighted reports, or one trusted report of child safety. */
+export const ARCADE_REPORT_HOLD_KINDS = ["volume", "child_safety"] as const;
+export type ArcadeReportHoldKind = (typeof ARCADE_REPORT_HOLD_KINDS)[number];
+
+/**
+ * The network denylist (0131) names an autonomous system by its number, or
+ * a registrar. `deny` refuses submitting, approving and going live on a
+ * host it matches; `flag` only marks the review item for a person to weigh.
+ */
+export const ARCADE_NETWORK_LIST_KINDS = ["asn", "registrar"] as const;
+export type ArcadeNetworkListKind = (typeof ARCADE_NETWORK_LIST_KINDS)[number];
+export const ARCADE_NETWORK_LIST_ACTIONS = ["deny", "flag"] as const;
+export type ArcadeNetworkListAction =
+  (typeof ARCADE_NETWORK_LIST_ACTIONS)[number];
+
+/** An autonomous system number as the denylist keeps it: decimal, without "AS", 1 to 2^32 - 1. */
+const ASN_TEXT = /^[1-9][0-9]{0,9}$/;
+const ASN_MAX = 4_294_967_295;
+export function arcadeAsnValid(value: string) {
+  return ASN_TEXT.test(value) && Number(value) <= ASN_MAX;
+}
+
+/**
+ * A host denylist entry is the pattern as typed (`host`, as before 0131),
+ * or the whole registrable domain of the host typed (`domain`), which the
+ * route turns into `*.` and that domain.
+ */
+export const ARCADE_DENYLIST_SCOPES = ["host", "domain"] as const;
+export type ArcadeDenylistScope = (typeof ARCADE_DENYLIST_SCOPES)[number];
+
+const wholeSetting = (
+  key: Exclude<keyof typeof ARCADE_SETTING_RANGES, "report_hold_threshold">,
+) =>
+  z
+    .number()
+    .int()
+    .min(ARCADE_SETTING_RANGES[key][0])
+    .max(ARCADE_SETTING_RANGES[key][1])
+    .optional();
+
+// The terms and consent versions are not settings: each names a text this
+// build renders, so a version changes with its text, in a build and a
+// migration together, never from the console. Neither is
+// `open_publishing_min_terms`, which only the counsel's migration sets.
+export const arcadeSettingsChangesSchema = z
+  .object({
+    require_staff_passkey: z.boolean().optional(),
+    min_player_age: wholeSetting("min_player_age"),
+    rereview_sample_size: wholeSetting("rereview_sample_size"),
+    open_publishing: z.boolean().optional(),
+    open_publisher_app_limit: wholeSetting("open_publisher_app_limit"),
+    allow_idn: z.boolean().optional(),
+    network_lookups: z.boolean().optional(),
+    min_domain_age_days: wholeSetting("min_domain_age_days"),
+    report_hold_mode: z.enum(ARCADE_REPORT_HOLD_MODES).optional(),
+    // numeric(4,1) in the database: one decimal place at most, so nothing
+    // typed is rounded there in silence.
+    report_hold_threshold: z
+      .number()
+      .min(ARCADE_SETTING_RANGES.report_hold_threshold[0])
+      .max(ARCADE_SETTING_RANGES.report_hold_threshold[1])
+      .multipleOf(0.1)
+      .optional(),
+    report_hold_window_hours: wholeSetting("report_hold_window_hours"),
+    report_hold_daily_cap: wholeSetting("report_hold_daily_cap"),
+    report_hold_child_safety_daily_cap: wholeSetting(
+      "report_hold_child_safety_daily_cap",
+    ),
+  })
+  .strict();
+export type ArcadeSettingsChanges = z.infer<typeof arcadeSettingsChangesSchema>;
+
+/**
+ * Each switch at its safe value (0130). A change that only moves switches
+ * there is restrictive: it needs an ADMIN but not a passkey session
+ * (`private.arcade_settings_restrictive`), so a lost passkey never keeps a
+ * switch on. Any other change needs both, lowering a cap included.
+ */
+export const ARCADE_SETTINGS_SAFE = {
+  open_publishing: false,
+  allow_idn: false,
+  network_lookups: false,
+  report_hold_mode: "off",
+} as const;
+
+/** Whether a change is restrictive, as the database decides it; an empty one is not. */
+export function arcadeSettingsRestrictive(changes: ArcadeSettingsChanges) {
+  const named = Object.entries(changes).filter(
+    ([, value]) => value !== undefined,
+  );
+  return (
+    named.length > 0 &&
+    named.every(
+      ([key, value]) =>
+        Object.hasOwn(ARCADE_SETTINGS_SAFE, key) &&
+        ARCADE_SETTINGS_SAFE[key as keyof typeof ARCADE_SETTINGS_SAFE] ===
+          value,
+    )
+  );
+}
+
+/**
+ * Whether open publishing may be turned on: the terms version counsel
+ * approved (`open_publishing_min_terms`, a date) is published, at or before
+ * the current one. Else the database answers `terms_not_ready`.
+ */
+export function arcadeOpenPublishingReady(settings: {
+  terms_version: string;
+  open_publishing_min_terms: string | null;
+}) {
+  return (
+    settings.open_publishing_min_terms !== null &&
+    settings.open_publishing_min_terms <= settings.terms_version
+  );
+}
 
 export const arcadeModerationActionSchemas = [
   z
@@ -1071,11 +1311,19 @@ export const arcadeModerationActionSchemas = [
       checklist: checklistSchema,
     })
     .strict(),
+  // `release_hold` (0132) puts back a game a report hold hid, on a passkey
+  // session, and dismisses the reports `report_ids` names (open reports of
+  // this game only), or none when it is empty.
   z
     .object({
       do: z.literal("arcade_app"),
       app_id: uuid,
-      action: z.enum(["suspend", "restore", "schedule_rereview"]),
+      action: z.enum([
+        "suspend",
+        "restore",
+        "schedule_rereview",
+        "release_hold",
+      ]),
       reason: z.string().trim().max(1000).nullable(),
       note: z.string().trim().max(2000).nullable(),
       report_ids: z.array(uuid).max(100),
@@ -1099,6 +1347,8 @@ export const arcadeModerationActionSchemas = [
       note: z.string().trim().max(1000).nullable(),
     })
     .strict(),
+  // Without `scope` the pattern is taken as typed, as before 0131; with
+  // `domain` it is a host whose registrable domain the route denies whole.
   z
     .object({
       do: z.literal("arcade_denylist"),
@@ -1106,28 +1356,55 @@ export const arcadeModerationActionSchemas = [
         .string()
         .trim()
         .regex(/^(\*\.)?[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/),
+      scope: z.enum(ARCADE_DENYLIST_SCOPES).optional(),
       active: z.boolean(),
       reason: z.string().trim().max(1000).nullable(),
     })
-    .strict(),
-  // The terms and consent versions are not settings: each names a text this
-  // build renders, so a version changes with its text, in a build and a
-  // migration together, never from the console.
+    .strict()
+    .refine(
+      (asked) => asked.scope !== "domain" || !asked.pattern.startsWith("*."),
+      { path: ["pattern"], message: "a host, which the domain is read from" },
+    ),
+  // 0130: any staff may block an account from publishing, with a reason;
+  // lifting a block is an ADMIN's, on a passkey session.
+  z
+    .object({
+      do: z.literal("arcade_publisher_block"),
+      profile_id: uuid,
+      blocked: z.boolean(),
+      reason: z.string().trim().max(1000).nullable(),
+    })
+    .strict()
+    .refine((asked) => !asked.blocked || (asked.reason ?? "").length > 0, {
+      path: ["reason"],
+      message: "a block needs a reason",
+    }),
+  // 0131: any staff may add an entry; lifting one (`active: false`) is an
+  // ADMIN's, on a passkey session. A registrar is named as the checker
+  // reads it; an autonomous system by its number.
+  z
+    .object({
+      do: z.literal("arcade_network_denylist"),
+      kind: z.enum(ARCADE_NETWORK_LIST_KINDS),
+      value: z
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .regex(/^[^\u0000-\u001f\u007f-\u009f]+$/),
+      action: z.enum(ARCADE_NETWORK_LIST_ACTIONS),
+      active: z.boolean(),
+      reason: z.string().trim().max(1000).nullable(),
+    })
+    .strict()
+    .refine((asked) => asked.kind !== "asn" || arcadeAsnValid(asked.value), {
+      path: ["value"],
+      message: "an autonomous system number",
+    }),
   z
     .object({
       do: z.literal("arcade_settings"),
-      changes: z
-        .object({
-          require_staff_passkey: z.boolean().optional(),
-          min_player_age: z.number().int().min(12).max(18).optional(),
-          rereview_sample_size: z
-            .number()
-            .int()
-            .min(0)
-            .max(REREVIEW_SAMPLE_MAX)
-            .optional(),
-        })
-        .strict(),
+      changes: arcadeSettingsChangesSchema,
     })
     .strict(),
 ] as const;
@@ -1159,6 +1436,18 @@ export type ArcadeDecisionResult = {
 export const ARCADE_QUEUE_KINDS = ["pending", "mine", "rereview"] as const;
 export type ArcadeQueueKind = (typeof ARCADE_QUEUE_KINDS)[number];
 
+/**
+ * Which published games the list shows (0132): all of them, those a report
+ * hold hid, those with open reports, or the suspended ones.
+ */
+export const ARCADE_PUBLISHED_STATES = [
+  "all",
+  "report_hidden",
+  "reported",
+  "suspended",
+] as const;
+export type ArcadePublishedState = (typeof ARCADE_PUBLISHED_STATES)[number];
+
 export const arcadeModerationReadSchema = z.discriminatedUnion("arcade", [
   z.object({
     arcade: z.literal("queue"),
@@ -1176,6 +1465,7 @@ export const arcadeModerationReadSchema = z.discriminatedUnion("arcade", [
     q: z.string().trim().max(80).optional(),
     cursor: z.string().max(200).optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
+    state: z.enum(ARCADE_PUBLISHED_STATES).default("all"),
   }),
   z.object({ arcade: z.literal("access") }),
   z.object({ arcade: z.literal("coverage") }),
@@ -1212,6 +1502,10 @@ export type ArcadeQueueItem = {
   rereview_source: ArcadeRereviewSource | null;
   /** The viewer approved the live release this re-review is about. */
   approved_by_me: boolean;
+  /** Whether the developer is invited (0131); null when the developer's account is gone. */
+  publisher: { invited: boolean } | null;
+  /** A network denylist entry matches the host (0131); null when there is no host to judge. */
+  network: { flagged: boolean } | null;
 };
 export type ArcadeQueuePage = {
   data: ArcadeQueueItem[];
@@ -1284,6 +1578,54 @@ export type ArcadeReviewItem = {
    * approved it and nobody else can (their claim is allowed and recorded).
    */
   claim_rule: "same_reviewer" | "same_reviewer_exception" | null;
+  /** The hosting and domain card (0131); null when there is no host to judge. */
+  network: ArcadeReviewNetwork | null;
+  /** Who publishes (0131); null when the developer's account is gone. */
+  publisher: ArcadeReviewPublisher | null;
+};
+
+/** A network denylist entry a host matches. */
+export type ArcadeNetworkMatch = {
+  kind: ArcadeNetworkListKind;
+  value: string;
+  action: ArcadeNetworkListAction;
+  reason: string | null;
+};
+
+/**
+ * What staff read of a game's host beyond its checks (0131): its registrable
+ * domain and what RDAP said of the registration, the autonomous systems its
+ * addresses are in, the network denylist entries it matches, and the other
+ * accounts holding an origin or a submitted release under the same domain.
+ * A fact never looked up, or whose lookup failed, is null or empty, never
+ * guessed. It never holds the registrant or any contact.
+ */
+export type ArcadeReviewNetwork = {
+  registrable_domain: string | null;
+  /**
+   * The host decoded to Unicode when a label of it is an A-label (`xn--`),
+   * else null. The console shows it only as escaped text beside the ASCII
+   * host, never as a name that could pass for another.
+   */
+  host_unicode: string | null;
+  registrar: string | null;
+  registered_at: string | null;
+  /** Whole days since `registered_at`; null when that is not known. */
+  domain_age_days: number | null;
+  asns: { asn: number; holder: string | null }[];
+  flags: ArcadeNetworkMatch[];
+  same_domain_accounts: number;
+  /** How many of `same_domain_accounts` are banned. */
+  same_domain_banned: number;
+};
+
+/** The developer as a publisher (0131). */
+export type ArcadeReviewPublisher = {
+  /** On the publisher allowlist. */
+  invited: boolean;
+  /** Open publishing is on now, so an account that is not invited may publish. */
+  open_publishing: boolean;
+  account_age_days: number;
 };
 
 /**
@@ -1326,6 +1668,27 @@ export type ArcadePublishedItem = {
   last_reviewed_at: string | null;
   /** A re-review waiting, and why; null when none is. */
   rereview: { source: ArcadeRereviewSource; requested_at: string } | null;
+  /** A report hold due or applied (0132); null when none is. */
+  report_hold: ArcadeReportHold | null;
+};
+
+/**
+ * A report hold as staff read it (0132). `due`: the reports reached a hold,
+ * which the worker applies at `due_at`, within ten minutes, unless staff
+ * act first; the developer is not told. `applied`: the game is hidden with
+ * reason `reports` until staff put it back (`release_hold`). `released_at`
+ * is when staff last did. `reporters`, `window_hours` and `top_reason` (a
+ * report reason, such as `SCAM`) describe the reports that started it.
+ */
+export type ArcadeReportHold = {
+  state: "due" | "applied";
+  kind: ArcadeReportHoldKind;
+  due_at: string | null;
+  applied_at: string | null;
+  released_at: string | null;
+  reporters: number;
+  window_hours: number;
+  top_reason: string | null;
 };
 export type ArcadePublishedPage = {
   data: ArcadePublishedItem[];
@@ -1351,6 +1714,22 @@ export type ArcadeAccessOverview = {
     active: boolean;
     added_at: string;
   }[];
+  /** Accounts blocked from publishing (0130). */
+  publisher_blocks: {
+    profile_id: string;
+    username: string | null;
+    reason: string;
+    added_at: string;
+  }[];
+  /** The network denylist (0131); a lifted entry is gone from it. */
+  network_denylist: {
+    kind: ArcadeNetworkListKind;
+    value: string;
+    action: ArcadeNetworkListAction;
+    reason: string | null;
+    added_at: string;
+  }[];
+  /** The ranges are `ARCADE_SETTING_RANGES`; the safe values `ARCADE_SETTINGS_SAFE`. */
   settings: {
     require_staff_passkey: boolean;
     min_player_age: number;
@@ -1358,6 +1737,29 @@ export type ArcadeAccessOverview = {
     consent_version: string;
     /** Games the weekly draw samples, 0 to `REREVIEW_SAMPLE_MAX`. */
     rereview_sample_size: number;
+    /** An account need not be invited to publish (0130). */
+    open_publishing: boolean;
+    /**
+     * The terms version open publishing waits for (a date): null until
+     * counsel approves one, and set only by a migration, never from the
+     * console (`arcadeOpenPublishingReady`).
+     */
+    open_publishing_min_terms: string | null;
+    /** How many Arcade games an account that is not invited may hold. */
+    open_publisher_app_limit: number;
+    /** Internationalized hosts (`xn--`) are accepted in releases. */
+    allow_idn: boolean;
+    /** The checker looks up registration (RDAP) and network (ASN) facts. */
+    network_lookups: boolean;
+    /** The youngest registration a release's domain may have; 0 is no minimum. */
+    min_domain_age_days: number;
+    report_hold_mode: ArcadeReportHoldMode;
+    /** The weighted reports a volume hold needs, to one decimal place. */
+    report_hold_threshold: number;
+    report_hold_window_hours: number;
+    /** Volume holds a day; child safety holds have their own cap. */
+    report_hold_daily_cap: number;
+    report_hold_child_safety_daily_cap: number;
   };
   global_kill: boolean;
 };
