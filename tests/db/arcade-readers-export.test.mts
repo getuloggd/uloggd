@@ -231,6 +231,8 @@ test(
       assert.equal("actor_id" in app.events[0], false);
       assert.equal(data.arcade_developer_terms.length, 1);
       assert.equal(data.arcade_origins.length, 1);
+      // 0130: whether staff blocked the account from publishing; null when not.
+      assert.equal(data.arcade_publisher_block, null);
       assert.deepEqual(
         data.arcade_grants,
         [],
@@ -569,6 +571,7 @@ test(
         "select * from private.arcade_origins",
         "select * from private.arcade_data_events",
         "select * from private.arcade_flags",
+        "select * from private.arcade_publisher_blocks",
       ]) {
         await act(tx, "authenticated", game.owner);
         assert.equal((await refusal(tx, sql))?.slice(0, 5), "42501", sql);

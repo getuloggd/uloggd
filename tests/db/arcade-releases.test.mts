@@ -54,7 +54,9 @@ test(
         "https://127.0.0.1/",
         "https://localhost/",
         "https://pixel.local/",
-        "https://xn--pxel-xxa.example.com/",
+        // An internationalized label that reads as uloggd (ulоggd, with a
+        // Cyrillic о) is no host at all (0130).
+        "https://xn--ulggd-kye.example.com/",
         "https://pixel.example.com/a/../b",
         "https://pixel.example.com/a%2fb",
         "https://pixel.example.com/?query=1",
@@ -67,6 +69,9 @@ test(
         "https://bit.ly/game/",
         "https://html-classic.itch.zone/html/1/index.html",
         "https://v6p9d9t4.ssl.hwcdn.net/html/",
+        // One that decodes is a host since 0130, refused while `allow_idn`
+        // is off (DETAIL idn; tests/db/arcade-idn.test.mts).
+        "https://xn--pxel-xxa.example.com/",
       ])
         assert.equal(await save({ entry_url: url }), "22023 url_denied", url);
       assert.equal(

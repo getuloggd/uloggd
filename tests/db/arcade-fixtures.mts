@@ -85,6 +85,53 @@ export async function refusalDetail(tx: Tx, sql: string, values?: unknown[]) {
 }
 
 /**
+ * As refusalDetail(), with the HINT too: "<SQLSTATE> <message> <detail>
+ * <hint>", or null when it went through. Since 0130 a `url_denied` with
+ * DETAIL `idn` names the input in HINT, and a rate limit the seconds to wait.
+ */
+export async function refusalHint(tx: Tx, sql: string, values?: unknown[]) {
+  const name = `arcade_${savepoints++}`;
+  await tx.query(`savepoint ${name}`);
+  try {
+    await tx.query(sql, values);
+    await tx.query(`release savepoint ${name}`);
+    return null;
+  } catch (error) {
+    await tx.query(`rollback to savepoint ${name}`);
+    const failure = error as {
+      code?: string;
+      message?: string;
+      detail?: string;
+      hint?: string;
+    };
+    return `${failure.code} ${failure.message} ${failure.detail ?? ""} ${failure.hint ?? ""}`
+      .replace(/ +/g, " ")
+      .trim();
+  }
+}
+
+/**
+ * Sets Arcade settings directly, as the superuser, inside the test's
+ * transaction: a switch a test needs on, or a value only a migration sets
+ * (`open_publishing_min_terms`, `terms_version`), without the passkey and
+ * readiness rules set_arcade_settings applies. The caller is left as the
+ * superuser.
+ */
+export async function arcadeSettings(
+  tx: Tx,
+  columns: Record<string, string | number | boolean | null>,
+) {
+  await asSuperuser(tx);
+  const names = Object.keys(columns);
+  await tx.query(
+    `update private.arcade_settings set ${names
+      .map((column, index) => `"${column}" = $${index + 1}`)
+      .join(", ")} where id`,
+    names.map((column) => columns[column]),
+  );
+}
+
+/**
  * An account of `years` years of age, its birth date on file. Made as the
  * superuser; the caller acts as whoever it needs next.
  */

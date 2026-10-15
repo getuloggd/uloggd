@@ -45,6 +45,10 @@ test(
         adult: true,
         terms: { current: TERMS, accepted: null },
         banned: false,
+        // 0130: invited, so no limit binds the games it may hold.
+        open_publishing: false,
+        blocked: false,
+        arcade_apps: { used: 0, limit: null },
       });
       const slug = freshSlug("pixel");
       const [enabled] = await tx.query<{
