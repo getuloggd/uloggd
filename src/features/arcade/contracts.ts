@@ -1504,7 +1504,12 @@ export type ArcadeQueueItem = {
   approved_by_me: boolean;
   /** Whether the developer is invited (0131); null when the developer's account is gone. */
   publisher: { invited: boolean } | null;
-  /** A network denylist entry matches the host (0131); null when there is no host to judge. */
+  /**
+   * Flagged when a network denylist entry matches the host, or when another
+   * account, banned now, proved a host under the release's registrable
+   * domain (0131), so what comes in under a withheld domain is marked where
+   * reviewers triage; null when there is no host to judge.
+   */
   network: { flagged: boolean } | null;
 };
 export type ArcadeQueuePage = {
@@ -1690,9 +1695,43 @@ export type ArcadeReportHold = {
   window_hours: number;
   top_reason: string | null;
 };
+
+/**
+ * How one kind of report hold stands against its daily cap over the last
+ * 24 hours (0132, `private.arcade_report_hold_cap_json`): the holds applied
+ * (`used`), the cap, and whether they reached it (`full`). `room_at` is
+ * when the oldest of them leaves the window so another fits; null while one
+ * fits, and with a cap of 0, which only a change of the setting opens.
+ * `stopped` counts the games whose hold a full cap stopped, and
+ * `stopped_at` is when it last did (null when it did not).
+ */
+export type ArcadeReportHoldCapStanding = {
+  used: number;
+  cap: number;
+  full: boolean;
+  room_at: string | null;
+  stopped: number;
+  stopped_at: string | null;
+};
+
+/**
+ * The report holds against their daily caps (0132, `report_holds`,
+ * `private.arcade_report_hold_caps`): the mode, and each kind's standing.
+ * A cap is cheap to fill on purpose, so the published games and the access
+ * view carry it, whatever the filter, and staff learn there that auto-hide
+ * has stopped without opening a game.
+ */
+export type ArcadeReportHoldCaps = {
+  mode: ArcadeReportHoldMode;
+  volume: ArcadeReportHoldCapStanding;
+  child_safety: ArcadeReportHoldCapStanding;
+};
+
 export type ArcadePublishedPage = {
   data: ArcadePublishedItem[];
   next: string | null;
+  /** How the report holds stand against their caps (0132), whatever the filter. */
+  report_holds: ArcadeReportHoldCaps;
 };
 
 export type ArcadeAccessOverview = {
@@ -1762,6 +1801,8 @@ export type ArcadeAccessOverview = {
     report_hold_child_safety_daily_cap: number;
   };
   global_kill: boolean;
+  /** How the report holds stand against those caps (0132), beside the settings that set them. */
+  report_holds: ArcadeReportHoldCaps;
 };
 
 /**

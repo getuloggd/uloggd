@@ -64,6 +64,16 @@ const EM_DASH = String.fromCharCode(0x2014);
 const render = (node: Parameters<typeof renderToStaticMarkup>[0]) =>
   renderToStaticMarkup(node).replace(/<!-- -->/g, "");
 
+/** A cap no hold used today; a cap of 0 is full all the same, as 0132 says. */
+const unusedCap = (cap: number) => ({
+  used: 0,
+  cap,
+  full: cap === 0,
+  room_at: null,
+  stopped: 0,
+  stopped_at: null,
+});
+
 function overview(
   settings: Partial<ArcadeAccessOverview["settings"]> = {},
 ): ArcadeAccessOverview {
@@ -122,6 +132,12 @@ function overview(
       ...settings,
     },
     global_kill: false,
+    // No hold applied today, against the caps above (0132).
+    report_holds: {
+      mode: settings.report_hold_mode ?? "off",
+      volume: unusedCap(settings.report_hold_daily_cap ?? 5),
+      child_safety: unusedCap(settings.report_hold_child_safety_daily_cap ?? 5),
+    },
   };
 }
 

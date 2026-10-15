@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import {
+  type ArcadeAccessOverview,
+  type ArcadePublishedPage,
+  type ArcadeReportHoldCapStanding,
+  type ArcadeReportHoldCaps,
   ARCADE_HIDDEN_REASONS,
   ARCADE_REFUSALS,
   ARCADE_REREVIEW_SOURCES,
@@ -719,6 +725,76 @@ test("a check reads with or without its registrable domain, as old checks lack i
     }).success,
     false,
   );
+});
+
+/**
+ * The console reads the caps' standing straight from the database's answer,
+ * with no parsing on the way, so the types must hold the keys 0132 writes:
+ * the literals below are typed, so a key either side lacks fails the
+ * typecheck or the comparison.
+ */
+test("the report hold caps read as 0132 writes them, on the published games and the access view", async () => {
+  // As LF: the slices below look for "\n$$;", which a core.autocrlf
+  // checkout never has.
+  const sql = (
+    await readFile(
+      path.join(
+        process.cwd(),
+        "db",
+        "migrations",
+        "0132_arcade_report_holds.sql",
+      ),
+      "utf8",
+    )
+  ).replace(/\r\n/g, "\n");
+  const body = (name: string) => {
+    const start = sql.indexOf(`CREATE OR REPLACE FUNCTION ${name}(`);
+    assert.ok(start >= 0, `${name} was not found in 0132`);
+    return sql.slice(start, sql.indexOf("\n$$;", start));
+  };
+  // The keys jsonb_build_object writes, one per line.
+  const keys = (source: string) =>
+    [...source.matchAll(/^\s+'([a-z_]+)', /gm)].map((m) => m[1]).sort();
+
+  const full: ArcadeReportHoldCapStanding = {
+    used: 5,
+    cap: 5,
+    full: true,
+    room_at: "2026-10-16T09:00:00Z",
+    stopped: 2,
+    stopped_at: "2026-10-15T21:00:00Z",
+  };
+  const caps: ArcadeReportHoldCaps = {
+    mode: "child_safety",
+    volume: { ...full, used: 0, full: false, room_at: null, stopped: 0 },
+    child_safety: full,
+  };
+  assert.deepEqual(
+    keys(body("private.arcade_report_hold_cap_json")),
+    Object.keys(full).sort(),
+  );
+  assert.deepEqual(
+    keys(body("private.arcade_report_hold_caps")),
+    Object.keys(caps).sort(),
+  );
+
+  // Both views carry them under the key their types name, the published
+  // page whatever its filter.
+  const page: Pick<ArcadePublishedPage, "report_holds"> = {
+    report_holds: caps,
+  };
+  const overview: Pick<ArcadeAccessOverview, "report_holds"> = {
+    report_holds: caps,
+  };
+  for (const [name, view] of [
+    ["public.arcade_published", page],
+    ["public.arcade_access_overview", overview],
+  ] as const)
+    for (const key of Object.keys(view))
+      assert.ok(
+        body(name).includes(`'${key}', private.arcade_report_hold_caps()`),
+        `${name} ${key}`,
+      );
 });
 
 test("reports hide a game for a reason of its own, and a withheld domain asks for a re-review", () => {
