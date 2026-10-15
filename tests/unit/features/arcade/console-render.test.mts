@@ -12,12 +12,16 @@ import {
   type ArcadeAccessOverview,
   type ArcadePublishedItem,
   type ArcadeReportHold,
+  type ArcadeReportHoldCapStanding,
+  type ArcadeReportHoldCaps,
+  type ArcadeReportHoldMode,
   type ArcadeReviewNetwork,
 } from "@/features/arcade/contracts";
 import { ArcadeAccessCards } from "@/features/arcade/components/moderation/arcade-access";
 import { networkMark } from "@/features/arcade/components/moderation/arcade-item";
 import {
   hiddenReasonLabel,
+  queueNetworkLabel,
   rereviewSourceLabel,
   timelineLabel,
   timelineSuffix,
@@ -41,7 +45,9 @@ import {
   escapedHost,
 } from "@/features/arcade/components/moderation/release-facts";
 import {
+  ReportHoldCapsNotice,
   releaseHoldOption,
+  reportHoldCapLines,
   reportHoldState,
   reportHoldText,
 } from "@/features/arcade/components/moderation/report-hold";
@@ -54,9 +60,11 @@ import {
  * the review's network card, which shows an international host's decoded
  * form only escaped beside the ASCII one, and its publisher card;
  * Publicados with a game a report hold hid or is about to hide, its
- * sentence and its action; the hold's lines on the timeline; the reads'
- * shape guards and the refusals' `field` and `detail`; and the Acesso
- * placeholder in the shape of its cards.
+ * sentence and its action; a daily cap that stopped the holds, in
+ * Publicados and in Acesso; the hold's lines on the timeline; the reads'
+ * shape guards and the refusals' `field` and `detail`, and the reviewer's
+ * own words for a domain too young; the queue row's network label; and the
+ * Acesso placeholder in the shape of its cards.
  */
 
 const LANGS = ["pt-BR", "en", "es"] as const;
@@ -775,6 +783,263 @@ test("the reads keep their shapes, and refusals carry their field and detail", a
   }
 });
 
+const HOUR = 3_600_000;
+const fromNow = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+/** A kind's standing: an unused cap of 5, changed by `over`. */
+const standing = (
+  over: Partial<ArcadeReportHoldCapStanding> = {},
+): ArcadeReportHoldCapStanding => ({ ...unusedCap(5), ...over });
+
+const holdCaps = (
+  mode: ArcadeReportHoldMode,
+  volume: Partial<ArcadeReportHoldCapStanding> = {},
+  child: Partial<ArcadeReportHoldCapStanding> = {},
+): ArcadeReportHoldCaps => ({
+  mode,
+  volume: standing(volume),
+  child_safety: standing(child),
+});
+
+const capsNotice = (
+  lang: (typeof LANGS)[number],
+  caps: ArcadeReportHoldCaps | null,
+  variant?: "box" | "strip",
+) => render(createElement(ReportHoldCapsNotice, { caps, lang, variant }));
+
+/** Acesso with these caps, the mode in the settings matching theirs. */
+const accessWithCaps = (
+  lang: (typeof LANGS)[number],
+  caps: ArcadeReportHoldCaps,
+) =>
+  access(lang, {
+    ...overview({ report_hold_mode: caps.mode }),
+    report_holds: caps,
+  });
+
+/** What a person reads: no tags, nor the exact times said only to screen readers. */
+const said = (html: string) =>
+  html
+    .replace(/<span class="sr-only">[\s\S]*?<\/span>/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&");
+
+/** A cap of 5 the day filled: room again in 4 hours, two games left up. */
+const filled = () => ({
+  used: 5,
+  full: true,
+  room_at: fromNow(4 * HOUR),
+  stopped: 2,
+  stopped_at: fromNow(-2 * HOUR),
+});
+
+test("a report hold cap says nothing while the holds are off or have room", () => {
+  // Off: no hold is ever scheduled, whatever the day's caps say.
+  const off = holdCaps("off", filled(), filled());
+  assert.deepEqual(reportHoldCapLines(off, Date.now()), []);
+  assert.deepEqual(reportHoldCapLines(null, Date.now()), []);
+  for (const lang of LANGS) {
+    assert.equal(capsNotice(lang, off), "", lang);
+    assert.doesNotMatch(accessWithCaps(lang, off), /data-report-hold-caps/);
+  }
+  // Child safety only: a volume cap the day filled before the mode changed
+  // hides nothing now, so it is not said.
+  assert.equal(capsNotice("pt-BR", holdCaps("child_safety", filled())), "");
+  // Both kinds on, both with room and nothing left up.
+  assert.equal(capsNotice("pt-BR", holdCaps("all", { used: 4 })), "");
+  // A full cap whose room came while the page was open, nothing left up.
+  const passed = holdCaps("all", {
+    used: 5,
+    full: true,
+    room_at: fromNow(-60_000),
+  });
+  assert.equal(capsNotice("pt-BR", passed), "");
+  assert.doesNotMatch(accessWithCaps("pt-BR", passed), /data-report-hold-caps/);
+});
+
+test("a full cap says which kind stopped hiding games, when it has room again and what it left up", () => {
+  const caps = holdCaps("child_safety", {}, filled());
+  const expected = {
+    "pt-BR": [
+      "Ocultação por segurança infantil",
+      "Limite cheio",
+      "O limite de 5 em 24 horas está cheio, e nenhuma denúncia esconde um jogo por segurança infantil agora. Volta a ter vaga em 4 horas.",
+      "Nas últimas 24 horas, o limite deixou 2 jogos denunciados no ar, o último há 2 horas. O histórico de cada jogo registra isso.",
+    ],
+    en: [
+      "Child safety holds",
+      "Cap full",
+      "The cap of 5 in 24 hours is full, and no report hides a game for child safety now. There is room again in 4 hours.",
+      "In the last 24 hours, the cap left 2 reported games up, the latest 2 hours ago. Each game's timeline records it.",
+    ],
+    es: [
+      "Ocultación por seguridad infantil",
+      "Límite lleno",
+      "El límite de 5 en 24 horas está lleno, y ninguna denuncia oculta un juego por seguridad infantil ahora. Vuelve a haber cupo dentro de 4 horas.",
+      "En las últimas 24 horas, el límite dejó 2 juegos denunciados publicados, el último hace 2 horas. El historial de cada juego lo registra.",
+    ],
+  };
+  for (const lang of LANGS) {
+    const html = accessWithCaps(lang, caps);
+    // In the report holds card, above the mode that sets it.
+    const card =
+      /data-access-card="report-holds"[\s\S]*?data-setting="report_hold_mode"/.exec(
+        html,
+      )?.[0];
+    assert.ok(card, lang);
+    assert.match(card, /data-report-hold-caps="box"/, lang);
+    assert.match(card, /role="status"/, lang);
+    assert.match(
+      card,
+      /data-report-hold-cap="child_safety" data-cap-state="full"/,
+      lang,
+    );
+    assert.doesNotMatch(card, /data-report-hold-cap="volume"/, lang);
+    // The pill in the console's warning tone.
+    assert.ok(
+      card.includes(`bg-warning/10 text-warning">${expected[lang][1]}<`),
+      lang,
+    );
+    const text = said(card);
+    for (const part of expected[lang])
+      assert.ok(text.includes(part), `${lang}: ${part}`);
+    // The exact moments are there, for a screen reader and on hover.
+    assert.equal(card.match(/<time dateTime=/g)?.length, 2, lang);
+    assert.ok(!html.includes(EM_DASH), lang);
+    assert.doesNotMatch(html, /\stitle="/, lang);
+  }
+});
+
+test("a cap of 0 and a cap with room again say so, child safety first", () => {
+  const caps = holdCaps("all", unusedCap(0), {
+    used: 3,
+    stopped: 1,
+    stopped_at: fromNow(-30 * 60_000),
+  });
+  const expected = {
+    "pt-BR": {
+      child: [
+        "Com vaga",
+        "O limite tem vaga de novo. Nas últimas 24 horas, o limite deixou 1 jogo denunciado no ar há 30 minutos. O histórico do jogo registra isso.",
+      ],
+      volume: [
+        "Limite em 0",
+        "Com o limite em 0, nenhuma denúncia esconde um jogo por volume. Só mudar o limite abre vaga.",
+      ],
+    },
+    en: {
+      child: [
+        "Has room",
+        "The cap has room again. In the last 24 hours, the cap left 1 reported game up 30 minutes ago. The game's timeline records it.",
+      ],
+      volume: [
+        "Cap at 0",
+        "With the cap at 0, no report hides a game by volume. Only changing the cap makes room.",
+      ],
+    },
+    es: {
+      child: [
+        "Con cupo",
+        "El límite vuelve a tener cupo. En las últimas 24 horas, el límite dejó 1 juego denunciado publicado hace 30 minutos. El historial del juego lo registra.",
+      ],
+      volume: [
+        "Límite en 0",
+        "Con el límite en 0, ninguna denuncia oculta un juego por volumen. Solo cambiar el límite abre cupo.",
+      ],
+    },
+  };
+  for (const lang of LANGS) {
+    const html = capsNotice(lang, caps);
+    const child = html.indexOf('data-report-hold-cap="child_safety"');
+    const volume = html.indexOf('data-report-hold-cap="volume"');
+    assert.ok(child > 0 && volume > child, lang);
+    assert.match(
+      html,
+      /data-report-hold-cap="child_safety" data-cap-state="room"/,
+    );
+    assert.match(html, /data-report-hold-cap="volume" data-cap-state="zero"/);
+    const childText = said(html.slice(child, volume));
+    const volumeText = said(html.slice(volume));
+    for (const part of expected[lang].child)
+      assert.ok(childText.includes(part), `${lang}: ${part}`);
+    for (const part of expected[lang].volume)
+      assert.ok(volumeText.includes(part), `${lang}: ${part}`);
+    // A cap with room is a plain fact; a cap that stops holds, a warning.
+    assert.ok(html.slice(child, volume).includes('text-muted">'), lang);
+    assert.ok(
+      html.slice(volume).includes('bg-warning/10 text-warning">'),
+      lang,
+    );
+    assert.ok(!html.includes(EM_DASH), lang);
+  }
+  // A full cap whose room came while the page was open reads as room again,
+  // with what it left up.
+  const passed = holdCaps("all", {
+    used: 5,
+    full: true,
+    room_at: fromNow(-60_000),
+    stopped: 3,
+    stopped_at: fromNow(-3 * HOUR),
+  });
+  assert.deepEqual(
+    reportHoldCapLines(passed, Date.now()).map((line) => [
+      line.kind,
+      line.full,
+    ]),
+    [["volume", false]],
+  );
+  assert.ok(
+    said(capsNotice("pt-BR", passed)).includes(
+      "O limite tem vaga de novo. Nas últimas 24 horas, o limite deixou 3 jogos denunciados no ar, o último há 3 horas.",
+    ),
+  );
+});
+
+test("Publicados draws the cap as a strip across the panel, Acesso as a box", () => {
+  const caps = holdCaps("child_safety", {}, filled());
+  const strip = capsNotice("pt-BR", caps, "strip");
+  assert.match(strip, /data-report-hold-caps="strip"/);
+  assert.match(strip, /^<div class="[^"]*\bborder-b\b/);
+  assert.doesNotMatch(strip, /^<div class="[^"]*rounded-8/);
+  const box = capsNotice("pt-BR", caps);
+  assert.match(box, /^<div class="[^"]*rounded-8 border"/);
+});
+
+test("a domain too young for an approval is said in the reviewer's words", () => {
+  const young = {
+    error: "conflict",
+    reason: "domain_too_new",
+    retryAfter: null,
+  };
+  assert.equal(
+    arcadeFailure(young, "pt-BR"),
+    "O domínio deste lançamento foi registrado há menos tempo do que o Arcade exige; a aprovação espera até ele atingir a idade mínima.",
+  );
+  assert.equal(
+    arcadeFailure(young, "en"),
+    "This release's domain was registered more recently than Arcade allows; approval waits until it reaches the minimum age.",
+  );
+  assert.equal(
+    arcadeFailure(young, "es"),
+    "El dominio de este lanzamiento se registró hace menos tiempo del que Arcade exige; la aprobación espera hasta que alcance la antigüedad mínima.",
+  );
+  // Not the developer's way out, which is not the reviewer's to take.
+  for (const lang of LANGS)
+    assert.doesNotMatch(
+      arcadeFailure(young, lang),
+      /mais antigo|older domain|más antiguo/,
+    );
+});
+
+test("a queue row marks a network to check, not a flag it cannot tell from a denial", () => {
+  assert.deepEqual(
+    LANGS.map((lang) => queueNetworkLabel(lang)),
+    ["Rede a conferir", "Network to check", "Red a revisar"],
+  );
+});
+
 // Native tooltips are native-tooltips.test.mts's; the rendered cards above
 // are checked for a `title` attribute too.
 test("the console's 2b files carry no em dash", async () => {
@@ -784,6 +1049,7 @@ test("the console's 2b files carry no em dash", async () => {
     "arcade-item.tsx",
     "arcade-labels.ts",
     "arcade-published.tsx",
+    "arcade-queue.tsx",
     "arcade-request.ts",
     "arcade-skeletons.tsx",
     "release-facts.tsx",

@@ -11,6 +11,10 @@ import { cn } from "@/shared/utils/utils";
  * state and by the view itself: the frame with its tabs, the queue's row of
  * filters, rows of the list at their height, and the pane beside them from
  * `lg`. The same boxes as the markup, so nothing moves when the data does.
+ * The notice of a report hold cap that stopped the holds
+ * (`ReportHoldCapsNotice`) is not drawn: it shows only while a cap stops
+ * them, which is rare, and in Publicados it lands with the rows, under the
+ * toolbar, so nothing above it moves.
  */
 
 /** One row of a list of games: the icon, two lines, and a pill. */

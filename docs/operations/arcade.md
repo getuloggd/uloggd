@@ -354,7 +354,7 @@ that domain is withheld and the other accounts' live games under it are sent
 to a covert re-review (source `domain_withheld`; claim and decide them as any
 other). A removed game or a bare submission of another account withholds
 nothing. While the ban lasts, every queue row under a withheld domain shows
-"Rede marcada", and its network card counts the banned account: a second
+"Rede a conferir", and its network card counts the banned account: a second
 account of the same person, or a newcomer on a subdomain, is looked at
 rather than trusted. If the domain should go whole, add `*.domain` by hand.
 Their site keeps existing; uloggd stops framing it. The `banned` line on each
@@ -614,8 +614,13 @@ the review's "Rede e domínio" card shows it; case does not matter), to
 - **deny** refuses submitting, approving and making live a release whose
   host's network or registrar matches (`url_denied` with `detail` `network`).
   Use it for a network or registrar that has carried abuse more than once.
-- **flag** refuses nothing: the review card and the queue row ("Rede
-  marcada") say so, for the reviewer to weigh. Start there.
+  The review says "Rede recusada".
+- **flag** refuses nothing: the review says "Rede marcada", for the
+  reviewer to weigh. Start there.
+
+The queue row says "Rede a conferir" for either, and for a host under a
+domain a banned account proved (see the ban above): the row cannot tell
+them apart, the review's "Rede e domínio" card does.
 
 Any staff member adds an entry or makes a flag a denial; an ADMIN on a
 passkey session lifts one or makes a denial a flag (add it again with the
@@ -714,11 +719,16 @@ same day, the rest within two business days):
    before it does.
 
 When a cap stops a hold, the game stays up and its timeline gets
-"report_hold_capped". Publicados and Acesso also say how each cap stands
+"report_hold_capped". Publicados (a strip under the toolbar) and Acesso (a
+box at the top of "Ocultação por denúncias") also say it, so nobody has to
+open a game to learn that auto-hide stopped: for each kind the mode has on,
+while its cap is full ("Limite cheio", or "Limite em 0", which only changing
+the setting opens) or it left reported games up in the last 24 hours ("Com
+vaga" once it has room again), when it has room again, and how many games it
+left up and when the latest was. Nothing shows otherwise. Outside the
+console the same answer is `SELECT private.arcade_report_hold_caps();`
 (`report_holds`: holds used and the cap, whether it is full, when the next
-hold fits again, how many games a full cap stopped and when it last did), so
-nobody has to open a game to learn that auto-hide stopped. Outside the
-console the same answer is `SELECT private.arcade_report_hold_caps();`.
+hold fits again, how many games a full cap stopped and when it last did).
 
 **What fills a cap.** A cap counts holds across all games, and nothing
 limits how many games one account reports, so a cap is cheap to fill on
@@ -762,7 +772,7 @@ question, not a bug; changing one is a later migration.
   account with a game there that it has not removed withholds it). Keep the
   list fresh; lift such an entry when it shows up.
 - **A withheld domain stays open.** Only its exact hosts are denied; a new
-  subdomain under it is marked "Rede marcada" in the queue while the ban
+  subdomain under it is marked "Rede a conferir" in the queue while the ban
   lasts, and nothing marks it once the ban ends. A second account that keeps
   a draft game there withholds the domain as a stranger's would; denying the
   domain whole is then an admin's `*.domain` entry.

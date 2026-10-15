@@ -187,6 +187,18 @@ export function networkValueText(kind: string, value: string) {
   return kind === "asn" ? `AS${value}` : cappedText(value, 200);
 }
 
+/**
+ * A queue row whose host's network wants a look (0131, the row's
+ * `network.flagged`): a network denylist entry matches the host, one that
+ * only flags or one that denies (which no approval gets past), or an account
+ * banned now proved a host under the release's registrable domain. The row
+ * cannot say which, so its words do not either; the review's network card
+ * does.
+ */
+export function queueNetworkLabel(lang: UiLang) {
+  return tri(lang, "Rede a conferir", "Network to check", "Red a revisar");
+}
+
 // A release ("lançamento", "lanzamiento") is masculine and a store page
 // revision ("página", "revisão") feminine, so each has its own words: the
 // page's pill sits beside "Enviada há 2 minutos". The states are each

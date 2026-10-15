@@ -55,6 +55,7 @@ import {
   type ArcadeFailure,
 } from "./arcade-request";
 import { ArcadeAccessSkeleton } from "./arcade-skeletons";
+import { ReportHoldCapsNotice } from "./report-hold";
 
 const HOST_PATTERN = /^(\*\.)?[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/;
 
@@ -299,6 +300,7 @@ export function ArcadeAccessCards({
       <ReportHolds
         lang={lang}
         settings={overview.settings}
+        caps={overview.report_holds}
         onChanged={onChanged}
       />
       <Settings
@@ -1532,9 +1534,15 @@ function holdModeLabel(mode: ArcadeReportHoldMode, lang: UiLang) {
  * Report holds (0132): what may hide a game before a person looks, how
  * much the reports must weigh and over how long, and how many games each
  * kind may hide in 24 hours. The two caps stand side by side, so a day of
- * volume holds never takes the room a report of child safety needs.
+ * volume holds never takes the room a report of child safety needs. A cap
+ * that stopped the holds is said first, above the settings that set it.
  */
-function ReportHolds({ lang, settings, onChanged }: SettingsProps) {
+function ReportHolds({
+  lang,
+  settings,
+  caps,
+  onChanged,
+}: SettingsProps & { caps: ArcadeAccessOverview["report_holds"] }) {
   const { pending, feedback, save } = useSettingsSave(lang, onChanged);
   const games = uiText(lang).gamesLower;
   return (
@@ -1553,6 +1561,7 @@ function ReportHolds({ lang, settings, onChanged }: SettingsProps) {
         "Oculta un juego por sus denuncias hasta que alguien de la moderación lo mire. Toda ocultación automática la revisa una persona. Desactivarla no requiere passkey; lo demás, sí.",
       )}
     >
+      <ReportHoldCapsNotice caps={caps} lang={lang} />
       <div className="grid min-w-0 gap-1.5" data-setting="report_hold_mode">
         <span className="text-13 font-semibold text-fg">
           {tri(lang, "O que esconde", "What hides", "Qué oculta")}

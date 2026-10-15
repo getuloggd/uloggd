@@ -316,6 +316,16 @@ export function arcadeFailure(failure: ArcadeFailure, lang: UiLang) {
       "This item left review: it was withdrawn or already decided. Refresh the queue.",
       "Este elemento salió de la revisión: se retiró o ya se decidió. Actualiza la cola.",
     );
+  // Approving refuses a release whose domain is younger than
+  // `min_domain_age_days` (0131); the developer's words for it ("use an
+  // older domain or try again later") are not the reviewer's to act on.
+  if (failure.reason === "domain_too_new")
+    return tri(
+      lang,
+      "O domínio deste lançamento foi registrado há menos tempo do que o Arcade exige; a aprovação espera até ele atingir a idade mínima.",
+      "This release's domain was registered more recently than Arcade allows; approval waits until it reaches the minimum age.",
+      "El dominio de este lanzamiento se registró hace menos tiempo del que Arcade exige; la aprobación espera hasta que alcance la antigüedad mínima.",
+    );
   // A refused address that says why (an approval the network denylist
   // stops, 0131) says it in those words rather than the generic refusal.
   const address = arcadeUrlRefusal(failure.reason, failure.detail, lang);

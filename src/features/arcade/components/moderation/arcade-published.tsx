@@ -24,6 +24,7 @@ import {
   type ArcadePublishedItem,
   type ArcadePublishedPage,
   type ArcadePublishedState,
+  type ArcadeReportHoldCaps,
   type ArcadeStaffCheckResult,
   type UrlCheck,
 } from "@/features/arcade/contracts";
@@ -69,6 +70,7 @@ import { CheckDiff } from "./check-diff";
 import { CheckDetails } from "./check-result";
 import {
   ReleaseHoldAction,
+  ReportHoldCapsNotice,
   ReportHoldPill,
   reportHoldState,
   reportHoldText,
@@ -106,7 +108,9 @@ export function publishedStateLabel(state: ArcadePublishedState, lang: UiLang) {
  * bytes), failing data events and the timeline; check it now, schedule a
  * re-review, suspend, restore, block it, or put back a game a report hold
  * hid (0132). The list narrows to a state: the games hidden by reports,
- * those with open reports, the suspended ones. The global kill, which
+ * those with open reports, the suspended ones. Every read also says how
+ * the report holds stand against their caps, whatever the filter, and a
+ * cap that stopped them is said under the toolbar. The global kill, which
  * closes every game at once, is for admins.
  */
 export function ArcadePublished({
@@ -124,6 +128,9 @@ export function ArcadePublished({
   const [items, setItems] = useState<ArcadePublishedItem[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [failure, setFailure] = useState<ArcadeFailure | null>(null);
+  // The caps from the newest read, kept while a filter or a search reads
+  // again, so the strip under the toolbar does not blink with the rows.
+  const [caps, setCaps] = useState<ArcadeReportHoldCaps | null>(null);
   const [search, setSearch] = useState("");
   const [searched, setSearched] = useState("");
   const [state, setState] = useState<ArcadePublishedState>("all");
@@ -153,6 +160,7 @@ export function ArcadePublished({
       if (answer.ok) {
         setItems(answer.data.data);
         setNext(answer.data.next);
+        setCaps(answer.data.report_holds ?? null);
         setFailure(null);
       } else setFailure(answer);
     },
@@ -180,6 +188,7 @@ export function ArcadePublished({
     if (answer.ok) {
       setItems((current) => [...(current ?? []), ...answer.data.data]);
       setNext(answer.data.next);
+      setCaps(answer.data.report_holds ?? null);
     } else setFailure(answer);
   }
 
@@ -301,6 +310,9 @@ export function ArcadePublished({
           }}
         />
       </div>
+      {/* Under the toolbar rather than above it: it lands with the first
+          rows, so the search field never moves down once it is drawn. */}
+      <ReportHoldCapsNotice caps={caps} lang={lang} variant="strip" />
 
       <div className="lg:grid lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
         <div className="min-w-0 lg:border-r lg:border-line">
