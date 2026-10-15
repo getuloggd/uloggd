@@ -584,13 +584,15 @@ test(
       const [{ overview }] = await tx.query<{ overview: ArcadeAccessOverview }>(
         "select public.arcade_access_overview() as overview",
       );
-      // 0130 adds the publisher blocks, 0131 the network denylist.
+      // 0130 adds the publisher blocks, 0131 the network denylist, 0132 how
+      // the report holds stand against their caps.
       assert.deepEqual(Object.keys(overview).sort(), [
         "denylist",
         "global_kill",
         "network_denylist",
         "publisher_blocks",
         "publishers",
+        "report_holds",
         "reviewers",
         "settings",
       ]);

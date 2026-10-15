@@ -19,6 +19,7 @@ import {
   person,
   refusal,
   refusalHint,
+  releaseFields,
   SHA,
   TERMS,
 } from "./arcade-fixtures.mts";
@@ -1011,7 +1012,10 @@ test(
   skip,
   async () => {
     await withRollback(async (tx) => {
+      // Open publishing on: with it off, an account that is not invited
+      // submits nothing at all (`not_allowlisted`, the publisher gate).
       await arcadeSettings(tx, {
+        open_publishing: true,
         network_lookups: true,
         min_domain_age_days: 30,
       });
@@ -1152,7 +1156,19 @@ test(
       });
       assert.equal(host, `play.${domain}`);
 
-      // A banned neighbour is counted as such.
+      // The queue row says who publishes and whether the host needs a look
+      // at its network card; it is read as the queue reads it, since the
+      // shared test database may hold more pending items than one page.
+      await asSuperuser(tx);
+      const QUEUE_ROW =
+        "select private.arcade_queue_item($1, $2, $3, now(), null, null, $4) as row";
+      const [{ row: before }] = await tx.query<{ row: ArcadeQueueItem }>(
+        QUEUE_ROW,
+        ["release", release, app, moderator],
+      );
+      assert.deepEqual(before.network, { flagged: false });
+
+      // A banned neighbour is counted as such, and marks the queue row.
       await act(tx, "authenticated", moderator);
       await tx.query("select public.moderate_profile($1, 'BAN', 'spam', 3)", [
         neighbour,
@@ -1160,13 +1176,7 @@ test(
       const after = await read();
       assert.equal(after.network?.same_domain_accounts, 1);
       assert.equal(after.network?.same_domain_banned, 1);
-
-      // The queue row says who publishes and whether a network entry
-      // matches; it is read as the queue reads it, since the shared test
-      // database may hold more pending items than one page.
       await asSuperuser(tx);
-      const QUEUE_ROW =
-        "select private.arcade_queue_item($1, $2, $3, now(), null, null, $4) as row";
       const [{ row }] = await tx.query<{ row: ArcadeQueueItem }>(QUEUE_ROW, [
         "release",
         release,
@@ -1174,7 +1184,7 @@ test(
         moderator,
       ]);
       assert.deepEqual(row.publisher, { invited: true });
-      assert.deepEqual(row.network, { flagged: false });
+      assert.deepEqual(row.network, { flagged: true });
       await tx.query(
         "delete from private.arcade_publishers where profile_id = $1",
         [owner],
@@ -1452,6 +1462,194 @@ test(
         [earlier.app],
       );
       assert.equal(events, 0);
+    });
+  },
+);
+
+test(
+  "what a removed game left behind does not withhold a domain from a ban, and the queue marks what comes in under a domain a ban withheld",
+  skip,
+  async () => {
+    await withRollback(async (tx) => {
+      const SUBMIT = "select * from public.submit_arcade_release($1, $2, $3)";
+      const QUEUE_ROW =
+        "select private.arcade_queue_item('release', $1, $2, now(), null, null, $3) as row";
+      /**
+       * A second account's game whose submitted release claimed a host
+       * under `domain`, as a person expecting a ban would prepare one.
+       */
+      const sock = async (domain: string) => {
+        const { owner, app } = await arcadeApp(tx);
+        const release = await draftRelease(tx, owner, app, {
+          entry_url: `https://sock.${domain}/`,
+        });
+        const done = await check(
+          tx,
+          owner,
+          app,
+          release,
+          "submit",
+          networkResult({ domain, facts: false }),
+        );
+        assert.equal(done.answer.passed, true);
+        await tx.query(SUBMIT, [app, release, done.id]);
+        return { owner, app };
+      };
+
+      // One domain whose second account removed its game, one whose second
+      // account keeps it, each with a banned developer's live game.
+      const removedDomain = freshDomain();
+      const keptDomain = freshDomain();
+      const first = await liveOn(
+        tx,
+        removedDomain.url,
+        networkResult({ domain: removedDomain.domain, facts: false }),
+      );
+      const second = await liveOn(
+        tx,
+        keptDomain.url,
+        networkResult({ domain: keptDomain.domain, facts: false }),
+      );
+      const gone = await sock(removedDomain.domain);
+      await act(tx, "authenticated", gone.owner);
+      await tx.query("select * from public.remove_arcade_app($1)", [gone.app]);
+      const kept = await sock(keptDomain.domain);
+
+      const moderator = await staffMember(tx, { reviewer: false });
+      await act(tx, "authenticated", moderator);
+      await tx.query("select public.moderate_profile($1, 'BAN', 'golpe', 7)", [
+        first.owner,
+      ]);
+      await tx.query("select public.moderate_profile($1, 'BAN', 'golpe', 7)", [
+        second.owner,
+      ]);
+      await asSuperuser(tx);
+      const banned = async (app: string) => {
+        const [{ metadata }] = await tx.query<{
+          metadata: Record<string, unknown>;
+        }>(
+          "select metadata from public.arcade_app_events where app_id = $1 and kind = 'banned'",
+          [app],
+        );
+        return metadata;
+      };
+      // The removed game's claim and submission no longer hold the ban back.
+      const firstLine = await banned(first.app);
+      assert.deepEqual(firstLine.domains_denied, [removedDomain.domain]);
+      assert.deepEqual(firstLine.domains_withheld, []);
+      // A game its account keeps still does.
+      const secondLine = await banned(second.app);
+      assert.deepEqual(secondLine.domains_denied, []);
+      assert.deepEqual(secondLine.domains_withheld, [keptDomain.domain]);
+      const patterns = (
+        await tx.query<{ pattern: string }>(
+          "select pattern from private.arcade_host_denylist where pattern like any($1::text[]) order by pattern",
+          [[`%${removedDomain.domain}`, `%${keptDomain.domain}`]],
+        )
+      ).map((row) => row.pattern);
+      assert.deepEqual(
+        patterns,
+        [
+          `*.${removedDomain.domain}`,
+          removedDomain.host,
+          keptDomain.host,
+        ].sort(),
+      );
+
+      // A newcomer under the denied domain is refused at once; under the
+      // withheld one it goes through, and its queue row is marked for the
+      // network card, which counts the banned developer.
+      const newcomer = await arcadeApp(tx);
+      await act(tx, "authenticated", newcomer.owner);
+      await tx.query(
+        "select id from public.save_arcade_listing($1, $2::jsonb)",
+        [newcomer.app, JSON.stringify(listingFields())],
+      );
+      assert.equal(
+        await refusal(
+          tx,
+          "select id from public.save_arcade_release($1, null, $2::jsonb)",
+          [
+            newcomer.app,
+            JSON.stringify(
+              releaseFields({
+                entry_url: `https://new.${removedDomain.domain}/`,
+              }),
+            ),
+          ],
+        ),
+        "22023 url_denied",
+      );
+      const submitUnder = async (domain: string, host = `new.${domain}`) => {
+        const release = await draftRelease(tx, newcomer.owner, newcomer.app, {
+          entry_url: `https://${host}/`,
+        });
+        const done = await check(
+          tx,
+          newcomer.owner,
+          newcomer.app,
+          release,
+          "submit",
+          networkResult({ domain, facts: false }),
+        );
+        return {
+          release,
+          refused: await refusal(tx, SUBMIT, [newcomer.app, release, done.id]),
+        };
+      };
+      const underWithheld = await submitUnder(keptDomain.domain);
+      assert.equal(underWithheld.refused, null);
+      await asSuperuser(tx);
+      const [{ row }] = await tx.query<{ row: ArcadeQueueItem }>(QUEUE_ROW, [
+        underWithheld.release,
+        newcomer.app,
+        moderator,
+      ]);
+      assert.deepEqual(row.network, { flagged: true });
+      await act(tx, "authenticated", moderator);
+      const [{ item }] = await tx.query<{ item: ArcadeReviewItem }>(
+        "select public.arcade_review_item('release', $1) as item",
+        [underWithheld.release],
+      );
+      assert.equal(item.network?.registrable_domain, keptDomain.domain);
+      // The banned developer and the second account.
+      assert.equal(item.network?.same_domain_accounts, 2);
+      assert.equal(item.network?.same_domain_banned, 1);
+
+      // The second account's own submission is marked too; a release under
+      // a domain no banned account touched is not.
+      await asSuperuser(tx);
+      const [{ pending }] = await tx.query<{ pending: string }>(
+        "select id as pending from public.arcade_releases where app_id = $1 and status = 'submitted'",
+        [kept.app],
+      );
+      const [{ row: sockRow }] = await tx.query<{ row: ArcadeQueueItem }>(
+        QUEUE_ROW,
+        [pending, kept.app, moderator],
+      );
+      assert.deepEqual(sockRow.network, { flagged: true });
+      const elsewhere = freshDomain();
+      const unrelated = await submitUnder(elsewhere.domain, elsewhere.host);
+      assert.equal(unrelated.refused, null);
+      await asSuperuser(tx);
+      const [{ row: plain }] = await tx.query<{ row: ArcadeQueueItem }>(
+        QUEUE_ROW,
+        [unrelated.release, newcomer.app, moderator],
+      );
+      assert.deepEqual(plain.network, { flagged: false });
+
+      // The mark lasts while the ban does.
+      await act(tx, "authenticated", moderator);
+      await tx.query(
+        "select public.moderate_profile($1, 'UNBAN', 'appeal', null)",
+        [second.owner],
+      );
+      await asSuperuser(tx);
+      const [{ row: lifted }] = await tx.query<{ row: ArcadeQueueItem }>(
+        QUEUE_ROW,
+        [underWithheld.release, newcomer.app, moderator],
+      );
+      assert.deepEqual(lifted.network, { flagged: false });
     });
   },
 );

@@ -8,6 +8,7 @@ import {
   TERMS,
   act,
   approve,
+  approvedListing,
   arcadeApp,
   arcadeSettings,
   asSuperuser,
@@ -20,6 +21,7 @@ import {
   launch,
   listingFields,
   liveGame,
+  makeLive,
   person,
   refusal,
   refusalDetail,
@@ -415,6 +417,127 @@ test(
       facts = await eligibility(tx, outsider);
       assert.equal(facts.eligible, false);
       assert.deepEqual(facts.arcade_apps, { used: 2, limit: 2 });
+    });
+  },
+);
+
+test(
+  "turning open publishing off takes submitting and making live back to the invited accounts, and leaves drafts and live games alone",
+  skip,
+  async () => {
+    await withRollback(async (tx) => {
+      // An account nobody invited publishes while the switch is on: a live
+      // game, a second release approved and waiting to go live, and a third
+      // with a passing check, ready to submit.
+      await arcadeSettings(tx, { open_publishing: true });
+      const outsider = await developer(tx, { allowlisted: false });
+      const app = await developerApp(tx, outsider, "Open game");
+      const slug = freshSlug("open");
+      await act(tx, "authenticated", outsider);
+      await tx.query(ENABLE, [app, slug, TERMS, SHA]);
+      const host = `https://${freshSlug("open")}.example.com`;
+      await approvedListing(tx, outsider, app);
+      const first = await draftRelease(tx, outsider, app, {
+        entry_url: `${host}/v1/`,
+      });
+      await submitted(tx, outsider, app, first);
+      await approve(tx, first);
+      await makeLive(tx, outsider, app, first);
+      const second = await draftRelease(tx, outsider, app, {
+        entry_url: `${host}/v2/`,
+      });
+      await submitted(tx, outsider, app, second);
+      await approve(tx, second);
+      const third = await draftRelease(tx, outsider, app, {
+        entry_url: `${host}/v3/`,
+      });
+      const thirdCheck = await check(tx, outsider, app, third, "submit");
+      const secondCheck = await check(tx, outsider, app, second, "make_live");
+
+      // Off, the emergency move: nothing new reaches reviewers or players.
+      await arcadeSettings(tx, { open_publishing: false });
+      await act(tx, "authenticated", outsider);
+      assert.equal(
+        await refusal(tx, SUBMIT, [app, third, thirdCheck.id]),
+        "42501 not_allowlisted",
+      );
+      assert.equal(
+        await refusal(tx, LIVE, [app, second, secondCheck.id]),
+        "42501 not_allowlisted",
+      );
+      assert.equal(
+        await refusal(tx, SAVE_LISTING, [
+          app,
+          JSON.stringify(listingFields({ name: "Open game 2" })),
+        ]),
+        null,
+      );
+      assert.equal(
+        await refusal(tx, SUBMIT_LISTING, [app]),
+        "42501 not_allowlisted",
+      );
+      // A block still comes first, and the invitation before the terms:
+      // accepting a new version would not let the account publish.
+      await arcadeSettings(tx, { terms_version: "2099-01-01" });
+      await act(tx, "authenticated", outsider);
+      assert.equal(
+        await refusal(tx, SUBMIT, [app, third, thirdCheck.id]),
+        "42501 not_allowlisted",
+      );
+      await arcadeSettings(tx, { terms_version: TERMS });
+      const moderator = await staffMember(tx, { reviewer: false });
+      await act(tx, "authenticated", moderator);
+      await tx.query(BLOCK, [outsider, true, "Spam"]);
+      await act(tx, "authenticated", outsider);
+      assert.equal(
+        await refusal(tx, SUBMIT, [app, third, thirdCheck.id]),
+        "42501 publisher_blocked",
+      );
+      await asSuperuser(tx);
+      await tx.query(
+        "delete from private.arcade_publisher_blocks where profile_id = $1",
+        [outsider],
+      );
+
+      // Drafts are still the account's to save and check.
+      await act(tx, "authenticated", outsider);
+      assert.equal(
+        await refusal(tx, SAVE, [
+          app,
+          third,
+          JSON.stringify(
+            releaseFields({ entry_url: `${host}/v3/`, notes: "Later" }),
+          ),
+        ]),
+        null,
+      );
+      const again = await check(tx, outsider, app, third, "submit");
+      assert.equal(again.answer.passed, true);
+
+      // The live game stays on the air.
+      const player = await person(tx, 30);
+      const record = await launch(tx, player, "live", slug);
+      assert.ok(record.instance_id);
+      await asSuperuser(tx);
+      const [state] = await tx.query<{
+        status: string;
+        live_release_id: string;
+      }>(
+        "select status, live_release_id from public.arcade_apps where id = $1",
+        [app],
+      );
+      assert.deepEqual(state, { status: "listed", live_release_id: first });
+
+      // Invited, the same account goes on with the switch still off.
+      await tx.query(
+        "insert into private.arcade_publishers (profile_id) values ($1)",
+        [outsider],
+      );
+      await act(tx, "authenticated", outsider);
+      assert.equal(
+        await refusal(tx, LIVE, [app, second, secondCheck.id]),
+        null,
+      );
     });
   },
 );

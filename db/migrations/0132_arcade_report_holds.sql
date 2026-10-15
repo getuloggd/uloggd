@@ -30,7 +30,9 @@
 --     CHILD_SAFETY report by somebody who played the game and whose record
 --     is not poor. Each kind has its own cap of holds in 24 hours; a hold the
 --     cap stops writes a `report_hold_capped` line on the game's timeline,
---     once a day, so staff know auto-hide stopped.
+--     once a day, and the published games and the access view say how each
+--     cap stands (`report_holds`), so staff know auto-hide stopped without
+--     opening the game it stopped for.
 --  5. report_arcade_app schedules a hold under the app's lock, a random one
 --     to ten minutes ahead, so its moment does not point at the report;
 --     settle_arcade_report_holds, run by the Arcade worker, looks again then
@@ -44,8 +46,9 @@
 --     `provider_change` only, as they did).
 --  7. Staff read a hold on each published game, and filter the list by
 --     state (arcade_published's four-argument form; the three-argument one
---     reads `all`). The export leaves the hold columns out, as it leaves out
---     when a report asked for a re-check.
+--     reads `all`); the published page and the access overview carry the
+--     caps' standing. The export leaves the hold columns out, as it leaves
+--     out when a report asked for a re-check.
 --
 -- The owner view needs no change: the hold columns are not granted, the
 -- notice says `hidden` with reason `reports` only once the game is hidden,
@@ -64,9 +67,10 @@
 --  - The replaced functions keep their signatures, parameter names and
 --    result types. moderate_arcade_app answers the actions it answered
 --    exactly as before, except that a suspension or a restore also drops a
---    due hold, which only exists with the switch on. The published item and
---    the settings carry new keys, which the previous build ignores; the
---    three-argument arcade_published answers as before.
+--    due hold, which only exists with the switch on. The published item, the
+--    published page, the access overview and the settings carry new keys,
+--    which the previous build ignores; the three-argument arcade_published
+--    answers as before otherwise.
 --  - The new columns are nullable without a default and granted to nobody;
 --    the CHECKs only widen and are added NOT VALID (every stored row meets
 --    the narrower rule, so nothing is scanned).
@@ -649,6 +653,64 @@ AS $$
   end
 $$;
 
+-- How one kind of hold stands against its cap over the last 24 hours: the
+-- holds applied, as arcade_report_hold_capped counts them (`used`), the cap
+-- (`cap`), whether it is reached (`full`), when the oldest of them leaves
+-- the window so another fits (`room_at`; null while one fits, and with a
+-- cap of 0, which only a change of the setting opens), how many games' holds
+-- a full cap stopped (`stopped`, from their `report_hold_capped` lines) and
+-- when the newest of those lines was written (`stopped_at`).
+CREATE OR REPLACE FUNCTION private.arcade_report_hold_cap_json(hold_kind text, cap integer)
+RETURNS jsonb LANGUAGE sql STABLE SET search_path = ''
+AS $$
+  with applied as (
+    select e.at
+      from public.arcade_app_events e
+     where e.kind = 'auto_hidden'
+       and e.at > now() - interval '24 hours'
+       and e.metadata ->> 'reason' = 'reports'
+       and e.metadata ->> 'hold' = hold_kind
+  ), stopped as (
+    select e.app_id, e.at
+      from public.arcade_app_events e
+     where e.kind = 'report_hold_capped'
+       and e.at > now() - interval '24 hours'
+       and e.metadata -> 'holds' ? hold_kind
+  ), counted as (
+    select count(*)::integer as used from applied
+  )
+  select jsonb_build_object(
+    'used', c.used,
+    'cap', cap,
+    'full', c.used >= cap,
+    'room_at', case when c.used >= cap and cap > 0 then (
+      select a.at + interval '24 hours' from applied a order by a.at offset (c.used - cap) limit 1
+    ) end,
+    'stopped', (select count(distinct x.app_id)::integer from stopped x),
+    'stopped_at', (select max(x.at) from stopped x)
+  )
+  from counted c
+$$;
+
+-- The report holds against their caps, for the views staff open first (the
+-- published games and the access view; ArcadeReportHoldCaps): the mode and
+-- each kind's standing. A game's own `report_hold_capped` line says that its
+-- hold was stopped, once a day; this says that auto-hide has stopped at all,
+-- so nobody has to open the games one by one to find out. A cap is cheap to
+-- fill on purpose (docs/operations/arcade.md, "Report holds"), which is why
+-- staff must see it.
+CREATE OR REPLACE FUNCTION private.arcade_report_hold_caps()
+RETURNS jsonb LANGUAGE sql STABLE SET search_path = ''
+AS $$
+  select jsonb_build_object(
+    'mode', s.report_hold_mode,
+    'volume', private.arcade_report_hold_cap_json('volume', s.report_hold_daily_cap),
+    'child_safety', private.arcade_report_hold_cap_json('child_safety', s.report_hold_child_safety_daily_cap)
+  )
+  from private.arcade_settings s
+  where s.id
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 5. Reporting schedules a hold; the worker settles it.
 -- ---------------------------------------------------------------------------
@@ -1170,7 +1232,10 @@ $$;
  * approved name, or is an app id. `state_filter` (0132) narrows them:
  * `all`, `report_hidden` (hidden by a report hold), `reported` (with open
  * reports) or `suspended`; null reads `all`, anything else is
- * `fields_invalid` DETAIL `state`. Staff only.
+ * `fields_invalid` DETAIL `state`. The page also says how the report holds
+ * stand against their daily caps (`report_holds`,
+ * private.arcade_report_hold_caps), whatever the filter, so staff looking
+ * at the published games learn there that auto-hide has stopped. Staff only.
  */
 CREATE OR REPLACE FUNCTION public.arcade_published(search text, after_cursor text, page_size integer, state_filter text)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
@@ -1233,7 +1298,11 @@ begin
     count(*) > wanted
     into items, last_key, more
     from numbered n;
-  return jsonb_build_object('data', items, 'next', case when more then last_key end);
+  return jsonb_build_object(
+    'data', items,
+    'next', case when more then last_key end,
+    'report_holds', private.arcade_report_hold_caps()
+  );
 end;
 $$;
 
@@ -1243,6 +1312,66 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 begin
   return public.arcade_published(search, after_cursor, page_size, 'all');
+end;
+$$;
+
+/**
+ * The Acesso tab (ArcadeAccessOverview): 0131's, and since 0132 how the
+ * report holds stand against their daily caps (`report_holds`), beside the
+ * settings that set them. ADMIN only. A denylist entry and a block are
+ * deleted when they are lifted, so every one listed is active.
+ */
+CREATE OR REPLACE FUNCTION public.arcade_access_overview()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+declare
+  caller uuid := private.arcade_staff_caller(false);
+begin
+  perform private.arcade_require_admin(caller);
+  return jsonb_build_object(
+    'publishers', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'profile_id', x.profile_id, 'username', p.username,
+          'note', x.note, 'added_at', x.added_at
+        ) order by x.added_at desc, x.profile_id)
+        from private.arcade_publishers x
+        left join public.profiles p on p.id = x.profile_id
+    ), '[]'::jsonb),
+    'reviewers', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'profile_id', x.profile_id, 'username', p.username,
+          'note', x.note, 'added_at', x.added_at
+        ) order by x.added_at desc, x.profile_id)
+        from private.arcade_reviewers x
+        left join public.profiles p on p.id = x.profile_id
+    ), '[]'::jsonb),
+    'denylist', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'pattern', d.pattern, 'reason', d.reason, 'active', true, 'added_at', d.added_at
+        ) order by d.pattern)
+        from private.arcade_host_denylist d
+    ), '[]'::jsonb),
+    'publisher_blocks', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'profile_id', b.profile_id, 'username', p.username,
+          'reason', b.reason, 'added_at', b.added_at
+        ) order by b.added_at desc, b.profile_id)
+        from private.arcade_publisher_blocks b
+        left join public.profiles p on p.id = b.profile_id
+    ), '[]'::jsonb),
+    'network_denylist', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'kind', d.kind, 'value', d.value, 'action', d.action,
+          'reason', d.reason, 'added_at', d.added_at
+        ) order by d.kind, lower(d.value))
+        from private.arcade_network_denylist d
+    ), '[]'::jsonb),
+    'settings', private.arcade_settings_json(),
+    'global_kill', exists (
+      select 1 from private.arcade_flags f where f.level = 'global' and f.cleared_at is null
+    ),
+    'report_holds', private.arcade_report_hold_caps()
+  );
 end;
 $$;
 
@@ -1504,6 +1633,8 @@ REVOKE ALL ON FUNCTION
   private.arcade_report_hold_kind(public.arcade_apps),
   private.arcade_report_hold_capped_event(public.arcade_apps, text[]),
   private.arcade_report_hold_json(public.arcade_apps),
+  private.arcade_report_hold_cap_json(text, integer),
+  private.arcade_report_hold_caps(),
   private.settle_arcade_report_holds(integer),
   public.arcade_published(text, text, integer, text)
 FROM PUBLIC, uloggd_anon, uloggd_authenticated, uloggd_backend;

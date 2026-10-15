@@ -348,9 +348,15 @@ notification; the request then deletes the Redis keys. From then on:
 
 A site ban also adds the exact hosts of the developer's releases to the
 denylist and, since phase 2b, their registrable domains (`*.` and the
-domain), unless another account holds something under one; that domain is
-withheld and the other accounts' live games under it are sent to a covert
-re-review (source `domain_withheld`; claim and decide them as any other).
+domain), unless another account keeps a game under one (an origin claimed by
+a game it has not removed, or a release of such a game approved or live);
+that domain is withheld and the other accounts' live games under it are sent
+to a covert re-review (source `domain_withheld`; claim and decide them as any
+other). A removed game or a bare submission of another account withholds
+nothing. While the ban lasts, every queue row under a withheld domain shows
+"Rede marcada", and its network card counts the banned account: a second
+account of the same person, or a newcomer on a subdomain, is looked at
+rather than trusted. If the domain should go whole, add `*.domain` by hand.
 Their site keeps existing; uloggd stops framing it. The `banned` line on each
 game's timeline lists `domains_denied` and `domains_withheld`.
 
@@ -522,18 +528,18 @@ change writes an `ARCADE_ACCESS_CHANGED` audit line.
 
 ### What each setting means
 
-| Setting                              | Default | Range                        | What it does                                                                                                                                                                                                              |
-| ------------------------------------ | ------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open_publishing`                    | off     | on, off                      | Accounts need no invitation to publish. Refused (`terms_not_ready`) until the terms counsel approved for it are published by the 2i migration; the console shows it locked until then                                     |
-| `open_publisher_app_limit`           | 3       | 1 to 10                      | How many Arcade games that are not removed an account that is not invited may hold. Lowering it never touches games already enabled. Only acts with open publishing on                                                    |
-| `allow_idn`                          | off     | on, off                      | Releases may name internationalized (`xn--`) hosts that pass the IDN label rules. Off refuses saving, submitting and going live with one; it hides no game already live                                                   |
-| `network_lookups`                    | off     | on, off                      | Checks ask RDAP about the domain and RIPEstat about the addresses, and keep what they learn. Off: no outbound lookup at all, and no network denial or domain age can refuse anything                                      |
-| `min_domain_age_days`                | 0       | 0 to 90                      | For accounts that are not invited, submitting, approving and going live refuse a domain registered more recently (`domain_too_new`). 0 is no minimum. Acts only with `network_lookups` on, and only when the age is known |
-| `report_hold_mode`                   | `off`   | `off`, `child_safety`, `all` | Whether reports can take a game off the air until a person looks: never, on one trusted child safety report, or also on enough weighted reports                                                                           |
-| `report_hold_threshold`              | 3.0     | 2 to 20, one decimal         | The weighted reports a volume hold needs (from two people at least)                                                                                                                                                       |
-| `report_hold_window_hours`           | 24      | 1 to 168                     | How far back reports count                                                                                                                                                                                                |
-| `report_hold_daily_cap`              | 5       | 0 to 50                      | Volume holds over a rolling 24 hours, across all games; past it, holds stop and the game's timeline says so                                                                                                               |
-| `report_hold_child_safety_daily_cap` | 5       | 0 to 50                      | The same for child safety holds, counted apart                                                                                                                                                                            |
+| Setting                              | Default | Range                        | What it does                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------ | ------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open_publishing`                    | off     | on, off                      | Accounts need no invitation to publish. Refused (`terms_not_ready`) until the terms counsel approved for it are published by the 2i migration; the console shows it locked until then. Off again, an account that is not invited keeps its games, live ones included, and may save and check drafts, but submits and makes live nothing more (`not_allowlisted`), as one whose invitation was withdrawn |
+| `open_publisher_app_limit`           | 3       | 1 to 10                      | How many Arcade games that are not removed an account that is not invited may hold. Lowering it never touches games already enabled. Only acts with open publishing on                                                                                                                                                                                                                                  |
+| `allow_idn`                          | off     | on, off                      | Releases may name internationalized (`xn--`) hosts that pass the IDN label rules. Off refuses saving, submitting and going live with one; it hides no game already live                                                                                                                                                                                                                                 |
+| `network_lookups`                    | off     | on, off                      | Checks ask RDAP about the domain and RIPEstat about the addresses, and keep what they learn. Off: no outbound lookup at all, and no network denial or domain age can refuse anything                                                                                                                                                                                                                    |
+| `min_domain_age_days`                | 0       | 0 to 90                      | For accounts that are not invited, submitting, approving and going live refuse a domain registered more recently (`domain_too_new`). 0 is no minimum. Acts only with `network_lookups` on, and only when the age is known                                                                                                                                                                               |
+| `report_hold_mode`                   | `off`   | `off`, `child_safety`, `all` | Whether reports can take a game off the air until a person looks: never, on one trusted child safety report, or also on enough weighted reports                                                                                                                                                                                                                                                         |
+| `report_hold_threshold`              | 3.0     | 2 to 20, one decimal         | The weighted reports a volume hold needs (from two people at least)                                                                                                                                                                                                                                                                                                                                     |
+| `report_hold_window_hours`           | 24      | 1 to 168                     | How far back reports count                                                                                                                                                                                                                                                                                                                                                                              |
+| `report_hold_daily_cap`              | 5       | 0 to 50                      | Volume holds over a rolling 24 hours, across all games; past it, holds stop, the game's timeline says so and the cap shows as full (Report holds, "What fills a cap")                                                                                                                                                                                                                                   |
+| `report_hold_child_safety_daily_cap` | 5       | 0 to 50                      | The same for child safety holds, counted apart                                                                                                                                                                                                                                                                                                                                                          |
 
 Turning `open_publishing`, `allow_idn` or `network_lookups` off, or
 `report_hold_mode` to `off`, works on any ADMIN session, without a passkey,
@@ -550,13 +556,13 @@ developers see until one goes on. Before turning one on, all of its row must
 be true. The legal texts are in `docs/legal/arcade-phase-2-drafts.md`; they
 move into the site only in the counsel revision (2i).
 
-| Switch                    | Its legal text live                                                                                                                   | Also before                                                                                                                                                                                                                                                            |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `allow_idn`               | Developer Terms section 1, the IDN paragraph                                                                                          | the 2b build on both replicas (an older replica's routes refuse every `xn--` host)                                                                                                                                                                                     |
-| `network_lookups`         | Developer Terms section 3 (the checks) and the Privacy Policy paragraph on lookups; the RIPD, LIA and record of processing cover them | RIPEstat's terms of use and fair-use rules and IANA's RDAP bootstrap terms read by the owner, and the endpoint names checked (`stat.ripe.net/data/network-info`, `as-overview`, `data.iana.org/rdap/dns.json`): written from the agent's own knowledge, unverified     |
-| `min_domain_age_days` > 0 | as `network_lookups`                                                                                                                  | `network_lookups` on: the age comes from RDAP                                                                                                                                                                                                                          |
-| `report_hold_mode`        | Developer Terms section 8 (report holds), the Terms of Use line on reports and the Privacy Policy paragraph on report weight          | the 2b build on both replicas (only its worker settles holds); a reviewer reachable to decide holds within a day; `child_safety` before `all`                                                                                                                          |
-| `open_publishing`         | Developer Terms section 2 with a new version, published by the 2i migration (`open_publishing_min_terms`)                             | the ECA Digital opinion and the other legal gates (`arcade.md` 14); a second named reviewer with a passkey; `report_hold_mode` at least `child_safety`; preferably `network_lookups` on with a domain age, so accounts that are not invited are judged on their domain |
+| Switch                    | Its legal text live                                                                                                                   | Also before                                                                                                                                                                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allow_idn`               | Developer Terms section 1, the IDN paragraph                                                                                          | the 2b build on both replicas (an older replica's routes refuse every `xn--` host)                                                                                                                                                                                                                       |
+| `network_lookups`         | Developer Terms section 3 (the checks) and the Privacy Policy paragraph on lookups; the RIPD, LIA and record of processing cover them | RIPEstat's terms of use and fair-use rules and IANA's RDAP bootstrap terms read by the owner, and the endpoint names checked (`stat.ripe.net/data/network-info`, `as-overview`, `data.iana.org/rdap/dns.json`): written from the agent's own knowledge, unverified                                       |
+| `min_domain_age_days` > 0 | as `network_lookups`                                                                                                                  | `network_lookups` on: the age comes from RDAP                                                                                                                                                                                                                                                            |
+| `report_hold_mode`        | Developer Terms section 8 (report holds), the Terms of Use line on reports and the Privacy Policy paragraph on report weight          | the 2b build on both replicas (only its worker settles holds); a reviewer reachable to decide holds within a day; `child_safety` before `all`; the threshold and both caps chosen knowing what fills them (one account fills the child safety cap, two the volume cap: Report holds, "What fills a cap") |
+| `open_publishing`         | Developer Terms section 2 with a new version, published by the 2i migration (`open_publishing_min_terms`)                             | the ECA Digital opinion and the other legal gates (`arcade.md` 14); a second named reviewer with a passkey; `report_hold_mode` at least `child_safety`; preferably `network_lookups` on with a domain age, so accounts that are not invited are judged on their domain                                   |
 
 Publisher blocks, the whole-domain denial on a ban and the terms
 re-acceptance flow have no switch: they work as soon as the 2b build is
@@ -681,11 +687,38 @@ same day, the rest within two business days):
 5. A due hold that should not apply: "Cancelar ocultação" (passkey) drops it
    before it does.
 
-When a cap stops a hold, the game's timeline gets "report_hold_capped" and
-the game stays up: check that game by hand, and consider raising the cap for
-the day. A brigade shows as many new accounts' reports on one game: they
-weigh little or nothing, and the 7 days after a release protect the game
-from repeats.
+When a cap stops a hold, the game stays up and its timeline gets
+"report_hold_capped". Publicados and Acesso also say how each cap stands
+(`report_holds`: holds used and the cap, whether it is full, when the next
+hold fits again, how many games a full cap stopped and when it last did), so
+nobody has to open a game to learn that auto-hide stopped. Outside the
+console the same answer is `SELECT private.arcade_report_hold_caps();`.
+
+**What fills a cap.** A cap counts holds across all games, and nothing
+limits how many games one account reports, so a cap is cheap to fill on
+purpose. With the defaults:
+
+- **Child safety (cap 5)**: one `CHILD_SAFETY` report holds a game when its
+  reporter is at least 7 days old, has a verified email, has no poor record
+  (a new account has none) and played the game for 30 active seconds in the
+  week before. One such account that plays five games for 30 seconds each
+  and reports each fills the cap: those five games go off the air until
+  staff look, and for the rest of the 24 hours a real child safety report
+  hides nothing. Its record turns poor only after staff dismiss three of its
+  reports.
+- **Volume (threshold 3.0, cap 5)**: a `SCAM` or `CHILD_SAFETY` report after
+  play weighs 1.5 (1 for the play, 1 for a clean record, 1.5 for the
+  reason), so two such accounts reach the threshold on a game, and the same
+  two fill the cap with five games.
+
+So when a cap is full: open the games it stopped by hand first (the
+child safety ones within the hour), then read the reports behind the day's
+holds. Many reports from young accounts, each against several games, is a
+brigade: dismiss them, which makes their records weigh nothing, and release
+the holds. Raise a cap only after that, or the brigade fills the larger one
+too. Accounts younger than 7 days or without a verified email weigh
+nothing, and the 7 days after staff put a game back protect it from volume
+holds.
 
 ## Open decisions, phase 2b
 
@@ -700,8 +733,21 @@ question, not a bug; changing one is a later migration.
   is decided with the vendored Public Suffix List. A shared hosting domain
   missing from it reads as one customer's domain, so a ban can deny every
   later account's games under it until an admin lifts the entry (another
-  account already holding something there withholds it). Keep the list
-  fresh; lift such an entry when it shows up.
+  account with a game there that it has not removed withholds it). Keep the
+  list fresh; lift such an entry when it shows up.
+- **A withheld domain stays open.** Only its exact hosts are denied; a new
+  subdomain under it is marked "Rede marcada" in the queue while the ban
+  lasts, and nothing marks it once the ban ends. A second account that keeps
+  a draft game there withholds the domain as a stranger's would; denying the
+  domain whole is then an admin's `*.domain` entry.
+- **One account can fill the child safety cap** (Report holds, "What fills a
+  cap"): no limit stops one reporter from starting several holds a day. A
+  per-reporter limit (one child safety hold a day, say) would close it; it is
+  not built.
+- **Open publishing off** takes submitting and going live back to the
+  invited accounts (0130's publisher gate), not only enabling: accounts that
+  are not invited keep their games and drafts, and so does an account whose
+  invitation is withdrawn, which until 0130 could still submit.
 - **The top-level label** is exempt from the whole-script look-alike rule
   (`.рус` and `.ком` are Cyrillic words made of Latin look-alikes), never from
   the uloggd rule.

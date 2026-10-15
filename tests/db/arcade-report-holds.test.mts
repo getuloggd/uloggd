@@ -33,6 +33,21 @@ import {
 } from "./arcade-staff-fixtures.mts";
 import type { ArcadePublishedItem } from "../../src/features/arcade/contracts";
 
+/** How one kind of hold stands against its daily cap (`report_holds`). */
+type CapStanding = {
+  used: number;
+  cap: number;
+  full: boolean;
+  room_at: string | null;
+  stopped: number;
+  stopped_at: string | null;
+};
+type ReportHoldCaps = {
+  mode: string;
+  volume: CapStanding;
+  child_safety: CapStanding;
+};
+
 /**
  * Report holds (db/migrations/0132_arcade_report_holds.sql, arcade.md 10.4):
  * reports that count, weighed by how much the reporter played, their record
@@ -562,9 +577,65 @@ test(
         [["child_safety"]],
       );
 
+      // Staff learn that auto-hide stopped where they look first, without
+      // opening the games: the published page, whatever it lists, and the
+      // access view say how each cap stands.
+      const moderator = await staffMember(tx, { reviewer: false });
+      const admin = await staffMember(tx, { role: "ADMIN", reviewer: false });
+      const caps = async () => {
+        await act(tx, "authenticated", moderator, PASSKEY);
+        const [{ page }] = await tx.query<{
+          page: { data: unknown[]; report_holds: ReportHoldCaps };
+        }>(PUBLISHED, [freshSlug("nothing"), "all"]);
+        assert.deepEqual(page.data, []);
+        await act(tx, "authenticated", admin, PASSKEY);
+        const [{ overview }] = await tx.query<{
+          overview: { report_holds: ReportHoldCaps };
+        }>("select public.arcade_access_overview() as overview");
+        assert.deepEqual(overview.report_holds, page.report_holds);
+        await asSuperuser(tx);
+        return page.report_holds;
+      };
+      await asSuperuser(tx);
+      const [{ dayLater, now }] = await tx.query<{
+        dayLater: Date;
+        now: Date;
+      }>(`select now() + interval '24 hours' as "dayLater", now() as now`);
+      const full = await caps();
+      assert.equal(full.mode, "all");
+      for (const kind of ["volume", "child_safety"] as const) {
+        const standing = full[kind];
+        assert.deepEqual(
+          [standing.used, standing.cap, standing.full, standing.stopped],
+          [1, 1, true, 1],
+          kind,
+        );
+        // Room again when the day's hold leaves the 24 hours.
+        assert.equal(
+          new Date(standing.room_at ?? 0).getTime(),
+          dayLater.getTime(),
+          kind,
+        );
+        assert.equal(
+          new Date(standing.stopped_at ?? 0).getTime(),
+          now.getTime(),
+          kind,
+        );
+      }
+
       // A hold due while the cap had room, settled after another took it,
       // is dropped with its line. One volume hold so far: room for one more.
       await arcadeSettings(tx, { report_hold_daily_cap: 2 });
+      const roomy = await caps();
+      assert.deepEqual(roomy.volume, {
+        used: 1,
+        cap: 2,
+        full: false,
+        room_at: null,
+        stopped: 1,
+        stopped_at: roomy.volume.stopped_at,
+      });
+      assert.ok(roomy.volume.stopped_at);
       const fourth = await game(tx);
       const fifth = await game(tx);
       await volume(fourth);
@@ -581,6 +652,16 @@ test(
       assert.deepEqual(
         (await holdLines(tx, fourth.app)).map((line) => line.kind),
         ["report_hold_capped"],
+      );
+      const later = await caps();
+      assert.deepEqual(
+        [
+          later.volume.used,
+          later.volume.full,
+          later.volume.stopped,
+          later.child_safety.stopped,
+        ],
+        [2, true, 2, 1],
       );
 
       // Neither the developer's view nor their export says a cap stopped
@@ -603,6 +684,28 @@ test(
         ),
         false,
       );
+
+      // A day later nothing counts any more. A cap of zero is full with no
+      // room in sight until it is raised.
+      await quietHolds(tx);
+      await arcadeSettings(tx, { report_hold_child_safety_daily_cap: 0 });
+      const quiet = await caps();
+      assert.deepEqual(quiet.child_safety, {
+        used: 0,
+        cap: 0,
+        full: true,
+        room_at: null,
+        stopped: 0,
+        stopped_at: null,
+      });
+      assert.deepEqual(quiet.volume, {
+        used: 0,
+        cap: 2,
+        full: false,
+        room_at: null,
+        stopped: 0,
+        stopped_at: null,
+      });
     });
   },
 );

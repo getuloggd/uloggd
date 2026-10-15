@@ -30,8 +30,11 @@
 --  4. Publisher blocks (any staff member adds one, an ADMIN on a passkey
 --     session lifts it), accepting the current developer terms again after
 --     a new version, and the publisher gate: `publisher_blocked` on every
---     owner write that builds towards publishing, and `terms_required` on
---     those that put something in front of reviewers or players.
+--     owner write that builds towards publishing, and, on those that put
+--     something in front of reviewers or players, `not_allowlisted` for an
+--     account that is not invited while open publishing is off (so turning
+--     it off takes publishing back to the invited accounts) and
+--     `terms_required`.
 --  5. Eligibility and enabling: open publishing, the block and the app limit
 --     of an account that is not invited.
 --  6. The owner's writes behind the gate, and the IDN switch on saving,
@@ -42,7 +45,9 @@
 --     account is blocked.
 --
 -- New refusal reasons: publisher_blocked (42501), arcade_app_limit and
--- terms_not_ready (55006). `url_denied` gains DETAIL `idn`: an `xn--` host
+-- terms_not_ready (55006). `not_allowlisted` (42501), which only enabling
+-- answered, now also comes from submitting a listing or a release and from
+-- making one live. `url_denied` gains DETAIL `idn`: an `xn--` host
 -- while allow_idn is off, or any on a development URL. Its HINT names the
 -- input (`entry_url`, `data_events_url`, `third_parties.<n>.origin`, `url`),
 -- since DETAIL says why rather than where. Every refusal raises MESSAGE = the
@@ -61,6 +66,13 @@
 --    the account has not accepted: every account with an Arcade app
 --    accepted the current one to enable it, and this file leaves the
 --    version as it is (the counsel revision changes it).
+--  - `not_allowlisted` on submitting and making live needs an account with
+--    an Arcade game that is not invited. Before this file only an invited
+--    account could enable a game, so the one such account is one whose
+--    invitation staff withdrew: it keeps its games, live ones included, as
+--    before, but from now on submits and makes live nothing more, which is
+--    what withdrawing an invitation was for. The previous build already
+--    maps the reason, the one enabling answered.
 --  - The replaced functions keep their signatures, parameter names and
 --    result types. The previous console sends set_arcade_settings the old
 --    keys only, which need the passkey as they did. The access overview,
@@ -544,16 +556,28 @@ $$;
 -- What an owner write that builds towards publishing needs of its caller
 -- besides ownership, the second factor and no site ban (arcade_owner_app):
 -- no publisher block (`publisher_blocked`), and, for the writes that put
--- something in front of reviewers or players (`needs_terms`), the current
+-- something in front of reviewers or players (`needs_terms`), an invitation
+-- while open publishing is off (`not_allowlisted`) and the current
 -- developer terms as the newest the account accepted (`terms_required`), so
 -- a new version is accepted before anything else is submitted or made live.
--- Withdrawing, removing, reading and launching never ask.
+-- The invitation is asked here, and not only on enabling, because turning
+-- open publishing off is the emergency move, which needs no passkey: it
+-- must take publishing back to the invited accounts, not only stop new
+-- games, or staff would have to block one by one every account that enabled
+-- a game while it was on. Those accounts keep their games, live ones
+-- included, and may still save and check drafts. Withdrawing, removing,
+-- reading and launching never ask.
 CREATE OR REPLACE FUNCTION private.arcade_publisher_gate(caller uuid, needs_terms boolean)
 RETURNS void LANGUAGE plpgsql STABLE SET search_path = ''
 AS $$
 begin
   if exists (select 1 from private.arcade_publisher_blocks b where b.profile_id = caller) then
     raise exception 'publisher_blocked' using errcode = '42501';
+  end if;
+  if needs_terms
+     and not coalesce((select s.open_publishing from private.arcade_settings s where s.id), false)
+     and not exists (select 1 from private.arcade_publishers p where p.profile_id = caller) then
+    raise exception 'not_allowlisted' using errcode = '42501';
   end if;
   if needs_terms and (
     select t.version from private.arcade_developer_terms t

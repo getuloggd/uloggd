@@ -34,14 +34,17 @@
 --     both read from the check named for the step. A flag refuses nothing.
 --  6. A developer's ban also denies the registrable domains of the hosts
 --     they proved (`*.` and the domain), unless another account that is not
---     banned holds an origin or a submitted release under one: that domain
---     is withheld, its exact hosts are denied as before, the ban event names
+--     banned keeps a stake under one (an origin claimed by a game it has not
+--     removed, or a release approved or live there): that domain is
+--     withheld, its exact hosts are denied as before, the ban event names
 --     it, and the other accounts' live games under it wait for a re-review
 --     (source `domain_withheld`), as the weekly draw schedules one.
 --  7. Staff readers: the review item's network and publisher cards, the
---     queue item's publisher and network flags, the access overview's
---     network denylist. The prune drops cached facts nobody refers to 180
---     days after they were looked up.
+--     queue item's publisher and network flags (a network denylist match,
+--     or a banned account that proved a host under the domain, so whatever
+--     comes in under a withheld domain is marked where reviewers triage),
+--     the access overview's network denylist. The prune drops cached facts
+--     nobody refers to 180 days after they were looked up.
 --
 -- The export needs no change: it carries every column of a check but its
 -- token and requester, so the account's checks bring their registrable
@@ -521,7 +524,9 @@ $$;
 -- The accounts that hold something under a registrable domain: an https
 -- origin one of their apps claimed (an origin outlives its app), or a
 -- release that was submitted, approved or live there, which needed one.
--- A draft that only names a host proves nothing and does not count.
+-- A draft that only names a host proves nothing and does not count. Who
+-- ever proved a host there, as reviewers want to know it (the review card,
+-- the queue's flag); whose stake a ban spares is arcade_domain_keepers.
 CREATE OR REPLACE FUNCTION private.arcade_domain_holders(target_domain text)
 RETURNS TABLE (profile_id uuid) LANGUAGE sql STABLE SET search_path = ''
 AS $$
@@ -537,6 +542,38 @@ AS $$
    where a.profile_id is not null
      and r.entry_origin like 'https://%'
      and (r.status in ('submitted', 'in_review', 'approved', 'revoked') or r.went_live_at is not null)
+     and private.arcade_host_under(private.arcade_origin_host(r.entry_origin), target_domain)
+$$;
+
+-- The accounts whose stake under a registrable domain keeps a ban of
+-- somebody else from denying it whole, because the denial would take
+-- something from them: an https origin claimed by a game of theirs that is
+-- not removed (the denial would refuse its next release), or a release of
+-- such a game that a reviewer approved, or that went live, there. What a
+-- removed game left behind does not count, since it loses nothing: one
+-- proof file and a removal would otherwise let a person who expected a ban
+-- keep their whole domain open for good with a second account. A release
+-- only submitted proves no more than its claim. A game kept as a draft
+-- still keeps the domain, so the queue marks whatever comes in under a
+-- domain a banned account proved a host of (arcade_queue_item).
+CREATE OR REPLACE FUNCTION private.arcade_domain_keepers(target_domain text)
+RETURNS TABLE (profile_id uuid) LANGUAGE sql STABLE SET search_path = ''
+AS $$
+  select o.profile_id
+    from private.arcade_origins o
+    join public.arcade_apps a on a.id = o.app_id
+   where o.profile_id is not null
+     and a.status <> 'removed'
+     and o.origin like 'https://%'
+     and private.arcade_host_under(private.arcade_origin_host(o.origin), target_domain)
+  union
+  select a.profile_id
+    from public.arcade_releases r
+    join public.arcade_apps a on a.id = r.app_id
+   where a.profile_id is not null
+     and a.status <> 'removed'
+     and r.entry_origin like 'https://%'
+     and (r.status = 'approved' or r.went_live_at is not null)
      and private.arcade_host_under(private.arcade_origin_host(r.entry_origin), target_domain)
 $$;
 
@@ -1288,12 +1325,15 @@ $$;
  * Since 0131 the registrable domain of each of those hosts, as their checks
  * found it, goes on the denylist too (`*.` and the domain, so a new name
  * under it does not start over), unless another account that is not banned
- * holds an origin or a submitted release under it. Such a domain is
- * withheld: the ban event names it (`domains_withheld`, beside
- * `domains_denied`), and the other accounts' live games under it wait for
- * a re-review (`rereview_scheduled`, source `domain_withheld`, no actor),
+ * keeps a stake under it (private.arcade_domain_keepers: an origin claimed
+ * by a game it has not removed, or a release approved or live there). Such
+ * a domain is withheld: the ban event names it (`domains_withheld`, beside
+ * `domains_denied`), the other accounts' live games under it wait for a
+ * re-review (`rereview_scheduled`, source `domain_withheld`, no actor),
  * covertly, as the weekly draw schedules one, so a second account of the
- * same person is looked at rather than trusted.
+ * same person is looked at rather than trusted, and the queue marks every
+ * release that comes in under it later (arcade_queue_item's network flag,
+ * read while the ban lasts).
  */
 CREATE OR REPLACE FUNCTION private.arcade_developer_banned()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
@@ -1334,7 +1374,7 @@ begin
    where found.host is not null;
 
   -- Each host's registrable domain: denied whole when nobody else who is
-  -- not banned holds anything under it, withheld otherwise.
+  -- not banned keeps a stake under it, withheld otherwise.
   for found_domain in
     select distinct d.domain
       from (
@@ -1344,7 +1384,7 @@ begin
      order by d.domain
   loop
     if exists (
-      select 1 from private.arcade_domain_holders(found_domain) as x
+      select 1 from private.arcade_domain_keepers(found_domain) as x
        where x.profile_id <> new.profile_id
          and not private.arcade_profile_banned(x.profile_id)
     ) then
@@ -1423,9 +1463,13 @@ $$;
 -- ---------------------------------------------------------------------------
 
 -- One queue row (ArcadeQueueItem): 0129's, with whether the developer is
--- invited (`publisher`, null when their account is gone) and whether a
--- network denylist entry matches what the newest check of the release found
--- (`network`, null for a listing, which has no host).
+-- invited (`publisher`, null when their account is gone) and whether the
+-- host needs a look at its network card (`network`, null for a listing,
+-- which has no host): a network denylist entry matches what the newest
+-- check of the release found, or another account that is banned now proved
+-- a host under its registrable domain (the card's `same_domain_banned`).
+-- The second is what marks a release under a domain a ban withheld rather
+-- than denied, which nothing else in the queue would show.
 CREATE OR REPLACE FUNCTION private.arcade_queue_item(
   queue_item_kind text,
   queue_item uuid,
@@ -1467,14 +1511,26 @@ AS $$
     'publisher', case when a.profile_id is not null then jsonb_build_object(
       'invited', exists (select 1 from private.arcade_publishers p where p.profile_id = a.profile_id)
     ) end,
-    'network', case when r.id is not null then jsonb_build_object(
-      'flagged', jsonb_array_length(private.arcade_network_matches((
-        select c.network_facts
+    'network', case when r.id is not null then (
+      select jsonb_build_object(
+        'flagged', jsonb_array_length(private.arcade_network_matches(n.network_facts)) > 0
+          or exists (
+            select 1
+              from private.arcade_domain_holders(
+                coalesce(n.registrable_domain, private.arcade_origin_domain(r.entry_origin))
+              ) as h
+             where h.profile_id is distinct from a.profile_id
+               and private.arcade_profile_banned(h.profile_id)
+          )
+      )
+      from (select 1) as one
+      left join lateral (
+        select c.network_facts, c.registrable_domain
           from public.arcade_url_checks c
          where c.release_id = r.id and c.completed_at is not null and c.origin = r.entry_origin
          order by c.completed_at desc
          limit 1
-      ))) > 0
+      ) as n on true
     ) end
   )
   from public.arcade_apps a
@@ -1791,6 +1847,7 @@ REVOKE ALL ON FUNCTION
   private.arcade_cached_network_facts(text, inet[]),
   private.arcade_origin_domain(text),
   private.arcade_domain_holders(text),
+  private.arcade_domain_keepers(text),
   private.arcade_network_matches(jsonb),
   private.arcade_network_verdict(public.arcade_url_checks, boolean),
   private.arcade_network_gate(public.arcade_url_checks, uuid),

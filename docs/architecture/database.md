@@ -871,10 +871,16 @@ session), with an `ARCADE_ACCESS_CHANGED` line whose metadata says
 the first statement of every owner write that builds towards publishing:
 `publisher_blocked` on saving a listing, its media or a release, beginning a
 check, setting a development URL and claiming its host lookup; and, on
-submitting a listing or a release and making one live, also `terms_required`
-when the newest version the account accepted (`arcade_developer_terms` by
-`accepted_at`, then version) is not `terms_version`. Withdrawing, removing,
-reading and launching never ask, so a blocked account keeps its games.
+submitting a listing or a release and making one live, also
+`not_allowlisted` for an account that is not invited while
+`open_publishing` is off, then `terms_required` when the newest version the
+account accepted (`arcade_developer_terms` by `accepted_at`, then version)
+is not `terms_version`. So turning open publishing off, which needs no
+passkey, takes submitting and going live back to the invited accounts
+rather than only stopping new games; an account it stops keeps its games,
+live ones included, and may still save and check drafts, as does one whose
+invitation staff withdrew. Withdrawing, removing, reading and launching
+never ask, so a blocked account keeps its games.
 `accept_arcade_terms` records a new acceptance (insert-only, as enabling
 writes it, ten a day). `arcade_eligibility` adds `open_publishing`,
 `blocked` and `arcade_apps {used, limit}`; `enable_arcade_app` refuses
@@ -934,7 +940,16 @@ review item's network card and the queue row's flag read the same facts;
 `same_domain_accounts` counts other accounts holding a claimed https origin,
 or a submitted, approved or live release, under the domain
 (`private.arcade_domain_holders`; a draft that only names a host proves
-nothing). 0131 keeps an origin's domain in a table of its own rather than a
+nothing), and `same_domain_banned` those of them banned now. The queue
+row's `network.flagged` is true for a denylist match or when
+`same_domain_banned` would be above zero, so a release under a domain a ban
+withheld is marked where reviewers triage, for as long as the ban lasts.
+The ban rule reads a narrower set, `private.arcade_domain_keepers`: an https
+origin claimed by a game that is not removed, or a release of such a game
+approved or live there. What a removed game left behind, or a release only
+submitted, no longer withholds a domain (each costs one proof file, so a
+second account prepared before a ban would otherwise keep the domain open
+for good). 0131 keeps an origin's domain in a table of its own rather than a
 column of `private.arcade_origins` because requests read the origins and the
 checks in both orders, and the file already locks the checks.
 
@@ -962,7 +977,11 @@ profile `FOR KEY SHARE SKIP LOCKED` before the app `FOR UPDATE SKIP LOCKED`
 (the order staff changes take), weighs it again and hides it or drops the
 hold. Each kind has a cap over a rolling 24 hours counted from `auto_hidden`
 lines (`arcade_app_events_report_holds_idx`); a capped hold writes a
-staff-only `report_hold_capped` line, once a day per game and kind.
+staff-only `report_hold_capped` line, once a day per game and kind, and the
+published page and the access overview carry `report_holds`
+(`private.arcade_report_hold_caps`: the mode and, per kind, `used`, `cap`,
+`full`, `room_at`, `stopped` and `stopped_at`), so staff see that auto-hide
+stopped without opening the game.
 `moderate_arcade_app`'s `release_hold` (any staff member, passkey) puts an
 applied hold's game back or drops a due one (a staff-only
 `report_hold_released` line), dismisses the open reports it names (at most
@@ -1066,11 +1085,13 @@ already derives from the ban when read; the denylist entries outlive the ban
 until an admin lifts them. Since 0131 the registrable domain of each of those
 hosts, as their checks found it (`private.arcade_origin_domain`), goes on
 the denylist too (`*.` and the domain), unless another account that is not
-banned holds a claimed origin or a submitted release under it: that domain
-is withheld, the `banned` event names it (`domains_withheld` beside
-`domains_denied`), and the other accounts' live games under it get a covert
-`rereview_scheduled` event (no actor, source `domain_withheld`). A domain
-the checks never found leaves the exact hosts, as before.
+banned keeps a stake under it (`private.arcade_domain_keepers`: an origin
+claimed by a game it has not removed, or a release of such a game approved
+or live there): that domain is withheld, the `banned` event names it
+(`domains_withheld` beside `domains_denied`), the other accounts' live
+games under it get a covert `rereview_scheduled` event (no actor, source
+`domain_withheld`), and every queue row under it is flagged while the ban
+lasts. A domain the checks never found leaves the exact hosts, as before.
 
 **Retention** (`prune_arcade`, hourly from the Arcade worker, one function
 since 0129): plays 90 days; URL checks 180 days, except the approved check of
