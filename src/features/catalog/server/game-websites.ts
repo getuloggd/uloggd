@@ -90,7 +90,11 @@ export type OfficialGameOnHost = {
   id: number;
   slug: string;
   name: string;
-  /** Its official link on that host (the earliest official, when several). */
+  /**
+   * Its official link on that host; when several, the one official longest
+   * by trusted age (`typeObservedAt` for an assumed type). The dates below
+   * are that link's.
+   */
   url: string;
   presentSince: string;
   officialSince: string;
@@ -135,6 +139,16 @@ const iso = (value: string) => new Date(value).toISOString();
  */
 const TYPED_SINCE = `case when w.type_since_basis = 'observed'
   then greatest(w.type_since, w.present_since) else w.present_since end`;
+
+/**
+ * Since when a link has had its type as far as anything may rank or cut by
+ * it: the observed start as above, but for an assumed type the time uloggd
+ * first wrote it, because the assumed date is display only (0007's column
+ * comments). A fan site listed for years whose type turns official today is
+ * official since today here.
+ */
+const TRUSTED_TYPED_SINCE = `case when w.type_since_basis = 'first_typed'
+  then w.type_observed_at else greatest(w.type_since, w.present_since) end`;
 
 let saidUnavailableAt = 0;
 function unavailable(error: unknown) {
@@ -295,7 +309,9 @@ async function officialOnHosts(hosts: string[]) {
   if (!verified || !hosts.length) return { verified, byHost };
   // `type = 1` and `removed_at is null` written out, so the partial index
   // game_websites_official_host answers. A game listing several official
-  // links on one host counts once, by its earliest.
+  // links on one host counts once, by the link official longest by trusted
+  // age; games are ranked and cut to the limit by that age too, never by an
+  // assumed `official_since`.
   const { rows } = await db.query<{
     host: string;
     id: string;
@@ -310,14 +326,15 @@ async function officialOnHosts(hosts: string[]) {
   }>(
     `with listed as (
        select distinct on (w.host, w.game_id) w.host, w.game_id as id, g.slug, g.name, w.url,
-         w.present_since, ${TYPED_SINCE} as official_since, w.type_since_basis, w.type_observed_at
+         w.present_since, ${TYPED_SINCE} as official_since, ${TRUSTED_TYPED_SINCE} as trusted_since,
+         w.type_since_basis, w.type_observed_at
        from catalog.game_websites w
        join catalog.games g on g.id = w.game_id and g.deleted_at is null
        where w.host = any($1::text[]) and w.type = ${IGDB_OFFICIAL_WEBSITE_TYPE} and w.removed_at is null
-       order by w.host, w.game_id, ${TYPED_SINCE}, w.url collate "C"
+       order by w.host, w.game_id, ${TRUSTED_TYPED_SINCE}, w.url collate "C"
      ), ranked as (
        select listed.*, count(*) over (partition by host) as total,
-         row_number() over (partition by host order by official_since, id) as position
+         row_number() over (partition by host order by trusted_since, id) as position
        from listed
      )
      select host, id, slug, name, url,
@@ -350,9 +367,12 @@ async function officialOnHosts(hosts: string[]) {
 /**
  * Which games list each host as their official site today, deleted games
  * left out: how many, and the first `MAX_OFFICIAL_GAMES_PER_HOST` by how long
- * they have. A host is matched as catalog-websites.ts writes it (lowercase
- * ASCII, punycode, no root dot); a host asked for in another spelling is
- * normalised first and still answered under the key it was asked with.
+ * they have, by trusted age: an assumed type counts from `typeObservedAt`,
+ * not from its `officialSince`, so a listing typed late neither leads the
+ * list nor pushes an observed game out of it. A host is matched as
+ * catalog-websites.ts writes it (lowercase ASCII, punycode, no root dot); a
+ * host asked for in another spelling is normalised first and still answered
+ * under the key it was asked with.
  */
 export async function readOfficialGamesByHost(
   hosts: readonly string[],

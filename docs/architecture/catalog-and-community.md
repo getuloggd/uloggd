@@ -193,8 +193,11 @@ Redis.
   yet) or one `catalog:backfill` restamped.
 - `readOfficialGamesByHost(hosts)`: for up to 50 hosts, how many games that
   IGDB has not deleted list each one as their official site today, and the 50
-  that have done so longest. A game with several official links on one host
-  counts once. A host is normalised as a link on it would be, and nothing is
+  that have done so longest by trustworthy age: the observed `type_since`, or
+  `type_observed_at` for a `first_typed` link, never its assumed
+  `officialSince`. A game with several official links on one host counts
+  once, by its link official longest by that age, and reports that link's
+  dates. A host is normalised as a link on it would be, and nothing is
   official while the type table is unverified.
 - `queueGameRefresh(igdbId)` (`persistent-catalog.ts`): asks the worker to
   fetch the game from IGDB again, on the repair queue a page miss uses and

@@ -1046,14 +1046,24 @@ test(
 );
 
 test(
-  "readOfficialGamesByHost: games per host, counted once, deleted and removed left out, at most 50 listed, nothing under an unverified table",
+  "readOfficialGamesByHost: games per host, counted once, deleted and removed left out, at most 50 listed by trustworthy age, nothing under an unverified table",
   { skip: !url },
   () =>
     withCatalog(async (pool, repo) =>
       withOfficialType(pool, async (officialTypeName) => {
+        // Listings 400 days old whose type arrives only now (first_typed):
+        // their official age is assumed, so it orders nothing.
         await storedLongAgo(
           pool,
           game(201, [{ id: 10, url: "https://hosts-a.example/old" }]),
+        );
+        await storedLongAgo(
+          pool,
+          game(207, [{ id: 70, url: "https://hosts-b.example/a-listed-long" }]),
+        );
+        await storedLongAgo(
+          pool,
+          game(350, [{ id: 350, url: "https://crowded.example/" }]),
         );
         await repo.upsert([
           game(201, [{ id: 10, url: "https://hosts-a.example/old", type: 1 }]),
@@ -1067,9 +1077,32 @@ test(
           game(204, [{ id: 40, url: "https://hosts-a.example/gone", type: 1 }]),
           game(205, [{ id: 50, url: "https://hosts-a.example/dead", type: 1 }]),
           game(206, [{ id: 60, url: "https://café.example/", type: 1 }]),
+          // The assumed-oldest link, and one whose type was seen first.
+          game(207, [
+            { id: 70, url: "https://hosts-b.example/a-listed-long", type: 1 },
+            { id: 71, url: "https://hosts-b.example/b-observed", type: 1 },
+          ]),
         ]);
         await repo.upsert([game(204, [], { updated_at: 200 })]);
         await repo.tombstone("games", [BASE + 205]);
+        // Seen typed 10 days ago: older, by what uloggd observed, than the
+        // type 201 and 207's first link only now received.
+        const tenDaysEarlier = (where: string, values: unknown[]) =>
+          pool.query(
+            `update catalog.game_websites set first_seen_at = first_seen_at - interval '10 days',
+               present_since = present_since - interval '10 days',
+               type_since = type_since - interval '10 days',
+               type_observed_at = type_observed_at - interval '10 days'
+             where ${where}`,
+            values,
+          );
+        await tenDaysEarlier("game_id = $1", [BASE + 202]);
+        await tenDaysEarlier("game_id = $1 and url = $2", [
+          BASE + 207,
+          "https://hosts-b.example/b-observed",
+        ]);
+        // 350 comes last by id and by when its type was observed, however
+        // old its listing: the one the cut to 50 leaves out.
         const crowd = Array.from({ length: 51 }, (_, index) => 300 + index);
         await repo.upsert(
           crowd.map((n) =>
@@ -1080,6 +1113,7 @@ test(
         await officialTypeName("Official Website");
         const asked = [
           "hosts-a.example",
+          "hosts-b.example",
           "HOSTS-A.example.",
           "café.example",
           "crowded.example",
@@ -1104,20 +1138,35 @@ test(
         assert.deepEqual(
           a.games.map((one) => [one.id, one.url]),
           [
-            [BASE + 201, "https://hosts-a.example/old"],
             [BASE + 202, "https://hosts-a.example/en"],
+            [BASE + 201, "https://hosts-a.example/old"],
           ],
-          "longest official first; one game, its earliest link",
+          "longest official by trustworthy age first, not by an assumed date; one game, one link",
         );
-        const [old, recent] = a.games;
-        assert.equal(old.slug, "fixture-websites-201");
-        assert.equal(old.name, "Website fixture 201");
-        daysAgo(old.officialSince, 400, "an assumed officialSince");
-        assert.equal(old.officialSinceAssumed, true);
-        daysAgo(old.typeObservedAt, 0, "its typeObservedAt");
-        assert.equal(recent.officialSinceAssumed, false);
-        assert.equal(recent.officialSince, recent.typeObservedAt);
-        assert.equal(recent.presentSince, recent.officialSince);
+        const [observed, assumed] = a.games;
+        assert.equal(observed.officialSinceAssumed, false);
+        daysAgo(observed.typeObservedAt, 10, "an observed typeObservedAt");
+        assert.equal(observed.officialSince, observed.typeObservedAt);
+        assert.equal(observed.presentSince, observed.officialSince);
+        assert.equal(assumed.slug, "fixture-websites-201");
+        assert.equal(assumed.name, "Website fixture 201");
+        daysAgo(assumed.officialSince, 400, "an assumed officialSince");
+        assert.equal(assumed.officialSinceAssumed, true);
+        daysAgo(assumed.typeObservedAt, 0, "its typeObservedAt");
+
+        // A game's link is the one official longest by trustworthy age, and
+        // its dates are that link's.
+        const b = byHost["hosts-b.example"];
+        assert.equal(b.total, 1);
+        assert.deepEqual(
+          b.games.map((one) => [one.id, one.url, one.officialSinceAssumed]),
+          [[BASE + 207, "https://hosts-b.example/b-observed", false]],
+        );
+        daysAgo(
+          b.games[0].typeObservedAt,
+          10,
+          "the chosen link's typeObservedAt",
+        );
 
         assert.deepEqual(byHost["HOSTS-A.example."], a, "normalised");
         assert.deepEqual(
@@ -1130,6 +1179,7 @@ test(
         assert.deepEqual(
           crowded.games.map((one) => one.id),
           crowd.slice(0, 50).map((n) => BASE + n),
+          "an assumed age pushes no observed game out of the 50",
         );
         for (const nothing of ["nobody.example", "hosts-a.example/old", ""])
           assert.deepEqual(byHost[nothing], { total: 0, games: [] });
