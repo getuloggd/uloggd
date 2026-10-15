@@ -4,14 +4,17 @@ import test from "node:test";
 import { hasDatabase, makeProfile, withRollback } from "./harness.mts";
 import {
   act,
+  arcadeSettings,
   asSuperuser,
   checkResult,
   draftRelease,
+  launch,
   liveGame,
   person,
   refusal,
 } from "./arcade-fixtures.mts";
 import {
+  PASSKEY,
   ageChecks,
   notices,
   staffCheck,
@@ -24,7 +27,9 @@ import {
  * (db/migrations/0128_arcade_moderation.sql, arcade.md 9.4): system kinds go
  * without an actor, every other kind still names one and never its own
  * recipient; a re-check that hides a game tells its developer; a ban writes
- * the games' timelines and denylists the hosts the developer proved.
+ * the games' timelines and denylists the hosts the developer proved. Since
+ * 0132 a report hold tells the developer when it hides the game, never
+ * before, and staff putting it back tell them only when players can open it.
  */
 const skip = { skip: hasDatabase ? false : "DIRECT_URL is not set" };
 
@@ -282,6 +287,92 @@ test(
         (await timeline(tx, app)).filter((event) => event.kind === "banned")
           .length,
         1,
+      );
+    });
+  },
+);
+
+test(
+  "a report hold tells its developer from nobody once it hides the game, and putting it back says so only when players can open it",
+  skip,
+  async () => {
+    await withRollback(async (tx) => {
+      const { owner, app, slug } = await liveGame(tx);
+      await asSuperuser(tx);
+      // The caps count every game's holds of the day: a browser run's are
+      // moved out of the day inside this transaction.
+      await tx.query(
+        "update public.arcade_app_events set at = at - interval '2 days' where kind = 'auto_hidden' and at > now() - interval '25 hours'",
+      );
+      await arcadeSettings(tx, {
+        report_hold_mode: "child_safety",
+        report_hold_child_safety_daily_cap: 50,
+      });
+      // A player of a month, who played the game, reports it.
+      const player = await person(tx, 30);
+      await tx.query(
+        "update public.profiles set created_at = now() - interval '30 days' where id = $1",
+        [player],
+      );
+      const record = await launch(tx, player, "live", slug);
+      await asSuperuser(tx);
+      await tx.query(
+        "update public.arcade_plays set active_seconds = 60, started_at = now() - interval '1 hour' where id = $1",
+        [record.instance_id],
+      );
+      await act(tx, "authenticated", player);
+      await tx.query(
+        "select public.report_arcade_app($1, 'CHILD_SAFETY', null, $2)",
+        [app, record.instance_id],
+      );
+      assert.deepEqual(
+        await notices(tx, owner, app),
+        [],
+        "a hold that is only due is not told",
+      );
+
+      await tx.query(
+        "update public.arcade_apps set report_hold_due_at = now() - interval '1 second' where id = $1",
+        [app],
+      );
+      await act(tx, "backend");
+      await tx.query("select * from private.settle_arcade_report_holds(50)");
+      assert.deepEqual(await notices(tx, owner, app), [
+        {
+          kind: "arcade_app_hidden",
+          actor_id: null,
+          target_title: "Pixel Quest",
+        },
+      ]);
+
+      // Put back while the game's kill switch is on: relisted, but players
+      // cannot open it, so the developer hears nothing yet.
+      const moderator = await staffMember(tx, { reviewer: false });
+      await tx.query(
+        "insert into private.arcade_flags (level, app_id, reason) values ('app', $1, 'checking')",
+        [app],
+      );
+      await act(tx, "authenticated", moderator, PASSKEY);
+      await tx.query(
+        "select public.moderate_arcade_app($1, 'release_hold', null, null, '{}'::uuid[])",
+        [app],
+      );
+      assert.deepEqual(
+        (await notices(tx, owner, app)).map((notice) => notice.kind),
+        ["arcade_app_hidden"],
+      );
+      // Once the switch clears, they are told it is back, from nobody.
+      await act(tx, "authenticated", moderator, PASSKEY);
+      await tx.query("select public.set_arcade_flag('app', $1, false, null)", [
+        app,
+      ]);
+      const told = await notices(tx, owner, app);
+      assert.deepEqual(
+        told.map((notice) => [notice.kind, notice.actor_id]).sort(),
+        [
+          ["arcade_app_hidden", null],
+          ["arcade_app_restored", null],
+        ],
       );
     });
   },

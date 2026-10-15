@@ -231,15 +231,17 @@ test(
         "select * from private.claim_arcade_rechecks(50)",
       );
       await asSuperuser(tx);
-      const [kind] = await tx.query<{ kind: string }>(
-        "select kind from public.arcade_url_checks where app_id = $1 and id = any($2::uuid[])",
+      const [kind] = await tx.query<{ id: string; kind: string }>(
+        "select id, kind from public.arcade_url_checks where app_id = $1 and id = any($2::uuid[])",
         [app, claimed.map((row) => row.check_id)],
       );
       assert.equal(kind.kind, "report");
 
       // The developer sees a scheduled check, and never when the report
-      // came: not in the owner view, the export or the table.
-      const done = claimed.find((row) => row.check_id);
+      // came: not in the owner view, the export or the table. The claim may
+      // also hold checks of games the shared database left due, so this
+      // game's is picked by its id.
+      const done = claimed.find((row) => row.check_id === kind.id);
       assert.ok(done);
       await ageChecks(tx, release);
       await act(tx, "backend");
