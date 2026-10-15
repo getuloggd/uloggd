@@ -128,7 +128,8 @@ runtime role has no `DELETE` on the table: a link IGDB drops gets
 - `removed_at`: a complete document no longer lists the link. Cleared when it
   comes back.
 - `igdb_website_id`, `type`, `trusted`: as the latest complete document says;
-  a document that gives no type clears it.
+  a document that gives no type clears it. A type past the `integer` column
+  counts as none, so one odd link cannot fail the batch of games it came in.
 
 How the dates are kept:
 

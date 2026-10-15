@@ -269,6 +269,33 @@ test(
 );
 
 test(
+  "a type past the integer column is written as unknown, and the rest of the batch goes in",
+  { skip: !url },
+  () =>
+    withCatalog(async (pool, repo) => {
+      // One bad link once rolled back every game of its batch, on every
+      // retry. A website id that large is still a bigint.
+      const written = await repo.upsert([
+        game(5, [{ id: 3_000_000_000, url: A, type: 3_000_000_000 }]),
+        game(6, [{ id: 60, url: B, type: { id: 2_147_483_648 } }]),
+        game(7, [{ id: 70, url: C, type: 2_147_483_647 }]),
+      ]);
+      assert.equal(written.written, 3);
+      const { rows } = await pool.query(
+        `select game_id - $1 as n, url, igdb_website_id::text as igdb_website_id, type
+         from catalog.game_websites where game_id between $1 + 5 and $1 + 7
+         order by game_id`,
+        [BASE],
+      );
+      assert.deepEqual(rows, [
+        { n: "5", url: A, igdb_website_id: "3000000000", type: null },
+        { n: "6", url: B, igdb_website_id: "60", type: null },
+        { n: "7", url: C, igdb_website_id: "70", type: 2_147_483_647 },
+      ]);
+    }),
+);
+
+test(
   "links a stored policy 3 document listed keep its date; their first type is assumed from it but observed now",
   { skip: !url },
   () =>
@@ -1331,14 +1358,18 @@ test(
 );
 
 test(
-  "catalog:status counts the website history, and still answers before 0007",
+  "catalog:status counts the website history, still answers before 0007, and answers without it when it fails",
   { skip: !url },
   () =>
     withCatalog(async (pool, repo) =>
       withOfficialType(pool, async (officialTypeName) => {
+        const counted = async () => {
+          const { websites } = await catalogStatus(pool);
+          assert(websites && !("error" in websites), "the history is counted");
+          return websites;
+        };
         await officialTypeName("Official Website");
-        const before = (await catalogStatus(pool)).websites;
-        assert(before, "the table exists");
+        const before = await counted();
         await repo.upsert([
           game(401, [
             { id: 10, url: "https://status-a.example", type: 1 },
@@ -1358,8 +1389,24 @@ test(
           game(402, [{ id: 20, url: "https://status-c.example" }]),
         ]);
         await storedLongAgo(pool, game(403, []));
-        const after = (await catalogStatus(pool)).websites;
-        assert(after);
+        // Two typed links, one game.
+        await repo.upsert([
+          game(404, [
+            { id: 40, url: "https://status-d.example", type: 1 },
+            { id: 41, url: "https://status-e.example", type: 13 },
+          ]),
+        ]);
+        // A typed link of a deleted game.
+        await repo.upsert([
+          game(405, [{ id: 50, url: "https://status-f.example", type: 13 }]),
+        ]);
+        await repo.tombstone("games", [BASE + 405]);
+        // A typed link, removed since.
+        await repo.upsert([
+          game(406, [{ id: 60, url: "https://status-g.example", type: 1 }]),
+        ]);
+        await repo.upsert([game(406, [], { updated_at: 200 })]);
+        const after = await counted();
         const delta = (key: keyof typeof after) =>
           Number(after[key]) - Number(before[key]);
         assert.deepEqual(
@@ -1372,21 +1419,26 @@ test(
             games_with_types: delta("games_with_types"),
           },
           {
-            website_rows: 3,
-            official_rows: 1,
-            removed_rows: 1,
-            games_total: 3,
-            games_tracked: 2,
-            games_with_types: 1,
+            website_rows: 7,
+            official_rows: 2,
+            removed_rows: 2,
+            games_total: 5,
+            games_tracked: 4,
+            games_with_types: 2,
           },
         );
+        // Counted from the links, the same number the per-game EXISTS the
+        // status used before gives.
+        const { rows: perGame } = await pool.query<{ games: number }>(
+          `select count(*) filter (where exists (select 1 from catalog.game_websites w
+             where w.game_id = g.id and w.type is not null and w.removed_at is null))::int as games
+           from catalog.games g where g.deleted_at is null`,
+        );
+        assert.equal(after.games_with_types, perGame[0].games);
         assert.equal(after.type_table_verified, true);
         assert(after.bytes > 0);
         await officialTypeName("Steam");
-        assert.equal(
-          (await catalogStatus(pool)).websites?.type_table_verified,
-          false,
-        );
+        assert.equal((await counted()).type_table_verified, false);
 
         // Before catalog 0007 the rest of the status still answers. One
         // connection, so every query of the status sees the table hidden by
@@ -1403,6 +1455,28 @@ test(
         } finally {
           await single.query("rollback").catch(() => {});
           await single.end();
+        }
+
+        // A website count that fails (in production, one over the pool's
+        // 3 s statement timeout) is reported on its own, and the rest of the
+        // status still answers: thrown, the route would answer 503 for all
+        // of it. Here a column the counts read is hidden the same way; the
+        // other queries of the status run first on the one connection.
+        const failing = new Pool({ connectionString: url, max: 1 });
+        try {
+          await failing.query("begin");
+          await failing.query(
+            "alter table catalog.game_websites rename column removed_at to removed_at_hidden",
+          );
+          const status = await catalogStatus(failing);
+          assert.deepEqual(status.websites, { error: "unavailable" });
+          assert.equal(typeof status.remaining_bytes_until_ceiling, "number");
+          assert(Array.isArray(status.jobs));
+          assert.equal(typeof status.community_signals.games, "number");
+          assert.equal(typeof status.webhook_inbox.pending, "number");
+        } finally {
+          await failing.query("rollback").catch(() => {});
+          await failing.end();
         }
       }),
     ),

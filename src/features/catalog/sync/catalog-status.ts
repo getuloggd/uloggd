@@ -28,7 +28,7 @@ async function websiteStatus(db: Pool) {
     "select to_regclass('catalog.game_websites') is not null as present",
   );
   if (!table.present) return null;
-  const [links, games, type] = await Promise.all([
+  const [links, games, typed, type] = await Promise.all([
     db.query<{
       website_rows: number;
       official_rows: number;
@@ -39,17 +39,19 @@ async function websiteStatus(db: Pool) {
         count(*) filter (where removed_at is not null)::int as removed_rows,
         pg_total_relation_size('catalog.game_websites')::bigint as bytes
         from catalog.game_websites`),
-    db.query<{
-      games_total: number;
-      games_tracked: number;
-      games_with_types: number;
-    }>(
+    db.query<{ games_total: number; games_tracked: number }>(
       `select count(*)::int as games_total,
-        count(*) filter (where field_policy_version >= $1 and detail_complete)::int as games_tracked,
-        count(*) filter (where exists (select 1 from catalog.game_websites w
-          where w.game_id = g.id and w.type is not null and w.removed_at is null))::int as games_with_types
-        from catalog.games g where g.deleted_at is null`,
+        count(*) filter (where field_policy_version >= $1 and detail_complete)::int as games_tracked
+        from catalog.games where deleted_at is null`,
       [WEBSITE_TRACKING_POLICY],
+    ),
+    // Its own statement, so the games count above and this one each get the
+    // whole statement timeout; counted from the typed links rather than by
+    // probing them once per game.
+    db.query<{ games_with_types: number }>(
+      `select count(distinct w.game_id)::int as games_with_types
+        from catalog.game_websites w join catalog.games g on g.id = w.game_id
+        where g.deleted_at is null and w.type is not null and w.removed_at is null`,
     ),
     db.query<{ name: string | null }>(
       "select (select name from catalog.entities where kind = 'website_types' and id = $1) as name",
@@ -65,10 +67,25 @@ async function websiteStatus(db: Pool) {
     bytes: Number(link.bytes),
     games_total: counted.games_total,
     games_tracked: counted.games_tracked,
-    games_with_types: counted.games_with_types,
+    games_with_types: typed.rows[0].games_with_types,
     type_table_verified: isOfficialWebsiteTypeName(type.rows[0]?.name),
   };
 }
+
+/**
+ * The website history is counted over every link (about a million once the
+ * re-walk is done), on the site under its catalogue pool's 3 s statement
+ * timeout. When that fails it says so on its own, so ops keeps the sizes,
+ * jobs and inbox the status existed for; the route would otherwise answer
+ * 503 for all of it.
+ */
+const websiteStatusOrUnavailable = (db: Pool) =>
+  websiteStatus(db).catch((error: unknown) => {
+    console.warn(
+      `[catalog] website status unavailable: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return { error: "unavailable" as const };
+  });
 
 export async function catalogStatus(db: Pool) {
   const [
@@ -115,7 +132,7 @@ export async function catalogStatus(db: Pool) {
     db.query(
       "select status, count(*)::int as count from catalog.game_embeds group by 1 order by 1",
     ),
-    websiteStatus(db),
+    websiteStatusOrUnavailable(db),
   ]);
   const size = Object.fromEntries(
     Object.entries(sizes.rows[0]).map(([key, value]) => [key, Number(value)]),

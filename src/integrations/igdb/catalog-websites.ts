@@ -65,10 +65,16 @@ function address(raw: unknown): { url: string; host: string } | null {
   return { url, host };
 }
 
+// The website id goes to a bigint column, which holds every safe integer.
 const positiveId = (value: unknown) =>
   Number.isSafeInteger(value) && (value as number) > 0
     ? (value as number)
     : null;
+
+// The type goes to an integer column. A larger value would fail the insert,
+// and with it the transaction writing the whole batch of games, again on
+// every retry; an unknown type costs only that link's type.
+const MAX_TYPE_ID = 2_147_483_647;
 
 /** `websites.type` arrives as an id, or as `{ id, type }` when expanded. */
 function typeId(value: unknown) {
@@ -76,7 +82,9 @@ function typeId(value: unknown) {
     typeof value === "object" && value !== null && "id" in value
       ? (value as { id: unknown }).id
       : value;
-  return Number.isSafeInteger(id) && (id as number) >= 0
+  return Number.isSafeInteger(id) &&
+    (id as number) >= 0 &&
+    (id as number) <= MAX_TYPE_ID
     ? (id as number)
     : null;
 }

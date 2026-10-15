@@ -24,7 +24,12 @@ in [Catalog and community](../architecture/catalog-and-community.md).
 | `npm run igdb:webhooks:test -- --endpoint=games --id=1942` | asks IGDB to send a test event                                                      |
 
 Staff can read the same status as `catalog:status` at `GET /api/ops/catalog`
-(anyone else gets a 404).
+(anyone else gets a 404). The route reads through the site's catalogue pool,
+which stops any statement after 3 s; `catalog:status` sets no such limit.
+Under `websites`, `null` means catalog 0007 is not applied and
+`{ "error": "unavailable" }` means its counts failed (the reason is logged as
+`[catalog] website status unavailable`); the rest of the status answers
+either way.
 
 In production the worker (`src/server/runtime/catalog-worker.js`) runs
 `catalog-sync.mjs --worker` every five minutes under a Redis lease, so two

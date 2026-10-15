@@ -79,6 +79,35 @@ test("the type is read as an id or as an expanded { id }", () => {
   assert.deepEqual(types, [1, 13, null, null, null, null, null, 0]);
 });
 
+test("a type past the integer column is unknown rather than a failed batch", () => {
+  const types = websiteRows({
+    websites: [
+      { id: 1, type: 2_147_483_647, url: "https://a.example/" },
+      { id: 2, type: 2_147_483_648, url: "https://b.example/" },
+      { id: 3, type: 3_000_000_000, url: "https://c.example/" },
+      { id: 4, type: { id: 3_000_000_000 }, url: "https://d.example/" },
+      { id: 5, type: Number.MAX_SAFE_INTEGER, url: "https://e.example/" },
+      { id: 6, type: 2 ** 53, url: "https://f.example/" },
+    ],
+  }).map((row) => row.type);
+  assert.deepEqual(types, [2_147_483_647, null, null, null, null, null]);
+});
+
+test("a website id is kept up to the largest safe integer, as its bigint column holds", () => {
+  const ids = websiteRows({
+    websites: [
+      { id: 2_147_483_648, url: "https://a.example/" },
+      { id: Number.MAX_SAFE_INTEGER, url: "https://b.example/" },
+      { id: 2 ** 53, url: "https://c.example/" },
+    ],
+  }).map((row) => [row.url, row.igdbWebsiteId]);
+  assert.deepEqual(ids, [
+    ["https://a.example/", 2_147_483_648],
+    ["https://b.example/", Number.MAX_SAFE_INTEGER],
+    ["https://c.example/", null],
+  ]);
+});
+
 test("trust is a boolean or unknown, and an id is a positive integer or unknown", () => {
   const rows = websiteRows({
     websites: [
