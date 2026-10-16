@@ -37,6 +37,7 @@ type Observed = {
   sent: Sent[];
   avatar: string;
   moderator: { username: string; display_name: string };
+  recipient: string;
   game: string;
 };
 
@@ -79,6 +80,19 @@ test("a person's action keeps their name and avatar", async () => {
   const payload = payloadFor(observed, "follow");
   assert.ok(payload?.body.startsWith(observed.moderator.display_name));
   assert.equal(payload?.icon, observed.avatar);
+});
+
+test("every push names its recipient, read as that account", async () => {
+  // A browser can hold several accounts and keeps pushing for the one that
+  // turned notifications on there, so the lock screen says whose it is. The
+  // recipient's English, from the payload's locale.
+  const observed = await probe();
+  assert.ok(observed.sent.length > 0);
+  for (const entry of observed.sent)
+    assert.ok(
+      entry.payload.body.endsWith(`\nfor @${observed.recipient}`),
+      `${entry.kind}: ${entry.payload.body}`,
+    );
 });
 
 test("moderation notices carry no actor and the site's icon", async () => {

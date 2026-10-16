@@ -84,3 +84,25 @@ test("the title falls back to the app name when there is no target", () => {
   const { title } = pushMessage("follow", "Alguém", null, "pt-BR");
   assert.equal(title, "uloggd");
 });
+
+test("the recipient is named under the sentence, in the recipient's language", () => {
+  // A browser can hold several accounts, and its pushes stay with the one
+  // that turned them on: each push says whose it is.
+  assert.equal(
+    pushMessage("follow", "Ana", null, "pt-BR", "rui").body,
+    "Ana começou a seguir você\npara @rui",
+  );
+  assert.equal(
+    pushMessage("review_like", "Ana", "Celeste", "en", "rui").body,
+    "Ana liked your review\nfor @rui",
+  );
+  assert.equal(
+    pushMessage("moderation_warning", "Moderadora", null, "es", "rui").body,
+    `${pushMessage("moderation_warning", null, null, "es").body}\npara @rui`,
+  );
+  // Without a username (an account still in onboarding) there is no line.
+  assert.equal(
+    pushMessage("follow", "Ana", null, "en", null).body,
+    "Ana started following you",
+  );
+});

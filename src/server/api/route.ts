@@ -13,6 +13,10 @@ import {
 } from "./limit";
 import { asOwner } from "./owner";
 import { RECENT_SIGN_IN_MESSAGE, signedInRecently } from "./presence-rules";
+import { VIEWER_HEADER } from "@/shared/api/viewer-header";
+
+/** What a browser-cached answer depends on: who asked. */
+const PER_CREDENTIAL = "Cookie, Authorization";
 
 export type ApiContext = {
   request: Request;
@@ -170,6 +174,23 @@ export function apiRoute(
         ? apiError("invalid_key", "This key is unknown, revoked or expired.")
         : apiError("unauthorized", "This request carries no identity.");
 
+    // A tab left open on one account, in a browser that has switched to
+    // another since, would otherwise write as whichever account is active
+    // now. The site's client says which account its page was rendered for
+    // (VIEWER_HEADER); a write naming another one is refused before anything
+    // runs, and the page offers a reload. No header is no check (a raw
+    // fetch, the previous build), and a key has no browser to be stale in.
+    const read = request.method === "GET" || request.method === "HEAD";
+    if (!read && identity?.kind === "session") {
+      const viewer = request.headers.get(VIEWER_HEADER);
+      if (viewer && viewer !== identity.profileId)
+        return apiError(
+          "conflict",
+          "This page was opened for another account. Reload it to continue.",
+          { reason: "account_changed" },
+        );
+    }
+
     if (
       (options.sessionOnly || options.recentSignIn) &&
       identity?.kind !== "session"
@@ -230,7 +251,6 @@ export function apiRoute(
     // thing again. Private, because it is only the browser that is allowed to
     // reuse it, and only when the request carries no identity: with one, the
     // answer holds what that account liked, follows and owns.
-    const read = request.method === "GET" || request.method === "HEAD";
     const cacheable = options.public && !identity && read;
     // Some reads are the same for everybody even when somebody is signed in:
     // the most liked lists on the site, the newest public screenshots. Those
@@ -262,17 +282,22 @@ export function apiRoute(
       return Response.json(resolveMediaValues(body), {
         status: options.status ?? 200,
         // Only the answer, never a failure: a cached error would outlive
-        // whatever caused it.
+        // whatever caused it. Kept per credential: the browser reuses a copy
+        // only for the cookies (or the key) it was asked with, so signing in,
+        // or switching to another account in this browser, never reads the
+        // previous identity's like marks back out of its cache.
         headers: cacheable
           ? {
               ...headers,
               "Cache-Control":
                 "private, max-age=30, stale-while-revalidate=120",
+              Vary: PER_CREDENTIAL,
             }
           : ownCache > 0
             ? {
                 ...headers,
                 "Cache-Control": `private, max-age=${ownCache}, stale-while-revalidate=${ownCache * 4}`,
+                Vary: PER_CREDENTIAL,
               }
             : headers,
       });

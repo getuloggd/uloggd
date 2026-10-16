@@ -28,6 +28,7 @@ import { interfacePreferencesBootstrapScript } from "@/features/settings/interfa
 import { jsonLd, SITE_URL } from "@/server/seo/seo";
 import { getAuthUser } from "@/server/auth/session";
 import { getDictionary, hasLocale, locales } from "@/shared/i18n/dictionaries";
+import { VIEWER_META } from "@/shared/api/viewer-header";
 import "@/styles/globals.css";
 import "@/features/profile/styles/profile.css";
 
@@ -143,6 +144,12 @@ export default async function LocaleLayout({
           id="uloggd-chunk-recovery"
           dangerouslySetInnerHTML={{ __html: chunkRecoveryBootstrapScript }}
         />
+        {/* The account this page was rendered for, which the site's API
+            client names on every write (`src/shared/api/viewer-header.ts`):
+            a tab left on one account after the browser switched to another
+            is refused instead of writing as the other. Empty when signed
+            out, which checks nothing. */}
+        <meta name={VIEWER_META} content={viewer?.id ?? ""} />
         {/*
           The manifest is a static file with a hand-written link, rather than
           `app/manifest.ts` and the link Next generates from it.

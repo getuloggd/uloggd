@@ -34,6 +34,13 @@ type Probed = {
   handles: Record<string, string>;
   tokens: string[];
   profileSql: string;
+  push: {
+    endpoint: string;
+    deletes: { role: string; profileId: string; values: unknown[] }[];
+    afterStale: number;
+    afterBad: number;
+    keptOnLeave: number;
+  };
 };
 
 let probed: Promise<Probed>;
@@ -189,4 +196,28 @@ test("a stale tab cannot sign the active account out, and leaving moves to the n
     [ids.a, ids.banned].sort(),
   );
   assert.equal(after.active, handles[ids.a]);
+});
+
+test("leaving for good stops this browser's pushes for that account, as that account", async () => {
+  const { results, ids, push } = await probe();
+  // The stale tab left nobody, so nothing was forgotten.
+  assert.equal(push.afterStale, 0);
+  // An endpoint no push service hands out is refused, and nothing happens.
+  assert.equal(results.badPush.status, 400);
+  assert.equal(results.badPush.body?.error, "invalid_request");
+  assert.deepEqual(results.badPush.setCookies, []);
+  assert.equal(push.afterBad, 0);
+  // B left with the endpoint: one delete, in a transaction as B, of B's row
+  // for this endpoint and nothing else.
+  assert.equal(results.leaveNext.status, 200);
+  assert.deepEqual(push.deletes, [
+    {
+      role: "uloggd_authenticated",
+      profileId: ids.b,
+      values: [push.endpoint, ids.b],
+    },
+  ]);
+  // Without it, the account's notifications here are kept.
+  assert.equal(results.leaveKeep.status, 200);
+  assert.equal(push.keptOnLeave, 0);
 });

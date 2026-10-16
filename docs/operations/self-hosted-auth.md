@@ -242,12 +242,56 @@ own cookies.
     follows is that account's and the others stay;
   - the suspension page and the onboarding form:
     `/[lang]/auth/signout?scope=current`, the current account, then `next`.
+- **Adding an account.** `/<lang>/login?add=1` (`addAccountPath` in
+  `src/features/auth/add-account.ts`) is the one way a signed-in visitor
+  reaches the sign-in form: the proxy lets it through while the request
+  carries fewer than 4 device cookies (counted raw, as the plugin counts
+  them). Every other redirect away from `/login` stays, and so do the
+  suspension and onboarding redirects that run before it. The count only
+  decides whether the form opens; the sign-in is what refuses a fifth
+  account.
+- **Stale tabs.** The locale layout writes the signed-in profile id into
+  `<meta name="uloggd-viewer">`, and the site's API client
+  (`src/shared/api/api-client.ts`) sends it as `X-Uloggd-Viewer` on every
+  write. `apiRoute` refuses a session write whose header names another
+  account with 409 `conflict`, `reason: "account_changed"`, before the
+  handler runs (`isAccountChanged` reads it in the browser). No header is no
+  check (raw `fetch` callers, the previous build), reads are never checked,
+  and API keys never are. A switch reloads the tab it happens in, so the
+  meta always names the account the page shows.
+- **Browser caches.** The `private` answers `apiRoute` lets a browser keep
+  (anonymous public reads, and the routes with `browserCache`) say
+  `Vary: Cookie, Authorization`, so a copy is reused only for the
+  credentials it was asked with and a switch never reads the previous
+  account's like marks back.
+- **Push.** A browser's push endpoint stays registered to the account that
+  turned notifications on there (`UNIQUE (endpoint)`), whichever account is
+  active, so every push names its recipient on a line under its sentence
+  ("para @ana"; `pushMessage`). Leaving for good forgets the browser:
+  "Sair" and "Gerenciar contas" call `leaveDeviceAccount` with
+  `forgetPush: true`, and "Sair de todas as contas" (`useSignOut`) posts
+  the endpoint as the `push_endpoint` form field; the server deletes the
+  leaving accounts' row for that endpoint, one transaction per account as
+  that account (`forgetBrowserPush`). "Entrar de novo" and the plain forms
+  send nothing and keep the account's notifications. No migration.
+- **Steam and Twitch.** The connect state cookie is `nonce:lang:profile id`
+  (`src/features/connections/connect-state.ts`). The callback refuses a
+  state started by another account than the one signed in now with
+  `?steam=account_changed` or `?twitch=account_changed`, before Steam's
+  signature check or Twitch's code exchange, and a state without an account
+  with `failed`.
 - **Rolling out and back.** No migration: the plugin has no schema. A
   replica still on the previous build ignores the device cookies, sends
   `/login?add=1` home, and its sign-out leaves the other accounts' sessions
-  alive (listed in each account's Sessões) until they expire. Rolling back
-  leaves the device cookies unread and their sessions to expire within 30
-  days.
+  alive (listed in each account's Sessões) until they expire. It also
+  ignores `X-Uloggd-Viewer` (no stale-tab check), keeps no `Vary` on its
+  cached answers, ignores the `push_endpoint` of a sign-out, and sends
+  pushes without the recipient's line. A Steam or Twitch connect started on
+  the previous build and finished on the new one fails once (its state
+  names no account), and a Steam connect going the other way lands on the
+  settings page in Portuguese; connecting again works. Rolling
+  back leaves the device cookies unread and their sessions to expire within
+  30 days.
 
 ## Rollback
 

@@ -2,7 +2,8 @@ import { mock } from "node:test";
 
 /**
  * Runs `src/proxy.ts` against the Arcade player paths, for
- * `tests/unit/proxy-player.test.mts`, and prints what each request was
+ * `tests/unit/proxy-player.test.mts` (and the login page's add mode, for
+ * `tests/unit/proxy-add-account.test.mts`), and prints what each request was
  * answered with. A child process because the module mocks must be in place
  * before the proxy is imported, `ULOGGD_E2E` is read once at import, and the
  * locale list is `server-only`.

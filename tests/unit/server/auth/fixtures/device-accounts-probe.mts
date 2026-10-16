@@ -21,6 +21,7 @@ import { DEVICE_ACCOUNT_PROFILE_SQL } from "@/server/auth/device-account-query";
  */
 
 const SITE = "http://localhost:3100";
+const PUSH_ENDPOINT = "https://push.example/browser-endpoint";
 
 const auth = betterAuth({
   baseURL: SITE,
@@ -69,6 +70,9 @@ type Profile = {
 const profiles = new Map<string, Profile>();
 const statements: string[] = [];
 const switches = { allowed: true };
+/** This browser's push registration, removed as the account it belongs to. */
+const pushDeletes: { role: string; profileId: string; values: unknown[] }[] =
+  [];
 
 mock.module("@/server/db/pool", {
   namedExports: {
@@ -77,8 +81,12 @@ mock.module("@/server/db/pool", {
         let role = "";
         let profileId = "";
         return {
-          query: async (sql: string) => {
+          query: async (sql: string, values: unknown[] = []) => {
             statements.push(sql);
+            if (sql.includes("push_subscriptions")) {
+              pushDeletes.push({ role, profileId, values });
+              return { rows: [], rowCount: 1 };
+            }
             if (sql.startsWith("begin;")) {
               role = /set local role (\w+)/.exec(sql)?.[1] ?? "";
               profileId =
@@ -279,15 +287,30 @@ switches.allowed = true;
 
 // A tab still showing A, while B is the active account now.
 results.stale = await ask(leave, "/leave", mine, {
-  body: { then: "next" },
+  body: { then: "next", push_endpoint: PUSH_ENDPOINT },
   headers: { "x-uloggd-viewer": a.id },
 });
+const pushAfterStale = pushDeletes.length;
+// Not an endpoint a push service hands out: nothing happens.
+results.badPush = await ask(leave, "/leave", mine, {
+  body: { then: "next", push_endpoint: "http://push.example/browser" },
+  headers: { "x-uloggd-viewer": b.id },
+});
+const pushAfterBad = pushDeletes.length;
+// "Sair" for good: this browser's push endpoint goes along.
 results.leaveNext = await ask(leave, "/leave", mine, {
-  body: { then: "next" },
+  body: { then: "next", push_endpoint: PUSH_ENDPOINT },
   headers: { "x-uloggd-viewer": b.id },
 });
 mine = results.leaveNext.jar;
 results.after = await ask(list, "", mine);
+// Leaving without it ("Entrar de novo" signs the same account back in) keeps
+// the account's notifications here.
+const pushBeforeKeep = pushDeletes.length;
+results.leaveKeep = await ask(leave, "/leave", mine, {
+  body: { handle: handles[banned.id], then: "next" },
+});
+const pushAfterKeep = pushDeletes.length;
 
 await noteTokens();
 
@@ -299,5 +322,12 @@ console.log(
     handles,
     tokens: [...tokens],
     profileSql: DEVICE_ACCOUNT_PROFILE_SQL,
+    push: {
+      endpoint: PUSH_ENDPOINT,
+      deletes: pushDeletes,
+      afterStale: pushAfterStale,
+      afterBad: pushAfterBad,
+      keptOnLeave: pushAfterKeep - pushBeforeKeep,
+    },
   }),
 );

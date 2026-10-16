@@ -288,11 +288,15 @@ export function deviceAccountsGuard(request: Request) {
   return null;
 }
 
-/** The JSON body of a POST, or null when there is none worth reading. */
+/**
+ * The JSON body of a POST, or null when there is none worth reading. Room
+ * for a handle and this browser's push endpoint (up to 2048 characters) on
+ * a leave, and nothing more.
+ */
 export async function readDeviceAccountsBody(
   request: Request,
 ): Promise<Record<string, unknown> | null> {
-  if (Number(request.headers.get("content-length")) > 1024) return null;
+  if (Number(request.headers.get("content-length")) > 4096) return null;
   try {
     const body: unknown = await request.json();
     return body && typeof body === "object" && !Array.isArray(body)

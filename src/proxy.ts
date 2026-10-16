@@ -7,6 +7,10 @@ import type { OwnAgeProfile } from "@/features/age/own-age-profile";
 import { hasAuthSessionCookie } from "@/integrations/better-auth/cookies";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { safeInternalNext } from "@/features/auth/auth-validation";
+import {
+  isAddAccountRequest,
+  mayAddDeviceAccount,
+} from "@/features/auth/add-account";
 import { E2E_ENABLED } from "@/server/testing/e2e";
 import { DOCS_SECTIONS } from "@/features/docs/api-reference";
 import { maintenanceBlocked } from "@/server/runtime/maintenance";
@@ -593,6 +597,15 @@ export async function proxy(request: NextRequest) {
   // Already signed in: on to where the sign-in was meant to lead (a link to
   // /login?next=... opened in a tab that has a session), not the home page.
   if (user && pathname === `/${lang}/login`) {
+    // Except "Adicionar conta" (/login?add=1) while the browser has room for
+    // another account: the sign-in form is what that link is for. A full
+    // browser is sent on like any other visit, and the sign-in would refuse
+    // a fifth account anyway.
+    if (
+      isAddAccountRequest(request.nextUrl.searchParams) &&
+      mayAddDeviceAccount(request.headers.get("cookie"))
+    )
+      return response;
     const next = new URL(
       safeInternalNext(request.nextUrl.searchParams.get("next"), lang),
       request.url,

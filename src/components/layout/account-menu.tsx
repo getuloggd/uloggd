@@ -33,6 +33,10 @@ import {
   OpenReportsBadge,
   useOpenReportCount,
 } from "@/features/moderation/components/open-reports";
+import {
+  PUSH_ENDPOINT_FIELD,
+  browserPushEndpoint,
+} from "@/features/notifications/push-endpoint";
 
 export type NavigationAccount = {
   id: string;
@@ -69,6 +73,9 @@ const ACCOUNT_INITIAL =
  * already gone but the fetch threw, so the page never moved until a manual
  * reload. The cookies arrive with the redirect itself, so it is not
  * followed; this navigates on its own. Shared by every account menu.
+ *
+ * Every account in the browser signs out, and this browser's push endpoint
+ * goes along so none of them keeps being pushed to here.
  */
 export function useSignOut(lang: UiLang) {
   const [signingOut, setSigningOut] = useState(false);
@@ -76,10 +83,14 @@ export function useSignOut(lang: UiLang) {
     if (signingOut) return;
     setSigningOut(true);
     try {
+      const pushEndpoint = await browserPushEndpoint();
       const response = await fetch(`/${lang}/auth/signout`, {
         method: "POST",
         credentials: "same-origin",
         redirect: "manual",
+        body: pushEndpoint
+          ? new URLSearchParams({ [PUSH_ENDPOINT_FIELD]: pushEndpoint })
+          : undefined,
       });
       if (!response.ok && response.type !== "opaqueredirect")
         throw new Error("signout_failed");

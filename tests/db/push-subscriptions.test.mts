@@ -2,6 +2,7 @@ import "../../scripts/testing/require-test-database";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { hasDatabase, subjects, withRollback } from "./harness.mts";
+import { FORGET_BROWSER_PUSH_SQL } from "../../src/features/notifications/server/push-device-query.ts";
 
 /**
  * Turning push on, and keeping other people out of it.
@@ -155,6 +156,58 @@ test(
         ),
         "anonymous callers can register a device for someone else",
       );
+    });
+  },
+);
+
+test(
+  "leaving a browser removes the leaving account's own row and nobody else's",
+  { skip: hasDatabase ? false : "DIRECT_URL is not set" },
+  async () => {
+    // "Sair" and "Sair de todas as contas" send this browser's endpoint, and
+    // the statement runs once per leaving account, as that account
+    // (`forgetBrowserPush`). Another account in the same browser, even one
+    // naming the owner in the statement, must not reach the owner's row.
+    await withRollback(async (tx) => {
+      const { ordinary, other } = await subjects(tx);
+      await tx.query(
+        `insert into public.push_subscriptions (profile_id, endpoint, p256dh, auth)
+         values ($1, $2, 'k', 'a')`,
+        [ordinary.id, ENDPOINT],
+      );
+      const remaining = async () => {
+        await tx.query("reset role");
+        return (
+          await tx.query(
+            `select profile_id from public.push_subscriptions where endpoint = $1`,
+            [ENDPOINT],
+          )
+        ).map((row) => (row as { profile_id: string }).profile_id);
+      };
+
+      await tx.become("authenticated", other.id);
+      assert.equal(
+        await tx.attempt(FORGET_BROWSER_PUSH_SQL, [ENDPOINT, other.id]),
+        null,
+      );
+      await tx.become("authenticated", other.id);
+      assert.equal(
+        await tx.attempt(FORGET_BROWSER_PUSH_SQL, [ENDPOINT, ordinary.id]),
+        null,
+      );
+      assert.deepEqual(
+        await remaining(),
+        [ordinary.id],
+        "another account removed the owner's device",
+      );
+
+      await tx.become("authenticated", ordinary.id);
+      assert.equal(
+        await tx.attempt(FORGET_BROWSER_PUSH_SQL, [ENDPOINT, ordinary.id]),
+        null,
+        "the owner leaving cannot remove its own device",
+      );
+      assert.deepEqual(await remaining(), []);
     });
   },
 );

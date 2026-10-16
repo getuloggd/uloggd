@@ -3,6 +3,10 @@ import { getAuthSession } from "@/server/auth/session";
 import { publicUrl } from "@/server/auth/public-url";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { connectSteam } from "@/features/connections/server/connect-provider";
+import {
+  readConnectState,
+  startedBy,
+} from "@/features/connections/connect-state";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import {
   STEAM_STATE_COOKIE,
@@ -20,11 +24,10 @@ export const runtime = "nodejs";
  * check below is the whole of the security rather than a formality.
  */
 export async function GET(request: NextRequest) {
-  const cookie = request.cookies.get(STEAM_STATE_COOKIE)?.value ?? "";
-  const separator = cookie.indexOf(":");
-  const nonce = separator === -1 ? "" : cookie.slice(0, separator);
-  const cookieLang = separator === -1 ? "" : cookie.slice(separator + 1);
-  const lang = hasLocale(cookieLang) ? cookieLang : "pt-BR";
+  const started = readConnectState(
+    request.cookies.get(STEAM_STATE_COOKIE)?.value,
+  );
+  const lang = started && hasLocale(started.lang) ? started.lang : "pt-BR";
   const back = publicUrl(`/${lang}/settings?tab=connections`);
 
   const finish = (status: string) => {
@@ -37,15 +40,20 @@ export async function GET(request: NextRequest) {
   // Steam sends this when somebody backs out of the sign-in page.
   if (request.nextUrl.searchParams.get("openid.mode") === "cancel")
     return finish("cancelled");
-  if (!nonce) return finish("failed");
+  if (!started) return finish("failed");
 
   const current = await getAuthSession();
   const user = current?.user;
   if (!user || mfaChallengeRequired(current)) return finish("failed");
+  // Another account became active in this browser after this one started
+  // the connect ("Mudar de conta"): the Steam account was offered to that
+  // one, not to this.
+  if (!startedBy(started, user.id))
+    return finish(started.profileId ? "account_changed" : "failed");
 
   const steamId = await verifySteamCallback(
     request.nextUrl.searchParams,
-    nonce,
+    started.nonce,
   );
   if (!steamId) return finish("failed");
 
