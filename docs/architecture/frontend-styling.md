@@ -197,7 +197,9 @@ of them instead of drawing a sixth look.
   and how to open it for the pointer in hand ("Toque"/"Clique para
   revelar"); open, it shrinks to "Ocultar spoilers", which closes it again.
   Its open look keys on its own details (`[details[open]>&]:`), never on an
-  open ancestor.
+  open ancestor. The spoiler row's dashed edge is the controls' 3:1 outline
+  (`border-field`, hovering to `border-field-hover`) in every theme; the
+  strong line colour all but vanished in dark and onyx.
 - **The warning tone** (`text-warning`, `bg-warning/10`) is the spoiler
   accent: the cover's icon tile, the switch row's tile, the revealed mark's
   trace and the moderation console's "Marcado como spoiler".
@@ -205,10 +207,18 @@ of them instead of drawing a sixth look.
   every theme) on a surface pill, with the same padding hidden and revealed so
   nothing reflows. Hidden it is a button named "Revelar spoiler"; revealing is
   one way, drops the role and the Tab stop, and leaves a faint warning trace.
-  A spoiler's paragraphs are covered one by one, and the editor highlights
-  exactly what the renderer covers (`markdown/spoiler-syntax.ts`).
+  In Markdown a spoiler is covered line by line, since any line can start a
+  list item, a quote or a heading that would end a single mark and leave the
+  rest in the clear; the lines share a group, and revealing one reveals the
+  whole spoiler. The editor highlights exactly what the renderer covers
+  (`markdown/spoiler-syntax.ts`).
 - **The veil** is black and white over artwork (a scrim and a pill), never the
-  theme's tokens, whose "white" is near-black in light.
+  theme's tokens, whose "white" is near-black in light. On a capture's own
+  page (decided 2026-10-16) a spoiler is not a cover row: the picture keeps
+  its place and shape, blurred under a veil that also says what it covers and
+  how to reveal it (`SpoilerVeil` with `title`, on a darker scrim so those
+  words read over any picture), so a reveal moves nothing; the description
+  comes with it, and "Ocultar spoilers" over the picture covers it again.
 - **One ask.** When a picture is both a spoiler and sensitive, the sensitive
   cover (or the veil's sensitive wording) is the only one, and says the
   spoilers too ("Também contém spoilers").

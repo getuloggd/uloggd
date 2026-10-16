@@ -44,7 +44,10 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { useStill } from "@/shared/hooks/use-still";
 import { cssUrl } from "@/shared/utils/css-url";
 import { cn } from "@/shared/utils/utils";
-import { SpoilerMark } from "@/components/shared/spoiler-mark";
+import {
+  SpoilerGroupScope,
+  SpoilerMark,
+} from "@/components/shared/spoiler-mark";
 import {
   SpoilerVeil,
   veiledPictureClass,
@@ -104,8 +107,10 @@ function processContent(content: string, variant: MarkdownContentVariant) {
     "<spoilerimg$1></spoilerimg>",
   );
   result = result.replace(/@(\w[\w.-]{0,38})/g, "<mention>$1</mention>");
+  // Numbered in order, so the lines of one spoiler share a group.
+  let spoiler = 0;
   result = result.replace(SPOILER_PATTERN, (_, body: string) =>
-    wrapSpoiler(body),
+    wrapSpoiler(body, spoiler++),
   );
   result = result.replace(/\u0000(\d+)\u0000/g, (_, index) =>
     String(shielded[Number(index)] ?? ""),
@@ -160,7 +165,8 @@ const sanitizeSchema = {
     "game-grid": ["slugs", "auto"],
     spoilerimg: ["src", "alt", "width", "height"],
     mention: [],
-    spoiler: [],
+    // The spoiler a covered line belongs to (`wrapSpoiler`).
+    spoiler: ["group"],
     center: [],
     desktop: [],
     mobile: [],
@@ -218,7 +224,7 @@ const reviewSanitizeSchema = {
     ...defaultSchema.attributes,
     img: ["src", "alt", "loading"],
     mention: [],
-    spoiler: [],
+    spoiler: ["group"],
     spoilerimg: ["src", "alt"],
   },
   protocols: {
@@ -978,8 +984,16 @@ export function MarkdownContent({
           </Link>
         );
       },
-      spoiler: ({ children }: { children?: ReactNode }) => (
-        <SpoilerMark lang={lang}>{children}</SpoilerMark>
+      spoiler: ({
+        children,
+        group,
+      }: {
+        children?: ReactNode;
+        group?: string;
+      }) => (
+        <SpoilerMark lang={lang} group={group}>
+          {children}
+        </SpoilerMark>
       ),
       center: ({ children }: { children?: ReactNode }) => (
         <div className="md-center">{children}</div>
@@ -1056,17 +1070,19 @@ export function MarkdownContent({
   if (!processed.trim()) return null;
   return (
     <MarkdownGamesContext.Provider value={games}>
-      <div className="markdown-body" data-variant={variant}>
-        <ReactMarkdown
-          remarkPlugins={remarkPlugins}
-          rehypePlugins={
-            variant === "review" ? reviewRehypePlugins : rehypePlugins
-          }
-          components={components}
-        >
-          {processed}
-        </ReactMarkdown>
-      </div>
+      <SpoilerGroupScope>
+        <div className="markdown-body" data-variant={variant}>
+          <ReactMarkdown
+            remarkPlugins={remarkPlugins}
+            rehypePlugins={
+              variant === "review" ? reviewRehypePlugins : rehypePlugins
+            }
+            components={components}
+          >
+            {processed}
+          </ReactMarkdown>
+        </div>
+      </SpoilerGroupScope>
     </MarkdownGamesContext.Provider>
   );
 }

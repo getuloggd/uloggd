@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { Expand } from "lucide-react";
-import { useState } from "react";
+import { Expand, Eye } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 import { MediaLightbox } from "@/features/media/components/media-lightbox";
 import { SafeImage } from "@/features/media/components/safe-image";
 import {
@@ -123,8 +123,13 @@ export function ScreenshotLightbox({
  * + / - / 0 keys). It was a bare image: nothing opened it on the page, so on
  * a phone there was no way to look closer at all.
  *
- * Any cover is the page's, around this: by the time this is on screen the
- * reader has asked for it.
+ * A sensitive capture's cover is the page's, around this: by the time this
+ * is on screen the reader has asked for it. A spoiler (`spoilers`) is veiled
+ * here instead, where the picture is: blurred in its own box under the veil,
+ * which says what it covers, so revealing it moves nothing. The first press
+ * reveals it, the next opens the viewer, as in the feed; "Ocultar spoilers"
+ * covers it again. What the spoiler also covers (`covered`, the
+ * description) shows with the picture.
  */
 export function ShotViewer({
   id,
@@ -134,6 +139,8 @@ export function ShotViewer({
   alt,
   title,
   lang,
+  spoilers = false,
+  covered,
 }: {
   id: string;
   url: string;
@@ -143,37 +150,92 @@ export function ShotViewer({
   /** The viewer's heading: what the picture is of. */
   title: string;
   lang: UiLang;
+  spoilers?: boolean;
+  /** Under the picture, and only once a spoiler is revealed. */
+  covered?: ReactNode;
 }) {
   const [active, setActive] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const picture = useRef<HTMLButtonElement>(null);
+  const veiled = spoilers && !revealed;
   return (
     <>
-      <button
-        type="button"
-        data-ui
-        data-context-action="image"
-        onClick={() => setActive(0)}
-        aria-label={tri(
-          lang,
-          "Abrir captura em tela cheia",
-          "Open screenshot full screen",
-          "Abrir captura a pantalla completa",
+      <div className="relative">
+        <button
+          ref={picture}
+          type="button"
+          data-ui
+          data-context-action="image"
+          // Kept from the context menu's "Ver imagem" while it is covered.
+          data-spoilers={veiled || undefined}
+          onClick={() => (veiled ? setRevealed(true) : setActive(0))}
+          aria-label={
+            veiled
+              ? tri(
+                  lang,
+                  "Revelar captura com spoiler",
+                  "Reveal spoiler screenshot",
+                  "Revelar captura con spoiler",
+                )
+              : tri(
+                  lang,
+                  "Abrir captura em tela cheia",
+                  "Open screenshot full screen",
+                  "Abrir captura a pantalla completa",
+                )
+          }
+          // The ring is drawn inside: the frame around the picture clips
+          // anything outside it.
+          className={cn(
+            "group relative block w-full overflow-hidden bg-page p-0 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
+            veiled ? "cursor-pointer" : "cursor-zoom-in",
+          )}
+        >
+          <Image
+            src={url}
+            alt={alt}
+            width={width || 1920}
+            height={height || 1080}
+            sizes="(max-width: 880px) 100vw, (max-width: 1100px) 880px, 1020px"
+            priority
+            unoptimized
+            className={cn(
+              "mx-auto block h-auto max-h-[78dvh] w-full object-contain transition-[scale,filter] duration-(--motion-enter) min-[1100px]:max-h-[min(82dvh,820px)]",
+              veiled && veiledPictureClass,
+            )}
+          />
+          {veiled ? (
+            <SpoilerVeil
+              lang={lang}
+              title={tri(
+                lang,
+                "Esta captura contém spoilers",
+                "This screenshot contains spoilers",
+                "Esta captura contiene spoilers",
+              )}
+            />
+          ) : (
+            <ExpandMark />
+          )}
+        </button>
+        {spoilers && revealed && (
+          <button
+            type="button"
+            data-ui
+            onClick={() => {
+              setRevealed(false);
+              // The button goes with the cover; the keyboard stays on the
+              // picture rather than falling back to the top of the page.
+              picture.current?.focus();
+            }}
+            className="absolute top-2 left-2 inline-flex min-h-8 items-center gap-1.5 rounded-8 border border-(--image-control-strong) bg-(--image-control) px-2.5 text-11 font-semibold text-(--image-foreground) transition-colors duration-(--motion-quick) hover:border-brand-bright hover:text-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-10"
+          >
+            <Eye size={13} aria-hidden />
+            {tri(lang, "Ocultar spoilers", "Hide spoilers", "Ocultar spoilers")}
+          </button>
         )}
-        // The ring is drawn inside: the frame around the picture clips
-        // anything outside it.
-        className="group relative block w-full cursor-zoom-in overflow-hidden bg-page p-0 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright"
-      >
-        <Image
-          src={url}
-          alt={alt}
-          width={width || 1920}
-          height={height || 1080}
-          sizes="(max-width: 880px) 100vw, (max-width: 1100px) 880px, 1020px"
-          priority
-          unoptimized
-          className="mx-auto block h-auto max-h-[78dvh] w-full object-contain min-[1100px]:max-h-[min(82dvh,820px)]"
-        />
-        <ExpandMark />
-      </button>
+      </div>
+      {(!spoilers || revealed) && covered}
       <MediaLightbox
         items={[{ id, url, alt }]}
         active={active}

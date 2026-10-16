@@ -93,6 +93,13 @@ test("the spoiler cover is a closed details that says what it covers", () => {
   // The open look keys on its own details, so a cover inside another open
   // disclosure keeps its closed face.
   assert.match(cover, /\[details\[open\]&gt;&amp;\]:bg-transparent/);
+  // The dashed edge is the controls' 3:1 outline, with its hover step: the
+  // strong line colour all but vanished in dark and onyx.
+  const summary = /<summary[^>]*class="([^"]*)"/.exec(cover)?.[1] ?? "";
+  assert.match(summary, /\bborder-dashed\b/);
+  assert.match(summary, /(?:^| )border-field(?: |$)/);
+  assert.match(summary, /(?:^| )hover:border-field-hover(?: |$)/);
+  assert.doesNotMatch(summary, /border-line-strong/);
   // The title keeps its line height next to its size.
   assert.match(cover, /class="text-13 leading-snug/);
   assert.doesNotMatch(cover, /group-open/);

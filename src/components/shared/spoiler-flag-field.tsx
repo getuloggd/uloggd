@@ -30,6 +30,7 @@ export function FlagSwitchField({
   name,
   disabled,
   compact = false,
+  describedBy,
   className,
 }: {
   icon: LucideIcon;
@@ -43,9 +44,13 @@ export function FlagSwitchField({
   disabled?: boolean;
   /** One line beside other controls (a comment's footer): no icon, no hint. */
   compact?: boolean;
+  /** The id of a line elsewhere that says more about the mark. */
+  describedBy?: string;
   className?: string;
 }) {
   const id = useId();
+  const description =
+    [hint && `${id}-hint`, describedBy].filter(Boolean).join(" ") || undefined;
   const field = name && checked && (
     <input type="hidden" name={name} value="on" />
   );
@@ -57,6 +62,7 @@ export function FlagSwitchField({
           onCheckedChange={onCheckedChange}
           disabled={disabled}
           aria-labelledby={`${id}-title`}
+          aria-describedby={describedBy}
         />
         <span
           id={`${id}-title`}
@@ -100,7 +106,7 @@ export function FlagSwitchField({
         onCheckedChange={onCheckedChange}
         disabled={disabled}
         aria-labelledby={`${id}-title`}
-        aria-describedby={hint ? `${id}-hint` : undefined}
+        aria-describedby={description}
       />
       {field}
     </div>
@@ -157,6 +163,7 @@ export function SpoilerFlagField({
   name?: string;
   disabled?: boolean;
   compact?: boolean;
+  describedBy?: string;
   className?: string;
 }) {
   return (

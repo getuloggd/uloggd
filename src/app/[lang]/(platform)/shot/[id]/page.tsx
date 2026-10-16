@@ -32,8 +32,17 @@ import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { socialMetadata } from "@/server/seo/seo";
 import { slugTitle } from "@/shared/utils/slug-title";
+import { cn } from "@/shared/utils/utils";
 
 type Props = { params: Promise<{ lang: string; id: string }> };
+
+/**
+ * The like and the share under a finger: 40px, the site's touch size, as the
+ * header's menu and removal are, where the shared look is 32px. Important
+ * because that look still comes from unlayered sheets (content-actions.css,
+ * detail.css), which a plain utility loses to.
+ */
+const touchActionClass = "pointer-coarse:min-h-10!";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang, id } = await params;
@@ -111,6 +120,18 @@ export default async function ScreenshotPage({ params }: Props) {
     `Screenshot from ${gameName}`,
     `Captura de ${gameName}`,
   );
+  // Behind a cover the description is part of what is covered: it waits
+  // under the picture, revealed with it, rather than in the card beside it.
+  const coveredDescription = covered && shot.description && (
+    <p className="m-0 border-t border-line px-3.5 py-4 text-13 leading-[1.6] whitespace-pre-wrap text-dim sm:px-4.5">
+      <MentionText text={shot.description} lang={lang} />
+    </p>
+  );
+  // A spoiler alone is veiled on the picture itself (`ShotViewer`): blurred
+  // in its own box, so revealing it moves nothing. A sensitive capture's
+  // cover is the one ask when both apply, and the picture inside it is not
+  // veiled again.
+  const spoilerVeil = shot.contains_spoilers && !sensitive;
   // A row whose file is gone still has an author, a game, a description and a
   // comment thread, and the people in that thread kept their links. Answering
   // 404 threw all of it away to report a missing picture, which is the one part
@@ -134,20 +155,15 @@ export default async function ScreenshotPage({ params }: Props) {
       width={shot.width}
       height={shot.height}
       alt={
-        // Behind a spoiler cover the description is the spoiler, so a screen
+        // Under a spoiler's veil the description is the spoiler, so a screen
         // reader gets the neutral caption instead.
         (!shot.contains_spoilers && shot.description) || neutralAlt
       }
       title={neutralAlt}
       lang={lang}
+      spoilers={spoilerVeil}
+      covered={spoilerVeil ? coveredDescription : undefined}
     />
-  );
-  // Behind a cover the description is part of what is covered: it waits
-  // under the picture, inside the cover, rather than in the card beside it.
-  const coveredDescription = covered && shot.description && (
-    <p className="m-0 border-t border-line px-3.5 py-4 text-13 leading-[1.6] whitespace-pre-wrap text-dim sm:px-4.5">
-      <MentionText text={shot.description} lang={lang} />
-    </p>
   );
   // The cover's row sits inside the frame, with the frame's own margin; once
   // it is open the picture runs to the frame's edges, as it does uncovered.
@@ -166,9 +182,10 @@ export default async function ScreenshotPage({ params }: Props) {
           bottom of the picture's frame. */}
       <div className={shotLayoutClass}>
         <article className={shotPostClass}>
-          {/* One cover, asked once: a sensitive capture's cover is the only
-              one and says it holds spoilers too; a spoiler alone gets the
-              spoiler cover. */}
+          {/* One ask: a sensitive capture's cover is the only one and says
+              it holds spoilers too; a spoiler alone is veiled on the picture.
+              With the file gone there is no picture to veil, and the words
+              wait behind the spoiler cover instead. */}
           {sensitive ? (
             <SensitiveCover
               sensitive
@@ -180,7 +197,7 @@ export default async function ScreenshotPage({ params }: Props) {
               {picture}
               {coveredDescription}
             </SensitiveCover>
-          ) : shot.contains_spoilers ? (
+          ) : spoilerVeil && !imageUrl ? (
             <SpoilerCover
               kind="screenshot"
               lang={lang}
@@ -333,11 +350,12 @@ export default async function ScreenshotPage({ params }: Props) {
               liked={Boolean(like?.liked_by_viewer)}
               canLike={Boolean(user)}
               lang={lang}
+              className={touchActionClass}
             />
             {/* The like's partner, as on a review's and a session's page:
                 the same height, edge and weight. */}
             <ShareButton
-              className="content-share-action"
+              className={cn("content-share-action", touchActionClass)}
               title={gameName}
               text={tri(
                 lang,

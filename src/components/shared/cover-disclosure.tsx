@@ -55,8 +55,10 @@ export function CoverDisclosure({
         data-ui
         className={cn(
           "flex cursor-pointer list-none items-center text-muted select-none transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright [&::-webkit-details-marker]:hidden",
+          // The spoiler row's dashed edge is the controls' 3:1 outline: in
+          // the strong line colour it all but vanished in dark and onyx.
           spoiler
-            ? "gap-3 rounded-10 border border-dashed border-line-strong bg-inset text-left"
+            ? "gap-3 rounded-10 border border-dashed border-field bg-inset text-left hover:border-field-hover"
             : "flex-col justify-center gap-2 rounded-12 border border-control bg-panel text-center",
           spoiler
             ? page

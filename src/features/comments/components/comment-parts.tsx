@@ -314,10 +314,13 @@ const inlineButtonClass =
 
 /**
  * The author's own spoiler mark beside a comment's counter, as one line:
- * the words then wait behind the comment's spoiler cover.
+ * the words then wait behind the comment's spoiler cover. `staff` when
+ * moderation marked the comment too: its mark is not the author's to lift,
+ * so a line under the switch says the comment stays covered either way.
  */
 export type CommentSpoilerMark = {
   checked: boolean;
+  staff?: boolean;
   onCheckedChange: (checked: boolean) => void;
 };
 
@@ -351,6 +354,8 @@ export function CommentInlineForm({
   const t = uiText(lang);
   const characterCount = commentCharacterCount(value);
   const errorId = useId();
+  const staffNoteId = useId();
+  const staffNote = spoiler?.staff === true;
   return (
     <form
       className="profile-comment-inline-form profile-reply-form"
@@ -383,6 +388,7 @@ export function CommentInlineForm({
             checked={spoiler.checked}
             onCheckedChange={spoiler.onCheckedChange}
             disabled={pending}
+            describedBy={staffNote ? staffNoteId : undefined}
           />
         )}
         <small>
@@ -412,6 +418,18 @@ export function CommentInlineForm({
           {submitLabel}
         </button>
       </footer>
+      {/* A span, not a paragraph: the thread's unlayered `article p` rule
+          would draw it as a comment's text. */}
+      {staffNote && (
+        <span id={staffNoteId} className="text-11 leading-snug text-muted">
+          {tri(
+            lang,
+            "A moderação marcou este comentário como spoiler, então ele continua coberto.",
+            "Moderation marked this comment as a spoiler, so it stays covered.",
+            "La moderación marcó este comentario como spoiler, así que sigue cubierto.",
+          )}
+        </span>
+      )}
     </form>
   );
 }

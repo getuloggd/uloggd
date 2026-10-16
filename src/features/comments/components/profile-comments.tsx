@@ -24,6 +24,7 @@ import { ProfileLevelBadge } from "@/features/profile/components/profile-level-b
 import { useProfileLevels } from "@/features/profile/use-profile-levels";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
 import {
+  editSpoilerMark,
   isValidCommentBody,
   normalizeCommentBody,
 } from "@/features/comments/comments";
@@ -61,6 +62,12 @@ export type ProfileComment = {
    * behind the spoiler cover.
    */
   contains_spoilers: boolean;
+  /**
+   * The two marks apart, the author's own and staff's: the edit form's
+   * switch starts from the author's (`editSpoilerMark`).
+   */
+  author_spoilers?: boolean;
+  staff_spoilers?: boolean;
   /** Removed by a moderator rather than by its author or the wall owner. */
   removed_by_staff: boolean;
   author: {
@@ -110,7 +117,7 @@ export function ProfileComments({
   const [replySpoilers, setReplySpoilers] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [editBody, setEditBody] = useState("");
-  const [editSpoilers, setEditSpoilers] = useState({ from: false, to: false });
+  const [editSpoilers, setEditSpoilers] = useState(() => editSpoilerMark({}));
   const [armedDelete, setArmedDelete] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [awaitingCommentId, setAwaitingCommentId] = useState<string | null>(
@@ -387,10 +394,7 @@ export function ProfileComments({
     setErrorTarget(null);
     setReplyTo(null);
     setEditBody(comment.body);
-    setEditSpoilers({
-      from: comment.contains_spoilers,
-      to: comment.contains_spoilers,
-    });
+    setEditSpoilers(editSpoilerMark(comment));
     setEditing(comment.id);
   }
 
@@ -516,6 +520,7 @@ export function ProfileComments({
                 }
                 spoiler={{
                   checked: editSpoilers.to,
+                  staff: editSpoilers.staff,
                   onCheckedChange: (to) =>
                     setEditSpoilers((current) => ({ ...current, to })),
                 }}

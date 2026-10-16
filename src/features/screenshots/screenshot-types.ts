@@ -46,3 +46,14 @@ export type ScreenshotGallery = {
   likes: { content_id: string; like_count: number; liked_by_viewer: boolean }[];
   comments: { content_id: string; comment_count: number }[];
 };
+/**
+ * The gallery as the browser reads it. The browser can reach a replica still
+ * on the build before games were named and counted (the replicas are
+ * replaced one at a time), which answers each game with its id and slug
+ * alone; typed as it may arrive, a missing name or count cannot be drawn as
+ * if it were there.
+ */
+export type ScreenshotGalleryAnswer = Omit<ScreenshotGallery, "games"> & {
+  games: (Pick<ScreenshotGalleryGame, "igdb_id" | "game_slug"> &
+    Partial<Pick<ScreenshotGalleryGame, "name" | "count">>)[];
+};

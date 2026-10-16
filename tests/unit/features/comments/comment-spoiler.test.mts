@@ -9,6 +9,7 @@ import {
   CommentInlineForm,
 } from "@/features/comments/components/comment-parts";
 import { ReportTarget } from "@/features/moderation/components/report-target";
+import { editSpoilerMark } from "@/features/comments/comments";
 
 /**
  * A comment is marked as a spoiler by its author or by staff from a report,
@@ -149,6 +150,81 @@ test("both comment lists send the author's mark, and an edit only a change", asy
       /editSpoilers\.to !== editSpoilers\.from && \{\s*contains_spoilers: editSpoilers\.to,/,
       file,
     );
+  }
+});
+
+test("an edit's switch starts from the author's own mark, and says when staff's stays", () => {
+  // Staff marked it: the author's switch is off, and the form says why the
+  // comment stays covered. The combined flag used to start the switch on,
+  // and switching it off saved nothing.
+  assert.deepEqual(
+    editSpoilerMark({ author_spoilers: false, staff_spoilers: true }),
+    { from: false, to: false, staff: true },
+  );
+  assert.deepEqual(
+    editSpoilerMark({ author_spoilers: true, staff_spoilers: false }),
+    { from: true, to: true, staff: false },
+  );
+  assert.deepEqual(
+    editSpoilerMark({ author_spoilers: true, staff_spoilers: true }),
+    { from: true, to: true, staff: true },
+  );
+  // An answer from a replica still on the build before the two marks were
+  // apart has neither: unmarked, and an unchanged switch sends nothing.
+  assert.deepEqual(editSpoilerMark({}), {
+    from: false,
+    to: false,
+    staff: false,
+  });
+
+  const form = (staff: boolean | undefined, lang: "pt-BR" | "en" | "es") =>
+    renderToStaticMarkup(
+      createElement(CommentInlineForm, {
+        value: "Editado",
+        lang,
+        pending: false,
+        submitLabel: "Salvar",
+        onChange: () => {},
+        onCancel: () => {},
+        onSubmit: () => {},
+        spoiler: { checked: false, staff, onCheckedChange: () => {} },
+      }),
+    );
+  const notes: Record<"pt-BR" | "en" | "es", string> = {
+    "pt-BR":
+      "A moderação marcou este comentário como spoiler, então ele continua coberto.",
+    en: "Moderation marked this comment as a spoiler, so it stays covered.",
+    es: "La moderación marcó este comentario como spoiler, así que sigue cubierto.",
+  };
+  for (const lang of ["pt-BR", "en", "es"] as const) {
+    const html = form(true, lang);
+    const note = new RegExp(`<span id="([^"]+)"[^>]*>${notes[lang]}</span>`);
+    const id = note.exec(html)?.[1];
+    assert.ok(id, `the staff note is missing in ${lang}`);
+    // Under the switch's row, and read with the switch.
+    assert.match(html, new RegExp(`</footer>\\s*<span id="${id}"`));
+    const control = /<button([^>]*role="switch"[^>]*)>/.exec(html)?.[1] ?? "";
+    assert.match(control, new RegExp(`aria-describedby="${id}"`));
+  }
+  const plain = form(undefined, "pt-BR");
+  assert.doesNotMatch(plain, /moderação/);
+  assert.doesNotMatch(
+    /<button([^>]*role="switch"[^>]*)>/.exec(plain)?.[1] ?? "",
+    /aria-describedby/,
+  );
+});
+
+test("both comment lists start an edit from the author's mark", async () => {
+  for (const file of ["content-comments.tsx", "profile-comments.tsx"]) {
+    const source = await readFile(
+      path.join(process.cwd(), "src/features/comments/components", file),
+      "utf8",
+    );
+    assert.match(source, /author_spoilers\?: boolean;/, file);
+    assert.match(source, /staff_spoilers\?: boolean;/, file);
+    assert.match(source, /setEditSpoilers\(editSpoilerMark\(comment\)\)/, file);
+    assert.match(source, /staff: editSpoilers\.staff,/, file);
+    assert.doesNotMatch(source, /from: comment\.contains_spoilers/, file);
   }
 });
 

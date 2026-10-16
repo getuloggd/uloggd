@@ -1,11 +1,49 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
 /** The same box hidden and revealed, so revealing never reflows the line. */
 const markBox = "rounded-5 px-1 box-decoration-clone";
+
+/**
+ * Which spoilers of one text the reader has revealed, by group. Markdown
+ * covers a spoiler line by line (`wrapSpoiler`), so one `||...||` over a
+ * list or a quote is several marks; they share a group, and revealing any of
+ * them reveals the spoiler, not the one line under the pointer.
+ */
+export const SpoilerGroupContext = createContext<{
+  revealed: ReadonlySet<string>;
+  reveal: (group: string) => void;
+} | null>(null);
+
+/** One text's groups: what `MarkdownContent` draws its spoilers inside. */
+export function SpoilerGroupScope({ children }: { children: ReactNode }) {
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const reveal = useCallback(
+    (group: string) =>
+      setRevealed((current) =>
+        current.has(group) ? current : new Set(current).add(group),
+      ),
+    [],
+  );
+  const value = useMemo(() => ({ revealed, reveal }), [revealed, reveal]);
+  return (
+    <SpoilerGroupContext.Provider value={value}>
+      {children}
+    </SpoilerGroupContext.Provider>
+  );
+}
 
 /**
  * Inline `||texto||`, in Markdown and in comments: a few words covered by a
@@ -20,15 +58,24 @@ const markBox = "rounded-5 px-1 box-decoration-clone";
  * a faint warning
  * trace keeps showing which words were the spoiler. A click on a covered link
  * reveals rather than follows it.
+ *
+ * With a `group` inside a `SpoilerGroupScope`, the mark is one line of a
+ * longer spoiler and is revealed with the rest of it.
  */
 export function SpoilerMark({
   lang,
+  group,
   children,
 }: {
   lang: UiLang;
+  group?: string;
   children?: ReactNode;
 }) {
-  const [revealed, setRevealed] = useState(false);
+  const scope = useContext(SpoilerGroupContext);
+  const [own, setOwn] = useState(false);
+  const grouped = group !== undefined && scope !== null;
+  const revealed = grouped ? scope.revealed.has(group) : own;
+  const reveal = () => (grouped ? scope.reveal(group) : setOwn(true));
   if (revealed)
     return (
       <span
@@ -54,14 +101,15 @@ export function SpoilerMark({
         "Reveal spoiler",
         "Revelar spoiler",
       )}
+      data-spoiler-group={grouped ? group : undefined}
       onClick={(event) => {
         event.preventDefault();
-        setRevealed(true);
+        reveal();
       }}
       onKeyDown={(event) => {
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
-        setRevealed(true);
+        reveal();
       }}
       className={cn(
         markBox,

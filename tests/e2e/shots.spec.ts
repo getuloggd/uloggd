@@ -284,6 +284,7 @@ test.describe("screenshot gallery", () => {
    */
   test("covered captures are veiled and keep their words to themselves", async ({
     page,
+    isMobile,
   }) => {
     test.setTimeout(90_000);
     const owner = await createAccount("shotsveils");
@@ -324,17 +325,40 @@ test.describe("screenshot gallery", () => {
       /final boss/,
     );
 
-    // Its page covers it once, with the words for the pointer in hand, and
-    // the cover closes again.
+    // Its page veils the picture where it stands, with the words for the
+    // pointer in hand: revealing it moves nothing, the description comes
+    // with it, and it covers again.
+    await page.route("https://cdn.imgchest.com/files/e2e-*.png", (route) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#6655cc"/></svg>',
+      }),
+    );
     await page.goto(`/pt-BR/shot/${spoiler.public_id}`);
-    const cover = page.locator('details[data-cover="spoiler"]');
-    await expect(cover).toContainText("Esta captura contém spoilers");
-    await expect(cover).not.toHaveAttribute("open", "");
-    await cover.locator("summary").click();
-    await expect(cover).toHaveAttribute("open", "");
-    await expect(cover).toContainText("the final boss falls");
-    await cover.locator("summary").click();
-    await expect(cover).not.toHaveAttribute("open", "");
+    const main = page.locator("main.screenshot-page");
+    const veil = main.locator('[data-veil="spoiler"]');
+    await expect(veil).toContainText("Esta captura contém spoilers");
+    await expect(
+      veil.getByText(isMobile ? "Toque para revelar" : "Clique para revelar"),
+    ).toBeVisible();
+    await expect(main.locator('details[data-cover="spoiler"]')).toHaveCount(0);
+    await expect(main).not.toContainText("the final boss falls");
+    const reveal = page.getByRole("button", {
+      name: "Revelar captura com spoiler",
+    });
+    await expect(reveal).toHaveAttribute("data-spoilers", "true");
+    const before = await reveal.boundingBox();
+    await reveal.click();
+    await expect(veil).toHaveCount(0);
+    const open = page.getByRole("button", {
+      name: "Abrir captura em tela cheia",
+    });
+    expect(await open.boundingBox()).toEqual(before);
+    await expect(main).toContainText("the final boss falls");
+    await page.getByRole("button", { name: "Ocultar spoilers" }).click();
+    await expect(veil).toBeVisible();
+    await expect(main).not.toContainText("the final boss falls");
+    await expect(reveal).toBeFocused();
   });
 
   /**

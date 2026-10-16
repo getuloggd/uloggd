@@ -37,11 +37,12 @@ import { ShotsWorkspaceControls } from "./shots-workspace-controls";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ShotsBodySkeleton } from "@/components/shared/workspace-body-skeletons";
 import type {
-  ScreenshotGallery,
+  ScreenshotGalleryAnswer,
   ScreenshotPreview,
 } from "@/features/screenshots/screenshot-types";
 import {
   shotFrameClass,
+  shotGameLabel,
   shotGridClass,
   shotThumbnail,
   shotTileClass,
@@ -224,7 +225,7 @@ export function ShotsGallery({
     game: gameFilter,
     games: "1",
   });
-  const gallery = useApi<ScreenshotGallery & { catalog: Game[] }>(
+  const gallery = useApi<ScreenshotGalleryAnswer & { catalog: Game[] }>(
     `/profiles/${encodeURIComponent(username)}/screenshots?${filters}`,
     { keepPrevious: true },
   );
@@ -343,7 +344,7 @@ export function ShotsGallery({
           // from its slug rather than shown as one.
           ...(gallery.payload?.games ?? []).map((game) => ({
             value: game.game_slug,
-            label: `${game.name ?? slugTitle(game.game_slug)} (${game.count.toLocaleString(lang)})`,
+            label: shotGameLabel(game, lang),
             icon: <Images size={14} />,
           })),
         ]}

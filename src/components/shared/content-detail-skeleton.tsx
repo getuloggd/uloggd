@@ -184,9 +184,11 @@ export function ContentDetailSkeleton({
             </span>
           </div>
           <span className="my-1 skeleton-block h-3 w-3/4 rounded-4" />
+          {/* The like and the share, at the touch size the page gives them
+              under a finger. */}
           <div className="flex gap-2">
-            <span className="skeleton-block h-8 w-13 rounded-8" />
-            <span className="skeleton-block h-8 w-28 rounded-8" />
+            <span className="skeleton-block h-8 w-13 rounded-8 pointer-coarse:h-10" />
+            <span className="skeleton-block h-8 w-28 rounded-8 pointer-coarse:h-10" />
           </div>
         </div>
       </div>
