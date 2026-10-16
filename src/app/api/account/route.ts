@@ -1,5 +1,5 @@
 import { sessionFromHeaders } from "@/server/auth/session";
-import { getAuth } from "@/server/auth/auth";
+import { leaveDeviceAccount } from "@/server/auth/device-accounts";
 import {
   readDeletionConfirmation,
   deleteOwnAccount,
@@ -64,12 +64,20 @@ export async function DELETE(request: Request) {
     return Response.json({ error: "delete_failed" }, { status: 500 });
   }
   scheduleMediaCleanup();
-  const response = Response.json({ deleted: true });
-  const signout = await getAuth().api.signOut({
-    headers: request.headers,
-    asResponse: true,
+  // Only this account leaves the browser: its session went with it, so its
+  // cookies are expired, and the account used last (if any) becomes active,
+  // owing its code if it has one. /sign-out would have signed every other
+  // account in the browser out too.
+  // The account is gone either way: a failure here leaves only cookies
+  // that name no session, which the next request clears.
+  const left = await leaveDeviceAccount(request.headers, {
+    then: "next",
+  }).catch(() => null);
+  const response = Response.json({
+    deleted: true,
+    active: left?.ok ? left.answer.active : null,
   });
-  for (const cookie of signout.headers.getSetCookie())
+  for (const cookie of left?.cookies ?? [])
     response.headers.append("set-cookie", cookie);
   for (const name of ["uloggd-active", "uloggd-onboarded"])
     response.headers.append(

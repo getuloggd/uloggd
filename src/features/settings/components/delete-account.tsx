@@ -15,7 +15,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { leaveWithoutAsking } from "@/components/ui/unsaved-changes";
 import { AlertTriangle, LoaderCircle, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import { authClient } from "@/integrations/better-auth/client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { settingsDangerButtonClass } from "./settings-card";
 import { settingsInputClass } from "./settings-parts";
@@ -142,9 +141,10 @@ export function DeleteAccount({
       }
       // The account is gone, and with it any draft another tab still holds:
       // the browser's "Leave site?" must not keep the reader on a page whose
-      // account no longer exists.
+      // account no longer exists. The answer has already signed this account
+      // alone out of the browser and made the next one active, if there is
+      // one; signing out here would have taken every other account too.
       leaveWithoutAsking();
-      await authClient.signOut();
       window.location.replace(`/${lang}`);
     } catch {
       setError(

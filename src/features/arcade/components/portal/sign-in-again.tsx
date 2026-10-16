@@ -3,7 +3,7 @@
 import { KeyRound, LoaderCircle, LogIn, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { leaveWithoutAsking } from "@/components/ui/unsaved-changes";
-import { authClient } from "@/integrations/better-auth/client";
+import { leaveDeviceAccount } from "@/features/auth/device-accounts-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
@@ -52,10 +52,14 @@ function secondFactorPath(lang: UiLang, next: string) {
   return `/${lang}/auth/mfa?next=${encodeURIComponent(next)}`;
 }
 
+/**
+ * This account alone leaves the browser, and none becomes active, so the
+ * sign-in that follows is this account's again and the others stay.
+ */
 async function signInAgain(lang: UiLang) {
   leaveWithoutAsking();
   const target = signInPath(lang, here());
-  await authClient.signOut().catch(() => {});
+  await leaveDeviceAccount({ then: "none" }).catch(() => {});
   window.location.assign(target);
 }
 

@@ -304,9 +304,11 @@ export default async function SuspendedPage({ params }: Props) {
             />
             {/* A form, not a link: the route only signs out on POST, so a
                 link here answered 405 and left the account signed in. Last
-                and quiet, so the appeal is the thing being offered. */}
+                and quiet, so the appeal is the thing being offered. Only
+                this account leaves the browser; another one in it becomes
+                active. */}
             <form
-              action={`/${lang}/auth/signout`}
+              action={`/${lang}/auth/signout?scope=current`}
               method="post"
               className="flex flex-1 sm:ml-auto sm:flex-none"
             >

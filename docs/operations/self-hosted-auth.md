@@ -169,8 +169,85 @@ itself, which can sign in on its own. `/two-factor/get-totp-uri` also requires
 the second factor first (`MFA_REQUIRED`). Settings answers every one of these
 refusals, and Better Auth's own `SESSION_NOT_FRESH` on a new passkey, with the
 presence check's "Entrar de novo" step (`SignInAgainStep` in
-`src/features/settings/components/presence-proof.tsx`), which signs out and
-comes back to `?tab=security`.
+`src/features/settings/components/presence-proof.tsx`), which signs this
+account (and no other) out of the browser and comes back to `?tab=security`.
+
+## Several accounts in one browser
+
+A browser holds up to 4 accounts at once (`MAX_DEVICE_ACCOUNTS` in
+`src/integrations/better-auth/cookies.ts`), and "Mudar de conta" switches
+between them. Nothing on the server links them: the list is the browser's
+own cookies.
+
+- **Plugins.** Better Auth's `multiSession` (`maximumSessions: 4`) runs after
+  `twoFactor`, so a password sign-in still owing its code is never added, and
+  before `nextCookies`. Next to it, `deviceAccounts`
+  (`src/integrations/better-auth/device-accounts.ts`) adds three server-only
+  endpoints and a hook. There is no client plugin.
+- **Cookies.** One signed cookie per account,
+  `__Secure-uloggd.session_token_multi-<session token in lower case>`, with
+  the session cookie's attributes, beside the active
+  `__Secure-uloggd.session_token`. The hook writes the cookie of an account
+  the active cookie moves away from when it has none (a session from before
+  the plugin, or one whose cookie ran out), writes it again with a full life
+  whenever the session cookie is written for it (a refresh, a switch),
+  expires cookies whose session is gone, and refuses a sign-in that would be
+  a fifth account (403 `DEVICE_ACCOUNTS_FULL`; a provider callback goes to
+  `/<lang>/login?error=device_accounts_full`). The refused session is deleted
+  and the browser keeps the account it had.
+- **No tokens in the browser.** The plugin's own HTTP endpoints
+  (`/multi-session/list-device-sessions`, `/set-active`, `/revoke`) answer
+  with or take session tokens, every account's at once, so they are in
+  `disabledPaths` and answer 404. The site's routes instead are
+  `GET /api/account/accounts`, `POST /api/account/accounts/switch` and
+  `POST /api/account/accounts/leave` (`src/server/auth/device-accounts.ts`):
+  same-origin, cookies only (a request with an `Authorization` header is
+  refused), `Cache-Control: no-store`. An account is named by its handle, the
+  id of its session, which only answers in a browser that holds that
+  session's signed cookie. Answers carry avatar, name, handle, `suspended`
+  and `second_factor`; never a token, never an email. Each account in the
+  list is read in a transaction of its own as that account
+  ([database](../architecture/database.md), "Authorization boundary").
+- **Switching** makes another account's existing session the active one.
+  It never creates a session, so it is never a recent sign-in (clearing data
+  and deleting the account still ask), and it always clears the target
+  session's `mfaVerified` and `passkeyVerified`: an account with two-factor
+  owes its code again (TOTP or a recovery code, at `/auth/mfa`, which
+  protected pages send it to and before which the database refuses its
+  writes), and staff work that needs a passkey session needs a new passkey
+  sign-in. "Confiar neste dispositivo" plays no part: it is only read by a
+  password sign-in, and Better Auth keeps one trusted account per browser
+  (signing another account in with its code and the box ticked replaces
+  it). An account without two-factor switches straight in. Suspended and
+  staff accounts are listed and switch like any other; a suspended one lands
+  on `/suspended`. A pending password sign-in for another account is given
+  up by a switch. Switches into one account are limited to 30 per 10 minutes
+  (`claim_api_rate_limit`, bucket `account_switch`, keyed on that account
+  under `pg_advisory_xact_lock(hashtextextended('account_switch:' || id, 0))`),
+  answered 429 with `Retry-After`.
+- **Signing out.** `POST /[lang]/auth/signout` is every account in the
+  browser (the plugin's `/sign-out` hook deletes each session), as it always
+  was. `POST /api/account/accounts/leave` `{ handle?, then }` is one account:
+  its session deleted and its cookie expired; when it was the active one,
+  `then: "next"` makes the account used last active (owing its code if it has
+  two-factor) and `then: "none"` leaves none active. Without a handle and with
+  nothing active it gives up a sign-in waiting for its code. With
+  `X-Uloggd-Viewer` (`src/shared/api/viewer-header.ts`) naming an account
+  that is no longer the active one, it does nothing and answers 409
+  `account_changed`. Who uses which:
+  - deleting the account (`DELETE /api/account`): the deleted account, then
+    `next`;
+  - the code step's "Entrar com outra conta", "Entrar de novo" in settings and
+    in the Arcade: the current account, then `none`, so the sign-in that
+    follows is that account's and the others stay;
+  - the suspension page and the onboarding form:
+    `/[lang]/auth/signout?scope=current`, the current account, then `next`.
+- **Rolling out and back.** No migration: the plugin has no schema. A
+  replica still on the previous build ignores the device cookies, sends
+  `/login?add=1` home, and its sign-out leaves the other accounts' sessions
+  alive (listed in each account's Sessões) until they expire. Rolling back
+  leaves the device cookies unread and their sessions to expire within 30
+  days.
 
 ## Rollback
 

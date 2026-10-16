@@ -1,7 +1,12 @@
 import { betterAuth } from "better-auth/minimal";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { passkey } from "@better-auth/passkey";
-import { captcha, twoFactor, lastLoginMethod } from "better-auth/plugins";
+import {
+  captcha,
+  twoFactor,
+  lastLoginMethod,
+  multiSession,
+} from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { canonicalAuthOrigin } from "./origin";
 import {
@@ -24,6 +29,8 @@ import {
   signedInRecently,
 } from "@/server/api/presence-rules";
 import { hashPassword, verifyPassword, needsPasswordRehash } from "./password";
+import { MAX_DEVICE_ACCOUNTS } from "./cookies";
+import { deviceAccounts, MULTI_SESSION_HTTP_PATHS } from "./device-accounts";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 type Environment = Record<string, string | undefined>;
@@ -340,6 +347,11 @@ export function createUloggdAuth(
     baseURL: origin,
     basePath: "/api/auth",
     trustedOrigins: [origin],
+    // The multi-session plugin's own endpoints take and return session
+    // tokens, every device account's at once. The browser reaches its
+    // accounts through the site's token-free routes instead
+    // (`src/server/auth/device-accounts.ts`); `auth.api` still has them.
+    disabledPaths: [...MULTI_SESSION_HTTP_PATHS],
     logger: {
       level: "warn",
       log: (level) => {
@@ -581,6 +593,12 @@ export function createUloggdAuth(
       assurancePlugin(database),
       passwordPromotion,
       lastLoginMethod({ cookieName: "uloggd.last_used_login_method" }),
+      // After two-factor, so a password sign-in still owing its code (which
+      // has no session yet) is never added to the browser's accounts; then
+      // deviceAccounts, whose hook reads what the plugin wrote; nextCookies
+      // last, as Better Auth asks, so the cookies both write reach Next.
+      multiSession({ maximumSessions: MAX_DEVICE_ACCOUNTS }),
+      deviceAccounts(),
       nextCookies(),
     ],
   });

@@ -16,6 +16,11 @@ import {
   isRecoveryCode,
 } from "@/features/auth/recovery-code";
 import { authClient } from "@/integrations/better-auth/client";
+import {
+  DEVICE_ACCOUNTS_FULL,
+  MAX_DEVICE_ACCOUNTS,
+} from "@/integrations/better-auth/cookies";
+import { leaveDeviceAccount } from "@/features/auth/device-accounts-client";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { OtpInput, type OtpInputHandle } from "@/components/ui/otp-input";
@@ -31,10 +36,10 @@ type Method = "totp" | "backup";
 
 /**
  * What went wrong last: a code refused, too many tries in a row (Better
- * Auth allows three a path every ten seconds), a request that failed,
- * signing out.
+ * Auth allows three a path every ten seconds), a request that failed, a
+ * browser that already holds as many accounts as it may, signing out.
  */
-type Problem = "wrong" | "busy" | "failed" | "sign_out" | null;
+type Problem = "wrong" | "busy" | "failed" | "full" | "sign_out" | null;
 
 /**
  * The method picker: two halves of one row while both labels fit on a line,
@@ -125,6 +130,14 @@ export function MfaChallenge({
         setPending(false);
         return;
       }
+      // The code was right, but this browser already holds the most
+      // accounts it may: the sign-in was refused, not the code.
+      if (error?.code === DEVICE_ACCOUNTS_FULL) {
+        setCode("");
+        setProblem("full");
+        setPending(false);
+        return;
+      }
       if (error) {
         setCode("");
         setProblem("wrong");
@@ -140,12 +153,17 @@ export function MfaChallenge({
     }
   }
 
+  /**
+   * Gives this account up, and only it: a sign-in still waiting for its code
+   * is abandoned, and a session owing its code is signed out of this
+   * browser. Any other account in the browser stays, for the sign-in page to
+   * offer, where signing out used to take them all.
+   */
   async function signOut() {
     setPending(true);
     setProblem(null);
     try {
-      const result = await authClient.signOut();
-      if (result.error) throw new Error("Sign out failed");
+      await leaveDeviceAccount({ then: "none" });
       window.location.replace(`/${lang}/login`);
     } catch {
       setProblem("sign_out");
@@ -169,28 +187,35 @@ export function MfaChallenge({
             "That recovery code was not accepted. Check what you typed or use another one.",
             "Ese código de recuperación no fue aceptado. Revisa lo que escribiste o usa otro.",
           )
-      : problem === "busy"
+      : problem === "full"
         ? tri(
             lang,
-            "Muitas tentativas seguidas. Espere alguns segundos e tente de novo.",
-            "Too many tries in a row. Wait a few seconds and try again.",
-            "Demasiados intentos seguidos. Espera unos segundos y vuelve a intentarlo.",
+            `Este navegador já tem ${MAX_DEVICE_ACCOUNTS} contas conectadas. Saia de uma delas para adicionar outra.`,
+            `This browser already holds ${MAX_DEVICE_ACCOUNTS} signed-in accounts. Sign out of one of them to add another.`,
+            `Este navegador ya tiene ${MAX_DEVICE_ACCOUNTS} cuentas conectadas. Cierra sesión en una de ellas para añadir otra.`,
           )
-        : problem === "failed"
+        : problem === "busy"
           ? tri(
               lang,
-              "Não foi possível verificar. Tente novamente.",
-              "Could not verify. Try again.",
-              "No se pudo verificar. Inténtalo de nuevo.",
+              "Muitas tentativas seguidas. Espere alguns segundos e tente de novo.",
+              "Too many tries in a row. Wait a few seconds and try again.",
+              "Demasiados intentos seguidos. Espera unos segundos y vuelve a intentarlo.",
             )
-          : problem === "sign_out"
+          : problem === "failed"
             ? tri(
                 lang,
-                "Não foi possível sair. Tente novamente.",
-                "Could not sign out. Try again.",
-                "No se pudo cerrar la sesión. Inténtalo de nuevo.",
+                "Não foi possível verificar. Tente novamente.",
+                "Could not verify. Try again.",
+                "No se pudo verificar. Inténtalo de nuevo.",
               )
-            : null;
+            : problem === "sign_out"
+              ? tri(
+                  lang,
+                  "Não foi possível sair. Tente novamente.",
+                  "Could not sign out. Try again.",
+                  "No se pudo cerrar la sesión. Inténtalo de nuevo.",
+                )
+              : null;
   const describedBy = message ? "mfa-help mfa-problem" : "mfa-help";
 
   return (

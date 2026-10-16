@@ -212,7 +212,8 @@ export function UsernamePanel({ lang }: { lang: UiLang }) {
           {error}
         </div>
       )}
-      <form action={`/${lang}/auth/signout`} method="post">
+      {/* This account alone leaves the browser, which may hold others. */}
+      <form action={`/${lang}/auth/signout?scope=current`} method="post">
         <button className="auth-text-button" type="submit">
           <LogOut size={15} />
           {t.signOut}

@@ -507,16 +507,19 @@ test("signing in again leaves without the browser's prompt, and comes back to th
   const source = await read(
     "src/features/settings/components/presence-proof.tsx",
   );
-  // The bypass is set before the session goes, not after.
+  // The bypass is set before the session goes, not after. Only this
+  // account leaves the browser (sign-out-scopes.test.mts).
   assert.match(
     source,
-    /leaveWithoutAsking\(\);\s*await authClient\.signOut\(\)[\s\S]{0,80}settingsSignInPath\(lang, tab\)/,
+    /leaveWithoutAsking\(\);\s*await leaveDeviceAccount\(\{ then: "none" \}\)[\s\S]{0,80}settingsSignInPath\(lang, tab\)/,
   );
   const remove = await read(
     "src/features/settings/components/delete-account.tsx",
   );
+  // The deletion's answer has already signed the account out of the
+  // browser; the bypass is set before the page is left.
   assert.match(
     remove,
-    /leaveWithoutAsking\(\);\s*await authClient\.signOut\(\)/,
+    /leaveWithoutAsking\(\);\s*window\.location\.replace\(`\/\$\{lang\}`\)/,
   );
 });

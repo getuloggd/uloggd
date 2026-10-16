@@ -1168,6 +1168,8 @@ The runner uses `DIRECT_URL`, an advisory lock, checksummed SQL, transactions an
 
 RLS protects direct PostgreSQL queries using verified native sessions or resolved API key identities. Public roles cannot read private profile columns or the auth schema. Sensitive mutations check database-backed MFA assurance and suspension state. Backend media writes use owner-bound RLS policies; operational functions have explicit execution grants.
 
+Each transaction carries exactly one identity, also when a browser holds several accounts ("Mudar de conta", [self-hosted auth](../operations/self-hosted-auth.md)). A request runs as its active session alone. The switcher reads every account in the browser in a short transaction of that account's own (`asOwner` in `src/server/auth/device-accounts.ts`), with a query that names no account (`DEVICE_ACCOUNT_PROFILE_SQL`, `where p.id = private.current_profile_id()`), so RLS answers each one as itself: its own suspension row shows, nobody else's does. No table records which accounts share a browser; that list lives in the browser's signed cookies. A switch clears the target session's `mfa_verified` and `passkey_verified` and creates no session, so `require_mfa_for_mutation` refuses its writes until the code is given again, staff work that needs `current_passkey_verified()` needs a new passkey sign-in, and a switch is never a recent sign-in.
+
 Use:
 
 - `src/integrations/better-auth/client.ts` for browser authentication.
