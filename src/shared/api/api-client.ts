@@ -1,4 +1,5 @@
 import { VIEWER_HEADER, pageViewer } from "./viewer-header";
+import { reportStaleAccount } from "./account-change";
 
 export class ApiError extends Error {
   constructor(
@@ -70,12 +71,16 @@ async function call<T>(
       code?: string;
       message?: string;
     } & Record<string, unknown>;
-    throw new ApiError(
+    const error = new ApiError(
       code ?? "internal",
       message ?? "The request could not be completed.",
       response.status,
       extra,
     );
+    // The caller shows its own failure; the page as a whole offers the
+    // reload, once, wherever the write came from.
+    if (isAccountChanged(error)) reportStaleAccount();
+    throw error;
   }
   if (
     !payload ||

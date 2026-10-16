@@ -29,6 +29,7 @@ import { jsonLd, SITE_URL } from "@/server/seo/seo";
 import { getAuthUser } from "@/server/auth/session";
 import { getDictionary, hasLocale, locales } from "@/shared/i18n/dictionaries";
 import { VIEWER_META } from "@/shared/api/viewer-header";
+import { AccountWatch } from "@/features/auth/components/account-watch";
 import "@/styles/globals.css";
 import "@/features/profile/styles/profile.css";
 
@@ -240,6 +241,8 @@ export default async function LocaleLayout({
         <TextareaAutosizeManager />
         <SkeletonPulseSync />
         <InputModality />
+        {/* After "Mudar de conta" in one tab, the others follow it. */}
+        <AccountWatch lang={lang} />
         <TooltipProvider>
           <StaffProvider
             signedIn={Boolean(viewer)}

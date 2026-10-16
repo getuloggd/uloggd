@@ -47,6 +47,8 @@ import {
 } from "./journey-calendar";
 import {
   ReviewStudioForm,
+  legacyReviewDraftKey,
+  reviewDraftKey,
   type ReviewFields,
   type ReviewFormInitial,
 } from "@/features/reviews/components/review-studio-form";
@@ -87,6 +89,7 @@ function removeDays(gameId: number, days: string[], journey: string | null) {
 
 export function GameLogActions({
   game,
+  viewerId,
   platforms,
   lang,
   logCount,
@@ -98,6 +101,8 @@ export function GameLogActions({
   initialDraft = null,
 }: {
   game: { id: number; slug: string; name: string; releaseYear: number | null };
+  /** The account writing: unsent text in this browser is kept per account. */
+  viewerId: string;
   platforms: string[];
   lang: UiLang;
   logCount: number;
@@ -822,7 +827,8 @@ export function GameLogActions({
                   lang={lang}
                   platforms={platforms}
                   journeyOptions={journeyList}
-                  draftKey={`uloggd:review-draft:${game.id}`}
+                  draftKey={reviewDraftKey(viewerId, game.id)}
+                  legacyDraftKey={legacyReviewDraftKey(game.id)}
                   draftGame={{ id: game.id, slug: game.slug }}
                   draft={
                     initialDraft?.kind === "review"

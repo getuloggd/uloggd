@@ -259,6 +259,39 @@ own cookies.
   check (raw `fetch` callers, the previous build), reads are never checked,
   and API keys never are. A switch reloads the tab it happens in, so the
   meta always names the account the page shows.
+- **The menus.** "Mudar de conta" sits in every account menu (the sidebar's,
+  the phone drawer's and the developer portal's;
+  `src/components/layout/account-switcher.tsx`): a submenu where there is
+  room beside the menu, a sheet on a phone. The list is read when a menu
+  opens, never with the page, and shows avatar, name, @username, a check on
+  the active account and a "Suspensa" mark. "Adicionar conta" is disabled at
+  4 with the reason under it. "Gerenciar contas" is a dialog with a "Sair"
+  per account and "Sair de todas as contas". In the menu, "Sair da conta"
+  leaves the account the page shows and moves to the next one, and "Sair de
+  todas as contas" sits beside it whenever the browser holds more than one.
+  A switch loads the same address again with `location.replace`, or the
+  section's root for a page only its owner has (an application in the
+  developer portal, a staff review play; `switchDestination` in
+  `src/features/auth/account-switch.ts`), through `/auth/mfa` first when the
+  account owes its code. The code page and the login page (when accounts are
+  held but none is active) offer "Continuar como @a", a switch back with no
+  password. The account to go back to is remembered in the tab's
+  `sessionStorage`; a handle never goes in an address.
+- **Other tabs follow.** Every page load writes the account it was rendered
+  for to `localStorage` `uloggd:account` (`src/shared/api/account-change.ts`;
+  `AccountWatch` in the locale layout). Another tab still showing a
+  different account hears the `storage` event, or finds out when it is next
+  seen, and reloads; the Arcade player instead ends a running play and says
+  why. A page only ever writes the account it was rendered for, so tabs never
+  correct each other in a loop, and a tab reloads on its own at most once in
+  10 seconds before it asks instead. A write refused with 409
+  `account_changed`, from anywhere on the page, brings up the same question
+  ("Outra conta está ativa agora", reload or not): the API client fires
+  `uloggd:account-stale`.
+- **Review drafts.** The text of a review not yet sent waits in
+  `localStorage` under `uloggd:review-draft:<profile id>:<game id>`, so
+  another account in the browser never opens on it. The earlier game-only
+  key is taken over once by the first account to open that game's composer.
 - **Browser caches.** The `private` answers `apiRoute` lets a browser keep
   (anonymous public reads, and the routes with `browserCache`) say
   `Vary: Cookie, Authorization`, so a copy is reused only for the
@@ -286,12 +319,15 @@ own cookies.
   alive (listed in each account's Sessões) until they expire. It also
   ignores `X-Uloggd-Viewer` (no stale-tab check), keeps no `Vary` on its
   cached answers, ignores the `push_endpoint` of a sign-out, and sends
-  pushes without the recipient's line. A Steam or Twitch connect started on
-  the previous build and finished on the new one fails once (its state
-  names no account), and a Steam connect going the other way lands on the
-  settings page in Portuguese; connecting again works. Rolling
-  back leaves the device cookies unread and their sessions to expire within
-  30 days.
+  pushes without the recipient's line. Its `/api/account/accounts` routes
+  answer 404, so the menus offer "Tentar de novo" instead of the list, and
+  "Sair da conta" falls back to the sign-out route when no other account is
+  known (on that replica it signs out the active account alone). A Steam or
+  Twitch connect started on the previous build and finished on the new one
+  fails once (its state names no account), and a Steam connect going the
+  other way lands on the settings page in Portuguese; connecting again
+  works. Rolling back leaves the device cookies unread and their sessions to
+  expire within 30 days.
 
 ## Rollback
 
