@@ -64,7 +64,9 @@ TaskStop) ends only the shell: npm, tsx and `.next/standalone/server.js` live
 on and keep 3100 and the standalone DLLs (the next build fails with `EPERM`
 unlinking `sharp-win32-x64/lib/libvips-42.dll`). Check the port after
 stopping, and end the whole tree from npm's process with
-`taskkill /PID <npm pid> /T /F` or the command above.
+`taskkill /PID <npm pid> /T /F` or the command above. A PID read from
+PowerShell in Git Bash ends in a carriage return: strip it (`tr -d '\r'`), or
+taskkill answers that the process was not found and the server lives on.
 
 ## 3. Serve and run specs
 
