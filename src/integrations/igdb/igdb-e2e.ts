@@ -9,8 +9,11 @@ import type {
   GameWebsites,
   OfficialHostGames,
 } from "@/features/catalog/server/game-websites";
+import type { CatalogFilterKey } from "@/features/catalog/catalog-filter-definitions";
+import { ageRatingCodesUpTo } from "@/features/age/age-ratings";
 import type {
   CatalogGame,
+  CatalogOption,
   CatalogSearchFilters,
   CatalogSearchOptions,
   CompanyProfile,
@@ -179,6 +182,20 @@ const WORKSPACE_SERIES = Array.from({ length: 8 }, (_, index) => ({
   kind: "collection" as const,
   ids: [900_010 + index * 3, 900_011 + index * 3, 900_012 + index * 3],
 }));
+
+/**
+ * The series the search filters offer under the harness: the fixture series
+ * are IGDB collections, and no fixture belongs to a franchise.
+ */
+export function e2eSeriesOptions(
+  kind: "franchises" | "collections",
+): CatalogOption[] {
+  if (kind === "franchises") return [];
+  return [e2eSeries, ...WORKSPACE_SERIES].map(({ id, name }) => ({
+    id,
+    name,
+  }));
+}
 
 export function e2eSeriesOf(ids: number[]): Map<number, Series> {
   const held = new Map<number, Series>();
@@ -416,65 +433,169 @@ export function e2eGameBySlug(slug: string): GameDetail | null {
   };
 }
 
+/**
+ * What the fixture games say about the newer filters, derived from the
+ * fixture number so every run sees the same catalogue: every third game has
+ * a Portuguese interface, every even one Portuguese subtitles, every fourth
+ * a ClassInd L and every fourth after that a ClassInd 14, a main story of
+ * 2 to 29 hours except every seventh (unknown), every ninth is in early
+ * access, and the library count runs 0 to 4.
+ */
+function e2eFacts(game: CatalogGame) {
+  const number = game.id - 900_000;
+  return {
+    interface:
+      number % 3 === 0 ? ["en", "en-US", "pt", "pt-BR"] : ["en", "en-US"],
+    audio: ["en", "en-US"],
+    subtitles:
+      number % 2 === 0 ? ["en", "en-US", "pt", "pt-BR"] : ["en", "en-US"],
+    ageRatings:
+      number % 4 === 0
+        ? ["CLASS_IND:L", "PEGI:3"]
+        : number % 4 === 1
+          ? ["CLASS_IND:14"]
+          : [],
+    hours: number % 7 === 0 ? null : (number % 10) * 3 + 2,
+    status: number % 9 === 0 ? ("early_access" as const) : null,
+    libraries: number % 5,
+  };
+}
+
+type E2eMatch = (
+  game: CatalogGame,
+  filters: CatalogSearchFilters,
+  facts: ReturnType<typeof e2eFacts>,
+) => boolean;
+
+const named =
+  (list: "genres" | "platforms", field: "genres" | "platforms") =>
+  (game: CatalogGame, ids: number[]) =>
+    ids.some((id) =>
+      game[field].includes(
+        e2eCatalogOptions[list].find((option) => option.id === id)?.name ?? "",
+      ),
+    );
+
+const languagesMatch = (wanted: string[], held: string[]) =>
+  !wanted.length || wanted.some((tag) => held.includes(tag));
+
+/**
+ * The test catalogue's reading of each filter, keyed like the SQL
+ * (`catalog-postgres/filter-clauses.ts`), so a new filter cannot be left
+ * out here either. Every fixture game counts as rated, reviewed and
+ * anticipated by the community, as it did when these read IGDB numbers; the
+ * community filters narrow nothing.
+ */
+const E2E_MATCHES: Record<CatalogFilterKey, E2eMatch> = {
+  genres: (game, f) =>
+    !f.genres.length ||
+    (f.genresMode === "all"
+      ? f.genres.every((id) => named("genres", "genres")(game, [id]))
+      : named("genres", "genres")(game, f.genres)),
+  genresMode: () => true,
+  platforms: (game, f) =>
+    !f.platforms.length || named("platforms", "platforms")(game, f.platforms),
+  themes: () => true,
+  themesMode: () => true,
+  modes: () => true,
+  perspectives: (game, f) =>
+    !f.perspectives.length ||
+    f.perspectives.some((id) =>
+      id === 1 ? game.id % 2 === 0 : id === 2 ? game.id % 2 === 1 : false,
+    ),
+  engines: (game, f) =>
+    !f.engines.length || f.engines.some((name) => game.engines.includes(name)),
+  types: (game, f) => !f.types.length || f.types.includes(game.type ?? 0),
+  publishers: () => true,
+  publisherRole: () => true,
+  franchises: (_game, f) => !f.franchises.length,
+  collections: (game, f) =>
+    !f.collections.length ||
+    f.collections.includes(e2eSeriesOf([game.id]).get(game.id)?.id ?? -1),
+  releaseStatus: (game, f) => {
+    const currentYear = new Date().getUTCFullYear();
+    return (
+      f.releaseStatus === "all" ||
+      (f.releaseStatus === "released"
+        ? (game.releaseYear ?? 0) <= currentYear
+        : (game.releaseYear ?? 0) > currentYear)
+    );
+  },
+  // The fixtures carry a year, not a date: only "this year" can be told.
+  releasePeriod: (game, f) =>
+    f.releasePeriod === "any" ||
+    (f.releasePeriod === "this-year" &&
+      game.releaseYear === new Date().getUTCFullYear()),
+  yearFrom: () => true,
+  yearTo: () => true,
+  statuses: (_game, f, facts) =>
+    !f.statuses.length ||
+    (facts.status !== null && f.statuses.includes(facts.status)),
+  hideCancelled: () => true,
+  includeObscure: () => true,
+  demo: (game, f) => !f.demo || game.spawndAvailable === true,
+  onSteam: (game, f) => !f.onSteam || game.steamAppId !== null,
+  languages: (_game, f, facts) =>
+    languagesMatch(f.languages, [
+      ...facts.interface,
+      ...facts.audio,
+      ...facts.subtitles,
+    ]),
+  interfaceLanguages: (_game, f, facts) =>
+    languagesMatch(f.interfaceLanguages, facts.interface),
+  audioLanguages: (_game, f, facts) =>
+    languagesMatch(f.audioLanguages, facts.audio),
+  subtitleLanguages: (_game, f, facts) =>
+    languagesMatch(f.subtitleLanguages, facts.subtitles),
+  ageRating: (_game, f, facts) => {
+    if (!f.ageRating) return true;
+    const [board, rating] = f.ageRating.toLowerCase().split(":");
+    const codes = ageRatingCodesUpTo(board, rating);
+    return facts.ageRatings.some((code) => codes.includes(code));
+  },
+  hoursMin: (_game, f, facts) =>
+    f.hoursMin === null || (facts.hours !== null && facts.hours >= f.hoursMin),
+  hoursMax: (_game, f, facts) =>
+    f.hoursMax === null || (facts.hours !== null && facts.hours <= f.hoursMax),
+  ratedOnly: () => true,
+  reviewedOnly: () => true,
+  anticipatedOnly: () => true,
+  ratingMin: () => true,
+  ratingCountMin: () => true,
+  libraryCountMin: (_game, f, facts) =>
+    f.libraryCountMin === null || facts.libraries >= f.libraryCountMin,
+  // The viewer's games come from the test database through the same reader
+  // as production; without them the filter matches nothing, as the SQL does.
+  played: (game, f) =>
+    !f.played || (f.viewer?.played.includes(game.id) ?? false),
+  inLibrary: (game, f) =>
+    !f.inLibrary || (f.viewer?.library.includes(game.id) ?? false),
+  wishlist: (game, f) =>
+    !f.wishlist || (f.viewer?.wishlist.includes(game.id) ?? false),
+  unplayed: (game, f) =>
+    !f.unplayed || (f.viewer ? !f.viewer.played.includes(game.id) : false),
+  hideIgnored: (game, f) =>
+    !f.hideIgnored || (f.viewer ? !f.viewer.ignored.includes(game.id) : false),
+};
+
 export async function searchE2eCatalog(filters: CatalogSearchFilters) {
   await new Promise((resolve) => setTimeout(resolve, 1_000));
+  const matches = Object.values(E2E_MATCHES);
   let games = allGames.filter((game) => {
-    const matchesQuery = game.name
-      .toLowerCase()
-      .includes(filters.query.toLowerCase());
-    const matchesGenres =
-      !filters.genres.length ||
-      filters.genres.some((id) =>
-        game.genres.includes(
-          e2eCatalogOptions.genres.find((option) => option.id === id)?.name ??
-            "",
-        ),
-      );
-    const matchesPlatforms =
-      !filters.platforms.length ||
-      filters.platforms.some((id) =>
-        game.platforms.includes(
-          e2eCatalogOptions.platforms.find((option) => option.id === id)
-            ?.name ?? "",
-        ),
-      );
-    const matchesPerspectives =
-      !filters.perspectives.length ||
-      filters.perspectives.some((id) =>
-        id === 1 ? game.id % 2 === 0 : id === 2 ? game.id % 2 === 1 : false,
-      );
-    const matchesEngines =
-      !filters.engines.length ||
-      filters.engines.some((name) => game.engines.includes(name));
-    const matchesTypes =
-      !filters.types.length || filters.types.includes(game.type ?? 0);
-    const currentYear = new Date().getUTCFullYear();
-    const matchesRelease =
-      filters.releaseStatus === "all" ||
-      (filters.releaseStatus === "released"
-        ? (game.releaseYear ?? 0) <= currentYear
-        : (game.releaseYear ?? 0) > currentYear);
-    // Every fixture game counts as rated and anticipated by the community,
-    // as it did when these read IGDB numbers; the filters narrow nothing.
-    const matchesRated = true;
-    const matchesAnticipated = true;
-    return (
-      matchesQuery &&
-      matchesGenres &&
-      matchesPlatforms &&
-      matchesEngines &&
-      matchesTypes &&
-      matchesPerspectives &&
-      matchesRelease &&
-      matchesRated &&
-      matchesAnticipated
-    );
+    if (!game.name.toLowerCase().includes(filters.query.toLowerCase()))
+      return false;
+    const facts = e2eFacts(game);
+    return matches.every((match) => match(game, filters, facts));
   });
   if (filters.sort === "name")
     games = games.toSorted((a, b) => a.name.localeCompare(b.name));
-  if (filters.sort === "rating")
+  if (filters.sort === "rating" || filters.sort === "votes")
     games = games.toSorted(
       (a, b) => fixtureScore(b.id) - fixtureScore(a.id) || a.id - b.id,
+    );
+  if (filters.sort === "trending")
+    games = games.toSorted(
+      (a, b) => e2eFacts(b).libraries - e2eFacts(a).libraries || a.id - b.id,
     );
   const total = games.length;
   const totalPages = Math.min(

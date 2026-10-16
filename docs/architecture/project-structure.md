@@ -26,7 +26,7 @@ src/
     redis/             Redis connection, compression, scripts and adapter
     square/            Current S3/Square media provider
     steam/ twitch/     Third-party auth and data protocols
-    spawnd/            Matching and build-time catalog data
+    spawnd/            Registry reader, live catalogue discovery, seed data
     backloggd/         Parser, metadata, avatar and access protocol
   components/
     ui/                Generic design-system primitives

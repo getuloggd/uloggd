@@ -16,6 +16,7 @@ import {
   searchEngineName,
   type CatalogSearch,
 } from "./search-engine";
+import { usesViewerFilters } from "@/features/catalog/catalog-filter-definitions";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { buildInfo, instanceFields } from "@/server/runtime/instance";
@@ -160,6 +161,10 @@ export const localSearch = {
     );
   },
   async browse(...args: Parameters<CatalogSearch["browse"]>) {
+    // A search over the viewer's own games is theirs alone: it never enters
+    // the shared cache, under any key.
+    if (args[0].viewer || usesViewerFilters(args[0]))
+      return provider().browse(...args);
     const key =
       "local-browse:v2:" +
       createHash("sha256").update(JSON.stringify(args)).digest("hex");

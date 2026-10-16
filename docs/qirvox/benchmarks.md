@@ -333,3 +333,73 @@ What got slower, and why it stays:
   within the machine's noise (the same binary moved from 1.08 to 0.84 ms
   between rounds). Both are kept for what they find (short-word typos 0.75 →
   0.83, acronyms as above); their tails are unchanged.
+
+## Catalogue browse without a query (2026-10-16)
+
+Question: with the new search filters and sorts, is PostgreSQL fast enough
+to answer a catalogue page with no query (Qirvox is not asked then), or do
+filters need facets inside Qirvox?
+
+Method: the local benchmark database (`qirvox_bench`, 379,360 games of the
+2026-10-07 export, 274,971 on the browse surface, 1,285 community signals)
+with catalog 0007 and 0008 applied and `catalog:backfill-columns` run, plus
+9,484 IGDB times to beat copied from the local rehearsal copy, engine names
+from the payloads and the 79 demos of `spawnd-games.json`.
+`PostgresSearchProvider.browse` as `/api/v1/games` calls it, one warm-up and
+5 runs per row, median and slowest in ms; `EXPLAIN (ANALYZE, BUFFERS)` of
+each. One desktop, not idle; no Redis, so nothing is cached (production
+keeps each combination 60 s).
+
+Broad filters under every sort (total is capped at 2,400, the last page):
+
+| filter             | popular | trending | rating | votes | newest | oldest | hype | name |
+| ------------------ | ------: | -------: | -----: | ----: | -----: | -----: | ---: | ---: |
+| none               |     244 |      238 |    363 |   239 |    236 |     43 |   20 |  288 |
+| platform PC        |     346 |      336 |    558 |   300 |    252 |     43 |   41 |  253 |
+| genre Adventure    |     309 |      300 |    511 |   304 |    241 |     32 |   26 |  236 |
+| released this year |      63 |       62 |     63 |    69 |     49 |     22 |   12 |   54 |
+| last 90 days       |      15 |       15 |     12 |    16 |     11 |      6 |    2 |   10 |
+| years 2010 to 2015 |      71 |       73 |     78 |    70 |     55 |     25 |    3 |   51 |
+
+The new filters, popular order (median / slowest, total):
+
+| filter                     | ms        | total |
+| -------------------------- | --------- | ----: |
+| demos                      | 7 / 7     |    73 |
+| main story up to 5 h       | 20 / 21   | 2,247 |
+| age rating ClassInd to 12  | 51 / 51   | 2,400 |
+| engine Unity               | 63 / 101  | 2,400 |
+| genres 12 and 31 (all)     | 74 / 111  | 2,400 |
+| interface pt-BR            | 82 / 83   | 2,400 |
+| perspective first person   | 87 / 124  | 2,400 |
+| language pt (any)          | 96 / 111  | 2,400 |
+| PC, Adventure and pt       | 113 / 117 | 2,400 |
+| on Steam                   | 200 / 207 | 2,400 |
+| early access               | 210 / 295 | 2,400 |
+| include lesser-known games | 211 / 215 | 2,400 |
+| hide cancelled and rumored | 267 / 300 | 2,400 |
+| reviewed on uloggd         | 313 / 321 |   308 |
+| franchise                  | 8 / 8     |   237 |
+
+Before 0008, on the same copy: the engine filter matched names inside every
+payload, 1,909 ms for the Unity page (63 ms now, through `engine_ids` and its
+index); the perspective filter had no index, 125 ms (87 ms).
+
+What the plans say: an unselective page is one parallel sequential scan of
+`catalog.games` (about 95,000 buffers) and a top-N sort, 200 to 350 ms
+whatever the order; the highest-rated sort costs more (360 to 560 ms) for
+its join against the signals, as before. A selective filter (a recent
+window, a language, an age rating, a franchise, demos) reads its index and
+answers in 7 to 115 ms. Every page stays far inside the site pool's 3 s
+statement timeout, and production repeats none of these within a minute.
+
+Conclusion: browsing stays in PostgreSQL, where the filters are the same SQL
+as the Qirvox candidate path; facets inside Qirvox are not needed for
+speed. What a filter cannot do through Qirvox is see past its first 2,400
+candidates when a query is typed; for the sets chosen game by game that is
+handled by searching them in PostgreSQL (production.md, Limitations).
+
+Catalog 0008 on the same copy: 1.8 s as one transaction (the two indexes on
+existing columns 0.7 s and 0.25 s, the five indexes on the new, empty columns
+about 0.26 s each); `catalog:backfill-columns` 107 s for 379,360 games,
+266,085 changed, `VACUUM (ANALYZE)` included.

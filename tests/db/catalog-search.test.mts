@@ -10,6 +10,7 @@ import {
   applyMigrations,
 } from "../../scripts/db/migration-runner";
 import type { CatalogSearchFilters } from "../../src/integrations/igdb/igdb";
+import { emptyCatalogFilters } from "../../src/features/catalog/catalog-filter-definitions";
 config({ path: ".env.local", quiet: true });
 const url = process.env.CATALOG_TEST_DATABASE_URL;
 test(
@@ -99,25 +100,11 @@ test(
           term,
         );
       const filters: CatalogSearchFilters = {
+        ...emptyCatalogFilters(),
         query: "pokemon",
         genres: [12],
         platforms: [6],
-        themes: [],
-        modes: [],
-        engines: [],
         types: [0],
-        perspectives: [],
-        publishers: [],
-        publisherRole: "any",
-        releaseStatus: "all",
-        ratedOnly: false,
-        anticipatedOnly: false,
-        yearFrom: null,
-        yearTo: null,
-        ratingMin: null,
-        ratingCountMin: null,
-        sort: "popular",
-        page: 1,
       };
       const result = await search.browse(filters);
       assert.equal(result.total, 1);

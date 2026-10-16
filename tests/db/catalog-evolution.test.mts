@@ -354,7 +354,7 @@ test(
 );
 
 test(
-  "embed registry: ids are never nulled, failures never read as coming soon, a relisted demo plays again",
+  "embed registry: ids are never nulled, failures never read as coming soon, two missed listings remove, a relisted demo plays again",
   { skip: !url },
   () =>
     withCatalog(async (pool) => {
@@ -388,22 +388,26 @@ test(
             [String(id)],
           )
         ).rows[0];
-      const first = await syncEmbeds(pool, [
-        embed(1),
-        embed(2, { status: "coming_soon" }),
-        embed(0),
-        embed(3),
-      ]);
+      const listing = { mode: "listing" as const };
+      const first = await syncEmbeds(
+        pool,
+        [embed(1), embed(2, { status: "coming_soon" }), embed(0), embed(3)],
+        listing,
+      );
       assert.equal(
         first.skippedWithoutId,
         1,
         "a row without a provider id is skipped",
       );
-      await syncEmbeds(pool, [
-        embed(1, { igdb_id: null }),
-        embed(2, { status: "coming_soon" }),
-        embed(3),
-      ]);
+      await syncEmbeds(
+        pool,
+        [
+          embed(1, { igdb_id: null }),
+          embed(2, { status: "coming_soon" }),
+          embed(3),
+        ],
+        listing,
+      );
       assert.equal(
         Number((await state(1)).game_id),
         BASE + 1,
@@ -427,8 +431,16 @@ test(
       );
       assert.equal((await state(3)).status, "removed");
 
-      await syncEmbeds(pool, [embed(2, { status: "coming_soon" }), embed(3)]);
-      assert.equal((await state(1)).status, "removed", "no longer listed");
+      await syncEmbeds(
+        pool,
+        [embed(2, { status: "coming_soon" }), embed(3)],
+        listing,
+      );
+      assert.equal(
+        (await state(1)).status,
+        "temporarily_unavailable",
+        "one listing that misses it is not enough",
+      );
       assert.deepEqual(
         {
           status: (await state(3)).status,
@@ -436,6 +448,16 @@ test(
         },
         { status: "active", playable: true },
         "listed again, playable again",
+      );
+      await syncEmbeds(
+        pool,
+        [embed(2, { status: "coming_soon" }), embed(3)],
+        listing,
+      );
+      assert.equal(
+        (await state(1)).status,
+        "removed",
+        "two listings in a row missed it",
       );
       await pool.query(
         "delete from catalog.game_embeds where provider = 'spawnd'",

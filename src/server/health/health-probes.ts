@@ -82,7 +82,13 @@ export async function catalogAnswers() {
  * answer. A build that comes to depend on a newer catalogue table adds it
  * here, with its migration.
  */
-const CATALOG_TABLES = ["catalog.game_websites"];
+const CATALOG_TABLES = [
+  "catalog.game_websites",
+  // Catalogue 0008: the games upsert writes the filter columns and the
+  // search filters read them. to_regclass answers for an index as for a
+  // table, and this one exists only once 0008 has run.
+  "catalog.games_steam_app_id",
+];
 
 /** Kept once true: a migration is never undone under a running build. */
 let catalogSchemaPresent = false;
