@@ -247,7 +247,20 @@ read one flag, `contains_spoilers`, kept as either mark by a trigger
 older than 0134 does, moves staff's mark, which is what it meant then.
 `get_content_comments` returns both marks after the flag, for the author's
 edit form. Neither comment table grants anon or authenticated a write
-privilege, so an author can never reach staff's mark.
+privilege, so an author can never reach staff's mark. The moderation
+console's target for a reported comment carries `staff_spoilers` too, and
+the console offers staff's mark while that one is unset, even on a comment
+its author already covered.
+
+A reply's notification quotes the start of the reply as `target_title`,
+which the inbox shows in bold and a push shows on the lock screen. So a
+comment carrying either mark is quoted with no title (the push then reads
+"uloggd"), and an unmarked one with each inline `||...||` span as an
+ellipsis, removed before the cut to 80 characters
+(`private.comment_notification_title`). Marking a comment later, by its
+author or by staff, clears the title of the reply notifications already
+written about it (`forget_spoiler_title`). A like on a comment notifies its
+author, who wrote the words, so that notification keeps them.
 
 A removal or a mark that changes nothing (the comment or the screenshot was
 already removed, the flag already set) still answers the open report it names:

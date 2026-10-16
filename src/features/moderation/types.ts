@@ -67,6 +67,12 @@ export type ModerationTarget = {
   rating_mode?: string | null;
   recommended?: boolean | null;
   contains_spoilers?: boolean;
+  /**
+   * For a comment: staff's own spoiler mark. Its `contains_spoilers` is
+   * either its author's mark or this one, and only this one holds whatever
+   * the author does.
+   */
+  staff_spoilers?: boolean;
   sensitive?: boolean;
   visibility?: string | null;
   igdb_id?: number | null;

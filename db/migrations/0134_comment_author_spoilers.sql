@@ -30,6 +30,16 @@
 --     mark and whether staff's holds the cover anyway. Profile comments are
 --     read from the table, where the new columns are readable like the rest
 --     of the row (the table-level SELECT of anon and authenticated).
+--  6. A reply's notification stops quoting a spoiler. The two triggers that
+--     write it give a marked comment no title at all, and an unmarked one
+--     its words with each inline ||...|| span turned into an ellipsis. When
+--     a comment is marked later, the notifications already written about it
+--     lose their title, as those about the comments staff marked before
+--     this file do now.
+--  7. The moderation console's view of a reported comment
+--     (private.moderation_report_target) gains `staff_spoilers`. A comment
+--     its author marked can then still be given staff's mark, which the
+--     author cannot lift.
 --
 -- Neither table has an INSERT, UPDATE or DELETE policy for anon or
 -- authenticated, so the definer functions remain the only way to write a
@@ -53,6 +63,9 @@
 --  - get_content_comments is dropped and created again because its result
 --    gained two columns, which CREATE OR REPLACE cannot do (as 0116 and
 --    0117 did); the route names the columns it reads.
+--  - A notification about a marked comment has no title. Its inbox already
+--    shows such a notification without one, and its push reads "uloggd".
+--    Its console ignores the target's new key.
 --
 -- Locks. The file takes ACCESS EXCLUSIVE on public.content_comments and
 -- public.profile_comments until the COMMIT, which follows within
@@ -64,14 +77,16 @@
 -- ms, and when one cannot be had both are released and tried again a moment
 -- later, as 0132 does. After 50 attempts the file fails
 -- (`lock_not_available`) without having changed anything, and can be run
--- again. It locks no other table.
+-- again. It locks no other table; in public.notifications it updates only
+-- the rows quoting a comment staff marked, under their row locks.
 --
 -- Apply it before the build that uses it (migration first, then the
 -- replicas, one at a time).
 --
 -- Safe to run twice: the columns are IF NOT EXISTS, the update moves only a
 -- mark that names neither source, the old signatures are dropped IF EXISTS,
--- functions and triggers are replaced, grants and revokes are restated.
+-- functions and triggers are replaced, grants and revokes are restated,
+-- and the titles cleared are those still set.
 --
 -- Forward only.
 
@@ -519,3 +534,266 @@ $$;
 REVOKE ALL ON FUNCTION public.get_content_comments(text, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_content_comments(text, uuid)
   TO uloggd_anon, uloggd_authenticated, uloggd_backend;
+
+-- ---------------------------------------------------------------------------
+-- 6. What a reply's notification quotes.
+-- ---------------------------------------------------------------------------
+
+-- A reply's notification is titled with the start of its words. The inbox
+-- shows that title in bold and a push puts it on the lock screen, where no
+-- cover asks before showing it. Until this file only staff marked a
+-- comment, after its notification was written; the author's mark is there
+-- when the comment is. A marked comment is not quoted at all, and an
+-- unmarked one is quoted with each inline ||...|| span as an ellipsis.
+-- The spans go before the cut to 80 characters, so a cut never leaves one
+-- open. The pattern is the one the thread renders (SPOILER_PATTERN in
+-- spoiler-syntax.ts: two pipes, anything including line breaks, two pipes),
+-- so what the thread covers the notification leaves out.
+CREATE OR REPLACE FUNCTION private.comment_notification_title(body text, spoilers boolean)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  select case when spoilers then null
+    else left(regexp_replace(body, '\|\|.+?\|\|', '…', 'g'), 80) end
+$$;
+REVOKE ALL ON FUNCTION private.comment_notification_title(text, boolean) FROM PUBLIC;
+
+-- As the baseline wrote them, with that title in place of left(new.body,
+-- 80). They run after derive_contains_spoilers has settled the flag.
+CREATE OR REPLACE FUNCTION public.notify_content_comment_activity()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+declare destination uuid;
+declare event_kind text;
+begin
+  if new.content_type not in ('screenshot', 'review', 'list', 'diary', 'award') then
+    return new;
+  end if;
+  event_kind := case
+    when new.content_type = 'screenshot' then 'screenshot_comment'
+    else 'post_comment'
+  end;
+
+  if new.parent_id is null then
+    if new.content_type = 'screenshot' then
+      select profile_id into destination from public.screenshots where id = new.content_id;
+    elsif new.content_type = 'review' then
+      select profile_id into destination from public.reviews where id = new.content_id;
+    elsif new.content_type = 'list' then
+      select profile_id into destination from public.game_lists where id = new.content_id;
+    elsif new.content_type = 'award' then
+      select profile_id into destination from public.game_awards where id = new.content_id;
+    else
+      select profile_id into destination from public.diary_entries where id = new.content_id;
+    end if;
+  else
+    select author_id into destination from public.content_comments where id = new.parent_id;
+  end if;
+
+  if destination is not null and destination <> new.author_id
+    and public.notification_preference_enabled(destination, event_kind) then
+    insert into public.notifications(
+      recipient_id, actor_id, kind, target_id, target_title
+    ) values (
+      destination, new.author_id, event_kind, new.id,
+      private.comment_notification_title(new.body, new.contains_spoilers)
+    )
+    on conflict (recipient_id, actor_id, kind, target_id)
+    do update set
+      created_at = excluded.created_at,
+      read_at = null,
+      target_title = excluded.target_title;
+  end if;
+  return new;
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION public.notify_profile_comment_activity()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+declare destination uuid;
+begin
+  if new.parent_id is not null then
+    select author_id into destination
+    from public.profile_comments where id = new.parent_id;
+  end if;
+  destination := coalesce(destination, new.profile_id);
+  if destination <> new.author_id
+    and public.notification_preference_enabled(destination, 'profile_comment')
+  then
+    insert into public.notifications(
+      recipient_id, actor_id, kind, target_id, target_title
+    ) values (
+      destination, new.author_id, 'profile_comment', new.id,
+      private.comment_notification_title(new.body, new.contains_spoilers)
+    )
+    on conflict (recipient_id, actor_id, kind, target_id)
+      do update set created_at = excluded.created_at, read_at = null;
+  end if;
+  return new;
+end;
+$$;
+
+REVOKE ALL ON FUNCTION
+  public.notify_content_comment_activity(),
+  public.notify_profile_comment_activity()
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION
+  public.notify_content_comment_activity(),
+  public.notify_profile_comment_activity()
+  TO uloggd_backend;
+
+-- A comment marked after its notifications were written (by its author's
+-- edit, or by staff) stops being quoted by them. A push already shown
+-- cannot be called back, but the inbox and a push still waiting both read
+-- the title from the notification. A like on a comment notifies its
+-- author, who wrote the words, so those notifications keep their title.
+CREATE OR REPLACE FUNCTION private.forget_comment_title()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+begin
+  update public.notifications
+     set target_title = null
+   where target_id = new.id
+     and kind in ('post_comment', 'screenshot_comment', 'profile_comment')
+     and target_title is not null;
+  return null;
+end;
+$$;
+REVOKE ALL ON FUNCTION private.forget_comment_title() FROM PUBLIC;
+
+-- The author's edit names author_spoilers, not the flag the trigger above
+-- derives, so the trigger listens to all three columns and acts on the flag.
+CREATE OR REPLACE TRIGGER forget_spoiler_title
+  AFTER UPDATE OF contains_spoilers, author_spoilers, staff_spoilers
+  ON public.content_comments
+  FOR EACH ROW WHEN (new.contains_spoilers AND NOT old.contains_spoilers)
+  EXECUTE FUNCTION private.forget_comment_title();
+CREATE OR REPLACE TRIGGER forget_spoiler_title
+  AFTER UPDATE OF contains_spoilers, author_spoilers, staff_spoilers
+  ON public.profile_comments
+  FOR EACH ROW WHEN (new.contains_spoilers AND NOT old.contains_spoilers)
+  EXECUTE FUNCTION private.forget_comment_title();
+
+-- The comments staff marked before this file were marked after their
+-- notifications were written, which still quote them. Read from the few
+-- marked comments, so notifications are reached through their target index.
+UPDATE public.notifications
+   SET target_title = NULL
+ WHERE target_id IN (
+         SELECT id FROM public.content_comments WHERE contains_spoilers
+         UNION ALL
+         SELECT id FROM public.profile_comments WHERE contains_spoilers)
+   AND kind IN ('post_comment', 'screenshot_comment', 'profile_comment')
+   AND target_title IS NOT NULL;
+
+-- ---------------------------------------------------------------------------
+-- 7. A reported comment, as the moderation console sees it.
+-- ---------------------------------------------------------------------------
+
+-- As 0128 left it, with `staff_spoilers` on the two comment kinds. Their
+-- `contains_spoilers` is either mark now, and the console offers staff's
+-- mark on a spoiler report only while staff's is not set. Read from the
+-- combined flag, a comment its author marked offered nothing, and the
+-- author could later lift the only mark the comment had.
+CREATE OR REPLACE FUNCTION private.moderation_report_target(report_kind text, report_content uuid, report_account uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select case coalesce(report_kind, 'PROFILE')
+    when 'PROFILE' then coalesce(
+      (select jsonb_build_object('kind', 'PROFILE', 'id', p.id, 'exists', true,
+          'title', p.display_name, 'excerpt', left(p.bio, 500), 'username', p.username,
+          'avatar_url', p.avatar_url, 'banner_url', p.banner_url,
+          'owner', private.moderation_party(p.id))
+         from public.profiles p where p.id = report_account),
+      jsonb_build_object('kind', 'PROFILE', 'id', report_account, 'exists', false))
+    when 'REVIEW' then coalesce(
+      (select jsonb_build_object('kind', 'REVIEW', 'id', r.id, 'public_id', r.public_id,
+          'exists', true, 'deleted', false, 'title', r.title, 'excerpt', left(r.content, 500),
+          'rating', r.rating, 'rating_mode', r.rating_mode, 'recommended', r.recommended,
+          'contains_spoilers', r.contains_spoilers, 'visibility', r.visibility,
+          'igdb_id', r.igdb_id, 'game_slug', r.game_slug, 'created_at', r.created_at,
+          'owner', private.moderation_party(r.profile_id))
+         from public.reviews r where r.id = report_content),
+      jsonb_build_object('kind', 'REVIEW', 'id', report_content, 'exists', false))
+    when 'DIARY' then coalesce(
+      (select jsonb_build_object('kind', 'DIARY', 'id', d.id, 'public_id', d.public_id,
+          'exists', true, 'deleted', false, 'title', null, 'excerpt', left(d.note, 500),
+          'played_on', d.played_on, 'minutes', d.minutes,
+          'contains_spoilers', d.contains_spoilers, 'sensitive', d.sensitive,
+          'visibility', d.visibility, 'igdb_id', d.igdb_id, 'game_slug', d.game_slug,
+          'created_at', d.created_at, 'owner', private.moderation_party(d.profile_id))
+         from public.diary_entries d where d.id = report_content),
+      jsonb_build_object('kind', 'DIARY', 'id', report_content, 'exists', false))
+    when 'LIST' then coalesce(
+      (select jsonb_build_object('kind', 'LIST', 'id', l.id, 'public_id', l.public_id,
+          'exists', true, 'deleted', false, 'title', l.name, 'excerpt', left(l.description, 500),
+          'list_kind', l.kind, 'ranked', l.ranked, 'visibility', l.visibility,
+          'item_count', case when l.kind = 'TIERLIST'
+            then (select count(*) from public.tierlist_items t where t.list_id = l.id)
+            else (select count(*) from public.game_list_items i where i.list_id = l.id) end,
+          'created_at', l.created_at, 'owner', private.moderation_party(l.profile_id))
+         from public.game_lists l where l.id = report_content),
+      jsonb_build_object('kind', 'LIST', 'id', report_content, 'exists', false))
+    when 'SCREENSHOT' then coalesce(
+      (select jsonb_build_object('kind', 'SCREENSHOT', 'id', s.id, 'public_id', s.public_id,
+          'exists', true, 'deleted', s.deleted_at is not null, 'deleted_at', s.deleted_at,
+          'title', null, 'excerpt', s.description, 'image_url', s.image_url,
+          'width', s.width, 'height', s.height, 'contains_spoilers', s.contains_spoilers,
+          'sensitive', s.sensitive, 'visibility', s.visibility,
+          'igdb_id', s.igdb_id, 'game_slug', s.game_slug, 'created_at', s.created_at,
+          'owner', private.moderation_party(s.profile_id))
+         from public.screenshots s where s.id = report_content),
+      jsonb_build_object('kind', 'SCREENSHOT', 'id', report_content, 'exists', false))
+    when 'CONTENT_COMMENT' then coalesce(
+      (select jsonb_build_object('kind', 'CONTENT_COMMENT', 'id', c.id, 'public_id', c.public_id,
+          'exists', true, 'deleted', c.deleted_at is not null, 'deleted_at', c.deleted_at,
+          'removed_by_staff', c.removed_by_staff,
+          'title', null, 'excerpt', c.body, 'contains_spoilers', c.contains_spoilers,
+          'staff_spoilers', c.staff_spoilers,
+          'parent_id', c.parent_id, 'created_at', c.created_at,
+          'owner', private.moderation_party(c.author_id),
+          'posted_on', private.moderation_post_ref(c.content_type, c.content_id))
+         from public.content_comments c where c.id = report_content),
+      jsonb_build_object('kind', 'CONTENT_COMMENT', 'id', report_content, 'exists', false))
+    when 'PROFILE_COMMENT' then coalesce(
+      (select jsonb_build_object('kind', 'PROFILE_COMMENT', 'id', c.id, 'public_id', c.public_id,
+          'exists', true, 'deleted', c.deleted_at is not null, 'deleted_at', c.deleted_at,
+          'removed_by_staff', c.removed_by_staff,
+          'title', null, 'excerpt', c.body, 'contains_spoilers', c.contains_spoilers,
+          'staff_spoilers', c.staff_spoilers,
+          'parent_id', c.parent_id, 'created_at', c.created_at,
+          'owner', private.moderation_party(c.author_id),
+          'posted_on', private.moderation_post_ref('profile', c.profile_id))
+         from public.profile_comments c where c.id = report_content),
+      jsonb_build_object('kind', 'PROFILE_COMMENT', 'id', report_content, 'exists', false))
+    when 'ARCADE_APP' then coalesce(
+      (select jsonb_build_object('kind', 'ARCADE_APP', 'id', a.id,
+          'exists', true, 'deleted', a.status = 'removed',
+          'title', l.name, 'excerpt', nullif(l.tagline, ''),
+          'slug', a.slug, 'icon_url', private.arcade_media_key(l.id, 'icon', 0),
+          'entry_url', r.entry_url, 'status', a.status, 'created_at', a.created_at,
+          'owner', private.moderation_party(a.profile_id))
+         from public.arcade_apps a
+         left join public.arcade_listings l on l.id = a.approved_listing_id
+         left join public.arcade_releases r on r.id = a.live_release_id
+        where a.id = report_content),
+      jsonb_build_object('kind', 'ARCADE_APP', 'id', report_content, 'exists', false))
+    else jsonb_build_object('kind', report_kind, 'id', report_content, 'exists', false)
+  end
+$function$;
+REVOKE ALL ON FUNCTION private.moderation_report_target(text, uuid, uuid) FROM PUBLIC;

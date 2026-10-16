@@ -485,3 +485,296 @@ test(
     });
   },
 );
+
+type Notice = { kind: string; target_title: string | null };
+
+/** What `recipient` reads in their inbox about one comment. */
+async function notices(tx: Tx, recipient: string, comment: string) {
+  await tx.become("authenticated", recipient);
+  return tx.query<Notice>(
+    `select kind, target_title from public.notifications
+      where target_id = $1 order by kind`,
+    [comment],
+  );
+}
+
+test(
+  "a reply's notification never quotes what its author covered",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      // The inbox shows the title in bold and a push puts it on the lock
+      // screen, with no cover asking first.
+      const { author, owner, stranger } = await people(tx);
+      const post = await review(tx, owner);
+      await tx.become("authenticated", author);
+      const reply = async (body: string, spoilers: boolean) =>
+        (
+          await tx.query<{ id: string }>(
+            `select id from public.create_content_comment('review', $1, $2, null, $3)`,
+            [post, body, spoilers],
+          )
+        )[0].id;
+      const marked = await reply("his father was the villain all along", true);
+      const inline = await reply(
+        "great ending, ||his father was the villain|| and the credits",
+        false,
+      );
+      const two = await reply("a ||b|| c ||d|| e", false);
+      const lines = await reply("one ||two\nthree|| four", false);
+      // Cut first, the span would end open and its start would show.
+      const long = await reply(`${"a".repeat(76)}||the end||`, false);
+      const plain = await reply("just a nice review", false);
+
+      // A reply to a reply notifies the comment's author the same way.
+      await tx.become("authenticated", stranger);
+      const [answer] = await tx.query<{ id: string }>(
+        `select id from public.create_content_comment(
+           target_type => 'review', target_id => $1,
+           comment_body => 'no, it was his brother', parent_comment => $2,
+           spoilers => true)`,
+        [post, plain],
+      );
+
+      // A wall's owner, and a wall reply's parent author.
+      await tx.become("authenticated", author);
+      const [wall] = await tx.query<{ id: string }>(
+        `select id from public.create_profile_comment(
+           target_profile => $1, comment_body => 'you saw who the villain was?',
+           parent_comment => null, spoilers => true)`,
+        [owner],
+      );
+      const [wallInline] = await tx.query<{ id: string }>(
+        `select id from public.create_profile_comment($1, 'the ||last boss|| was easy', null)`,
+        [owner],
+      );
+      await tx.become("authenticated", stranger);
+      const [wallAnswer] = await tx.query<{ id: string }>(
+        `select id from public.create_profile_comment($1, 'it was ||his brother||', $2, true)`,
+        [owner, wallInline.id],
+      );
+
+      const title = async (recipient: string, comment: string) => {
+        const rows = await notices(tx, recipient, comment);
+        assert.equal(rows.length, 1, "one notification about the comment");
+        return rows[0].target_title;
+      };
+      assert.equal(await title(owner, marked), null);
+      assert.equal(
+        await title(owner, inline),
+        "great ending, … and the credits",
+      );
+      assert.equal(await title(owner, two), "a … c … e");
+      assert.equal(await title(owner, lines), "one … four");
+      assert.equal(await title(owner, long), `${"a".repeat(76)}…`);
+      assert.equal(await title(owner, plain), "just a nice review");
+      assert.equal(await title(author, answer.id), null);
+      assert.equal(await title(owner, wall.id), null);
+      assert.equal(await title(owner, wallInline.id), "the … was easy");
+      assert.equal(await title(author, wallAnswer.id), null);
+
+      // The push reads the same title from the notification it delivers.
+      await asSuperuser(tx);
+      const [quoted] = await tx.query<{ n: string }>(
+        `select count(*)::text as n from public.notifications
+          where target_id = any($1::uuid[])
+            and (target_title like '%villain%' or target_title like '%brother%'
+              or target_title like '%boss%' or target_title like '%the end%')`,
+        [
+          [
+            marked,
+            inline,
+            long,
+            answer.id,
+            wall.id,
+            wallInline.id,
+            wallAnswer.id,
+          ],
+        ],
+      );
+      assert.equal(quoted.n, "0");
+    });
+  },
+);
+
+test(
+  "marking a comment later takes its words out of the notifications about it",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { author, owner, moderator } = await people(tx);
+      const post = await review(tx, owner);
+      await tx.become("authenticated", author);
+      const [edited] = await tx.query<{ id: string }>(
+        `select id from public.create_content_comment('review', $1, 'the twist is the narrator', null)`,
+        [post],
+      );
+      const [flagged] = await tx.query<{ id: string }>(
+        `select id from public.create_content_comment('review', $1, 'the narrator did it', null)`,
+        [post],
+      );
+      const [wall] = await tx.query<{ id: string }>(
+        `select id from public.create_profile_comment($1, 'the narrator, on your wall', null)`,
+        [owner],
+      );
+      // The owner liked the first one: that notification goes to its author,
+      // who wrote the words, and keeps them.
+      await asSuperuser(tx);
+      await tx.query(
+        `insert into public.content_likes (profile_id, content_type, content_id)
+         values ($1, 'content_comment', $2)`,
+        [owner, edited.id],
+      );
+      assert.deepEqual(await notices(tx, owner, edited.id), [
+        { kind: "post_comment", target_title: "the twist is the narrator" },
+      ]);
+
+      // The author's edit marks it.
+      await tx.become("authenticated", author);
+      await tx.query(
+        `select public.update_content_comment($1, 'the twist is the narrator', true)`,
+        [edited.id],
+      );
+      assert.deepEqual(await notices(tx, owner, edited.id), [
+        { kind: "post_comment", target_title: null },
+      ]);
+      assert.deepEqual(await notices(tx, author, edited.id), [
+        {
+          kind: "post_comment_like",
+          target_title: "the twist is the narrator",
+        },
+      ]);
+
+      // Staff mark the others.
+      await tx.become("authenticated", moderator);
+      await tx.query(`select public.moderate_spoiler('CONTENT_COMMENT', $1)`, [
+        flagged.id,
+      ]);
+      await tx.query(`select public.moderate_spoiler('PROFILE_COMMENT', $1)`, [
+        wall.id,
+      ]);
+      assert.deepEqual(await notices(tx, owner, flagged.id), [
+        { kind: "post_comment", target_title: null },
+      ]);
+      assert.deepEqual(await notices(tx, owner, wall.id), [
+        { kind: "profile_comment", target_title: null },
+      ]);
+    });
+  },
+);
+
+test(
+  "a reported comment its author marked still lets staff put their own mark on",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { author, owner, stranger, moderator } = await people(tx);
+      const post = await review(tx, owner);
+      await tx.become("authenticated", author);
+      const [onPost] = await tx.query<{ id: string }>(
+        `select id from public.create_content_comment('review', $1, 'the ending', null, true)`,
+        [post],
+      );
+      const [onWall] = await tx.query<{ id: string }>(
+        `select id from public.create_profile_comment($1, 'the ending, here', null, true)`,
+        [owner],
+      );
+      // Someone reports both as spoilers, as the report route files them.
+      await tx.become("authenticated", stranger);
+      for (const [kind, id] of [
+        ["CONTENT_COMMENT", onPost.id],
+        ["PROFILE_COMMENT", onWall.id],
+      ])
+        await tx.query(
+          `insert into public.reports
+             (reporter_id, target_profile_id, content_type, content_id, reason)
+           values ($1, $2, $3, $4, 'SPOILER')`,
+          [stranger, author, kind, id],
+        );
+
+      type Target = {
+        contains_spoilers: boolean;
+        staff_spoilers: boolean;
+      };
+      const seen = async (key: string) => {
+        const [listed] = await tx.query<{ target: Target }>(
+          `select target from public.moderation_cases(case_keys => array[$1::text])`,
+          [key],
+        );
+        const [{ detail }] = await tx.query<{
+          detail: { case: { target: Target } };
+        }>(`select public.moderation_case($1) as detail`, [key]);
+        assert.ok(listed, `${key} is not in the queue`);
+        assert.deepEqual(
+          {
+            contains_spoilers: detail.case.target.contains_spoilers,
+            staff_spoilers: detail.case.target.staff_spoilers,
+          },
+          {
+            contains_spoilers: listed.target.contains_spoilers,
+            staff_spoilers: listed.target.staff_spoilers,
+          },
+          "the queue and the case read the target alike",
+        );
+        return {
+          contains_spoilers: listed.target.contains_spoilers,
+          staff_spoilers: listed.target.staff_spoilers,
+        };
+      };
+
+      await tx.become("authenticated", moderator);
+      for (const [kind, id] of [
+        ["CONTENT_COMMENT", onPost.id],
+        ["PROFILE_COMMENT", onWall.id],
+      ]) {
+        const key = `${kind}:${id}`;
+        // Covered by the author alone: staff's mark is still to give.
+        assert.deepEqual(await seen(key), {
+          contains_spoilers: true,
+          staff_spoilers: false,
+        });
+        await tx.query(
+          `select public.moderate_spoiler($1, $2, true, 'ending')`,
+          [kind, id],
+        );
+        assert.deepEqual(await seen(key), {
+          contains_spoilers: true,
+          staff_spoilers: true,
+        });
+      }
+
+      // The author unticks theirs; the comments stay covered.
+      await tx.become("authenticated", author);
+      await tx.query(
+        `select public.update_content_comment($1, 'the ending', false)`,
+        [onPost.id],
+      );
+      await tx.query(
+        `select public.update_profile_comment($1, 'the ending, here', false)`,
+        [onWall.id],
+      );
+      await asSuperuser(tx);
+      assert.deepEqual(await marks(tx, "content_comments", onPost.id), STAFF);
+      assert.deepEqual(await marks(tx, "profile_comments", onWall.id), STAFF);
+
+      // Nobody but staff reads the console's view of a target: the case
+      // answers nothing, and the queue has no rows.
+      for (const who of [author, stranger]) {
+        await tx.become("authenticated", who);
+        const key = `CONTENT_COMMENT:${onPost.id}`;
+        const [{ detail }] = await tx.query<{ detail: unknown }>(
+          `select public.moderation_case($1) as detail`,
+          [key],
+        );
+        assert.equal(detail, null);
+        assert.deepEqual(
+          await tx.query(
+            `select target from public.moderation_cases(case_keys => array[$1::text])`,
+            [key],
+          ),
+          [],
+        );
+      }
+    });
+  },
+);
