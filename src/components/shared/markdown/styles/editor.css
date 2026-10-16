@@ -8,6 +8,19 @@ adapted to the current uloggd surface system. */
   border: 1px solid var(--field-border);
   border-radius: 11px;
   background: var(--console-inset);
+  transition: border-color var(--motion-quick) var(--ease-out);
+}
+/* The frame is the field: CodeMirror turns its own outline off, so with the
+   text focused the frame showed nothing at all. It takes a field's focus,
+   the accent edge and the site's 2px ring, whenever the editor has focus,
+   after a click as after Tab, as a text field keeps its ring (`base.css`).
+   Read from CodeMirror's own class rather than :focus-within, which the
+   tabs and the toolbar's buttons would set off with rings of their own. The
+   bright step holds 3:1 in every theme, gray's included. */
+.md-editor:has(.cm-editor.cm-focused) {
+  border-color: var(--brand-blurple-bright);
+  outline: 2px solid var(--brand-blurple-bright);
+  outline-offset: 2px;
 }
 .md-editor-tabs {
   display: flex;

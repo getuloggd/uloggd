@@ -156,6 +156,9 @@ export function CaseRow({
           CASE_ROW_GRID,
           "min-w-0 items-center gap-y-0.5 rounded-6 py-2.5 pr-3 pl-0.5 text-fg no-underline outline-none",
           "focus-visible:shadow-[inset_0_0_0_2px_var(--brand-blurple)]",
+          // A shadow, so base.css's gray ring rule cannot reach it: gray's
+          // accent is under 3:1 on gray's surfaces, its bright step is not.
+          "[:root[data-theme=gray]_&]:focus-visible:shadow-[inset_0_0_0_2px_var(--brand-blurple-bright)]",
         )}
         aria-current={selected || undefined}
         data-case-row

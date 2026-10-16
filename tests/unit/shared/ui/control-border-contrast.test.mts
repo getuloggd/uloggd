@@ -325,20 +325,42 @@ test("a refused field is no fainter than one at rest", async () => {
   assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
 });
 
-test("the focus colours hold 3:1 on every surface", async () => {
+/**
+ * The token a theme's focus rings are drawn in: the shared ring's in
+ * base.css (`:focus-visible`), or the one a theme's own rule there recolours
+ * them to. Gray's accent is 2.2 to 3:1 on its lighter surfaces, so gray
+ * draws its rings in the bright step and keeps the accent for fills.
+ */
+async function ringToken() {
+  const base = await read("src/styles/base.css");
+  const shared =
+    /\n\s*:focus-visible \{\s*outline: 2px solid var\(--([\w-]+)\);/.exec(
+      base,
+    )?.[1];
+  assert.ok(shared, "the shared focus ring is gone from base.css");
+  const themed = new Map(
+    [
+      ...base.matchAll(
+        /:root\[data-theme="(\w+)"\][^{}]*\{\s*outline-color: var\(--([\w-]+)\) !important;/g,
+      ),
+    ].map((match) => [match[1], match[2]] as const),
+  );
+  return (theme: string) => themed.get(theme) ?? shared;
+}
+
+test("every focus ring holds 3:1 on every surface, in every theme", async () => {
   // A focused field draws the accent around it: its ring, and its edge
   // (fields use both --brand-blurple and its bright step). In the dark
   // themes the accent is no lighter than the 3:1 outline, so the edge alone
   // no longer says "focused"; the ring does (the tests below), and has to
-  // be seen on the surface it is drawn on.
-  //
-  // The gray theme's --brand-blurple is not checked: 2.5 to 2.7:1 on gray's
-  // lighter surfaces, and the colour of every focus ring on the site, so a
-  // decision about the theme's accent rather than about a field's outline.
+  // be seen on the surface it is drawn on. The bright step is a ring's
+  // colour in every theme (most rings name it); the accent is the shared
+  // ring's and `outline-brand`'s, except where a theme draws them in
+  // another (gray, the test after this one).
+  const ring = await ringToken();
   const failures: string[] = [];
   for (const theme of await themes()) {
-    const states = ["brand-blurple-bright"];
-    if (theme.name !== "gray") states.push("brand-blurple");
+    const states = new Set(["brand-blurple-bright", ring(theme.name)]);
     for (const state of states)
       for (const surface of await surfaces(theme.tokens)) {
         const ratio = contrast(
@@ -625,6 +647,189 @@ test("a text field keeps its ring after a click", async () => {
       new RegExp(`\\[type="${kind}"\\]`),
       `a ${kind} is not a text field`,
     );
+});
+
+/** A colour a ring may take in place of the accent: the accent itself. */
+const ACCENT_RING =
+  /^(?:var\(--(?:brand-blurple|brand-blurple-bright|control-hover-border)\)|rgb\(121 131 245 \/ \d+%\))$/;
+
+test("gray draws every accent ring in the bright step, and no other ring", async () => {
+  // The rings name the accent in three ways: the shared ring above, the
+  // `outline-brand` utility, and var(--brand-blurple) in the legacy sheets,
+  // unlayered and more specific. Gray recolours them in one rule, from the
+  // base layer with !important, which outranks the utilities and the
+  // unlayered sheets (important declarations run the layers backwards).
+  const base = await read("src/styles/base.css");
+  const start = base.indexOf(':root[data-theme="gray"]');
+  assert.ok(start >= 0, "gray's ring rule is gone");
+  assert.ok(
+    start > base.indexOf("@layer base {") &&
+      base.lastIndexOf("@layer", start) === base.indexOf("@layer base {"),
+    "gray's ring rule left the base layer",
+  );
+  const rule = base.slice(start, base.indexOf("}", start));
+  assert.match(
+    rule,
+    /\{\s*outline-color: var\(--brand-blurple-bright\) !important;\s*$/,
+  );
+  const parts = /:is\(([\s\S]*?)\):not\(([\s\S]*)\)\s*\{/.exec(rule);
+  assert.ok(parts, "the rule is no longer :is(...):not(...)");
+  const list = (text: string) =>
+    text
+      .split(/,(?![^(]*\))/)
+      .map((one) => one.trim().replace(/\s+/g, " "))
+      .filter(Boolean);
+  const [reach, spared] = [list(parts[1]), list(parts[2])];
+
+  // A focused element, and a frame that rings the field inside it: the
+  // field's parent (the legacy search boxes' label), the form around the
+  // label that holds it (the `.search-field-hit` searches, the catalogue's
+  // main search), or the frame carrying the ring utility.
+  assert.ok(reach.includes(":focus-visible"), reach.join(" | "));
+  const FIELD = String.raw`:is\(input, textarea, select, \[role="combobox"\]\):focus-visible`;
+  assert.ok(
+    reach.some((one) => new RegExp(`^:has\\(> ${FIELD}\\)$`).test(one)),
+    reach.join(" | "),
+  );
+  assert.ok(
+    reach.some((one) =>
+      new RegExp(`^:has\\( ?> label > ${FIELD} ?\\)$`).test(one),
+    ),
+    reach.join(" | "),
+  );
+  const failures: string[] = [];
+
+  // The legacy sheets' frames that draw the accent ring around a field,
+  // each checked against its markup for the branch that reaches it: the
+  // field's parent, or the parent of the label that holds it. A frame added
+  // later fails here until someone checks it the same way; the catalogue's
+  // main search was missed by a rule that named `.search-field-hit` alone.
+  const LEGACY_FRAMES: Record<string, "parent" | "label"> = {
+    ".status-screen-search label:focus-within": "parent",
+    ".birth-date-input:focus-within": "parent",
+    ".anonymous-age-form label > span:focus-within": "parent",
+    ".username-input:focus-within": "parent",
+    ".awards-search:focus-within": "parent",
+    ".catalog-search-main-form:has(input:focus-visible)": "label",
+    ".catalog-filter-search:focus-within": "parent",
+    ".library-copies-search:has(input:focus-visible)": "parent",
+    // The collection's form holds a `.search-field-hit` label; the series
+    // workspace's holds the input itself.
+    ".library-search:focus-within": "label",
+    // Base UI's select trigger, a direct child, has the combobox role.
+    ".library-sort:focus-within": "parent",
+    ".game-list-picker-search:focus-within": "parent",
+    ".list-add-game > label:focus-within": "parent",
+    ".list-collab-search:focus-within": "parent",
+    ".lists-toolbar-controls .lists-search:focus-within": "label",
+    ".profile-connections-search:focus-within": "label",
+    ".reviews-search:focus-within": "parent",
+    ".catalog-search-field:focus-within": "parent",
+    ".tierlist-pool-search:focus-within": "parent",
+  };
+  for (const file of await sources(/\.css$/)) {
+    if (/styles\/(?:tokens|base)\.css$/.test(file)) continue;
+    for (const { selectors, body } of rules(await read(file))) {
+      const colour = /\boutline(?:-color)?\s*:\s*(?:\d+px\s+solid\s+)?([^;]+);/
+        .exec(body)?.[1]
+        ?.trim()
+        .replace(/\s*!important$/, "");
+      if (colour !== "var(--brand-blurple)") continue;
+      for (const selector of selectors)
+        if (/:focus-within|:has\(/.test(selector) && !LEGACY_FRAMES[selector])
+          failures.push(
+            `${file}: ${selector} rings a frame in the accent and is not checked against gray's rule`,
+          );
+    }
+  }
+  for (const file of await sources(/\.tsx?$/))
+    for (const { token, variants, utility } of utilities(await read(file))) {
+      if (utility !== "outline-brand") continue;
+      const frame = variants.find((variant) =>
+        /^(?:focus-within|has-\[:focus(?:-visible)?\])$/.test(variant),
+      );
+      if (!frame) continue;
+      const covered = reach.some((one) => {
+        const named = /^\[class\*="([^"]+)"\]/.exec(one)?.[1];
+        return named !== undefined && token.includes(named);
+      });
+      if (!covered) failures.push(`${file}: ${token} is not recoloured`);
+    }
+
+  // A ring in another colour keeps it: every one the stylesheets and the
+  // markup draw is spared by name.
+  for (const file of await sources(/\.css$/)) {
+    if (/styles\/(?:tokens|base)\.css$/.test(file)) continue;
+    for (const { selectors, body } of rules(await read(file))) {
+      const colour = /\boutline(?:-color)?\s*:\s*(?:\d+px\s+solid\s+)?([^;]+);/
+        .exec(body)?.[1]
+        ?.trim()
+        .replace(/\s*!important$/, "");
+      if (!colour || /^(?:none|0)$/.test(colour) || ACCENT_RING.test(colour))
+        continue;
+      for (const selector of selectors) {
+        if (!/:focus|\[aria-invalid/.test(selector)) continue;
+        const element = selector.replace(/:focus(?:-visible|-within)?$/, "");
+        if (!spared.includes(element))
+          failures.push(
+            `${file}: ${selector} draws ${colour} and is not spared`,
+          );
+      }
+    }
+  }
+  for (const file of await sources(/\.tsx?$/))
+    for (const { token, variants, utility } of utilities(await read(file))) {
+      const colour = /^outline-([a-z]+(?:-[a-z]+)*)(?:\/\d+)?$/.exec(
+        utility,
+      )?.[1];
+      if (
+        !colour ||
+        /^(?:solid|dashed|dotted|double|none|hidden|brand|brand-bright)$/.test(
+          colour,
+        ) ||
+        colour.startsWith("offset")
+      )
+        continue;
+      if (
+        !variants.some(
+          (variant) => FOCUS.test(variant) || variant === "aria-invalid",
+        )
+      )
+        continue;
+      if (!spared.includes(`[class*="outline-${colour}"]`))
+        failures.push(`${file}: ${token} is not spared`);
+    }
+  assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
+});
+
+test("the Markdown editor's frame rings while its editor has focus", async () => {
+  // CodeMirror turns its own outline off, and the frame drew nothing in its
+  // place: a focused editor looked like an idle one. The frame takes a
+  // field's focus, after a click as after Tab, read from CodeMirror's class
+  // so the tabs and toolbar buttons inside it do not ring it too.
+  const sheet = rules(
+    await read("src/components/shared/markdown/styles/editor.css"),
+  );
+  const focused = sheet.find(({ selectors }) =>
+    selectors.includes(".md-editor:has(.cm-editor.cm-focused)"),
+  );
+  assert.ok(focused, "the editor's focused frame is gone");
+  assert.match(
+    focused.body,
+    /outline: 2px solid var\(--brand-blurple-bright\);/,
+  );
+  assert.match(focused.body, /outline-offset: 2px;/);
+  assert.match(focused.body, /border-color: var\(--brand-blurple-bright\);/);
+  assert.ok(
+    !sheet.some(({ selectors }) =>
+      selectors.some((selector) => /^\.md-editor:focus-within/.test(selector)),
+    ),
+    "a focused toolbar button would ring the whole editor",
+  );
+  const editor = await read(
+    "src/components/shared/markdown/markdown-editor.tsx",
+  );
+  assert.match(editor, /"&\.cm-focused": \{ outline: "none" \}/);
 });
 
 test("the maths agrees with the reference values", () => {

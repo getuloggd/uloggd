@@ -93,6 +93,27 @@ stands down while the field has focus (`hover:not-focus:` or
 `hover:not-focus-within:`) wherever it would otherwise win over the focus
 edge.
 
+Every focus ring holds 3:1 on every surface in every theme (decided
+2026-10-15). Gray's accent, `--brand-blurple`, is under that on gray's
+lighter surfaces, and it is the colour most rings name: the shared ring in
+`base.css`, `outline-brand`, and `var(--brand-blurple)` in the legacy
+sheets. Gray keeps the accent for buttons and fills and draws its rings in
+`--brand-blurple-bright`, through one rule in `base.css`: in the base layer
+with `!important`, so it outranks the utilities and the unlayered sheets
+alike, it recolours the outline of a focused element, of a field's parent
+frame (or the form around a `.search-field-hit` label), and of a frame
+carrying `focus-within:outline-brand` or
+`has-[:focus-visible]:outline-brand`. A legacy frame that wraps its field
+deeper than that keeps the accent: ring it with the utility, or name the
+bright step. It changes only the colour, so no
+outline appears where there was none and the pointer rule still hides a
+ring after a click. A ring in another colour (a danger or warning action,
+an invalid comment, the Spawnd button) is spared by name; a new one goes
+into that list, or `control-border-contrast.test.mts` fails. A new ring is
+simplest in `outline-brand-bright`, 3:1 in every theme as it is. A ring
+drawn as a box-shadow is not reached by the rule and names the bright step
+itself.
+
 A part of a page can take a theme of its own: `data-tone="dark"` or
 `data-tone="light"` on an element gives it and everything inside that
 theme's colours, whatever the visitor's theme (the profile's backgrounds use

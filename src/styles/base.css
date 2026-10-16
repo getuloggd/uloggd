@@ -135,6 +135,40 @@
     ) {
     outline: none !important;
   }
+  /* Gray's accent (#5865f2) is 2.2 to 3:1 on gray's lighter surfaces, under
+   the 3:1 a focus ring needs (WCAG 1.4.11), and it is the colour most rings
+   name: the rule above, `outline-brand` and the legacy sheets'
+   var(--brand-blurple). Gray keeps that accent for buttons and fills and
+   draws its rings in the bright step, 3.1:1 and up. From this layer with
+   !important, so it wins over the utilities and the unlayered sheets
+   alike; it changes only the colour, so an element with no outline still
+   has none, and the pointer rule's `outline: none` still hides a ring
+   after a click. A frame that rings the input inside it is the input's
+   parent (a search box's label), the form around the label that holds it
+   (the `.search-field-hit` searches, the catalogue's main search), or
+   carries the ring utility. A ring in another colour keeps it: a danger or
+   warning action, an invalid comment, the spoiler switch, the Spawnd
+   button. `control-border-contrast.test.mts` holds this list to the
+   stylesheets and the markup. */
+  :root[data-theme="gray"]
+    :is(
+      :focus-visible,
+      :has(> :is(input, textarea, select, [role="combobox"]):focus-visible),
+      :has(
+        > label > :is(input, textarea, select, [role="combobox"]):focus-visible
+      ),
+      [class*="focus-within:outline-brand"]:focus-within,
+      [class*="focus-visible]:outline-brand"]:has(:focus-visible)
+    ):not(
+      [class*="outline-danger"],
+      [class*="outline-warning"],
+      .profile-comment-composer textarea[aria-invalid="true"],
+      .profile-comment-inline-form textarea[aria-invalid="true"],
+      .review-spoiler-toggle > .ui-switch,
+      .game-spawnd-cta
+    ) {
+    outline-color: var(--brand-blurple-bright) !important;
+  }
   .sr-only {
     position: absolute;
     width: 1px;
