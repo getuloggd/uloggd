@@ -1,6 +1,8 @@
 "use client";
 
 import { RotateCcw, ShieldAlert, Undo2 } from "lucide-react";
+import { menuPanelClass } from "@/components/ui/dropdown-menu";
+import * as Popover from "@/components/ui/popover";
 import { statusPillClass } from "@/components/ui/status-pill";
 import type {
   ArcadePublishedItem,
@@ -32,7 +34,7 @@ import { StaffActionDialog } from "./staff-action-dialog";
  * staff put it back ("Devolver ao ar"); a hold `due` hides it within
  * minutes unless staff cancel it first, which the developer never learns.
  * Publicados and Acesso also say when a daily cap stopped the holds
- * (`ReportHoldCapsNotice`).
+ * (`ReportHoldCapsPill`, `ReportHoldCapsNotice`).
  */
 
 export type ReportHoldState = "applied" | "due";
@@ -469,69 +471,176 @@ function CapSentences({
   );
 }
 
+/** Whether a kind's cap stops holds now, by a full day or a cap of 0. */
+const capState = (line: ReportHoldCapLine) =>
+  line.full ? (line.standing.cap === 0 ? "zero" : "full") : "room";
+
+/** Each kind worth a word: its name, its pill and its sentences. */
+function CapLines({
+  lines,
+  lang,
+}: {
+  lines: ReportHoldCapLine[];
+  lang: UiLang;
+}) {
+  return (
+    <div className="grid min-w-0 flex-1 gap-2.5">
+      {lines.map((line) => (
+        <div
+          key={line.kind}
+          className="grid min-w-0 gap-1"
+          data-report-hold-cap={line.kind}
+          data-cap-state={capState(line)}
+        >
+          <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="min-w-0 font-semibold text-fg">
+              {capKindTitle(line.kind, lang)}
+            </span>
+            <span
+              className={statusPillClass({
+                tone: line.full ? "warning" : "neutral",
+              })}
+            >
+              {capPillText(line, lang)}
+            </span>
+          </p>
+          <p className="m-0 text-dim">
+            <CapSentences line={line} lang={lang} />
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The report holds against their daily caps (0132, `report_holds`), in
- * Publicados and in Acesso: said only while the mode is on and a kind in
- * force is full or left a reported game up in the last 24 hours, since a
- * cap is cheap to fill on purpose and staff must learn that auto-hide has
- * stopped without opening a game. Nothing otherwise. Publicados draws it as
- * a strip across the panel, as the global kill's; Acesso as a box in the
- * report holds card, beside the caps that set it.
+ * Acesso: said only while the mode is on and a kind in force is full or
+ * left a reported game up in the last 24 hours, since a cap is cheap to
+ * fill on purpose and staff must learn that auto-hide has stopped without
+ * opening a game. Nothing otherwise. A box in the report holds card, beside
+ * the caps that set it; Publicados says the same in its toolbar
+ * (`ReportHoldCapsPill`).
  */
 export function ReportHoldCapsNotice({
   caps,
   lang,
-  variant = "box",
 }: {
   caps: ArcadeReportHoldCaps | null | undefined;
   lang: UiLang;
-  variant?: "box" | "strip";
 }) {
   const now = useNow();
   const lines = reportHoldCapLines(caps, now);
   if (lines.length === 0) return null;
   return (
     <div
-      className={cn(
-        "flex min-w-0 items-start gap-2 border-warning/30 bg-warning/6 px-3.5 py-3 text-12 leading-relaxed",
-        variant === "box" ? "rounded-8 border" : "border-b",
-      )}
+      className="flex min-w-0 items-start gap-2 rounded-8 border border-warning/30 bg-warning/6 px-3.5 py-3 text-12 leading-relaxed"
       role="status"
-      data-report-hold-caps={variant}
+      data-report-hold-caps="box"
     >
       <ShieldAlert
         size={15}
         className="mt-0.5 flex-none text-warning"
         aria-hidden
       />
-      <div className="grid min-w-0 flex-1 gap-2.5">
-        {lines.map((line) => (
-          <div
-            key={line.kind}
-            className="grid min-w-0 gap-1"
-            data-report-hold-cap={line.kind}
-            data-cap-state={
-              line.full ? (line.standing.cap === 0 ? "zero" : "full") : "room"
-            }
-          >
-            <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="min-w-0 font-semibold text-fg">
-                {capKindTitle(line.kind, lang)}
-              </span>
-              <span
-                className={statusPillClass({
-                  tone: line.full ? "warning" : "neutral",
-                })}
-              >
-                {capPillText(line, lang)}
-              </span>
-            </p>
-            <p className="m-0 text-dim">
-              <CapSentences line={line} lang={lang} />
-            </p>
-          </div>
-        ))}
-      </div>
+      <CapLines lines={lines} lang={lang} />
     </div>
+  );
+}
+
+/**
+ * What Publicados' toolbar says of the caps, by the gravest kind: a full
+ * cap before one at 0 (which stops holds too, by a setting), and either
+ * before a cap with room again that left a game up.
+ */
+export function reportHoldCapsSummary(
+  lines: readonly ReportHoldCapLine[],
+  lang: UiLang,
+) {
+  const line =
+    lines.find((one) => capState(one) === "full") ??
+    lines.find((one) => capState(one) === "zero") ??
+    lines[0];
+  return {
+    state: capState(line),
+    name: tri(lang, "Ocultação", "Report holds", "Ocultación"),
+    value: capPillText(line, lang),
+  };
+}
+
+/**
+ * The caps in Publicados: a compact control at the end of the toolbar's
+ * row, the details (each kind, when it has room again, what it left up) in
+ * a popover. Rendered with the first rows, under the same rule as Acesso's
+ * box; the row was drawn before and keeps its height, so the list and the
+ * pane stay where they are. A strip under the toolbar used to push both
+ * down by its own height whenever a cap was full.
+ */
+export function ReportHoldCapsPill({
+  caps,
+  lang,
+  className,
+}: {
+  caps: ArcadeReportHoldCaps | null | undefined;
+  lang: UiLang;
+  className?: string;
+}) {
+  const now = useNow();
+  const lines = reportHoldCapLines(caps, now);
+  if (lines.length === 0) return null;
+  const summary = reportHoldCapsSummary(lines, lang);
+  const stops = summary.state !== "room";
+  return (
+    <Popover.Root>
+      <Popover.Trigger asChild>
+        <button
+          type="button"
+          className={consoleButtonClass({
+            size: "sm",
+            className: cn(
+              "flex-initial",
+              stops &&
+                "border-warning/40 bg-warning/10 text-fg hover:not-disabled:border-warning hover:not-disabled:bg-warning/18 hover:not-disabled:text-fg data-popup-open:border-warning",
+              className,
+            ),
+          })}
+          data-ui
+          data-report-hold-caps="pill"
+          data-cap-state={summary.state}
+        >
+          <ShieldAlert
+            size={13}
+            className={cn("flex-none", stops ? "text-warning" : "text-muted")}
+            aria-hidden
+          />
+          <span className="flex-none text-muted">{summary.name}</span>{" "}
+          <span className="min-w-0 truncate">{summary.value}</span>
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="end"
+          className={menuPanelClass(
+            "grid w-[min(360px,calc(100vw-24px))] gap-3 p-3.5 text-12 leading-relaxed",
+          )}
+          data-report-hold-caps="popover"
+        >
+          <Popover.Title className="m-0 flex items-center gap-2 text-13 font-[640] text-fg">
+            <ShieldAlert
+              size={15}
+              className="flex-none text-warning"
+              aria-hidden
+            />
+            {tri(
+              lang,
+              "Ocultação por denúncias",
+              "Report holds",
+              "Ocultación por denuncias",
+            )}
+          </Popover.Title>
+          <CapLines lines={lines} lang={lang} />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

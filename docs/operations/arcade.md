@@ -556,13 +556,13 @@ developers see until one goes on. Before turning one on, all of its row must
 be true. The legal texts are in `docs/legal/arcade-phase-2-drafts.md`; they
 move into the site only in the counsel revision (2i).
 
-| Switch                    | Its legal text live                                                                                                                   | Also before                                                                                                                                                                                                                                                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `allow_idn`               | Developer Terms section 1, the IDN paragraph                                                                                          | the 2b build on both replicas (an older replica's routes refuse every `xn--` host)                                                                                                                                                                                                                       |
-| `network_lookups`         | Developer Terms section 3 (the checks) and the Privacy Policy paragraph on lookups; the RIPD, LIA and record of processing cover them | RIPEstat's terms of use and IANA's RDAP bootstrap terms read, and the email to `stat@ripe.net` sent, by the owner (Network lookups, "Before turning it on"); the endpoints and the fields the code reads were checked against the live documentation on 2026-10-15                                       |
-| `min_domain_age_days` > 0 | as `network_lookups`                                                                                                                  | `network_lookups` on: the age comes from RDAP                                                                                                                                                                                                                                                            |
-| `report_hold_mode`        | Developer Terms section 8 (report holds), the Terms of Use line on reports and the Privacy Policy paragraph on report weight          | the 2b build on both replicas (only its worker settles holds); a reviewer reachable to decide holds within a day; `child_safety` before `all`; the threshold and both caps chosen knowing what fills them (one account fills the child safety cap, two the volume cap: Report holds, "What fills a cap") |
-| `open_publishing`         | Developer Terms section 2 with a new version, published by the 2i migration (`open_publishing_min_terms`)                             | the ECA Digital opinion and the other legal gates (`arcade.md` 14); a second named reviewer with a passkey; `report_hold_mode` at least `child_safety`; preferably `network_lookups` on with a domain age, so accounts that are not invited are judged on their domain                                   |
+| Switch                    | Its legal text live                                                                                                                   | Also before                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allow_idn`               | Developer Terms section 1, the IDN paragraph                                                                                          | the 2b build on both replicas (an older replica's routes refuse every `xn--` host)                                                                                                                                                                                                                                                                  |
+| `network_lookups`         | Developer Terms section 3 (the checks) and the Privacy Policy paragraph on lookups; the RIPD, LIA and record of processing cover them | RIPEstat's terms of use and IANA's RDAP bootstrap terms read, and the email to `stat@ripe.net` sent, by the owner (Network lookups, "Before turning it on"); the endpoints and the fields the code reads were checked against the live documentation on 2026-10-15                                                                                  |
+| `min_domain_age_days` > 0 | as `network_lookups`                                                                                                                  | `network_lookups` on: the age comes from RDAP                                                                                                                                                                                                                                                                                                       |
+| `report_hold_mode`        | Developer Terms section 8 (report holds), the Terms of Use line on reports and the Privacy Policy paragraph on report weight          | the 2b build on both replicas (only its worker settles holds); a reviewer reachable to decide holds within a day; `child_safety` before `all`; the threshold and both caps chosen knowing what fills them (at the defaults, five accounts fill the child safety cap, one hold each a day, and two the volume cap: Report holds, "What fills a cap") |
+| `open_publishing`         | Developer Terms section 2 with a new version, published by the 2i migration (`open_publishing_min_terms`)                             | the ECA Digital opinion and the other legal gates (`arcade.md` 14); a second named reviewer with a passkey; `report_hold_mode` at least `child_safety`; preferably `network_lookups` on with a domain age, so accounts that are not invited are judged on their domain                                                                              |
 
 Publisher blocks, the whole-domain denial on a ban and the terms
 re-acceptance flow have no switch: they work as soon as the 2b build is
@@ -579,7 +579,7 @@ A-labels). Replicas never download it. The first copy is list version
 Refresh it a few times a year, and whenever a hosting provider a game uses
 appears upstream as a public suffix (a provider missing from the copy reads
 as one ordinary domain, so a ban could deny all its customers' games, see
-"Open decisions"):
+"Decided, phase 2b"):
 
 1. On the workstation, `npm run psl:update` (it downloads
    `https://publicsuffix.org/list/public_suffix_list.dat`, refuses a short or
@@ -593,6 +593,18 @@ A refresh changes which domain a ban or a whole-domain entry denies from
 then on; entries already on the denylist stay as they were written. If a
 refresh shows that a denied `*.domain` is really a shared hosting suffix,
 an ADMIN lifts that entry in Acesso.
+
+**Spotting one without a refresh.** A ban's entries are in Acesso, "Hosts
+recusados", with the reason "Conta do desenvolvedor suspensa", and the
+`banned` line on the banned account's games lists them as `domains_denied`.
+A `*.domain` entry there is a shared host caught by mistake when its domain
+is a service that gives its customers subdomains (its own site says so, or
+unrelated accounts had games under it), or when a developer writes that a
+game on such a service is refused with "Este domínio não é aceito no
+Arcade" (`url_denied` with no `detail`). An ADMIN on a passkey session lifts
+it with "Tirar" (the banned account's exact hosts stay listed on their own
+entries), then checks whether the provider is in the upstream list yet
+(`npm run psl:update`).
 
 ### Publisher blocks
 
@@ -626,7 +638,8 @@ Any staff member adds an entry or makes a flag a denial; an ADMIN on a
 passkey session lifts one or makes a denial a flag (add it again with the
 other action). Entries act only on checks that looked the network up, so
 nothing happens while `network_lookups` is off, and a game already live is
-not hidden by a new entry (see "Open decisions"): suspend it if it must go.
+not hidden by a new entry (see "Decided, phase 2b"): suspend it if it must
+go.
 
 ### Network lookups
 
@@ -719,7 +732,7 @@ same day, the rest within two business days):
    before it does.
 
 When a cap stops a hold, the game stays up and its timeline gets
-"report_hold_capped". Publicados (a strip under the toolbar) and Acesso (a
+"report_hold_capped". Publicados (a pill at the end of the toolbar's filter row, details in a popover) and Acesso (a
 box at the top of "Ocultação por denúncias") also say it, so nobody has to
 open a game to learn that auto-hide stopped: for each kind the mode has on,
 while its cap is full ("Limite cheio", or "Limite em 0", which only changing
@@ -737,10 +750,11 @@ purpose. With the defaults:
 - **Child safety (cap 5)**: one `CHILD_SAFETY` report holds a game when its
   reporter is at least 7 days old, has a verified email, has no poor record
   (a new account has none) and played the game for 30 active seconds in the
-  week before. One such account that plays five games for 30 seconds each
-  and reports each fills the cap: those five games go off the air until
+  week before. Each reporter starts at most one child safety hold in 24
+  hours (0132), so five such accounts, each playing a game for 30 seconds
+  and reporting it, fill the cap: those five games go off the air until
   staff look, and for the rest of the 24 hours a real child safety report
-  hides nothing. Its record turns poor only after staff dismiss three of its
+  hides nothing. A record turns poor only after staff dismiss three of its
   reports.
 - **Volume (threshold 3.0, cap 5)**: a `SCAM` or `CHILD_SAFETY` report after
   play weighs 1.5 (1 for the play, 1 for a clean record, 1.5 for the
@@ -759,54 +773,79 @@ holds.
 ## Open decisions, phase 2b
 
 Behaviour as built, which the owner has not confirmed. Each is a scope
-question, not a bug; changing one is a later migration.
+question, not a bug; changing one is a later migration. The others were
+decided on 2026-10-15 (below).
 
-- **Live games stay live.** Turning `allow_idn` off, adding a network
-  denial, raising `min_domain_age_days` or blocking a publisher refuses new
-  submissions and go-lives, but hides no game already live: re-checks and
-  checks do not consult them. Staff suspend a game that must go.
-- **A ban can catch a shared host.** A ban's whole-domain denial (`*.domain`)
-  is decided with the vendored Public Suffix List. A shared hosting domain
-  missing from it reads as one customer's domain, so a ban can deny every
-  later account's games under it until an admin lifts the entry (another
-  account with a game there that it has not removed withholds it). Keep the
-  list fresh; lift such an entry when it shows up.
 - **A withheld domain stays open.** Only its exact hosts are denied; a new
   subdomain under it is marked "Rede a conferir" in the queue while the ban
   lasts, and nothing marks it once the ban ends. A second account that keeps
   a draft game there withholds the domain as a stranger's would; denying the
   domain whole is then an admin's `*.domain` entry.
-- **One account can fill the child safety cap** (Report holds, "What fills a
-  cap"): no limit stops one reporter from starting several holds a day. A
-  per-reporter limit (one child safety hold a day, say) would close it; it is
-  not built.
 - **Open publishing off** takes submitting and going live back to the
   invited accounts (0130's publisher gate), not only enabling: accounts that
   are not invited keep their games and drafts, and so does an account whose
   invitation is withdrawn, which until 0130 could still submit.
-- **The top-level label** is exempt from the whole-script look-alike rule
-  (`.рус` and `.ком` are Cyrillic words made of Latin look-alikes), never from
-  the uloggd rule.
-- **No email when a hold hides a game**: the developer gets the inbox notice
-  and a push. Releasing a hold mails "back on Arcade", with staff's reason as
-  the note.
-- **The worker forgets no cache** for a game it hides, so it may launch and
-  beat for up to 30 s more. A route the worker posts to, which settles and
-  forgets, would close that gap.
 - **Report holds as designed**: caps over a rolling 24 hours, not a calendar
   day; a hold on a game hidden for failing checks replaces that reason, and
   releasing it relists the game and re-checks it at once; the 7-day shield
   comes only from a release, not from a restore after a suspension; a child
-  safety hold has no shield; "Cancelar ocultação" and dismissing every open
-  report of the game (not only those that counted, offered ticked only in
-  the game's case) are the console's choices. Narrowing the dismissal to
-  the reports the hold counted is undecided.
-- **Domains under a private suffix** (`me.github.io`) are not known to their
-  registry's RDAP, so their age is never known. Building an ICANN-only
-  registrable domain for RDAP is undecided.
-- **Network lookups fail open towards the last good answer**: a failed lookup
-  keeps the older answer that did not fail, so a denied registrar or network
-  cannot dodge the verdict by making its lookup fail.
+  safety hold has no shield; "Cancelar ocultação", which drops a due hold,
+  is the console's choice. What "Devolver ao ar" dismisses is decided
+  (below).
+
+## Decided, phase 2b
+
+The owner decided these on 2026-10-15. Each says what stays as it is (or
+what was built) and why; reopening one is a new decision, and changing it a
+later migration.
+
+- **Live games stay live.** Turning `allow_idn` off, adding a network
+  denial, raising `min_domain_age_days` or blocking a publisher refuses new
+  submissions and go-lives, but hides no game already live: re-checks and
+  checks do not consult them. Staff suspend a game that must go. Why:
+  re-review sampling and staff's actions (Suspender, the kill switch) already
+  reach a live game, and hiding on a list change would let one entry take
+  many games down with nobody reviewing them.
+- **A ban can catch a shared host.** A ban's whole-domain denial (`*.domain`)
+  is decided with the vendored Public Suffix List. A shared hosting domain
+  missing from it reads as one customer's domain, so a ban can deny every
+  later account's games under it until an admin lifts the entry (another
+  account with a game there that it has not removed withholds it). Why: an
+  ADMIN lifts such an entry from Acesso, and "Public Suffix List" above says
+  how to spot one and keep the list fresh.
+- **The top-level label** is exempt from the whole-script look-alike rule,
+  never from the uloggd rule. Why: Cyrillic top-level domains such as `.рус`
+  and `.ком` are words made of Latin look-alikes, so the rule would refuse
+  every host under them.
+- **No email when a hold hides a game**: the developer gets the inbox notice
+  and a push. Releasing a hold mails "back on Arcade", with staff's reason as
+  the note. Why: the inbox and the push already tell the developer, and an
+  email would say less than the notice.
+- **The worker forgets no cache** for a game it hides, so the game may launch
+  and beat for up to 30 s more. Why: the Redis keys expire within 30 s, and
+  the first heartbeat after that reads the game closed and ends its plays. A
+  route the worker posts to, which settles and forgets, would close the gap
+  if it ever matters.
+- **"Devolver ao ar" dismisses every open report of the game**, not only
+  those the hold counted, when "Descartar todas as denúncias abertas do
+  jogo" is ticked: the label says so, and the box starts ticked in the
+  game's case, which lists the reports, and unticked in Publicados, which
+  does not. Why: narrowing it to the counted reports needs the hold to
+  record them, which can come later.
+- **Domains under a private suffix** (`me.github.io`) record `not_found` (or
+  `no_service`) from RDAP, so their age is never known and
+  `min_domain_age_days` never refuses them; no ICANN-only registrable domain
+  is built for RDAP. Why: the age RDAP could give is the provider's
+  (`github.io`), which says nothing about its customer's subdomain.
+- **Network lookups fall back to the last good answer**: a failed lookup
+  keeps the older answer that did not fail, and the next check retries. Why:
+  a denied registrar or network cannot dodge the verdict by making its
+  lookup fail.
+- **One child safety hold per reporter in 24 hours**, built in 0132. Before
+  it, one account could fill the child safety cap alone (Report holds, "What
+  fills a cap"). Why: one account should not take several games off the air
+  and leave the rest of the day without auto-hide, while a first child
+  safety report from a reporter who qualifies still holds the game.
 
 ## Publishing @uloggd/arcade-sdk (owner only; agents never publish)
 
@@ -841,8 +880,9 @@ does.
 - [ ] Add the development URL's player path to the Cloudflare cache bypass
       and no-injection rules: a precondition of the deploy (above).
 - [ ] Add the JWKS skip rule if it is still missing.
-- [ ] Run the manual Local Network Access check after the deploy and fill in
-      its table (above).
+- [ ] Run the manual Chrome Local Network Access check on the development
+      URL's page after the deploy, and fill in its table (Phase 0 browser
+      matrix, "Development URL, to verify after the deploy").
 - [ ] Publish `@uloggd/arcade-sdk` 0.2.0 (above), before the deploy that
       carries the docs.
 - [ ] Name a second reviewer with a passkey in Acesso, so the
@@ -863,7 +903,9 @@ does.
       were checked on 2026-10-15.
 - [ ] Send `docs/legal/arcade-phase-2-drafts.md` to counsel; each switch
       waits for its text.
-- [ ] Decide the open decisions above, or confirm them.
+- [ ] Decide the decisions still open ("Open decisions, phase 2b"), or
+      confirm them. The rest were decided on 2026-10-15 ("Decided, phase
+      2b").
 - [ ] Refresh the Public Suffix List when needed (`npm run psl:update`, then
       commit); the copy in the build is from 2026-10-15.
 

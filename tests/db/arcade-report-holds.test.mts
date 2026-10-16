@@ -99,6 +99,22 @@ type Reporter = {
 };
 
 /**
+ * A live play of the game by `who`, `seconds` of it active, started an hour
+ * ago. Answers its instance; the caller is left as the superuser.
+ */
+async function playOf(tx: Tx, who: string, slug: string, seconds: number) {
+  const record = await launch(tx, who, "live", slug);
+  await asSuperuser(tx);
+  await tx.query(
+    `update public.arcade_plays
+        set active_seconds = $2, started_at = now() - interval '1 hour', last_seen_at = now()
+      where id = $1`,
+    [record.instance_id, seconds],
+  );
+  return record.instance_id;
+}
+
+/**
  * An account that will report the game: 30 days old with a verified email,
  * unless told otherwise, with the play and the record asked for. Answers
  * the account and its play (null without one). The caller is left as the
@@ -125,18 +141,7 @@ async function reporter(
       'update uloggd_auth."user" set email_verified = false where id = $1',
       [id],
     );
-  let instance: string | null = null;
-  if (played > 0) {
-    const record = await launch(tx, id, "live", slug);
-    instance = record.instance_id;
-    await asSuperuser(tx);
-    await tx.query(
-      `update public.arcade_plays
-          set active_seconds = $2, started_at = now() - interval '1 hour', last_seen_at = now()
-        where id = $1`,
-      [instance, played],
-    );
-  }
+  const instance = played > 0 ? await playOf(tx, id, slug, played) : null;
   if (upheld + dismissed > 0) {
     const somebody = await person(tx);
     await tx.query(
@@ -463,7 +468,7 @@ test(
         "CHILD_SAFETY",
       );
       assert.equal((await holdOf(tx, subject.app)).due_in, null);
-      const { reporter: player } = await trustedReport(
+      const { reporter: player, report: started } = await trustedReport(
         tx,
         subject,
         "CHILD_SAFETY",
@@ -486,6 +491,9 @@ test(
           reporters: 2,
           window_hours: 24,
           top_reason: "CHILD_SAFETY",
+          // The report that started it, not the other two, and by id: the
+          // line names no account.
+          child_safety_reports: [started],
         },
       });
       assert.deepEqual(await notices(tx, subject.owner, subject.app), [
@@ -519,6 +527,143 @@ test(
         await act(tx, role, role === "anon" ? null : subject.owner);
         assert.match((await refusal(tx, SETTLE)) ?? "", /^42501/);
       }
+    });
+  },
+);
+
+test(
+  "one reporter starts one child safety hold a day, and their next child safety report weighs towards a volume hold only",
+  skip,
+  async () => {
+    await withRollback(async (tx) => {
+      await quietHolds(tx);
+      await arcadeSettings(tx, HOLDS_ON);
+      const first = await game(tx);
+      const second = await game(tx);
+      const third = await game(tx);
+      // One account the hold trusts (30 days old, a verified email, a clean
+      // record) that played all three games.
+      const one = await reporter(tx, first.slug, { played: 60 });
+      const on = async (subject: { slug: string }) => ({
+        id: one.id,
+        instance: await playOf(tx, one.id, subject.slug, 60),
+      });
+      const onSecond = await on(second);
+      const onThird = await on(third);
+
+      // Before either hold applies, both games are due for child safety...
+      const started = await report(tx, one, first.app, "CHILD_SAFETY");
+      await report(tx, onSecond, second.app, "CHILD_SAFETY");
+      for (const subject of [first, second]) {
+        const due = await holdOf(tx, subject.app);
+        assert.equal(due.kind, "child_safety");
+        assert.ok(due.due_in !== null);
+      }
+
+      // ...and the worker, finding both due in one run, hides the first
+      // only. The second's hold is dropped as no longer reached: no cap
+      // stopped it, so no line says one did.
+      await tx.query(
+        `update public.arcade_apps
+            set report_hold_due_at = case id
+                  when $1 then now() - interval '2 seconds'
+                  when $2 then now() - interval '1 second'
+                  else now() + interval '1 hour' end
+          where report_hold_due_at is not null`,
+        [first.app, second.app],
+      );
+      await act(tx, "backend");
+      const hid = await tx.query<{ app_id: string }>(SETTLE);
+      assert.deepEqual(
+        hid.map((row) => row.app_id),
+        [first.app],
+      );
+      const held = await holdOf(tx, first.app);
+      assert.deepEqual(
+        [held.status, held.hidden_reason, held.kind],
+        ["hidden", "reports", "child_safety"],
+      );
+      const [line] = await holdLines(tx, first.app);
+      assert.equal(line.metadata.hold, "child_safety");
+      assert.deepEqual(line.metadata.child_safety_reports, [started]);
+      const dropped = await holdOf(tx, second.app);
+      assert.deepEqual(
+        [dropped.status, dropped.hidden_reason, dropped.due_in],
+        ["listed", null, null],
+      );
+      assert.deepEqual(await holdLines(tx, second.app), []);
+
+      // Staff put the first game back and dismiss the report that started
+      // its hold. The reporter stays marked for the day all the same, so a
+      // dismissal is no way to start another: the mark reads the line, not
+      // whether the report is still open.
+      const moderator = await staffMember(tx, { reviewer: false });
+      await act(tx, "authenticated", moderator, PASSKEY);
+      assert.equal(
+        await refusalDetail(tx, MODERATE, [
+          first.app,
+          "release_hold",
+          "denúncia sem fundamento",
+          "verificado",
+          [started],
+        ]),
+        null,
+      );
+      assert.equal((await holdOf(tx, first.app)).status, "listed");
+      const [{ status }] = await tx.query<{ status: string }>(
+        "select status::text as status from public.reports where id = $1",
+        [started],
+      );
+      assert.equal(status, "DISMISSED");
+
+      // A child safety report after the hold applied, and after its report
+      // was dismissed, reaches none at all.
+      await report(tx, onThird, third.app, "CHILD_SAFETY");
+      assert.equal((await holdOf(tx, third.app)).due_in, null);
+      assert.deepEqual(await holdLines(tx, third.app), []);
+      // It still weighs as any report does, and with a second person's scam
+      // the two reach a volume hold, whose line keeps no reports.
+      assert.equal((await weights(tx, third.app)).get(one.id), 1.5);
+      await trustedReport(tx, third, "SCAM");
+      assert.equal((await holdOf(tx, third.app)).kind, "volume");
+      assert.equal(await settle(tx, third.app), true);
+      const [volumeLine] = await holdLines(tx, third.app);
+      assert.equal(volumeLine.metadata.hold, "volume");
+      assert.equal("child_safety_reports" in volumeLine.metadata, false);
+
+      // Somebody else's child safety report holds the second game, and its
+      // line keeps that report alone.
+      const { report: other } = await trustedReport(tx, second, "CHILD_SAFETY");
+      assert.ok((await holdOf(tx, second.app)).due_in !== null);
+      assert.equal(await settle(tx, second.app), true);
+      const [secondLine] = await holdLines(tx, second.app);
+      assert.deepEqual(
+        [secondLine.metadata.hold, secondLine.metadata.child_safety_reports],
+        ["child_safety", [other]],
+      );
+
+      // Two people, two games: both held for child safety.
+      for (const subject of [await game(tx), await game(tx)]) {
+        await trustedReport(tx, subject, "CHILD_SAFETY");
+        assert.equal(await settle(tx, subject.app), true);
+        const both = await holdOf(tx, subject.app);
+        assert.deepEqual(
+          [both.hidden_reason, both.kind],
+          ["reports", "child_safety"],
+        );
+      }
+
+      // A day after their hold, the first reporter can start another.
+      await tx.query(
+        `update public.arcade_app_events set at = at - interval '25 hours'
+          where app_id = $1 and kind = 'auto_hidden'`,
+        [first.app],
+      );
+      const later = await game(tx);
+      await report(tx, await on(later), later.app, "CHILD_SAFETY");
+      const again = await holdOf(tx, later.app);
+      assert.equal(again.kind, "child_safety");
+      assert.ok(again.due_in !== null);
     });
   },
 );

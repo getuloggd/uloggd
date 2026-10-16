@@ -981,7 +981,14 @@ staff-only `report_hold_capped` line, once a day per game and kind, and the
 published page and the access overview carry `report_holds`
 (`private.arcade_report_hold_caps`: the mode and, per kind, `used`, `cap`,
 `full`, `room_at`, `stopped` and `stopped_at`), so staff see that auto-hide
-stopped without opening the game.
+stopped without opening the game. A `CHILD_SAFETY` report counts towards a
+child safety hold only when its reporter started no other one in the last 24
+hours (`private.arcade_report_hold_child_safety_reports`, read at the report
+and again at the settle, which hides one reporter's two due games once): a
+child safety hold's `auto_hidden` line keeps the ids of the reports that
+started it (`child_safety_reports`, report ids, so the line names no account
+and a deleted account's reports leave with it), so one account cannot fill
+that cap alone, and the report still weighs towards a volume hold.
 `moderate_arcade_app`'s `release_hold` (any staff member, passkey) puts an
 applied hold's game back or drops a due one (a staff-only
 `report_hold_released` line), dismisses the open reports it names (at most

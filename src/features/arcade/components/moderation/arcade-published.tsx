@@ -70,7 +70,7 @@ import { CheckDiff } from "./check-diff";
 import { CheckDetails } from "./check-result";
 import {
   ReleaseHoldAction,
-  ReportHoldCapsNotice,
+  ReportHoldCapsPill,
   ReportHoldPill,
   reportHoldState,
   reportHoldText,
@@ -110,8 +110,8 @@ export function publishedStateLabel(state: ArcadePublishedState, lang: UiLang) {
  * hid (0132). The list narrows to a state: the games hidden by reports,
  * those with open reports, the suspended ones. Every read also says how
  * the report holds stand against their caps, whatever the filter, and a
- * cap that stopped them is said under the toolbar. The global kill, which
- * closes every game at once, is for admins.
+ * cap that stopped them is said by a pill in the toolbar. The global kill,
+ * which closes every game at once, is for admins.
  */
 export function ArcadePublished({
   lang,
@@ -129,7 +129,7 @@ export function ArcadePublished({
   const [next, setNext] = useState<string | null>(null);
   const [failure, setFailure] = useState<ArcadeFailure | null>(null);
   // The caps from the newest read, kept while a filter or a search reads
-  // again, so the strip under the toolbar does not blink with the rows.
+  // again, so the pill in the toolbar does not blink with the rows.
   const [caps, setCaps] = useState<ArcadeReportHoldCaps | null>(null);
   const [search, setSearch] = useState("");
   const [searched, setSearched] = useState("");
@@ -258,10 +258,15 @@ export function ArcadePublished({
   return (
     <div data-arcade-published>
       {actorRole === "ADMIN" && <GlobalKill lang={lang} />}
-      <div className="grid min-w-0 gap-2 border-b border-line px-2.5 py-2 sm:flex sm:items-center sm:px-3">
+      {/* The search, then the filter with the caps' pill at the row's end,
+          on a row of their own until the search leaves room beside them
+          (`lg`). The pill lands with the first rows into space the row
+          already had, so nothing drawn before it moves: not the list, not
+          the pane, not the filter. */}
+      <div className="grid min-w-0 gap-2 border-b border-line px-2.5 py-2 sm:px-3 lg:flex lg:items-center">
         <form
           role="search"
-          className="flex min-w-0 flex-1 items-center gap-2"
+          className="flex min-w-0 flex-1 items-center gap-2 lg:max-w-md"
           onSubmit={(event) => {
             event.preventDefault();
             setItems(null);
@@ -295,24 +300,26 @@ export function ArcadePublished({
             {uiText(lang).search}
           </button>
         </form>
-        <ConsoleSelect
-          label={tri(lang, "Estado", "State", "Estado")}
-          value={state}
-          options={ARCADE_PUBLISHED_STATES.map((one) => ({
-            value: one,
-            label: publishedStateLabel(one, lang),
-          }))}
-          onChange={(value) => {
-            const picked = ARCADE_PUBLISHED_STATES.find((one) => one === value);
-            if (!picked || picked === state) return;
-            setItems(null);
-            setState(picked);
-          }}
-        />
+        <div className="flex min-w-0 items-center gap-2 lg:flex-1">
+          <ConsoleSelect
+            label={tri(lang, "Estado", "State", "Estado")}
+            value={state}
+            options={ARCADE_PUBLISHED_STATES.map((one) => ({
+              value: one,
+              label: publishedStateLabel(one, lang),
+            }))}
+            onChange={(value) => {
+              const picked = ARCADE_PUBLISHED_STATES.find(
+                (one) => one === value,
+              );
+              if (!picked || picked === state) return;
+              setItems(null);
+              setState(picked);
+            }}
+          />
+          <ReportHoldCapsPill caps={caps} lang={lang} className="ml-auto" />
+        </div>
       </div>
-      {/* Under the toolbar rather than above it: it lands with the first
-          rows, so the search field never moves down once it is drawn. */}
-      <ReportHoldCapsNotice caps={caps} lang={lang} variant="strip" />
 
       <div className="lg:grid lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
         <div className="min-w-0 lg:border-r lg:border-line">

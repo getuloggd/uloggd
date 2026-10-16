@@ -27,12 +27,15 @@
 --  4. A hold. `volume` (mode `all`): the weights reach the threshold, from
 --     at least two people, and staff have not released a hold of the game in
 --     the last 7 days. `child_safety` (mode `child_safety` or `all`): one
---     CHILD_SAFETY report by somebody who played the game and whose record
---     is not poor. Each kind has its own cap of holds in 24 hours; a hold the
---     cap stops writes a `report_hold_capped` line on the game's timeline,
---     once a day, and the published games and the access view say how each
---     cap stands (`report_holds`), so staff know auto-hide stopped without
---     opening the game it stopped for.
+--     CHILD_SAFETY report by somebody who played the game, whose record is
+--     not poor and who has not started another child safety hold in the last
+--     24 hours (the hold's `auto_hidden` line keeps the reports that started
+--     it), so one account cannot fill that cap alone; such a report still
+--     weighs towards a volume hold. Each kind has its own cap of holds in
+--     24 hours; a hold the cap stops writes a `report_hold_capped` line on
+--     the game's timeline, once a day, and the published games and the
+--     access view say how each cap stands (`report_holds`), so staff know
+--     auto-hide stopped without opening the game it stopped for.
 --  5. report_arcade_app schedules a hold under the app's lock, a random one
 --     to ten minutes ahead, so its moment does not point at the report;
 --     settle_arcade_report_holds, run by the Arcade worker, looks again then
@@ -501,17 +504,63 @@ AS $$
   )
 $$;
 
+-- Whether the account started a child safety hold in the last 24 hours: a
+-- report of theirs is among those the hold's `auto_hidden` line kept
+-- (`child_safety_reports`, report ids rather than accounts, so the line
+-- names nobody and an account's reports leave with it). The lines are the
+-- ones the child safety cap counts, so a few, and never more than 50.
+CREATE OR REPLACE FUNCTION private.arcade_reporter_started_child_safety_hold(reporter uuid)
+RETURNS boolean LANGUAGE sql STABLE SET search_path = ''
+AS $$
+  select exists (
+    select 1
+      from public.arcade_app_events e
+      cross join lateral jsonb_array_elements_text(
+        case when jsonb_typeof(e.metadata -> 'child_safety_reports') = 'array'
+          then e.metadata -> 'child_safety_reports' else '[]'::jsonb end
+      ) as held(report_id)
+      join public.reports r on r.id = held.report_id::uuid
+     where e.kind = 'auto_hidden'
+       and e.at > now() - interval '24 hours'
+       and e.metadata ->> 'reason' = 'reports'
+       and e.metadata ->> 'hold' = 'child_safety'
+       and r.reporter_id = reporter
+  )
+$$;
+
+-- The CHILD_SAFETY reports that bring the game to a child safety hold now:
+-- counting reports from somebody who played the game (base 1), whose record
+-- is not poor (at least 1) and who has not started another child safety
+-- hold in the last 24 hours. Without the last condition one account that
+-- played five games could fill the cap and switch child safety auto-hide
+-- off for everyone for the day; their report still weighs towards a volume
+-- hold as any other. Oldest first.
+CREATE OR REPLACE FUNCTION private.arcade_report_hold_child_safety_reports(app public.arcade_apps)
+RETURNS uuid[] LANGUAGE sql STABLE SET search_path = ''
+AS $$
+  select coalesce(array_agg(r.id order by r.created_at, r.id), '{}'::uuid[])
+    from public.reports r
+   where r.content_type = 'ARCADE_APP' and r.content_id = app.id
+     and r.status in ('OPEN', 'REVIEWING')
+     and r.reason::text = 'CHILD_SAFETY'
+     and private.arcade_report_qualifies(r, app)
+     and private.arcade_report_base(r, app.id) >= 1
+     and private.arcade_reporter_trust(r.reporter_id) >= 1
+     and not private.arcade_reporter_started_child_safety_hold(r.reporter_id)
+$$;
+
 -- The kinds of hold the reports against the game reach now, the caps and
 -- the game's own state aside: `child_safety` (mode child_safety or all) when
--- a CHILD_SAFETY report counts from somebody who played the game and whose
--- record is not poor; `volume` (mode all) when the weights reach the
--- threshold from at least two people and staff have not put the game back
--- in the last 7 days. Child safety first.
+-- a CHILD_SAFETY report counts from somebody who played the game, whose
+-- record is not poor and who started no other child safety hold in the last
+-- 24 hours (private.arcade_report_hold_child_safety_reports); `volume` (mode
+-- all) when the weights reach the threshold from at least two people and
+-- staff have not put the game back in the last 7 days. Child safety first.
 CREATE OR REPLACE FUNCTION private.arcade_report_hold_triggers(app public.arcade_apps)
 RETURNS text[] LANGUAGE sql STABLE SET search_path = ''
 AS $$
   with q as (
-    select r.reporter_id, r.reason::text as reason, f.base, f.trust,
+    select r.reporter_id,
            f.base * f.trust * private.arcade_report_reason_factor(r.reason::text) as weight
       from public.reports r
       cross join lateral (
@@ -524,7 +573,7 @@ AS $$
   )
   select array_remove(array[
     case when s.report_hold_mode in ('child_safety', 'all')
-          and exists (select 1 from q where q.reason = 'CHILD_SAFETY' and q.base >= 1 and q.trust >= 1)
+          and cardinality(private.arcade_report_hold_child_safety_reports(app)) > 0
       then 'child_safety' end,
     case when s.report_hold_mode = 'all'
           and coalesce((select sum(q.weight) from q), 0) >= s.report_hold_threshold
@@ -858,10 +907,13 @@ $$;
  * minute): up to `max_apps` games, each looked at again under its lock. One
  * the reports still bring to a hold the caps allow is hidden with reason
  * `reports`, its timeline gets `auto_hidden` (no actor; the hold's kind, how
- * many people reported it in how many hours, and the reason most gave) and
- * its developer the actor-less `arcade_app_hidden`. A hold the reports no
- * longer reach (dismissed, the switch turned off, the game suspended or
- * hidden otherwise meanwhile) is dropped, and one the caps stop writes its
+ * many people reported it in how many hours, the reason most gave and, for
+ * a child safety hold, the ids of the reports that started it, which keep
+ * their reporters from starting another for 24 hours) and its developer the
+ * actor-less `arcade_app_hidden`. A hold the reports no longer reach
+ * (dismissed, the switch turned off, the game suspended or hidden otherwise
+ * meanwhile, or its child safety reporters having started another child
+ * safety hold since) is dropped, and one the caps stop writes its
  * line. Either way the hold is no longer due. Answers the games it hid, so
  * the worker forgets their cached state.
  *
@@ -882,6 +934,7 @@ declare
   triggers text[];
   hold text;
   summary jsonb;
+  started jsonb;
 begin
   if not pg_try_advisory_xact_lock(hashtextextended('arcade_report_holds', 0)) then
     return;
@@ -920,6 +973,12 @@ begin
     end if;
 
     summary := private.arcade_report_hold_summary(the_app);
+    -- The reports that started a child safety hold, kept on its line. The
+    -- next game of this loop already sees the line, so one reporter's two
+    -- games due in the same run are not both held for child safety.
+    started := case when hold = 'child_safety' then jsonb_build_object(
+      'child_safety_reports', to_jsonb(private.arcade_report_hold_child_safety_reports(the_app))
+    ) else '{}'::jsonb end;
     update public.arcade_apps a
        set status = 'hidden', hidden_reason = 'reports',
            report_hold_due_at = null, report_hold_kind = hold,
@@ -933,7 +992,7 @@ begin
       'reporters', coalesce((summary ->> 'reporters')::integer, 0),
       'window_hours', (select s.report_hold_window_hours from private.arcade_settings s where s.id),
       'top_reason', summary ->> 'top_reason'
-    ));
+    ) || started);
     perform private.arcade_notify(the_app.id, 'arcade_app_hidden');
     app_id := the_app.id;
     slug := the_app.slug;
@@ -1627,6 +1686,8 @@ REVOKE ALL ON FUNCTION
   private.arcade_report_weight(public.reports, public.arcade_apps),
   private.arcade_report_hold_summary(public.arcade_apps),
   private.arcade_report_hold_open(public.arcade_apps),
+  private.arcade_reporter_started_child_safety_hold(uuid),
+  private.arcade_report_hold_child_safety_reports(public.arcade_apps),
   private.arcade_report_hold_triggers(public.arcade_apps),
   private.arcade_report_hold_capped(text),
   private.arcade_report_hold_pick(text[]),

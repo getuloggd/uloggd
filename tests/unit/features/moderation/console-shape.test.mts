@@ -24,9 +24,14 @@ test("the console's skeleton draws its sections, the queue's tabs and the view a
   // "Todos"), as the shared tab boxes.
   assert.match(skeletons, /<TabBarSkeleton\s+count=\{4\}/);
   assert.match(skeletons, /<TabBarSkeleton count=\{6\}/);
-  // It reads the view from the address, like the page, and draws that one.
-  assert.match(loading, /parseQueueState\(useSearchParams\(\)\)\.view/);
-  assert.match(loading, /<ViewSkeleton view=\{view\} \/>/);
+  // It reads the view, and the Arcade view's tab, from the address, like the
+  // page, and draws that one.
+  assert.match(
+    loading,
+    /const \{ view, arcade \} = parseQueueState\(useSearchParams\(\)\)/,
+  );
+  assert.match(loading, /<ViewSkeleton view=\{view\} arcade=\{arcade\} \/>/);
+  assert.match(skeletons, /<ArcadeViewSkeleton tab=\{arcade\} \/>/);
   // The same frame as the console, which fills the window for the queue.
   assert.match(loading, /className=\{consoleFrameClass\(view\)\}/);
   const console = await read(`${COMPONENTS}/moderation-console.tsx`);

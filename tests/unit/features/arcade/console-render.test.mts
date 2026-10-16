@@ -46,8 +46,10 @@ import {
 } from "@/features/arcade/components/moderation/release-facts";
 import {
   ReportHoldCapsNotice,
+  ReportHoldCapsPill,
   releaseHoldOption,
   reportHoldCapLines,
+  reportHoldCapsSummary,
   reportHoldState,
   reportHoldText,
 } from "@/features/arcade/components/moderation/report-hold";
@@ -804,8 +806,12 @@ const holdCaps = (
 const capsNotice = (
   lang: (typeof LANGS)[number],
   caps: ArcadeReportHoldCaps | null,
-  variant?: "box" | "strip",
-) => render(createElement(ReportHoldCapsNotice, { caps, lang, variant }));
+) => render(createElement(ReportHoldCapsNotice, { caps, lang }));
+
+const capsPill = (
+  lang: (typeof LANGS)[number],
+  caps: ArcadeReportHoldCaps | null,
+) => render(createElement(ReportHoldCapsPill, { caps, lang }));
 
 /** Acesso with these caps, the mode in the settings matching theirs. */
 const accessWithCaps = (
@@ -842,6 +848,7 @@ test("a report hold cap says nothing while the holds are off or have room", () =
   assert.deepEqual(reportHoldCapLines(null, Date.now()), []);
   for (const lang of LANGS) {
     assert.equal(capsNotice(lang, off), "", lang);
+    assert.equal(capsPill(lang, off), "", lang);
     assert.doesNotMatch(accessWithCaps(lang, off), /data-report-hold-caps/);
   }
   // Child safety only: a volume cap the day filled before the mode changed
@@ -856,6 +863,7 @@ test("a report hold cap says nothing while the holds are off or have room", () =
     room_at: fromNow(-60_000),
   });
   assert.equal(capsNotice("pt-BR", passed), "");
+  assert.equal(capsPill("pt-BR", passed), "");
   assert.doesNotMatch(accessWithCaps("pt-BR", passed), /data-report-hold-caps/);
 });
 
@@ -997,14 +1005,116 @@ test("a cap of 0 and a cap with room again say so, child safety first", () => {
   );
 });
 
-test("Publicados draws the cap as a strip across the panel, Acesso as a box", () => {
-  const caps = holdCaps("child_safety", {}, filled());
-  const strip = capsNotice("pt-BR", caps, "strip");
-  assert.match(strip, /data-report-hold-caps="strip"/);
-  assert.match(strip, /^<div class="[^"]*\bborder-b\b/);
-  assert.doesNotMatch(strip, /^<div class="[^"]*rounded-8/);
-  const box = capsNotice("pt-BR", caps);
-  assert.match(box, /^<div class="[^"]*rounded-8 border"/);
+test("Publicados says a cap with a pill that opens its details, Acesso with a box", () => {
+  // A strip under the toolbar arrived with the rows and pushed the list
+  // and the pane down by its height (88px at 1440, CLS 0.030) whenever a
+  // cap was full. The pill is one control, its details in a popover.
+  const expected = {
+    "pt-BR": {
+      full: ["Ocultação", "Limite cheio"],
+      zero: ["Ocultação", "Limite em 0"],
+      room: ["Ocultação", "Com vaga"],
+    },
+    en: {
+      full: ["Report holds", "Cap full"],
+      zero: ["Report holds", "Cap at 0"],
+      room: ["Report holds", "Has room"],
+    },
+    es: {
+      full: ["Ocultación", "Límite lleno"],
+      zero: ["Ocultación", "Límite en 0"],
+      room: ["Ocultación", "Con cupo"],
+    },
+  };
+  const cases = {
+    full: holdCaps("child_safety", {}, filled()),
+    // A cap of 0 stops holds by a setting; a full day's cap goes first.
+    zero: holdCaps("all", unusedCap(0), {
+      used: 3,
+      stopped: 1,
+      stopped_at: fromNow(-30 * 60_000),
+    }),
+    room: holdCaps("all", {
+      used: 5,
+      full: true,
+      room_at: fromNow(-60_000),
+      stopped: 3,
+      stopped_at: fromNow(-3 * HOUR),
+    }),
+  };
+  for (const lang of LANGS)
+    for (const state of ["full", "zero", "room"] as const) {
+      const html = capsPill(lang, cases[state]);
+      assert.match(html, /^<button type="button"/, `${lang} ${state}`);
+      assert.match(html, /data-report-hold-caps="pill"/, `${lang} ${state}`);
+      assert.match(html, new RegExp(`data-cap-state="${state}"`), lang);
+      // Its name, then its state, read with a space between them.
+      assert.equal(
+        said(html).trim(),
+        expected[lang][state].join(" "),
+        `${lang} ${state}`,
+      );
+      for (const part of expected[lang][state])
+        assert.ok(html.includes(`>${part}</span>`), `${lang}: ${part}`);
+      // A cap that stops holds is a warning; one with room, a plain fact.
+      assert.equal(
+        /border-warning\/40 bg-warning\/10/.test(html),
+        state !== "room",
+        `${lang} ${state}`,
+      );
+      assert.doesNotMatch(html, /\stitle="/, lang);
+      assert.ok(!html.includes(EM_DASH), lang);
+    }
+  // A full cap and a cap of 0 together say "full".
+  assert.equal(
+    reportHoldCapsSummary(
+      reportHoldCapLines(holdCaps("all", unusedCap(0), filled()), Date.now()),
+      "pt-BR",
+    ).state,
+    "full",
+  );
+  const box = capsNotice("pt-BR", cases.full);
+  assert.match(box, /^<div class="[^"]*rounded-8 border/);
+  assert.match(box, /data-report-hold-caps="box"/);
+});
+
+test("Publicados' cap pill sits in the toolbar's row, the details in its popover", async () => {
+  const read = (file: string) =>
+    readFile(
+      path.join(
+        process.cwd(),
+        "src/features/arcade/components/moderation",
+        file,
+      ),
+      "utf8",
+    );
+  const published = await read("arcade-published.tsx");
+  assert.doesNotMatch(published, /ReportHoldCapsNotice/);
+  const search = published.indexOf('role="search"');
+  const pill = published.indexOf("<ReportHoldCapsPill");
+  const list = published.indexOf(
+    "lg:grid lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]",
+  );
+  assert.ok(search > 0 && pill > search && list > pill);
+  // Nothing but the toolbar's own closing tags between the pill and the
+  // list: a row drawn after the rows land would push them down again.
+  assert.match(
+    published.slice(pill, list),
+    /^<ReportHoldCapsPill[^>]*\/>\s*<\/div>\s*<\/div>\s*<div className="$/,
+  );
+  // The popover holds what the box does, kind by kind.
+  const source = await read("report-hold.tsx");
+  const component = source.slice(
+    source.indexOf("export function ReportHoldCapsPill"),
+  );
+  assert.match(
+    component,
+    /<Popover\.Content[\s\S]*<CapLines lines=\{lines\} lang=\{lang\} \/>[\s\S]*<\/Popover\.Content>/,
+  );
+  assert.match(
+    source.slice(source.indexOf("export function ReportHoldCapsNotice")),
+    /<CapLines lines=\{lines\} lang=\{lang\} \/>/,
+  );
 });
 
 test("a domain too young for an approval is said in the reviewer's words", () => {

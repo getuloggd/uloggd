@@ -1,6 +1,9 @@
 import { TabBarSkeleton } from "@/components/ui/tabs";
 import { ArcadeViewSkeleton } from "@/features/arcade/components/moderation/arcade-skeletons";
-import type { ModerationView } from "@/features/moderation/queue-filters";
+import type {
+  ArcadeConsoleTab,
+  ModerationView,
+} from "@/features/moderation/queue-filters";
 import { cn } from "@/shared/utils/utils";
 import { consolePanelClass } from "./console-classes";
 
@@ -184,14 +187,23 @@ export function AuditSkeleton() {
   );
 }
 
-/** The view's own section, as the console draws it, with its placeholder. */
-export function ViewSkeleton({ view }: { view: ModerationView }) {
+/**
+ * The view's own section, as the console draws it, with its placeholder;
+ * the Arcade view drawn for its tab in the address.
+ */
+export function ViewSkeleton({
+  view,
+  arcade,
+}: {
+  view: ModerationView;
+  arcade?: ArcadeConsoleTab;
+}) {
   return view === "reports" ? (
     <QueueSkeleton />
   ) : view === "accounts" ? (
     <AccountsSkeleton />
   ) : view === "arcade" ? (
-    <ArcadeViewSkeleton />
+    <ArcadeViewSkeleton tab={arcade} />
   ) : (
     <AuditSkeleton />
   );

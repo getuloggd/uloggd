@@ -4,6 +4,7 @@ import {
   consolePanelClass,
   consoleSectionClass,
 } from "@/features/moderation/components/console-classes";
+import type { ArcadeConsoleTab } from "@/features/moderation/queue-filters";
 import { cn } from "@/shared/utils/utils";
 
 /**
@@ -11,10 +12,12 @@ import { cn } from "@/shared/utils/utils";
  * state and by the view itself: the frame with its tabs, the queue's row of
  * filters, rows of the list at their height, and the pane beside them from
  * `lg`. The same boxes as the markup, so nothing moves when the data does.
- * The notice of a report hold cap that stopped the holds
- * (`ReportHoldCapsNotice`) is not drawn: it shows only while a cap stops
- * them, which is rare, and in Publicados it lands with the rows, under the
- * toolbar, so nothing above it moves.
+ * A report hold cap that stopped the holds is not drawn: it shows only
+ * while a cap stops them, which is rare. In Publicados it is a pill at the
+ * end of the filter's row (`ReportHoldCapsPill`), in space the row already
+ * has, so it lands with the rows without moving them or the pane; in
+ * Acesso a box inside its card (`ReportHoldCapsNotice`), which lands with
+ * the card's own read.
  */
 
 /** One row of a list of games: the icon, two lines, and a pill. */
@@ -333,15 +336,56 @@ export function ArcadeAccessSkeleton() {
   );
 }
 
-/** The whole view, as the console's loading state draws it. */
-export function ArcadeViewSkeleton() {
+/**
+ * Publicados' toolbar: the search field and its button, then the state
+ * filter, on two rows until `lg` and on one from there, as
+ * `ArcadePublished` lays them out. The caps' pill is not drawn, for the
+ * reason at the top of this file.
+ */
+export function ArcadePublishedToolbarSkeleton() {
+  return (
+    <div className="grid min-w-0 gap-2 border-b border-line px-2.5 py-2 sm:px-3 lg:flex lg:items-center">
+      <span className="flex min-w-0 flex-1 items-center gap-2 lg:max-w-md">
+        <span className="skeleton-block h-9 min-w-0 flex-1 rounded-8 pointer-coarse:h-10" />
+        <span className="skeleton-block h-10 w-24 flex-none rounded-8" />
+      </span>
+      <span className="flex min-w-0 items-center gap-2 lg:flex-1">
+        <span className="skeleton-block h-9 w-40 max-w-full rounded-8 pointer-coarse:h-10" />
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The whole view, as the route's loading state draws it, for the tab in the
+ * address: the queue's toolbar and list, Publicados' own toolbar over the
+ * list, or Acesso's cards. The route boundary has no role, so two hand-overs
+ * still move, both rare: an admin's Publicados draws the global kill's strip
+ * over the toolbar, which this leaves out, and a moderator who opens an
+ * Acesso address gets the queue (`ArcadeView`), where this drew the cards.
+ */
+export function ArcadeViewSkeleton({
+  tab = "queue",
+}: {
+  tab?: ArcadeConsoleTab;
+}) {
   return (
     <div className={cn(consolePanelClass)} aria-hidden>
       <div className="border-b border-line">
         <TabBarSkeleton count={3} className="border-b-0 px-1 sm:px-1.5" />
       </div>
-      <ArcadeToolbarSkeleton />
-      <ArcadeListSkeleton />
+      {tab === "access" ? (
+        <ArcadeAccessSkeleton />
+      ) : (
+        <>
+          {tab === "published" ? (
+            <ArcadePublishedToolbarSkeleton />
+          ) : (
+            <ArcadeToolbarSkeleton />
+          )}
+          <ArcadeListSkeleton />
+        </>
+      )}
     </div>
   );
 }

@@ -23,7 +23,7 @@ import { cn } from "@/shared/utils/utils";
  * cases or none, and the hand-over moves nothing in view.
  */
 export default function Loading() {
-  const view = parseQueueState(useSearchParams()).view;
+  const { view, arcade } = parseQueueState(useSearchParams());
   return (
     <main
       className="min-h-lvh w-full min-w-0 flex-1 px-3.5 pt-7 pb-12 sm:px-8 sm:pt-10 sm:pb-18"
@@ -38,7 +38,7 @@ export default function Loading() {
             view === "reports" && "lg:flex lg:min-h-0 lg:flex-1 lg:flex-col",
           )}
         >
-          <ViewSkeleton view={view} />
+          <ViewSkeleton view={view} arcade={arcade} />
         </section>
       </div>
     </main>
