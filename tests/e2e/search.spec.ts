@@ -1,4 +1,11 @@
 import { expect, test } from "@playwright/test";
+import {
+  canSignIn,
+  createAccount,
+  destroyAccount,
+  giveLibrary,
+  signIn,
+} from "./fixtures/account";
 
 async function openSearch(
   page: import("@playwright/test").Page,
@@ -11,6 +18,9 @@ async function openSearch(
     timeout: 12_000,
   });
 }
+
+/** The toolbar's "Filtros", with or without its count. */
+const FILTERS = /^Filtros(\s*\d+)?$/;
 
 test.beforeEach(async ({ page }) => {
   page.on("pageerror", (error) =>
@@ -64,13 +74,13 @@ test("the frame is immediate and the results hold a shape-matched place", async 
 test("persists combined filters and sorting in the URL", async ({ page }) => {
   await openSearch(page);
 
-  await page.getByRole("button", { name: "Filtros avançados" }).click();
+  await page.getByRole("button", { name: FILTERS }).click();
   await expect(
-    page.getByRole("heading", { name: "Filtros avançados" }),
+    page.getByRole("heading", { name: "Filtros", exact: true }),
   ).toBeVisible();
   await page.getByText("Gêneros", { exact: true }).click();
   await page
-    .locator(".catalog-filter-options > label")
+    .locator("[data-filter-options] > label")
     .filter({ hasText: "Adventure" })
     .click();
   await expect(page).not.toHaveURL(/genres=31/);
@@ -84,10 +94,14 @@ test("persists combined filters and sorting in the URL", async ({ page }) => {
   await page.getByRole("option", { name: "Nome A–Z" }).click();
   await expect(page).toHaveURL(/sort=name/);
   await expect(
-    page.locator(".catalog-active-filters").getByText("Adventure", {
+    page.locator("[data-active-filters]").getByText("Adventure", {
       exact: true,
     }),
   ).toBeVisible();
+  // The drawer's button counts the genre it set.
+  await expect(page.getByRole("button", { name: FILTERS })).toHaveText(
+    /Filtros\s*1$/,
+  );
 });
 
 test("keeps catalog credit in the global footer only", async ({ page }) => {
@@ -117,7 +131,7 @@ test("uses current dates and deployment addresses across public pages", async ({
       .locator(".platform-footer")
       .getByRole("link", { name: "Contato", exact: true }),
   ).toHaveAttribute("href", `mailto:${contact}`);
-  await page.getByRole("button", { name: "Filtros avançados" }).click();
+  await page.getByRole("button", { name: FILTERS }).click();
   await expect(
     page.getByPlaceholder(String(new Date().getUTCFullYear()), { exact: true }),
   ).toBeVisible();
@@ -208,26 +222,39 @@ test("signed out, creating waits for an account", async ({
   await expect(page.locator(".sidebar a[href='/pt-BR/login']")).toHaveCount(0);
 });
 
-test("opens the filters dialog and applies a complete draft once", async ({
+test("opens the filters drawer and applies a complete draft once", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name.startsWith("mobile"));
   await openSearch(page);
 
   await expect(
-    page.getByRole("heading", { name: "Filtros avançados" }),
+    page.getByRole("heading", { name: "Filtros", exact: true }),
   ).toBeHidden();
-  await page.getByRole("button", { name: "Filtros avançados" }).click();
-  await expect(page.locator(".catalog-filter-dialog")).toBeVisible();
+  await page.getByRole("button", { name: FILTERS }).click();
+  const drawer = page.locator("[data-catalog-filters]");
+  await expect(drawer).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Filtros avançados" }),
+    drawer.getByRole("heading", { name: "Filtros", exact: true }),
   ).toBeVisible();
+  // A panel down the right edge, the results still in sight beside it, not
+  // a card in the middle of the window.
+  await drawer.evaluate((element) =>
+    Promise.all(element.getAnimations().map((one) => one.finished)),
+  );
+  const box = await drawer.boundingBox();
+  // The viewport a fixed panel is placed in, less any scrollbar.
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(Math.abs(box!.x + box!.width - width)).toBeLessThanOrEqual(1);
+  expect(box!.width).toBeLessThanOrEqual(440);
+  expect(box!.y).toBeLessThanOrEqual(1);
 
-  await page.getByText("Lançados", { exact: true }).click();
-  await page.getByText("Somente jogos avaliados", { exact: true }).click();
-  await page.getByText("Perspectiva", { exact: true }).click();
-  await page
-    .locator(".catalog-filter-options > label")
+  // The toolbar has a "Lançados" too, behind the drawer.
+  await drawer.getByText("Lançados", { exact: true }).click();
+  await drawer.getByText("Só com nota no uloggd", { exact: true }).click();
+  await drawer.getByText("Perspectiva", { exact: true }).click();
+  await drawer
+    .locator("[data-filter-options] > label")
     .filter({ hasText: "First person" })
     .click();
   await expect(page).not.toHaveURL(/release=released/);
@@ -236,26 +263,39 @@ test("opens the filters dialog and applies a complete draft once", async ({
   await expect(page).toHaveURL(/release=released/);
   await expect(page).toHaveURL(/rated=1/);
   await expect(page).toHaveURL(/perspectives=1/);
+  // Released is a toggle on the toolbar as well, and shows itself on.
+  await expect(
+    page
+      .locator("[data-quick-filters]")
+      .getByRole("button", { name: "Lançados" }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
-test("keeps switches compact, accessible, and interactive inside filters", async ({
+test("keeps the drawer's checks compact, accessible, and interactive", async ({
   page,
 }) => {
   await openSearch(page);
-  await page.getByRole("button", { name: "Filtros avançados" }).click();
+  await page.getByRole("button", { name: FILTERS }).click();
 
-  const ratedOnly = page.getByRole("switch", {
-    name: "Somente jogos avaliados",
+  // The drawer's yes-or-no filters are checks, like its lists: the switches
+  // they were could not be told on from off in the light theme.
+  const ratedOnly = page.getByRole("checkbox", {
+    name: "Só com nota no uloggd",
   });
   await expect(ratedOnly).toHaveAttribute("aria-checked", "false");
   const box = await ratedOnly.boundingBox();
   expect(box).not.toBeNull();
-  expect(box!.width).toBeGreaterThanOrEqual(39);
-  expect(box!.width).toBeLessThanOrEqual(40);
-  expect(box!.height).toBeGreaterThanOrEqual(21);
-  expect(box!.height).toBeLessThanOrEqual(22);
+  expect(box!.width).toBeGreaterThanOrEqual(17);
+  expect(box!.width).toBeLessThanOrEqual(18);
+  expect(box!.height).toBeGreaterThanOrEqual(17);
+  expect(box!.height).toBeLessThanOrEqual(18);
+  await expect(page.getByRole("switch")).toHaveCount(0);
 
-  await ratedOnly.click();
+  // The row is the target, not only the box.
+  await page
+    .locator("[data-catalog-filters]")
+    .getByText("Só com nota no uloggd", { exact: true })
+    .click();
   await expect(ratedOnly).toHaveAttribute("aria-checked", "true");
 });
 
@@ -273,23 +313,38 @@ test("searches every vocabulary and keeps engine names in the URL", async ({
   page,
 }) => {
   await openSearch(page);
-  await page.getByRole("button", { name: "Filtros avançados" }).click();
+  await page.getByRole("button", { name: FILTERS }).click();
 
-  const groups = page.locator(".catalog-filter-group");
-  await expect(groups).toHaveCount(8);
-  await expect(page.locator(".catalog-filter-search input")).toHaveCount(8);
+  // Platforms, genres, themes, modes, perspectives, content types,
+  // languages, companies, engines, franchises and series, each searchable,
+  // in the six groups a signed-out visitor has.
+  const drawer = page.locator("[data-catalog-filters]");
+  await expect(drawer.locator("[data-filter-section]")).toHaveCount(6);
+  await expect(drawer.locator("[data-filter-list]")).toHaveCount(11);
+  await expect(drawer.locator("[data-filter-search] input")).toHaveCount(11);
+  for (const group of [
+    "Plataforma e lançamento",
+    "Gênero e estilo",
+    "Idioma e classificação",
+    "Empresas e séries",
+    "Comunidade",
+    "Avançado",
+  ])
+    await expect(
+      drawer.getByRole("heading", { name: new RegExp(`^${group}`) }),
+    ).toBeAttached();
 
-  await page.getByText("Engine", { exact: true }).click();
+  await drawer.getByText("Engine", { exact: true }).click();
   await page.getByPlaceholder("Pesquisar em engine").fill("PowerPoint");
-  await page
-    .locator(".catalog-filter-options > label")
+  await drawer
+    .locator("[data-filter-options] > label")
     .filter({ hasText: "PowerPoint" })
     .click();
   await page.getByRole("button", { name: "Aplicar filtros" }).click();
 
   await expect(page).toHaveURL(/engines=PowerPoint/);
   await expect(
-    page.locator(".catalog-active-filters").getByText("PowerPoint", {
+    page.locator("[data-active-filters]").getByText("PowerPoint", {
       exact: true,
     }),
   ).toBeVisible();
@@ -369,22 +424,31 @@ test("keeps the mobile explorer inside the viewport", async ({
   test.skip(!testInfo.project.name.startsWith("mobile"));
   await openSearch(page);
 
-  await expect(
-    page.getByRole("button", { name: "Filtros avançados" }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: FILTERS })).toBeVisible();
   const dimensions = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth,
   }));
   expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
 
+  // The toggles scroll inside their own row, and none of them is cut short:
+  // each is as wide as its label, whatever is past the edge.
+  const chips = page.locator("[data-quick-filters] button");
+  await expect(chips).toHaveCount(3);
+  for (const chip of await chips.all())
+    expect(
+      await chip.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth,
+      ),
+    ).toBe(true);
+
   await expect(
-    page.getByRole("heading", { name: "Filtros avançados" }),
+    page.getByRole("heading", { name: "Filtros", exact: true }),
   ).toBeHidden();
-  await page.getByRole("button", { name: "Filtros avançados" }).click();
-  await expect(page.locator(".catalog-filter-dialog")).toBeVisible();
+  await page.getByRole("button", { name: FILTERS }).click();
+  await expect(page.locator("[data-catalog-filters]")).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Filtros avançados" }),
+    page.getByRole("heading", { name: "Filtros", exact: true }),
   ).toBeVisible();
 
   const openDimensions = await page.evaluate(() => ({
@@ -405,9 +469,10 @@ test("uses the contextual rail without squeezing the wide catalog", async ({
   const context = page.locator(".catalog-context-rail");
   await expect(context).toBeVisible();
   await expect(context.getByText("Sua busca", { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Filtros avançados" }),
-  ).toBeVisible();
+  // A summary, not a copy of the chips and the pager under the results.
+  await expect(context.getByRole("button")).toHaveCount(0);
+  await expect(context.getByText("Gênero e estilo")).toBeVisible();
+  await expect(page.getByRole("button", { name: FILTERS })).toBeVisible();
 
   const [resultBox, contextBox] = await Promise.all([
     results.boundingBox(),
@@ -560,4 +625,167 @@ test("switching search tabs does not go back to the server", async ({
   await expect(page).toHaveURL(/scope=people/);
   await page.waitForTimeout(600);
   expect(rsc).toEqual([]);
+});
+
+/**
+ * The toolbar's first toggle is spawnd's: the games with a demo playable now,
+ * with the logo and how many of the current results have one. One fixture
+ * game, E2E Game 01, is playable on spawnd.
+ */
+test("the Demos toggle counts spawnd's playable demos and keeps to them", async ({
+  page,
+}) => {
+  await openSearch(page);
+  const demos = page
+    .locator("[data-quick-filters]")
+    .getByRole("button", { name: /Demos/ });
+  await expect(demos).toHaveAttribute("aria-pressed", "false");
+  await expect(demos.getByRole("img", { name: "spawnd" })).toBeVisible();
+  await expect(demos).toHaveText(/Demos\s*1$/, { timeout: 15_000 });
+
+  await demos.click();
+  await expect(page).toHaveURL(/[?&]demo=1(&|$)/);
+  await expect(demos).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("1 encontrados · 1 nesta página")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.locator(".quick-game-link")).toHaveCount(1);
+  // A toggle, not a chip to remove: it is undone where it was done, and the
+  // drawer's button does not count it.
+  await expect(page.locator("[data-active-filters]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: FILTERS })).toHaveText(
+    /^Filtros$/,
+  );
+
+  await demos.click();
+  await expect(page).not.toHaveURL(/demo=1/);
+  await expect(page.getByText("61 encontrados · 24 nesta página")).toBeVisible({
+    timeout: 15_000,
+  });
+});
+
+/**
+ * Somebody signed in can keep the search to their own games: played, in their
+ * library, or not played yet. Signed out, the toggles are not offered, and a
+ * link carrying them searches the whole catalogue instead of failing.
+ */
+test("the viewer's own toggles keep to their games, and only for them", async ({
+  page,
+  context,
+}, testInfo) => {
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+  test.skip(testInfo.project.name.startsWith("mobile"));
+  test.setTimeout(90_000);
+
+  await openSearch(page, "/pt-BR/search?played=1");
+  const toggles = page.locator("[data-quick-filters]");
+  await expect(toggles.getByRole("button")).toHaveCount(3);
+  await expect(toggles.getByRole("button", { name: "Jogados" })).toHaveCount(0);
+  await expect(page.getByText("61 encontrados · 24 nesta página")).toBeVisible({
+    timeout: 15_000,
+  });
+
+  const owner = await createAccount("srchshelf");
+  try {
+    await giveLibrary(owner, [
+      { game: 1, status: "COMPLETED" },
+      { game: 2, status: "PLAYING" },
+      { game: 3, status: "BACKLOG" },
+    ]);
+    await signIn(context, owner);
+    await openSearch(page);
+    await expect(toggles.getByRole("button")).toHaveCount(6);
+
+    const params = () => new URL(page.url()).searchParams;
+    await toggles.getByRole("button", { name: "Na biblioteca" }).click();
+    await expect.poll(() => params().get("library")).toBe("1");
+    await expect(page.getByText("3 encontrados · 3 nesta página")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await toggles.getByRole("button", { name: "Jogados" }).click();
+    await expect.poll(() => params().get("played")).toBe("1");
+    await expect(page.getByText("1 encontrados · 1 nesta página")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // Not played turns played off: both at once could only find nothing.
+    await toggles.getByRole("button", { name: "Não jogados" }).click();
+    await expect.poll(() => params().get("unplayed")).toBe("1");
+    expect(params().get("played")).toBeNull();
+    await expect(
+      toggles.getByRole("button", { name: "Jogados" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("2 encontrados · 2 nesta página")).toBeVisible({
+      timeout: 15_000,
+    });
+  } finally {
+    await destroyAccount(owner);
+  }
+});
+
+/**
+ * A series is found by typing its name, and keeps that name on its chip after
+ * the drawer closes, although the page never listed it: the eight E2E Saga
+ * games are a collection of the test catalogue.
+ */
+test("a series found by name filters the catalogue and keeps its name", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name.startsWith("mobile"));
+  await openSearch(page);
+  await page.getByRole("button", { name: FILTERS }).click();
+  const drawer = page.locator("[data-catalog-filters]");
+  await drawer.getByText("Séries", { exact: true }).click();
+  await drawer.getByPlaceholder("Pesquisar em séries").fill("E2E Saga");
+  await drawer
+    .locator("[data-filter-options] > label")
+    .filter({ hasText: "E2E Saga" })
+    .click();
+  await page.getByRole("button", { name: "Aplicar filtros" }).click();
+
+  await expect(page).toHaveURL(/[?&]series=90001(&|$)/);
+  await expect(page.getByText("8 encontrados · 8 nesta página")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(
+    page.locator("[data-active-filters]").getByText("E2E Saga", {
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+/**
+ * "Tem português" and the age rating of the reader's own board, which in
+ * Portuguese is ClassInd. In the test catalogue every third game has a
+ * Portuguese interface and every fourth a ClassInd L, so five of the 61
+ * games have both.
+ */
+test("Portuguese and ClassInd up to 12 narrow the catalogue together", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name.startsWith("mobile"));
+  await openSearch(page);
+  await page.getByRole("button", { name: FILTERS }).click();
+  const drawer = page.locator("[data-catalog-filters]");
+  await drawer
+    .getByRole("checkbox", { name: "Interface", exact: true })
+    .click();
+  await expect(
+    drawer.getByRole("combobox", { name: "Órgão de classificação" }),
+  ).toHaveText(/ClassInd/);
+  await drawer.getByRole("radio", { name: "ClassInd 12" }).click();
+  await page.getByRole("button", { name: "Aplicar filtros" }).click();
+
+  const params = () => new URL(page.url()).searchParams;
+  await expect.poll(() => params().get("interface")).toBe("pt");
+  expect(params().get("age")).toBe("class_ind-12");
+  await expect(page.getByText("5 encontrados · 5 nesta página")).toBeVisible({
+    timeout: 15_000,
+  });
+  const chips = page.locator("[data-active-filters]");
+  await expect(chips.getByText("Interface: Português")).toBeVisible();
+  await expect(
+    chips.getByText("Classificação indicativa até ClassInd 12"),
+  ).toBeVisible();
 });

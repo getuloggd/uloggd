@@ -1,20 +1,8 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
-import * as Select from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Switch } from "@/components/ui/switch";
 import { usePathname, useSearchParams } from "next/navigation";
-import {
-  Check,
-  ChevronDown,
-  LoaderCircle,
-  Search,
-  SearchX,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import { Search, SearchX, X } from "lucide-react";
 import {
   useEffect,
   useMemo,
@@ -22,19 +10,17 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type {
-  CatalogOption,
-  CatalogSearchFilters,
-  CatalogSearchOptions,
-} from "@/integrations/igdb/igdb";
+import type { CatalogOption } from "@/integrations/igdb/igdb";
 import { Pagination } from "@/components/shared/pagination";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
 import { SearchSubmit } from "@/features/search/components/search-submit";
 import { shortPlatform } from "@/features/games/game-company";
 import { gameTypeLabel } from "@/features/games/components/game-lineage";
+import { SpawndLogo } from "@/features/games/components/spawnd-logo";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useApi } from "@/shared/hooks/use-api";
+import { useScrollFade } from "@/shared/hooks/use-scroll-fade";
 import { LoadError } from "@/components/ui/load-error";
 import { SearchScopeTabs } from "@/features/search/components/search-scope-tabs";
 import { useSearchCounts } from "@/features/search/hooks/use-search-counts";
@@ -42,14 +28,51 @@ import {
   readCatalogFilters,
   writeCatalogFilters,
 } from "@/features/catalog/catalog-filters";
+import {
+  CATALOG_FILTERS,
+  CATALOG_FILTER_GROUPS,
+  CATALOG_SORT_LABELS,
+  activeFilterCount,
+  filterCompanionMissing,
+  isDefaultFilterValue,
+  usesViewerFilters,
+  type CatalogFilterKey,
+  type CatalogSearchFilters,
+} from "@/features/catalog/catalog-filter-definitions";
+import { CATALOG_SORTS } from "@/features/catalog/catalog-policy";
+import {
+  catalogSearchHref,
+  demoCountSearch,
+  quickFilterOn,
+  reversedRanges,
+  sameSearch,
+  toggleQuickFilter,
+  withoutFilterValue,
+  withoutFilters,
+  type QuickFilter,
+} from "@/features/catalog/catalog-search-state";
 import { ShallowLink, shallowNavigate } from "@/components/shared/shallow-link";
+import { cn } from "@/shared/utils/utils";
 import { CatalogResultsGridSkeleton } from "./catalog-results-skeleton";
+import {
+  Count,
+  FilterDrawerContent,
+  FiltersTrigger,
+  SortSelect,
+  quickChipClass,
+  say,
+} from "./catalog-filter-controls";
+import {
+  CatalogFilterFields,
+  ageStepName,
+  invalidNumbers,
+  languageName,
+  type CatalogFilterOptions,
+  type LearnableList,
+} from "./catalog-filter-fields";
+import type { AgeRatingBoard } from "@/features/age/age-ratings";
 import type { LibrarySnapshot } from "@/features/library/server/library-state";
 import type { PublicGame } from "@/server/api/shapes";
-import {
-  CATALOG_YEAR_MIN,
-  CATALOG_YEAR_MAX,
-} from "@/features/catalog/catalog-policy";
 
 /** One game as `/api/v1/games` answers it. */
 type ApiCatalogGame = PublicGame & { spawnd_available: boolean };
@@ -125,295 +148,151 @@ type SavedState = {
   custom_cover_url: string | null;
 } | null;
 
-type DraftArrayKey =
-  | "genres"
-  | "platforms"
-  | "themes"
-  | "modes"
-  | "engines"
-  | "types"
-  | "perspectives"
-  | "publishers";
+/** The viewer's own games, which only somebody signed in can filter by. */
+const VIEWER_KEYS = CATALOG_FILTERS.filter(
+  (definition) => "viewer" in definition,
+).map((definition) => definition.key);
 
-type FilterDraft = Pick<
-  CatalogSearchFilters,
-  | DraftArrayKey
-  | "publisherRole"
-  | "releaseStatus"
-  | "ratedOnly"
-  | "anticipatedOnly"
-  | "yearFrom"
-  | "yearTo"
-  | "ratingMin"
-  | "ratingCountMin"
->;
+/**
+ * The toolbar's toggles, in the order of the owner's reference bar. Words
+ * only, as there, but for spawnd's mark on Demos: with an icon each, the six
+ * a signed-in reader has no longer fitted beside "Filtros" and the order at
+ * 1440px.
+ */
+const QUICK: { quick: QuickFilter; viewer?: true }[] = [
+  { quick: "demo" },
+  { quick: "released" },
+  { quick: "upcoming" },
+  { quick: "played", viewer: true },
+  { quick: "inLibrary", viewer: true },
+  { quick: "unplayed", viewer: true },
+];
 
-function draftFromFilters(filters: CatalogSearchFilters): FilterDraft {
-  return {
-    genres: filters.genres,
-    platforms: filters.platforms,
-    themes: filters.themes,
-    modes: filters.modes,
-    engines: filters.engines,
-    types: filters.types,
-    perspectives: filters.perspectives,
-    publishers: filters.publishers,
-    publisherRole: filters.publisherRole,
-    releaseStatus: filters.releaseStatus,
-    ratedOnly: filters.ratedOnly,
-    anticipatedOnly: filters.anticipatedOnly,
-    yearFrom: filters.yearFrom,
-    yearTo: filters.yearTo,
-    ratingMin: filters.ratingMin,
-    ratingCountMin: filters.ratingCountMin,
-  };
+function quickLabel(lang: UiLang, quick: QuickFilter) {
+  for (const definition of CATALOG_FILTERS) {
+    if (definition.key === quick) return say(lang, definition.label);
+    // Released and coming soon are the two values of one choice.
+    if (definition.key === "releaseStatus")
+      for (const choice of definition.values)
+        if (choice.value === quick) return say(lang, choice.label);
+  }
+  return quick;
 }
 
-function emptyDraft(): FilterDraft {
-  return {
-    genres: [],
-    platforms: [],
-    themes: [],
-    modes: [],
-    engines: [],
-    types: [],
-    perspectives: [],
-    publishers: [],
-    publisherRole: "any",
-    releaseStatus: "all",
-    ratedOnly: false,
-    anticipatedOnly: false,
-    yearFrom: null,
-    yearTo: null,
-    ratingMin: null,
-    ratingCountMin: null,
-  };
-}
+type Chip = {
+  id: string;
+  label: string;
+  key: CatalogFilterKey;
+  value?: string | number;
+};
 
-function OptionGroup({
-  title,
-  param,
-  options,
-  selected,
-  onChange,
-  remoteEndpoint,
-  valueForOption = (option) => option.id,
-  initiallyOpen = false,
-  lang,
-}: {
-  title: string;
-  param: DraftArrayKey;
-  options: CatalogOption[];
-  selected: Array<number | string>;
-  onChange: (param: DraftArrayKey, values: Array<number | string>) => void;
-  remoteEndpoint?: "publishers" | "engines";
-  valueForOption?: (option: CatalogOption) => number | string;
-  initiallyOpen?: boolean;
-  lang: UiLang;
-}) {
-  const t = uiText(lang);
-  const [query, setQuery] = useState("");
-  const normalizedQuery = query.trim();
-  const remoteKey =
-    remoteEndpoint && normalizedQuery.length >= 2
-      ? `${remoteEndpoint}:${normalizedQuery}`
-      : null;
-  const [remoteAttempt, setRemoteAttempt] = useState(0);
-  const [remoteAnswer, setRemoteAnswer] = useState<{
-    key: string;
-    attempt: number;
-    options: CatalogOption[];
-    failed: boolean;
-  } | null>(null);
-  const currentRemote =
-    remoteAnswer?.key === remoteKey && remoteAnswer.attempt === remoteAttempt
-      ? remoteAnswer
-      : null;
-  const remotePending = remoteKey !== null && currentRemote === null;
-  const remoteFailed = currentRemote?.failed ?? false;
-  const remoteOptions = useMemo(
-    () => (remoteAnswer?.key === remoteKey ? remoteAnswer.options : []),
-    [remoteAnswer, remoteKey],
-  );
-  useEffect(() => {
-    if (!remoteKey) return;
-    const controller = new AbortController();
-    const timeout = window.setTimeout(async () => {
-      try {
-        const response = await fetch(
-          `/api/igdb/${remoteEndpoint}?q=${encodeURIComponent(normalizedQuery)}`,
-          { signal: controller.signal },
+/**
+ * One removable chip per value the drawer set: an id, a name or a language
+ * out of a list, or a single filter. The toolbar's own toggles are not here;
+ * they show themselves pressed.
+ */
+function filterChips(
+  filters: CatalogSearchFilters,
+  options: CatalogFilterOptions,
+  lang: UiLang,
+): Chip[] {
+  const values = filters as unknown as Record<string, unknown>;
+  const named: Partial<Record<CatalogFilterKey, CatalogOption[]>> = {
+    platforms: options.platforms,
+    genres: options.genres,
+    themes: options.themes,
+    modes: options.modes,
+    perspectives: options.perspectives,
+    types: options.types,
+    publishers: options.publishers,
+    franchises: options.franchises,
+    collections: options.collections,
+  };
+  return CATALOG_FILTERS.flatMap((definition): Chip[] => {
+    const value = values[definition.key];
+    if (
+      "quick" in definition ||
+      isDefaultFilterValue(definition, value) ||
+      filterCompanionMissing(definition, values)
+    )
+      return [];
+    const label = say(lang, definition.label);
+    const chip = (text: string, item?: string | number): Chip => ({
+      id: `${definition.key}-${item ?? ""}`,
+      label: text,
+      key: definition.key,
+      value: item,
+    });
+    switch (definition.kind) {
+      case "ids":
+        return (value as number[]).map((id) =>
+          chip(
+            named[definition.key]?.find((option) => option.id === id)?.name ??
+              String(id),
+            id,
+          ),
         );
-        const payload = (await response.json()) as {
-          results?: CatalogOption[];
-        };
-        if (!response.ok || !Array.isArray(payload.results))
-          throw new Error("options unavailable");
-        if (!controller.signal.aborted)
-          setRemoteAnswer({
-            key: remoteKey,
-            attempt: remoteAttempt,
-            options: payload.results,
-            failed: false,
-          });
-      } catch {
-        if (!controller.signal.aborted)
-          setRemoteAnswer((previous) => ({
-            key: remoteKey,
-            attempt: remoteAttempt,
-            options: previous?.key === remoteKey ? previous.options : [],
-            failed: true,
-          }));
-      }
-    }, 280);
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [remoteKey, normalizedQuery, remoteEndpoint, remoteAttempt]);
-  const visible = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase();
-    if (remoteEndpoint && normalized.length >= 2) return remoteOptions;
-    return normalized
-      ? options.filter((option) =>
-          [option.name, option.abbreviation, option.group]
-            .filter(Boolean)
-            .some((value) => value!.toLocaleLowerCase().includes(normalized)),
-        )
-      : options;
-  }, [options, query, remoteEndpoint, remoteOptions]);
-  return (
-    <details className="catalog-filter-group" open={initiallyOpen}>
-      <summary>
-        <span>{title}</span>
-        <span>
-          {selected.length > 0 && <b>{selected.length}</b>}
-          <ChevronDown size={14} />
-        </span>
-      </summary>
-      <div>
-        <label className="catalog-filter-search">
-          <Search size={13} />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={tri(
+      case "names":
+        return (value as string[]).map((name) => chip(name, name));
+      case "languages":
+        return (value as string[]).map((tag) =>
+          chip(`${label}: ${languageName(lang, tag)}`, tag),
+        );
+      case "tokens":
+        return (value as string[]).map((token) =>
+          chip(
+            say(
               lang,
-              `Pesquisar em ${title.toLocaleLowerCase(lang)}`,
-              `Search ${title.toLocaleLowerCase(lang)}`,
-              `Buscar en ${title.toLocaleLowerCase(lang)}`,
-            )}
-          />
-        </label>
-        {remoteFailed && (
-          <LoadError
-            lang={lang}
-            onRetry={() => setRemoteAttempt((value) => value + 1)}
-            what={title.toLocaleLowerCase(lang)}
-          />
-        )}
-        <div
-          className="catalog-filter-options"
-          data-scroll={visible.length > 6 || undefined}
-        >
-          {visible.map((option) => {
-            const value = valueForOption(option);
-            const checked = selected.some((item) => item === value);
-            return (
-              <label
-                key={`${option.id}-${option.name}`}
-                data-selected={checked || undefined}
-              >
-                <Checkbox
-                  checked={checked}
-                  onCheckedChange={() =>
-                    onChange(
-                      param,
-                      checked
-                        ? selected.filter((item) => item !== value)
-                        : [...selected, value],
-                    )
-                  }
-                />
-                <span>
-                  <strong>{option.name}</strong>
-                  {(option.abbreviation || option.group) && (
-                    <small>
-                      {[option.abbreviation, option.group]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </small>
-                  )}
-                </span>
-              </label>
-            );
-          })}
-          {visible.length === 0 && !remoteFailed && (
-            <p>
-              {remotePending ? (
-                <>
-                  <LoaderCircle className="spin" size={13} />
-                  {t.searching}
-                </>
-              ) : (
+              definition.values.find((choice) => choice.value === token)!.label,
+            ),
+            token,
+          ),
+        );
+      case "flag":
+        return [chip(label)];
+      case "choice": {
+        const choice = say(
+          lang,
+          definition.values.find((one) => one.value === value)!.label,
+        );
+        return [
+          chip(
+            definition.key === "genresMode" || definition.key === "themesMode"
+              ? `${label}: ${choice}`
+              : choice,
+          ),
+        ];
+      }
+      case "number": {
+        const number = (value as number).toLocaleString(lang);
+        switch (definition.key) {
+          case "yearFrom":
+          case "yearTo":
+            return [chip(`${label} ${number}`)];
+          case "hoursMin":
+          case "hoursMax":
+            return [chip(`${label} ${number} h`)];
+          case "libraryCountMin":
+            return [
+              chip(
                 tri(
                   lang,
-                  "Nenhuma opção encontrada.",
-                  "No options found.",
-                  "No se encontraron opciones.",
-                )
-              )}
-            </p>
-          )}
-        </div>
-      </div>
-    </details>
-  );
-}
-
-function CatalogSelect({
-  value,
-  onChange,
-  options,
-  label,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; label: string }[];
-  label: string;
-}) {
-  return (
-    <Select.Root value={value} onValueChange={onChange}>
-      <Select.Trigger className="catalog-sort-trigger" aria-label={label}>
-        <Select.Value />
-        <Select.Icon>
-          <ChevronDown size={13} />
-        </Select.Icon>
-      </Select.Trigger>
-      <Select.Portal>
-        <Select.Content
-          className="catalog-sort-menu"
-          position="popper"
-          sideOffset={6}
-        >
-          <Select.Viewport>
-            {options.map((option) => (
-              <Select.Item
-                className="catalog-sort-option"
-                key={option.value}
-                value={option.value}
-              >
-                <Select.ItemText>{option.label}</Select.ItemText>
-                <Select.ItemIndicator>
-                  <Check size={13} />
-                </Select.ItemIndicator>
-              </Select.Item>
-            ))}
-          </Select.Viewport>
-        </Select.Content>
-      </Select.Portal>
-    </Select.Root>
-  );
+                  `Em ${number}+ bibliotecas`,
+                  `In ${number}+ libraries`,
+                  `En ${number}+ bibliotecas`,
+                ),
+              ),
+            ];
+          default:
+            return [chip(`${label}: ${number}`)];
+        }
+      }
+      case "age": {
+        const [board, step] = String(value).toLowerCase().split(":");
+        return [chip(`${label} ${ageStepName(board as AgeRatingBoard, step)}`)];
+      }
+    }
+  });
 }
 
 /**
@@ -430,17 +309,24 @@ function CatalogSelect({
  * worth landing on. The filters are read from it here, with the same reader the
  * API uses, and changing one moves the address with the native history call,
  * which Next folds into its router without rendering the page again.
+ *
+ * Above the results is a toolbar after the owner's reference bar: "Filtros"
+ * with its count, a row of toggles (spawnd's demos, released and coming
+ * soon, and for somebody signed in their played, library and unplayed
+ * games), and the order on the right. Everything else is in the drawer
+ * "Filtros" opens, grouped as the filter definitions group it.
  */
 export function CatalogSearchWorkspace({
   lang,
-  options,
+  options: arrivedOptions,
   enabled,
   currentYear,
   createMode = null,
   showScopeTabs = false,
 }: {
   lang: UiLang;
-  options: CatalogSearchOptions;
+  options: CatalogFilterOptions;
+  /** Signed in: the viewer's own state on the cards, and their own filters. */
   enabled: boolean;
   currentYear: number;
   createMode?: "review" | "screenshot" | null;
@@ -459,22 +345,56 @@ export function CatalogSearchWorkspace({
     () => window.matchMedia(WIDE_SEARCH).matches,
     () => false,
   );
-  const filters = useMemo(
+  const addressed = useMemo(
     () => readCatalogFilters(searchParams),
     [searchParams],
   );
+  // Somebody signed out has no games of their own to filter by: a link that
+  // carries those filters searches the catalogue without them, rather than
+  // asking for an answer the API would refuse.
+  const filters = useMemo(
+    () =>
+      enabled
+        ? addressed
+        : {
+            ...addressed,
+            ...Object.fromEntries(VIEWER_KEYS.map((key) => [key, false])),
+          },
+    [addressed, enabled],
+  );
   const searchCounts = useSearchCounts(filters.query);
   const pageRef = useRef<HTMLElement>(null);
+
+  // Options the reader found by searching inside the drawer (a franchise, a
+  // publisher outside the first five hundred), so their chips have a name.
+  const [learned, setLearned] = useState<
+    Partial<Record<LearnableList, CatalogOption[]>>
+  >({});
+  const options = useMemo(() => {
+    const merged = { ...arrivedOptions };
+    for (const list of Object.keys(learned) as LearnableList[]) {
+      const known = new Set(merged[list].map((option) => option.id));
+      merged[list] = [
+        ...merged[list],
+        ...(learned[list] ?? []).filter((option) => !known.has(option.id)),
+      ];
+    }
+    return merged;
+  }, [arrivedOptions, learned]);
 
   // The previous results stay on screen, dimmed by the existing pending style,
   // while the next ones load. The skeleton is for the first load only, when
   // there is nothing to show yet.
   const search = writeCatalogFilters(filters).toString();
+  // An answer about the viewer's own games is never kept for later: the
+  // memory is the page's, not the account's, so it would outlive a change to
+  // the library, or a switch to another account.
+  const personal = usesViewerFilters(filters);
   const results = useApi<ApiCatalogPage>(
     `/games${search ? `?${search}` : ""}`,
     // Back on this tab with the same words, the results already seen show at
     // once instead of being fetched again.
-    { keepPrevious: true, remember: 60_000 },
+    { keepPrevious: true, remember: personal ? 0 : 60_000 },
   );
   const games = useMemo(
     () => (results.payload?.data ?? []).map(catalogGame),
@@ -484,6 +404,22 @@ export function CatalogSearchWorkspace({
   const totalPages = results.payload?.page.total_pages ?? 0;
   const firstLoad = results.loading && !results.payload;
   const pending = results.loading;
+
+  // How many of these results are playable on spawnd, for the Demos chip:
+  // the same search narrowed to the demos, of which only the total is read.
+  // With the chip on, that is the results' own total.
+  const demoPath = filters.demo
+    ? null
+    : `/games?${writeCatalogFilters(demoCountSearch(filters))}`;
+  const demoAnswer = useApi<ApiCatalogPage>(demoPath, {
+    keepPrevious: true,
+    remember: personal ? 0 : 60_000,
+  });
+  const demoCount = filters.demo
+    ? results.payload
+      ? total
+      : null
+    : (demoAnswer.payload?.page.total_items ?? null);
 
   // The community's scores and the viewer's own state for the games on show.
   // Both depend on which games those are, so they follow the results rather
@@ -526,136 +462,48 @@ export function CatalogSearchWorkspace({
     setQuery(filters.query);
   }
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [draft, setDraft] = useState<FilterDraft>(() =>
-    draftFromFilters(filters),
-  );
+  const [draft, setDraft] = useState<CatalogSearchFilters>(filters);
 
   useEffect(() => {
     pageRef.current?.setAttribute("data-hydrated", "true");
   }, []);
 
-  function navigate(
-    changes: Record<string, string | number | null>,
-    push = false,
-  ) {
-    const params = new URLSearchParams(window.location.search);
-    Object.entries(changes).forEach(([key, value]) => {
-      if (value === null || value === "" || value === 0) params.delete(key);
-      else params.set(key, String(value));
+  /** The address only. The results read it and fetch for themselves. */
+  function go(next: CatalogSearchFilters, push = false) {
+    shallowNavigate(catalogSearchHref(pathname, window.location.search, next), {
+      replace: !push,
     });
-    if (!("page" in changes)) params.delete("page");
-    const href = `${pathname}${params.size ? `?${params}` : ""}`;
-    // The address only. The results read it and fetch for themselves, so
-    // asking the router would render the whole page again for nothing.
-    shallowNavigate(href, { replace: !push });
   }
 
-  function updateArray(param: string, values: Array<number | string>) {
-    navigate({ [param]: values.length ? values.join(",") : null });
-  }
-
-  function updateDraftArray(
-    param: DraftArrayKey,
-    values: Array<number | string>,
-  ) {
-    setDraft((current) => ({ ...current, [param]: values }) as FilterDraft);
-  }
-
+  const draftDirty = !sameSearch(draft, filters);
+  const draftProblems =
+    reversedRanges(draft).length + invalidNumbers(draft).length;
+  const canApply = draftDirty && draftProblems === 0 && !pending;
   function applyFilters() {
+    if (!canApply) return;
     setFiltersOpen(false);
-    navigate({
-      genres: draft.genres.length ? draft.genres.join(",") : null,
-      platforms: draft.platforms.length ? draft.platforms.join(",") : null,
-      themes: draft.themes.length ? draft.themes.join(",") : null,
-      modes: draft.modes.length ? draft.modes.join(",") : null,
-      engines: draft.engines.length ? draft.engines.join(",") : null,
-      types: draft.types.length ? draft.types.join(",") : null,
-      perspectives: draft.perspectives.length
-        ? draft.perspectives.join(",")
-        : null,
-      publishers: draft.publishers.length ? draft.publishers.join(",") : null,
-      // The role only travels with a company; alone in the URL it would filter
-      // nothing and still look like an active filter.
-      role:
-        draft.publishers.length && draft.publisherRole !== "any"
-          ? draft.publisherRole
-          : null,
-      release: draft.releaseStatus === "all" ? null : draft.releaseStatus,
-      rated: draft.ratedOnly ? 1 : null,
-      anticipated: draft.anticipatedOnly ? 1 : null,
-      yearFrom: draft.yearFrom,
-      yearTo: draft.yearTo,
-      rating: draft.ratingMin,
-      votes: draft.ratingCountMin,
-    });
+    go({ ...draft, query: filters.query, sort: filters.sort, page: 1 });
   }
 
-  const selectedChips = useMemo(() => {
-    const groups: [
-      keyof Pick<
-        CatalogSearchFilters,
-        | "genres"
-        | "platforms"
-        | "themes"
-        | "modes"
-        | "types"
-        | "perspectives"
-        | "publishers"
-      >,
-      CatalogOption[],
-    ][] = [
-      ["genres", options.genres],
-      ["platforms", options.platforms],
-      ["themes", options.themes],
-      ["modes", options.modes],
-      ["types", options.types],
-      ["perspectives", options.perspectives],
-      ["publishers", options.publishers],
-    ];
-    return [
-      ...groups.flatMap(([key, list]) =>
-        filters[key].map((id) => ({
-          key,
-          id,
-          label: list.find((item) => item.id === id)?.name ?? String(id),
-          remaining: filters[key].filter((item) => item !== id),
-        })),
-      ),
-      ...filters.engines.map((name) => ({
-        key: "engines" as const,
-        id: name,
-        label: name,
-        remaining: filters.engines.filter((item) => item !== name),
-      })),
-    ];
-  }, [filters, options]);
-
-  const activeCount =
-    selectedChips.length +
-    Number(filters.yearFrom !== null) +
-    Number(filters.yearTo !== null) +
-    Number(filters.ratingMin !== null) +
-    Number(filters.ratingCountMin !== null);
-  const appliedCount =
-    activeCount +
-    Number(filters.publisherRole !== "any") +
-    Number(filters.releaseStatus !== "all") +
-    Number(filters.ratedOnly) +
-    Number(filters.anticipatedOnly);
+  const chips = filterChips(filters, options, lang);
+  // The drawer's button counts what is set inside it; the toolbar's toggles
+  // show their own state.
+  const drawerCount = activeFilterCount(filters, { includeQuick: false });
+  const appliedCount = activeFilterCount(filters);
+  const draftCount = activeFilterCount(draft);
   /**
    * Back to the whole catalogue, keeping what was typed and how it is ordered.
    *
-   * These three links went to the bare path, so clearing the filters also
-   * erased the search: typing "mario", narrowing by platform and pressing the
-   * link under the chips left you on an empty search box. The same link in
-   * the other scopes keeps the query, and so does this one now.
+   * These links went to the bare path, so clearing the filters also erased
+   * the search: typing "mario", narrowing by platform and pressing the link
+   * under the chips left you on an empty search box. The same link in the
+   * other scopes keeps the query, and so does this one now.
    */
-  const clearFiltersHref = (() => {
-    const kept = new URLSearchParams();
-    if (filters.query) kept.set("q", filters.query);
-    if (filters.sort !== "popular") kept.set("sort", filters.sort);
-    return `${pathname}${kept.size ? `?${kept}` : ""}`;
-  })();
+  const clearFiltersHref = catalogSearchHref(
+    pathname,
+    searchParams.toString(),
+    withoutFilters(filters),
+  );
 
   /**
    * What the chosen sort quietly requires, so the count makes sense.
@@ -684,185 +532,14 @@ export function CatalogSearchWorkspace({
             "con expectativa registrada",
           )
         : null;
-  const draftCount =
-    draft.genres.length +
-    draft.platforms.length +
-    draft.themes.length +
-    draft.modes.length +
-    draft.engines.length +
-    draft.types.length +
-    draft.perspectives.length +
-    draft.publishers.length +
-    Number(draft.publisherRole !== "any") +
-    Number(draft.releaseStatus !== "all") +
-    Number(draft.ratedOnly) +
-    Number(draft.anticipatedOnly) +
-    Number(draft.yearFrom !== null) +
-    Number(draft.yearTo !== null) +
-    Number(draft.ratingMin !== null) +
-    Number(draft.ratingCountMin !== null);
-  const draftDirty =
-    JSON.stringify(draft) !== JSON.stringify(draftFromFilters(filters));
-  // A window that ends before it starts finds nothing, and used to be applied
-  // anyway. It is said beside the two years and keeps Apply from running.
-  const yearsReversed =
-    draft.yearFrom !== null &&
-    draft.yearTo !== null &&
-    draft.yearFrom > draft.yearTo;
-  const canApply = draftDirty && !yearsReversed && !pending;
-  /**
-   * Enter in a year or score box applies, as it would in a form. The dialog
-   * is not one (its body scrolls between a fixed head and foot), so the
-   * number boxes say it themselves.
-   */
-  function applyOnEnter(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    if (canApply) applyFilters();
-  }
-  const sortOptions = [
-    {
-      value: "popular",
-      label: tri(lang, "Mais populares", "Most popular", "Más populares"),
-    },
-    {
-      value: "rating",
-      label: tri(
-        lang,
-        "Melhor nota no uloggd",
-        "Highest uloggd score",
-        "Mejor nota en uloggd",
-      ),
-    },
-    {
-      value: "newest",
-      label: t.newest,
-    },
-    {
-      value: "oldest",
-      label: tri(lang, "Mais antigos", "Oldest", "Más antiguos"),
-    },
-    {
-      value: "hype",
-      label: tri(lang, "Mais aguardados", "Most anticipated", "Más esperados"),
-    },
-    { value: "name", label: tri(lang, "Nome A–Z", "Name A–Z", "Nombre A–Z") },
-  ];
-  const activeSort =
-    sortOptions.find((option) => option.value === filters.sort)?.label ??
-    sortOptions[0].label;
-  const scopeRows = [
-    filters.yearFrom !== null || filters.yearTo !== null
-      ? {
-          label: tri(lang, "Lançamento", "Release", "Estado de lanzamiento"),
-          value: `${filters.yearFrom ?? "…"}–${filters.yearTo ?? "…"}`,
-        }
-      : null,
-    filters.ratingMin !== null
-      ? {
-          label: tri(
-            lang,
-            "Nota mínima no uloggd",
-            "Minimum uloggd score",
-            "Nota mínima en uloggd",
-          ),
-          value: `${filters.ratingMin}/100`,
-        }
-      : null,
-    filters.ratingCountMin !== null
-      ? {
-          label: tri(
-            lang,
-            "Avaliações no uloggd",
-            "uloggd ratings",
-            "Valoraciones en uloggd",
-          ),
-          value: `${filters.ratingCountMin.toLocaleString(lang)}+`,
-        }
-      : null,
-    filters.releaseStatus !== "all"
-      ? {
-          label: tri(
-            lang,
-            "Lançamento",
-            "Release status",
-            "Estado de lanzamiento",
-          ),
-          value: filters.releaseStatus === "released" ? t.released : t.upcoming,
-        }
-      : null,
-    filters.ratedOnly
-      ? {
-          label: t.reception,
-          value: t.ratedOnly,
-        }
-      : null,
-    filters.anticipatedOnly
-      ? {
-          label: tri(lang, "Interesse", "Interest", "Interés"),
-          value: tri(
-            lang,
-            "Mais aguardados",
-            "Anticipated only",
-            "Solo esperados",
-          ),
-        }
-      : null,
-  ].filter((row): row is { label: string; value: string } => Boolean(row));
-  const scalarChips: {
-    key: string;
-    label: string;
-    changes: Record<string, string | number | null>;
-  }[] = [];
-  if (filters.publisherRole !== "any") {
-    scalarChips.push({
-      key: "role",
-      label: filters.publisherRole === "publisher" ? t.published : t.developed,
-      changes: { role: null },
-    });
-  }
-  if (filters.releaseStatus !== "all") {
-    scalarChips.push({
-      key: "release",
-      label: filters.releaseStatus === "released" ? t.released : t.upcoming,
-      changes: { release: null },
-    });
-  }
-  if (filters.ratedOnly)
-    scalarChips.push({
-      key: "rated",
-      label: t.ratedOnly,
-      changes: { rated: null },
-    });
-  if (filters.anticipatedOnly)
-    scalarChips.push({
-      key: "anticipated",
-      label: tri(
-        lang,
-        "Somente aguardados",
-        "Anticipated only",
-        "Solo esperados",
-      ),
-      changes: { anticipated: null },
-    });
-  if (filters.yearFrom !== null || filters.yearTo !== null)
-    scalarChips.push({
-      key: "years",
-      label: `${filters.yearFrom ?? "…"}–${filters.yearTo ?? "…"}`,
-      changes: { yearFrom: null, yearTo: null },
-    });
-  if (filters.ratingMin !== null)
-    scalarChips.push({
-      key: "rating",
-      label: `uloggd ${filters.ratingMin}+`,
-      changes: { rating: null },
-    });
-  if (filters.ratingCountMin !== null)
-    scalarChips.push({
-      key: "votes",
-      label: `${filters.ratingCountMin.toLocaleString(lang)}+ ${tri(lang, "avaliações no uloggd", "uloggd ratings", "valoraciones en uloggd")}`,
-      changes: { votes: null },
-    });
+  const sortOptions = CATALOG_SORTS.map((sort) => ({
+    value: sort,
+    label: say(lang, CATALOG_SORT_LABELS[sort]),
+  }));
+  const quick = QUICK.filter((chip) => enabled || !chip.viewer);
+  const { ref: chipRow, fade: chipFade } = useScrollFade<HTMLDivElement>(
+    `${demoCount}-${enabled}`,
+  );
 
   return (
     <main
@@ -919,7 +596,7 @@ export function CatalogSearchWorkspace({
           className="catalog-search-main-form"
           onSubmit={(event) => {
             event.preventDefault();
-            navigate({ q: query.trim() || null });
+            go({ ...filters, query: query.trim(), page: 1 });
           }}
         >
           <label className="catalog-search-main-field">
@@ -972,453 +649,57 @@ export function CatalogSearchWorkspace({
         />
       )}
 
-      {(selectedChips.length > 0 || scalarChips.length > 0) && (
-        <div
-          className="catalog-active-filters"
-          aria-label={tri(
-            lang,
-            "Filtros ativos",
-            "Active filters",
-            "Filtros activos",
-          )}
-        >
-          {selectedChips.map((chip) => (
-            <button
-              type="button"
-              key={`${chip.key}-${chip.id}`}
-              onClick={() => updateArray(chip.key, chip.remaining)}
-            >
-              {chip.label} <X size={12} />
-            </button>
-          ))}
-          {scalarChips.map((chip) => (
-            <button
-              type="button"
-              key={chip.key}
-              onClick={() => navigate(chip.changes)}
-            >
-              {chip.label} <X size={12} />
-            </button>
-          ))}
-          <ShallowLink href={clearFiltersHref}>{t.clearFilters}</ShallowLink>
-        </div>
-      )}
-
       <Dialog.Root
         open={filtersOpen}
         onOpenChange={(open) => {
-          if (open) setDraft(draftFromFilters(filters));
+          if (open) setDraft(filters);
           setFiltersOpen(open);
         }}
       >
-        <Dialog.Portal>
-          <Dialog.Overlay className="catalog-filter-overlay" />
-          <Dialog.Content
-            className="catalog-filter-dialog"
-            aria-describedby={undefined}
-          >
-            <header className="catalog-filter-dialog-head">
-              <div>
-                <Dialog.Title>{t.advancedFilters}</Dialog.Title>
-              </div>
-              <div className="catalog-filter-dialog-head-actions">
-                {draftCount > 0 && (
-                  <button
-                    type="button"
-                    className="catalog-filter-clear"
-                    onClick={() => setDraft(emptyDraft())}
-                  >
-                    {t.clear}
-                  </button>
-                )}
-                <Dialog.Close
-                  className="catalog-filter-dialog-close"
-                  aria-label={t.close}
-                >
-                  <X size={17} />
-                </Dialog.Close>
-              </div>
-            </header>
-            <div className="catalog-filter-dialog-body">
-              <section className="catalog-choice-filter">
-                <header>
-                  {tri(
-                    lang,
-                    "Situação de lançamento",
-                    "Release status",
-                    "Estado de lanzamiento",
-                  )}
-                </header>
-                <RadioGroup
-                  className="catalog-segmented-filter"
-                  value={draft.releaseStatus}
-                  onValueChange={(value) =>
-                    setDraft((current) => ({
-                      ...current,
-                      releaseStatus: value as FilterDraft["releaseStatus"],
-                    }))
-                  }
-                >
-                  {[
-                    ["all", t.all],
-                    ["released", tri(lang, "Lançados", "Released", "Lanzados")],
-                    [
-                      "upcoming",
-                      tri(lang, "Em breve", "Upcoming", "Muy pronto"),
-                    ],
-                  ].map(([value, label]) => (
-                    <RadioGroupItem
-                      key={value}
-                      value={value}
-                      data-selected={draft.releaseStatus === value || undefined}
-                    >
-                      {label}
-                    </RadioGroupItem>
-                  ))}
-                </RadioGroup>
-                <div className="catalog-boolean-filters">
-                  <div>
-                    <Switch
-                      id="catalog-rated-only"
-                      checked={draft.ratedOnly}
-                      aria-label={tri(
-                        lang,
-                        "Somente jogos avaliados",
-                        "Rated games only",
-                        "Solo juegos valorados",
-                      )}
-                      onCheckedChange={(checked) =>
-                        setDraft((current) => ({
-                          ...current,
-                          ratedOnly: checked,
-                        }))
-                      }
-                    />
-                    <label htmlFor="catalog-rated-only">
-                      <b>
-                        {tri(
-                          lang,
-                          "Somente jogos avaliados",
-                          "Rated games only",
-                          "Solo juegos valorados",
-                        )}
-                      </b>
-                    </label>
-                  </div>
-                  <div>
-                    <Switch
-                      id="catalog-anticipated-only"
-                      checked={draft.anticipatedOnly}
-                      aria-label={tri(
-                        lang,
-                        "Somente jogos aguardados",
-                        "Anticipated games only",
-                        "Solo juegos esperados",
-                      )}
-                      onCheckedChange={(checked) =>
-                        setDraft((current) => ({
-                          ...current,
-                          anticipatedOnly: checked,
-                        }))
-                      }
-                    />
-                    <label htmlFor="catalog-anticipated-only">
-                      <b>
-                        {tri(
-                          lang,
-                          "Somente jogos aguardados",
-                          "Anticipated games only",
-                          "Solo juegos esperados",
-                        )}
-                      </b>
-                    </label>
-                  </div>
-                </div>
-              </section>
-              <OptionGroup
-                title={tri(
+        <FilterDrawerContent
+          lang={lang}
+          className="h-[min(85dvh,720px)] sm:h-auto"
+          canClear={draftCount > 0}
+          onClear={() => setDraft(withoutFilters(draft))}
+          note={
+            draftDirty
+              ? tri(
                   lang,
-                  "Plataformas e consoles",
-                  "Platforms & consoles",
-                  "Plataformas y consolas",
-                )}
-                param="platforms"
-                options={options.platforms}
-                selected={draft.platforms}
-                onChange={updateDraftArray}
-                initiallyOpen
-                lang={lang}
-              />
-              <OptionGroup
-                title={t.genres}
-                param="genres"
-                options={options.genres}
-                selected={draft.genres}
-                onChange={updateDraftArray}
-                lang={lang}
-              />
-              <OptionGroup
-                title={tri(
+                  "Alterações pendentes",
+                  "Pending changes",
+                  "Cambios pendientes",
+                )
+              : tri(
                   lang,
-                  "Perspectiva",
-                  "Player perspective",
-                  "Perspectiva",
-                )}
-                param="perspectives"
-                options={options.perspectives}
-                selected={draft.perspectives}
-                onChange={updateDraftArray}
-                lang={lang}
-              />
-              <OptionGroup
-                title={tri(lang, "Temas", "Themes", "Temas")}
-                param="themes"
-                options={options.themes}
-                selected={draft.themes}
-                onChange={updateDraftArray}
-                lang={lang}
-              />
-              <OptionGroup
-                title={tri(
-                  lang,
-                  "Modos de jogo",
-                  "Game modes",
-                  "Modos de juego",
-                )}
-                param="modes"
-                options={options.modes}
-                selected={draft.modes}
-                onChange={updateDraftArray}
-                lang={lang}
-              />
-              <OptionGroup
-                title={tri(lang, "Engine", "Engine", "Motor")}
-                param="engines"
-                options={options.engines}
-                selected={draft.engines}
-                onChange={updateDraftArray}
-                valueForOption={(option) => option.name}
-                remoteEndpoint="engines"
-                lang={lang}
-              />
-              <OptionGroup
-                title={tri(lang, "Empresa", "Company", "Empresa")}
-                param="publishers"
-                options={options.publishers}
-                selected={draft.publishers}
-                onChange={updateDraftArray}
-                remoteEndpoint="publishers"
-                lang={lang}
-              />
-              {/* Only shown once a company is picked: a role with nobody to
-                  apply it to would filter nothing. */}
-              {draft.publishers.length > 0 && (
-                <section className="catalog-choice-filter">
-                  <header>
-                    {tri(
-                      lang,
-                      "Papel da empresa",
-                      "Company role",
-                      "Rol de la empresa",
-                    )}
-                  </header>
-                  <RadioGroup
-                    className="catalog-segmented-filter"
-                    value={draft.publisherRole}
-                    onValueChange={(value) =>
-                      setDraft((current) => ({
-                        ...current,
-                        publisherRole: value as FilterDraft["publisherRole"],
-                      }))
-                    }
-                  >
-                    {[
-                      ["any", t.all],
-                      ["publisher", t.published],
-                      ["developer", t.developed],
-                    ].map(([value, label]) => (
-                      <RadioGroupItem
-                        key={value}
-                        value={value}
-                        data-selected={
-                          draft.publisherRole === value || undefined
-                        }
-                      >
-                        {label}
-                      </RadioGroupItem>
-                    ))}
-                  </RadioGroup>
-                </section>
-              )}
-              <OptionGroup
-                title={tri(
-                  lang,
-                  "Tipo de conteúdo",
-                  "Content type",
-                  "Tipo de contenido",
-                )}
-                param="types"
-                options={options.types}
-                selected={draft.types}
-                onChange={updateDraftArray}
-                lang={lang}
-              />
-
-              <section className="catalog-range-filter">
-                <header>
-                  <span>{t.reception}</span>
-                </header>
-                <label>
-                  {t.minimumScore}
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={draft.ratingMin ?? ""}
-                    onKeyDown={applyOnEnter}
-                    enterKeyHint="search"
-                    onChange={(event) =>
-                      setDraft((current) => ({
-                        ...current,
-                        ratingMin: event.target.value
-                          ? Number(event.target.value)
-                          : null,
-                      }))
-                    }
-                    placeholder="0–100"
-                  />
-                </label>
-                <label>
-                  {tri(
-                    lang,
-                    "Mínimo de avaliações",
-                    "Minimum ratings",
-                    "Mínimo de valoraciones",
-                  )}
-                  <input
-                    type="number"
-                    min="0"
-                    value={draft.ratingCountMin ?? ""}
-                    onKeyDown={applyOnEnter}
-                    enterKeyHint="search"
-                    onChange={(event) =>
-                      setDraft((current) => ({
-                        ...current,
-                        ratingCountMin: event.target.value
-                          ? Number(event.target.value)
-                          : null,
-                      }))
-                    }
-                    placeholder="ex: 100"
-                  />
-                </label>
-              </section>
-              <section className="catalog-range-filter">
-                <header>
-                  <span>
-                    {tri(
-                      lang,
-                      "Janela de lançamento",
-                      "Release window",
-                      "Ventana de lanzamiento",
-                    )}
-                  </span>
-                </header>
-                <div>
-                  <label>
-                    {t.from}
-                    <input
-                      type="number"
-                      min={CATALOG_YEAR_MIN}
-                      max={CATALOG_YEAR_MAX}
-                      value={draft.yearFrom ?? ""}
-                      onKeyDown={applyOnEnter}
-                      enterKeyHint="search"
-                      aria-invalid={yearsReversed || undefined}
-                      aria-describedby={
-                        yearsReversed ? "catalog-year-window-error" : undefined
-                      }
-                      onChange={(event) =>
-                        setDraft((current) => ({
-                          ...current,
-                          yearFrom: event.target.value
-                            ? Number(event.target.value)
-                            : null,
-                        }))
-                      }
-                      placeholder={String(CATALOG_YEAR_MIN)}
-                    />
-                  </label>
-                  <label>
-                    {tri(lang, "Até", "To", "Hasta")}
-                    <input
-                      type="number"
-                      min={CATALOG_YEAR_MIN}
-                      max={CATALOG_YEAR_MAX}
-                      value={draft.yearTo ?? ""}
-                      onKeyDown={applyOnEnter}
-                      enterKeyHint="search"
-                      aria-invalid={yearsReversed || undefined}
-                      aria-describedby={
-                        yearsReversed ? "catalog-year-window-error" : undefined
-                      }
-                      onChange={(event) =>
-                        setDraft((current) => ({
-                          ...current,
-                          yearTo: event.target.value
-                            ? Number(event.target.value)
-                            : null,
-                        }))
-                      }
-                      placeholder={String(currentYear)}
-                    />
-                  </label>
-                </div>
-                {yearsReversed && (
-                  <p
-                    id="catalog-year-window-error"
-                    className="m-0 text-11 leading-normal text-danger"
-                    role="alert"
-                  >
-                    {tri(
-                      lang,
-                      "O ano inicial não pode ser depois do final.",
-                      "The start year cannot be after the end year.",
-                      "El año inicial no puede ser posterior al final.",
-                    )}
-                  </p>
-                )}
-              </section>
-            </div>
-            <footer className="catalog-filter-dialog-actions">
-              <span>
-                {draftDirty
-                  ? tri(
-                      lang,
-                      "Alterações pendentes",
-                      "Pending changes",
-                      "Cambios pendientes",
-                    )
-                  : tri(
-                      lang,
-                      `${appliedCount} ${appliedCount === 1 ? "filtro ativo" : "filtros ativos"}`,
-                      `${appliedCount} ${appliedCount === 1 ? "active filter" : "active filters"}`,
-                      `${appliedCount} ${appliedCount === 1 ? "filtro activo" : "filtros activos"}`,
-                    )}
-              </span>
-              <button type="button" disabled={!canApply} onClick={applyFilters}>
-                {pending
-                  ? t.applying
-                  : tri(
-                      lang,
-                      "Aplicar filtros",
-                      "Apply filters",
-                      "Aplicar filtros",
-                    )}
-              </button>
-            </footer>
-          </Dialog.Content>
-        </Dialog.Portal>
+                  `${draftCount} ${draftCount === 1 ? "filtro ativo" : "filtros ativos"}`,
+                  `${draftCount} ${draftCount === 1 ? "active filter" : "active filters"}`,
+                  `${draftCount} ${draftCount === 1 ? "filtro activo" : "filtros activos"}`,
+                )
+          }
+          canApply={canApply}
+          applyLabel={
+            pending
+              ? t.applying
+              : tri(lang, "Aplicar filtros", "Apply filters", "Aplicar filtros")
+          }
+          onApply={applyFilters}
+        >
+          <CatalogFilterFields
+            lang={lang}
+            draft={draft}
+            onDraft={setDraft}
+            options={options}
+            signedIn={enabled}
+            currentYear={currentYear}
+            onEnter={applyFilters}
+            onLearn={(list, option) =>
+              setLearned((current) => ({
+                ...current,
+                [list]: [...(current[list] ?? []), option],
+              }))
+            }
+          />
+        </FilterDrawerContent>
 
         <div className="catalog-search-workspace">
           <section
@@ -1426,9 +707,12 @@ export function CatalogSearchWorkspace({
             aria-busy={pending}
             data-pagination-scope
           >
-            <header className="catalog-results-heading" data-pagination-start>
-              <div className="catalog-results-heading-copy">
-                <h2>
+            <header
+              className="mb-4.5 grid min-w-0 gap-3.5 border-b border-line pb-3.5"
+              data-pagination-start
+            >
+              <div className="min-w-0">
+                <h2 className="m-0 mt-1.25 text-19 font-[630] tracking-[-0.035em] text-fg">
                   {filters.query
                     ? tri(
                         lang,
@@ -1443,7 +727,7 @@ export function CatalogSearchWorkspace({
                         "Explora el catálogo",
                       )}
                 </h2>
-                <p>
+                <p className="m-0 mt-1.25 text-11 text-muted">
                   {firstLoad
                     ? tri(lang, "Buscando...", "Searching...", "Buscando...")
                     : tri(
@@ -1454,28 +738,107 @@ export function CatalogSearchWorkspace({
                       )}
                 </p>
               </div>
-              <div className="catalog-results-tools">
-                <Dialog.Trigger asChild>
-                  <button type="button" className="catalog-filter-trigger">
-                    <SlidersHorizontal size={15} />
-                    <span>{t.advancedFilters}</span>
-                    {appliedCount > 0 && <b>{appliedCount}</b>}
-                  </button>
-                </Dialog.Trigger>
-                <CatalogSelect
-                  value={filters.sort}
-                  onChange={(value) =>
-                    navigate({ sort: value === "popular" ? null : value })
-                  }
-                  options={sortOptions}
-                  label={tri(
+              {/* A phone has the drawer and the order on one row and the
+                  toggles under them, scrolling sideways; from 621px it is
+                  one row, the toggles between the two. */}
+              <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+                <FiltersTrigger lang={lang} count={drawerCount} />
+                <div
+                  ref={chipRow}
+                  role="group"
+                  aria-label={tri(
                     lang,
-                    "Ordenar resultados",
-                    "Sort results",
-                    "Ordenar resultados",
+                    "Filtros rápidos",
+                    "Quick filters",
+                    "Filtros rápidos",
                   )}
+                  className={cn(
+                    "col-span-2 row-start-2 -m-1 flex min-w-0 items-center gap-1.5 overflow-x-auto p-1 [scrollbar-width:none] sm:col-span-1 sm:col-start-2 sm:row-start-1 [&::-webkit-scrollbar]:hidden",
+                    chipFade,
+                  )}
+                  data-quick-filters
+                >
+                  {quick.map(({ quick: id, viewer }, index) => (
+                    <span key={id} className="contents">
+                      {viewer && !quick[index - 1]?.viewer && (
+                        <span
+                          aria-hidden
+                          className="mx-0.5 h-5 w-px flex-none bg-line"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        className={quickChipClass}
+                        aria-pressed={quickFilterOn(filters, id)}
+                        onClick={() => go(toggleQuickFilter(filters, id))}
+                        data-ui
+                      >
+                        {id === "demo" && (
+                          <SpawndLogo compact className="h-3.5 w-2.5" />
+                        )}
+                        {quickLabel(lang, id)}
+                        {id === "demo" && demoCount !== null && (
+                          <Count value={demoCount} lang={lang} />
+                        )}
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <SortSelect
+                  lang={lang}
+                  value={filters.sort}
+                  options={sortOptions}
+                  onChange={(value) =>
+                    go({
+                      ...filters,
+                      sort: value as CatalogSearchFilters["sort"],
+                      page: 1,
+                    })
+                  }
+                  className="col-start-2 row-start-1 w-full sm:col-start-3 sm:w-auto"
                 />
               </div>
+              {chips.length > 0 && (
+                <div
+                  className="flex min-w-0 flex-wrap items-center gap-1.5"
+                  aria-label={tri(
+                    lang,
+                    "Filtros ativos",
+                    "Active filters",
+                    "Filtros activos",
+                  )}
+                  role="group"
+                  data-active-filters
+                >
+                  {chips.map((chip) => (
+                    <button
+                      type="button"
+                      key={chip.id}
+                      className="inline-flex min-h-7.5 max-w-full min-w-0 items-center gap-1.5 rounded-8 border border-brand/30 bg-brand-wash px-2.5 text-11 font-semibold text-brand-tonal transition-colors duration-(--motion-quick) hover:border-brand/55 hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-9"
+                      aria-label={tri(
+                        lang,
+                        `Remover ${chip.label}`,
+                        `Remove ${chip.label}`,
+                        `Quitar ${chip.label}`,
+                      )}
+                      onClick={() =>
+                        go(withoutFilterValue(filters, chip.key, chip.value))
+                      }
+                      data-ui
+                    >
+                      <span className="min-w-0 truncate">{chip.label}</span>
+                      <X size={12} aria-hidden className="flex-none" />
+                    </button>
+                  ))}
+                  <ShallowLink
+                    href={clearFiltersHref}
+                    className="inline-flex min-h-7.5 items-center rounded-8 px-2 text-11 font-semibold text-muted no-underline transition-colors duration-(--motion-quick) hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-9"
+                    data-ui
+                  >
+                    {t.clearFilters}
+                  </ShallowLink>
+                </div>
+              )}
             </header>
 
             {results.error != null && (
@@ -1587,12 +950,12 @@ export function CatalogSearchWorkspace({
               totalPages={totalPages}
               pending={pending}
               lang={lang}
-              onGo={(page) =>
-                navigate({ page: page === 1 ? null : page }, true)
-              }
+              onGo={(page) => go({ ...filters, page }, true)}
             />
           </section>
 
+          {/* From 1440px: what this search is, at a glance. The chips and the
+              pager it used to repeat are the toolbar's and the results'. */}
           <aside
             className="catalog-context-rail"
             aria-label={tri(
@@ -1601,7 +964,6 @@ export function CatalogSearchWorkspace({
               "Search summary",
               "Resumen de la búsqueda",
             )}
-            key={`${filters.page}-${filters.sort}-${appliedCount}`}
           >
             <section className="catalog-context-card">
               <header>
@@ -1613,90 +975,46 @@ export function CatalogSearchWorkspace({
               <dl>
                 <div>
                   <dt>{tri(lang, "Ordenação", "Sorting", "Ordenación")}</dt>
-                  <dd>{activeSort}</dd>
+                  <dd>{say(lang, CATALOG_SORT_LABELS[filters.sort])}</dd>
                 </div>
-                {scopeRows.map((row) => (
-                  <div key={row.label}>
-                    <dt>{row.label}</dt>
-                    <dd>{row.value}</dd>
+                {filters.query && (
+                  <div>
+                    <dt>{tri(lang, "Termo", "Query", "Consulta")}</dt>
+                    <dd>{filters.query}</dd>
                   </div>
-                ))}
+                )}
+                {CATALOG_FILTER_GROUPS.map(({ group, label }) => {
+                  const count = activeFilterCount(filters, { groups: [group] });
+                  return count > 0 ? (
+                    <div key={group}>
+                      <dt>{say(lang, label)}</dt>
+                      <dd>
+                        {tri(
+                          lang,
+                          `${count} ${count === 1 ? "filtro" : "filtros"}`,
+                          `${count} ${count === 1 ? "filter" : "filters"}`,
+                          `${count} ${count === 1 ? "filtro" : "filtros"}`,
+                        )}
+                      </dd>
+                    </div>
+                  ) : null;
+                })}
               </dl>
-              {selectedChips.length > 0 ? (
-                <div className="catalog-context-chips">
-                  {selectedChips.map((chip) => (
-                    <button
-                      type="button"
-                      key={`${chip.key}-${chip.id}`}
-                      onClick={() =>
-                        updateArray(
-                          chip.key,
-                          filters[chip.key].filter((id) => id !== chip.id),
-                        )
-                      }
-                    >
-                      <span>{chip.label}</span>
-                      <X size={12} />
-                    </button>
-                  ))}
-                </div>
-              ) : (
+              {appliedCount === 0 ? (
                 <p>
                   {tri(
                     lang,
-                    "Nenhum filtro de categoria aplicado.",
-                    "No category filters applied.",
-                    "Ningún filtro de categoría aplicado.",
+                    "Nenhum filtro aplicado.",
+                    "No filters applied.",
+                    "Ningún filtro aplicado.",
                   )}
                 </p>
-              )}
-              {appliedCount > 0 && (
+              ) : (
                 <ShallowLink href={clearFiltersHref}>
                   {t.clearFilters}
                 </ShallowLink>
               )}
             </section>
-
-            {totalPages > 1 && (
-              <section className="catalog-context-card catalog-context-navigation">
-                <div>
-                  <strong>
-                    {tri(
-                      lang,
-                      `Página ${filters.page}`,
-                      `Page ${filters.page}`,
-                      `Página ${filters.page}`,
-                    )}
-                  </strong>
-                  <span>
-                    {tri(
-                      lang,
-                      `de ${totalPages}`,
-                      `of ${totalPages}`,
-                      `de ${totalPages}`,
-                    )}
-                  </span>
-                </div>
-                <div>
-                  <button
-                    type="button"
-                    disabled={filters.page === 1 || pending}
-                    onClick={() =>
-                      navigate({ page: filters.page - 1 || null }, true)
-                    }
-                  >
-                    {t.previous}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={filters.page === totalPages || pending}
-                    onClick={() => navigate({ page: filters.page + 1 }, true)}
-                  >
-                    {t.next}
-                  </button>
-                </div>
-              </section>
-            )}
           </aside>
         </div>
       </Dialog.Root>

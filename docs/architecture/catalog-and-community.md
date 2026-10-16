@@ -180,6 +180,19 @@ value reaches SQL as a parameter.
 - **Sorts.** popular (uloggd popularity, then catalogue relevance), trending
   (uloggd trending), rating and most rated (uloggd ratings), newest, oldest,
   anticipated and name. None reads an IGDB number.
+- **The search page.** The toolbar over the results has "Filtros" (counting
+  what the drawer set), the toggles of the definitions marked `quick` (Demos
+  with spawnd's mark first, then released and coming soon, then played, in my
+  library and not played for somebody signed in) and the order. The Demos
+  count is the total of the same search with `demo=1`. Played and not played
+  turn each other off, as released and coming soon do. The drawer holds
+  every filter, by group, with "onde informado" beside the partial ones and
+  "estimativa do IGDB" beside the time to beat; "Tem português" is the
+  interface, audio and subtitle filters with `pt`, and the age filter opens on
+  the reader's board. Somebody signed out is never offered the viewer's
+  filters, and a link carrying them searches without them. An answer that
+  used them is never remembered by the page (`useApi`'s memory is the
+  page's, not the account's).
 
 Browse timings for broad filters and each sort are in
 [Qirvox benchmarks](../qirvox/benchmarks.md#catalogue-browse-without-a-query-2026-10-16).

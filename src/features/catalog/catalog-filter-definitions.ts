@@ -495,7 +495,9 @@ export const CATALOG_FILTERS = [
     kind: "names",
     param: "engines",
     group: "companies",
-    label: ["Motor", "Engine", "Motor"],
+    // "Engine" in Portuguese too, as the rest of the site and the page's own
+    // heading say it.
+    label: ["Engine", "Engine", "Motor"],
     api: [
       `Nomes de motores separados por vírgula, até ${CATALOG_FILTER_LIMIT}.`,
       `Comma-separated engine names, up to ${CATALOG_FILTER_LIMIT}.`,
@@ -592,7 +594,11 @@ export const CATALOG_FILTERS = [
     group: "community",
     min: 0,
     max: 10_000_000,
-    label: ["Avaliações no uloggd", "uloggd ratings", "Valoraciones en uloggd"],
+    label: [
+      "Mínimo de notas no uloggd",
+      "Minimum uloggd ratings",
+      "Mínimo de notas en uloggd",
+    ],
     api: [
       "Mínimo de notas no uloggd.",
       "Minimum number of uloggd ratings.",

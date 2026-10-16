@@ -361,6 +361,24 @@ hydration from an attribute an inline script sets on `<html>`
 (`data-portal-folded`, in `portal-sidebar.tsx`), so a folded section never
 paints open and then snaps shut.
 
+Search page toolbar: the catalogue's toolbar and filter drawer, and the
+order and filters of every other scope, are utilities in
+`features/catalog/components/catalog-filter-controls.tsx` (`FiltersTrigger`,
+`SortSelect` on the menu classes, `FilterDrawerContent`, `ChoiceGroup`,
+`CheckRow`, `OptionList`, `NumberField`); `catalog-filter-fields.tsx` lays the
+catalogue's filters out by the groups of `catalog-filter-definitions.ts`. The
+drawer is a sheet from the bottom on a phone and a panel down the right edge
+from 621px (not a centred modal), on the dialog skin's veil and close button.
+Its yes-or-no filters are checkboxes like its lists, and a chosen segment or
+pill takes the accent's wash and edge, which reads in every theme (the
+switches and the grey segment it had could not be told apart in light). Rows
+that scroll sideways (the scope tabs, the toolbar's toggles) fade the edge
+with more beyond it through `useScrollFade` (`shared/hooks`). The pieces are
+found by data attributes (`data-catalog-filters`, `data-quick-filters`,
+`data-active-filters`, `data-filter-list`), never by a class a stylesheet
+could still style. The hero, the scope pages' headings, the rail and the
+empty state still wear `catalog.css`.
+
 Next: the rest of the layout (header, footer, page frame), then feature by
 feature: global search,
 lists and tierlists, profile, journal, library, game and catalogue,

@@ -1,5 +1,8 @@
+"use client";
+
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import Link from "next/link";
+import { useLayoutEffect } from "react";
 import { ShallowLink } from "@/components/shared/shallow-link";
 import {
   Building2,
@@ -12,6 +15,8 @@ import {
 } from "lucide-react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { awardsLabel } from "@/features/awards/awards";
+import { useScrollFade } from "@/shared/hooks/use-scroll-fade";
+import { cn } from "@/shared/utils/utils";
 
 export type SearchScope =
   | "games"
@@ -55,6 +60,24 @@ export function SearchScopeTabs({
   } | null;
 }) {
   const t = uiText(lang);
+  // On a phone the row is wider than the column. It fades the edge with more
+  // tabs beyond it, and opens with the current tab in view: "Pessoas" was off
+  // the edge when the search arrived on it.
+  const { ref: row, fade } = useScrollFade<HTMLElement>(counts);
+  useLayoutEffect(() => {
+    const node = row.current;
+    const current = node?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!node || !current) return;
+    const left = current.offsetLeft - 28;
+    const right = current.offsetLeft + current.offsetWidth + 28;
+    const target =
+      left < node.scrollLeft
+        ? Math.max(0, left)
+        : right > node.scrollLeft + node.clientWidth
+          ? right - node.clientWidth
+          : null;
+    if (target !== null) node.scrollTo({ left: target, behavior: "instant" });
+  }, [active, row]);
   const tabs = [
     {
       id: "games" as const,
@@ -89,10 +112,11 @@ export function SearchScopeTabs({
   ];
   return (
     <nav
+      ref={row}
       // Scrolls inside itself on a phone; nudged 2px out so the first tab's
       // underline lines up with the page edge.
       className={tabBarClass({
-        className: "mt-3.5 max-md:-mx-0.5 max-md:px-0.5",
+        className: cn("mt-3.5 max-md:-mx-0.5 max-md:px-0.5", fade),
       })}
       aria-label={tri(lang, "Tipo de busca", "Search type", "Tipo de búsqueda")}
     >

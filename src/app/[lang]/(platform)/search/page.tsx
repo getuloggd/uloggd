@@ -8,6 +8,7 @@ import { type SearchScope } from "@/features/search/components/search-scope-tabs
 import {
   getCatalogSearchOptions,
   getCatalogPublisherOptions,
+  getCatalogSeriesOptions,
 } from "@/integrations/igdb/igdb";
 import { getAuthUser } from "@/server/auth/session";
 import { socialMetadata } from "@/server/seo/seo";
@@ -119,10 +120,10 @@ export default async function SearchPage({
     requestedCreate === "review" || requestedCreate === "screenshot"
       ? requestedCreate
       : null;
-  // Read here only for the publishers a shared link may name that are not in
-  // the base list, so their chips have a name. The search itself runs in the
-  // browser: this page used to run it, and nothing was on screen until IGDB had
-  // answered.
+  // Read here only for what a shared link may name that the base lists do not
+  // hold (a publisher past the first five hundred, a franchise, a series), so
+  // their chips have a name. The search itself runs in the browser: this page
+  // used to run it, and nothing was on screen until IGDB had answered.
   const filters = readCatalogFilters(
     new URLSearchParams(
       Object.entries(query).flatMap(([key, value]) =>
@@ -130,11 +131,14 @@ export default async function SearchPage({
       ),
     ),
   );
-  const [baseOptions, selectedPublishers, user] = await Promise.all([
-    getCatalogSearchOptions(),
-    getCatalogPublisherOptions(filters.publishers),
-    getAuthUser(),
-  ]);
+  const [baseOptions, selectedPublishers, franchises, collections, user] =
+    await Promise.all([
+      getCatalogSearchOptions(),
+      getCatalogPublisherOptions(filters.publishers),
+      getCatalogSeriesOptions("franchises", filters.franchises),
+      getCatalogSeriesOptions("collections", filters.collections),
+      getAuthUser(),
+    ]);
   const publisherOptions = new Map(
     [...baseOptions.publishers, ...selectedPublishers].map((option) => [
       option.id,
@@ -157,6 +161,8 @@ export default async function SearchPage({
     publishers: [...publisherOptions.values()].sort((a, b) =>
       a.name.localeCompare(b.name),
     ),
+    franchises,
+    collections,
   };
 
   return (

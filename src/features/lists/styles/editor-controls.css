@@ -1624,8 +1624,7 @@ html
     .create-list-overlay,
     .verified-dialog-overlay,
     .report-dialog-overlay,
-    .notification-backdrop,
-    .catalog-filter-overlay
+    .notification-backdrop
   )[data-open] {
   animation-duration: var(--motion-enter);
   animation-timing-function: var(--ease-out);
@@ -1642,8 +1641,7 @@ html
     .create-list-overlay,
     .verified-dialog-overlay,
     .report-dialog-overlay,
-    .notification-backdrop,
-    .catalog-filter-overlay
+    .notification-backdrop
   )[data-closed] {
   animation-duration: var(--motion-quick);
   animation-timing-function: var(--ease-in);
@@ -1661,8 +1659,7 @@ html
     .share-dialog,
     .report-dialog,
     .social-editor-dialog,
-    .notification-dialog,
-    .catalog-filter-dialog
+    .notification-dialog
   )[data-open] {
   animation-duration: var(--motion-normal);
   animation-timing-function: var(--ease-out);
@@ -1680,8 +1677,7 @@ html
     .share-dialog,
     .report-dialog,
     .social-editor-dialog,
-    .notification-dialog,
-    .catalog-filter-dialog
+    .notification-dialog
   )[data-closed] {
   animation-duration: var(--motion-quick);
   animation-timing-function: var(--ease-in);
