@@ -16,7 +16,6 @@ import {
   CalendarDays,
   Check,
   Clock3,
-  EyeOff,
   Flag,
   Gamepad2,
   Map,
@@ -28,7 +27,11 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { ActivityEntryActions } from "@/features/activity/components/activity-entry-actions";
 import type { SocialEntry } from "@/features/activity/types";
 import { JournalGallery } from "@/features/journal/components/journal-gallery";
-import { SensitiveCover } from "@/components/shared/sensitive-cover";
+import { SpoilerCover } from "@/components/shared/spoiler-cover";
+import {
+  SpoilerVeil,
+  veiledPictureClass,
+} from "@/components/shared/spoiler-veil";
 import { PageLinks } from "@/components/shared/page-links";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
 import { ShareButton } from "@/components/shared/share-button";
@@ -47,6 +50,7 @@ import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { slugTitle } from "@/shared/utils/slug-title";
+import { cn } from "@/shared/utils/utils";
 
 type Props = {
   params: Promise<{ lang: string; id: string }>;
@@ -639,22 +643,17 @@ export default async function JournalPage({ params, searchParams }: Props) {
                         )}
                         {session.note &&
                           (session.contains_spoilers ? (
-                            <details className="spoiler-content journal-session-note">
-                              <summary>
-                                <EyeOff size={13} />
-                                {tri(
-                                  lang,
-                                  "Mostrar anotação com spoilers",
-                                  "Show spoiler note",
-                                  "Mostrar nota con spoilers",
-                                )}
-                              </summary>
+                            <SpoilerCover
+                              kind="session"
+                              lang={lang}
+                              className="journal-session-note"
+                            >
                               <MarkdownContent
                                 content={session.note}
                                 lang={lang}
                                 variant="review"
                               />
-                            </details>
+                            </SpoilerCover>
                           ) : (
                             <div className="journal-session-note">
                               <MarkdownContent
@@ -664,17 +663,13 @@ export default async function JournalPage({ params, searchParams }: Props) {
                               />
                             </div>
                           ))}
-                        <SensitiveCover
-                          sensitive={Boolean(session.sensitive)}
+                        <JournalGallery
+                          images={imagesByEntry[session.id] ?? []}
                           lang={lang}
-                        >
-                          <JournalGallery
-                            images={imagesByEntry[session.id] ?? []}
-                            lang={lang}
-                            spoilers={session.contains_spoilers}
-                            className="journal-session-gallery"
-                          />
-                        </SensitiveCover>
+                          spoilers={session.contains_spoilers}
+                          sensitive={Boolean(session.sensitive)}
+                          className="journal-session-gallery"
+                        />
                         <footer>
                           <Link href={`/${lang}/entry/${session.public_id}`}>
                             {tri(
@@ -801,28 +796,46 @@ export default async function JournalPage({ params, searchParams }: Props) {
                     </h2>
                     <span>{shots.length}</span>
                   </header>
-                  <ul>
-                    {shots.map((shot) => (
-                      <li key={shot.public_id}>
-                        <Link href={`/${lang}/shot/${shot.public_id}`}>
-                          {/* Covered when it is marked, the same way the
-                              galleries cover one: a run's strip is not a way
-                              around somebody's own spoiler mark. */}
-                          <Image
-                            src={getMediaUrl(shot.image_url)}
-                            alt=""
-                            width={168}
-                            height={94}
-                            sizes="168px"
-                            data-veiled={
-                              shot.contains_spoilers || shot.sensitive
-                                ? ""
-                                : undefined
-                            }
-                          />
-                        </Link>
-                      </li>
-                    ))}
+                  <ul className="m-0 grid list-none auto-cols-[136px] grid-flow-col gap-2 overflow-x-auto p-0 pb-1 [scrollbar-width:thin] sm:auto-cols-[168px]">
+                    {shots.map((shot) => {
+                      // Covered when it is marked, the same way the galleries
+                      // cover one: a run's strip is not a way around
+                      // somebody's own spoiler mark.
+                      const veiled = shot.contains_spoilers || shot.sensitive;
+                      return (
+                        <li key={shot.public_id}>
+                          <Link
+                            href={`/${lang}/shot/${shot.public_id}`}
+                            data-ui
+                            aria-label={tri(
+                              lang,
+                              "Abrir captura",
+                              "Open screenshot",
+                              "Abrir captura",
+                            )}
+                            className="relative block aspect-[168/94] overflow-hidden rounded-9 border border-edge transition-colors duration-(--motion-quick) hover:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright"
+                          >
+                            <Image
+                              src={getMediaUrl(shot.image_url)}
+                              alt=""
+                              fill
+                              sizes="168px"
+                              className={cn(
+                                "object-cover",
+                                veiled && veiledPictureClass,
+                              )}
+                            />
+                            {veiled && (
+                              <SpoilerVeil
+                                lang={lang}
+                                sensitive={shot.sensitive}
+                                compact
+                              />
+                            )}
+                          </Link>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               )}

@@ -177,6 +177,59 @@ Keep CSS for what CSS does better, and say why in a comment:
 No new feature stylesheet, and nothing new in `globals.css`. `@apply` is not a
 way to keep the old CSS: utilities belong next to the markup.
 
+## Spoilers and sensitive pictures
+
+One pattern, in `components/shared` (decided 2026-10-16). Each kind of
+covered content has one component; a new place that hides something uses one
+of them instead of drawing a sixth look.
+
+| What is covered                                                          | Component                                                      |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Whole content: a review's body, a session's note and pictures, a comment | `SpoilerCover` (`kind` picks the title)                        |
+| A picture the viewer has to ask for                                      | `SensitiveCover`, the heavier sibling (a panel, not a row)     |
+| A picture in a grid, a strip, a feed or a text                           | `SpoilerVeil` over the picture blurred by `veiledPictureClass` |
+| A few words, `\|\|texto\|\|`, in Markdown and in comments                | `SpoilerMark`                                                  |
+| The author's mark in a composer or an edit dialog                        | `SpoilerFlagField` (`SensitiveFlagField` for the other mark)   |
+
+- **Covers** (`CoverDisclosure`) are native details/summary: server-rendered,
+  working before hydration, the expanded state free for a screen reader.
+  Closed, a row says what is behind it ("Esta avaliação contém spoilers")
+  and how to open it for the pointer in hand ("Toque"/"Clique para
+  revelar"); open, it shrinks to "Ocultar spoilers", which closes it again.
+  Its open look keys on its own details (`[details[open]>&]:`), never on an
+  open ancestor.
+- **The warning tone** (`text-warning`, `bg-warning/10`) is the spoiler
+  accent: the cover's icon tile, the switch row's tile, the revealed mark's
+  trace and the moderation console's "Marcado como spoiler".
+- **The inline mark** is a fine diagonal hatch in `--field-border` (3:1 in
+  every theme) on a surface pill, with the same padding hidden and revealed so
+  nothing reflows. Hidden it is a button named "Revelar spoiler"; revealing is
+  one way, drops the role and the Tab stop, and leaves a faint warning trace.
+  A spoiler's paragraphs are covered one by one, and the editor highlights
+  exactly what the renderer covers (`markdown/spoiler-syntax.ts`).
+- **The veil** is black and white over artwork (a scrim and a pill), never the
+  theme's tokens, whose "white" is near-black in light.
+- **One ask.** When a picture is both a spoiler and sensitive, the sensitive
+  cover (or the veil's sensitive wording) is the only one, and says the
+  spoilers too ("Também contém spoilers").
+- **Nothing is remembered** and there is no "always show spoilers" setting:
+  every page load starts covered. A spoiler review's title stays visible, so
+  the review composer's hint asks authors to keep spoilers out of it.
+
+| Words                 | pt-BR                           | en                                | es                                |
+| --------------------- | ------------------------------- | --------------------------------- | --------------------------------- |
+| Cover title (review)  | Esta avaliação contém spoilers  | This review contains spoilers     | Esta reseña contiene spoilers     |
+| Cover title (session) | Esta sessão contém spoilers     | This session contains spoilers    | Esta sesión contiene spoilers     |
+| Cover title (comment) | Este comentário contém spoilers | This comment contains spoilers    | Este comentario contiene spoilers |
+| Cover title (images)  | Imagens com spoilers            | Spoiler images                    | Imágenes con spoilers             |
+| Cover title (capture) | Esta captura contém spoilers    | This screenshot contains spoilers | Esta captura contiene spoilers    |
+| Cover hint            | Toque / Clique para revelar     | Tap / Click to reveal             | Toca / Haz clic para revelar      |
+| Open row              | Ocultar spoilers                | Hide spoilers                     | Ocultar spoilers                  |
+| Inline mark           | Revelar spoiler                 | Reveal spoiler                    | Revelar spoiler                   |
+| Spoiler image         | Revelar imagem com spoiler      | Reveal spoiler image              | Revelar imagen con spoiler        |
+| Veil pill             | Spoiler / Conteúdo sensível     | Spoiler / Sensitive content       | Spoiler / Contenido sensible      |
+| Author switch         | Contém spoilers                 | Contains spoilers                 | Contiene spoilers                 |
+
 ## Motion
 
 **Pages never fade or rise in.** The owner's rule (2026-10-14): a page that

@@ -2,7 +2,7 @@
 
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 
-import { Switch } from "@/components/ui/switch";
+import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import type { Visibility } from "@/features/privacy/visibility";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
 import {
@@ -575,24 +575,13 @@ export function ReviewStudioForm({
                 lang={lang}
               />
             </label>
-            <label className="review-spoiler-toggle">
-              <Switch
-                checked={spoilers}
-                onCheckedChange={setSpoilers}
-                aria-label={t.containsSpoilers}
-              />
-              <p>
-                <strong>{t.containsSpoilers}</strong>
-                <small>
-                  {tri(
-                    lang,
-                    "O texto ficará protegido até o leitor revelar.",
-                    "The text stays hidden until the reader reveals it.",
-                    "El texto queda oculto hasta que el lector lo revele.",
-                  )}
-                </small>
-              </p>
-            </label>
+            <SpoilerFlagField
+              lang={lang}
+              kind="review"
+              checked={spoilers}
+              onCheckedChange={setSpoilers}
+              className="col-span-full"
+            />
           </div>
         </div>
       )}

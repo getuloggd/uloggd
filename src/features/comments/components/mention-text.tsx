@@ -1,9 +1,12 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { SPOILER_PATTERN } from "@/components/shared/markdown/spoiler-syntax";
+import { SpoilerMark } from "@/components/shared/spoiler-mark";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
 const mentionPattern = /(^|[^\w])@([a-z0-9_]{3,24})/gi;
 
-export function MentionText({ text, lang }: { text: string; lang: UiLang }) {
+function mentions(text: string, lang: UiLang, keyPrefix = "") {
   const parts: Array<string | { username: string; prefix: string }> = [];
   let cursor = 0;
   for (const match of text.matchAll(mentionPattern)) {
@@ -17,7 +20,7 @@ export function MentionText({ text, lang }: { text: string; lang: UiLang }) {
     typeof part === "string" ? (
       part
     ) : (
-      <span key={`${part.username}-${index}`}>
+      <span key={`${keyPrefix}${part.username}-${index}`}>
         {part.prefix}
         <Link className="user-mention" href={`/${lang}/u/${part.username}`}>
           @{part.username}
@@ -25,4 +28,38 @@ export function MentionText({ text, lang }: { text: string; lang: UiLang }) {
       </span>
     ),
   );
+}
+
+/**
+ * Plain text with its @mentions as links. With `spoilers` (comments), the
+ * Markdown pages' inline `||texto||` too, through the same mark: comments
+ * are not Markdown, so this is the one piece of it they read. Mentions inside
+ * a spoiler stay links, usable once it is revealed.
+ */
+export function MentionText({
+  text,
+  lang,
+  spoilers = false,
+}: {
+  text: string;
+  lang: UiLang;
+  spoilers?: boolean;
+}) {
+  if (!spoilers) return mentions(text, lang);
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(SPOILER_PATTERN)) {
+    const index = match.index ?? 0;
+    if (index > cursor)
+      parts.push(...mentions(text.slice(cursor, index), lang, `${cursor}:`));
+    parts.push(
+      <SpoilerMark key={`spoiler-${index}`} lang={lang}>
+        {mentions(match[1], lang, `${index}:`)}
+      </SpoilerMark>,
+    );
+    cursor = index + match[0].length;
+  }
+  if (cursor < text.length)
+    parts.push(...mentions(text.slice(cursor), lang, `${cursor}:`));
+  return parts;
 }

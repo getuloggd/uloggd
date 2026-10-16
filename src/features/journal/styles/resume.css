@@ -52,46 +52,6 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
-.journal-page-shots ul {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 168px;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 0 0 4px;
-  margin: 0;
-  list-style: none;
-  scrollbar-width: thin;
-}
-.journal-page-shots img {
-  display: block;
-  width: 168px;
-  height: 94px;
-  object-fit: cover;
-  border: 1px solid var(--surface-border);
-  border-radius: 9px;
-  transition:
-    border-color var(--motion-quick) var(--ease-out),
-    filter var(--motion-quick) var(--ease-out);
-}
-.journal-page-shots img[data-veiled] {
-  filter: blur(14px) saturate(0.7);
-}
-.journal-page-shots a:hover img {
-  border-color: var(--brand-blurple);
-}
-.journal-page-shots a:hover img[data-veiled] {
-  filter: blur(10px) saturate(0.8);
-}
-@media (max-width: 620px) {
-  .journal-page-shots ul {
-    grid-auto-columns: 136px;
-  }
-  .journal-page-shots img {
-    width: 136px;
-    height: 76px;
-  }
-}
 
 /* The marker palette.
  *

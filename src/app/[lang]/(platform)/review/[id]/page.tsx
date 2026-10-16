@@ -12,7 +12,6 @@ import Link from "next/link";
 import {
   CalendarDays,
   Check,
-  EyeOff,
   Gamepad2,
   Map,
   RotateCcw,
@@ -32,6 +31,7 @@ import { resolveGameCover } from "@/features/games/game-cover";
 import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
+import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import { MentionText } from "@/features/comments/components/mention-text";
 import { getAuthUser } from "@/server/auth/session";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
@@ -362,22 +362,18 @@ export default async function ReviewPage({ params }: Props) {
 
         {review.content &&
           (review.contains_spoilers ? (
-            <details className="spoiler-content review-page-content">
-              <summary>
-                <EyeOff size={14} />{" "}
-                {tri(
-                  lang,
-                  "Mostrar conteúdo com spoilers",
-                  "Show spoiler content",
-                  "Mostrar contenido con spoilers",
-                )}
-              </summary>
+            <SpoilerCover
+              kind="review"
+              lang={lang}
+              size="page"
+              className="review-page-content"
+            >
               <MarkdownContent
                 content={review.content}
                 lang={lang}
                 variant="review"
               />
-            </details>
+            </SpoilerCover>
           ) : (
             <div className="review-page-content">
               <MarkdownContent

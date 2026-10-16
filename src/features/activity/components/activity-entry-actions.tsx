@@ -1,7 +1,7 @@
 "use client";
 import type { SocialEntry } from "@/features/activity/types";
 
-import { Checkbox } from "@/components/ui/checkbox";
+import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { splitPlaytime } from "@/features/play/playtime";
 
 import * as Dialog from "@/components/ui/dialog";
@@ -64,6 +64,7 @@ export function ActivityEntryActions({
   const [marksStart, setMarksStart] = useState(Boolean(entry.marksStart));
   const [marksFinish, setMarksFinish] = useState(Boolean(entry.marksFinish));
   const [visibility, setVisibility] = useState(entry.visibility);
+  const [spoilers, setSpoilers] = useState(entry.spoilers);
   const totalMinutes = entry.minutes ?? 0;
   const split = splitPlaytime(totalMinutes);
   const [hoursValue, setHoursValue] = useState(split.hours);
@@ -386,10 +387,14 @@ export function ActivityEntryActions({
                       lang={lang}
                     />
                   </label>
-                  <label className="social-check">
-                    <Checkbox name="spoilers" defaultChecked={entry.spoilers} />
-                    <span>{t.containsSpoilers}</span>
-                  </label>
+                  <SpoilerFlagField
+                    lang={lang}
+                    kind="session"
+                    name="spoilers"
+                    checked={spoilers}
+                    onCheckedChange={setSpoilers}
+                    className="col-span-full"
+                  />
                 </div>
                 {error && (
                   <p className="social-form-error" role="alert">

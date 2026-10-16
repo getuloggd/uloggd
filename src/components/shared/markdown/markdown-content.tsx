@@ -43,6 +43,13 @@ import { rehypeEmoji } from "@/shared/text/rehype-emoji";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { useStill } from "@/shared/hooks/use-still";
 import { cssUrl } from "@/shared/utils/css-url";
+import { cn } from "@/shared/utils/utils";
+import { SpoilerMark } from "@/components/shared/spoiler-mark";
+import {
+  SpoilerVeil,
+  veiledPictureClass,
+} from "@/components/shared/spoiler-veil";
+import { CODE_PATTERN, SPOILER_PATTERN, wrapSpoiler } from "./spoiler-syntax";
 
 // Ported from the legacy uloggd markdown editor: shortcut syntax becomes
 // custom elements that survive sanitization and render as rich components.
@@ -73,7 +80,7 @@ export type MarkdownContentVariant = "showcase" | "review";
 function processContent(content: string, variant: MarkdownContentVariant) {
   // Code spans and fences are shielded from every transform.
   const shielded: string[] = [];
-  let result = content.replace(/```[\s\S]*?```|`[^`\n]+`/g, (match) => {
+  let result = content.replace(CODE_PATTERN, (match) => {
     shielded.push(match);
     return `\u0000${shielded.length - 1}\u0000`;
   });
@@ -89,8 +96,17 @@ function processContent(content: string, variant: MarkdownContentVariant) {
   if (variant === "showcase")
     for (const { pattern, replace } of CONTENT_TRANSFORMS)
       result = result.replace(pattern, replace);
+  // `<spoilerimg ... />` is not a void element in HTML, so the parser took
+  // the slash for nothing and everything after it became the picture's
+  // children, which are never drawn: the rest of the text vanished.
+  result = result.replace(
+    /<spoilerimg\b([^>]*?)\s*\/>/gi,
+    "<spoilerimg$1></spoilerimg>",
+  );
   result = result.replace(/@(\w[\w.-]{0,38})/g, "<mention>$1</mention>");
-  result = result.replace(/\|\|([\s\S]+?)\|\|/g, "<spoiler>$1</spoiler>");
+  result = result.replace(SPOILER_PATTERN, (_, body: string) =>
+    wrapSpoiler(body),
+  );
   result = result.replace(/\u0000(\d+)\u0000/g, (_, index) =>
     String(shielded[Number(index)] ?? ""),
   );
@@ -223,24 +239,79 @@ const reviewRehypePlugins = [
   rehypeEmoji,
 ] as never[];
 
-function Spoiler({ children }: { children?: ReactNode }) {
+/**
+ * `<spoilerimg>`: the picture under the shared veil (blurred, a scrim, the
+ * "Spoiler" pill) rather than a slab, revealed in place by a click, Enter or
+ * Space, one way like the inline mark. Its frame is as wide as the picture,
+ * so the veil covers the picture and not the line it sits on.
+ */
+function SpoilerImage({
+  lang,
+  src,
+  alt,
+  style,
+}: {
+  lang: UiLang;
+  src?: string;
+  alt: string;
+  style?: { width?: string; height?: string };
+}) {
   const [revealed, setRevealed] = useState(false);
+  const reveal = () => setRevealed(true);
+  // A width the author gave (`min(400px, 100%)`) sizes the frame, and the
+  // picture fills it: on the picture, the percentage had nothing to resolve
+  // against while the frame sized itself, so the frame took the file's own
+  // width and the veil ran past the picture.
+  const framed = Boolean(style?.width);
   return (
     <span
-      role="button"
-      tabIndex={0}
-      className="md-spoiler"
-      data-revealed={revealed || undefined}
-      onClick={() => setRevealed(true)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          setRevealed(true);
-        }
+      style={framed ? style : undefined}
+      role={revealed ? undefined : "button"}
+      tabIndex={revealed ? -1 : 0}
+      data-ui
+      data-spoiler={revealed ? "revealed" : "hidden"}
+      // The context menu leaves "Ver imagem" off a covered picture.
+      data-spoilers={revealed ? undefined : "true"}
+      aria-label={
+        revealed
+          ? undefined
+          : tri(
+              lang,
+              "Revelar imagem com spoiler",
+              "Reveal spoiler image",
+              "Revelar imagen con spoiler",
+            )
+      }
+      onClick={(event) => {
+        if (revealed) return;
+        event.preventDefault();
+        reveal();
       }}
-      aria-label={revealed ? undefined : "Spoiler"}
+      onKeyDown={(event) => {
+        if (revealed || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        reveal();
+      }}
+      className={cn(
+        "relative inline-block w-fit max-w-full overflow-hidden rounded-9 align-top focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+        // Covered, it keeps room for its pill while the picture loads (it
+        // is lazy) or if it never does.
+        !revealed && "min-h-16 min-w-40 cursor-pointer bg-inset",
+      )}
     >
-      {children}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        style={framed ? undefined : style}
+        className={cn(
+          "block transition-[filter,scale] duration-(--motion-enter)",
+          framed && "w-full",
+          !revealed && veiledPictureClass,
+        )}
+      />
+      {!revealed && <SpoilerVeil lang={lang} />}
     </span>
   );
 }
@@ -908,7 +979,7 @@ export function MarkdownContent({
         );
       },
       spoiler: ({ children }: { children?: ReactNode }) => (
-        <Spoiler>{children}</Spoiler>
+        <SpoilerMark lang={lang}>{children}</SpoilerMark>
       ),
       center: ({ children }: { children?: ReactNode }) => (
         <div className="md-center">{children}</div>
@@ -937,15 +1008,12 @@ export function MarkdownContent({
       es: ({ children }: { children?: ReactNode }) =>
         lang === "es" ? <span className="md-lang">{children}</span> : null,
       spoilerimg: (props: MdImageProps) => (
-        <Spoiler>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={props.src}
-            alt={props.alt ?? ""}
-            loading="lazy"
-            style={sizeStyle(props)}
-          />
-        </Spoiler>
+        <SpoilerImage
+          lang={lang}
+          src={props.src}
+          alt={props.alt ?? ""}
+          style={sizeStyle(props)}
+        />
       ),
       "game-card": ({ slug, variant }: { slug?: string; variant?: string }) => {
         const safe = cleanSlug(String(slug ?? ""));

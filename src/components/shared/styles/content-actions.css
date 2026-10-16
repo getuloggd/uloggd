@@ -155,9 +155,6 @@ button.content-like:hover:not(:disabled) {
   font-size: 0.8125rem;
   line-height: 1.65;
 }
-.review-preview-spoiler > .review-markdown-preview {
-  margin-top: 8px;
-}
 /* Comment sits with the other actions and looks like them. */
 .activity-read-more,
 .activity-entry-footer .activity-comment-link {

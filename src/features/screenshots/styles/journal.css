@@ -84,21 +84,9 @@
   align-items: end;
   gap: 12px;
 }
-.screenshot-options > label:not(.screenshot-spoiler) {
+.screenshot-options > label {
   display: grid;
   gap: 7px;
-}
-.screenshot-spoiler {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  cursor: pointer;
 }
 .screenshot-studio > footer {
   position: sticky;
@@ -1226,73 +1214,6 @@ details.journal-session-note > .markdown-body {
 .activity-entry[data-kind="screenshot"] .activity-cover {
   align-self: start;
 }
-.activity-screenshot {
-  position: relative;
-  display: block;
-  width: min(100%, 480px);
-  margin-top: 4px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 10px;
-  background: var(--console-inset);
-  outline: 1px solid rgb(255 255 255 / 9%);
-  outline-offset: -1px;
-  color: var(--screen-white);
-  cursor: zoom-in;
-  text-align: left;
-}
-.activity-screenshot img {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 280px;
-  object-fit: contain;
-  transition: transform var(--motion-enter) var(--ease-out);
-}
-.activity-screenshot:hover img {
-  transform: scale(1.015);
-}
-.activity-screenshot-expand {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  background: var(--image-control);
-  color: #f4f2f6;
-  opacity: 0;
-  transform: translateY(2px);
-  transition:
-    opacity var(--motion-quick) var(--ease-out),
-    transform var(--motion-quick) var(--ease-out);
-}
-.activity-screenshot:hover .activity-screenshot-expand,
-.activity-screenshot:focus-visible .activity-screenshot-expand {
-  opacity: 1;
-  transform: translateY(0);
-}
-.activity-screenshot-spoiler {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
-  background: rgb(11 10 13 / 88%);
-  color: var(--screen-white);
-  font-size: 0.6875rem;
-  font-weight: 650;
-  backdrop-filter: blur(18px);
-}
-.activity-screenshot-spoiler + .activity-screenshot-expand,
-.activity-screenshot:has(.activity-screenshot-spoiler)
-  .activity-screenshot-expand {
-  display: none;
-}
 @media (max-width: 620px) {
   .screenshot-gallery-page {
     padding-inline: 12px;
@@ -1300,16 +1221,6 @@ details.journal-session-note > .markdown-body {
   .screenshot-gallery-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px 10px;
-  }
-  .activity-screenshot {
-    width: 100%;
-  }
-  .activity-screenshot img {
-    max-height: 220px;
-  }
-  .activity-screenshot-expand {
-    opacity: 1;
-    transform: none;
   }
   .screenshot-studio {
     padding: 12px;

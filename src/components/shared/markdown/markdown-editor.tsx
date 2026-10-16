@@ -85,6 +85,7 @@ import {
 } from "react";
 import { Tooltip } from "@/components/ui/tooltip";
 import { MarkdownContent } from "./markdown-content";
+import { spoilerRanges } from "./spoiler-syntax";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 type Tab = "write" | "preview" | "sidebyside";
@@ -365,10 +366,6 @@ const specialSyntax = ViewPlugin.fromClass(
           className: "cm-uloggd-mention",
         },
         {
-          regex: /\|\|.+?\|\|/g,
-          className: "cm-uloggd-spoiler",
-        },
-        {
           regex: /!game(?::(?:mini|grid|grid-auto))?\([^\n)]+\)/g,
           className: "cm-uloggd-game",
         },
@@ -388,6 +385,12 @@ const specialSyntax = ViewPlugin.fromClass(
           );
         }
       }
+      // The renderer's own rule, so a spoiler across lines is marked and
+      // pipes inside backticks are not.
+      for (const [from, to] of spoilerRanges(doc))
+        ranges.push(
+          Decoration.mark({ class: "cm-uloggd-spoiler" }).range(from, to),
+        );
       return Decoration.set(
         ranges.sort((a, b) => a.from - b.from),
         true,
@@ -498,7 +501,13 @@ export function MarkdownEditor({
     ol: tri(lang, "Lista numerada", "Numbered list", "Lista numerada"),
     checklist: "Checklist",
     quote: tri(lang, "Citação", "Quote", "Cita"),
-    spoiler: "Spoiler",
+    // The syntax in the name, so the button teaches it.
+    spoiler: tri(
+      lang,
+      "Spoiler (||texto||)",
+      "Spoiler (||text||)",
+      "Spoiler (||texto||)",
+    ),
     spoilerimage: tri(
       lang,
       "Imagem com spoiler",
@@ -697,9 +706,11 @@ export function MarkdownEditor({
         checklist: () => insertLine("- [ ] "),
         quote: () => insertLine("> "),
         spoiler: () => insertText("||", "||", "spoiler"),
+        // A review's sanitiser drops width, so it is offered only where it
+        // is kept.
         spoilerimage: () =>
           insertBlock(
-            '<spoilerimg src="https://url-da-imagem.com" alt="descrição" width="400" />',
+            `<spoilerimg src="https://url-da-imagem.com" alt="${tri(lang, "descrição", "description", "descripción")}"${variant === "review" ? "" : ' width="400"'} />`,
           ),
         hr: () => insertBlock("---"),
         alert: () =>

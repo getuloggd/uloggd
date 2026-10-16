@@ -1,6 +1,6 @@
 "use client";
 
-import { EyeOff, ImageOff, Search, Trash2, Upload, X } from "lucide-react";
+import { ImageOff, Search, Trash2, Upload, X } from "lucide-react";
 import Image from "next/image";
 import {
   createContext,
@@ -14,6 +14,10 @@ import {
   type ReactNode,
 } from "react";
 import { LoadError } from "@/components/ui/load-error";
+import {
+  SpoilerVeil,
+  veiledPictureClass,
+} from "@/components/shared/spoiler-veil";
 import { useCatalogSearch } from "@/features/catalog/use-catalog-search";
 import { IMAGE_INPUT_TYPES } from "@/features/media/image-input";
 import { getMediaUrl } from "@/features/media/media-url";
@@ -664,7 +668,10 @@ export function ShotThumb({
       src={url}
       width={shot.width}
       height={shot.height}
-      className={cn(shot.contains_spoilers && "blur-sm", className)}
+      className={cn(
+        (shot.contains_spoilers || shot.sensitive) && veiledPictureClass,
+        className,
+      )}
     />
   );
 }
@@ -735,11 +742,8 @@ export function ScreenshotsGrid({
             className={tileClass}
           >
             <ShotThumb shot={shot} />
-            {shot.contains_spoilers && (
-              <span className="absolute inset-x-1 bottom-1 inline-flex items-center justify-center gap-1 rounded-5 bg-black/60 px-1 py-0.5 text-9 font-semibold text-white">
-                <EyeOff size={10} aria-hidden />
-                {tri(lang, "Spoiler", "Spoiler", "Spoiler")}
-              </span>
+            {(shot.contains_spoilers || shot.sensitive) && (
+              <SpoilerVeil lang={lang} sensitive={shot.sensitive} compact />
             )}
           </button>
         </li>

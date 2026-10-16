@@ -1,9 +1,9 @@
 "use client";
 
-import { EyeOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
-import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { SpoilerCover } from "@/components/shared/spoiler-cover";
+import type { UiLang } from "@/shared/i18n/ui-text";
 
 export function ReviewMarkdownPreview({
   content,
@@ -29,8 +29,19 @@ export function ReviewMarkdownPreview({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
-    return () => observer.disconnect();
-  }, [measure]);
+    // Without its own cover, the preview can still sit under one: the feed
+    // covers a session's note and its pictures together. Covered, it has no
+    // size to measure until that cover opens.
+    const outer = spoilers ? null : node.closest("details");
+    const opened = () => {
+      if (outer?.open) requestAnimationFrame(measure);
+    };
+    outer?.addEventListener("toggle", opened);
+    return () => {
+      observer.disconnect();
+      outer?.removeEventListener("toggle", opened);
+    };
+  }, [measure, spoilers]);
 
   const preview = (
     <div
@@ -45,22 +56,14 @@ export function ReviewMarkdownPreview({
 
   if (!spoilers) return preview;
   return (
-    <details
-      className="spoiler-content review-preview-spoiler"
+    <SpoilerCover
+      kind="review"
+      lang={lang}
       onToggle={(event) => {
         if (event.currentTarget.open) requestAnimationFrame(measure);
       }}
     >
-      <summary>
-        <EyeOff size={14} />{" "}
-        {tri(
-          lang,
-          "Mostrar conteúdo com spoilers",
-          "Show spoiler content",
-          "Mostrar contenido con spoilers",
-        )}
-      </summary>
       {preview}
-    </details>
+    </SpoilerCover>
   );
 }

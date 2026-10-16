@@ -123,17 +123,6 @@
 .social-form-options {
   align-items: end;
 }
-.social-check {
-  display: flex !important;
-  grid-auto-flow: column;
-  align-items: center;
-  justify-content: start;
-  min-height: 42px;
-}
-.social-check .ui-checkbox {
-  width: 16px;
-  height: 16px;
-}
 .social-editor-form footer,
 .create-list-form footer {
   display: flex;
@@ -472,17 +461,6 @@
 }
 .social-form-options {
   align-items: end;
-}
-.social-check {
-  display: flex !important;
-  grid-auto-flow: column;
-  align-items: center;
-  justify-content: start;
-  min-height: 42px;
-}
-.social-check .ui-checkbox {
-  width: 16px;
-  height: 16px;
 }
 .social-editor-form footer,
 .create-list-form footer {

@@ -196,25 +196,6 @@
 .md-mention:hover {
   background: rgb(88 101 242 / 24%);
 }
-.md-spoiler {
-  border-radius: 5px;
-  background: var(--screen-white);
-  color: transparent;
-  cursor: pointer;
-  transition:
-    background-color var(--motion-quick) var(--ease-out),
-    color var(--motion-quick) var(--ease-out);
-  user-select: none;
-}
-.md-spoiler:not([data-revealed]) * {
-  visibility: hidden;
-}
-.md-spoiler[data-revealed] {
-  background: var(--console-inset);
-  color: inherit;
-  cursor: text;
-  user-select: text;
-}
 .md-alert {
   --md-alert-tone: var(--brand-blurple-bright);
   display: grid;

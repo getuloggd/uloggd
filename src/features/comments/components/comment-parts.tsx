@@ -1,10 +1,12 @@
 "use client";
 
-import { EyeOff, Heart } from "lucide-react";
+import { Heart } from "lucide-react";
 import { avatarInitial } from "@/features/profile/avatar";
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import { RelativeTime } from "@/components/shared/relative-time";
+import { SpoilerCover } from "@/components/shared/spoiler-cover";
+import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { ApiError } from "@/shared/api/api-client";
 import {
   COMMENT_MAX_CHARACTERS,
@@ -13,6 +15,7 @@ import {
   limitCommentInput,
 } from "@/features/comments/comments";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 import { MentionText } from "./mention-text";
 import { motion } from "motion/react";
 import { useStill } from "@/shared/hooks/use-still";
@@ -211,9 +214,10 @@ export function CommentArticle({
    */
   removedByStaff?: boolean;
   /**
-   * Marked as a spoiler (by staff, from a report). The words wait behind the
-   * same disclosure a review or a session with spoilers uses, so the thread
-   * under a review does not give away what the review itself covers.
+   * Marked as a spoiler, by its author or by staff from a report (the routes
+   * answer the two as one flag). The words wait behind the same cover a
+   * review or a session with spoilers uses, so the thread under a review does
+   * not give away what the review itself covers.
    */
   spoiler?: boolean;
 }) {
@@ -240,7 +244,7 @@ export function CommentArticle({
           )
         )
       ) : (
-        <MentionText text={body} lang={lang} />
+        <MentionText text={body} lang={lang} spoilers />
       )}
     </p>
   );
@@ -288,18 +292,9 @@ export function CommentArticle({
         )}
         {editor ??
           (spoiler && !deleted ? (
-            <details className="spoiler-content">
-              <summary>
-                <EyeOff size={14} aria-hidden />
-                {tri(
-                  lang,
-                  "Mostrar comentário com spoilers",
-                  "Show spoiler comment",
-                  "Mostrar comentario con spoilers",
-                )}
-              </summary>
+            <SpoilerCover kind="comment" lang={lang} className="mt-2">
               {text}
-            </details>
+            </SpoilerCover>
           ) : (
             text
           ))}
@@ -308,6 +303,23 @@ export function CommentArticle({
     </motion.article>
   );
 }
+
+/** A comment form's main action, Comentar under the thread. */
+export const commentSubmitClass =
+  "inline-flex min-h-9 flex-none items-center justify-center gap-1.5 rounded-8 bg-brand px-3 text-11 font-[650] whitespace-nowrap text-white transition-colors duration-(--motion-quick) hover:not-disabled:bg-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-48";
+
+/** A reply's or an edit's actions, smaller, beside the comment they answer. */
+const inlineButtonClass =
+  "inline-flex flex-none items-center justify-center gap-1.5 rounded-7 text-10 leading-none font-semibold whitespace-nowrap transition-colors duration-(--motion-quick) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed";
+
+/**
+ * The author's own spoiler mark beside a comment's counter, as one line:
+ * the words then wait behind the comment's spoiler cover.
+ */
+export type CommentSpoilerMark = {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+};
 
 export function CommentInlineForm({
   label,
@@ -318,6 +330,7 @@ export function CommentInlineForm({
   submitIcon,
   placeholder,
   error,
+  spoiler,
   onChange,
   onCancel,
   onSubmit,
@@ -330,6 +343,7 @@ export function CommentInlineForm({
   submitIcon?: ReactNode;
   placeholder?: string;
   error?: string;
+  spoiler?: CommentSpoilerMark;
   onChange: (value: string) => void;
   onCancel: () => void;
   onSubmit: () => void;
@@ -360,14 +374,40 @@ export function CommentInlineForm({
           {error}
         </p>
       )}
-      <footer>
+      <footer className="flex-wrap">
+        {spoiler && (
+          <SpoilerFlagField
+            lang={lang}
+            kind="comment"
+            compact
+            checked={spoiler.checked}
+            onCheckedChange={spoiler.onCheckedChange}
+            disabled={pending}
+          />
+        )}
         <small>
           {characterCount}/{COMMENT_MAX_CHARACTERS}
         </small>
-        <button type="button" onClick={onCancel}>
+        <button
+          type="button"
+          data-ui
+          onClick={onCancel}
+          className={cn(
+            inlineButtonClass,
+            "min-h-7.5 px-2.25 text-dim hover:bg-hover hover:text-fg",
+          )}
+        >
           {t.cancel}
         </button>
-        <button type="submit" disabled={!isValidCommentBody(value) || pending}>
+        <button
+          type="submit"
+          data-ui
+          disabled={!isValidCommentBody(value) || pending}
+          className={cn(
+            inlineButtonClass,
+            "min-h-9.5 bg-brand px-3 text-white hover:not-disabled:bg-brand-bright",
+          )}
+        >
           {submitIcon}
           {submitLabel}
         </button>
@@ -385,6 +425,7 @@ export function CommunityTextArea({
   placeholder,
   className,
   action,
+  start,
   countCodePoints = false,
   error,
   onChange,
@@ -397,6 +438,8 @@ export function CommunityTextArea({
   placeholder: string;
   className?: string;
   action?: ReactNode;
+  /** At the footer's start, before the counter: a comment's spoiler mark. */
+  start?: ReactNode;
   countCodePoints?: boolean;
   error?: string;
   onChange: (value: string) => void;
@@ -432,8 +475,9 @@ export function CommunityTextArea({
           {error}
         </p>
       )}
-      <footer>
-        <small>
+      <footer className={start ? "flex-wrap gap-x-3 gap-y-2" : undefined}>
+        {start}
+        <small className={start ? "ml-auto" : undefined}>
           {characterCount}/{maxLength}
         </small>
         {action}

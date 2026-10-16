@@ -147,9 +147,9 @@
    parent (a search box's label), the form around the label that holds it
    (the `.search-field-hit` searches, the catalogue's main search), or
    carries the ring utility. A ring in another colour keeps it: a danger or
-   warning action, an invalid comment, the spoiler switch, the Spawnd
-   button. `control-border-contrast.test.mts` holds this list to the
-   stylesheets and the markup. */
+   warning action, an invalid comment, the Spawnd button.
+   `control-border-contrast.test.mts` holds this list to the stylesheets
+   and the markup. */
   :root[data-theme="gray"]
     :is(
       :focus-visible,
@@ -164,7 +164,6 @@
       [class*="outline-warning"],
       .profile-comment-composer textarea[aria-invalid="true"],
       .profile-comment-inline-form textarea[aria-invalid="true"],
-      .review-spoiler-toggle > .ui-switch,
       .game-spawnd-cta
     ) {
     outline-color: var(--brand-blurple-bright) !important;

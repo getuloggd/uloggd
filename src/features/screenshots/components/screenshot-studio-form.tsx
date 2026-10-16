@@ -1,10 +1,13 @@
 "use client";
 
-import { Checkbox } from "@/components/ui/checkbox";
+import {
+  SensitiveFlagField,
+  SpoilerFlagField,
+} from "@/components/shared/spoiler-flag-field";
 import type { Visibility } from "@/features/privacy/visibility";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
 
-import { EyeOff, ImagePlus, LoaderCircle, ShieldAlert } from "lucide-react";
+import { ImagePlus, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -301,31 +304,22 @@ export function ScreenshotStudioForm({
             lang={lang}
           />
         </label>
-        <label className="screenshot-spoiler">
-          <Checkbox checked={spoilers} onCheckedChange={setSpoilers} />
-          <ShieldAlert size={16} />
-          <span>{t.containsSpoilers}</span>
-        </label>
-        <label className="screenshot-spoiler">
-          <Checkbox
-            checked={sensitive}
-            onCheckedChange={(next) => {
-              setSensitive(next);
-              // Once someone decides for themselves, the flag stops being the
-              // check's and the row should say so.
-              setSensitiveAuto(false);
-            }}
-          />
-          <EyeOff size={16} />
-          <span>
-            {tri(
-              lang,
-              "Conteúdo sensível",
-              "Sensitive content",
-              "Contenido sensible",
-            )}
-          </span>
-        </label>
+        <SpoilerFlagField
+          lang={lang}
+          kind="screenshot"
+          checked={spoilers}
+          onCheckedChange={setSpoilers}
+        />
+        <SensitiveFlagField
+          lang={lang}
+          checked={sensitive}
+          onCheckedChange={(next) => {
+            setSensitive(next);
+            // Once someone decides for themselves, the flag stops being the
+            // check's and the row should say so.
+            setSensitiveAuto(false);
+          }}
+        />
         <ScreeningDialog
           state={screening.state}
           lang={lang}

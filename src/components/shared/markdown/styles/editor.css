@@ -185,10 +185,15 @@ adapted to the current uloggd surface system. */
   color: var(--brand-blurple-bright);
   font-weight: 620;
 }
+/* CodeMirror's own DOM, so a rule here rather than utilities. The page covers
+   a spoiler with a hatch; while writing, a dashed underline marks the span
+   instead and keeps the words readable. */
 .md-editor .cm-uloggd-spoiler {
   border-radius: 3px;
   background: var(--console-hover);
-  color: var(--screen-muted);
+  text-decoration: underline dashed var(--screen-muted);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 .md-editor .cm-uloggd-game {
   color: var(--warning-text);

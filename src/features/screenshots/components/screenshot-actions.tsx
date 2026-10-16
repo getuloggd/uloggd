@@ -1,6 +1,6 @@
 "use client";
 
-import { Checkbox } from "@/components/ui/checkbox";
+import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
 
 import * as Dialog from "@/components/ui/dialog";
@@ -185,10 +185,12 @@ export function ScreenshotActions({
                   lang={lang}
                 />
               </label>
-              <label className="social-check">
-                <Checkbox checked={spoilers} onCheckedChange={setSpoilers} />
-                <span>{t.containsSpoilers}</span>
-              </label>
+              <SpoilerFlagField
+                lang={lang}
+                kind="screenshot"
+                checked={spoilers}
+                onCheckedChange={setSpoilers}
+              />
               {error && (
                 <p className="social-form-error" role="alert">
                   {error}

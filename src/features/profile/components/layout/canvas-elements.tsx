@@ -7,7 +7,10 @@ import type { CanvasSettings } from "@/features/profile/layout/profile-layout";
 import type { ResolvedImage } from "@/features/profile/layout/block-data";
 import type { UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
-import { SpoilerVeil } from "./blocks/media-blocks";
+import {
+  SpoilerVeil,
+  veiledPictureClass,
+} from "@/components/shared/spoiler-veil";
 import { ELEVATION, canvasContentClass } from "./layout-grid";
 
 /**
@@ -56,7 +59,7 @@ export function ImageElement({
         unoptimized
         className={cn(
           fit === "cover" ? "object-cover" : "object-contain",
-          data.veiled && "blur-lg",
+          data.veiled && veiledPictureClass,
         )}
       />
       {data.veiled && <SpoilerVeil lang={lang} sensitive={data.sensitive} />}

@@ -7,15 +7,7 @@ import { playtime } from "@/features/play/playtime";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  CalendarDays,
-  Clock3,
-  EyeOff,
-  Flag,
-  Gamepad2,
-  Map,
-  Play,
-} from "lucide-react";
+import { CalendarDays, Clock3, Flag, Gamepad2, Map, Play } from "lucide-react";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ActivityEntryActions } from "@/features/activity/components/activity-entry-actions";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
@@ -30,7 +22,7 @@ import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { JournalGallery } from "@/features/journal/components/journal-gallery";
 import { PlayTimeline } from "@/features/play/components/play-timeline";
-import { SensitiveCover } from "@/components/shared/sensitive-cover";
+import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { formatEntryTime } from "@/features/journal/journal-entry";
 import { getAuthUser } from "@/server/auth/session";
@@ -250,22 +242,18 @@ export default async function DiaryEntryPage({ params }: Props) {
             as literal characters. */}
         {entry.note &&
           (entry.contains_spoilers ? (
-            <details className="spoiler-content review-page-content">
-              <summary>
-                <EyeOff size={14} />
-                {tri(
-                  lang,
-                  "Mostrar spoilers",
-                  "Show spoilers",
-                  "Mostrar spoilers",
-                )}
-              </summary>
+            <SpoilerCover
+              kind="session"
+              lang={lang}
+              size="page"
+              className="review-page-content diary-entry-note"
+            >
               <MarkdownContent
                 content={entry.note}
                 lang={lang}
                 variant="review"
               />
-            </details>
+            </SpoilerCover>
           ) : (
             <div className="review-page-content diary-entry-note">
               <MarkdownContent
@@ -278,14 +266,13 @@ export default async function DiaryEntryPage({ params }: Props) {
         {/* The playlog before the pictures: it is the spine of the session,
             and the gallery is what was taken during it. */}
         <PlayTimeline events={events} lang={lang} />
-        <SensitiveCover sensitive={Boolean(entry.sensitive)} lang={lang}>
-          <JournalGallery
-            images={images}
-            lang={lang}
-            spoilers={entry.contains_spoilers}
-            className="diary-entry-gallery"
-          />
-        </SensitiveCover>
+        <JournalGallery
+          images={images}
+          lang={lang}
+          spoilers={entry.contains_spoilers}
+          sensitive={Boolean(entry.sensitive)}
+          className="diary-entry-gallery"
+        />
         <footer className="review-page-footer">
           <LikeButton
             contentType="diary"
