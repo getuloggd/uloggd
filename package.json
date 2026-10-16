@@ -28,6 +28,7 @@
     "media:smoke": "node --conditions=react-server --import tsx scripts/media/smoke-square-blob.ts",
     "media:benchmark": "tsx scripts/media/benchmark-user-images.ts",
     "media:cleanup": "node --conditions=react-server --import tsx scripts/media/cleanup-user-media.ts",
+    "media:screenshot-thumbnails": "node --conditions=react-server --import tsx scripts/media/backfill-screenshot-thumbnails.ts",
     "check:architecture": "node scripts/maintenance/check-architecture.mjs",
     "check:independence": "node scripts/maintenance/check-provider-independence.mjs",
     "psl:update": "node scripts/maintenance/update-public-suffix-list.mjs",

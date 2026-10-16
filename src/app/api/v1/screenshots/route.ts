@@ -8,6 +8,7 @@ import {
   type ProcessedUserImage,
 } from "@/server/media/user-image";
 import { uploadImage } from "@/integrations/square/square-blob";
+import { storeScreenshotThumbnail } from "@/server/media/screenshot-thumbnail";
 import { ownedCollection } from "@/features/lists/server/api/collection";
 import { VISIBILITIES } from "@/server/api/enums";
 import { ApiFailure, apiRoute } from "@/server/api/route";
@@ -138,6 +139,11 @@ export const POST = apiRoute({
     } catch {
       throw new ApiFailure("internal", "The picture could not be stored.");
     }
+    // Null when it could not be made; the picture is published either way.
+    const thumbnail = await storeScreenshotThumbnail(
+      () => processed,
+      (file) => uploadImage(file, identity.profileId, "screenshot"),
+    );
 
     try {
       const { data: saved, error } = await publishScreenshot(
@@ -159,6 +165,9 @@ export const POST = apiRoute({
           visibility: visibility as Visibility,
           width,
           height,
+          thumbnailUrl: thumbnail?.key ?? null,
+          thumbnailWidth: thumbnail?.width ?? null,
+          thumbnailHeight: thumbnail?.height ?? null,
         },
       );
       if (error || !saved)
@@ -167,8 +176,9 @@ export const POST = apiRoute({
     } catch (error) {
       // The picture is already on the image host, and the row that would have
       // pointed at it does not exist. Leaving it there would be a file nothing
-      // can reach and nothing will ever remove.
+      // can reach and nothing will ever remove. The same for its thumbnail.
       await rollbackMedia(uploaded.key, identity.profileId);
+      if (thumbnail) await rollbackMedia(thumbnail.key, identity.profileId);
       throw error;
     }
   },

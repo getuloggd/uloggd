@@ -4,11 +4,9 @@ import {
   createBlobStore,
   OWN_MEDIA_PREFIX,
   type BlobTransport,
+  type StoredImageInput,
 } from "./blob-storage-core";
-import type {
-  ProcessedUserImage,
-  UserImageKind,
-} from "@/server/media/user-image";
+import type { UserImageKind } from "@/server/media/user-image";
 export { newMediaKey } from "./blob-storage-core";
 let client: S3Client | undefined;
 export function squareBlobConfigured() {
@@ -36,7 +34,7 @@ function storage() {
 }
 const bucket = () => process.env.SQUARE_BLOB_BUCKET || "public";
 export async function uploadImage(
-  image: ProcessedUserImage,
+  image: StoredImageInput,
   userId: string,
   kind: UserImageKind,
   backend: BlobTransport = storage(),
