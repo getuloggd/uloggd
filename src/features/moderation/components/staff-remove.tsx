@@ -47,7 +47,7 @@ const staffRemoveVariants = cva(
   [
     "inline-flex min-h-8 items-center gap-1.5 rounded-8 border px-2.5 text-11 font-[620] whitespace-nowrap",
     "transition-[background-color,border-color,opacity] duration-(--motion-quick) ease-(--ease-out)",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+    "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
     "disabled:cursor-progress disabled:opacity-60 pointer-coarse:min-h-10",
   ],
   {

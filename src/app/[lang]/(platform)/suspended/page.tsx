@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 const eyebrow = "text-9 font-[650] tracking-[0.07em] text-muted uppercase";
 
 const action =
-  "inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-9 border px-4 text-12 font-[620] whitespace-nowrap no-underline transition-[background-color,border-color,color] duration-(--motion-quick) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none";
+  "inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-9 border px-4 text-12 font-[620] whitespace-nowrap no-underline transition-[background-color,border-color,color] duration-(--motion-quick) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none";
 const primaryAction = `${action} border-brand bg-brand text-white hover:bg-brand-bright hover:text-white`;
 const secondaryAction = `${action} border-control bg-raised text-dim hover:border-brand hover:text-fg`;
 const quietAction = `${action} border-transparent bg-transparent text-muted hover:bg-hover hover:text-fg`;

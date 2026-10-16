@@ -199,7 +199,7 @@ export function ShortcutsBlock({
           key={entry.item}
           href={entry.href}
           data-ui
-          className="group flex min-w-0 flex-col items-center gap-2 rounded-12 border border-line bg-panel px-2 py-3 text-11 font-semibold text-muted no-underline transition-[border-color,background-color,color,transform] duration-(--motion-quick) hover:border-control-hover hover:bg-hover hover:text-brand-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.97]"
+          className="group flex min-w-0 flex-col items-center gap-2 rounded-12 border border-line bg-panel px-2 py-3 text-11 font-semibold text-muted no-underline transition-[border-color,background-color,color,transform] duration-(--motion-quick) hover:border-control-hover hover:bg-hover hover:text-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.97]"
         >
           <span className="grid size-10 place-items-center rounded-full bg-raised text-brand-bright [&>svg]:size-5">
             {entry.icon}

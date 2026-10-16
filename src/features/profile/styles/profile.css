@@ -182,7 +182,7 @@
 .profile-details-form input,
 .profile-details-form textarea {
   width: 100%;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: 0;
   background: var(--console-inset);
@@ -200,7 +200,9 @@
 }
 .profile-details-form input:focus,
 .profile-details-form textarea:focus {
-  border-color: rgb(88 101 242 / 58%);
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
 }
 .profile-form-footer {
   display: flex;
@@ -1339,7 +1341,7 @@ header[data-context-actions] .profile-secondary-actions {
 .profile-comment-composer textarea,
 .profile-comment-report select {
   width: 100%;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: 0;
   background: var(--console-inset);
@@ -1748,7 +1750,7 @@ header[data-context-actions] .profile-secondary-actions {
   width: 100%;
   min-height: 46px;
   padding: 9px 10px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: 0;
   background: var(--console-inset);
@@ -1892,7 +1894,7 @@ header[data-context-actions] .profile-secondary-actions {
      edge, and the two read as one control stuck to another. */
   margin: 16px 0 18px;
   padding: 0 6px 0 12px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 9px;
   background: var(--console-inset);
   color: var(--screen-muted);
@@ -3280,7 +3282,7 @@ a.year-top-game:hover .year-top-copy strong {
   align-items: center;
   flex: none;
   padding: 2px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
 }
@@ -3324,7 +3326,7 @@ a.year-top-game:hover .year-top-copy strong {
 .send-minerals-note input {
   min-height: 38px;
   padding: 0 11px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
   color: var(--screen-white);
@@ -3332,7 +3334,7 @@ a.year-top-game:hover .year-top-copy strong {
   font-size: 0.75rem;
 }
 .send-minerals-note input:focus {
-  border-color: rgb(88 101 242 / 58%);
+  border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
 }

@@ -16,7 +16,7 @@
 .series-workspace-controls .library-sort-trigger {
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
 }

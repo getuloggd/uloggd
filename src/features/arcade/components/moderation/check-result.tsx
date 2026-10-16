@@ -625,7 +625,7 @@ export function CheckFold({
       className="group/fold min-w-0 border-t border-line pt-3"
       open={open}
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-6 text-12 font-semibold text-dim transition-colors duration-(--motion-quick) hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-6 text-12 font-semibold text-dim transition-colors duration-(--motion-quick) hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright [&::-webkit-details-marker]:hidden">
         {title}
         <ChevronDown
           size={15}

@@ -56,9 +56,9 @@ const optionClass =
   "flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-8 px-2 text-12 font-semibold whitespace-nowrap text-dim transition-[background-color,color,box-shadow] duration-(--motion-quick) group-hover:text-fg group-data-checked:bg-panel group-data-checked:text-fg group-data-checked:shadow-[0_1px_2px_var(--shadow-soft)] pointer-coarse:min-h-11 [&>svg]:flex-none group-data-checked:[&>svg]:text-brand-bright";
 
 const recoveryFieldClass = cn(
-  "h-13 w-full min-w-0 rounded-10 border border-control bg-inset px-3 text-center font-mono text-20 tracking-[0.12em] text-fg outline-none sm:h-14",
-  "transition-[border-color,background-color] duration-(--motion-quick) placeholder:text-muted hover:not-disabled:border-line-strong",
-  "focus:border-brand focus:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+  "h-13 w-full min-w-0 rounded-10 border border-field bg-inset px-3 text-center font-mono text-20 tracking-[0.12em] text-fg outline-none sm:h-14",
+  "transition-[border-color,background-color] duration-(--motion-quick) placeholder:text-muted hover:not-disabled:not-focus:not-aria-invalid:border-field-hover",
+  "focus:border-brand focus:bg-panel focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
   "disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger/5",
 );
 
@@ -378,7 +378,7 @@ export function MfaChallenge({
           type="button"
           onClick={signOut}
           disabled={pending}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-8 px-3 text-12 font-medium text-muted transition-colors duration-(--motion-quick) hover:not-disabled:bg-hover hover:not-disabled:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-8 px-3 text-12 font-medium text-muted transition-colors duration-(--motion-quick) hover:not-disabled:bg-hover hover:not-disabled:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11"
           data-ui
         >
           <LogOut size={14} aria-hidden />

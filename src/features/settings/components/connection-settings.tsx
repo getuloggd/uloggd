@@ -337,7 +337,7 @@ export function ConnectionSettings({
                 // would be a button that lies about what it does.
                 <a
                   className={cn(
-                    "inline-flex min-h-10 flex-none items-center justify-center gap-1.5 rounded-8 px-3.5 text-11 font-semibold text-white no-underline transition-[filter] duration-(--motion-quick) hover:text-white hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+                    "inline-flex min-h-10 flex-none items-center justify-center gap-1.5 rounded-8 px-3.5 text-11 font-semibold text-white no-underline transition-[filter] duration-(--motion-quick) hover:text-white hover:brightness-110 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
                     service.brand,
                   )}
                   href={`/api/${service.id}/connect?lang=${lang}`}

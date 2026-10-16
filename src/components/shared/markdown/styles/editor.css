@@ -5,7 +5,7 @@ adapted to the current uloggd surface system. */
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 11px;
   background: var(--console-inset);
 }

@@ -876,7 +876,7 @@ function ReasonField({
             <button
               key={chip}
               type="button"
-              className="inline-flex min-h-8 max-w-full items-center rounded-full border border-control bg-raised px-3 text-left text-12 text-dim transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:border-brand/45 aria-pressed:bg-brand-wash aria-pressed:text-fg pointer-coarse:min-h-10"
+              className="inline-flex min-h-8 max-w-full items-center rounded-full border border-control bg-raised px-3 text-left text-12 text-dim transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:border-brand/45 aria-pressed:bg-brand-wash aria-pressed:text-fg pointer-coarse:min-h-10"
               aria-pressed={value.trim() === chip}
               data-ui
               onClick={() => onChange(chip)}

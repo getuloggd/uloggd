@@ -113,8 +113,26 @@
   /* A ring is for finding your place by keyboard. After a click or a tap the
    browser still draws it when a script moves focus (a menu item under the
    mouse, a dialog returning focus to its trigger); the last input decides
-   instead. Set by components/shared/input-modality.tsx. */
-  :root[data-input="pointer"] :focus-visible {
+   instead. Set by components/shared/input-modality.tsx.
+   A text field keeps it: the browser always shows where typing goes, and
+   with an outline as strong as a field's (3:1) its ring is the one clear
+   sign of focus, after a click as after Tab. Hidden, a code cell the
+   cursor had moved to looked like the cells around it. */
+  :root[data-input="pointer"]
+    :focus-visible:not(
+      textarea,
+      input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="color"],
+        [type="file"],
+        [type="button"],
+        [type="submit"],
+        [type="reset"],
+        [type="image"]
+      )
+    ) {
     outline: none !important;
   }
   .sr-only {

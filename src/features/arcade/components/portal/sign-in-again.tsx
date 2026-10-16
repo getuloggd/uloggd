@@ -67,7 +67,7 @@ async function signInAgain(lang: UiLang) {
 export const refusalStepBox =
   "grid gap-3 rounded-12 border border-warning/30 bg-warning/6 p-4";
 export const refusalStepButton =
-  "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 justify-self-start rounded-10 border border-warning/40 bg-warning/10 px-4 text-13 font-semibold text-fg no-underline transition-[background-color,border-color] duration-(--motion-quick) hover:border-warning hover:bg-warning/18 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 justify-self-start rounded-10 border border-warning/40 bg-warning/10 px-4 text-13 font-semibold text-fg no-underline transition-[background-color,border-color] duration-(--motion-quick) hover:border-warning hover:bg-warning/18 hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning disabled:cursor-not-allowed disabled:opacity-50";
 
 export function ArcadeSignInAgain({
   lang,

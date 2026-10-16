@@ -55,7 +55,7 @@ export function ReportAction({
         "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-8 border border-edge bg-transparent text-11 font-semibold text-dim",
         "transition-[background-color,border-color,color] duration-(--motion-quick)",
         "hover:border-line-strong hover:bg-hover hover:text-fg",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+        "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
         "pointer-coarse:min-h-10",
         compact ? "min-w-8 px-0 pointer-coarse:min-w-10" : "px-2.5",
         className,

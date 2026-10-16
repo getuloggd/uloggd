@@ -367,7 +367,7 @@ function ReleaseItem({
     >
       <button
         type="button"
-        className="grid w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 text-left transition-colors duration-(--motion-quick) hover:bg-quiet-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright sm:px-5"
+        className="grid w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 text-left transition-colors duration-(--motion-quick) hover:bg-quiet-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright sm:px-5"
         aria-expanded={open}
         aria-controls={panel}
         data-ui

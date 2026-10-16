@@ -217,7 +217,7 @@ export function SecurityOverview({
                 window.history.replaceState(null, "", `#${id}`);
                 revealSettingsCard(id, "security", still);
               }}
-              className="flex min-h-15 min-w-0 items-center gap-3 rounded-10 border border-edge bg-panel px-3 py-2.5 no-underline transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
+              className="flex min-h-15 min-w-0 items-center gap-3 rounded-10 border border-edge bg-panel px-3 py-2.5 no-underline transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
               data-ui
             >
               <Icon size={16} aria-hidden className="flex-none text-dim" />

@@ -186,7 +186,7 @@ export function ArcadeCoverage({
                       type="button"
                       className={cn(
                         "grid w-full min-w-0 cursor-pointer grid-cols-[32px_minmax(0,1fr)] items-center gap-x-3 rounded-8 px-2 py-2 text-left transition-colors duration-(--motion-quick) hover:bg-quiet-hover",
-                        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
+                        "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
                       )}
                       data-ui
                       data-coverage-app={app.app_id}

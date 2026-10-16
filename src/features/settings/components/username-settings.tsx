@@ -295,7 +295,7 @@ export function UsernameSettings({
               <form className="flex flex-col gap-4" onSubmit={submit}>
                 <label className="flex flex-col gap-1.5 text-11 font-semibold text-dim">
                   {tri(lang, "Novo @", "New handle", "Nuevo @")}
-                  <span className="flex min-h-11 min-w-0 items-center gap-2 rounded-8 border border-control bg-inset px-3 text-muted transition-colors duration-(--motion-quick) focus-within:border-brand has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand">
+                  <span className="flex min-h-11 min-w-0 items-center gap-2 rounded-8 border border-field bg-inset px-3 text-muted transition-colors duration-(--motion-quick) focus-within:border-brand has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand">
                     <AtSign size={15} aria-hidden className="flex-none" />
                     <input
                       autoFocus
@@ -358,7 +358,7 @@ export function UsernameSettings({
                         setAvailability("checking");
                         setAttempt((count) => count + 1);
                       }}
-                      className="inline-flex min-h-10 items-center gap-1 rounded-6 px-2 font-semibold text-brand-bright hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-11"
+                      className="inline-flex min-h-10 items-center gap-1 rounded-6 px-2 font-semibold text-brand-bright hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-11"
                       data-ui
                     >
                       <RotateCcw size={12} aria-hidden />

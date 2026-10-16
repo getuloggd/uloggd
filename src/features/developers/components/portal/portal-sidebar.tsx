@@ -47,7 +47,7 @@ function NavLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex min-h-10 flex-none items-center gap-3 rounded-10 px-3 text-14 no-underline transition-colors duration-(--motion-quick) focus-visible:outline-2 focus-visible:outline-brand-bright",
+        "flex min-h-10 flex-none items-center gap-3 rounded-10 px-3 text-14 no-underline transition-colors duration-(--motion-quick) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright",
         nested ? "pl-10 font-medium" : "font-semibold",
         active
           ? "bg-hover text-fg hover:text-fg"

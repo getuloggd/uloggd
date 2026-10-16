@@ -819,7 +819,7 @@ export function ArcadeItem({
                           aria-pressed={on}
                           className={cn(
                             "inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-12 font-medium transition-colors duration-(--motion-quick) pointer-coarse:min-h-10",
-                            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+                            "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
                             on
                               ? "border-danger/50 bg-danger/12 text-fg"
                               : "border-control bg-raised text-dim hover:border-line-strong hover:text-fg",

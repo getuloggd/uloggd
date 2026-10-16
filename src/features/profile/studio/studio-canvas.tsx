@@ -262,7 +262,7 @@ function AddSection({
           data-ui
           data-add-section
           className={cn(
-            "flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-12 border border-dashed border-line-strong bg-transparent text-12 font-semibold text-dim transition-colors duration-(--motion-quick) hover:border-brand/50 hover:bg-brand-wash hover:text-brand-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+            "flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-12 border border-dashed border-line-strong bg-transparent text-12 font-semibold text-dim transition-colors duration-(--motion-quick) hover:border-brand/50 hover:bg-brand-wash hover:text-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
             UNZOOM,
           )}
         >
@@ -680,7 +680,7 @@ function SectionTab({
         aria-pressed={selected}
         data-section-tab={sectionId}
         onClick={() => actions.selectSection(sectionId)}
-        className="inline-flex min-h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-10 font-semibold tracking-[0.04em] text-dim uppercase transition-colors duration-(--motion-quick) hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:bg-brand-wash aria-pressed:text-brand-bright pointer-coarse:min-h-10"
+        className="inline-flex min-h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-10 font-semibold tracking-[0.04em] text-dim uppercase transition-colors duration-(--motion-quick) hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:bg-brand-wash aria-pressed:text-brand-bright pointer-coarse:min-h-10"
       >
         {glyph}
         <span className="truncate">{label}</span>
@@ -911,7 +911,7 @@ const CanvasColumn = memo(function CanvasColumn({
             type="button"
             data-ui
             onClick={() => actions.insertInto(column.id)}
-            className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-8 border border-line bg-panel px-3 text-11 font-semibold text-fg transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-11"
+            className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-8 border border-line bg-panel px-3 text-11 font-semibold text-fg transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-11"
           >
             <Plus size={14} aria-hidden />
             {tri(lang, "Adicionar bloco", "Add block", "Añadir bloque")}
@@ -1031,7 +1031,7 @@ const CanvasBlock = memo(function CanvasBlock({
         // Room above for the selected block's bar, which keeps its real size
         // in a zoomed frame, so scrolling to a block that moved shows it.
         "scroll-mt-[calc(2.75rem*var(--studio-unzoom,1))] pointer-coarse:scroll-mt-[calc(3.75rem*var(--studio-unzoom,1))]",
-        "hover:z-4 hover:outline-line-strong focus-visible:z-4 focus-visible:outline-2 focus-visible:outline-brand-bright",
+        "hover:z-4 hover:outline-line-strong focus-visible:z-4 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright",
         selected &&
           "z-4 outline-2 outline-brand-bright hover:outline-brand-bright",
         dragged && "opacity-35",

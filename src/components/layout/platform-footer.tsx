@@ -18,7 +18,7 @@ const REPOSITORY_URL = "https://github.com/uesleibros/uloggd";
 
 /** A column's links: the footer's grey, the accent on hover. */
 const linkClass =
-  "w-fit rounded-4 text-12 text-dim no-underline transition-colors duration-(--motion-quick) hover:text-brand-bright focus-visible:text-brand-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright max-sm:inline-flex max-sm:min-h-8 max-sm:items-center";
+  "w-fit rounded-4 text-12 text-dim no-underline transition-colors duration-(--motion-quick) hover:text-brand-bright focus-visible:text-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright max-sm:inline-flex max-sm:min-h-8 max-sm:items-center";
 
 const headingClass = "text-11 font-semibold text-muted";
 
@@ -260,7 +260,7 @@ export function PlatformFooter({
                 <li key={href}>
                   <Tooltip label={label}>
                     <a
-                      className="grid size-9 place-items-center rounded-8 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-brand-bright focus-visible:outline-2 focus-visible:outline-brand-bright"
+                      className="grid size-9 place-items-center rounded-8 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
                       href={href}
                       target="_blank"
                       rel={rel}

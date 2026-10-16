@@ -131,7 +131,7 @@ export const settingsRowClass =
   "flex min-h-14 min-w-0 items-center justify-between gap-3 rounded-9 border border-edge bg-raised px-3.5 py-2.5";
 
 const buttonBase =
-  "inline-flex min-h-10 flex-none items-center justify-center gap-1.5 rounded-8 border px-3.5 text-11 font-semibold whitespace-nowrap no-underline transition-[background-color,border-color,color] duration-(--motion-quick) disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
+  "inline-flex min-h-10 flex-none items-center justify-center gap-1.5 rounded-8 border px-3.5 text-11 font-semibold whitespace-nowrap no-underline transition-[background-color,border-color,color] duration-(--motion-quick) disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
 
 /**
  * An administrative action: the same neutral button as "Salvar perfil".

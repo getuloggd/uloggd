@@ -28,7 +28,7 @@ const buttonVariants = cva(
     "inline-flex min-w-0 flex-none items-center justify-center gap-1.5 rounded-8 border",
     "font-semibold whitespace-nowrap no-underline",
     "transition-[background-color,border-color,color,scale] duration-(--motion-quick)",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+    "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
     "active:not-disabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45",
   ],
   {
@@ -73,7 +73,7 @@ export function consoleIconButtonClass(className?: string) {
   return cn(
     "grid size-9 flex-none place-items-center rounded-8 text-muted pointer-coarse:size-10",
     "transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+    "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
     "disabled:cursor-not-allowed disabled:opacity-45",
     className,
   );
@@ -93,9 +93,9 @@ export const consolePanelClass =
  * style, so nothing here fixes a height.
  */
 export const consoleFieldClass = cn(
-  "w-full min-w-0 rounded-8 border border-control bg-inset px-3 py-2.5 text-13 leading-normal text-fg outline-none",
-  "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-line-strong",
-  "focus:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+  "w-full min-w-0 rounded-8 border border-field bg-inset px-3 py-2.5 text-13 leading-normal text-fg outline-none",
+  "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover",
+  "focus:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
   "disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger",
 );
 
@@ -108,7 +108,7 @@ export const consoleLabelClass =
  * finger, where an 11px word is too small to hit.
  */
 export const consoleLinkClass =
-  "inline-flex min-w-0 items-center gap-1 rounded-6 text-dim no-underline transition-colors duration-(--motion-quick) hover:text-brand-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-10";
+  "inline-flex min-w-0 items-center gap-1 rounded-6 text-dim no-underline transition-colors duration-(--motion-quick) hover:text-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-10";
 
 /** A label over a small value or a section of a case: "Denúncias", "Autor". */
 export const consoleEyebrowClass =
@@ -138,8 +138,8 @@ export function reportStatusPillClass(status: string, className?: string) {
 
 /** The trigger of a filter select in the console's filter rows. */
 export const consoleSelectTriggerClass = cn(
-  "inline-flex min-h-9 min-w-0 items-center gap-2 rounded-8 border border-control bg-raised px-3 text-12 font-semibold text-dim pointer-coarse:min-h-10",
+  "inline-flex min-h-9 min-w-0 items-center gap-2 rounded-8 border border-field bg-raised px-3 text-12 font-semibold text-dim pointer-coarse:min-h-10",
   "transition-[background-color,border-color,color] duration-(--motion-quick)",
-  "hover:border-line-strong hover:bg-hover hover:text-fg data-popup-open:border-brand data-popup-open:text-fg",
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+  "hover:border-field-hover hover:bg-hover hover:text-fg data-popup-open:border-brand data-popup-open:text-fg",
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
 );

@@ -9,7 +9,7 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
 const half =
-  "inline-flex h-8 cursor-pointer items-center gap-1.5 border border-fd-border bg-fd-card text-13 font-medium text-fd-foreground transition-colors duration-(--motion-quick) hover:bg-fd-accent focus-visible:outline-2 focus-visible:outline-brand-bright";
+  "inline-flex h-8 cursor-pointer items-center gap-1.5 border border-fd-border bg-fd-card text-13 font-medium text-fd-foreground transition-colors duration-(--motion-quick) hover:bg-fd-accent focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright";
 
 /**
  * "Copiar página", the way platform docs offer it: the page as Markdown to

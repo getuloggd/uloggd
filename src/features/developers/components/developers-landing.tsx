@@ -129,7 +129,7 @@ export const ARCADE_DOCS_TILES: {
 
 /** The tiles that open a docs page: a card, its icon, its name and the way in. */
 const docsTileClass =
-  "flex h-full items-center gap-3 rounded-14 border border-line bg-panel p-4 text-14 font-semibold text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-bright";
+  "flex h-full items-center gap-3 rounded-14 border border-line bg-panel p-4 text-14 font-semibold text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright";
 
 /**
  * Code as it is written, in a window with a caption. The code scrolls
@@ -539,7 +539,7 @@ export function DevelopersLanding({ lang }: { lang: UiLang }) {
           {products.map((product) => (
             <li key={product.href}>
               <a
-                className="flex h-full flex-col gap-4 rounded-14 border border-line bg-panel p-5 text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-bright"
+                className="flex h-full flex-col gap-4 rounded-14 border border-line bg-panel p-5 text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
                 href={product.href}
                 data-ui
               >

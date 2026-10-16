@@ -40,7 +40,7 @@ import { blockLabel } from "./studio-text";
 import type { Selection } from "./use-studio";
 
 const rowClass =
-  "flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-8 px-2 text-left text-12 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright aria-pressed:bg-brand-wash aria-pressed:text-brand-bright pointer-coarse:min-h-11";
+  "flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-8 px-2 text-left text-12 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright aria-pressed:bg-brand-wash aria-pressed:text-brand-bright pointer-coarse:min-h-11";
 
 /**
  * The document as a tree: the page, its sections, their columns and their

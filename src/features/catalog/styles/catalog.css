@@ -47,9 +47,16 @@
   min-height: 48px;
   margin: 0;
   padding: 5px 6px 5px 14px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 11px;
   background: var(--console-inset);
+}
+/* The ring follows the text box only: the clear and search buttons inside
+   the frame draw their own. */
+.catalog-search-main-form:has(input:focus-visible) {
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
 }
 /* Clicking anywhere over the field, including its padding, focuses the
    input; the clear slot keeps its width so the submit button never moves. */
@@ -448,10 +455,15 @@
   min-height: 34px;
   margin-bottom: 6px;
   padding: 0 9px;
-  border: 1px solid var(--surface-border);
+  border: 1px solid var(--field-border);
   border-radius: 7px;
   background: var(--console-inset);
   color: var(--screen-muted);
+}
+.catalog-filter-search:focus-within {
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
 }
 .catalog-filter-search input {
   width: 100%;
@@ -497,7 +509,7 @@
   place-items: center;
   width: 17px;
   height: 17px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 5px;
   background: var(--console-inset);
   color: transparent;
@@ -569,7 +581,7 @@
   min-width: 0;
   min-height: 36px;
   padding: 0 9px;
-  border: 1px solid var(--surface-border);
+  border: 1px solid var(--field-border);
   border-radius: 7px;
   outline: 0;
   background: var(--console-inset);
@@ -783,7 +795,7 @@
   min-width: 172px;
   min-height: 38px;
   padding: 0 10px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
   color: var(--screen-dim);

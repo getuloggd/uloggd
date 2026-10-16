@@ -96,6 +96,18 @@
   --shell-line-strong: rgb(255 255 255 / 11%);
   --surface-border: var(--shell-line);
   --control-border: var(--shell-line-strong);
+  /* The outline of a form field: a text box, a select, a checkbox, a
+     switch's track. It is what shows where the field is, so it holds 3:1
+     against every surface a field sits on (WCAG 1.4.11, the owner's rule
+     of 2026-10-15), where --control-border, which also draws menus,
+     dialogs and cards, is 1.3:1. Being translucent, it is painted over the
+     field's own fill, darker than the card around it here, so the alpha is
+     set for the blend over the inset on the lightest surfaces (a hovered
+     row, a raised card); 37% measured 2.9:1 there. Hover is a step
+     stronger again; focus adds the accent's ring and an error takes the
+     danger colour. `control-border-contrast.test.mts` holds the numbers. */
+  --field-border: rgb(255 255 255 / 41%);
+  --field-border-hover: rgb(255 255 255 / 55%);
   --brand-blurple: #5865f2;
   --brand-blurple-bright: #7983f5;
   --brand-blurple-wash: rgb(88 101 242 / 13%);
@@ -212,6 +224,8 @@
   --color-edge: var(--surface-border);
   --color-control: var(--control-border);
   --color-control-hover: var(--control-hover-border);
+  --color-field: var(--field-border);
+  --color-field-hover: var(--field-border-hover);
   --color-brand: var(--brand-blurple);
   --color-brand-bright: var(--brand-blurple-bright);
   --color-brand-wash: var(--brand-blurple-wash);
@@ -333,6 +347,8 @@
   --shell-line-strong: rgb(24 27 35 / 14%);
   --surface-border: var(--shell-line);
   --control-border: var(--shell-line-strong);
+  --field-border: rgb(24 27 35 / 55%);
+  --field-border-hover: rgb(24 27 35 / 70%);
   --brand-blurple-bright: #4855d6;
   --brand-blurple-wash: rgb(88 101 242 / 11%);
   --control-hover-border: var(--brand-blurple-bright);
@@ -396,6 +412,9 @@
   --shell-line-strong: rgb(255 255 255 / 11%);
   --surface-border: var(--shell-line);
   --control-border: var(--shell-line-strong);
+  /* Gray's surfaces are lighter, so the same white takes more of it. */
+  --field-border: rgb(255 255 255 / 49%);
+  --field-border-hover: rgb(255 255 255 / 60%);
   --header-glass-start: rgb(56 58 64 / 88%);
   --header-glass-end: rgb(43 45 49 / 82%);
   --header-glass-base: rgb(49 51 56 / 82%);

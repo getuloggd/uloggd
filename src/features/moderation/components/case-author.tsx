@@ -251,7 +251,7 @@ export function CaseAuthor({
                 <li key={other.case_key}>
                   <button
                     type="button"
-                    className="grid min-h-9 w-full min-w-0 grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-6 px-1.5 text-left text-12 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-bright pointer-coarse:min-h-10"
+                    className="grid min-h-9 w-full min-w-0 grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 rounded-6 px-1.5 text-left text-12 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright pointer-coarse:min-h-10"
                     data-ui
                     onClick={() => onOpenCase(other.case_key)}
                   >

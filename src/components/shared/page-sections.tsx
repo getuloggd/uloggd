@@ -71,10 +71,10 @@ export const pageColumnClass =
 
 /** Filled with the accent; the hover deepens the fill and keeps the label white. */
 export const primaryActionClass =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-10 bg-brand px-4 text-13 font-semibold text-white no-underline transition-[background-color,transform] duration-(--motion-quick) hover:bg-brand-bright hover:text-white focus-visible:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98]";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-10 bg-brand px-4 text-13 font-semibold text-white no-underline transition-[background-color,transform] duration-(--motion-quick) hover:bg-brand-bright hover:text-white focus-visible:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98]";
 
 export const secondaryActionClass =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-10 border border-line bg-panel px-4 text-13 font-semibold text-fg no-underline transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-line-strong hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98]";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-10 border border-line bg-panel px-4 text-13 font-semibold text-fg no-underline transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-line-strong hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98]";
 
 export function ExternalAction({
   href,

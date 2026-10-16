@@ -223,7 +223,7 @@
 .library-copies-search {
   min-height: 36px;
   padding: 0 11px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
   color: var(--screen-muted);
@@ -244,9 +244,16 @@
 .library-copies-views {
   margin-left: auto;
 }
+/* The ring follows the text box, not the clear button beside it. */
+.library-copies-search:has(input:focus-visible) {
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
+}
 .library-copies-search input {
   min-width: 0;
   border: 0;
+  outline: 0;
   background: none;
   color: var(--screen-white);
   font-size: 0.75rem;

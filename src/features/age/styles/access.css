@@ -49,7 +49,7 @@ and route recovery. */
   grid-template-columns: 40px minmax(0, 1fr);
   align-items: center;
   overflow: hidden;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
   color: var(--screen-muted);
@@ -64,7 +64,9 @@ and route recovery. */
   color-scheme: inherit;
 }
 .birth-date-input:focus-within {
-  border-color: rgb(88 101 242 / 58%);
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
 }
 .birth-date-confirmation {
   grid-template-columns: 20px minmax(0, 1fr) !important;
@@ -206,7 +208,7 @@ and route recovery. */
   grid-template-columns: 38px minmax(0, 1fr);
   align-items: center;
   overflow: hidden;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-black);
   color: var(--screen-muted);
@@ -227,7 +229,9 @@ and route recovery. */
   color-scheme: inherit;
 }
 .anonymous-age-form label > span:focus-within {
-  border-color: rgb(88 101 242 / 58%);
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
 }
 .anonymous-age-form button {
   display: flex;

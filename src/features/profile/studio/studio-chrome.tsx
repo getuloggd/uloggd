@@ -126,7 +126,7 @@ function ToolbarButton({
       disabled={disabled}
       aria-pressed={pressed}
       onClick={onClick}
-      className="flex min-h-13 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-8 px-0.5 text-10 font-semibold text-dim transition-colors duration-(--motion-quick) hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-40 aria-pressed:bg-brand-wash aria-pressed:text-brand-bright"
+      className="flex min-h-13 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-8 px-0.5 text-10 font-semibold text-dim transition-colors duration-(--motion-quick) hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-40 aria-pressed:bg-brand-wash aria-pressed:text-brand-bright"
     >
       {icon}
       <span className="max-w-full truncate">{label}</span>
@@ -252,7 +252,7 @@ function PanelHandle({
           : "-left-1 pointer-coarse:-left-5.5",
         "after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:bg-brand-bright after:opacity-0 after:transition-opacity after:duration-(--motion-quick)",
         "hover:after:opacity-100 focus-visible:after:opacity-100 group-data-resizing/panel:after:opacity-100",
-        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright",
+        "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright",
         className,
       )}
     >

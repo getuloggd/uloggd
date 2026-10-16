@@ -365,7 +365,7 @@ export function AppsGridView({
             {ordered.map((app) => (
               <li key={app.id}>
                 <Link
-                  className="group flex h-full flex-col items-center gap-2.5 rounded-14 p-1.5 text-center text-fg no-underline transition-colors duration-(--motion-quick) hover:bg-quiet-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-bright"
+                  className="group flex h-full flex-col items-center gap-2.5 rounded-14 p-1.5 text-center text-fg no-underline transition-colors duration-(--motion-quick) hover:bg-quiet-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
                   href={`/${lang}/developers/applications/${app.id}`}
                   data-app-tile={app.id}
                   data-ui

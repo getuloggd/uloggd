@@ -96,7 +96,7 @@ export function TemplatesDialog({
                 data-template={template.id}
                 aria-pressed={chosen === template.id}
                 onClick={() => setChosen(template.id)}
-                className="group/template grid cursor-pointer grid-cols-[88px_minmax(0,1fr)] items-start gap-3 rounded-12 border border-line bg-panel p-2.5 text-left transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:border-brand/55 aria-pressed:bg-brand-wash sm:grid-cols-1"
+                className="group/template grid cursor-pointer grid-cols-[88px_minmax(0,1fr)] items-start gap-3 rounded-12 border border-line bg-panel p-2.5 text-left transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:border-brand/55 aria-pressed:bg-brand-wash sm:grid-cols-1"
               >
                 <TemplateThumbnail outline={template.outline} />
                 <span className="flex min-w-0 flex-col gap-0.5 sm:px-0.5 sm:pb-0.5">

@@ -26,7 +26,8 @@ const NAVIGATION_KEYS = new Set([
  * they had just clicked, or around a link a dialog returned them to, which
  * reads as a glitch. With this, `base.css` hides the ring while the last input
  * was a pointer and shows it again on the first navigation key, so keyboard
- * users keep every ring they rely on.
+ * users keep every ring they rely on. A text field keeps its ring either way:
+ * it is where the typing goes, and the ring is how a field shows focus.
  */
 export function InputModality() {
   useEffect(() => {

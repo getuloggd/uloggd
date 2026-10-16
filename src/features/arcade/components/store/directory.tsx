@@ -19,9 +19,9 @@ export const arcadeColumnClass =
   "flex w-full min-w-0 flex-col gap-6 px-3 pt-5 pb-12 sm:px-6 sm:pb-16 lg:px-8";
 
 const searchFieldClass = cn(
-  "min-h-11 w-full min-w-0 rounded-10 border border-control bg-inset py-0 pr-10 pl-9.5 text-13 text-fg outline-none",
-  "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-line-strong focus:border-brand",
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-search-cancel-button]:hidden",
+  "min-h-11 w-full min-w-0 rounded-10 border border-field bg-inset py-0 pr-10 pl-9.5 text-13 text-fg outline-none",
+  "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover focus:border-brand",
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-search-cancel-button]:hidden",
 );
 
 function Intro({ lang }: { lang: UiLang }) {
@@ -99,7 +99,7 @@ function SearchForm({ lang, query }: { lang: UiLang; query: string }) {
       </label>
       <button
         type="submit"
-        className="inline-flex min-h-11 flex-none items-center justify-center rounded-10 border border-control bg-raised px-4 text-13 font-semibold text-fg transition-[background-color,border-color] duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
+        className="inline-flex min-h-11 flex-none items-center justify-center rounded-10 border border-control bg-raised px-4 text-13 font-semibold text-fg transition-[background-color,border-color] duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
         data-ui
       >
         {uiText(lang).search}

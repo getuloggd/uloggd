@@ -41,7 +41,7 @@ import {
 /** A row of the home's lists: an outline on the page, lit on hover. */
 const row = cn(
   portalCard,
-  "flex min-w-0 items-center gap-4 p-4 text-fg no-underline transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-quiet-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-bright",
+  "flex min-w-0 items-center gap-4 p-4 text-fg no-underline transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-quiet-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright",
 );
 
 /** An Arcade game's state as a pill: a blocked game is never "No ar". */

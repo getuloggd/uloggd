@@ -59,6 +59,7 @@ The tokens in `src/styles/tokens.css` are exposed to Tailwind by an
 | `bg-page` `bg-canvas` `bg-panel` `bg-raised` `bg-inset` `bg-hover` `bg-overlay` | the surfaces                         |
 | `text-fg` `text-dim` `text-muted`                                               | primary, secondary and tertiary text |
 | `border-line` `border-line-strong` `border-edge` `border-control`               | dividers and edges                   |
+| `border-field` `hover:border-field-hover`                                       | form field outlines, 3:1 (below)     |
 | `bg-brand` `text-brand-bright` `bg-brand-wash` `text-brand-tonal`               | the accent                           |
 | `text-danger` `text-gold` `text-success` `text-warning` ...                     | semantic colours                     |
 | `text-playing` `bg-playing-soft` `border-liked-border` ...                      | game states                          |
@@ -68,6 +69,29 @@ The tokens in `src/styles/tokens.css` are exposed to Tailwind by an
 Tailwind's stock palette is switched off (`text-gray-400` does not exist), so a
 colour that ignores the themes cannot slip in. `white` and `black` remain for
 text and scrims over artwork, which keep their colour in every theme.
+
+A form field's outline (a text box, a textarea, a select's trigger, a
+checkbox, a switch's track, a search box, a code cell) reads `border-field`
+(`var(--field-border)` in a legacy stylesheet), and its hover
+`border-field-hover`, never `border-line-strong`, which is fainter than the
+rest state. The owner's rule (2026-10-15) is WCAG 1.4.11: the boundary that
+shows where a field is holds 3:1 against every surface it can sit on, in
+every theme. The outline is translucent and the browser paints it over the
+field's own fill, so the test blends it over each fill a field uses (a new
+fill goes into its table) before holding it against each surface.
+`border-control` stays for what is not a field (menus, dialogs, cards,
+buttons with a label), which keep their quieter edge.
+`control-border-contrast.test.mts` checks the values.
+
+Next to a 3:1 outline, an accent edge alone no longer says "focused", so a
+field shows focus with the site's 2px ring: `focus-visible:outline-2
+focus-visible:outline-offset-2 focus-visible:outline-brand` on the field, or
+`has-[:focus-visible]:outline-2 ...` on a frame around its input (whose own
+outline is off). A text field keeps that ring after a click: `base.css`
+hides rings after a pointer only on what is not a text field. A hover edge
+stands down while the field has focus (`hover:not-focus:` or
+`hover:not-focus-within:`) wherever it would otherwise win over the focus
+edge.
 
 A part of a page can take a theme of its own: `data-tone="dark"` or
 `data-tone="light"` on an element gives it and everything inside that

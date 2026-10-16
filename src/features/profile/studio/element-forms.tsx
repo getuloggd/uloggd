@@ -941,7 +941,7 @@ export function CanvasProperties({
               data-aspect={one.label}
               aria-pressed={preset?.label === one.label}
               onClick={() => setAspect(one.aspect)}
-              className="flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-8 border border-line bg-inset text-10 font-semibold text-muted transition-colors duration-(--motion-quick) hover:border-line-strong hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:border-brand/50 aria-pressed:bg-brand-wash aria-pressed:text-brand-bright"
+              className="flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-8 border border-line bg-inset text-10 font-semibold text-muted transition-colors duration-(--motion-quick) hover:border-line-strong hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:border-brand/50 aria-pressed:bg-brand-wash aria-pressed:text-brand-bright"
             >
               <span
                 aria-hidden

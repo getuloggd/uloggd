@@ -50,7 +50,7 @@ export function LocaleSwitcher({
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        className="group flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-10 border border-line bg-panel px-3.5 text-left text-13 font-semibold text-fg transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-popup-open:border-brand-bright"
+        className="group flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-10 border border-line bg-panel px-3.5 text-left text-13 font-semibold text-fg transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-popup-open:border-brand-bright"
         aria-labelledby={labelId}
         aria-label={
           labelId

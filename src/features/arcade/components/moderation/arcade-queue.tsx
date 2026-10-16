@@ -310,7 +310,7 @@ export function ArcadeQueue({
                       type="button"
                       className={cn(
                         "grid w-full min-w-0 cursor-pointer grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3 px-3.5 py-2.5 text-left transition-colors duration-(--motion-quick)",
-                        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
+                        "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
                         current ? "bg-hover" : "hover:bg-quiet-hover",
                       )}
                       aria-current={current || undefined}

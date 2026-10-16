@@ -143,7 +143,7 @@ export function MoveToMenu({
         className={
           labelled
             ? barButtonClass
-            : "inline-grid size-7 flex-none cursor-pointer place-items-center rounded-7 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-popup-open:bg-hover pointer-coarse:size-11"
+            : "inline-grid size-7 flex-none cursor-pointer place-items-center rounded-7 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-popup-open:bg-hover pointer-coarse:size-11"
         }
       >
         <ArrowRightLeft size={14} aria-hidden />

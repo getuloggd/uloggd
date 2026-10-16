@@ -311,7 +311,7 @@
 .awards-category textarea {
   width: 100%;
   min-width: 0;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
   color: var(--screen-white);
@@ -330,8 +330,9 @@
 .awards-settings textarea:focus,
 .awards-category input:focus,
 .awards-category textarea:focus {
-  outline: 1px solid var(--brand-blurple);
   border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
 }
 .awards-field > .editor-select-trigger {
   width: 100%;
@@ -356,7 +357,7 @@
   margin: 20px;
   padding: 10px 12px;
   min-height: 42px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
   color: var(--screen-muted);
@@ -372,6 +373,8 @@
 }
 .awards-search:focus-within {
   border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
 }
 .awards-picker-dialog > .load-error {
   margin: 0 20px 16px;

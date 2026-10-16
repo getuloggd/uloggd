@@ -189,7 +189,7 @@ export function ProfileImageHistory({
               <button
                 type="button"
                 className={cn(
-                  "relative grid h-11 place-items-center overflow-hidden rounded-9 border border-control bg-panel p-0 text-muted transition-colors duration-(--motion-quick) hover:not-disabled:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed",
+                  "relative grid h-11 place-items-center overflow-hidden rounded-9 border border-control bg-panel p-0 text-muted transition-colors duration-(--motion-quick) hover:not-disabled:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed",
                   banner ? "w-21" : "w-11",
                 )}
                 data-ui
@@ -219,7 +219,7 @@ export function ProfileImageHistory({
                   grows outward, away from the picture it sits on. */}
               <button
                 type="button"
-                className="absolute -top-2 -right-2 grid size-5 place-items-center rounded-full border border-control bg-page p-0 text-muted transition-colors duration-(--motion-quick) after:absolute after:-inset-1.5 after:content-[''] hover:not-disabled:border-danger hover:not-disabled:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:after:-inset-2.5"
+                className="absolute -top-2 -right-2 grid size-5 place-items-center rounded-full border border-control bg-page p-0 text-muted transition-colors duration-(--motion-quick) after:absolute after:-inset-1.5 after:content-[''] hover:not-disabled:border-danger hover:not-disabled:text-danger focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:after:-inset-2.5"
                 data-ui
                 onClick={() => forget(slot)}
                 disabled={pending !== null}
@@ -249,7 +249,7 @@ export function ProfileImageHistory({
           )}
           <button
             type="button"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-8 px-2 text-11 font-semibold text-brand-bright transition-colors duration-(--motion-quick) hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-8 px-2 text-11 font-semibold text-brand-bright transition-colors duration-(--motion-quick) hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
             data-ui
             onClick={undo}
           >

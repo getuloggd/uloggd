@@ -82,7 +82,7 @@ export const dialogDescriptionClass =
 export const dialogCloseClass = cn(
   "-mt-1.5 -mr-1.5 grid size-10 flex-none place-items-center rounded-10 text-muted pointer-coarse:size-11",
   "transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg",
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
   "disabled:cursor-not-allowed disabled:opacity-50",
 );
 
@@ -118,7 +118,7 @@ const actionVariants = cva(
   [
     "inline-flex min-h-11 items-center justify-center gap-2 rounded-10 border px-4 text-13 font-semibold whitespace-nowrap",
     "transition-[background-color,border-color,color,scale] duration-(--motion-quick)",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 active:not-disabled:scale-[0.98]",
+    "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 active:not-disabled:scale-[0.98]",
     "disabled:cursor-not-allowed disabled:opacity-50",
   ],
   {

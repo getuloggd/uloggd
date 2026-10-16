@@ -702,7 +702,7 @@ const EditableElement = memo(function EditableElement({
           actions.showProperties();
         }}
         className={cn(
-          "group/element outline-1 outline-transparent transition-[outline-color] duration-(--motion-quick) focus-visible:outline-2 focus-visible:outline-brand-bright",
+          "group/element outline-1 outline-transparent transition-[outline-color] duration-(--motion-quick) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright",
           !selected && "hover:outline-line-strong",
           element.locked ? "cursor-default" : "cursor-move",
           "scroll-mt-[calc(3rem*var(--studio-unzoom,1))]",
@@ -1419,7 +1419,7 @@ function AlignMenu({
             data-ui
             data-motion="none"
             aria-label={label}
-            className="inline-grid size-7 flex-none cursor-pointer place-items-center rounded-7 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-popup-open:bg-hover pointer-coarse:size-11"
+            className="inline-grid size-7 flex-none cursor-pointer place-items-center rounded-7 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-popup-open:bg-hover pointer-coarse:size-11"
           >
             <AlignCenterVertical size={14} aria-hidden />
           </button>

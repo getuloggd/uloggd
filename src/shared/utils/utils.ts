@@ -56,6 +56,8 @@ const COLOR = [
   "edge",
   "control",
   "control-hover",
+  "field",
+  "field-hover",
   "brand",
   "brand-bright",
   "brand-wash",

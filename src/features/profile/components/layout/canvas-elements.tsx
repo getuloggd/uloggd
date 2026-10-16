@@ -68,7 +68,7 @@ export function ImageElement({
       prefetch={false}
       href={`/${lang}${data.href}`}
       data-ui
-      className="block size-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
+      className="block size-full focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
     >
       {picture}
     </Link>

@@ -360,7 +360,7 @@ export function SecondFactorCodeField({
       )}
       <button
         type="button"
-        className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-8 text-11 font-semibold text-brand-bright underline-offset-2 transition-colors duration-(--motion-quick) hover:not-disabled:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-45"
+        className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-8 text-11 font-semibold text-brand-bright underline-offset-2 transition-colors duration-(--motion-quick) hover:not-disabled:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-45"
         disabled={disabled}
         onClick={() => {
           switched.current = true;

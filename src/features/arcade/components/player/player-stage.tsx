@@ -55,12 +55,12 @@ export type PlayerCover =
 const primaryClass = cn(
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-10 border border-brand bg-brand px-5 text-13 font-semibold text-white",
   "transition-[background-color,scale] duration-(--motion-quick) hover:not-disabled:bg-brand-bright active:not-disabled:scale-[0.98]",
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50",
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50",
 );
 const secondaryClass = cn(
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-10 border border-control bg-raised px-4 text-13 font-semibold text-fg",
   "transition-[background-color,border-color,scale] duration-(--motion-quick) hover:not-disabled:border-line-strong hover:not-disabled:bg-hover active:not-disabled:scale-[0.98]",
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
 );
 
 function Cover({

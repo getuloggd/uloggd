@@ -95,7 +95,7 @@
   width: 100%;
   min-height: 42px;
   padding: 10px 12px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: none;
   background: var(--console-inset);
@@ -231,7 +231,7 @@
   gap: 8px !important;
   min-height: 44px;
   padding: 0 6px 0 12px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
   color: var(--screen-muted) !important;
@@ -445,7 +445,7 @@
   width: 100%;
   min-height: 42px;
   padding: 10px 12px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: none;
   background: var(--console-inset);
@@ -581,7 +581,7 @@
   gap: 8px !important;
   min-height: 44px;
   padding: 0 6px 0 12px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
   color: var(--screen-muted) !important;
@@ -1030,7 +1030,7 @@
   gap: 8px;
   min-height: 42px;
   padding: 0 12px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
   color: var(--screen-muted);
@@ -1856,14 +1856,15 @@ html
   gap: 9px;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 10px;
   background: var(--console-inset);
   color: var(--screen-muted);
 }
 .list-collab-search:focus-within {
   border-color: var(--brand-blurple);
-  box-shadow: 0 0 0 3px var(--brand-blurple-wash);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
 }
 .list-collab-search input {
   flex: 1;

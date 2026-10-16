@@ -645,7 +645,7 @@ export function LoginPanel({
                 disabled={pending !== null}
                 data-last-used={lastMethod === provider ? "true" : undefined}
                 className={cn(
-                  "relative flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-10 border border-line bg-raised px-2 py-2.5 text-12 font-semibold text-fg transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-row sm:gap-2",
+                  "relative flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-10 border border-line bg-raised px-2 py-2.5 text-12 font-semibold text-fg transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-row sm:gap-2",
                   lastMethod === provider && "border-brand/45",
                 )}
                 data-ui
@@ -873,7 +873,7 @@ export function LoginPanel({
           <Divider>{d.auth.otherMethods}</Divider>
           <button
             type="button"
-            className="flex w-full cursor-pointer items-center gap-3.5 rounded-12 border border-line bg-raised p-3 text-left transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-brand/45 hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex w-full cursor-pointer items-center gap-3.5 rounded-12 border border-line bg-raised p-3 text-left transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-brand/45 hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             onClick={signInWithPasskey}
             disabled={pending !== null}
             data-last-used={lastMethod === "passkey" ? "true" : undefined}
@@ -932,12 +932,12 @@ function Divider({ children }: { children: ReactNode }) {
 const labelClass = "flex flex-col gap-2 text-12 font-semibold text-dim";
 
 const inputClass =
-  "h-11 w-full rounded-10 border border-control bg-inset px-3.5 text-14 font-normal text-fg outline-none transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-line-strong focus:border-brand-bright aria-invalid:border-danger";
+  "h-11 w-full rounded-10 border border-field bg-inset px-3.5 text-14 font-normal text-fg outline-none transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-invalid:border-danger";
 
 const fieldErrorClass = "text-12 font-medium text-danger";
 
 const submitClass =
-  "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-10 bg-brand px-4 text-14 font-semibold text-white transition-[background-color,transform] duration-(--motion-quick) hover:bg-brand-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-10 bg-brand px-4 text-14 font-semibold text-white transition-[background-color,transform] duration-(--motion-quick) hover:bg-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
 
 const successClass =
   "w-full rounded-10 border border-success/30 bg-success/10 px-3.5 py-2.5 text-13 leading-relaxed text-success";

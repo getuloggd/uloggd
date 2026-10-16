@@ -417,7 +417,7 @@ export function AddGameToListDialog({
       <div className="flex flex-wrap justify-end gap-2">
         <button
           type="button"
-          className="inline-flex min-h-10 items-center justify-center rounded-8 border border-control bg-raised px-3.5 text-12 font-semibold text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:opacity-50"
+          className="inline-flex min-h-10 items-center justify-center rounded-8 border border-control bg-raised px-3.5 text-12 font-semibold text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:opacity-50"
           onClick={() => {
             setNaming(false);
             setNewName("");
@@ -430,7 +430,7 @@ export function AddGameToListDialog({
         </button>
         <button
           type="submit"
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-8 border border-brand bg-brand px-3.5 text-12 font-semibold text-white transition-colors duration-(--motion-quick) hover:not-disabled:bg-brand-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-8 border border-brand bg-brand px-3.5 text-12 font-semibold text-white transition-colors duration-(--motion-quick) hover:not-disabled:bg-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50"
           disabled={creating || !newName.trim()}
           aria-busy={creating || undefined}
           data-ui
@@ -443,7 +443,7 @@ export function AddGameToListDialog({
   ) : (
     <button
       type="button"
-      className="inline-flex min-h-10 items-center gap-2 justify-self-start rounded-8 px-3 text-12 font-semibold text-brand-tonal transition-colors duration-(--motion-quick) hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:opacity-50"
+      className="inline-flex min-h-10 items-center gap-2 justify-self-start rounded-8 px-3 text-12 font-semibold text-brand-tonal transition-colors duration-(--motion-quick) hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:opacity-50"
       onClick={() => setNaming(true)}
       disabled={busy}
       data-ui
@@ -585,7 +585,7 @@ export function AddGameToListDialog({
                                     className={cn(
                                       "grid min-h-15 min-w-0 flex-1 grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-2.75 rounded-8 py-1.75 pr-2.5 pl-2 text-left text-12 text-dim",
                                       "transition-colors duration-(--motion-instant) hover:bg-hover",
-                                      "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
+                                      "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
                                       "aria-pressed:bg-brand-wash disabled:cursor-progress",
                                     )}
                                     data-ui
@@ -608,7 +608,7 @@ export function AddGameToListDialog({
                                       className={cn(
                                         "grid size-10 flex-none place-items-center rounded-8 text-muted pointer-coarse:size-11",
                                         "transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg",
-                                        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
+                                        "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
                                       )}
                                       aria-label={tri(
                                         lang,

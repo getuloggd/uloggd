@@ -442,7 +442,7 @@ function ZoomMenu({
             data-motion="none"
             data-studio-zoom
             aria-label={label}
-            className="inline-flex min-h-8 min-w-12 cursor-pointer items-center justify-center rounded-8 px-1.5 text-11 font-semibold text-dim tabular-nums transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-popup-open:bg-hover"
+            className="inline-flex min-h-8 min-w-12 cursor-pointer items-center justify-center rounded-8 px-1.5 text-11 font-semibold text-dim tabular-nums transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-popup-open:bg-hover"
           >
             {now}
           </button>

@@ -390,7 +390,7 @@ function SectionProperties({
               onClick={() =>
                 run((current) => setSectionSpans(current, section.id, template))
               }
-              className="grid min-h-10 cursor-pointer place-items-center rounded-8 border border-line bg-inset text-muted transition-colors duration-(--motion-quick) hover:border-line-strong hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:border-brand/50 aria-pressed:bg-brand-wash aria-pressed:text-brand-bright pointer-coarse:min-h-11"
+              className="grid min-h-10 cursor-pointer place-items-center rounded-8 border border-line bg-inset text-muted transition-colors duration-(--motion-quick) hover:border-line-strong hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:border-brand/50 aria-pressed:bg-brand-wash aria-pressed:text-brand-bright pointer-coarse:min-h-11"
             >
               <SpansGlyph spans={template} className="w-10" />
             </button>

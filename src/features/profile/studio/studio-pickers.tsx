@@ -228,7 +228,7 @@ export function GamePicker({
                               cover: game.coverUrl || null,
                             })
                           }
-                          className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-9 p-1.5 text-left transition-colors duration-(--motion-quick) hover:bg-hover focus-visible:outline-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-brand-wash"
+                          className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-9 p-1.5 text-left transition-colors duration-(--motion-quick) hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-brand-wash"
                         >
                           {game.coverUrl ? (
                             <Image

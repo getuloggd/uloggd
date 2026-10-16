@@ -2,9 +2,9 @@ import Link from "next/link";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 const SIGN_IN =
-  "inline-flex h-10 items-center rounded-8 border border-line bg-panel px-3.5 text-12 font-[650] text-fg no-underline transition-[background-color,border-color] duration-(--motion-quick) hover:border-line-strong hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
+  "inline-flex h-10 items-center rounded-8 border border-line bg-panel px-3.5 text-12 font-[650] text-fg no-underline transition-[background-color,border-color] duration-(--motion-quick) hover:border-line-strong hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
 const SIGN_UP =
-  "inline-flex h-10 items-center rounded-8 border border-brand bg-brand px-3.5 text-12 font-[650] text-white no-underline transition-[background-color,border-color] duration-(--motion-quick) hover:border-brand-bright hover:bg-brand-bright hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
+  "inline-flex h-10 items-center rounded-8 border border-brand bg-brand px-3.5 text-12 font-[650] text-white no-underline transition-[background-color,border-color] duration-(--motion-quick) hover:border-brand-bright hover:bg-brand-bright hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
 
 /**
  * Signed out, the header's right side: signing in, outlined, and creating an

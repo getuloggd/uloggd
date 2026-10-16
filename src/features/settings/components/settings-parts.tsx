@@ -95,14 +95,15 @@ export const factNoteClass =
 
 /**
  * Every text field in these cards and their dialogs. The ring is the same
- * 2px brand outline the other settings inputs draw, so a keyboard user sees
- * the same focus everywhere; the border also changes on any focus, because
- * the ring is hidden after a pointer click.
+ * 2px brand outline the other settings inputs draw, so focus looks the same
+ * everywhere. A text field keeps it after a click too (base.css), and it is
+ * the cue that counts: next to the 3:1 outline the accent edge alone is
+ * hard to tell from rest.
  */
 export const settingsInputClass = cn(
-  "h-11 w-full min-w-0 rounded-8 border border-control bg-inset px-3 text-13 text-fg outline-none",
-  "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-line-strong",
-  "focus:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+  "h-11 w-full min-w-0 rounded-8 border border-field bg-inset px-3 text-13 text-fg outline-none",
+  "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover",
+  "focus:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
   "disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger",
 );
 
@@ -142,7 +143,7 @@ const iconButtonVariants = cva(
   [
     "grid size-10 flex-none place-items-center rounded-8 border border-transparent pointer-coarse:size-11",
     "transition-[background-color,border-color,color] duration-(--motion-quick)",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+    "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
     "disabled:cursor-not-allowed disabled:opacity-45",
   ],
   {

@@ -30,7 +30,7 @@ export function DirectoryCard({
     <li className="min-w-0">
       <Link
         href={arcadeStoreHref(lang, item.slug)}
-        className="group flex h-full min-w-0 flex-col overflow-hidden rounded-14 border border-line bg-panel text-fg no-underline transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.99]"
+        className="group flex h-full min-w-0 flex-col overflow-hidden rounded-14 border border-line bg-panel text-fg no-underline transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.99]"
         data-ui
       >
         <span className="relative block aspect-video w-full overflow-hidden border-b border-line bg-raised">

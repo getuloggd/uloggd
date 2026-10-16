@@ -102,9 +102,9 @@ export function SettingsSearch({ lang }: { lang: UiLang }) {
       <label
         ref={field}
         className={cn(
-          "flex min-h-11 w-full min-w-0 cursor-text items-center gap-2 rounded-10 border border-control bg-inset px-3 text-muted",
-          "transition-colors duration-(--motion-quick) hover:border-line-strong focus-within:border-brand",
-          "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
+          "flex min-h-11 w-full min-w-0 cursor-text items-center gap-2 rounded-10 border border-field bg-inset px-3 text-muted",
+          "transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand",
+          "has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
           "sm:min-h-10 sm:w-72",
         )}
       >

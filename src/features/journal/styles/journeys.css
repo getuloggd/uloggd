@@ -340,14 +340,16 @@
   min-width: 0;
   min-height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-raised);
   color: var(--screen-white);
   font-size: 0.75rem;
 }
+/* The site's ring: the translucent "playing" blue it had was 2.6:1 on the
+   raised field, under the 3:1 a focus ring needs. */
 .journey-naming input:focus-visible {
-  outline: 2px solid var(--state-playing-border);
+  outline: 2px solid var(--brand-blurple);
   outline-offset: 1px;
 }
 .journey-naming > div > button {
@@ -891,7 +893,7 @@
   width: 100%;
   min-height: 44px;
   padding: 0 10px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: 0;
   background: var(--console-inset);
@@ -937,7 +939,7 @@
   min-width: 140px;
   min-height: 42px;
   padding: 0 12px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: 0;
   background: var(--console-inset);

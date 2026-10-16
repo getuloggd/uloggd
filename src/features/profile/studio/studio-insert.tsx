@@ -197,7 +197,7 @@ function PaletteRow({
       onClick={onClick}
       {...data}
       className={cn(
-        "group/insert grid w-full cursor-pointer grid-cols-[36px_minmax(0,1fr)] items-start gap-3 rounded-10 border border-transparent p-2 text-left transition-colors duration-(--motion-quick) hover:border-line hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright",
+        "group/insert grid w-full cursor-pointer grid-cols-[36px_minmax(0,1fr)] items-start gap-3 rounded-10 border border-transparent p-2 text-left transition-colors duration-(--motion-quick) hover:border-line hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright",
         refused && "cursor-not-allowed opacity-60 hover:bg-transparent",
       )}
     >
@@ -473,7 +473,7 @@ function BlockPalette({
           data-ui
           data-studio-templates-entry
           onClick={onTemplates}
-          className="group/templates mx-3 mt-3 grid cursor-pointer grid-cols-[36px_minmax(0,1fr)] items-center gap-3 rounded-10 border border-dashed border-line-strong p-2 text-left transition-colors duration-(--motion-quick) hover:border-brand/50 hover:bg-brand-wash focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright"
+          className="group/templates mx-3 mt-3 grid cursor-pointer grid-cols-[36px_minmax(0,1fr)] items-center gap-3 rounded-10 border border-dashed border-line-strong p-2 text-left transition-colors duration-(--motion-quick) hover:border-brand/50 hover:bg-brand-wash focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright"
         >
           <span
             aria-hidden
@@ -569,7 +569,7 @@ function BlockPalette({
                     else onInsert(type);
                   }}
                   className={cn(
-                    "group/insert grid w-full cursor-pointer grid-cols-[36px_minmax(0,1fr)] items-start gap-3 rounded-10 border border-transparent p-2 text-left transition-colors duration-(--motion-quick) hover:border-line hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright",
+                    "group/insert grid w-full cursor-pointer grid-cols-[36px_minmax(0,1fr)] items-start gap-3 rounded-10 border border-transparent p-2 text-left transition-colors duration-(--motion-quick) hover:border-line hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright",
                     startDrag && !refusal && "lg:cursor-grab",
                     refusal &&
                       "cursor-not-allowed opacity-60 hover:bg-transparent",

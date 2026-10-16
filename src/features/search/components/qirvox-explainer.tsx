@@ -367,7 +367,7 @@ export function QirvoxExplainer({ lang }: { lang: UiLang }) {
           {examples.map((example) => (
             <li key={example.query}>
               <Link
-                className="flex h-full flex-col gap-3 rounded-14 border border-line bg-panel p-4 text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-bright"
+                className="flex h-full flex-col gap-3 rounded-14 border border-line bg-panel p-4 text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
                 href={`/${lang}/search?q=${encodeURIComponent(example.query)}`}
                 data-ui
               >

@@ -11,7 +11,7 @@
 
 .library-search:focus-within,
 .library-sort:focus-within {
-  border-color: rgb(151 137 255 / 42%);
+  border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
 }

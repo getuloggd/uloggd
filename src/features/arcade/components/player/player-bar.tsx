@@ -10,7 +10,7 @@ import { ArcadeIcon } from "../common/arcade-icon";
 const barButtonClass = cn(
   "inline-flex min-h-9 min-w-9 flex-none items-center justify-center gap-1.5 rounded-8 border border-transparent px-2 text-12 font-semibold whitespace-nowrap text-dim",
   "transition-[background-color,border-color,color] duration-(--motion-quick) hover:not-disabled:bg-hover hover:not-disabled:text-fg",
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
   "disabled:cursor-not-allowed disabled:opacity-45 pointer-coarse:min-h-11 pointer-coarse:min-w-11 md:px-2.5",
 );
 
@@ -213,7 +213,7 @@ export function PlayerBar({
             {noteAction && (
               <button
                 type="button"
-                className="inline-flex min-h-8 flex-none items-center justify-center rounded-8 border border-brand bg-brand px-3 text-12 font-semibold text-white transition-colors duration-(--motion-quick) hover:bg-brand-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-11"
+                className="inline-flex min-h-8 flex-none items-center justify-center rounded-8 border border-brand bg-brand px-3 text-12 font-semibold text-white transition-colors duration-(--motion-quick) hover:bg-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-11"
                 onClick={noteAction.onClick}
                 data-arcade-bar-answer
                 data-ui

@@ -300,7 +300,9 @@ never the tracking violet. */
   width: 100%;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid rgb(211 181 91 / 0.2);
+  /* A select like the others: the gold stays in its chevron and the box
+     around it. The gold edge it had was 1.4:1, too faint to find. */
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
   color: var(--screen-white);
@@ -622,7 +624,7 @@ never the tracking violet. */
 .review-spoiler-toggle > .ui-switch {
   width: 38px;
   height: 22px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 11px;
   background: var(--console-inset);
   transition:
@@ -636,8 +638,10 @@ never the tracking violet. */
   height: 14px;
   background: var(--screen-muted);
 }
+/* On, the track's edge is the thumb's red at full strength: the translucent
+   one it had was 1.6:1, fainter than the switch at rest. */
 .review-spoiler-toggle > .ui-switch[data-checked] {
-  border-color: rgb(239 83 92 / 0.35);
+  border-color: var(--danger-text);
   background: rgb(239 83 92 / 0.12);
 }
 .review-spoiler-toggle > .ui-switch[data-checked] .ui-switch-thumb {
@@ -719,7 +723,7 @@ never the tracking violet. */
   width: 100%;
   min-height: 42px;
   padding: 0 11px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-inset);
   color: var(--screen-white);

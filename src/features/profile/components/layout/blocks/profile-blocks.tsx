@@ -50,7 +50,7 @@ export function SocialBlock({
               target="_blank"
               rel="noreferrer"
               data-ui
-              className="group flex min-w-0 items-center gap-3 rounded-10 px-2 py-2 text-start no-underline transition-colors duration-(--motion-quick) hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
+              className="group flex min-w-0 items-center gap-3 rounded-10 px-2 py-2 text-start no-underline transition-colors duration-(--motion-quick) hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
             >
               <span
                 aria-hidden
@@ -215,7 +215,7 @@ export function StatsBlock({
               <Link
                 href={entry.href}
                 data-ui
-                className="flex min-w-0 flex-col gap-1 rounded-12 border border-line bg-panel px-3.5 py-3 no-underline transition-[border-color,background-color] duration-(--motion-quick) hover:border-control-hover hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
+                className="flex min-w-0 flex-col gap-1 rounded-12 border border-line bg-panel px-3.5 py-3 no-underline transition-[border-color,background-color] duration-(--motion-quick) hover:border-control-hover hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
               >
                 <strong className="text-24 font-semibold tracking-tight text-fg tabular-nums">
                   {number.format(entry.value ?? 0)}

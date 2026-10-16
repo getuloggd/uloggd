@@ -86,7 +86,7 @@ export function ScreenshotsBlock({
                   `Open screenshot from ${game}`,
                   `Abrir captura de ${game}`,
                 )}
-                className="group relative block aspect-video overflow-hidden rounded-10 border border-line bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
+                className="group relative block aspect-video overflow-hidden rounded-10 border border-line bg-raised focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
               >
                 <Image
                   src={getMediaUrl(shot.image_url)}
@@ -173,7 +173,7 @@ export function ImageBlock({ block, data, lang }: BlockViewProps<"image">) {
           data-ui
           className={cn(
             frame,
-            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+            "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
           )}
         >
           {picture}

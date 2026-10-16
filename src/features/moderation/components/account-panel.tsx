@@ -294,7 +294,7 @@ export function AccountsView({
                 "Name or @handle",
                 "Nombre o @usuario",
               )}
-              className="min-h-10 w-full min-w-0 rounded-8 border border-control bg-inset py-0 pr-10 pl-8.5 text-13 text-fg outline-none transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-line-strong focus:border-brand [&::-webkit-search-cancel-button]:hidden"
+              className="min-h-10 w-full min-w-0 rounded-8 border border-field bg-inset py-0 pr-10 pl-8.5 text-13 text-fg outline-none transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover focus:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-search-cancel-button]:hidden"
             />
             {term && (
               <button

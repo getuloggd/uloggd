@@ -75,7 +75,7 @@ export function PortalAccountMenu({
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          className="flex cursor-pointer items-center rounded-full transition-transform duration-(--motion-quick) focus-visible:outline-2 focus-visible:outline-brand-bright active:scale-95"
+          className="flex cursor-pointer items-center rounded-full transition-transform duration-(--motion-quick) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright active:scale-95"
           aria-label={t("Conta", "Account", "Cuenta")}
           data-ui
         >

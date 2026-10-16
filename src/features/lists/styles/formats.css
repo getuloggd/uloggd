@@ -49,7 +49,7 @@
   width: 18px;
   height: 18px;
   padding: 0;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 5px;
   background: var(--console-inset);
   color: transparent;
@@ -141,7 +141,7 @@
   max-height: 22px;
   margin: 0;
   padding: 2px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 999px;
   background: var(--console-inset);
   cursor: pointer;
@@ -413,7 +413,7 @@
   min-width: 0;
   min-height: 34px;
   padding: 0 10px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--console-panel);
   color: var(--screen-white);
@@ -570,7 +570,7 @@
   min-width: 240px;
   min-height: 44px;
   padding: 4px 4px 4px 12px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 9px;
   background: var(--console-inset);
   color: var(--screen-muted);
@@ -850,7 +850,7 @@ article[id^="comment-"][data-highlight]:focus-visible {
   width: 58px;
   min-height: 40px;
   padding: 0 8px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: 0;
   background: var(--console-inset);
@@ -905,7 +905,7 @@ article[id^="comment-"][data-highlight]:focus-visible {
   }
 }
 :root[data-theme="light"] .pagination-jump input {
-  background: #ffffff;
+  background: var(--control-focus);
 }
 
 /* Top loading bar (components/top-progress.tsx). Above the sticky header, below

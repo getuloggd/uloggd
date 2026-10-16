@@ -216,7 +216,7 @@ export function SegmentedField<T extends string>({
               aria-pressed={option.value === value}
               aria-label={compact ? option.label : undefined}
               onClick={() => onChange(option.value)}
-              className="inline-flex min-h-8 min-w-fit flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-7 px-2 text-11 font-semibold whitespace-nowrap text-dim transition-colors duration-(--motion-quick) hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright aria-pressed:bg-panel aria-pressed:text-fg aria-pressed:shadow-[0_1px_2px_var(--shadow-soft)] pointer-coarse:min-h-10"
+              className="inline-flex min-h-8 min-w-fit flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-7 px-2 text-11 font-semibold whitespace-nowrap text-dim transition-colors duration-(--motion-quick) hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright aria-pressed:bg-panel aria-pressed:text-fg aria-pressed:shadow-[0_1px_2px_var(--shadow-soft)] pointer-coarse:min-h-10"
             >
               {option.icon}
               {!compact && option.label}
@@ -455,7 +455,7 @@ export function ChoiceChips<T extends string>({
                     ),
                 );
               }}
-              className="inline-flex min-h-8 cursor-pointer items-center rounded-full border border-line bg-panel px-3 text-11 font-semibold text-dim transition-colors duration-(--motion-quick) hover:border-line-strong hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:border-brand/45 aria-pressed:bg-brand-wash aria-pressed:text-brand-bright aria-disabled:cursor-not-allowed pointer-coarse:min-h-10"
+              className="inline-flex min-h-8 cursor-pointer items-center rounded-full border border-line bg-panel px-3 text-11 font-semibold text-dim transition-colors duration-(--motion-quick) hover:border-line-strong hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:border-brand/45 aria-pressed:bg-brand-wash aria-pressed:text-brand-bright aria-disabled:cursor-not-allowed pointer-coarse:min-h-10"
             >
               {option.label}
             </button>
@@ -641,7 +641,7 @@ export function ColorField({
         <div className="flex min-w-0 items-center gap-2">
           <span
             className={cn(
-              "relative grid size-9.5 flex-none place-items-center overflow-hidden rounded-8 border border-control bg-inset text-muted transition-colors duration-(--motion-quick) hover:border-line-strong focus-within:border-brand-bright focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-bright pointer-coarse:size-11",
+              "relative grid size-9.5 flex-none place-items-center overflow-hidden rounded-8 border border-field bg-inset text-muted transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand-bright focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-bright pointer-coarse:size-11",
               // A checkerboard says "none", whatever the theme behind it.
               value === null &&
                 "bg-[repeating-conic-gradient(var(--color-raised)_0_25%,transparent_0_50%)] bg-size-[10px_10px]",
@@ -791,7 +791,7 @@ export function SliderField({
         <input
           id={id}
           type="range"
-          className="h-9 w-full min-w-0 cursor-pointer accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:h-11"
+          className="h-9 w-full min-w-0 cursor-pointer accent-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:h-11"
           value={value}
           min={min}
           max={max}

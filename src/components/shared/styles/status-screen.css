@@ -59,14 +59,16 @@
   min-width: 0;
   height: 44px;
   padding: 0 13px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--field-border);
   border-radius: 10px;
   background: var(--console-inset);
   color: var(--screen-muted);
   transition: border-color var(--motion-quick) var(--ease-out);
 }
 .status-screen-search label:focus-within {
-  border-color: rgb(88 101 242 / 58%);
+  border-color: var(--brand-blurple);
+  outline: 2px solid var(--brand-blurple);
+  outline-offset: 2px;
 }
 .status-screen-search input {
   flex: 1;
