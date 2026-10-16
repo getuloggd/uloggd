@@ -1,4 +1,5 @@
 import { languageTag } from "./catalog-languages";
+import type { UiLang } from "@/shared/i18n/ui-text";
 import {
   AGE_RATING_BOARDS,
   AGE_RATING_SCALES,
@@ -843,6 +844,17 @@ export const CATALOG_SORT_LABELS: Record<CatalogSort, Text> = {
   oldest: ["Mais antigos", "Oldest", "Más antiguos"],
   hype: ["Mais aguardados", "Most anticipated", "Más esperados"],
   name: ["Nome A–Z", "Name A–Z", "Nombre A–Z"],
+};
+
+/**
+ * The board whose scale the age filter offers first, by the reader's
+ * language: Brazil's ClassInd for pt-BR, ESRB for English, PEGI for Spanish.
+ * Any board can still be chosen; the locale only picks the first one shown.
+ */
+export const AGE_BOARD_BY_LANG: Record<UiLang, AgeRatingBoard> = {
+  "pt-BR": "class_ind",
+  en: "esrb",
+  es: "pegi",
 };
 
 /** IGDB `game_status` ids behind each status the filter offers. */

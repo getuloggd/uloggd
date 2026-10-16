@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  AGE_BOARD_BY_LANG,
   CATALOG_FILTERS,
   CATALOG_FILTER_GROUPS,
   CATALOG_IGDB_ESTIMATE_NOTE,
@@ -205,6 +206,12 @@ test("an age rating travels as board-step in the link and as the stored code ins
           .ageRating,
         `${board.toUpperCase()}:${step.toUpperCase()}`,
       );
+});
+
+test("the age filter starts from the reader's board, and every board has a scale", () => {
+  assert.equal(AGE_BOARD_BY_LANG["pt-BR"], "class_ind");
+  for (const board of Object.values(AGE_BOARD_BY_LANG))
+    assert(AGE_RATING_SCALES[board].length > 0);
 });
 
 test("IGDB's age ratings normalise onto the boards' scales, and non-ratings do not", () => {
