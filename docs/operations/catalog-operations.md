@@ -170,15 +170,34 @@ the order is strict:
    row leaves a dead tuple until that vacuum, so check `catalog:status` for
    room under the ceiling first (about one more copy of the changed rows).
    Until it has run, the language, age rating and Steam filters see only the
-   games written since the deploy, and demos with no IGDB id stay unmatched
-   until the next discovery; `npm run embeds:discover` after the backfill
-   matches them at once.
-4. `npm run catalog:status`: `filter_columns.backfill.status` is `completed`
+   games written since the deploy.
+4. `npm run embeds:discover`, once every replica runs the new build and the
+   backfill is done. Not optional, for two reasons. Demos with no IGDB id are
+   matched through the Steam ids the backfill just wrote, which the first
+   discovery (step 2) could not see. And a replica still on the previous
+   build during the rollout may have run its 6-hourly `embeds-sync`, which
+   re-pins the packaged `spawnd-games.json` and marks every demo missing from
+   that file `removed` at once; the new discovery is not due again for 24
+   hours, and a listing that names those demos makes them `active` again.
+5. `npm run catalog:status`: `filter_columns.backfill.status` is `completed`
    and `games_with_steam_id` is about half the games (175,464 of 379,360 on
-   the local copy); `embeds_discovery` shows the discovery's last run.
+   the local copy); `embeds_discovery` shows the run from step 4.
 
-Rolling back leaves the columns and indexes in place, unused; the previous
-build never names them.
+Rolling back leaves the columns and indexes in place; the previous build
+never reads them, but it keeps writing, and the new build repairs neither of
+these on its own when it comes back:
+
+- its games upsert rewrites documents without the filter columns, so a game
+  IGDB changed meanwhile keeps the language, age rating and Steam values of
+  its older document, and the worker never runs the backfill by itself;
+- its worker re-pins the packaged `spawnd-games.json` every 6 hours, which
+  marks every demo missing from that file `removed` (without counting
+  `missed_listings`), and the new discovery may not be due for a day.
+
+So after redeploying this build over a rollback, run
+`npm run catalog:backfill-columns -- --restart` (every game again, whatever
+the checkpoint says), then `npm run embeds:discover`, then check
+`catalog:status` as in step 5.
 
 ## Rules
 
