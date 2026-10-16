@@ -102,8 +102,9 @@ so the order is strict:
    links get dated rows. Expected, not measured: about 760 IGDB requests
    (about 377,000 games at 500 a request, through the shared gate) and about
    40 minutes. Resumable like any bootstrap.
-4. `ANALYZE catalog.game_websites` on the catalog database: the
-   bootstrap's closing `ANALYZE` does not cover this table.
+4. The bootstrap's closing `ANALYZE` covers `catalog.game_websites` too
+   (since 2026-10-15); after a walk run by an older checkout, run
+   `ANALYZE catalog.game_websites` on the catalog database by hand.
 5. `catalog:status`: complete counts, room under the ceiling, recent jobs.
    Under `websites`, `games_tracked` comes close to `games_total` once the
    re-walk is done (a game IGDB no longer returns stays behind),

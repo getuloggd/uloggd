@@ -267,6 +267,17 @@ try {
   await database.query(
     "analyze catalog.games; analyze catalog.companies; analyze catalog.entities; analyze catalog.objects; analyze catalog.external_game_durations",
   );
+  // Field policy 4 writes each game's links in the same walk (catalog
+  // 0007); without fresh statistics the host lookups plan badly until
+  // autovacuum gets to the table.
+  if (
+    (
+      await database.query(
+        "select to_regclass('catalog.game_websites') is not null as present",
+      )
+    ).rows[0].present
+  )
+    await database.query("analyze catalog.game_websites");
   const finalSizes = await sizes();
   const tiers = (
     await database.query(
