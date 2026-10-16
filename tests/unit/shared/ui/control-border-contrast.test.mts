@@ -723,7 +723,6 @@ test("gray draws every accent ring in the bright step, and no other ring", async
     ".list-collab-search:focus-within": "parent",
     ".lists-toolbar-controls .lists-search:focus-within": "label",
     ".profile-connections-search:focus-within": "label",
-    ".reviews-search:focus-within": "parent",
     ".catalog-search-field:focus-within": "parent",
     ".tierlist-pool-search:focus-within": "parent",
   };

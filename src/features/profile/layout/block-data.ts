@@ -335,7 +335,12 @@ export function shapeImageSource(
       url: getMediaUrl(shot.image_url),
       width: shot.width || null,
       height: shot.height || null,
-      alt: alt || shot.description || slugTitle(shot.game_slug),
+      // A spoiler's description is the spoiler: it stays on the capture's
+      // page, behind its cover, and never becomes the picture's alt text.
+      alt:
+        alt ||
+        (!shot.contains_spoilers && shot.description) ||
+        slugTitle(shot.game_slug),
       href: `/shot/${shot.public_id}`,
       veiled: Boolean(shot.contains_spoilers || shot.sensitive),
       sensitive: Boolean(!shot.contains_spoilers && shot.sensitive),

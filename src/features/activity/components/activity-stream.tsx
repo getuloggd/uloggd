@@ -290,6 +290,19 @@ export function ActivityStream({
                 <ScreenshotLightbox
                   id={entry.publicId ?? entry.id}
                   url={getMediaUrl(entry.imageUrl)}
+                  // The card draws the capture's small WebP when it has one;
+                  // the viewer opens the whole picture.
+                  thumbnail={
+                    entry.thumbnailUrl &&
+                    entry.thumbnailWidth &&
+                    entry.thumbnailHeight
+                      ? {
+                          url: getMediaUrl(entry.thumbnailUrl),
+                          width: entry.thumbnailWidth,
+                          height: entry.thumbnailHeight,
+                        }
+                      : null
+                  }
                   width={entry.imageWidth ?? 1280}
                   height={entry.imageHeight ?? 720}
                   spoilers={entry.spoilers && !entry.sensitive}

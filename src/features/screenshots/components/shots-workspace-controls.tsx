@@ -3,10 +3,7 @@
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
-  Eye,
-  EyeOff,
   Gamepad2,
-  Layers3,
   RotateCcw,
   Search,
 } from "lucide-react";
@@ -19,14 +16,14 @@ import {
   type FilterOption,
 } from "@/components/shared/filter-select";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 /**
- * Filters for the screenshots workspace.
+ * Filters for the screenshots workspace: a search, the game and the order.
  *
- * Deliberately the same shape as the reviews controls, down to the icon sizes:
- * these two pages sit one click apart in the sidebar, and a filter row that is
- * nearly but not quite the same reads as a mistake rather than as a variation.
- * The dropdown itself is the same component, not a copy.
+ * Spoilers are filtered by the tabs above this alone. A "Spoilers" dropdown
+ * here set the same address parameter as the tabs, under different words in
+ * English, so the page had two controls for one question.
  *
  * Filters compose instead of replacing each other, so narrowing by game does
  * not silently discard the search someone typed.
@@ -76,7 +73,7 @@ export function ShotsWorkspaceControls({
 
   return (
     <section
-      className="reviews-workbench"
+      className="grid gap-2.5 rounded-12 border border-edge bg-panel p-2.25 sm:p-3"
       aria-label={tri(
         lang,
         "Filtros das capturas",
@@ -85,13 +82,18 @@ export function ShotsWorkspaceControls({
       )}
     >
       <form
-        className="reviews-search"
+        role="search"
+        className={cn(
+          "flex min-h-11 min-w-0 items-center gap-2 rounded-9 border border-field bg-inset py-0.75 pr-0.75 pl-3 text-muted",
+          "transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand",
+          "has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
+        )}
         onSubmit={(event) => {
           event.preventDefault();
           navigate({ q: query.trim() || null });
         }}
       >
-        <Search size={15} aria-hidden />
+        <Search size={15} aria-hidden className="flex-none" />
         <label htmlFor="shots-query" className="sr-only">
           {tri(
             lang,
@@ -102,6 +104,7 @@ export function ShotsWorkspaceControls({
         </label>
         <input
           id="shots-query"
+          className="h-9 min-w-0 flex-1 border-0 bg-transparent text-12 font-medium text-fg outline-none placeholder:text-muted"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={tri(
@@ -111,14 +114,15 @@ export function ShotsWorkspaceControls({
             "Juego o descripción…",
           )}
           maxLength={80}
+          enterKeyHint="search"
         />
-        <SearchSubmit lang={lang} />
+        <SearchSubmit lang={lang} className="self-stretch" />
       </form>
 
-      <div className="reviews-filter-row">
+      <div className="flex flex-wrap items-center gap-1.75">
         {games.length > 1 && (
           <FilterSelect
-            icon={<Gamepad2 size={14} />}
+            icon={<Gamepad2 size={14} aria-hidden />}
             label={tri(lang, "Jogo", "Game", "Juego")}
             value={state.game}
             options={games}
@@ -128,44 +132,25 @@ export function ShotsWorkspaceControls({
           />
         )}
         <FilterSelect
-          icon={<EyeOff size={14} />}
-          label={tri(lang, "Spoilers", "Spoilers", "Spoilers")}
-          value={state.spoilers}
-          options={[
-            {
-              value: "all",
-              label: t.allFeminine,
-              icon: <Layers3 size={14} />,
-            },
-            {
-              value: "safe",
-              label: tri(lang, "Sem spoiler", "Spoiler-free", "Sin spoiler"),
-              icon: <Eye size={14} />,
-            },
-            {
-              value: "spoilers",
-              label: tri(lang, "Com spoiler", "With spoilers", "Con spoiler"),
-              icon: <EyeOff size={14} />,
-            },
-          ]}
-          onChange={(value) =>
-            navigate({ spoilers: value === "all" ? null : value })
+          icon={
+            state.order === "old" ? (
+              <ArrowUpNarrowWide size={14} aria-hidden />
+            ) : (
+              <ArrowDownWideNarrow size={14} aria-hidden />
+            )
           }
-        />
-        <FilterSelect
-          icon={<ArrowDownWideNarrow size={14} />}
           label={tri(lang, "Ordem", "Order", "Orden")}
           value={state.order}
           options={[
             {
               value: "new",
               label: t.newest,
-              icon: <ArrowDownWideNarrow size={14} />,
+              icon: <ArrowDownWideNarrow size={14} aria-hidden />,
             },
             {
               value: "old",
               label: t.oldest,
-              icon: <ArrowUpNarrowWide size={14} />,
+              icon: <ArrowUpNarrowWide size={14} aria-hidden />,
             },
           ]}
           onChange={(value) =>
@@ -175,13 +160,18 @@ export function ShotsWorkspaceControls({
         {activeFilters > 0 && (
           <button
             type="button"
-            className="reviews-clear"
+            data-ui
+            className={cn(
+              "ml-auto inline-flex min-h-10 flex-none items-center gap-1.75 rounded-8 border border-control bg-raised px-2.5 text-11 font-[580] text-muted",
+              "transition-[background-color,border-color,color] duration-(--motion-quick) hover:border-brand hover:bg-brand-wash hover:text-fg",
+              "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+            )}
             onClick={() => {
               setQuery("");
               shallowNavigate(pathname);
             }}
           >
-            <RotateCcw size={14} />
+            <RotateCcw size={14} aria-hidden />
             {t.clear}
           </button>
         )}

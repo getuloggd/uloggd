@@ -14,12 +14,6 @@
     transform: translate(-50%, -48%) scale(0.985);
   }
 }
-@keyframes modal-surface-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.99);
-  }
-}
 @keyframes modal-sheet-in {
   from {
     opacity: 0;
@@ -27,7 +21,6 @@
   }
 }
 .cover-modal-backdrop[data-closed],
-.media-lightbox-backdrop[data-closed],
 .cookie-modal-backdrop[data-closed],
 .search-modal-backdrop[data-closed] {
   animation: veil-out var(--motion-instant) var(--ease-out);
@@ -36,7 +29,6 @@
 .cookie-modal[data-closed] {
   animation: modal-center-out var(--motion-quick) var(--ease-in);
 }
-.media-lightbox[data-closed],
 .mobile-search-modal[data-closed] {
   animation: modal-surface-out var(--motion-quick) var(--ease-in);
 }

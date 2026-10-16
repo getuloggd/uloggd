@@ -4,7 +4,8 @@ import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
-import { getMediaUrl } from "@/features/media/media-url";
+import { SafeImage } from "@/features/media/components/safe-image";
+import { shotThumbnail } from "@/features/screenshots/screenshot-classes";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
@@ -50,6 +51,7 @@ export function ScreenshotsBlock({
           // "safe" leaves spoilers out of the read, and "all" veils them; a
           // sensitive capture is veiled either way, never shown in the clear.
           const veiled = shot.contains_spoilers || shot.sensitive;
+          const picture = shotThumbnail(shot.image_url, shot.thumbnail_url);
           return (
             <li
               key={shot.id}
@@ -67,8 +69,11 @@ export function ScreenshotsBlock({
                 )}
                 className="group relative block aspect-video overflow-hidden rounded-10 border border-line bg-raised focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
               >
-                <Image
-                  src={getMediaUrl(shot.image_url)}
+                <SafeImage
+                  // The capture's small WebP when it has one; the whole
+                  // picture is its page's, and the fallback here.
+                  src={picture.src ?? ""}
+                  fallbackSrc={picture.fallback}
                   // A spoiler's description is the spoiler: it stays on the
                   // capture's page, behind its cover.
                   alt={shot.contains_spoilers ? game : shot.description || game}

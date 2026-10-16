@@ -414,7 +414,28 @@ hydration from an attribute an inline script sets on `<html>`
 (`data-portal-folded`, in `portal-sidebar.tsx`), so a folded section never
 paints open and then snaps shut.
 
+Captures (2026-10-16): the gallery (`/shots/[username]`), its filters, the
+publish form, the edit dialog (on the dialog skin), the capture's page and
+the shared `MediaLightbox` are utilities. The gallery's grid and tile and the
+page's three frames are class strings in `features/screenshots/
+screenshot-classes.ts`, read by the components and by their placeholders
+(`ShotsBodySkeleton`, `ContentDetailSkeleton kind="screenshot"`), so the two
+cannot drift. Tiles are 16:9 and cropped, two columns on a phone, three from
+`md`, four from `xl`, then as many as fit at about 17rem. A grid or a card
+draws a capture's small WebP through `shotThumbnail` (the whole picture when
+there is none) and `SafeImage`, which falls back to the whole picture when
+the small one fails; the capture's page and the viewer draw the whole one,
+and a tile's `img` names it in `data-context-src` for the context menu's "Ver
+imagem". `FilterSelect` keeps its name ("Jogo:") on a phone. The viewer zooms
+from the pointer (a click or a tap, a pinch, Ctrl and the wheel), pans by a
+drag, the wheel or two fingers, and takes + / - / 0; its maths is in
+`features/media/lightbox-view.ts`. `.media-lightbox-stage`,
+`.media-lightbox-caption`, `.screenshot-gallery-*` and `.screenshot-game*`
+remain only as hooks for the specs. `screenshots/styles/journal.css` keeps
+the journal's rules, the server `.page-links` and the connection
+placeholders.
+
 Next: the rest of the layout (header, footer, page frame), then feature by
 feature: global search,
 lists and tierlists, profile, journal, library, game and catalogue,
-reviews, awards, screenshots, auth.
+reviews, awards, auth.

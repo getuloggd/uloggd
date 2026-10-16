@@ -161,8 +161,15 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                     )}
                   >
                     <SafeImage
-                      src={getMediaUrl(shot.imageUrl)!}
-                      fallbackSrc={shot.game?.coverUrl}
+                      // The capture's small WebP when it has one, falling
+                      // back to the whole picture, and to the game's cover
+                      // when there is no small one to fall back from.
+                      src={getMediaUrl(shot.thumbnailUrl || shot.imageUrl)!}
+                      fallbackSrc={
+                        shot.thumbnailUrl
+                          ? getMediaUrl(shot.imageUrl)
+                          : shot.game?.coverUrl
+                      }
                       alt={shot.content || shot.game?.name || shot.gameSlug}
                       fill
                       sizes="(max-width: 620px) 45vw, (max-width: 1200px) 19vw, 240px"
