@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -157,6 +157,44 @@ test("interface text is in the reader's language, with no glued prepositions", a
   assert.match(methods, /tri\(lang, "E-mail", "Email", "Correo"\)/);
 });
 
+/**
+ * "Como você entra" drew Google as a grey "G" from Simple Icons while the
+ * login page drew the four-colour mark, and the login's Discord and Twitch
+ * were glyphs drawn nowhere else. One module holds the marks now, and the
+ * monochrome copies are gone, so the two pages cannot drift apart again.
+ */
+test("the sign-in methods card draws the login page's marks", async () => {
+  const shared = /from "@\/components\/shared\/provider-icons"/;
+  const methods = await component("login-methods");
+  assert.match(methods, shared);
+  assert.match(methods, /Icon: GoogleIcon/);
+  assert.doesNotMatch(methods, /react-icons/);
+  assert.match(
+    await read("src/features/auth/components/login-panel.tsx"),
+    shared,
+  );
+  // The dot between the address and the date is drawn in the gap, not
+  // written after the address, where a wrap left it opening the next line.
+  assert.doesNotMatch(methods, /\$\{identity\.email\} · /);
+
+  const root = new URL("../../../../src/", import.meta.url);
+  const offenders: string[] = [];
+  for (const name of await readdir(root, { recursive: true })) {
+    if (!/\.(ts|tsx|mts)$/.test(name)) continue;
+    const source = await readFile(
+      new URL(name.replaceAll("\\", "/"), root),
+      "utf8",
+    );
+    if (/\bSi(Google|Discord|Twitch|Steam)\b/.test(source))
+      offenders.push(name);
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    "these draw a provider's mark from react-icons instead of provider-icons",
+  );
+});
+
 test("the username dialog announces its result and offers a retry", async () => {
   const source = await component("username-settings");
   assert.match(source, /aria-describedby="username-change-hint"/);
@@ -283,6 +321,16 @@ test("the skeleton draws the tab that was asked for", () => {
   );
   assert.match(security, /lg:grid-cols-5/);
   assert.doesNotMatch(general, /lg:grid-cols-5/);
+});
+
+test("the Profile tab's layout card is the card every other tab draws", async () => {
+  // It was its own box (11px corners, a 14px title) above the profile form.
+  const panel = await component("profile-settings-panel");
+  assert.match(panel, /<SettingsCard\s+id="profile-layout-title"/);
+  const profile = renderToStaticMarkup(
+    createElement(SettingsSkeleton, { tab: "profile" }),
+  );
+  assert.doesNotMatch(profile, /rounded-11/);
 });
 
 test("signing in comes back to the tab that was asked for", async () => {

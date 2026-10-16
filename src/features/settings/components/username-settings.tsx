@@ -242,6 +242,9 @@ export function UsernameSettings({
       id="general-username-title"
       icon={AtSign}
       label={tri(lang, "Nome de usuário", "Username", "Nombre de usuario")}
+      // Its own height beside "Como você entra": stretched to that card's
+      // list, it stood mostly empty.
+      className="self-start"
       action={
         <Dialog.Root open={open} onOpenChange={resetDialog}>
           <Dialog.Trigger asChild>

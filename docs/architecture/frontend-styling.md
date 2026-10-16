@@ -272,8 +272,9 @@ size react-image-crop's own elements, because that library's stylesheet is
 unlayered. `UnsavedChangesGuard` and the follow button's "Desfazer conexão
 recente?" question are on the skin too.
 Every card is `SettingsCard` from `features/settings/components/
-settings-card.tsx` (the Preferences card: an icon tile, a bold title, a
-divider under the header), with `SettingsSwitchRow`, `ChoiceDot` and the
+settings-card.tsx` (the Preferences card: the shared `IconTile`, a bold title,
+a divider under the header; the Profile tab's layout card included), with
+`SettingsSwitchRow`, `ChoiceDot` and the
 `settings*Class` strings for rows, buttons, errors and results. A card opens
 a body only for children that render (`[false, false]` is no body), and a
 card's result line is `SettingsResult`: one `role="status"` element that is
@@ -288,6 +289,16 @@ components/settings-tab-state.tsx`). Card headings carry ids
 (`security-sessions-title`), listed in `features/settings/
 settings-search-index.ts`, which are both the search's targets and links
 (`?tab=security#security-sessions-title`).
+
+Provider marks: Google, Discord, Twitch and Steam are drawn from one module,
+`components/shared/provider-icons.tsx`, by the login page, "Como você entra"
+and Conexões in Settings, the profile's links and its live and Steam cards.
+Google is the four-colour mark; the others are the Simple Icons paths. They
+take `size` like a Lucide icon, so `IconTile` and `SettingsCard` hold them,
+and their colours come from the module's `providerMarkClass` (the mark over
+a neutral surface) and `providerTileClass` (a brand fill under a white mark).
+No file draws these four from react-icons; a unit test in
+`tests/unit/features/settings/account-security.test.mts` holds that.
 
 Moderation: the console, its dialogs (on the dialog skin), the suspension
 screen and the shared `ReportDialog` (`components/shared/report-dialog.tsx`)

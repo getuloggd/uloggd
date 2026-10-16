@@ -30,7 +30,7 @@ function Body({ tab }: { tab: SettingsTab }) {
     case "general":
       return (
         <div className="grid gap-3 md:grid-cols-2">
-          <FactSkeleton action />
+          <FactSkeleton action className="self-start" />
           <FactSkeleton rows={1} />
           <FactSkeleton />
           <FactSkeleton />
@@ -63,13 +63,8 @@ function Body({ tab }: { tab: SettingsTab }) {
     case "profile":
       return (
         <div className="grid gap-5">
-          <span className="flex min-h-18 items-center gap-3 rounded-11 border border-edge bg-panel p-4">
-            <span className="skeleton-block size-10 flex-none rounded-10" />
-            <span className="flex flex-1 flex-col gap-2">
-              <span className="skeleton-block h-3.5 w-32" />
-              <span className="skeleton-block h-3 w-[60%]" />
-            </span>
-          </span>
+          {/* The layout card and its "Personalizar" button. */}
+          <CardSkeleton block="h-10 w-24 rounded-8" />
           <div className="grid gap-5 min-[1180px]:grid-cols-2">
             <CardSkeleton fields={5} />
             <div className="grid content-start gap-5">
@@ -163,12 +158,19 @@ function Body({ tab }: { tab: SettingsTab }) {
 function FactSkeleton({
   action = false,
   rows = 0,
+  className,
 }: {
   action?: boolean;
   rows?: number;
+  className?: string;
 }) {
   return (
-    <span className="flex min-w-0 flex-col gap-3 rounded-12 border border-edge bg-panel p-4 sm:flex-row sm:items-start sm:p-5">
+    <span
+      className={cn(
+        "flex min-w-0 flex-col gap-3 rounded-12 border border-edge bg-panel p-4 sm:flex-row sm:items-start sm:p-5",
+        className,
+      )}
+    >
       <span className="flex min-w-0 flex-1 items-start gap-3.5">
         <span className="skeleton-block size-10 flex-none rounded-10" />
         <span className="flex min-w-0 flex-1 flex-col gap-2">

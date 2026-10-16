@@ -1,5 +1,4 @@
-import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { ComponentType, ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/shared/utils/utils";
 
@@ -9,12 +8,19 @@ import { cn } from "@/shared/utils/utils";
  * Lucide icons stand in for illustrations, for now.
  */
 
+/**
+ * What an icon tile can hold: a Lucide icon, or a service's mark from
+ * `provider-icons` (Settings' Twitch and Steam cards), which takes the same
+ * `size` and has no stroke for the width to change.
+ */
+export type TileIcon = ComponentType<{ size?: number; strokeWidth?: number }>;
+
 export function IconTile({
   icon: Icon,
   size = "md",
   className,
 }: {
-  icon: LucideIcon;
+  icon: TileIcon;
   size?: "md" | "lg";
   className?: string;
 }) {

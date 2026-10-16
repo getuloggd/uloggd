@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import { useStill } from "@/shared/hooks/use-still";
 import { Eye, Radio } from "lucide-react";
-import { SiTwitch } from "react-icons/si";
+import { TwitchIcon } from "@/components/shared/provider-icons";
 import { RelativeTime } from "@/components/shared/relative-time";
 import type { TwitchStream } from "@/integrations/twitch/twitch";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
@@ -47,7 +47,7 @@ export function TwitchLiveCard({
             decoding="async"
           />
         ) : (
-          <SiTwitch size={28} aria-hidden />
+          <TwitchIcon size={28} aria-hidden />
         )}
         <span className="twitch-live-badge">
           {/* The dot is the only thing on the card that moves. It said it

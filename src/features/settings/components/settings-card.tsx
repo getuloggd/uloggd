@@ -1,5 +1,6 @@
 import { Children, type ComponentType, type ReactNode } from "react";
 import { Check } from "lucide-react";
+import { IconTile, type TileIcon } from "@/components/shared/page-sections";
 import { cn } from "@/shared/utils/utils";
 
 /**
@@ -12,11 +13,8 @@ import { cn } from "@/shared/utils/utils";
  * their switch on the right. The second is the one that reads as a settings
  * screen, so it is the one here: the header says what the card is about, the
  * body holds the controls, and a switch always sits at the end of the row it
- * changes.
- *
- * The icon square repeats IconTile's classes (components/shared/page-sections)
- * rather than using it, because the Twitch and Steam marks come from
- * react-icons and IconTile only takes a Lucide icon.
+ * changes. The icon square is the site's IconTile, which takes the Twitch and
+ * Steam marks as well as a Lucide icon.
  */
 export function SettingsCard({
   id,
@@ -29,7 +27,7 @@ export function SettingsCard({
 }: {
   /** The heading's id, which names the section and any group inside it. */
   id: string;
-  icon: ComponentType<{ size?: number }>;
+  icon: TileIcon;
   title: ReactNode;
   description?: ReactNode;
   children?: ReactNode;
@@ -56,12 +54,7 @@ export function SettingsCard({
           hasBody && "border-b border-line",
         )}
       >
-        <span
-          className="grid size-10 flex-none place-items-center rounded-10 border border-brand/25 bg-brand-wash text-brand-bright"
-          aria-hidden
-        >
-          <Icon size={18} />
-        </span>
+        <IconTile icon={Icon} />
         <div className="min-w-0">
           <h2
             id={id}

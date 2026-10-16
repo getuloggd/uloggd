@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LayoutTemplate, Settings, Trophy } from "lucide-react";
 import { FaInstagram, FaXTwitter, FaYoutube } from "react-icons/fa6";
-import { SiSteam, SiTwitch } from "react-icons/si";
+import { SteamIcon, TwitchIcon } from "@/components/shared/provider-icons";
 import { FollowButton } from "@/features/connections/components/follow-button";
 import { ProfileActions } from "@/features/profile/components/profile-actions";
 import { SendMinerals } from "@/features/wallet/components/send-minerals";
@@ -85,7 +85,7 @@ export function socialNetworks(profile: PublicProfile): SocialNetwork[] {
       name: "Twitch",
       href: `https://twitch.tv/${profile.twitch_username}`,
       handle: profile.twitch_username,
-      icon: <SiTwitch size="1.0625rem" aria-hidden />,
+      icon: <TwitchIcon size="1.0625rem" aria-hidden />,
     });
   if (profile.steam_id)
     links.push({
@@ -93,7 +93,7 @@ export function socialNetworks(profile: PublicProfile): SocialNetwork[] {
       name: "Steam",
       href: `https://steamcommunity.com/profiles/${profile.steam_id}`,
       handle: profile.steam_username ?? profile.steam_id,
-      icon: <SiSteam size="1.125rem" aria-hidden />,
+      icon: <SteamIcon size="1.125rem" aria-hidden />,
     });
   return links;
 }

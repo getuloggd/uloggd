@@ -1,6 +1,6 @@
 "use client";
 
-import { SiSteam } from "react-icons/si";
+import { SteamIcon } from "@/components/shared/provider-icons";
 import { Tooltip } from "@/components/ui/tooltip";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -46,7 +46,7 @@ export function SteamPlayingCard({
         rel="noreferrer"
       >
         <span className="steam-playing-mark" aria-hidden>
-          <SiSteam size={12} />
+          <SteamIcon size={12} />
         </span>
         <span className="steam-playing-body">
           <span className="steam-playing-label">{playing}</span>

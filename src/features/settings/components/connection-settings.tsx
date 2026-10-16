@@ -16,7 +16,11 @@ import {
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { SiSteam, SiTwitch } from "react-icons/si";
+import {
+  SteamIcon,
+  TwitchIcon,
+  providerTileClass,
+} from "@/components/shared/provider-icons";
 import * as Dialog from "@/components/ui/dialog";
 import {
   dialogActionClass,
@@ -34,6 +38,7 @@ import {
   settingsButtonClass,
   settingsRowClass,
 } from "./settings-card";
+import { settingsNoticeClass } from "./settings-parts";
 
 /**
  * How a result reads. A cancel that the person chose is information, not a
@@ -62,8 +67,8 @@ const SERVICES: Service[] = [
   {
     id: "twitch",
     label: "Twitch",
-    Icon: SiTwitch,
-    brand: "bg-[#9146ff]",
+    Icon: TwitchIcon,
+    brand: providerTileClass.twitch,
     profileUrl: (handle) => `https://twitch.tv/${handle}`,
     powers: (lang) => [
       tri(
@@ -83,8 +88,8 @@ const SERVICES: Service[] = [
   {
     id: "steam",
     label: "Steam",
-    Icon: SiSteam,
-    brand: "bg-[#1b2838]",
+    Icon: SteamIcon,
+    brand: providerTileClass.steam,
     // By id rather than by name: a Steam display name is not addressable and
     // changes whenever its owner feels like it.
     profileUrl: (id) => `https://steamcommunity.com/profiles/${id}`,
@@ -222,14 +227,14 @@ export function ConnectionSettings({
           {notice && (
             <motion.p
               key="notice"
-              className={cn(
-                "m-0 flex items-start gap-2 rounded-8 border bg-inset px-3 py-2.5 text-11 leading-[1.45]",
-                notice.tone === "error"
-                  ? "border-danger/35 text-danger"
-                  : notice.tone === "ok"
-                    ? "border-success/35 text-success"
-                    : "border-edge text-dim",
-              )}
+              className={settingsNoticeClass({
+                tone:
+                  notice.tone === "error"
+                    ? "danger"
+                    : notice.tone === "ok"
+                      ? "success"
+                      : "neutral",
+              })}
               role={notice.tone === "error" ? "alert" : "status"}
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
@@ -240,19 +245,11 @@ export function ConnectionSettings({
               }
             >
               {notice.tone === "error" ? (
-                <AlertTriangle
-                  className="mt-px flex-none"
-                  size={14}
-                  aria-hidden
-                />
+                <AlertTriangle size={14} aria-hidden />
               ) : notice.tone === "ok" ? (
-                <CheckCircle2
-                  className="mt-px flex-none"
-                  size={14}
-                  aria-hidden
-                />
+                <CheckCircle2 size={14} aria-hidden />
               ) : (
-                <Info className="mt-px flex-none" size={14} aria-hidden />
+                <Info size={14} aria-hidden />
               )}
               {notice.text}
             </motion.p>

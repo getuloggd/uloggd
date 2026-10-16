@@ -23,24 +23,24 @@ import {
   Upload,
 } from "lucide-react";
 import { FaInstagram, FaXTwitter, FaYoutube } from "react-icons/fa6";
-import { SiSteam, SiTwitch } from "react-icons/si";
+import { SteamIcon, TwitchIcon } from "@/components/shared/provider-icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
 import { LayoutDashboard, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/shared/utils/utils";
-import {
-  IconTile,
-  secondaryActionClass,
-} from "@/components/shared/page-sections";
 import dynamic from "next/dynamic";
 import { MarkdownEditor } from "@/components/shared/markdown/lazy-markdown-editor";
 import {
   ProfileImageHistory,
   type ImageHistorySlot,
 } from "./profile-image-history";
-import { settingsQuietButtonClass } from "./settings-card";
+import {
+  SettingsCard,
+  settingsButtonClass,
+  settingsQuietButtonClass,
+} from "./settings-card";
 import { useSettingsTabDirty } from "./settings-tab-state";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -588,44 +588,34 @@ export function ProfileSettingsPanel({
   return (
     <div className="profile-settings-content">
       <UnsavedChangesGuard lang={lang} dirty={detailsDirty || drawerDirty} />
-      {/* Where the page's arrangement is changed, next to what is on it. */}
-      <section
-        aria-labelledby="profile-layout-title"
-        className="col-span-full flex min-w-0 flex-col gap-3 rounded-11 border border-edge bg-panel p-4 sm:flex-row sm:items-center sm:gap-4"
+      {/* Where the page's arrangement is changed, next to what is on it. The
+          same card as every other tab's, with its one action in the body,
+          as the export card has it. */}
+      <SettingsCard
+        id="profile-layout-title"
+        icon={LayoutDashboard}
+        title={tri(
+          lang,
+          "Layout do perfil",
+          "Profile layout",
+          "Diseño del perfil",
+        )}
+        description={tri(
+          lang,
+          "Escolha as partes do seu perfil, organize em colunas e decida o que aparece no celular, no tablet e no computador.",
+          "Choose the parts of your profile, arrange them in columns and decide what shows on a phone, a tablet and a computer.",
+          "Elige las partes de tu perfil, ordénalas en columnas y decide qué aparece en el móvil, la tableta y el ordenador.",
+        )}
+        className="col-span-full"
       >
-        <IconTile icon={LayoutDashboard} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2
-            id="profile-layout-title"
-            className="text-14 font-semibold text-fg"
-          >
-            {tri(
-              lang,
-              "Layout do perfil",
-              "Profile layout",
-              "Diseño del perfil",
-            )}
-          </h2>
-          <p className="text-12 leading-normal text-pretty text-dim">
-            {tri(
-              lang,
-              "Escolha as partes do seu perfil, organize em colunas e decida o que aparece no celular, no tablet e no computador.",
-              "Choose the parts of your profile, arrange them in columns and decide what shows on a phone, a tablet and a computer.",
-              "Elige las partes de tu perfil, ordénalas en columnas y decide qué aparece en el móvil, la tableta y el ordenador.",
-            )}
-          </p>
-        </div>
         <Link
           href={`/${lang}/studio`}
           data-ui
-          className={cn(
-            secondaryActionClass,
-            "flex-none self-start sm:self-center",
-          )}
+          className={cn(settingsButtonClass, "justify-self-start")}
         >
           {tri(lang, "Personalizar", "Customize", "Personalizar")}
         </Link>
-      </section>
+      </SettingsCard>
       <form
         className="profile-details-form max-sm:overflow-visible!"
         aria-labelledby="profile-details-title"
@@ -801,7 +791,7 @@ export function ProfileSettingsPanel({
               supported, while a locked field says plainly that it is filled
               in elsewhere and shows the account once it is. */}
           <label className="profile-social-locked grid-cols-[16px_1fr] items-center sm:col-span-3">
-            <SiTwitch className="flex-none" size={14} aria-hidden /> Twitch
+            <TwitchIcon className="flex-none" size={14} aria-hidden /> Twitch
             <input
               className="col-span-full"
               name="twitch"
@@ -817,7 +807,7 @@ export function ProfileSettingsPanel({
             />
           </label>
           <label className="profile-social-locked grid-cols-[16px_1fr] items-center sm:col-span-3">
-            <SiSteam className="flex-none" size={14} aria-hidden /> Steam
+            <SteamIcon className="flex-none" size={14} aria-hidden /> Steam
             <input
               className="col-span-full"
               name="steam"

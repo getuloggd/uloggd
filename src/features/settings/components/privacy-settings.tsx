@@ -34,7 +34,7 @@ import {
   dialogPopupClass,
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
-import { SiSteam, SiTwitch } from "react-icons/si";
+import { SteamIcon, TwitchIcon } from "@/components/shared/provider-icons";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { SearchSubmit } from "@/features/search/components/search-submit";
@@ -1055,7 +1055,7 @@ export function PrivacySettings({
           feature already working. */}
       <SettingsCard
         id="privacy-twitch-title"
-        icon={SiTwitch}
+        icon={TwitchIcon}
         title={tri(
           lang,
           "Live da Twitch no perfil",
@@ -1136,7 +1136,7 @@ export function PrivacySettings({
           reasonably want the first without the second. */}
       <SettingsCard
         id="privacy-steam-title"
-        icon={SiSteam}
+        icon={SteamIcon}
         title={tri(
           lang,
           "O que você está jogando",

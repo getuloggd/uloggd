@@ -14,7 +14,12 @@ import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
 import { authClient } from "@/integrations/better-auth/client";
 import { emailSchema, safeInternalNext } from "@/features/auth/auth-validation";
-import { DiscordIcon, GoogleIcon, TwitchIcon } from "./provider-icons";
+import {
+  DiscordIcon,
+  GoogleIcon,
+  TwitchIcon,
+  providerMarkClass,
+} from "@/components/shared/provider-icons";
 import { AuthTurnstile } from "./turnstile";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import {
@@ -662,11 +667,7 @@ export function LoginPanel({
                   <LoaderCircle className="spin" size={20} />
                 ) : (
                   <Icon
-                    className={cn(
-                      "flex-none",
-                      provider === "discord" && "text-[#5865f2]",
-                      provider === "twitch" && "text-[#9146ff]",
-                    )}
+                    className={cn("flex-none", providerMarkClass[provider])}
                   />
                 )}
                 <span>{label}</span>

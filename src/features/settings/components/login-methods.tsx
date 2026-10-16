@@ -6,7 +6,12 @@ import { statusPillClass } from "@/components/ui/status-pill";
 import { localFormatter } from "@/shared/utils/dates";
 
 import { KeyRound, Mail, ShieldCheck } from "lucide-react";
-import { SiDiscord, SiGoogle, SiTwitch } from "react-icons/si";
+import {
+  DiscordIcon,
+  GoogleIcon,
+  TwitchIcon,
+  providerMarkClass,
+} from "@/components/shared/provider-icons";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { settingsRowClass } from "./settings-card";
@@ -24,7 +29,9 @@ type Identity = {
 };
 
 /**
- * How each provider is named and drawn.
+ * How each provider is named and drawn: the same marks, in the same colours,
+ * as the login page's buttons, so the method somebody picked there is the one
+ * they recognise here.
  *
  * Unknown providers fall back to the raw name rather than being hidden: a
  * sign-in method somebody has and cannot see is worse than one shown plainly
@@ -34,16 +41,30 @@ const PROVIDERS: Record<
   string,
   {
     label: (lang: UiLang) => string;
-    Icon: React.ComponentType<{ size?: number }>;
+    Icon: React.ComponentType<{ size?: number; className?: string }>;
+    tint: string;
   }
 > = {
   email: {
     label: (lang) => tri(lang, "E-mail", "Email", "Correo"),
     Icon: Mail,
+    tint: "text-dim",
   },
-  google: { label: () => "Google", Icon: SiGoogle },
-  discord: { label: () => "Discord", Icon: SiDiscord },
-  twitch: { label: () => "Twitch", Icon: SiTwitch },
+  google: {
+    label: () => "Google",
+    Icon: GoogleIcon,
+    tint: providerMarkClass.google,
+  },
+  discord: {
+    label: () => "Discord",
+    Icon: DiscordIcon,
+    tint: providerMarkClass.discord,
+  },
+  twitch: {
+    label: () => "Twitch",
+    Icon: TwitchIcon,
+    tint: providerMarkClass.twitch,
+  },
 };
 
 /**
@@ -97,7 +118,10 @@ export function LoginMethods({ lang }: { lang: UiLang }) {
                 key={identity.provider}
                 className={cn(settingsRowClass, "justify-start")}
               >
-                <span aria-hidden className="flex-none text-dim">
+                <span
+                  aria-hidden
+                  className={cn("flex-none", known?.tint ?? "text-dim")}
+                >
                   <Icon size={16} />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -118,10 +142,21 @@ export function LoginMethods({ lang }: { lang: UiLang }) {
                       </span>
                     )}
                   </span>
-                  <small className="text-11 wrap-anywhere text-muted">
-                    {identity.email ? `${identity.email} · ` : ""}
-                    {tri(lang, "ligado em", "linked on", "vinculado el")}{" "}
-                    {date.format(new Date(identity.created_at))}
+                  {/* The address and the date wrap as two wholes, and the dot
+                      between them sits in the gap before the date. When the
+                      date drops to a line of its own (a long address, a
+                      phone), the dot falls left of that line, where the
+                      clipping hides it: no line opens with "· ligado em". */}
+                  <small className="flex min-w-0 flex-wrap gap-x-2.5 overflow-hidden text-11 text-muted">
+                    {identity.email && (
+                      <span className="min-w-0 wrap-anywhere">
+                        {identity.email}
+                      </span>
+                    )}
+                    <span className="relative before:absolute before:top-0 before:right-full before:w-2.5 before:text-center before:content-['·']">
+                      {tri(lang, "ligado em", "linked on", "vinculado el")}{" "}
+                      {date.format(new Date(identity.created_at))}
+                    </span>
                   </small>
                 </span>
               </li>
