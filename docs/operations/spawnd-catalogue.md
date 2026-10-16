@@ -110,4 +110,6 @@ discovery run in production shows (`embeds_discovery`).
 (the two listings, a game page's data and the sitemap's English game pages),
 and `tests/unit/integrations/spawnd/spawnd-discovery.test.mts` reads them.
 Record new ones the same way when the site changes: a few GETs, one at a time,
-with the same User-Agent.
+with the same User-Agent. They are kept as recorded with one edit: the long
+dash (U+2014) in spawnd's descriptions becomes a hyphen, since the repository
+holds none and no parser reads it; make the same edit to a new recording.

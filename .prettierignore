@@ -14,7 +14,7 @@ next-env.d.ts
 supabase/migrations/
 # External/generated catalog and model data is not authored source.
 src/integrations/spawnd/data/
-# Answers recorded from spawnd.gg, kept byte for byte (spawnd-catalogue.md).
+# Answers recorded from spawnd.gg, kept as recorded (spawnd-catalogue.md).
 tests/fixtures/spawnd/
 public/models/
 public/nsfw/

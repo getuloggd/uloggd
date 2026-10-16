@@ -26,6 +26,18 @@ const HOME = fixture("home-data.json");
 const SITEMAP = fixture("sitemap-en-games.xml");
 const GAME_PAGE = fixture("game-page-data.json");
 
+test("the recordings hold no long dash, the one edit made to them", () => {
+  // spawnd writes U+2014 in descriptions and the repository holds none
+  // (spawnd-catalogue.md, Tests); a new recording gets the same edit.
+  for (const [name, body] of Object.entries({
+    LISTING,
+    HOME,
+    SITEMAP,
+    GAME_PAGE,
+  }))
+    assert(!body.includes("\u2014"), name);
+});
+
 type Answer = {
   status?: number;
   type?: string;
