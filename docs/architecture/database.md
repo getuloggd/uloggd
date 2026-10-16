@@ -82,6 +82,23 @@ something the rest of the schema deliberately does not:
   series' progress and is read and written by its owner alone, in both
   directions.
 
+The catalogue search can be filtered by the reader's own shelves (played, in
+the library, wished for, ignored). The catalogue is a separate database and
+never joins user tables, so the ids are read here first and handed to the
+catalogue query as a list: `readViewerGameSets`
+(`src/features/library/server/api/viewer-game-sets.ts`) reads them in the
+request's own transaction, as `uloggd_authenticated` or `uloggd_anon`, never
+through a definer or the backend role. It takes no profile id: `user_games` is
+readable by anyone when a library is public, so the statement answers for
+`private.current_profile_id()` alone, and an anonymous request gets four
+empty sets. Each set is the library page's shelf of the same name (played is
+the COMPLETED status, wished for is the flag or the WISHLIST status, the
+library is every row). Whether a request may use them at all (a session, or a
+key holding `library.read`) is the route's decision, and an answer built from
+them never enters a shared cache. `tests/db/viewer-game-sets.test.mts` runs the
+reader as the owner, a stranger and a follower who may read the library, a
+moderator, a blocked and a suspended account, and an anonymous reader.
+
 ## Profile layouts
 
 `profile_layouts` holds the Profile Studio arrangement of a public profile, one
