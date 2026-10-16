@@ -15,7 +15,9 @@ const skip = !hasDatabase;
  * Puts a test's own jobs first in the claim order (available_at, then
  * created_at). The test database is shared with E2E runs, whose
  * notifications leave jobs pending (the test server has no push worker), so
- * a claim would otherwise take one of those instead.
+ * a claim would otherwise take one of those instead. A claim returns its
+ * batch in the table's order, not the claim order, so a test that reads the
+ * first job it gets claims a batch of one.
  */
 async function claimFirst(
   db: { query: (text: string, values: unknown[]) => Promise<unknown> },
@@ -94,7 +96,7 @@ test(
       const [job] = await tx.query<{
         notification_id: string;
         lease_token: string;
-      }>("select * from private.claim_push_jobs(16)");
+      }>("select * from private.claim_push_jobs(1)");
       assert.equal(job.notification_id, notice.id);
       const [bad] = await tx.query<{ data: unknown }>(
         "select private.push_delivery_payload($1,$2) as data",
@@ -202,7 +204,7 @@ test(
       );
       await claimFirst(tx, [notice.id]);
       const [job] = await tx.query<{ lease_token: string }>(
-        "select * from private.claim_push_jobs(16)",
+        "select * from private.claim_push_jobs(1)",
       );
       const own = randomUUID(),
         foreign = randomUUID();

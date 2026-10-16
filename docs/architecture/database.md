@@ -34,6 +34,33 @@ cleanup worker asks `media_is_referenced`, which must know every such table,
 before removing an object. See
 [media operations](../operations/square-blob-media.md).
 
+A screenshot also holds a thumbnail (0133): `thumbnail_url`, a second owned
+key under the owner's `screenshots` prefix (never a remote address), with
+`thumbnail_width` and `thumbnail_height`, all three or none. The grids (the
+gallery, the profile block, the feed) read it; the capture page and the
+lightbox read the full `image_url`. Only the media pipeline writes it:
+`uloggd_backend` under its owner-bound policy at upload, and the backfill
+through definer functions; the author's column grants do not name it, and
+anon holds no write privilege on `screenshots` at all. Deleting a capture or
+replacing its picture queues both files (`screenshot_media_cleanup`), a
+thumbnail replaced on its own queues the old one, and a picture replaced
+without a new thumbnail loses the old thumbnail in the same statement
+(`screenshot_thumbnail_follows_image`), so a grid never shows a picture the
+capture no longer has. The backfill for captures made before thumbnails is
+leased like the push outbox: `private.claim_screenshot_thumbnails(batch_size,
+lease_seconds)` leases live captures without one, newest first, skipping rows
+another claim holds and never taking over a running lease;
+`private.complete_screenshot_thumbnail(target, token, source_image, thumb_url,
+thumb_width, thumb_height)` stores the result only under that lease, while the
+capture still has no thumbnail and the same picture (false otherwise, and the
+caller removes its upload); `private.fail_screenshot_thumbnail(target, token,
+code, permanent)` gives the lease back for five minutes with a short code; and
+`private.screenshot_thumbnail_backlog()` counts what is missing, held and
+given up. A claim counts as an attempt, and a capture claimed five times (or
+failed as permanent) is left alone until its row in
+`private.screenshot_thumbnail_jobs` is deleted. All four are
+`uloggd_backend`'s only.
+
 A custom cover (`user_games.custom_cover_url`) is set through
 `set_game_custom_cover`, which accepts only an IGDB image address in the shape
 the app builds (`imageUrl` in `src/integrations/igdb`):
@@ -207,6 +234,20 @@ target_report)` sets the flag on a review, session, screenshot or comment
 under the usual hierarchy, logs `SPOILER_MARKED` or `SPOILER_UNMARKED`, and
 resolves a report named with it. Editing a review or a session saves the
 author's own choice of flag, so an author can still turn it off again.
+
+On a comment the two marks are kept apart (0134). `author_spoilers` is the
+author's: set by `create_content_comment` and `create_profile_comment`
+(`spoilers`, default false) and changed by `update_content_comment` and
+`update_profile_comment` (`spoilers`, where null keeps it). `staff_spoilers`
+is staff's, written by `moderate_spoiler` alone, which reads it to decide
+whether anything changed, so marking a comment its author already marked
+still logs `SPOILER_MARKED`, and unmarking leaves the author's mark. Readers
+read one flag, `contains_spoilers`, kept as either mark by a trigger
+(`derive_contains_spoilers`); a write that names only that flag, as anything
+older than 0134 does, moves staff's mark, which is what it meant then.
+`get_content_comments` returns both marks after the flag, for the author's
+edit form. Neither comment table grants anon or authenticated a write
+privilege, so an author can never reach staff's mark.
 
 A removal or a mark that changes nothing (the comment or the screenshot was
 already removed, the flag already set) still answers the open report it names:

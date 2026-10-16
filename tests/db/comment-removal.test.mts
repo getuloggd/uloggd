@@ -156,11 +156,15 @@ test(
       assert.equal(flag.get(cleared), false);
       assert.equal(flag.get(removed), true);
 
-      // The table grants an update the policies never let through.
+      // No policy ever let this update through, and since 0134 the table
+      // no longer grants it either.
       await tx.become("authenticated", author);
-      await tx.query(
-        `update public.profile_comments set removed_by_staff = false where id = $1`,
-        [removed],
+      assert.equal(
+        await tx.attempt(
+          `update public.profile_comments set removed_by_staff = false where id = $1`,
+          [removed],
+        ),
+        "42501",
       );
       await asSuperuser(tx);
       const [still] = await tx.query<{ removed_by_staff: boolean }>(

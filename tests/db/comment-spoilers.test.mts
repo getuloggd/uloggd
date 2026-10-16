@@ -1,0 +1,487 @@
+import "../../scripts/testing/require-test-database";
+import assert from "node:assert/strict";
+import test from "node:test";
+import { hasDatabase, makeProfile, withRollback, type Tx } from "./harness.mts";
+
+/**
+ * A comment's spoiler marks (db/migrations/0134_comment_author_spoilers.sql).
+ *
+ * Until 0134 only staff could mark a comment as a spoiler. Its author now can
+ * too, on posting and on editing, and the two marks are kept apart:
+ * `author_spoilers` is the author's to set and clear, `staff_spoilers` is
+ * staff's, and `contains_spoilers`, the one flag every reader reads, is
+ * either. The property worth holding is that an author's edit can never lift
+ * a cover staff put on, and staff unmarking never lifts the author's own.
+ */
+const skip = hasDatabase ? false : "DIRECT_URL is not set";
+
+type Marks = {
+  contains_spoilers: boolean;
+  author_spoilers: boolean;
+  staff_spoilers: boolean;
+};
+
+async function asSuperuser(tx: Tx) {
+  await tx.query("reset role");
+  await tx.query("select set_config('uloggd.profile_id', '', true)");
+}
+
+async function marks(
+  tx: Tx,
+  table: "content_comments" | "profile_comments",
+  id: string,
+) {
+  const [row] = await tx.query<Marks>(
+    `select contains_spoilers, author_spoilers, staff_spoilers
+       from public.${table} where id = $1`,
+    [id],
+  );
+  return row;
+}
+
+const NONE: Marks = {
+  contains_spoilers: false,
+  author_spoilers: false,
+  staff_spoilers: false,
+};
+const AUTHOR: Marks = {
+  contains_spoilers: true,
+  author_spoilers: true,
+  staff_spoilers: false,
+};
+const STAFF: Marks = {
+  contains_spoilers: true,
+  author_spoilers: false,
+  staff_spoilers: true,
+};
+const BOTH: Marks = {
+  contains_spoilers: true,
+  author_spoilers: true,
+  staff_spoilers: true,
+};
+
+async function people(tx: Tx) {
+  return {
+    author: await makeProfile(tx, { username: "spoilerauthor" }),
+    owner: await makeProfile(tx, { username: "spoilerowner" }),
+    stranger: await makeProfile(tx, { username: "spoilerstranger" }),
+    moderator: await makeProfile(tx, {
+      role: "MODERATOR",
+      username: "spoilermoderator",
+    }),
+  };
+}
+
+async function review(tx: Tx, owner: string) {
+  const [row] = await tx.query<{ id: string }>(
+    `insert into public.reviews (profile_id, igdb_id, game_slug, content, visibility)
+     values ($1, 6611, 'spoiler-game', 'a review', 'PUBLIC') returning id`,
+    [owner],
+  );
+  return row.id;
+}
+
+test(
+  "an author marks their own comment when posting and when editing, on both tables",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { author, owner } = await people(tx);
+      const post = await review(tx, owner);
+      await tx.become("authenticated", author);
+
+      // The new build's call, with the author's choice.
+      const [marked] = await tx.query<{ id: string } & Marks>(
+        `select id, contains_spoilers, author_spoilers, staff_spoilers
+           from public.create_content_comment(
+             target_type => 'review', target_id => $1,
+             comment_body => 'the ending', parent_comment => null,
+             spoilers => true)`,
+        [post],
+      );
+      // What the function returns is the row as stored, flag included.
+      assert.equal(marked.contains_spoilers, true);
+      assert.deepEqual(await marks(tx, "content_comments", marked.id), AUTHOR);
+
+      // The previous build's calls, named and positional, still resolve and
+      // post an unmarked comment.
+      const [named] = await tx.query<{ id: string }>(
+        `select id from public.create_content_comment(
+           target_type => 'review', target_id => $1,
+           comment_body => 'nice', parent_comment => null)`,
+        [post],
+      );
+      assert.deepEqual(await marks(tx, "content_comments", named.id), NONE);
+      const [positional] = await tx.query<{ id: string }>(
+        `select id from public.create_content_comment('review', $1, 'also nice', null)`,
+        [post],
+      );
+      assert.deepEqual(
+        await marks(tx, "content_comments", positional.id),
+        NONE,
+      );
+
+      // Editing sets and clears it; an edit that does not say keeps it.
+      await tx.query(
+        `select public.update_content_comment(
+           target_comment => $1, comment_body => 'nice, and the twist', spoilers => true)`,
+        [named.id],
+      );
+      assert.deepEqual(await marks(tx, "content_comments", named.id), AUTHOR);
+      await tx.query(
+        `select public.update_content_comment(
+           target_comment => $1, comment_body => 'nice, and the twist!')`,
+        [named.id],
+      );
+      assert.deepEqual(
+        await marks(tx, "content_comments", named.id),
+        AUTHOR,
+        "an edit from the previous build cleared the author's mark",
+      );
+      await tx.query(
+        `select public.update_content_comment($1, 'nice', false)`,
+        [named.id],
+      );
+      assert.deepEqual(await marks(tx, "content_comments", named.id), NONE);
+
+      // The same on a profile's wall.
+      const [onWall] = await tx.query<{ id: string }>(
+        `select id from public.create_profile_comment(
+           target_profile => $1, comment_body => 'you beat the last boss?',
+           parent_comment => null, spoilers => true)`,
+        [owner],
+      );
+      assert.deepEqual(await marks(tx, "profile_comments", onWall.id), AUTHOR);
+      await tx.query(
+        `select public.update_profile_comment(
+           target_comment => $1, comment_body => 'you beat it?')`,
+        [onWall.id],
+      );
+      assert.deepEqual(await marks(tx, "profile_comments", onWall.id), AUTHOR);
+      await tx.query(
+        `select public.update_profile_comment(
+           target_comment => $1, comment_body => 'you beat it?', spoilers => false)`,
+        [onWall.id],
+      );
+      assert.deepEqual(await marks(tx, "profile_comments", onWall.id), NONE);
+      const [plain] = await tx.query<{ id: string }>(
+        `select id from public.create_profile_comment($1, 'hello', null)`,
+        [owner],
+      );
+      assert.deepEqual(await marks(tx, "profile_comments", plain.id), NONE);
+    });
+  },
+);
+
+test(
+  "nobody marks a comment that is not theirs, and nobody writes the marks directly",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { author, owner, stranger, moderator } = await people(tx);
+      const post = await review(tx, owner);
+      await tx.become("authenticated", author);
+      const [comment] = await tx.query<{ id: string }>(
+        `select id from public.create_content_comment('review', $1, 'mine', null)`,
+        [post],
+      );
+      const [onWall] = await tx.query<{ id: string }>(
+        `select id from public.create_profile_comment($1, 'mine too', null)`,
+        [owner],
+      );
+
+      // A stranger, the owner of the post or wall, and a moderator through
+      // the author's functions: refused as before.
+      for (const who of [stranger, owner, moderator]) {
+        await tx.become("authenticated", who);
+        assert.equal(
+          await tx.attempt(
+            `select public.update_content_comment($1, 'mine', true)`,
+            [comment.id],
+          ),
+          "42501",
+        );
+        assert.equal(
+          await tx.attempt(
+            `select public.update_profile_comment($1, 'mine too', true)`,
+            [onWall.id],
+          ),
+          "P0002",
+        );
+      }
+
+      // Without an account there is nothing to call.
+      await tx.become("anon");
+      for (const call of [
+        `select public.create_content_comment('review', $1, 'x', null, true)`,
+        `select public.update_content_comment($1, 'x', true)`,
+      ])
+        assert.equal(
+          await tx.attempt(call, [call.includes("create") ? post : comment.id]),
+          "42501",
+        );
+      for (const write of [
+        `update public.profile_comments set author_spoilers = true where id = $1`,
+        `delete from public.profile_comments where id = $1`,
+      ])
+        assert.equal(await tx.attempt(write, [onWall.id]), "42501");
+
+      // The author holds no write privilege on either table: staff's mark,
+      // and their own outside the functions, are out of reach.
+      await tx.become("authenticated", author);
+      assert.equal(
+        await tx.attempt(
+          `update public.content_comments set author_spoilers = true, staff_spoilers = true where id = $1`,
+          [comment.id],
+        ),
+        "42501",
+      );
+      assert.equal(
+        await tx.attempt(
+          `update public.profile_comments set staff_spoilers = true where id = $1`,
+          [onWall.id],
+        ),
+        "42501",
+      );
+      assert.equal(
+        await tx.attempt(
+          `insert into public.profile_comments (profile_id, author_id, body, staff_spoilers)
+           values ($1, $2, 'forged', true)`,
+          [owner, author],
+        ),
+        "42501",
+      );
+
+      await asSuperuser(tx);
+      assert.deepEqual(await marks(tx, "content_comments", comment.id), NONE);
+      assert.deepEqual(await marks(tx, "profile_comments", onWall.id), NONE);
+
+      // A suspended author cannot change the mark on the wall either.
+      await tx.query(
+        `insert into public.profile_moderation_state (profile_id, reason, moderated_by)
+         values ($1, 'spam', $2)`,
+        [author, moderator],
+      );
+      await tx.become("authenticated", author);
+      assert.equal(
+        await tx.attempt(
+          `select public.update_profile_comment($1, 'mine too', true)`,
+          [onWall.id],
+        ),
+        "42501",
+      );
+      await asSuperuser(tx);
+      assert.deepEqual(await marks(tx, "profile_comments", onWall.id), NONE);
+    });
+  },
+);
+
+test(
+  "an author's edit never clears staff's mark, and staff mark and unmark only theirs",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { author, owner, stranger, moderator } = await people(tx);
+      const post = await review(tx, owner);
+      await tx.become("authenticated", author);
+      const [plain] = await tx.query<{ id: string }>(
+        `select id from public.create_content_comment('review', $1, 'it was him all along', null)`,
+        [post],
+      );
+      const [own] = await tx.query<{ id: string }>(
+        `select id from public.create_content_comment('review', $1, 'the twist', null, true)`,
+        [post],
+      );
+      const [onWall] = await tx.query<{ id: string }>(
+        `select id from public.create_profile_comment($1, 'the twist, on your wall', null)`,
+        [owner],
+      );
+
+      // Only staff call moderate_spoiler.
+      await tx.become("authenticated", stranger);
+      assert.equal(
+        await tx.attempt(
+          `select public.moderate_spoiler('CONTENT_COMMENT', $1)`,
+          [plain.id],
+        ),
+        "42501",
+      );
+
+      await tx.become("authenticated", moderator);
+      const mark = async (kind: string, id: string, spoilers: boolean) =>
+        (
+          await tx.query<{ changed: boolean }>(
+            `select public.moderate_spoiler(post_kind => $1, target_post => $2,
+               spoilers => $3, reason => 'ending') as changed`,
+            [kind, id, spoilers],
+          )
+        )[0].changed;
+      assert.equal(await mark("CONTENT_COMMENT", plain.id, true), true);
+      assert.equal(
+        await mark("CONTENT_COMMENT", plain.id, true),
+        false,
+        "marking twice changed something",
+      );
+      assert.deepEqual(await marks(tx, "content_comments", plain.id), STAFF);
+
+      // The author unticks the box: staff's cover stays.
+      await tx.become("authenticated", author);
+      await tx.query(
+        `select public.update_content_comment($1, 'it was him all along', false)`,
+        [plain.id],
+      );
+      assert.deepEqual(await marks(tx, "content_comments", plain.id), STAFF);
+      await tx.query(
+        `select public.update_content_comment($1, 'it was him all along', true)`,
+        [plain.id],
+      );
+      assert.deepEqual(await marks(tx, "content_comments", plain.id), BOTH);
+
+      // Staff unmarking leaves the author's own mark, and says it changed
+      // staff's.
+      await tx.become("authenticated", moderator);
+      assert.equal(await mark("CONTENT_COMMENT", plain.id, false), true);
+      assert.deepEqual(await marks(tx, "content_comments", plain.id), AUTHOR);
+      assert.equal(await mark("CONTENT_COMMENT", plain.id, false), false);
+
+      // Marking what its author already marked is a change: staff's mark
+      // now holds whatever the author does next.
+      assert.equal(await mark("CONTENT_COMMENT", own.id, true), true);
+      await tx.become("authenticated", author);
+      await tx.query(
+        `select public.update_content_comment($1, 'the twist', false)`,
+        [own.id],
+      );
+      assert.deepEqual(await marks(tx, "content_comments", own.id), STAFF);
+
+      // The same on the wall.
+      await tx.become("authenticated", moderator);
+      assert.equal(await mark("PROFILE_COMMENT", onWall.id, true), true);
+      await tx.become("authenticated", author);
+      await tx.query(
+        `select public.update_profile_comment($1, 'the twist, on your wall', false)`,
+        [onWall.id],
+      );
+      assert.deepEqual(await marks(tx, "profile_comments", onWall.id), STAFF);
+      await tx.become("authenticated", moderator);
+      assert.equal(await mark("PROFILE_COMMENT", onWall.id, false), true);
+      assert.deepEqual(await marks(tx, "profile_comments", onWall.id), NONE);
+
+      // The audit trail names staff's changes only.
+      await asSuperuser(tx);
+      const lines = await tx.query<{ action: string }>(
+        `select action from public.moderation_actions
+          where moderator_id = $1 order by created_at, action`,
+        [moderator],
+      );
+      assert.deepEqual(lines.map((line) => line.action).sort(), [
+        "SPOILER_MARKED",
+        "SPOILER_MARKED",
+        "SPOILER_MARKED",
+        "SPOILER_UNMARKED",
+        "SPOILER_UNMARKED",
+      ]);
+    });
+  },
+);
+
+test(
+  "readers see one flag, set by either mark, where they read the thread",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { author, owner, moderator } = await people(tx);
+      const post = await review(tx, owner);
+      await tx.become("authenticated", author);
+      const ids: Record<string, string> = {};
+      for (const [name, spoilers] of [
+        ["plain", false],
+        ["byAuthor", true],
+        ["byStaff", false],
+      ] as const) {
+        const [row] = await tx.query<{ id: string }>(
+          `select id from public.create_content_comment('review', $1, $2, null, $3)`,
+          [post, `comment ${name}`, spoilers],
+        );
+        ids[name] = row.id;
+      }
+      const [wallByAuthor] = await tx.query<{ id: string }>(
+        `select id from public.create_profile_comment($1, 'on the wall', null, true)`,
+        [owner],
+      );
+      await tx.become("authenticated", moderator);
+      await tx.query(`select public.moderate_spoiler('CONTENT_COMMENT', $1)`, [
+        ids.byStaff,
+      ]);
+
+      await tx.become("anon");
+      const thread = await tx.query<{ id: string } & Marks>(
+        `select id, contains_spoilers, author_spoilers, staff_spoilers
+           from public.get_content_comments('review', $1)`,
+        [post],
+      );
+      const byId = new Map(thread.map((row) => [row.id, row]));
+      const read = (id: string) => {
+        const row = byId.get(id);
+        assert.ok(row, "anon does not see the comment");
+        return {
+          contains_spoilers: row.contains_spoilers,
+          author_spoilers: row.author_spoilers,
+          staff_spoilers: row.staff_spoilers,
+        };
+      };
+      assert.deepEqual(read(ids.plain), NONE);
+      assert.deepEqual(read(ids.byAuthor), AUTHOR);
+      assert.deepEqual(read(ids.byStaff), STAFF);
+      assert.deepEqual(
+        await tx.query<Marks>(
+          `select contains_spoilers, author_spoilers, staff_spoilers
+             from public.profile_comments where id = $1`,
+          [wallByAuthor.id],
+        ),
+        [AUTHOR],
+      );
+    });
+  },
+);
+
+test(
+  "a write that names only the combined flag moves staff's mark, as it meant before",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      // A restore of a dump taken before 0134, or a fixture written for it,
+      // knows only `contains_spoilers`, which then meant staff's mark.
+      const { author, owner } = await people(tx);
+      const post = await review(tx, owner);
+      const [legacy] = await tx.query<{ id: string }>(
+        `insert into public.content_comments
+           (content_type, content_id, author_id, body, contains_spoilers)
+         values ('review', $1, $2, 'restored', true) returning id`,
+        [post, author],
+      );
+      assert.deepEqual(await marks(tx, "content_comments", legacy.id), STAFF);
+      const [mixed] = await tx.query<{ id: string }>(
+        `insert into public.profile_comments
+           (profile_id, author_id, body, author_spoilers, staff_spoilers)
+         values ($1, $2, 'both', true, true) returning id`,
+        [owner, author],
+      );
+      assert.deepEqual(await marks(tx, "profile_comments", mixed.id), BOTH);
+      // Clearing the combined flag clears staff's mark; the author's stays.
+      await tx.query(
+        `update public.profile_comments set contains_spoilers = false where id = $1`,
+        [mixed.id],
+      );
+      assert.deepEqual(await marks(tx, "profile_comments", mixed.id), AUTHOR);
+      // A flag that disagrees with the marks it is written with loses.
+      await tx.query(
+        `update public.content_comments
+            set contains_spoilers = true, staff_spoilers = false
+          where id = $1`,
+        [legacy.id],
+      );
+      assert.deepEqual(await marks(tx, "content_comments", legacy.id), NONE);
+    });
+  },
+);
