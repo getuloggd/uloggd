@@ -44,6 +44,7 @@ import {
   accountHandle,
   accountName,
   afterSwitch,
+  leaveBySigningOut,
   rememberWayBack,
   switchDestination,
 } from "@/features/auth/account-switch";
@@ -203,14 +204,13 @@ export function useAccountSwitcher(lang: UiLang, everyAccount: EveryAccount) {
           : `/${lang}/login`,
       );
     } catch (failure) {
-      // A replica still on the previous build answers 404 here while a
-      // deploy rolls, and its sign-out route signs out the active account
-      // alone. With no other account known, that is the same request.
+      // A replica still on the previous build has no such route while a
+      // deploy rolls; with no other account in the list, its sign-out route
+      // does the same thing (`leaveBySigningOut`).
       if (
         leavingActive &&
         failure instanceof DeviceAccountsError &&
-        failure.refusal === "failed" &&
-        accounts.length <= 1
+        leaveBySigningOut(failure.refusal, read)
       ) {
         const left = await everyAccount.signOut();
         if (left) return;

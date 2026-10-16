@@ -39,7 +39,7 @@ import {
   dialogActionClass,
   dialogMarkClass,
 } from "@/components/ui/dialog-skin";
-import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { mfaCardClass } from "./mfa-challenge-frame";
 
@@ -73,7 +73,7 @@ const optionItemClass = "group block min-w-max flex-1 rounded-8";
 const optionClass =
   "flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-8 px-2 text-12 font-semibold whitespace-nowrap text-dim transition-[background-color,color,box-shadow] duration-(--motion-quick) group-hover:text-fg group-data-checked:bg-panel group-data-checked:text-fg group-data-checked:shadow-[0_1px_2px_var(--shadow-soft)] pointer-coarse:min-h-11 [&>svg]:flex-none group-data-checked:[&>svg]:text-brand-bright";
 
-/** The quiet ways out under the card: back to an account, or another one. */
+/** The quiet ways out under the card: back to an account, or out of this one. */
 const footerButtonClass =
   "inline-flex min-h-10 max-w-full min-w-0 items-center gap-1.5 rounded-8 px-3 text-12 font-medium text-muted transition-colors duration-(--motion-quick) hover:not-disabled:bg-hover hover:not-disabled:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11";
 
@@ -93,13 +93,20 @@ const recoveryFieldClass = cn(
  * cookie, no session yet). A session that already exists and owes its code
  * (a passkey or provider sign-in) is verified on its own path, which ignores
  * the flag, so offering it there promised something that never happened.
+ *
+ * `signedIn` is that second case: a session exists and owes its code (a
+ * switch into the account, or a passkey or provider sign-in), so giving up
+ * signs the account out of this browser and the way out says so. Without one
+ * it only abandons a sign-in that never finished.
  */
 export function MfaChallenge({
   lang,
   canTrustDevice,
+  signedIn,
 }: {
   lang: UiLang;
   canTrustDevice: boolean;
+  signedIn: boolean;
 }) {
   const searchParams = useSearchParams();
   const [method, setMethod] = useState<Method>("totp");
@@ -195,9 +202,10 @@ export function MfaChallenge({
 
   /**
    * Gives this account up, and only it: a sign-in still waiting for its code
-   * is abandoned, and a session owing its code is signed out of this
-   * browser. Any other account in the browser stays, for the sign-in page to
-   * offer, where signing out used to take them all.
+   * is abandoned ("Entrar com outra conta"), and a session owing its code is
+   * signed out of this browser ("Sair da conta", as in the account menu).
+   * Any other account in the browser stays, for the sign-in page to offer,
+   * where signing out used to take them all.
    */
   async function signOut() {
     setPending(true);
@@ -485,12 +493,14 @@ export function MfaChallenge({
           data-ui
         >
           <LogOut size={14} aria-hidden />
-          {tri(
-            lang,
-            "Entrar com outra conta",
-            "Use another account",
-            "Usar otra cuenta",
-          )}
+          {signedIn
+            ? uiText(lang).signOut
+            : tri(
+                lang,
+                "Entrar com outra conta",
+                "Use another account",
+                "Usar otra cuenta",
+              )}
         </button>
       </div>
     </section>

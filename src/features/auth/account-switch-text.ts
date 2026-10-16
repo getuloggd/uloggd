@@ -130,6 +130,13 @@ export function accountSwitchText(lang: UiLang) {
       "This tab still shows the previous account, so nothing was saved. Reload to carry on with the account active in this browser.",
       "Esta pestaña todavía muestra la cuenta anterior, así que no se guardó nada. Recarga para seguir con la cuenta activa en este navegador.",
     ),
+    // Asked instead of a second reload in a row, when nothing was sent.
+    staleMovedDescription: tri(
+      lang,
+      "Esta aba ainda mostra a conta anterior. Recarregue para continuar com a conta ativa neste navegador.",
+      "This tab still shows the previous account. Reload to carry on with the account active in this browser.",
+      "Esta pestaña todavía muestra la cuenta anterior. Recarga para seguir con la cuenta activa en este navegador.",
+    ),
     reload: tri(lang, "Recarregar", "Reload", "Recargar"),
     notNow: tri(lang, "Agora não", "Not now", "Ahora no"),
   };

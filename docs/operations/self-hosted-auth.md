@@ -249,9 +249,13 @@ own cookies.
   `account_changed`. Who uses which:
   - deleting the account (`DELETE /api/account`): the deleted account, then
     `next`;
-  - the code step's "Entrar com outra conta", "Entrar de novo" in settings and
-    in the Arcade: the current account, then `none`, so the sign-in that
-    follows is that account's and the others stay;
+  - the code step's way out, "Entrar de novo" in settings and in the Arcade:
+    the current account, then `none`, so the sign-in that follows is that
+    account's and the others stay. The code step names it for what it does:
+    "Sair da conta" when a session owes the code (a switch, a passkey or
+    provider sign-in), which it signs out of the browser, and "Entrar com
+    outra conta" for a password sign-in still waiting for it, which it only
+    gives up;
   - the suspension page and the onboarding form:
     `/[lang]/auth/signout?scope=current`, the current account, then `next`.
 - **Adding an account.** `/<lang>/login?add=1` (`addAccountPath` in
@@ -296,11 +300,15 @@ own cookies.
   different account hears the `storage` event, or finds out when it is next
   seen, and reloads; the Arcade player instead ends a running play and says
   why. A page only ever writes the account it was rendered for, so tabs never
-  correct each other in a loop, and a tab reloads on its own at most once in
-  10 seconds before it asks instead. A write refused with 409
-  `account_changed`, from anywhere on the page, brings up the same question
-  ("Outra conta está ativa agora", reload or not): the API client fires
-  `uloggd:account-stale`.
+  correct each other in a loop. The code step with nobody on it (a password
+  sign-in waiting for its code) writes nothing (`announcesViewer`): no
+  account has changed hands yet, so the other tabs follow once the code makes
+  the new account active, and not at all when the person goes back to the
+  account they had. A tab reloads on its own at most once in 10 seconds
+  before it asks instead ("Outra conta está ativa agora", reload or not). A
+  write refused with 409 `account_changed`, from anywhere on the page, brings
+  up the same question, and only then does it say nothing was saved: the API
+  client fires `uloggd:account-stale`.
 - **Review drafts.** The text of a review not yet sent waits in
   `localStorage` under `uloggd:review-draft:<profile id>:<game id>`, so
   another account in the browser never opens on it. The earlier game-only
@@ -333,9 +341,13 @@ own cookies.
   ignores `X-Uloggd-Viewer` (no stale-tab check), keeps no `Vary` on its
   cached answers, ignores the `push_endpoint` of a sign-out, and sends
   pushes without the recipient's line. Its `/api/account/accounts` routes
-  answer 404, so the menus offer "Tentar de novo" instead of the list, and
-  "Sair da conta" falls back to the sign-out route when no other account is
-  known (on that replica it signs out the active account alone). A Steam or
+  answer 404 with its own page, so the menus offer "Tentar de novo" instead
+  of the list, and "Sair da conta" falls back to the sign-out route (on that
+  replica it signs out the active account alone) only on that answer
+  (`unavailable` in `device-accounts-client.ts`) and when the list was read
+  and holds no other account (`leaveBySigningOut`): on a replica already on
+  this build the same route signs out every account, so a list never read,
+  a network error or a 500 is reported instead. A Steam or
   Twitch connect started on the previous build and finished on the new one
   fails once (its state names no account), and a Steam connect going the
   other way lands on the settings page in Portuguese; connecting again

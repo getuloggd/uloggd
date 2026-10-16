@@ -4,14 +4,25 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   accountHandle,
   accountName,
   afterSwitch,
+  announcesViewer,
+  leaveBySigningOut,
   switchDestination,
   wayBackAccount,
 } from "@/features/auth/account-switch.ts";
 import { accountSwitchText } from "@/features/auth/account-switch-text.ts";
+import {
+  DeviceAccountsError,
+  leaveDeviceAccount,
+  listDeviceAccounts,
+  refusalOf,
+} from "@/features/auth/device-accounts-client.ts";
+import { MfaChallenge } from "@/features/auth/components/mfa-challenge.tsx";
 import { ApiError, api } from "@/shared/api/api-client.ts";
 import { ACCOUNT_STALE_EVENT } from "@/shared/api/account-change.ts";
 import type { DeviceAccount } from "@/features/auth/device-accounts.ts";
@@ -380,6 +391,163 @@ test("the code page offers the way back to the previous account", async () => {
   assert.match(mfa, /switchText\.continueAs\(/);
   // Giving the account up stays what it was.
   assert.match(mfa, /leaveDeviceAccount\(\{ then: "none" \}\)/);
+});
+
+test("giving up the code says it signs out when a session owes it", async () => {
+  // The same request either way (leave the active account, then none), but
+  // after a switch, or a passkey or provider sign-in, it deletes a session
+  // the browser holds: "Entrar com outra conta" read like choosing another
+  // account and signed this one out. A password sign-in still waiting for
+  // its code has no session, and giving up only abandons it.
+  const way = {
+    "pt-BR": ["Entrar com outra conta", "Sair da conta"],
+    en: ["Use another account", "Sign out"],
+    es: ["Usar otra cuenta", "Cerrar sesión"],
+  } as const;
+  const wayOut = (html: string) =>
+    /lucide-log-out[^>]*>[\s\S]*?<\/svg>([^<]*)<\/button>/.exec(html)?.[1];
+  for (const lang of ["pt-BR", "en", "es"] as const) {
+    const [abandon, signOut] = way[lang];
+    const waiting = renderToStaticMarkup(
+      createElement(MfaChallenge, {
+        lang,
+        canTrustDevice: true,
+        signedIn: false,
+      }),
+    );
+    const owing = renderToStaticMarkup(
+      createElement(MfaChallenge, {
+        lang,
+        canTrustDevice: false,
+        signedIn: true,
+      }),
+    );
+    assert.equal(wayOut(waiting), abandon, lang);
+    assert.equal(wayOut(owing), signOut, lang);
+    assert.ok(!owing.includes(abandon), lang);
+  }
+  // The page knows which it is before anything loads: a session or none.
+  const page = await read("src/app/[lang]/(platform)/auth/mfa/page.tsx");
+  assert.match(
+    page,
+    /canTrustDevice=\{pending && !current\}\s+signedIn=\{current !== null\}/,
+  );
+});
+
+test("a server without the accounts routes is told apart from a failure", async () => {
+  // A replica still on the previous build answers with its own 404 page.
+  assert.equal(refusalOf(404, null), "unavailable");
+  // The route's own 404 names its refusal.
+  assert.equal(refusalOf(404, { error: "unknown_account" }), "unknown_account");
+  assert.equal(refusalOf(500, null), "failed");
+  assert.equal(refusalOf(500, { error: "failed" }), "failed");
+  // The maintenance answer's error is an object, not a refusal.
+  assert.equal(
+    refusalOf(503, { error: { code: "maintenance", message: "x" } }),
+    "failed",
+  );
+
+  const original = globalThis.fetch;
+  const refusal = (call: () => Promise<unknown>) =>
+    call().then(
+      () => assert.fail("the call answered"),
+      (failure: unknown) => {
+        assert.ok(failure instanceof DeviceAccountsError);
+        return failure.refusal;
+      },
+    );
+  try {
+    globalThis.fetch = async () =>
+      new Response("<!DOCTYPE html><title>404</title>", {
+        status: 404,
+        headers: { "content-type": "text/html" },
+      });
+    assert.equal(await refusal(listDeviceAccounts), "unavailable");
+    assert.equal(
+      await refusal(() => leaveDeviceAccount({ then: "next" })),
+      "unavailable",
+    );
+    globalThis.fetch = async () =>
+      Response.json({ error: "unknown_account" }, { status: 404 });
+    assert.equal(
+      await refusal(() => leaveDeviceAccount({ handle: "h", then: "next" })),
+      "unknown_account",
+    );
+    globalThis.fetch = async () => {
+      throw new TypeError("network");
+    };
+    assert.equal(await refusal(listDeviceAccounts), "failed");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("'Sair' signs every account out instead only when the list proves there is no other", async () => {
+  const one = { accounts: [account("a", { active: true })] };
+  const two = { accounts: [account("a", { active: true }), account("b")] };
+  assert.equal(leaveBySigningOut("unavailable", one), true);
+  // On a replica already on this build the sign-out route takes them all.
+  assert.equal(leaveBySigningOut("unavailable", two), false);
+  // A list that never arrived (the first open, a failed read) proves nothing.
+  assert.equal(leaveBySigningOut("unavailable", null), false);
+  // A blip or a 500 is reported, never retried as something wider.
+  assert.equal(leaveBySigningOut("failed", one), false);
+  assert.equal(leaveBySigningOut("rate_limited", one), false);
+
+  const switcher = await read("src/components/layout/account-switcher.tsx");
+  assert.match(
+    switcher,
+    /leavingActive &&\s*failure instanceof DeviceAccountsError &&\s*leaveBySigningOut\(failure\.refusal, read\)\s*\)\s*\{\s*const left = await everyAccount\.signOut\(\);/,
+  );
+  assert.doesNotMatch(switcher, /failure\.refusal === "failed"/);
+});
+
+test("a sign-in waiting for its code does not move the other tabs", async () => {
+  // The code step with nobody on it is a password sign-in in progress: the
+  // other tabs keep their account until the code makes the new one active.
+  assert.equal(announcesViewer("/pt-BR/auth/mfa", ""), false);
+  assert.equal(announcesViewer("/en/auth/mfa/", ""), false);
+  // An account switched into that owes its code is named there, and the
+  // other tabs follow it to the code step.
+  assert.equal(announcesViewer("/pt-BR/auth/mfa", "id-b"), true);
+  // Anywhere else, signed out is news.
+  assert.equal(announcesViewer("/pt-BR/login", ""), true);
+  assert.equal(announcesViewer("/pt-BR", ""), true);
+  assert.equal(announcesViewer("/pt-BR/auth/mfa-help", ""), true);
+
+  const watch = await read("src/features/auth/components/account-watch.tsx");
+  assert.match(
+    watch,
+    /if \(\s*storedViewer\(\) !== viewerHere\(\) &&\s*announcesViewer\(window\.location\.pathname, viewerHere\(\)\)\s*\)\s*window\.localStorage\.setItem\(ACCOUNT_STORAGE_KEY, viewerHere\(\)\);/,
+  );
+});
+
+test("the reload question says nothing was saved only when a write was refused", async () => {
+  const saved = {
+    "pt-BR": /nada foi salvo/,
+    en: /nothing was saved/,
+    es: /no se guardó nada/,
+  } as const;
+  for (const lang of ["pt-BR", "en", "es"] as const) {
+    const text = accountSwitchText(lang);
+    assert.match(text.staleDescription, saved[lang], lang);
+    assert.doesNotMatch(text.staleMovedDescription, saved[lang], lang);
+  }
+  const watch = await read("src/features/auth/components/account-watch.tsx");
+  // The guard against reloading twice in a row asks with its own words; a
+  // refusal already on screen keeps its own.
+  assert.match(
+    watch,
+    /if \(reloadedRecently\(\)\) \{[\s\S]*?setStale\(\(now\) => \(\{\s*open: true,\s*reason: now\.open \? now\.reason : "moved",\s*\}\)\);\s*return;/,
+  );
+  assert.match(
+    watch,
+    /const refused = \(\) => setStale\(\{ open: true, reason: "refused" \}\);/,
+  );
+  assert.match(
+    watch,
+    /\{stale\.reason === "moved"\s*\? text\.staleMovedDescription\s*: text\.staleDescription\}/,
+  );
 });
 
 test("a refused write from a stale tab asks the page for a reload", async () => {

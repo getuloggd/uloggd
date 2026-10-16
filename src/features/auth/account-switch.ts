@@ -1,9 +1,10 @@
-import type { DeviceAccount } from "./device-accounts";
+import type { DeviceAccount, DeviceAccounts } from "./device-accounts";
 
 /**
- * Where "Mudar de conta" lands, and the way back to the account the browser
- * had before. Pure, so the menus, the code page and the login page agree,
- * and a unit test can read it without a browser.
+ * Where "Mudar de conta" lands, the way back to the account the browser had
+ * before, and when a page tells the other tabs. Pure, so the menus, the code
+ * page and the login page agree, and a unit test can read it without a
+ * browser.
  */
 
 /**
@@ -88,6 +89,42 @@ export function wayBackAccount(
   return (
     others.find((account) => account.handle === remembered) ?? others[0] ?? null
   );
+}
+
+/**
+ * Whether "Sair" may take the sign-out route when the route that leaves one
+ * account is not on the server that answered (`unavailable`). A replica still
+ * on the previous build while a deploy rolls signs out the active account
+ * alone there, but one already on this build signs out every account in the
+ * browser, and the next request may reach either. So only when the list was
+ * read and holds no other account: a list that never arrived proves nothing,
+ * and any other failure (a network error, a 500) is reported, not retried
+ * as something wider.
+ */
+export function leaveBySigningOut(
+  refusal: string,
+  listed: Pick<DeviceAccounts, "accounts"> | null,
+) {
+  return (
+    refusal === "unavailable" && listed !== null && listed.accounts.length <= 1
+  );
+}
+
+/**
+ * The code step while it shows nobody: a password sign-in waiting for its
+ * code. An account switched into that owes its code is still named there.
+ */
+const WAITING_FOR_CODE = /^\/[^/]+\/auth\/mfa\/?$/;
+
+/**
+ * Whether a page load tells the other tabs which account it shows
+ * (`AccountWatch`). Not from the code step while a sign-in waits there: no
+ * account has changed hands yet, and the other tabs follow when the code
+ * makes the new account active (its next page names it), or never, when the
+ * person goes back to the account they had.
+ */
+export function announcesViewer(pathname: string, viewer: string) {
+  return viewer !== "" || !WAITING_FOR_CODE.test(pathname);
 }
 
 /** The name a person reads for an account: its display name, else @username. */

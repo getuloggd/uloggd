@@ -12,6 +12,7 @@ import {
   dialogPopupClass,
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
+import { announcesViewer } from "@/features/auth/account-switch";
 import { accountSwitchText } from "@/features/auth/account-switch-text";
 import {
   ACCOUNT_STALE_EVENT,
@@ -57,6 +58,14 @@ function noteReload() {
 }
 
 /**
+ * The reload question, and why it is asked: a write was refused (409
+ * `account_changed`), or the account changed again too soon after the last
+ * reload for another one. The reason stays while the dialog closes, so its
+ * words do not change on the way out.
+ */
+type Stale = { open: boolean; reason: "refused" | "moved" };
+
+/**
  * Keeps a tab on the account the browser is using (`account-change.ts`).
  *
  * Each page load says which account it was rendered for; a tab still
@@ -67,14 +76,20 @@ function noteReload() {
  */
 export function AccountWatch({ lang }: { lang: UiLang }) {
   const text = accountSwitchText(lang);
-  const [stale, setStale] = useState(false);
+  const [stale, setStale] = useState<Stale>({
+    open: false,
+    reason: "refused",
+  });
 
   useEffect(() => {
     // This page is the browser's account now: say so, for the other tabs.
     // Only a change is written, so a tab opened on the same account wakes
-    // nobody.
+    // nobody, and nothing from the code step while a sign-in waits there.
     try {
-      if (storedViewer() !== viewerHere())
+      if (
+        storedViewer() !== viewerHere() &&
+        announcesViewer(window.location.pathname, viewerHere())
+      )
         window.localStorage.setItem(ACCOUNT_STORAGE_KEY, viewerHere());
     } catch {
       // Storage refused: this tab neither tells nor hears; its writes are
@@ -98,7 +113,12 @@ export function AccountWatch({ lang }: { lang: UiLang }) {
       );
       if (!reloading) return;
       if (reloadedRecently()) {
-        setStale(true);
+        // Nothing was written or refused: the tab only asks before it
+        // reloads again. A refusal already on screen keeps its words.
+        setStale((now) => ({
+          open: true,
+          reason: now.open ? now.reason : "moved",
+        }));
         return;
       }
       noteReload();
@@ -122,7 +142,7 @@ export function AccountWatch({ lang }: { lang: UiLang }) {
     const shown = (event: PageTransitionEvent) => {
       if (event.persisted) heard(storedViewer());
     };
-    const refused = () => setStale(true);
+    const refused = () => setStale({ open: true, reason: "refused" });
     window.addEventListener("storage", storage);
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("pageshow", shown);
@@ -136,7 +156,10 @@ export function AccountWatch({ lang }: { lang: UiLang }) {
   }, []);
 
   return (
-    <Dialog.Root open={stale} onOpenChange={setStale}>
+    <Dialog.Root
+      open={stale.open}
+      onOpenChange={(open) => setStale((now) => ({ ...now, open }))}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className={dialogBackdropClass()} />
         <Dialog.Content
@@ -151,7 +174,9 @@ export function AccountWatch({ lang }: { lang: UiLang }) {
               {text.staleTitle}
             </Dialog.Title>
             <Dialog.Description className={dialogDescriptionClass}>
-              {text.staleDescription}
+              {stale.reason === "moved"
+                ? text.staleMovedDescription
+                : text.staleDescription}
             </Dialog.Description>
           </div>
           <footer className={dialogFooterClass}>

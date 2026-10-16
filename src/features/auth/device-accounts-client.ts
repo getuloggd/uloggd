@@ -12,17 +12,36 @@ import {
 } from "@/features/notifications/push-endpoint";
 
 /**
+ * A refusal as the browser tells it: the route's own, or `unavailable` when
+ * the server that answered has no such route (a 404 that is not the route's
+ * answer: a replica still on the previous build while a deploy rolls).
+ */
+export type DeviceAccountsFailure = DeviceAccountsRefusal | "unavailable";
+
+/**
  * The browser's side of /api/account/accounts. Each call answers its result
- * or throws a DeviceAccountsError naming the refusal (`failed` for a network
- * error or an answer that is not the route's).
+ * or throws a DeviceAccountsError naming the refusal (`unavailable` for a
+ * server without the route, `failed` for a network error or any other
+ * answer that is not the route's).
  */
 export class DeviceAccountsError extends Error {
   constructor(
-    readonly refusal: DeviceAccountsRefusal,
+    readonly refusal: DeviceAccountsFailure,
     readonly retryAfter: number | null = null,
   ) {
     super(refusal);
   }
+}
+
+/** What a refused answer says, read from its status and body. */
+export function refusalOf(
+  status: number,
+  body: { error?: unknown } | null,
+): DeviceAccountsFailure {
+  // The route always names its refusal; its own 404 is `unknown_account`.
+  if (typeof body?.error === "string")
+    return body.error as DeviceAccountsRefusal;
+  return status === 404 ? "unavailable" : "failed";
 }
 
 async function call<T>(
@@ -40,10 +59,10 @@ async function call<T>(
     throw new DeviceAccountsError("failed");
   }
   const body = (await response.json().catch(() => null)) as
-    (T & { error?: DeviceAccountsRefusal; retry_after?: number }) | null;
+    (T & { error?: unknown; retry_after?: number }) | null;
   if (!response.ok || !body)
     throw new DeviceAccountsError(
-      body?.error ?? "failed",
+      refusalOf(response.status, body),
       typeof body?.retry_after === "number" ? body.retry_after : null,
     );
   return body;
