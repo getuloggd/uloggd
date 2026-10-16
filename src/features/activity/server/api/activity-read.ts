@@ -224,6 +224,15 @@ export async function readActivity(
           : undefined,
         imageWidth: screenshot ? Number(row.width) : undefined,
         imageHeight: screenshot ? Number(row.height) : undefined,
+        thumbnailUrl: screenshot
+          ? ((row.thumbnail_url as string | null) ?? null)
+          : undefined,
+        thumbnailWidth: screenshot
+          ? ((row.thumbnail_width as number | null) ?? null)
+          : undefined,
+        thumbnailHeight: screenshot
+          ? ((row.thumbnail_height as number | null) ?? null)
+          : undefined,
         images: kind === "diary" ? journalImages.get(row.id) : undefined,
         playedOn: kind === "diary" ? String(row.played_on) : undefined,
         startedAt:

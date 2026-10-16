@@ -8,6 +8,7 @@ import {
   giveJourney,
   giveScreenshot,
   issueApiKey,
+  makeStaff,
   signIn,
   type TestAccount,
 } from "./fixtures/account";
@@ -274,6 +275,81 @@ test.describe("public profile reads", () => {
     expect(gallery.data[0].description).toBe("Visible capture 100%");
     // A visitor's read carries the flag, so a gallery can veil the capture.
     expect(gallery.data[0].sensitive).toBe(true);
+    // Who a capture is shown to is the owner's to know, and a fixture capture
+    // has no thumbnail, which a reader answers by drawing image_url.
+    expect(gallery.data[0]).not.toHaveProperty("visibility");
+    expect(gallery.data[0]).toMatchObject({
+      thumbnail_url: null,
+      thumbnail_width: null,
+      thumbnail_height: null,
+    });
+    // Every game the visitor may see, named by the catalogue, with a count.
+    expect(gallery.games).toEqual([
+      {
+        igdb_id: 900001,
+        game_slug: "e2e-game-1",
+        name: "E2E Game 01",
+        count: 1,
+      },
+    ]);
+    // A game is found by its name, and by its slug written as words.
+    for (const q of ["game 01", "e2e game 1"]) {
+      const found = await publicBody(
+        `${base}/screenshots?q=${encodeURIComponent(q)}`,
+      );
+      expect(found.matching, q).toBe(1);
+      expect(found.data[0].description, q).toBe("Visible capture 100%");
+    }
+    expect((await publicBody(`${base}/screenshots?q=nowhere`)).matching).toBe(
+      0,
+    );
+    // The owner's own read carries each capture's visibility, the private
+    // one included, and every game in name order.
+    const own = await context.request.get(`${base}/screenshots?sort=old`);
+    expect(own.status()).toBe(200);
+    const mine = await own.json();
+    expect(
+      (mine.data as { visibility: string }[]).map((shot) => shot.visibility),
+    ).toEqual(["PUBLIC", "PRIVATE"]);
+    expect((mine.games as { name: string }[]).map((game) => game.name)).toEqual(
+      ["E2E Game 01", "E2E Game 02"],
+    );
+    // A thumbnail is stored as a key and read as a URL on the media origin.
+    await fixtureQuery(
+      owner,
+      `update public.screenshots
+          set thumbnail_url = 'screenshots/' || profile_id || '/' || gen_random_uuid() || '.webp',
+              thumbnail_width = 640, thumbnail_height = 480
+        where profile_id = $1 and visibility = 'PUBLIC'`,
+      [owner.id],
+    );
+    try {
+      const thumbed = (await publicBody(`${base}/screenshots`)).data[0];
+      expect(thumbed.thumbnail_url).toMatch(
+        new RegExp(
+          `^https?://.+/screenshots/${owner.id}/[0-9a-f-]{36}\\.webp$`,
+        ),
+      );
+      expect(thumbed).toMatchObject({
+        thumbnail_width: 640,
+        thumbnail_height: 480,
+      });
+    } finally {
+      // No file stands behind that key, so the delete it queues would wait
+      // at the head of the test database's queue for ever.
+      await fixtureQuery(
+        owner,
+        `update public.screenshots
+            set thumbnail_url = null, thumbnail_width = null, thumbnail_height = null
+          where profile_id = $1`,
+        [owner.id],
+      );
+      await fixtureQuery(
+        owner,
+        "delete from public.media_delete_queue where profile_id = $1",
+        [owner.id],
+      );
+    }
     const lists = await publicBody(`${base}/lists`);
     expect(lists.data[0].count).toBe(1);
     expect(lists.data[0].covers).toHaveLength(1);
@@ -324,6 +400,46 @@ test.describe("public profile reads", () => {
       (after.data as { username: string }[]).map((row) => row.username),
     ).not.toContain(person.username);
     expect(after.total).toBe(before.total - 1);
+  });
+
+  test("a capture moderation removed is in nobody's gallery, a moderator's included", async ({
+    context,
+  }) => {
+    const owner = await createAccount("publicremoved");
+    const moderator = await createAccount("publicmoderator");
+    accounts.push(owner, moderator);
+    await giveScreenshot(owner, { game: 1, description: "Kept capture" });
+    const removed = await giveScreenshot(owner, {
+      game: 2,
+      description: "Removed capture",
+    });
+    await fixtureQuery(
+      owner,
+      "update public.screenshots set deleted_at = now() where profile_id = $1 and id = $2",
+      [owner.id, removed.id],
+    );
+    // Moderators may still read the row, for the case it belongs to; the
+    // gallery and its counts are what nobody should see it in.
+    await makeStaff(moderator);
+    await signIn(context, moderator);
+    const base = `/api/v1/profiles/${owner.username}`;
+    const read = await context.request.get(`${base}/screenshots`);
+    expect(read.status(), await read.text()).toBe(200);
+    const gallery = await read.json();
+    expect(
+      (gallery.data as { description: string }[]).map(
+        (shot) => shot.description,
+      ),
+    ).toEqual(["Kept capture"]);
+    expect(gallery).toMatchObject({ total: 1, safe_count: 1, matching: 1 });
+    expect(
+      (gallery.games as { game_slug: string }[]).map((game) => game.game_slug),
+    ).toEqual(["e2e-game-1"]);
+    const summary = await context.request.get(`${base}/summary`);
+    expect((await summary.json()).data).toMatchObject({
+      screenshots: 1,
+      screenshot_games: 1,
+    });
   });
 
   test("lists sorted by size put the biggest first on every page", async ({

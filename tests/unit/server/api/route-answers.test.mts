@@ -225,6 +225,150 @@ test("a comment thread carries the spoiler mark and who removed a reply, on both
   assert.match(wall, /comment\.contains_spoilers, comment\.removed_by_staff/);
 });
 
+test("a comment thread carries the author's and staff's spoiler marks apart, on both tables", async () => {
+  const read = (await answer("commentsOnReview")).calls.at(-1)!.sql;
+  assert.match(
+    read,
+    /contains_spoilers, removed_by_staff, author_spoilers, staff_spoilers from public\.get_content_comments\(/,
+  );
+  const wall = (await answer("commentsOnProfile")).calls.at(-1)!.sql;
+  assert.match(
+    wall,
+    /comment\.removed_by_staff, comment\.author_spoilers, comment\.staff_spoilers from public\.profile_comments comment/,
+  );
+});
+
+test("a new reply carries its author's spoiler mark, false unless asked, on both tables", async () => {
+  const marked = await answer("replyMarked");
+  assert.equal(marked.status, 201, JSON.stringify(marked.body));
+  const create = marked.calls.at(-1)!;
+  assert.match(
+    create.sql,
+    /^select id, public_id, parent_id, author_id, body, created_at, contains_spoilers, author_spoilers, staff_spoilers from public\.create_content_comment\( target_type => \$1, target_id => \$2, comment_body => \$3, parent_comment => \$4, spoilers => \$5::boolean\)$/,
+  );
+  assert.equal(create.values[4], true);
+  assert.equal(
+    (marked.body.data as Record<string, unknown>).contains_spoilers,
+    true,
+  );
+
+  const plain = await answer("replyPlain");
+  assert.equal(plain.status, 201);
+  assert.equal(plain.calls.at(-1)!.values[4], false);
+
+  // A boolean, as everywhere else in this API's JSON: the word is refused
+  // before anything is written.
+  const text = await answer("replyMarkedText");
+  refused(text, 400, "invalid_request");
+  assert.equal(text.calls.length, 0);
+
+  const wall = await answer("replyOnWallMarked");
+  assert.equal(wall.status, 201, JSON.stringify(wall.body));
+  const onWall = wall.calls.at(-1)!;
+  assert.match(
+    onWall.sql,
+    /from public\.create_profile_comment\( target_profile => \$1, comment_body => \$2, parent_comment => \$3, spoilers => \$4::boolean\)$/,
+  );
+  assert.equal(onWall.values[3], true);
+});
+
+test("rewriting a reply keeps its author's mark unless the body names one", async () => {
+  // Absent and null are the same: the database keeps the mark it has, so a
+  // client that has never heard of the field cannot clear it by editing.
+  for (const name of ["rewriteKeeps", "rewriteNull"]) {
+    const found = await answer(name);
+    assert.equal(found.status, 200, JSON.stringify(found.body));
+    const update = found.calls.at(-1)!;
+    assert.match(
+      update.sql,
+      /contains_spoilers, author_spoilers, staff_spoilers from public\.update_content_comment\( target_comment => \$1, comment_body => \$2, spoilers => \$3::boolean\)$/,
+    );
+    assert.equal(update.values[2], null, name);
+  }
+  const cleared = await answer("rewriteClears");
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.calls.at(-1)!.values[2], false);
+  const number = await answer("rewriteMarkedNumber");
+  refused(number, 400, "invalid_request");
+  assert.equal(number.calls.length, 0);
+});
+
+test("a gallery lists every game by its catalogue name with a count, and finds a game by name", async () => {
+  const { owner } = await probe();
+  const found = await answer("galleryVisitor");
+  assert.equal(found.status, 200, JSON.stringify(found.body));
+  // By name, the game the catalogue forgot by the words of its slug, each
+  // with how many captures it has.
+  assert.deepEqual(found.body.games, [
+    {
+      igdb_id: 900_002,
+      game_slug: "alpha-quest",
+      count: 1,
+      name: "Alpha Quest",
+    },
+    { igdb_id: 900_003, game_slug: "lost-game", count: 2, name: null },
+    { igdb_id: 900_001, game_slug: "zeta-saga", count: 3, name: "Zeta Saga" },
+  ]);
+  const games = found.calls.find((call) =>
+    call.sql.startsWith("select igdb_id,game_slug,count(*)"),
+  )!;
+  assert.match(
+    games.sql,
+    /where profile_id = \$1 and deleted_at is null group by igdb_id,game_slug$/,
+  );
+
+  const page = found.calls.find((call) =>
+    call.sql.startsWith("select id,public_id"),
+  )!;
+  // q=saga is Zeta Saga's name in the catalogue, so its id is searched for
+  // too, beside the description and the slug with or without its hyphens.
+  assert.deepEqual(page.values.slice(0, 5), [
+    owner,
+    null,
+    null,
+    "%saga%",
+    [900_001],
+  ]);
+  assert.match(
+    page.sql,
+    /where profile_id = \$1 and deleted_at is null and .* or replace\(game_slug, '-', ' '\) ilike \$4 or igdb_id = any\(\$5::int\[\]\)\)/,
+  );
+  assert.match(page.sql, /thumbnail_url,thumbnail_width,thumbnail_height/);
+  // Only the owner is told who each capture is shown to.
+  assert.doesNotMatch(page.sql, /visibility/);
+  const totals = found.calls.find((call) =>
+    call.sql.startsWith("select count(*)::int as total"),
+  )!;
+  assert.match(totals.sql, /where profile_id = \$1 and deleted_at is null$/);
+  const matching = found.calls.find((call) =>
+    call.sql.startsWith("select count(*)::int as count"),
+  )!;
+  assert.match(matching.sql, /where profile_id = \$1 and deleted_at is null/);
+
+  // The thumbnail is stored as a key and answered as a URL.
+  const [shot] = found.body.data as Record<string, unknown>[];
+  assert.match(
+    String(shot.thumbnail_url),
+    new RegExp(`^https?://.+/screenshots/${owner}/[0-9a-f-]{36}\\.webp$`),
+  );
+  assert.equal(shot.thumbnail_width, 640);
+  // games=1 hands over the page's games from the same lookup.
+  assert.deepEqual(
+    (found.body.catalog as { id: number }[]).map((game) => game.id),
+    [900_001],
+  );
+
+  const own = await answer("galleryOwner");
+  assert.equal(own.status, 200, JSON.stringify(own.body));
+  const ownPage = own.calls.find((call) =>
+    call.sql.startsWith("select id,public_id"),
+  )!;
+  assert.match(ownPage.sql, /created_at,visibility from public\.screenshots/);
+  // Nothing searched, so no game is looked for by name.
+  assert.deepEqual(ownPage.values.slice(3, 5), [null, []]);
+  assert.equal(own.body.catalog, undefined);
+});
+
 test("people search leaves suspended accounts out of the page and of the total", async () => {
   const found = await answer("people");
   assert.equal(found.status, 200);

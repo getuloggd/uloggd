@@ -17,7 +17,11 @@ Una respuesta eliminada no sale de la lista: queda en su lugar, con
 `body` vacío y `deleted_at` lleno, porque la conversación es un árbol y
 las respuestas a ella volverían como raíces. `removed_by_staff` dice si
 la eliminó moderación, y no su autor o el dueño de lo que comenta.
-`contains_spoilers` dice que moderación marcó la respuesta como
-spoiler: pregunta antes de mostrarla.
+
+`contains_spoilers` dice que la respuesta revela algo: pregunta antes
+de mostrarla. Son dos marcas, y basta una: la del autor, que la pone al
+responder o al reescribir (`author_spoilers`), y la de moderación
+(`staff_spoilers`), que el autor no puede deshacer. Reescribir sin
+enviar `contains_spoilers` deja la marca del autor como está.
 
 <Resource slug="comments" />

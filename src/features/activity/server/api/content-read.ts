@@ -21,7 +21,7 @@ const SELECTS = {
   screenshot: {
     table: "screenshots",
     columns:
-      "image_url,description,contains_spoilers,sensitive,visibility,comments_scope,width,height,deleted_at",
+      "image_url,thumbnail_url,thumbnail_width,thumbnail_height,description,contains_spoilers,sensitive,visibility,comments_scope,width,height,deleted_at",
   },
   journey: { table: "journeys", columns: "title" },
 } as const;

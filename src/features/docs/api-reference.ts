@@ -2420,9 +2420,9 @@ export const RESOURCES: Resource[] = [
         scope: "screenshots.read",
         bucket: "read",
         summary: [
-          "Uma captura visível e seu autor. Capturas removidas não aparecem.",
-          "A visible screenshot and its author. Removed screenshots do not appear.",
-          "Una captura visible y su autor. Las capturas eliminadas no aparecen.",
+          "Uma captura visível e seu autor. Capturas removidas não aparecem. Traz a miniatura como a listagem do dono: thumbnail_url, thumbnail_width e thumbnail_height, ou null.",
+          "A visible screenshot and its author. Removed screenshots do not appear. It carries the thumbnail as the owner's listing does: thumbnail_url, thumbnail_width and thumbnail_height, or null.",
+          "Una captura visible y su autor. Las capturas eliminadas no aparecen. Trae la miniatura como el listado del dueño: thumbnail_url, thumbnail_width y thumbnail_height, o null.",
         ],
       },
       {
@@ -2431,9 +2431,9 @@ export const RESOURCES: Resource[] = [
         scope: "screenshots.read",
         bucket: "read",
         summary: [
-          "As capturas do dono, mais recentes primeiro. As removidas ficam de fora.",
-          "The owner's screenshots, newest first. Removed ones are left out.",
-          "Las capturas del dueño, las más recientes primero. Las eliminadas quedan fuera.",
+          "As capturas do dono, mais recentes primeiro. As removidas ficam de fora. Cada uma traz image_url, a imagem inteira, e thumbnail_url com thumbnail_width e thumbnail_height: uma miniatura WebP de até 640 pixels de largura para grades e cartões, ou null numa captura que ainda não tem uma, e então use image_url.",
+          "The owner's screenshots, newest first. Removed ones are left out. Each carries image_url, the whole picture, and thumbnail_url with thumbnail_width and thumbnail_height: a WebP of at most 640 pixels across for grids and cards, or null on a capture that has none yet, when image_url is the one to use.",
+          "Las capturas del dueño, las más recientes primero. Las eliminadas quedan fuera. Cada una trae image_url, la imagen entera, y thumbnail_url con thumbnail_width y thumbnail_height: una miniatura WebP de hasta 640 píxeles de ancho para cuadrículas y tarjetas, o null en una captura que todavía no tiene una, y entonces usa image_url.",
         ],
       },
       {
@@ -2442,9 +2442,9 @@ export const RESOURCES: Resource[] = [
         scope: "screenshots.write",
         bucket: "write",
         summary: [
-          "Publica uma imagem, como multipart/form-data e não JSON. Ela é reconvertida para WebP e cabida dentro de 2560 por 2560, nunca ampliada. Responde 201. Uma conta pode publicar vinte por hora, contadas à parte da cota da chave, porque imagem custa armazenamento e não uma linha.",
-          "Publish a picture, as multipart/form-data rather than JSON. It is re-encoded to WebP and fitted inside 2560 by 2560, never enlarged. Answers 201. An account may publish twenty an hour, counted apart from the key's allowance because a picture costs storage rather than a row.",
-          "Publica una imagen, como multipart/form-data y no JSON. Se reconvierte a WebP y se ajusta dentro de 2560 por 2560, nunca se amplía. Responde 201. Una cuenta puede publicar veinte por hora, contadas aparte de la cuota de la llave, porque una imagen cuesta almacenamiento y no una fila.",
+          "Publica uma imagem, como multipart/form-data e não JSON. Ela é reduzida para caber em 1920 por 1080, nunca ampliada, e guardada como um AVIF de cerca de 650 KB; uma que passe de 2 MB mesmo assim é recusada. Ao lado vai uma miniatura WebP de até 640 pixels de largura. Responde 201 com a captura, inclusive thumbnail_url, thumbnail_width e thumbnail_height, que são null quando a miniatura não pôde ser feita: a captura é publicada assim mesmo. Uma conta pode publicar vinte por hora, contadas à parte da cota da chave, porque imagem custa armazenamento e não uma linha.",
+          "Publish a picture, as multipart/form-data rather than JSON. It is shrunk to fit 1920 by 1080, never enlarged, and stored as an AVIF of about 650 KB; one still over 2 MB after that is refused. A WebP thumbnail of at most 640 pixels across is stored beside it. Answers 201 with the capture, thumbnail_url, thumbnail_width and thumbnail_height included, which are null when the thumbnail could not be made: the capture is published anyway. An account may publish twenty an hour, counted apart from the key's allowance because a picture costs storage rather than a row.",
+          "Publica una imagen, como multipart/form-data y no JSON. Se reduce para caber en 1920 por 1080, nunca se amplía, y se guarda como un AVIF de unos 650 KB; una que siga por encima de 2 MB se rechaza. Al lado va una miniatura WebP de hasta 640 píxeles de ancho. Responde 201 con la captura, incluidos thumbnail_url, thumbnail_width y thumbnail_height, que son null cuando la miniatura no se pudo hacer: la captura se publica igual. Una cuenta puede publicar veinte por hora, contadas aparte de la cuota de la llave, porque una imagen cuesta almacenamiento y no una fila.",
         ],
         body: [
           {
@@ -2452,9 +2452,9 @@ export const RESOURCES: Resource[] = [
             type: "file",
             required: true,
             note: [
-              "JPEG, PNG ou WebP. No mínimo 160 por 160, no máximo 12 MB.",
-              "JPEG, PNG or WebP. At least 160 by 160, at most 12 MB.",
-              "JPEG, PNG o WebP. Mínimo 160 por 160, máximo 12 MB.",
+              "JPEG, PNG, WebP, GIF ou AVIF, até 15 MB e 40 milhões de pixels, com o conteúdo do tipo enviado. Uma imagem animada é recusada.",
+              "JPEG, PNG, WebP, GIF or AVIF, up to 15 MB and 40 million pixels, its content of the type sent. An animated picture is refused.",
+              "JPEG, PNG, WebP, GIF o AVIF, hasta 15 MB y 40 millones de píxeles, con el contenido del tipo enviado. Una imagen animada se rechaza.",
             ],
           },
           { name: "igdb_id", type: "integer", required: true, note: GAME_ID },
@@ -3524,9 +3524,9 @@ export const RESOURCES: Resource[] = [
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Atividade visível. Filtros: profile, profiles, game, kinds, q, rating, spoilers, order, before, limit (1 a 180), offset (uma categoria).",
-          "Visible activity. Filters: profile, profiles, game, kinds, q, rating, spoilers, order, before, limit (1 to 180), offset (one kind).",
-          "Actividad visible. Filtros: profile, profiles, game, kinds, q, rating, spoilers, order, before, limit (1 a 180), offset (un tipo).",
+          "Atividade visível. Filtros: profile, profiles, game, kinds, q, rating, spoilers, order, before, limit (1 a 180), offset (uma categoria). Uma captura traz imageUrl, a imagem inteira, e thumbnailUrl com thumbnailWidth e thumbnailHeight, uma miniatura WebP de até 640 pixels de largura, ou null quando ainda não tem uma.",
+          "Visible activity. Filters: profile, profiles, game, kinds, q, rating, spoilers, order, before, limit (1 to 180), offset (one kind). A capture carries imageUrl, the whole picture, and thumbnailUrl with thumbnailWidth and thumbnailHeight, a WebP of at most 640 pixels across, or null when it has none yet.",
+          "Actividad visible. Filtros: profile, profiles, game, kinds, q, rating, spoilers, order, before, limit (1 a 180), offset (un tipo). Una captura trae imageUrl, la imagen entera, y thumbnailUrl con thumbnailWidth y thumbnailHeight, una miniatura WebP de hasta 640 píxeles de ancho, o null cuando todavía no tiene una.",
         ],
       },
       {
@@ -3546,9 +3546,9 @@ export const RESOURCES: Resource[] = [
         scope: "screenshots.read",
         bucket: "read",
         summary: [
-          "Galeria paginada (48 por página), contagens, jogos e interações. Cada captura traz contains_spoilers e sensitive (verdadeiro quando o autor ou a verificação automática a marcou: mostre atrás de um aviso). Filtros: page, q, spoilers (all/safe/spoilers), sort (new/old), game.",
-          "Paged gallery (48 per page), counts, games and interactions. Each capture carries contains_spoilers and sensitive (true when the author or the automatic check marked it: show it behind a warning). Filters: page, q, spoilers (all/safe/spoilers), sort (new/old), game.",
-          "Galería paginada (48 por página), recuentos, juegos e interacciones. Cada captura trae contains_spoilers y sensitive (verdadero cuando el autor o la verificación automática la marcó: muéstrala tras un aviso). Filtros: page, q, spoilers (all/safe/spoilers), sort (new/old), game.",
+          "Galeria paginada (48 por página), contagens, jogos e interações. Cada captura traz contains_spoilers e sensitive (verdadeiro quando o autor ou a verificação automática a marcou: mostre atrás de um aviso), e thumbnail_url com thumbnail_width e thumbnail_height, uma miniatura WebP de até 640 pixels de largura para a grade, ou null numa captura que ainda não tem uma, e então use image_url. Quem lê a própria galeria recebe também a visibility de cada captura. total, safe_count e spoiler_count contam a galeria inteira, e matching o que os filtros acham; uma captura removida pela moderação não entra em nenhum. games são todos os jogos da galeria, não só os da página, em ordem de nome, cada um com igdb_id, game_slug, name (o nome no catálogo, ou null quando o catálogo já não conhece o jogo) e count, quantas capturas dele quem lê pode ver. Filtros: page, q (na descrição, no nome do jogo ou no seu slug, com espaços ou hífens), spoilers (all/safe/spoilers), sort (new/old), game (um game_slug). games=1 acrescenta catalog, a entrada do catálogo de cada jogo da página.",
+          "Paged gallery (48 per page), counts, games and interactions. Each capture carries contains_spoilers and sensitive (true when the author or the automatic check marked it: show it behind a warning), and thumbnail_url with thumbnail_width and thumbnail_height, a WebP of at most 640 pixels across for the grid, or null on a capture that has none yet, when image_url is the one to use. Whoever reads their own gallery also gets each capture's visibility. total, safe_count and spoiler_count count the whole gallery, and matching what the filters find; a capture moderation removed is in none of them. games is every game in the gallery, not only the page's, ordered by name, each with igdb_id, game_slug, name (the catalogue's, or null when the catalogue no longer knows the game) and count, how many of its captures the reader may see. Filters: page, q (in the description, the game's name or its slug, with spaces or hyphens), spoilers (all/safe/spoilers), sort (new/old), game (a game_slug). games=1 adds catalog, the catalogue entry of every game on the page.",
+          "Galería paginada (48 por página), recuentos, juegos e interacciones. Cada captura trae contains_spoilers y sensitive (verdadero cuando el autor o la verificación automática la marcó: muéstrala tras un aviso), y thumbnail_url con thumbnail_width y thumbnail_height, una miniatura WebP de hasta 640 píxeles de ancho para la cuadrícula, o null en una captura que todavía no tiene una, y entonces usa image_url. Quien lee su propia galería recibe también la visibility de cada captura. total, safe_count y spoiler_count cuentan la galería entera, y matching lo que encuentran los filtros; una captura eliminada por moderación no entra en ninguno. games son todos los juegos de la galería, no solo los de la página, por orden de nombre, cada uno con igdb_id, game_slug, name (el nombre del catálogo, o null cuando el catálogo ya no conoce el juego) y count, cuántas capturas suyas puede ver quien lee. Filtros: page, q (en la descripción, el nombre del juego o su slug, con espacios o guiones), spoilers (all/safe/spoilers), sort (new/old), game (un game_slug). games=1 añade catalog, la entrada del catálogo de cada juego de la página.",
         ],
       },
       {
@@ -3933,9 +3933,9 @@ export const RESOURCES: Resource[] = [
         scope: "comments.read",
         bucket: "read",
         summary: [
-          "As respostas em algo, das mais antigas para as mais novas, com o autor de cada uma e a contagem de curtidas. Uma resposta removida continua no lugar, com body vazio e deleted_at preenchido, para que as respostas a ela não percam a conversa; removed_by_staff diz se foi a moderação que a removeu, e não o autor ou o dono do que ela comenta. contains_spoilers diz que a moderação a marcou como spoiler, para perguntar antes de mostrar.",
-          "The replies on something, oldest first, with each one's author and its like count. A removed reply stays in its place, with an empty body and deleted_at set, so the replies to it keep their thread; removed_by_staff says whether moderation removed it, rather than its author or the owner of what it sits under. contains_spoilers says moderation marked it as a spoiler, to ask before showing it.",
-          "Las respuestas en algo, de las más antiguas a las más nuevas, con el autor de cada una y su cuenta de me gusta. Una respuesta eliminada sigue en su lugar, con body vacío y deleted_at lleno, para que las respuestas a ella no pierdan el hilo; removed_by_staff dice si la eliminó moderación, y no su autor o el dueño de lo que comenta. contains_spoilers dice que moderación la marcó como spoiler, para preguntar antes de mostrarla.",
+          "As respostas em algo, das mais antigas para as mais novas, com o autor de cada uma e a contagem de curtidas. Uma resposta removida continua no lugar, com body vazio e deleted_at preenchido, para que as respostas a ela não percam a conversa; removed_by_staff diz se foi a moderação que a removeu, e não o autor ou o dono do que ela comenta. contains_spoilers diz que a resposta revela algo, para perguntar antes de mostrar: é verdadeiro quando o autor ou a moderação a marcou como spoiler. As duas marcas vêm também separadas, author_spoilers a do autor e staff_spoilers a da moderação, que o autor não desfaz.",
+          "The replies on something, oldest first, with each one's author and its like count. A removed reply stays in its place, with an empty body and deleted_at set, so the replies to it keep their thread; removed_by_staff says whether moderation removed it, rather than its author or the owner of what it sits under. contains_spoilers says the reply gives something away, to ask before showing it: it is true when its author or moderation marked it as a spoiler. The two marks also come apart, author_spoilers the author's and staff_spoilers moderation's, which the author cannot undo.",
+          "Las respuestas en algo, de las más antiguas a las más nuevas, con el autor de cada una y su cuenta de me gusta. Una respuesta eliminada sigue en su lugar, con body vacío y deleted_at lleno, para que las respuestas a ella no pierdan el hilo; removed_by_staff dice si la eliminó moderación, y no su autor o el dueño de lo que comenta. contains_spoilers dice que la respuesta revela algo, para preguntar antes de mostrarla: es verdadero cuando su autor o moderación la marcó como spoiler. Las dos marcas vienen también por separado, author_spoilers la del autor y staff_spoilers la de moderación, que el autor no puede deshacer.",
         ],
         query: [
           {
@@ -4001,6 +4001,15 @@ export const RESOURCES: Resource[] = [
               "La respuesta a la que esta contesta. La conversación tiene un límite de profundidad, y pasarlo es un 400.",
             ],
           },
+          {
+            name: "contains_spoilers",
+            type: "boolean",
+            note: [
+              "true quando a resposta revela algo, para que quem lê seja avisado antes de abri-la. É a marca do próprio autor; por padrão, false.",
+              "true when the reply gives something away, so readers are asked before it opens. It is the author's own mark; false by default.",
+              "true cuando la respuesta revela algo, para que quien lee sea avisado antes de abrirla. Es la marca del propio autor; false por defecto.",
+            ],
+          },
         ],
       },
       {
@@ -4015,6 +4024,15 @@ export const RESOURCES: Resource[] = [
         ],
         body: [
           { name: "body", type: "string", required: true, note: upTo(2000) },
+          {
+            name: "contains_spoilers",
+            type: "boolean",
+            note: [
+              "A marca de spoiler do autor. Sem ele, ou com null, a marca fica como está. false tira só a do autor: uma resposta que a moderação marcou continua com contains_spoilers verdadeiro.",
+              "The author's spoiler mark. Without it, or with null, the mark stays as it is. false removes only the author's: a reply moderation marked keeps contains_spoilers true.",
+              "La marca de spoiler del autor. Sin él, o con null, la marca queda como está. false quita solo la del autor: una respuesta que moderación marcó sigue con contains_spoilers verdadero.",
+            ],
+          },
         ],
       },
       {

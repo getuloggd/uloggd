@@ -59,12 +59,14 @@ export async function readProfileSummary(client: PoolClient, username: string) {
       -- is reading it. Through the table, so a run whose sessions are all
       -- private is not counted for a stranger.
       (select count(*)::int from public.journeys where profile_id = target.id) as journeys,
-      (select count(*)::int from public.screenshots where profile_id = target.id) as screenshots,
+      -- A capture moderation removed is still readable to moderators, for
+      -- the case, but it is in nobody's gallery, so it is not counted in one.
+      (select count(*)::int from public.screenshots where profile_id = target.id and deleted_at is null) as screenshots,
       -- What the gallery page says about itself beyond how many there are:
       -- across how many games, and how many of them are behind a spoiler
       -- cover. One row of aggregates either way.
-      (select count(distinct igdb_id)::int from public.screenshots where profile_id = target.id) as screenshot_games,
-      (select count(*)::int from public.screenshots where profile_id = target.id and contains_spoilers) as screenshot_spoilers,
+      (select count(distinct igdb_id)::int from public.screenshots where profile_id = target.id and deleted_at is null) as screenshot_games,
+      (select count(*)::int from public.screenshots where profile_id = target.id and deleted_at is null and contains_spoilers) as screenshot_spoilers,
       (select count(*)::int from public.follows where following_id = target.id) as followers,
       (select count(*)::int from public.follows where follower_id = target.id) as following,
       exists(select 1 from public.follows where following_id = target.id and follower_id = private.current_profile_id()) as viewer_follows,

@@ -78,6 +78,7 @@ export const PATCH = apiRoute({
                 updated_at = now()
           where id = $1 and deleted_at is null
         returning id, public_id, igdb_id, game_slug, description, image_url,
+                  thumbnail_url, thumbnail_width, thumbnail_height,
                   width, height, contains_spoilers, sensitive, visibility,
                   comments_scope, updated_at`,
         [id, description, spoilers, sensitive, visibility],

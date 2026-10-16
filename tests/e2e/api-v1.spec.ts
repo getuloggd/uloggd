@@ -923,8 +923,15 @@ test.describe("api v1", () => {
       data: { on: "review", id: reviewId, body: "First." },
     });
     expect(said.status(), await said.text()).toBe(201);
-    const commentId = (await said.json()).data.id;
+    const first = (await said.json()).data;
+    const commentId = first.id;
+    expect(first).toMatchObject({
+      contains_spoilers: false,
+      author_spoilers: false,
+      staff_spoilers: false,
+    });
 
+    // The author marks their own reply as a spoiler as they write it.
     const reply = await request.post("/api/v1/comments", {
       headers: bearer(key.token),
       data: {
@@ -932,9 +939,26 @@ test.describe("api v1", () => {
         id: reviewId,
         body: "Answering myself.",
         parent_id: commentId,
+        contains_spoilers: true,
       },
     });
     expect(reply.status(), await reply.text()).toBe(201);
+    const replyId = (await reply.json()).data.id;
+    expect((await reply.json()).data).toMatchObject({
+      contains_spoilers: true,
+      author_spoilers: true,
+      staff_spoilers: false,
+    });
+    const notABoolean = await request.post("/api/v1/comments", {
+      headers: bearer(key.token),
+      data: {
+        on: "review",
+        id: reviewId,
+        body: "Words.",
+        contains_spoilers: "yes",
+      },
+    });
+    expect(notABoolean.status()).toBe(400);
 
     const listed = await request.get(
       `/api/v1/comments?on=review&id=${reviewId}`,
@@ -951,10 +975,16 @@ test.describe("api v1", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].body).toBe("First.");
     expect(rows[1].parent_id).toBe(commentId);
-    // Neither flag is set until moderation sets it.
+    // The first carries no flag; the reply its author's mark, apart from
+    // staff's.
     expect(rows[0]).toMatchObject({
       contains_spoilers: false,
       removed_by_staff: false,
+    });
+    expect(rows[1]).toMatchObject({
+      contains_spoilers: true,
+      author_spoilers: true,
+      staff_spoilers: false,
     });
 
     // The id alone is enough: the route finds which of the two tables it is in.
@@ -964,6 +994,39 @@ test.describe("api v1", () => {
     });
     expect(edited.status(), await edited.text()).toBe(200);
     expect((await edited.json()).data.body).toBe("First, rewritten.");
+
+    // An edit that does not name the mark keeps it, and one that does
+    // changes the author's alone.
+    const kept = await request.patch(`/api/v1/comments/${replyId}`, {
+      headers: bearer(key.token),
+      data: { body: "Answering myself, again." },
+    });
+    expect(kept.status(), await kept.text()).toBe(200);
+    expect((await kept.json()).data.contains_spoilers).toBe(true);
+    const unmarked = await request.patch(`/api/v1/comments/${replyId}`, {
+      headers: bearer(key.token),
+      data: { body: "Answering myself, again.", contains_spoilers: false },
+    });
+    expect((await unmarked.json()).data).toMatchObject({
+      contains_spoilers: false,
+      author_spoilers: false,
+    });
+    // A moderator's mark is not the author's to clear.
+    await fixtureQuery(
+      owner,
+      "update public.content_comments set staff_spoilers = true where author_id = $1 and id = $2",
+      [owner.id, commentId],
+    );
+    const staffMarked = await request.patch(`/api/v1/comments/${commentId}`, {
+      headers: bearer(key.token),
+      data: { body: "First, rewritten.", contains_spoilers: false },
+    });
+    expect(staffMarked.status(), await staffMarked.text()).toBe(200);
+    expect((await staffMarked.json()).data).toMatchObject({
+      contains_spoilers: true,
+      author_spoilers: false,
+      staff_spoilers: true,
+    });
 
     const liked = await request.post("/api/v1/likes", {
       headers: bearer(key.token),
@@ -1002,6 +1065,24 @@ test.describe("api v1", () => {
     expect(onWall[0]).toMatchObject({
       contains_spoilers: false,
       removed_by_staff: false,
+    });
+    // The author's mark works the same on a profile's wall.
+    const wallMarked = await request.patch(`/api/v1/comments/${wallId}`, {
+      headers: bearer(key.token),
+      data: { body: "On my own wall.", contains_spoilers: true },
+    });
+    expect(wallMarked.status(), await wallMarked.text()).toBe(200);
+    const markedWall = (
+      await (
+        await request.get(`/api/v1/comments?on=profile&id=${owner.username}`, {
+          headers: bearer(key.token),
+        })
+      ).json()
+    ).data;
+    expect(markedWall[0]).toMatchObject({
+      contains_spoilers: true,
+      author_spoilers: true,
+      staff_spoilers: false,
     });
 
     const goneWall = await request.delete(`/api/v1/comments/${wallId}`, {
