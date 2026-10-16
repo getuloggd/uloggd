@@ -559,7 +559,7 @@ move into the site only in the counsel revision (2i).
 | Switch                    | Its legal text live                                                                                                                   | Also before                                                                                                                                                                                                                                                                                                                                         |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `allow_idn`               | Developer Terms section 1, the IDN paragraph                                                                                          | the 2b build on both replicas (an older replica's routes refuse every `xn--` host)                                                                                                                                                                                                                                                                  |
-| `network_lookups`         | Developer Terms section 3 (the checks) and the Privacy Policy paragraph on lookups; the RIPD, LIA and record of processing cover them | RIPEstat's terms of use and IANA's RDAP bootstrap terms read, and the email to `stat@ripe.net` sent, by the owner (Network lookups, "Before turning it on"); the endpoints and the fields the code reads were checked against the live documentation on 2026-10-15                                                                                  |
+| `network_lookups`         | Developer Terms section 3 (the checks) and the Privacy Policy paragraph on lookups; the RIPD, LIA and record of processing cover them | RIPEstat's terms of use and IANA's RDAP bootstrap terms read, and the email to `stat@ripe.net` sent (2026-10-15, ticket STAT-359), by the owner (Network lookups, "Before turning it on"); the endpoints and the fields the code reads were checked against the live documentation on 2026-10-15                                                    |
 | `min_domain_age_days` > 0 | as `network_lookups`                                                                                                                  | `network_lookups` on: the age comes from RDAP                                                                                                                                                                                                                                                                                                       |
 | `report_hold_mode`        | Developer Terms section 8 (report holds), the Terms of Use line on reports and the Privacy Policy paragraph on report weight          | the 2b build on both replicas (only its worker settles holds); a reviewer reachable to decide holds within a day; `child_safety` before `all`; the threshold and both caps chosen knowing what fills them (at the defaults, five accounts fill the child safety cap, one hold each a day, and two the volume cap: Report holds, "What fills a cap") |
 | `open_publishing`         | Developer Terms section 2 with a new version, published by the 2i migration (`open_publishing_min_terms`)                             | the ECA Digital opinion and the other legal gates (`arcade.md` 14); a second named reviewer with a passkey; `report_hold_mode` at least `child_safety`; preferably `network_lookups` on with a domain age, so accounts that are not invited are judged on their domain                                                                              |
@@ -664,6 +664,10 @@ running at the same moment on one replica are not limited together, so a
 burst of them can pass 8 from that replica's address. What RIPEstat refuses
 is recorded as an error (`rate_limited` for a 429) and asked again after an
 hour; the queries below show how often.
+
+The email was sent on 2026-10-15 and RIPE NCC acknowledged it as ticket
+STAT-359. If their answer asks for a registration or a change (another
+`sourceapp`, a lower rate), it comes before turning the switch on.
 
 The endpoints the code calls were checked against the live documentation on
 2026-10-15: `https://stat.ripe.net/data/network-info/data.json?resource=<ip>`
@@ -894,13 +898,15 @@ does.
 
 ## Owner to-dos (phase 2b)
 
-- [ ] Apply 0130, 0131 and 0132 in production before the build
+- [x] Apply 0130, 0131 and 0132 in production before the build
       (`npm run db:apply`, when the owner asks). Replica health enforces it
-      (below).
-- [ ] Read RIPEstat's and IANA's terms of use, and email `stat@ripe.net`
-      with the `sourceapp` (`uloggd-arcade`) and a contact address, before
-      turning `network_lookups` on ("Network lookups"). The endpoint names
-      were checked on 2026-10-15.
+      (below). Applied on 2026-10-15.
+- [x] Email `stat@ripe.net` with the `sourceapp` (`uloggd-arcade`) and a
+      contact address, before turning `network_lookups` on ("Network
+      lookups"). Sent on 2026-10-15; RIPE NCC acknowledged it as ticket
+      STAT-359, and their answer is awaited in the owner's mailbox.
+- [ ] Read RIPEstat's and IANA's terms of use before turning
+      `network_lookups` on. The endpoint names were checked on 2026-10-15.
 - [ ] Send `docs/legal/arcade-phase-2-drafts.md` to counsel; each switch
       waits for its text.
 - [ ] Decide the decisions still open ("Open decisions, phase 2b"), or
