@@ -15,6 +15,7 @@ import {
   useOwnClientAddress,
   type TestAccount,
 } from "./fixtures/account";
+import { signInVerified } from "./fixtures/arcade";
 
 /**
  * "Mudar de conta" in the browser: the add mode of the login page, a second
@@ -166,8 +167,10 @@ test.describe("Mudar de conta", () => {
     await expect(page.locator("[data-last-used]")).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Voltar/ })).toHaveCount(0);
 
-    // The second account signs in on it.
-    await signIn(context, second);
+    // The second account signs in on it, with its code, as the form would
+    // ask: a session that has not given it acts as nobody, and would only
+    // reach the code step.
+    await signInVerified(context, second);
     await readAccounts(context, origin);
     await page.goto("/pt-BR");
     expect(await viewerOf(page)).toBe(second.id);

@@ -18,6 +18,8 @@ const PROBE = path.join(
 );
 
 type Answer = {
+  given: string | null;
+  actedAs: string | null;
   status: number;
   body: { data?: unknown; error?: { code: string; reason?: string } } | null;
   ran: boolean;
@@ -98,4 +100,45 @@ test("a copy the browser may keep is kept per credential", async () => {
     assert.equal(answers[name].cacheControl, null, name);
     assert.equal(answers[name].vary, null, name);
   }
+});
+
+test("a session owing its second factor is nobody: refused, or answered as anybody", async () => {
+  const answers = await probe();
+  // A switch into a two-factor account owes the code every time. Until it is
+  // given, nothing that belongs to the account is read or written, whether
+  // or not the database has a rule for that table.
+  for (const name of ["owesRead", "owesWrite", "owesUnnamed"]) {
+    const answer = answers[name];
+    assert.equal(answer.status, 403, name);
+    assert.equal(answer.body?.error?.code, "forbidden", name);
+    assert.equal(answer.body?.error?.reason, "mfa_required", name);
+    assert.equal(answer.ran, false, `${name} reached the handler`);
+    assert.equal(answer.actedAs, null, name);
+  }
+  // A tab still showing another account is told to reload, as before.
+  assert.equal(answers.owesStale.status, 409);
+  assert.equal(answers.owesStale.body?.error?.reason, "account_changed");
+  assert.equal(answers.owesStale.ran, false);
+  // A public route answers as it would anybody, and the browser keeps no
+  // copy of it: after the code the cookies are the same, and the account
+  // would read the anonymous answer back.
+  for (const name of ["owesPublicRead", "owesPublicWrite", "owesShared"]) {
+    const answer = answers[name];
+    assert.equal(answer.status, 200, name);
+    assert.equal(answer.ran, true, name);
+    assert.equal(answer.given, null, `${name} was handed the account`);
+    assert.equal(answer.actedAs, null, `${name} ran as the account`);
+    assert.equal(answer.cacheControl, null, name);
+    assert.equal(answer.vary, null, name);
+  }
+  // A session that gave its code acts as itself.
+  assert.equal(answers.signedInOwned.status, 200);
+  assert.equal(
+    answers.signedInOwned.given,
+    "00000000-0000-4000-8000-00000000000a",
+  );
+  assert.equal(
+    answers.signedInOwned.actedAs,
+    "00000000-0000-4000-8000-00000000000a",
+  );
 });

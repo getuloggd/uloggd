@@ -105,10 +105,14 @@ test("the refusal reads as a changed account and nothing else does", () => {
   assert.equal(isAccountChanged(new Error("account_changed")), false);
 });
 
-test("the locale layout writes the viewer meta from the signed-in account", async () => {
+test("the locale layout writes the viewer meta from the browser's active account", async () => {
+  // The session's account, also while it owes its second factor and the
+  // page acts as nobody (`getAuthUser` is null): the code step is that
+  // account's page, and the other tabs follow the browser to it once.
   const layout = await readFile("src/app/[lang]/layout.tsx", "utf8");
   assert.match(
     layout,
-    /<meta name=\{VIEWER_META\} content=\{viewer\?\.id \?\? ""\} \/>/,
+    /const active = \(await getAuthSession\(\)\)\?\.user\.id \?\? "";/,
   );
+  assert.match(layout, /<meta name=\{VIEWER_META\} content=\{active\} \/>/);
 });

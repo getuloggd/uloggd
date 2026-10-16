@@ -3,7 +3,9 @@ import { mock } from "node:test";
 /**
  * Runs `src/proxy.ts` against the Arcade player paths, for
  * `tests/unit/proxy-player.test.mts` (and the login page's add mode, for
- * `tests/unit/proxy-add-account.test.mts`), and prints what each request was
+ * `tests/unit/proxy-add-account.test.mts`, and a session owing its second
+ * factor, for `tests/unit/proxy-second-factor.test.mts`), and prints what
+ * each request was
  * answered with. A child process because the module mocks must be in place
  * before the proxy is imported, `ULOGGD_E2E` is read once at import, and the
  * locale list is `server-only`.
@@ -35,13 +37,20 @@ type Case = {
    */
   site?: string;
   headers?: Record<string, string>;
-  session?: "none" | "signed-in" | "owes-mfa" | "throws";
+  /**
+   * `owes-mfa`: an account with two-factor whose session has not given the
+   * code. `owes-reenrollment`: an account only marked for re-enrolment, with
+   * no code it could give.
+   */
+  session?: "none" | "signed-in" | "owes-mfa" | "owes-reenrollment" | "throws";
   policy?: Policy;
 };
 
 let session: Case["session"] = "none";
 let policy: Policy = { status: 200, body: {} };
 const reached: string[] = [];
+/** The account reads the proxy made through `apiReader`. */
+const reads: string[] = [];
 
 function sessionFor(kind: Case["session"]): Session | null {
   if (kind === "none" || kind === undefined) return null;
@@ -50,10 +59,10 @@ function sessionFor(kind: Case["session"]): Session | null {
       id: "00000000-0000-4000-8000-000000000001",
       email: "player@uloggd-e2e.test",
       sessionId: "session",
-      mfaVerified: kind !== "owes-mfa",
+      mfaVerified: kind !== "owes-mfa" && kind !== "owes-reenrollment",
     },
-    twoFactorEnabled: true,
-    legacyMfaReenrollment: false,
+    twoFactorEnabled: kind !== "owes-reenrollment",
+    legacyMfaReenrollment: kind === "owes-reenrollment",
     legacyPasskeyReenrollment: false,
     signedInAt: new Date(),
   };
@@ -84,6 +93,7 @@ mock.module("@/server/api/api-origin", {
     },
     apiReader: () => ({
       get: async (path: string) => {
+        reads.push(path);
         if (path === "/account/state") return { data: { suspended: false } };
         if (path === "/me") return { owner: { username: "player" } };
         if (path === "/account/birth-date")
@@ -106,6 +116,7 @@ for (const item of cases) {
   session = item.session ?? "none";
   policy = item.policy ?? { status: 200, body: {} };
   reached.length = 0;
+  reads.length = 0;
   const url = new URL(item.path, item.site ?? "http://localhost:3100");
   const request = new NextRequest(url, {
     headers: { host: url.host, ...item.headers },
@@ -129,6 +140,7 @@ for (const item of cases) {
     overridden: overridden ? overridden.split(",") : null,
     pinned: headers.get("x-middleware-request-x-uloggd-frame-origin"),
     reached: [...reached],
+    reads: [...reads],
   };
 }
 

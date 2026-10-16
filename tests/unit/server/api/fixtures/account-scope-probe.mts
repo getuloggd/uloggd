@@ -10,13 +10,17 @@ import { mock } from "node:test";
  * Only the edges are replaced: who is asking, the key's rate counter, the
  * transaction and the media queue. Who is asking is read from the request,
  * so each case says it: `authorization: Bearer key` is A's key, `x-probe:
- * anonymous` is nobody, and anything else is A's session. `apiRoute` itself
- * is the real one. Prints each answer and whether the handler ran.
+ * anonymous` is nobody, `x-probe: owes` is A's session still owing its
+ * second factor, and anything else is A's session. `apiRoute` itself is the
+ * real one. Prints each answer, whether the handler ran, the identity it was
+ * given and the account its transaction ran as.
  */
 
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
 let ran = false;
+let given: string | null = null;
+let actedAs: string | null = null;
 
 mock.module("@/server/auth/api-identity", {
   namedExports: {
@@ -24,12 +28,14 @@ mock.module("@/server/auth/api-identity", {
       if (request.headers.get("authorization"))
         return { kind: "key", keyId: "key", profileId: A, scopes: [] };
       if (request.headers.get("x-probe") === "anonymous") return null;
+      const owes = request.headers.get("x-probe") === "owes";
       return {
         kind: "session",
         profileId: A,
         sessionId: "session",
-        mfaVerified: true,
+        mfaVerified: !owes,
         passkeyVerified: false,
+        secondFactorOwed: owes,
       };
     },
   },
@@ -49,9 +55,12 @@ mock.module("@/server/api/limit", {
 mock.module("@/server/api/owner", {
   namedExports: {
     asOwner: async (
-      _profileId: string | null,
+      profileId: string | null,
       run: (client: unknown) => Promise<unknown>,
-    ) => run({ query: async () => ({ rows: [] }) }),
+    ) => {
+      actedAs = profileId;
+      return run({ query: async () => ({ rows: [] }) });
+    },
   },
 });
 mock.module("@/server/media/media-cleanup", {
@@ -60,8 +69,16 @@ mock.module("@/server/media/media-cleanup", {
 
 const { apiRoute } = await import("@/server/api/route");
 
-const handle = async () => {
+const handle = async ({
+  identity,
+  db,
+}: {
+  identity: { profileId: string } | null;
+  db: (run: (client: unknown) => Promise<unknown>) => Promise<unknown>;
+}) => {
   ran = true;
+  given = identity?.profileId ?? null;
+  await db(async () => null);
   return { data: { ok: true } };
 };
 const owned = apiRoute({ bucket: "write", handle });
@@ -83,6 +100,8 @@ async function ask(
   headers: Record<string, string> = {},
 ) {
   ran = false;
+  given = null;
+  actedAs = null;
   const response = await handler(
     new Request("https://uloggd.com/api/v1/probe", {
       method,
@@ -94,6 +113,8 @@ async function ask(
     status: response.status,
     body: await response.json().catch(() => null),
     ran,
+    given,
+    actedAs,
     cacheControl: response.headers.get("cache-control"),
     vary: response.headers.get("vary"),
   };
@@ -122,5 +143,16 @@ await ask("anonymousRead", open, "GET", { "x-probe": "anonymous" });
 await ask("signedInShared", shared, "GET");
 await ask("signedInRead", open, "GET");
 await ask("anonymousWrite", open, "POST", { "x-probe": "anonymous" });
+
+// A session owing its second factor.
+const owes = { "x-probe": "owes" };
+await ask("owesRead", owned, "GET", owes);
+await ask("owesWrite", owned, "POST", { ...owes, ...viewer(A) });
+await ask("owesUnnamed", owned, "DELETE", owes);
+await ask("owesStale", owned, "POST", { ...owes, ...viewer(B) });
+await ask("owesPublicRead", open, "GET", owes);
+await ask("owesPublicWrite", open, "POST", owes);
+await ask("owesShared", shared, "GET", owes);
+await ask("signedInOwned", owned, "GET");
 
 console.log(JSON.stringify({ answers }));

@@ -5,7 +5,10 @@ import { apiReader, orderedOrigins, reachApi } from "@/server/api/api-origin";
 import type { AccountState } from "@/features/auth/account-types";
 import type { OwnAgeProfile } from "@/features/age/own-age-profile";
 import { hasAuthSessionCookie } from "@/integrations/better-auth/cookies";
-import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
+import {
+  mfaChallengeRequired,
+  secondFactorOwed,
+} from "@/features/auth/mfa-challenge";
 import { safeInternalNext } from "@/features/auth/auth-validation";
 import {
   isAddAccountRequest,
@@ -327,7 +330,14 @@ async function playerDocument(request: NextRequest, lang: string) {
     url.searchParams.set("next", pathname + request.nextUrl.search);
     return withPlayerHeaders(NextResponse.redirect(url), null);
   }
-  if (player.kind !== "live" && mfaChallengeRequired(current)) {
+  // Live play asks nothing more of a session than a page does: one owing a
+  // code it can give goes to the code first, like every page, since until
+  // then the launch has no account to play as. Review, test and the
+  // development URL also turn away an account only marked for re-enrolment.
+  if (
+    secondFactorOwed(current) ||
+    (player.kind !== "live" && mfaChallengeRequired(current))
+  ) {
     const url = new URL(`/${lang}/auth/mfa`, request.url);
     url.searchParams.set("next", pathname + request.nextUrl.search);
     return withPlayerHeaders(NextResponse.redirect(url), null);
@@ -508,6 +518,24 @@ export async function proxy(request: NextRequest) {
   // The route clears these cookies. Do not refresh onboarding cookies in the
   // same response while the account is leaving.
   if (signout) return response;
+  // A session that owes its second factor reaches the code step and nothing
+  // else, ahead of the suspension and onboarding reads, which would answer as
+  // nobody (`secondFactorOwed`). Every switch into a two-factor account
+  // leaves its session owing the code, and the API refuses the account's
+  // reads and writes until it is given, so any other page would only render
+  // as nobody. Still reachable: the rest of /auth (the callback and the
+  // password forms handle such a session themselves), and adding another
+  // account to this browser, which reads nothing of this one.
+  if (secondFactorOwed(current)) {
+    const adding =
+      pathname === `/${lang}/login` &&
+      isAddAccountRequest(request.nextUrl.searchParams) &&
+      mayAddDeviceAccount(request.headers.get("cookie"));
+    if (pathname.startsWith(`/${lang}/auth/`) || adding) return response;
+    const url = new URL(`/${lang}/auth/mfa`, request.url);
+    url.searchParams.set("next", pathname + request.nextUrl.search);
+    return NextResponse.redirect(url);
+  }
   const suspendedScreen = pathname === `/${lang}/suspended`;
 
   // A suspended account is locked out of every page that reaches this, so it
@@ -568,6 +596,8 @@ export async function proxy(request: NextRequest) {
         path: "/",
       });
   }
+  // A session owing a code it can give never gets this far (above); what is
+  // left to stop here is an account only marked for re-enrolment.
   // Profile Studio is here too: the database refuses profile writes from a
   // session that owes its second factor, so the editor would open and then
   // fail every save. So is the developer portal: its apps, keys and Arcade

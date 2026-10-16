@@ -10,6 +10,7 @@ import { base32 } from "@better-auth/utils/base32";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
   assurancePlugin,
+  owedCodePaths,
   recentSignInPaths,
 } from "@/integrations/better-auth/config";
 import type * as schema from "@/server/db/schema/auth";
@@ -291,6 +292,96 @@ test("the authenticator secret needs the second factor first, like any credentia
   );
   assert.equal(answer.status, 403);
   assert.equal(answer.body?.code, "MFA_REQUIRED");
+});
+
+test("a session owing its code reads and changes nothing of the account over HTTP", async () => {
+  // A switch into a two-factor account ("Mudar de conta") leaves its session
+  // owing the code every time, in a browser somebody else may be using.
+  // Better Auth would still hand it the email, the other sessions, the linked
+  // providers and their tokens, and let it rename the account.
+  const auth = makeAuth();
+  const context = await auth.$context;
+  const pendingFor = async (userId: string) =>
+    (
+      await context.test.login({ userId, session: { mfaVerified: false } })
+    ).headers.get("cookie")!;
+  const { user } = await signedIn(auth, {
+    minutesAgo: FRESH,
+    twoFactorEnabled: true,
+  });
+  const owing = await pendingFor(user.id);
+  const verified = await session(auth, user.id, FRESH);
+  // No second factor to give: nothing is owed, whatever the flag says.
+  const plain = await pendingFor(
+    (await signedIn(auth, { minutesAgo: FRESH })).user.id,
+  );
+
+  const ask = async (
+    path: string,
+    cookie: string,
+    body?: Record<string, unknown>,
+  ) => {
+    const response = await auth.handler(
+      new Request(`${ORIGIN}/api/auth${path}`, {
+        method: body ? "POST" : "GET",
+        headers: body
+          ? { cookie, origin: ORIGIN, "content-type": "application/json" }
+          : { cookie },
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+    );
+    const text = await response.text();
+    return {
+      status: response.status,
+      text,
+      body: (text ? JSON.parse(text) : null) as Record<string, unknown> | null,
+    };
+  };
+
+  for (const [path, body] of [
+    ["/get-session", undefined],
+    ["/list-sessions", undefined],
+    ["/list-accounts", undefined],
+    ["/passkey/list-user-passkeys", undefined],
+    ["/get-access-token", { providerId: "google" }],
+    ["/update-user", { name: "Not the owner" }],
+    ["/verify-password", { password: "a-guess-1234" }],
+  ] as const) {
+    const answer = await ask(path, owing, body);
+    assert.equal(answer.status, 403, `${path}: ${answer.text}`);
+    assert.equal(answer.body?.code, "MFA_REQUIRED", path);
+    assert.equal(answer.text.includes(user.email), false, path);
+  }
+  const after = await context.internalAdapter.findUserById(user.id);
+  assert.equal(after?.name, user.name);
+
+  // The server still reads the session through auth.api, which is how the
+  // proxy and the code step learn that it owes its code.
+  const read = await auth.api.getSession({
+    headers: new Headers({ cookie: owing }),
+  });
+  assert.equal(read?.user.id, user.id);
+  assert.equal(
+    (read?.session as { mfaVerified?: boolean } | undefined)?.mfaVerified,
+    false,
+  );
+
+  // Once the code is given, and for an account without two-factor, as before.
+  const own = await ask("/get-session", verified);
+  assert.equal(own.status, 200, own.text);
+  assert.equal((own.body?.user as { id?: string } | undefined)?.id, user.id);
+  assert.equal((await ask("/list-sessions", verified)).status, 200);
+  assert.equal((await ask("/get-session", plain)).status, 200);
+  assert.equal((await ask("/list-sessions", plain)).status, 200);
+});
+
+test("every path the owed-code gate names is an endpoint of the installed Better Auth", () => {
+  const served = new Set(
+    Object.values(makeAuth().api).map(
+      (endpoint) => (endpoint as { path?: string }).path,
+    ),
+  );
+  for (const path of owedCodePaths) assert.ok(served.has(path), path);
 });
 
 test("the production configuration runs the gate after two-factor, without a password for it", async () => {

@@ -168,8 +168,8 @@ export function apiRoute(
   },
 ) {
   async function answer(request: Request) {
-    const identity = await identifyRequest(request);
-    if (!identity && (!options.public || request.headers.get("authorization")))
+    const asked = await identifyRequest(request);
+    if (!asked && (!options.public || request.headers.get("authorization")))
       return request.headers.get("authorization")
         ? apiError("invalid_key", "This key is unknown, revoked or expired.")
         : apiError("unauthorized", "This request carries no identity.");
@@ -181,15 +181,33 @@ export function apiRoute(
     // runs, and the page offers a reload. No header is no check (a raw
     // fetch, the previous build), and a key has no browser to be stale in.
     const read = request.method === "GET" || request.method === "HEAD";
-    if (!read && identity?.kind === "session") {
+    if (!read && asked?.kind === "session") {
       const viewer = request.headers.get(VIEWER_HEADER);
-      if (viewer && viewer !== identity.profileId)
+      if (viewer && viewer !== asked.profileId)
         return apiError(
           "conflict",
           "This page was opened for another account. Reload it to continue.",
           { reason: "account_changed" },
         );
     }
+
+    // A session that still owes its second factor (a switch into a
+    // two-factor account, a passkey sign-in before its code) is nobody here
+    // until the code is given: a public read is answered as it would be to
+    // anybody, and everything else is refused before the handler runs. The
+    // database refuses such a session's writes only on the tables that carry
+    // `require_mfa_for_mutation`, and its reads not at all, so leaving this
+    // to it would let whoever is at the browser read the account and write
+    // to the rest. The stale-tab check above still comes first: a tab left on
+    // another account is told to reload, not to give a code.
+    const owing = asked?.kind === "session" && asked.secondFactorOwed === true;
+    if (owing && !options.public)
+      return apiError(
+        "forbidden",
+        "Complete two-factor verification to continue.",
+        { reason: "mfa_required" },
+      );
+    const identity = owing ? null : asked;
 
     if (
       (options.sessionOnly || options.recentSignIn) &&
@@ -250,15 +268,18 @@ export function apiRoute(
     // page it already read no longer waits for the database to say the same
     // thing again. Private, because it is only the browser that is allowed to
     // reuse it, and only when the request carries no identity: with one, the
-    // answer holds what that account liked, follows and owns.
-    const cacheable = options.public && !identity && read;
+    // answer holds what that account liked, follows and owns. Neither this nor
+    // the copy below is kept for a session owing its code, answered as
+    // nobody: once the code is given its cookies are the same, and the
+    // browser would read the anonymous copy back for the account.
+    const cacheable = options.public && !identity && !owing && read;
     // Some reads are the same for everybody even when somebody is signed in:
     // the most liked lists on the site, the newest public screenshots. Those
     // routes say so themselves, and how long their answer stays true. Still
     // private: the copy holds one viewer's like marks, and that is their copy
     // to reuse, nobody else's.
     const ownCache =
-      read && !cacheable ? (options.browserCache?.(request) ?? 0) : 0;
+      read && !cacheable && !owing ? (options.browserCache?.(request) ?? 0) : 0;
 
     try {
       const handle = options.handle as (

@@ -19,6 +19,7 @@ const PROBE = path.join(
 type Probed = {
   identities: Record<string, Record<string, unknown> | null>;
   opened: Record<string, string>;
+  pages: Record<string, { user: string | null; session: string | null }>;
 };
 
 let probed: Promise<Probed>;
@@ -83,4 +84,30 @@ test("ownedDatabase passes an AuthUser's flag on, and an owner without one is fa
     opened["backend passkey"],
     /set_config\('uloggd.passkey_verified', 'true', true\)/,
   );
+});
+
+test("a session owing its second factor is nobody to a page or a route, until the code", async () => {
+  // "Mudar de conta" clears the factor on every switch into a two-factor
+  // account. Until the code is given, nothing acts as that account:
+  // `getAuthUser` (pages and the routes outside apiRoute) answers nobody,
+  // and `identifyRequest` says so for apiRoute to refuse. The code step and
+  // the routes that check the factor themselves still see the session.
+  const { identities, pages } = await probe();
+  const profile = "00000000-0000-4000-8000-0000000000aa";
+  assert.equal(pages.owing.user, null);
+  assert.equal(pages.owing.session, profile);
+  assert.equal(identities.owing?.kind, "session");
+  assert.equal(identities.owing?.secondFactorOwed, true);
+  // Given, never had, or one that cannot be given here: the account acts.
+  for (const token of [
+    "passkey",
+    "password",
+    "older",
+    "plain",
+    "reenrolling",
+  ]) {
+    assert.equal(pages[token].user, profile, token);
+    assert.equal(identities[token]?.secondFactorOwed, false, token);
+  }
+  assert.equal("secondFactorOwed" in (identities.key ?? {}), false);
 });

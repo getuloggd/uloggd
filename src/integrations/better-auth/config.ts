@@ -80,6 +80,31 @@ const sensitivePaths = new Set([
 ]);
 
 /**
+ * What Better Auth tells a browser about an account, or lets it change,
+ * outside signing in and the second factor: the email, the other sessions
+ * and where they are, the linked providers and their access tokens, the
+ * passkeys, the name, a password check. A session that still owes its code
+ * (a switch into a two-factor account clears it every time) is refused all of
+ * it over HTTP, as the site's own API refuses it (`secondFactorOwed` in
+ * `src/features/auth/mfa-challenge.ts`): whoever is at the browser has not
+ * shown they are that account yet. Only over HTTP, because the server reads
+ * `/get-session` through `auth.api` to learn that the session owes its code
+ * at all, and the presence check reads accounts and passwords the same way
+ * behind its own gate.
+ */
+export const owedCodePaths = new Set([
+  "/get-session",
+  "/list-sessions",
+  "/list-accounts",
+  "/account-info",
+  "/get-access-token",
+  "/refresh-token",
+  "/passkey/list-user-passkeys",
+  "/update-user",
+  "/verify-password",
+]);
+
+/**
  * What hands a session something that outlives it: a session dated now, a
  * second factor, or a way to sign in. Turning two-factor on (when the code is
  * verified) or off rotates to a fresh session; the secret and recovery codes
@@ -141,6 +166,21 @@ export function assurancePlugin(
                 message: "Complete two-factor verification to continue.",
               });
             }
+          }),
+        },
+        {
+          matcher: (context) => owedCodePaths.has(context.path ?? ""),
+          handler: createAuthMiddleware(async (context) => {
+            if (!context.request) return; // The server's own `auth.api` reads.
+            const current = await getSessionFromCtx(context);
+            if (
+              current?.user.twoFactorEnabled &&
+              current.session.mfaVerified !== true
+            )
+              throw new APIError("FORBIDDEN", {
+                code: "MFA_REQUIRED",
+                message: "Complete two-factor verification to continue.",
+              });
           }),
         },
         {

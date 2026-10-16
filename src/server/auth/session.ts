@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { getAuth } from "./auth";
 import { hasAuthSessionCookie } from "@/integrations/better-auth/cookies";
 import { serverApi, settleServer } from "@/server/api/api-server";
+import { secondFactorOwed } from "@/features/auth/mfa-challenge";
 
 export type AuthUser = {
   id: string;
@@ -43,12 +44,22 @@ export async function sessionFromHeaders(
   };
 }
 
+/**
+ * The session as it stands, owing its second factor or not: for the code
+ * step itself and the routes that check the factor on their own.
+ */
 export const getAuthSession = cache(async () =>
   sessionFromHeaders(new Headers(await headers())),
 );
-export const getAuthUser = cache(
-  async (): Promise<AuthUser | null> => (await getAuthSession())?.user ?? null,
-);
+/**
+ * Who the request acts as. Null for a session that still owes its second
+ * factor (`secondFactorOwed`), as for nobody signed in: until the code is
+ * given, no page or route reads or writes as that account.
+ */
+export const getAuthUser = cache(async (): Promise<AuthUser | null> => {
+  const current = await getAuthSession();
+  return current && !secondFactorOwed(current) ? current.user : null;
+});
 
 export const getNavigationAccount = cache(async () => {
   const user = await getAuthUser();

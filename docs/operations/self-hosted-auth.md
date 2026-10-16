@@ -212,16 +212,28 @@ own cookies.
   It never creates a session, so it is never a recent sign-in (clearing data
   and deleting the account still ask), and it always clears the target
   session's `mfaVerified` and `passkeyVerified`: an account with two-factor
-  owes its code again (TOTP or a recovery code, at `/auth/mfa`, which
-  protected pages send it to and before which the database refuses its
-  writes), and staff work that needs a passkey session needs a new passkey
-  sign-in. "Confiar neste dispositivo" plays no part: it is only read by a
-  password sign-in, and Better Auth keeps one trusted account per browser
-  (signing another account in with its code and the box ticked replaces
-  it). An account without two-factor switches straight in. Suspended and
-  staff accounts are listed and switch like any other; a suspended one lands
-  on `/suspended`. A pending password sign-in for another account is given
-  up by a switch. Switches into one account are limited to 30 per 10 minutes
+  owes its code again (TOTP or a recovery code, at `/auth/mfa`), and staff
+  work that needs a passkey session needs a new passkey sign-in. Until the
+  code is given, the session is nobody (`secondFactorOwed` in
+  `src/features/auth/mfa-challenge.ts`): the proxy sends every page but
+  `/auth/*` and `/login?add=1` to `/auth/mfa`, Arcade's live player
+  included; `getAuthUser` answers null; `apiRoute` answers a public read as
+  to anybody (and lets the browser keep no copy) and refuses the rest with
+  403 `forbidden`, `reason: "mfa_required"`, after the stale-tab check; and
+  Better Auth refuses it `/get-session`, the session and provider lists, the
+  provider tokens, the passkey list, `/update-user` and `/verify-password`
+  over HTTP (`owedCodePaths` in `src/integrations/better-auth/config.ts`;
+  the server's own `auth.api` reads still see it). The same holds for a
+  passkey or provider sign-in into a two-factor account before its code. An
+  account only marked for re-enrolment has no code to give there and keeps
+  the narrower gate (`mfaChallengeRequired`). "Confiar neste dispositivo"
+  plays no part: it is only read by a password sign-in, and Better Auth
+  keeps one trusted account per browser (signing another account in with its
+  code and the box ticked replaces it). An account without two-factor
+  switches straight in. Suspended and staff accounts are listed and switch
+  like any other; a suspended one lands on `/suspended`. A pending password
+  sign-in for another account is given up by a switch. Switches into one
+  account are limited to 30 per 10 minutes
   (`claim_api_rate_limit`, bucket `account_switch`, keyed on that account
   under `pg_advisory_xact_lock(hashtextextended('account_switch:' || id, 0))`),
   answered 429 with `Retry-After`.
@@ -250,8 +262,9 @@ own cookies.
   suspension and onboarding redirects that run before it. The count only
   decides whether the form opens; the sign-in is what refuses a fifth
   account.
-- **Stale tabs.** The locale layout writes the signed-in profile id into
-  `<meta name="uloggd-viewer">`, and the site's API client
+- **Stale tabs.** The locale layout writes the active session's profile id
+  (also while it owes its code) into `<meta name="uloggd-viewer">`, and the
+  site's API client
   (`src/shared/api/api-client.ts`) sends it as `X-Uloggd-Viewer` on every
   write. `apiRoute` refuses a session write whose header names another
   account with 409 `conflict`, `reason: "account_changed"`, before the

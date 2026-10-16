@@ -31,7 +31,7 @@ type Case = {
   path: string;
   site?: string;
   headers?: Record<string, string>;
-  session?: "none" | "signed-in" | "owes-mfa" | "throws";
+  session?: "none" | "signed-in" | "owes-mfa" | "owes-reenrollment" | "throws";
   policy?:
     { status: number; body: unknown } | { throws: string } | { text: string };
 };
@@ -242,8 +242,18 @@ test("a signed-in player gets exactly the pinned origin, and the page gets it in
       policy: allowed(GAME),
     },
     {
-      // The test page owner without the second factor in this session: live
-      // play does not ask for it.
+      // An account only marked for re-enrolment has no code to give: live
+      // play does not ask for one.
+      name: "live owes reenrollment",
+      path: LIVE,
+      headers: COOKIE,
+      session: "owes-reenrollment",
+      policy: allowed(GAME),
+    },
+    {
+      // A two-factor account whose session has not given its code (a switch
+      // into it, a passkey sign-in before the code) plays as nobody until it
+      // does, so it goes to the code first, frames nothing and asks nothing.
       name: "live owes mfa",
       path: LIVE,
       headers: COOKIE,
@@ -285,7 +295,15 @@ test("a signed-in player gets exactly the pinned origin, and the page gets it in
   assert.deepEqual(live.reached, [
     "/api/arcade/frame-policy?kind=live&target=star-hopper cookie=uloggd.session_token=fixture-token",
   ]);
-  playerHeaders(answers["live owes mfa"], [GAME]);
+  playerHeaders(answers["live owes reenrollment"], [GAME]);
+  const owes = answers["live owes mfa"];
+  assert.equal(owes.status, 307);
+  const code = new URL(owes.location!);
+  assert.equal(code.pathname, "/en/auth/mfa");
+  assert.equal(code.searchParams.get("next"), LIVE);
+  assert.equal(owes.pinned, null);
+  assert.deepEqual(owes.reached, []);
+  playerHeaders(owes, ["'none'"]);
   playerHeaders(answers.review, [GAME]);
   assert.match(
     answers.review.reached[0],
@@ -314,6 +332,14 @@ test("review and test need a session that passed its second factor", async () =>
       path: TEST,
       headers: COOKIE,
       session: "owes-mfa",
+      policy: allowed(GAME),
+    },
+    // Re-enrolment is still a factor these ask for, unlike live play.
+    {
+      name: "review reenrollment",
+      path: REVIEW,
+      headers: COOKIE,
+      session: "owes-reenrollment",
       policy: allowed(GAME),
     },
   ]);

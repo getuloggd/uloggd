@@ -402,7 +402,7 @@ The development URL's portal page, `/[lang]/developers/applications/[id]/arcade/
 - **A player branch runs first.** It runs right after the locale is found, before every other branch: the docs redirects, the E2E early return and the signout return.
   - It matches the player paths with `PLAYER_PATH_PATTERNS` (`live`, `review`, `test`, and since phase 1.5 `override`). Slugs must match `^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$` and ids must be uuids; otherwise the branch answers 404.
   - Every response it returns passes through one wrapper that sets the headers, defaulting to `frame-src 'none'`.
-- **Session.** It requires a session; a signed-out visitor is redirected to login with `next`. Every kind but live also requires an MFA-verified session (`mfaChallengeRequired`).
+- **Session.** It requires a session; a signed-out visitor is redirected to login with `next`. A session that owes a code it can give (`secondFactorOwed`: a switch into a two-factor account, a passkey sign-in before its code) is sent to `/auth/mfa` on every kind, live included, since until then it plays as nobody. Every kind but live also requires an MFA-verified session (`mfaChallengeRequired`), which turns away an account only marked for re-enrolment too.
 - **The policy read.** It reads `GET /api/arcade/frame-policy?kind={live|review|test}&target={slug|uuid}` through `reachApi`, not `apiReader`, which always prefixes `/api/v1`.
   - The query is built with `URLSearchParams` from the validated segments.
   - The kind comes from the matched path, never from the request.
