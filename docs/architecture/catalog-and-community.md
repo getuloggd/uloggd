@@ -173,6 +173,10 @@ value reaches SQL as a parameter.
   `hideIgnored` take id sets the server reads as the viewer, never from the
   address (`CatalogSearchFilters.viewer`). Without them the filter matches
   nothing. A search that uses them never enters the shared catalogue cache.
+  `/api/v1/games` answers them only to a session or a key holding
+  `library.read` (401 with no identity, 403 `insufficient_scope` without the
+  scope), as `private, no-store`
+  ([the public API](public-api.md#resources-and-scopes)).
 - **Sorts.** popular (uloggd popularity, then catalogue relevance), trending
   (uloggd trending), rating and most rated (uloggd ratings), newest, oldest,
   anticipated and name. None reads an IGDB number.

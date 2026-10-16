@@ -5,6 +5,29 @@ description: Games, from the same catalog the site reads.
 full: true
 ---
 
-The only scope that touches nobody's data, and the one that works on a key holding nothing else.
+The only scope that touches nobody's data, and the one that works on a key holding nothing else. Only the filters on your own games, at the end of this page, also need `library.read`.
 
 <Resource slug="catalog" />
+
+## Filters on your own games
+
+The search (`GET /api/v1/games`) can also filter by the asking account's
+games, with `1` on each:
+
+- `played`: only the games you played, the library's "Played" shelf (status
+  `COMPLETED`);
+- `library`: only the games in your library, in any state;
+- `unplayed`: the catalog without the `played` ones;
+- `wishlist`: only the games on your wishlist;
+- `hideIgnored`: the catalog without the games you ignored.
+
+They read the asking account's library, which is what `library.read`
+guards, so they need a session or a key holding `library.read` as well as
+`catalog.read`. With neither a key nor a session the answer is
+`401 unauthorized`, not an empty list, which would look like a result. A key
+without `library.read` gets `403 insufficient_scope` with
+`scope: "library.read"`.
+
+An answer that used one of these filters comes with
+`Cache-Control: private, no-store`: it is about one account, and nothing on
+the way should keep it. Every other search stays public as before.

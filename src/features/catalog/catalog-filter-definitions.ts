@@ -182,10 +182,11 @@ const IDS_NOTE = (what: Text): Text => [
   `Ids de IGDB de ${what[2]}, separados por coma, hasta ${CATALOG_FILTER_LIMIT}.`,
 ];
 
+// What `/api/v1/games` answers is decided there; this only says it.
 const VIEWER_NOTE = (what: Text): Text => [
-  `1 para ${what[0]}. Só com sessão, ou com um app com library.read; sem isso a resposta é 403.`,
-  `1 for ${what[1]}. Only with a session, or an app holding library.read; otherwise the answer is 403.`,
-  `1 para ${what[2]}. Solo con sesión, o con una app con library.read; si no, la respuesta es 403.`,
+  `1 para ${what[0]}. Só com sessão, ou com uma chave com library.read: sem nenhuma das duas a resposta é 401 unauthorized, e uma chave sem library.read recebe 403 insufficient_scope.`,
+  `1 for ${what[1]}. Only with a session, or a key holding library.read: with neither the answer is 401 unauthorized, and a key without library.read gets 403 insufficient_scope.`,
+  `1 para ${what[2]}. Solo con sesión, o con una llave con library.read: sin ninguna de las dos la respuesta es 401 unauthorized, y una llave sin library.read recibe 403 insufficient_scope.`,
 ];
 
 /** Every filter, in the order the drawer groups them. */

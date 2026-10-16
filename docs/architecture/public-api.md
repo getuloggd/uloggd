@@ -96,6 +96,17 @@ Deliberately absent, and worth saying out loud rather than discovering later:
 most people will actually want. It should be usable on a key that holds nothing
 else.
 
+The one place the catalogue reaches an account is `GET /api/v1/games`'s
+filters on the caller's own games (`played`, `library`, `unplayed`, `wishlist`,
+`hideIgnored`). They read the caller's shelves, so the route asks for
+`library.read` on top of `catalog.read` when one of them is on, answers a
+request with no identity `401 unauthorized` rather than an empty "played"
+that would look like a result, and reads the shelves as the caller through
+`readViewerGameSets`, in the request's own transaction. That answer is
+`Cache-Control: private, no-store` (`apiRoute`'s `personal` option), and the
+shared catalogue cache never sees it. Every other search stays public and
+cacheable as before.
+
 ## The key itself
 
 ```sql

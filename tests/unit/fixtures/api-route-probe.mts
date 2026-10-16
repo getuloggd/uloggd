@@ -27,8 +27,10 @@ let respond: Responder = () => [];
 mock.module("@/server/auth/api-identity", {
   namedExports: {
     // "Bearer key:social.read,social.write" is a key holding those scopes;
-    // no header is the signed-in session, which holds every scope.
+    // no header is the signed-in session, which holds every scope, and
+    // `x-probe-identity: none` is nobody at all.
     identifyRequest: async (request: Request) => {
+      if (request.headers.get("x-probe-identity") === "none") return null;
       const token = /^Bearer key:(.*)$/.exec(
         request.headers.get("authorization") ?? "",
       )?.[1];
@@ -82,8 +84,42 @@ mock.module("@/server/media/media-cleanup", {
     rollbackMedia: async () => {},
   },
 });
+// The filters the catalogue search was handed, so a case can say whether the
+// viewer's shelves reached it.
+let searched: Record<string, unknown> | null = null;
 mock.module("@/integrations/igdb/igdb", {
-  namedExports: { getGamesByIds: async () => [] },
+  namedExports: {
+    getGamesByIds: async () => [],
+    searchCatalogGames: async (filters: Record<string, unknown>) => {
+      searched = filters;
+      return {
+        games: [
+          {
+            id: 900_001,
+            slug: "e2e-game-1",
+            name: "E2E Game 1",
+            summary: null,
+            coverUrl: null,
+            heroUrl: null,
+            releaseYear: 2020,
+            type: 0,
+            genres: [],
+            platforms: [],
+            developers: [],
+            publishers: [],
+            steamAppId: null,
+          },
+        ],
+        page: filters.page,
+        total: 1,
+        totalPages: 1,
+        hasMore: false,
+      };
+    },
+  },
+});
+mock.module("@/integrations/spawnd/spawnd", {
+  namedExports: { spawndAvailability: async () => new Set<number>() },
 });
 
 const followRequests =
@@ -97,6 +133,7 @@ const profileLists =
   await import("@/app/api/v1/profiles/[username]/lists/route");
 const library = await import("@/app/api/v1/library/route");
 const libraryEntry = await import("@/app/api/v1/library/[igdb_id]/route");
+const games = await import("@/app/api/v1/games/route");
 
 type Handler = (request: Request) => Promise<Response>;
 
@@ -107,13 +144,16 @@ async function run(
     method?: string;
     body?: unknown;
     key?: string;
+    anonymous?: boolean;
     responder?: Responder;
   } = {},
 ) {
   calls = [];
+  searched = null;
   respond = init.responder ?? (() => []);
   const headers: Record<string, string> = {};
   if (init.key !== undefined) headers.authorization = `Bearer key:${init.key}`;
+  if (init.anonymous) headers["x-probe-identity"] = "none";
   if (init.body !== undefined) headers["content-type"] = "application/json";
   const response = await handler(
     new Request(`https://uloggd.com${path}`, {
@@ -129,8 +169,10 @@ async function run(
   );
   return {
     status: response.status,
+    cacheControl: response.headers.get("cache-control"),
     body: (await response.json()) as Record<string, unknown>,
     calls,
+    searched,
   };
 }
 
@@ -431,6 +473,55 @@ answers.coverPostOk = await run(library.POST, "/api/v1/library", {
   responder: coverResponder,
 });
 
+/** The caller's shelves as `readViewerGameSets` reads them. */
+const SHELVES = {
+  played: [900_001],
+  library: [900_001, 900_002],
+  wishlist: [900_004],
+  ignored: [900_003],
+};
+const shelvesResponder: Responder = (sql) =>
+  sql.includes("from public.user_games g") ? [SHELVES] : [];
+answers.gamesAnonymous = await run(games.GET, "/api/v1/games", {
+  anonymous: true,
+});
+answers.gamesSession = await run(games.GET, "/api/v1/games?sort=votes");
+// Only `1` turns a viewer filter on, as the reader reads it; anything else
+// is no filter, and the answer stays the public one.
+answers.gamesViewerOff = await run(games.GET, "/api/v1/games?played=true", {
+  anonymous: true,
+});
+answers.gamesViewerAnonymous = await run(games.GET, "/api/v1/games?played=1", {
+  anonymous: true,
+  responder: shelvesResponder,
+});
+answers.gamesViewerCatalogKey = await run(
+  games.GET,
+  "/api/v1/games?library=1",
+  { key: "catalog.read", responder: shelvesResponder },
+);
+answers.gamesViewerLibraryKey = await run(
+  games.GET,
+  "/api/v1/games?library=1",
+  { key: "library.read", responder: shelvesResponder },
+);
+answers.gamesViewerKey = await run(
+  games.GET,
+  "/api/v1/games?library=1&hideIgnored=1",
+  { key: "catalog.read,library.read", responder: shelvesResponder },
+);
+answers.gamesViewerSession = await run(
+  games.GET,
+  "/api/v1/games?unplayed=1&wishlist=1&sort=trending",
+  { responder: shelvesResponder },
+);
+
 console.log(
-  JSON.stringify({ viewer: VIEWER, owner: OWNER, cover: COVER, answers }),
+  JSON.stringify({
+    viewer: VIEWER,
+    owner: OWNER,
+    cover: COVER,
+    shelves: SHELVES,
+    answers,
+  }),
 );

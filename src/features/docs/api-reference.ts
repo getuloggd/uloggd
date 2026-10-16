@@ -2,13 +2,11 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { RECENT_SIGN_IN_MINUTES } from "@/shared/constants/recent-sign-in";
 import { RATE_CEILINGS } from "@/server/api/api-rate-policy";
 import {
-  CATALOG_FILTER_LIMIT,
   CATALOG_MAX_PAGE,
   CATALOG_PAGE_SIZE,
   CATALOG_SORTS,
-  CATALOG_YEAR_MIN,
-  CATALOG_YEAR_MAX,
 } from "@/features/catalog/catalog-policy";
+import { catalogFilterParameters } from "@/features/catalog/catalog-filter-definitions";
 
 /** Order is [pt-BR, en, es], the same as everywhere else here. */
 export type Text = readonly [string, string, string];
@@ -336,9 +334,9 @@ export const RESOURCES: Resource[] = [
         scope: "catalog.read",
         bucket: "catalog",
         summary: [
-          "Busca no catálogo, com os mesmos filtros da busca do site. Pública: responde sem chave nem sessão. Cada jogo traz type, o tipo do IGDB (0 jogo principal, 1 DLC, 2 expansão, 3 pacote, 4 expansão independente, 8 remake, 9 remaster, 10 edição expandida, 11 port; os mesmos ids do filtro types), ou null quando o catálogo não diz.",
-          "Search the catalog, with the same filters as the site's own search. Public: answers without a key or a session. Each game carries type, IGDB's game type (0 main game, 1 DLC, 2 expansion, 3 bundle, 4 standalone expansion, 8 remake, 9 remaster, 10 expanded edition, 11 port; the same ids the types filter takes), or null when the catalog does not say.",
-          "Busca en el catálogo, con los mismos filtros que la búsqueda del sitio. Pública: responde sin clave ni sesión. Cada juego trae type, el tipo de IGDB (0 juego principal, 1 DLC, 2 expansión, 3 paquete, 4 expansión independiente, 8 remake, 9 remaster, 10 edición expandida, 11 port; los mismos ids que el filtro types), o null cuando el catálogo no lo dice.",
+          "Busca no catálogo, com os mesmos filtros da busca do site. Pública: responde sem chave nem sessão. Cada jogo traz type, o tipo do IGDB (0 jogo principal, 1 DLC, 2 expansão, 3 pacote, 4 expansão independente, 8 remake, 9 remaster, 10 edição expandida, 11 port; os mesmos ids do filtro types), ou null quando o catálogo não diz. Os filtros sobre os seus próprios jogos (played, library, unplayed, wishlist, hideIgnored) são a exceção: leem a biblioteca de quem pergunta, então pedem uma sessão ou uma chave que tenha também library.read, e a resposta vem com Cache-Control: private, no-store.",
+          "Search the catalog, with the same filters as the site's own search. Public: answers without a key or a session. Each game carries type, IGDB's game type (0 main game, 1 DLC, 2 expansion, 3 bundle, 4 standalone expansion, 8 remake, 9 remaster, 10 expanded edition, 11 port; the same ids the types filter takes), or null when the catalog does not say. The filters on your own games (played, library, unplayed, wishlist, hideIgnored) are the exception: they read the asking account's library, so they need a session or a key that also holds library.read, and the answer comes with Cache-Control: private, no-store.",
+          "Busca en el catálogo, con los mismos filtros que la búsqueda del sitio. Pública: responde sin llave ni sesión. Cada juego trae type, el tipo de IGDB (0 juego principal, 1 DLC, 2 expansión, 3 paquete, 4 expansión independiente, 8 remake, 9 remaster, 10 edición expandida, 11 port; los mismos ids que el filtro types), o null cuando el catálogo no lo dice. Los filtros sobre tus propios juegos (played, library, unplayed, wishlist, hideIgnored) son la excepción: leen la biblioteca de quien pregunta, así que piden una sesión o una llave que tenga también library.read, y la respuesta viene con Cache-Control: private, no-store.",
         ],
         query: [
           {
@@ -350,67 +348,14 @@ export const RESOURCES: Resource[] = [
               "Texto libre, hasta 80 caracteres.",
             ],
           },
-          {
-            name: "genres, platforms, themes, modes, types, perspectives, publishers",
-            type: "string",
-            note: [
-              `Ids do IGDB separados por vírgula, até ${CATALOG_FILTER_LIMIT} cada.`,
-              `Comma-separated IGDB ids, up to ${CATALOG_FILTER_LIMIT} each.`,
-              `Ids de IGDB separados por coma, hasta ${CATALOG_FILTER_LIMIT} cada uno.`,
-            ],
-          },
-          {
-            name: "engines",
-            type: "string",
-            note: [
-              `Nomes de motores separados por vírgula, até ${CATALOG_FILTER_LIMIT}.`,
-              `Comma-separated engine names, up to ${CATALOG_FILTER_LIMIT}.`,
-              `Nombres de motores separados por coma, hasta ${CATALOG_FILTER_LIMIT}.`,
-            ],
-          },
-          {
-            name: "role",
-            type: "string",
-            note: [
-              "Com publishers: publisher ou developer. Padrão: qualquer um.",
-              "With publishers: publisher or developer. Defaults to either.",
-              "Con publishers: publisher o developer. Por defecto: cualquiera.",
-            ],
-          },
-          {
-            name: "release",
-            type: "string",
-            note: [
-              "released ou upcoming. Padrão: todos.",
-              "released or upcoming. Defaults to both.",
-              "released o upcoming. Por defecto: todos.",
-            ],
-          },
-          {
-            name: "rated, anticipated",
-            type: "string",
-            note: [
-              "1 para só jogos com nota, ou só os aguardados.",
-              "1 for rated games only, or anticipated ones only.",
-              "1 para solo juegos con nota, o solo los esperados.",
-            ],
-          },
-          {
-            name: "yearFrom, yearTo, rating, votes",
-            type: "integer",
-            note: [
-              `Ano de lançamento (${CATALOG_YEAR_MIN} a ${CATALOG_YEAR_MAX}), nota mínima (0 a 100) e mínimo de votos.`,
-              `Release year (${CATALOG_YEAR_MIN} to ${CATALOG_YEAR_MAX}), minimum rating (0 to 100) and minimum vote count.`,
-              `Año de lanzamiento (${CATALOG_YEAR_MIN} a ${CATALOG_YEAR_MAX}), nota mínima (0 a 100) y mínimo de votos.`,
-            ],
-          },
+          ...catalogFilterParameters(),
           {
             name: "sort",
             type: "string",
             note: [
-              `${CATALOG_SORTS.join(", ")}. Padrão: popular.`,
-              `${CATALOG_SORTS.join(", ")}. Defaults to popular.`,
-              `${CATALOG_SORTS.join(", ")}. Por defecto: popular.`,
+              `${CATALOG_SORTS.join(", ")}. trending segue a tendência da comunidade do uloggd, e votes, quantas notas o jogo tem no uloggd. Padrão: popular.`,
+              `${CATALOG_SORTS.join(", ")}. trending follows uloggd's community trend, and votes how many uloggd ratings a game has. Defaults to popular.`,
+              `${CATALOG_SORTS.join(", ")}. trending sigue la tendencia de la comunidad de uloggd, y votes, cuántas notas tiene el juego en uloggd. Por defecto: popular.`,
             ],
           },
           {

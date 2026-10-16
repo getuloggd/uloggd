@@ -37,3 +37,8 @@ depois que esqueça de checar.
 É o único escopo que não toca o dado de ninguém, e o que a maioria das
 integrações realmente quer. Funciona numa chave que não tem mais nada, exatamente a
 chave certa para um bot que só consulta jogos.
+
+A única exceção são os filtros da busca sobre os jogos do próprio dono
+(`played`, `library`, `unplayed`, `wishlist` e `hideIgnored` em
+`GET /api/v1/games`): eles leem a biblioteca, então pedem também
+`library.read`. Sem esses filtros, a busca não toca nada de ninguém.
