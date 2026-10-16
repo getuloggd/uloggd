@@ -248,10 +248,13 @@ export function apiRoute(
     // to reuse, nobody else's.
     const ownCache =
       read && !cacheable ? (options.browserCache?.(request) ?? 0) : 0;
-    // A personal answer is nobody's to keep, and that wins over both.
-    const personal = read && (options.personal?.(request) ?? false);
 
     try {
+      // A personal answer is nobody's to keep, and that wins over both. Asked
+      // inside the try because the route reads the address to know, and an
+      // address it cannot read must still get the error shape below rather
+      // than escape as the framework's bare 500.
+      const personal = read && (options.personal?.(request) ?? false);
       const handle = options.handle as (
         context: PublicContext,
       ) => Promise<unknown>;

@@ -421,3 +421,17 @@ test("the caller's own games are read as the caller, handed to the search, and t
   assert.equal(session.searched?.wishlist, true);
   assert.equal(session.searched?.sort, "trending");
 });
+
+test("an address the filters cannot read is no filter, and a route that cannot tell answers in the error shape", async () => {
+  // `__proto__` fits the age pattern; it once threw before the handler ran,
+  // and Next answered a bare 500.
+  const inherited = await answer("gamesAgeInherited");
+  assert.equal(inherited.status, 200, JSON.stringify(inherited.body));
+  assert.equal(inherited.searched?.ageRating, null);
+  assert.match(inherited.cacheControl ?? "", /^private, max-age=30\b/);
+  // Whatever else `personal` meets, the caller gets the JSON error, and a
+  // failure is never kept.
+  const thrown = await answer("personalThrows");
+  refused(thrown, 500, "internal");
+  assert.equal(thrown.cacheControl, null);
+});

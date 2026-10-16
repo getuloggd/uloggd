@@ -929,7 +929,11 @@ function readAge(value: string | null) {
   );
   if (!match) return null;
   const [, board, rating] = match;
-  return AGE_RATING_SCALES[board as AgeRatingBoard]?.includes(rating)
+  // An own key only: `__proto__` fits the pattern, and on the plain object
+  // it names Object.prototype, whose missing `includes` would throw out of
+  // every reader of a shared link.
+  return Object.hasOwn(AGE_RATING_SCALES, board) &&
+    AGE_RATING_SCALES[board as AgeRatingBoard].includes(rating)
     ? `${board.toUpperCase()}:${rating.toUpperCase()}`
     : null;
 }

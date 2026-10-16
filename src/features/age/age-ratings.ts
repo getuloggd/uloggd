@@ -179,8 +179,11 @@ export function ageRatingCode(organizationName: string, ratingName: string) {
 
 /** The stored codes a board's "up to `rating`" filter accepts, or none. */
 export function ageRatingCodesUpTo(board: string, rating: string) {
+  // An own key only, so `__proto__` or `constructor` is no board rather
+  // than an inherited value without `indexOf`.
+  if (!Object.hasOwn(AGE_RATING_SCALES, board)) return [];
   const scale = AGE_RATING_SCALES[board as AgeRatingBoard];
-  const position = scale?.indexOf(rating) ?? -1;
+  const position = scale.indexOf(rating);
   if (position < 0) return [];
   return scale
     .slice(0, position + 1)

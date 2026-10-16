@@ -199,6 +199,23 @@ test("an age rating travels as board-step in the link and as the stored code ins
   ]);
   assert.deepEqual(ageRatingCodesUpTo("pegi", "13"), []);
   assert.deepEqual(ageRatingCodesUpTo("nobody", "l"), []);
+  // Names every plain object inherits are no board: `__proto__` fits the
+  // address pattern, and a shared link holding it once threw out of the
+  // search page and the API alike.
+  for (const inherited of [
+    "__proto__",
+    "constructor",
+    "toString",
+    "hasOwnProperty",
+  ]) {
+    assert.equal(
+      readCatalogFilters(new URLSearchParams({ age: `${inherited}-1` }))
+        .ageRating,
+      null,
+      inherited,
+    );
+    assert.deepEqual(ageRatingCodesUpTo(inherited, "1"), [], inherited);
+  }
   for (const [board, scale] of Object.entries(AGE_RATING_SCALES))
     for (const step of scale)
       assert.equal(

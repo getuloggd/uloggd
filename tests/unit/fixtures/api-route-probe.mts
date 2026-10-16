@@ -515,6 +515,28 @@ answers.gamesViewerSession = await run(
   "/api/v1/games?unplayed=1&wishlist=1&sort=trending",
   { responder: shelvesResponder },
 );
+// A board name every plain object inherits: no filter, not a thrown reader.
+answers.gamesAgeInherited = await run(
+  games.GET,
+  "/api/v1/games?age=__proto__-1",
+  { anonymous: true },
+);
+// A route whose `personal` cannot read the request still answers in the
+// error shape, not with the framework's bare 500.
+const { apiRoute } = await import("@/server/api/route");
+answers.personalThrows = await run(
+  apiRoute({
+    public: true,
+    scope: "catalog.read",
+    bucket: "catalog",
+    personal: () => {
+      throw new TypeError("unreadable address");
+    },
+    handle: async () => ({ data: [] }),
+  }),
+  "/api/v1/games",
+  { anonymous: true },
+);
 
 console.log(
   JSON.stringify({
