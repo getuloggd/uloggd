@@ -7,6 +7,7 @@ import { VisibilitySelect } from "@/components/shared/visibility-select";
 import { EyeOff, ImagePlus, LoaderCircle, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import {
   MAX_IMAGE_SOURCE_BYTES,
@@ -94,10 +95,13 @@ export function ScreenshotStudioForm({
         "image",
         await prepareImageUpload(image, { name: "screenshot.webp" }),
       );
-      const response = await fetch(`/api/drafts/${saved.public_id}/image`, {
-        method: "POST",
-        body,
-      });
+      const response = await viewerFetch(
+        `/api/drafts/${saved.public_id}/image`,
+        {
+          method: "POST",
+          body,
+        },
+      );
       if (!response.ok) throw new Error("upload");
       const stored = (await response.json()) as { image_url: string };
       setStoredImage(stored.image_url);
@@ -145,7 +149,7 @@ export function ScreenshotStudioForm({
           "image",
           await prepareImageUpload(image, { name: "screenshot.webp" }),
         );
-      const response = await fetch("/api/screenshots", {
+      const response = await viewerFetch("/api/screenshots", {
         method: "POST",
         body,
       });

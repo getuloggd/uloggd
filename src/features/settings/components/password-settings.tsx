@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { LoadError } from "@/components/ui/load-error";
 import { authClient } from "@/integrations/better-auth/client";
 import { passwordSchema } from "@/features/auth/auth-validation";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { SettingsCard, settingsPrimaryButtonClass } from "./settings-card";
@@ -198,7 +199,7 @@ export function PasswordSettings({
             })
           ).error != null;
       } else {
-        const response = await fetch("/api/account/password", {
+        const response = await viewerFetch("/api/account/password", {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },

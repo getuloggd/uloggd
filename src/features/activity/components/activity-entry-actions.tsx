@@ -9,6 +9,7 @@ import { Flag, LoaderCircle, Pencil, Play, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, settle } from "@/shared/api/api-client";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { useEffect, useRef, useState } from "react";
 import { useLocalToday } from "@/shared/hooks/use-local-today";
 import { entryTimeInputValue } from "@/features/journal/journal-entry";
@@ -86,7 +87,7 @@ export function ActivityEntryActions({
     const { error: actionError } =
       kind === "screenshot"
         ? await settle(
-            fetch(`/api/screenshots?id=${encodeURIComponent(id)}`, {
+            viewerFetch(`/api/screenshots?id=${encodeURIComponent(id)}`, {
               method: "DELETE",
             }).then((answer) => {
               if (!answer.ok) throw new Error("refused");

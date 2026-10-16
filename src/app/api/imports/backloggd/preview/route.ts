@@ -13,6 +13,7 @@ import {
   updateBackloggdImport,
 } from "@/features/imports/server/import-records";
 import { sameOrigin } from "@/server/api/same-origin";
+import { staleViewer } from "@/server/api/stale-viewer";
 
 export const runtime = "nodejs";
 
@@ -72,6 +73,8 @@ export async function POST(request: Request) {
 
   const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, user.id);
+  if (stale) return stale;
 
   const now = Date.now();
   const importId = crypto.randomUUID();

@@ -1,5 +1,6 @@
 import { Check, LoaderCircle } from "lucide-react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { noticeStaleAccount, viewerHeaders } from "@/shared/api/viewer-fetch";
 export type UploadPhase =
   "validating" | "cropping" | "optimizing" | "screening" | "publishing";
 
@@ -135,6 +136,9 @@ export function postWithProgress(
     const request = new XMLHttpRequest();
     request.open("POST", url);
     request.responseType = "text";
+    // The account this page was rendered for, as `viewerFetch` names it.
+    for (const [name, value] of Object.entries(viewerHeaders()))
+      request.setRequestHeader(name, value);
     if (onPhase) request.setRequestHeader("Accept", "application/x-ndjson");
     let offset = 0;
     let final: { status: number; result: Record<string, unknown> } | undefined;
@@ -197,10 +201,9 @@ export function postWithProgress(
       try {
         read();
         const status = final?.status ?? request.status;
-        resolve({
-          ok: status >= 200 && status < 300,
-          json: final?.result ?? JSON.parse(request.responseText || "{}"),
-        });
+        const json = final?.result ?? JSON.parse(request.responseText || "{}");
+        noticeStaleAccount(status, json);
+        resolve({ ok: status >= 200 && status < 300, json });
       } catch {
         reject(new Error("invalid_response"));
       }

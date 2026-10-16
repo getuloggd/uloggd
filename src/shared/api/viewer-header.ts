@@ -4,8 +4,10 @@
  * With several accounts in one browser, a tab left open on one account sends
  * its requests with whatever session is active now. A write that names an
  * account other than the session's is refused with 409 `account_changed`, and
- * the interface offers a reload. A request without it is not checked (raw
- * `fetch` callers, the previous build), and an API key never is.
+ * the interface offers a reload. The API client sends it on v1, and
+ * `viewerFetch` and `viewerHeaders` (viewer-fetch.ts) on the site's other
+ * routes. A request without it is not checked (the previous build), and an
+ * API key never is.
  */
 export const VIEWER_HEADER = "x-uloggd-viewer";
 

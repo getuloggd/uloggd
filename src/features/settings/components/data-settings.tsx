@@ -1,6 +1,7 @@
 "use client";
 
 import { api, ApiError, settle } from "@/shared/api/api-client";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 import * as Dialog from "@/components/ui/dialog";
 import {
   dialogActionClass,
@@ -185,7 +186,7 @@ async function eraseRequest(
   category: string,
   proof: { password?: string; code?: string },
 ): Promise<{ data: { removed: number } }> {
-  const response = await fetch(
+  const response = await viewerFetch(
     `/api/v1/account/data?category=${encodeURIComponent(category)}`,
     {
       method: "DELETE",

@@ -178,8 +178,9 @@ export function apiRoute(
     // another since, would otherwise write as whichever account is active
     // now. The site's client says which account its page was rendered for
     // (VIEWER_HEADER); a write naming another one is refused before anything
-    // runs, and the page offers a reload. No header is no check (a raw
-    // fetch, the previous build), and a key has no browser to be stale in.
+    // runs, and the page offers a reload. No header is no check (the
+    // previous build), and a key has no browser to be stale in. The site's
+    // routes outside v1 make the same check (`staleViewer`).
     const read = request.method === "GET" || request.method === "HEAD";
     if (!read && asked?.kind === "session") {
       const viewer = request.headers.get(VIEWER_HEADER);

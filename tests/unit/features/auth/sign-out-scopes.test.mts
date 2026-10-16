@@ -75,16 +75,20 @@ test("each other way out leaves one account", async () => {
     await read("src/features/settings/components/delete-account.tsx"),
     /signOut/,
   );
-  // The forms on one account's own pages.
+  // The forms on one account's own pages, which are one form
+  // (leave-account-form.test.mts has what it sends).
   for (const file of [
     "src/app/[lang]/(platform)/suspended/page.tsx",
     "src/features/auth/components/username-panel.tsx",
-  ])
-    assert.match(
-      await read(file),
-      /action=\{`\/\$\{lang\}\/auth\/signout\?scope=current`\}/,
-      file,
-    );
+  ]) {
+    const source = await read(file);
+    assert.match(source, /<LeaveAccountForm\s+lang=\{lang\}/, file);
+    assert.doesNotMatch(source, /auth\/signout/, file);
+  }
+  assert.match(
+    await read("src/features/auth/components/leave-account-form.tsx"),
+    /action=\{`\/\$\{lang\}\/auth\/signout\?scope=current`\}/,
+  );
   const route = await read(SIGN_OUT_ROUTE);
   assert.match(route, /searchParams\.get\("scope"\) === "current"/);
   assert.match(

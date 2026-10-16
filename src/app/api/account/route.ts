@@ -8,6 +8,7 @@ import { settleDatabase } from "@/server/db/settle-database";
 import { scheduleMediaCleanup } from "@/server/media/media-cleanup";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { sameOrigin } from "@/server/api/same-origin";
+import { staleViewer } from "@/server/api/stale-viewer";
 import { provePresence } from "@/server/api/presence";
 import { readPresenceProof } from "@/server/api/presence-rules";
 
@@ -19,6 +20,8 @@ export async function DELETE(request: Request) {
   const current = await sessionFromHeaders(request.headers);
   const user = current?.user;
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, user.id);
+  if (stale) return stale;
 
   let body: { confirmation?: unknown; password?: unknown; code?: unknown };
   try {

@@ -256,7 +256,8 @@ own cookies.
     provider sign-in), which it signs out of the browser, and "Entrar com
     outra conta" for a password sign-in still waiting for it, which it only
     gives up;
-  - the suspension page and the onboarding form:
+  - the suspension page and the onboarding form (`LeaveAccountForm` in
+    `src/features/auth/components/leave-account-form.tsx`):
     `/[lang]/auth/signout?scope=current`, the current account, then `next`.
 - **Adding an account.** `/<lang>/login?add=1` (`addAccountPath` in
   `src/features/auth/add-account.ts`) is the one way a signed-in visitor
@@ -267,15 +268,23 @@ own cookies.
   decides whether the form opens; the sign-in is what refuses a fifth
   account.
 - **Stale tabs.** The locale layout writes the active session's profile id
-  (also while it owes its code) into `<meta name="uloggd-viewer">`, and the
-  site's API client
-  (`src/shared/api/api-client.ts`) sends it as `X-Uloggd-Viewer` on every
-  write. `apiRoute` refuses a session write whose header names another
-  account with 409 `conflict`, `reason: "account_changed"`, before the
-  handler runs (`isAccountChanged` reads it in the browser). No header is no
-  check (raw `fetch` callers, the previous build), reads are never checked,
-  and API keys never are. A switch reloads the tab it happens in, so the
-  meta always names the account the page shows.
+  (also while it owes its code) into `<meta name="uloggd-viewer">`, and
+  every write the browser sends to a session route names it as
+  `X-Uloggd-Viewer`: the site's API client (`src/shared/api/api-client.ts`)
+  on v1, and `viewerFetch` and `viewerHeaders`
+  (`src/shared/api/viewer-fetch.ts`) everywhere else (the uploads, their
+  `XMLHttpRequest`s included, the moderation console, the account's own
+  routes, the Backloggd import, view history, the Arcade player).
+  `apiRoute` refuses a session write whose header names another account
+  with 409 `conflict`, `reason: "account_changed"`, before the handler runs
+  (`isAccountChanged` reads it in the browser). The site's routes outside v1
+  that read the session themselves answer 409 `{ error: "account_changed" }`
+  the same way, right after reading it (`staleViewer` in
+  `src/server/api/stale-viewer.ts`); a unit test reads every such route and
+  every browser write for it. No header is no check (the previous build, the
+  sign-out forms), reads are never checked, and API keys never are. A switch
+  reloads the tab it happens in, so the meta always names the account the
+  page shows.
 - **The menus.** "Mudar de conta" sits in every account menu (the sidebar's,
   the phone drawer's and the developer portal's;
   `src/components/layout/account-switcher.tsx`): a submenu where there is
@@ -308,7 +317,7 @@ own cookies.
   before it asks instead ("Outra conta está ativa agora", reload or not). A
   write refused with 409 `account_changed`, from anywhere on the page, brings
   up the same question, and only then does it say nothing was saved: the API
-  client fires `uloggd:account-stale`.
+  client and `viewerFetch` fire `uloggd:account-stale`.
 - **Review drafts.** The text of a review not yet sent waits in
   `localStorage` under `uloggd:review-draft:<profile id>:<game id>`, so
   another account in the browser never opens on it. The earlier game-only
@@ -326,8 +335,12 @@ own cookies.
   `forgetPush: true`, and "Sair de todas as contas" (`useSignOut`) posts
   the endpoint as the `push_endpoint` form field; the server deletes the
   leaving accounts' row for that endpoint, one transaction per account as
-  that account (`forgetBrowserPush`). "Entrar de novo" and the plain forms
-  send nothing and keep the account's notifications. No migration.
+  that account (`forgetBrowserPush`). "Sair" on the suspension page and in
+  onboarding (`LeaveAccountForm`) is a plain form that, once the page's
+  script runs, looks the endpoint up first and sends it in the same field;
+  posted before the script has loaded it sends none, and the account keeps
+  its notifications here. "Entrar de novo" sends nothing on purpose: the
+  same account signs straight back in. No migration.
 - **Steam and Twitch.** The connect state cookie is `nonce:lang:profile id`
   (`src/features/connections/connect-state.ts`). The callback refuses a
   state started by another account than the one signed in now with

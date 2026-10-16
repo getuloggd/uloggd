@@ -26,6 +26,7 @@ import { getAuthUser } from "@/server/auth/session";
 import { JOURNAL_IMAGE_LIMIT } from "@/features/journal/journal-entry";
 import { ImageProcessingBusyError } from "@/server/media/image-processing";
 import { sameOrigin } from "@/server/api/same-origin";
+import { staleViewer } from "@/server/api/stale-viewer";
 import { classifyPublishedImage } from "@/server/media/server-image-screening";
 
 export const runtime = "nodejs";
@@ -66,6 +67,8 @@ export async function POST(request: Request) {
 
   const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, user.id);
+  if (stale) return stale;
 
   if (!squareBlobConfigured())
     return Response.json({ error: "upload_unavailable" }, { status: 503 });
@@ -179,6 +182,8 @@ export async function DELETE(request: Request) {
     return Response.json({ error: "invalid_origin" }, { status: 403 });
   const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, user.id);
+  if (stale) return stale;
   const id = new URL(request.url).searchParams.get("id");
   if (!id || !uuid.test(id))
     return Response.json({ error: "invalid_input" }, { status: 400 });

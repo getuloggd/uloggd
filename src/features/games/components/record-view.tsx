@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 
 type RecordViewProps =
   | { type: "game"; gameIgdbId: number; gameSlug: string }
@@ -29,7 +30,7 @@ export function RecordView(props: RecordViewProps) {
     // The effect runs once per mount (stable deps), so a real visit records
     // exactly once and navigating back later records again.
     const timer = window.setTimeout(() => {
-      void fetch("/api/history/record", {
+      void viewerFetch("/api/history/record", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

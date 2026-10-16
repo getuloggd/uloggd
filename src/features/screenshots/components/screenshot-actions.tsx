@@ -16,6 +16,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, settle } from "@/shared/api/api-client";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
@@ -76,7 +77,7 @@ export function ScreenshotActions({
     }
     setPending(true);
     setError(null);
-    const response = await fetch(
+    const response = await viewerFetch(
       `/api/screenshots?id=${encodeURIComponent(shot.id)}`,
       { method: "DELETE" },
     );

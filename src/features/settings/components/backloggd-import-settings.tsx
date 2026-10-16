@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dialog-skin";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
 import { statusPillClass } from "@/components/ui/status-pill";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { localDate } from "@/shared/utils/dates";
 import { cn } from "@/shared/utils/utils";
@@ -350,7 +351,7 @@ export function BackloggdImportSettings({
     setResult(null);
     setConfirmOpen(false);
     try {
-      const response = await fetch("/api/imports/backloggd/preview", {
+      const response = await viewerFetch("/api/imports/backloggd/preview", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -376,7 +377,7 @@ export function BackloggdImportSettings({
     setPending("commit");
     setError(null);
     try {
-      const response = await fetch("/api/imports/backloggd/commit", {
+      const response = await viewerFetch("/api/imports/backloggd/commit", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },

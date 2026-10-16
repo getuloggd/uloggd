@@ -15,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { leaveWithoutAsking } from "@/components/ui/unsaved-changes";
 import { AlertTriangle, LoaderCircle, Trash2, X } from "lucide-react";
 import { useState } from "react";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { settingsDangerButtonClass } from "./settings-card";
 import { settingsInputClass } from "./settings-parts";
@@ -90,7 +91,7 @@ export function DeleteAccount({
     setPending(true);
     setError(null);
     try {
-      const response = await fetch("/api/account", {
+      const response = await viewerFetch("/api/account", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

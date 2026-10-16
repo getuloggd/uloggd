@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, LoaderCircle, LogOut, X } from "lucide-react";
 import { usernameSchema } from "@/features/auth/auth-validation";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { LeaveAccountForm } from "./leave-account-form";
 
 const reserved = new Set([
   "admin",
@@ -212,13 +213,14 @@ export function UsernamePanel({ lang }: { lang: UiLang }) {
           {error}
         </div>
       )}
-      {/* This account alone leaves the browser, which may hold others. */}
-      <form action={`/${lang}/auth/signout?scope=current`} method="post">
+      {/* This account alone leaves the browser, which may hold others, and
+          its notifications here go with it. */}
+      <LeaveAccountForm lang={lang}>
         <button className="auth-text-button" type="submit">
           <LogOut size={15} />
           {t.signOut}
         </button>
-      </form>
+      </LeaveAccountForm>
     </section>
   );
 }
