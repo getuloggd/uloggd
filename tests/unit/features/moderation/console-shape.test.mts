@@ -586,7 +586,7 @@ test("each view reads only what it draws", async () => {
   const shell = await read(`${COMPONENTS}/moderation-console.tsx`);
   assert.match(
     shell,
-    /router\.replace\(addressNow\.current\(\{ caseKey: key, report: null \}\)/,
+    /router\.replace\(\s*onItsWay\(addressNow\.current\(\{ caseKey: key, report: null \}\)\)/,
   );
 });
 
@@ -606,7 +606,7 @@ test("a picked case rides on every address, and keyboard steps write it once", a
   );
   assert.match(
     shell,
-    /chosenAfterRead\(chosen, addressKey, \{\s+read: queueRead,\s+moved: addressMoved,\s+\}\)/,
+    /chosenAfterRead\(chosen, addressKey, \{\s+read: queueRead,\s+moved: addressMoved,\s+address,\s+\}\)/,
   );
   assert.match(shell, /trailingCall<string \| null>\(KEY_STEP_MS,/);
   assert.match(
@@ -615,15 +615,23 @@ test("a picked case rides on every address, and keyboard steps write it once", a
   );
   // Moving anywhere else (a tab, a filter, "Ver em Contas") carries a step
   // still waiting, which is then not written again after it.
-  const navigate = shell.slice(
-    shell.indexOf("function navigate("),
-    shell.indexOf("router.push(addressFor(next)"),
-  );
+  const pushed = shell.indexOf("router.push(onItsWay(addressFor(next))");
+  assert.ok(pushed > 0, "navigate pushes the address it notes as on its way");
+  const navigate = shell.slice(shell.indexOf("function navigate("), pushed);
   assert.match(
     navigate,
     /caseWriter\.current\?\.waiting\(\)[\s\S]*caseWriter\.current\.cancel\(\)/,
   );
   assert.equal(shell.match(/router\.push\(/g)?.length, 1);
+  // Every address the console hands the router is noted as on its way, so a
+  // pick knows which reads were asked for before it (`ChosenCase.behind`).
+  const calls = [...shell.matchAll(/router\.(push|replace)\(\s*([^,]+)/g)];
+  // The pick, the tab or filter, the report's case, the account search and
+  // the Arcade view's address.
+  assert.ok(calls.length >= 5, "the console's navigations were not found");
+  for (const call of calls)
+    assert.match(call[2], /^onItsWay\(/, `${call[0]} is not noted`);
+  assert.match(shell, /\{ key, sent: true, behind \}/);
   // j and k on a wide console are steps; a click is not.
   const queue = await read(`${COMPONENTS}/queue-view.tsx`);
   assert.match(queue, /openCase\(key, "row", "step"\)/);

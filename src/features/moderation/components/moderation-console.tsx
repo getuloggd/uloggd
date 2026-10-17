@@ -13,6 +13,7 @@ import {
   chosenAfterRead,
   parseQueueState,
   queueSearch,
+  stillOnTheirWay,
   type ChosenCase,
   type ModerationView,
   type QueueState,
@@ -97,6 +98,8 @@ export function ModerationConsole({
   // carries the pick; once it was sent, an address that moved without it,
   // or a read that landed without it, means another navigation (the back
   // button, a link) took its place, and the address is the truth again.
+  // Not when the address is one that was on screen or on its way when the
+  // pick was sent (`behind`): what lands for it was asked for before.
   const addressKey = addressCase(
     live,
     (data.queue ?? queue)?.selected?.key ?? null,
@@ -109,6 +112,7 @@ export function ModerationConsole({
   const settled = chosenAfterRead(chosen, addressKey, {
     read: queueRead,
     moved: addressMoved,
+    address,
   });
   if (settled !== chosen) setChosen(settled);
   const selectedKey = settled ? settled.key : addressKey;
@@ -131,6 +135,29 @@ export function ModerationConsole({
     addressNow.current = addressFor;
   });
 
+  // The address on screen, and the ones handed to the router that are not
+  // yet, oldest first: what a pick is sent over (`ChosenCase.behind`).
+  const shown = useRef(address);
+  const sending = useRef<readonly string[]>([]);
+  useEffect(() => {
+    shown.current = address;
+    sending.current = stillOnTheirWay(sending.current, address);
+  }, [address]);
+  /**
+   * An address being handed to the router, noted as on its way. Refreshes
+   * are not noted: they read an address that is on screen or on its way.
+   */
+  const onItsWay = useCallback((href: string) => {
+    const at = href.indexOf("?");
+    // A few at most are ever in flight; the cap is for ones that never land.
+    sending.current = [
+      ...sending.current,
+      at < 0 ? "" : href.slice(at + 1),
+    ].slice(-16);
+    return href;
+  }, []);
+  const behindNow = useCallback(() => [shown.current, ...sending.current], []);
+
   // Opening a case writes it into the address, which the router reads. A
   // keyboard step waits until the stepping stops (`trailingCall`), so
   // holding j reads the console once, not once per row. Made in an effect,
@@ -139,13 +166,15 @@ export function ModerationConsole({
   const caseWriter = useRef<CaseWriter | null>(null);
   useEffect(() => {
     const writer = trailingCall<string | null>(KEY_STEP_MS, (key) => {
+      const behind = behindNow();
       setChosen((current) =>
-        current && current.key === key ? { key, sent: true } : current,
+        current && current.key === key ? { key, sent: true, behind } : current,
       );
       startSelect(() =>
-        router.replace(addressNow.current({ caseKey: key, report: null }), {
-          scroll: false,
-        }),
+        router.replace(
+          onItsWay(addressNow.current({ caseKey: key, report: null })),
+          { scroll: false },
+        ),
       );
     });
     caseWriter.current = writer;
@@ -153,7 +182,7 @@ export function ModerationConsole({
       writer.cancel();
       if (caseWriter.current === writer) caseWriter.current = null;
     };
-  }, [router]);
+  }, [router, onItsWay, behindNow]);
 
   // A case replaces the address's history entry (`router.replace`) where a
   // filter, a tab or a page adds one (`navigate`, `router.push`): Back leaves
@@ -173,9 +202,11 @@ export function ModerationConsole({
     // pick), so it is not written again after it.
     if (caseWriter.current?.waiting()) {
       caseWriter.current.cancel();
-      if (settled) setChosen({ ...settled, sent: true });
+      if (settled) setChosen({ ...settled, sent: true, behind: behindNow() });
     }
-    startNavigation(() => router.push(addressFor(next), { scroll: false }));
+    startNavigation(() =>
+      router.push(onItsWay(addressFor(next)), { scroll: false }),
+    );
   }
 
   function switchView(next: ModerationView) {
@@ -210,11 +241,12 @@ export function ModerationConsole({
     if (!read || canonical.current === read) return;
     canonical.current = read;
     startSelect(() =>
-      router.replace(addressFor({ caseKey: mappedKey, report: null }), {
-        scroll: false,
-      }),
+      router.replace(
+        onItsWay(addressFor({ caseKey: mappedKey, report: null })),
+        { scroll: false },
+      ),
     );
-  }, [state.report, mappedKey, addressFor, router]);
+  }, [state.report, mappedKey, addressFor, router, onItsWay]);
 
   // "(12) Moderação · uloggd": the tab says what is waiting. Seeded before
   // the poll's own first effect runs, so opening the console asks for
@@ -381,7 +413,9 @@ export function ModerationConsole({
               // back made it render its cached page for that address and
               // drop a read on its way (see queue-view.tsx).
               startAddress(() =>
-                router.replace(addressFor({ q: term }), { scroll: false }),
+                router.replace(onItsWay(addressFor({ q: term })), {
+                  scroll: false,
+                }),
               );
             }}
           />
@@ -418,7 +452,7 @@ export function ModerationConsole({
               // Reads nothing on the server: the view reads its own data,
               // so the address follows without dimming anything.
               startAddress(() =>
-                router.replace(addressFor(next), { scroll: false }),
+                router.replace(onItsWay(addressFor(next)), { scroll: false }),
               )
             }
           />

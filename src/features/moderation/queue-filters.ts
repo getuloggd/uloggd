@@ -248,8 +248,26 @@ export function caseSearch(find: string) {
  * A case the reader picked that the address does not say yet: `key` (null
  * for closing the open one), and whether the navigation that writes it has
  * been sent (keyboard steps wait a moment before they write it).
+ *
+ * `behind`, once sent: the addresses (search strings, as `queueSearch`
+ * writes them without its "?") that were on screen or on their way when it
+ * was. Whatever lands for one of those was asked for before the pick.
  */
-export type ChosenCase = { key: string | null; sent: boolean } | null;
+export type ChosenCase = {
+  key: string | null;
+  sent: boolean;
+  behind?: readonly string[];
+} | null;
+
+/**
+ * The addresses this console sent that are still on their way, once
+ * `landed` is on screen: it and every one sent before it are done with (the
+ * router applies its navigations in the order they were made).
+ */
+export function stillOnTheirWay(sending: readonly string[], landed: string) {
+  const at = sending.indexOf(landed);
+  return at < 0 ? sending : sending.slice(at + 1);
+}
 
 /**
  * The case the address names: `?case=`, or for `?report=` the case the page
@@ -281,15 +299,27 @@ export function addressBase(live: QueueState, chosen: ChosenCase): QueueState {
  * every address the console writes carries the pick): the address is the
  * truth again. Kept while its write still waits, whatever lands meanwhile:
  * the poll's refresh, or the read of the case stepped from.
+ *
+ * Also kept when what lands is for an address in `behind` (`landed.address`,
+ * the address on screen after it): a navigation or a refresh asked for
+ * before the pick. The router hands each one its page at once and streams
+ * the read after, so nothing replaces it, and its read can land after the
+ * pick was sent, naming the case before. A section clicked and then a case
+ * within a round trip drew the case before again until the pick's own read
+ * landed, and "Descartar" clicked in that gap decided the case before, with
+ * its half-written note.
  */
 export function chosenAfterRead(
   chosen: ChosenCase,
   addressKey: string | null,
-  landed: { read: boolean; moved: boolean },
+  landed: { read: boolean; moved: boolean; address?: string },
 ): ChosenCase {
   if (!chosen) return null;
   if (chosen.key === addressKey) return null;
-  return chosen.sent && (landed.read || landed.moved) ? null : chosen;
+  if (!chosen.sent) return chosen;
+  if (landed.address !== undefined && chosen.behind?.includes(landed.address))
+    return chosen;
+  return landed.read || landed.moved ? null : chosen;
 }
 
 /** Whether the list shows work still to do: open cases, all or some of them. */

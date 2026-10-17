@@ -13,6 +13,7 @@ import {
   parseQueueState,
   queueFiltered,
   queueSearch,
+  stillOnTheirWay,
   withDecision,
   type ChosenCase,
   type QueueDecision,
@@ -343,6 +344,99 @@ test("a pick lets go when the address says it, or when its navigation was replac
   assert.equal(chosenAfterRead(closing, CASE, nothing), closing);
   assert.equal(chosenAfterRead(closing, null, nothing), null);
   assert.equal(chosenAfterRead(null, CASE, read), null);
+});
+
+/**
+ * Recorded in a trace: "Denúncias" clicked (its navigation names the case
+ * open then), another case picked 75 ms later, and the section's read landed
+ * between the pick and the pick's own read. The router hands a navigation
+ * its page at once and streams the read, so nothing replaces it. The console
+ * let go of the pick, drew the case before again, and "Descartar" clicked in
+ * that gap dismissed the case before, with the note half written on it.
+ */
+test("a read asked for before the pick does not take it back", () => {
+  const before = queueSearch({ ...DEFAULT_QUEUE_STATE, caseKey: CASE }).slice(
+    1,
+  );
+  const accounts = queueSearch({
+    ...DEFAULT_QUEUE_STATE,
+    view: "accounts",
+    caseKey: CASE,
+    q: "someone",
+  }).slice(1);
+  const reports = queueSearch({
+    ...DEFAULT_QUEUE_STATE,
+    caseKey: CASE,
+    q: "someone",
+  }).slice(1);
+  const picked = queueSearch({
+    ...DEFAULT_QUEUE_STATE,
+    caseKey: PICKED,
+    q: "someone",
+  }).slice(1);
+  // On screen: the accounts view; on its way: the section clicked.
+  const sent: ChosenCase = {
+    key: PICKED,
+    sent: true,
+    behind: [accounts, reports],
+  };
+  // The section's read lands, naming the case before: kept.
+  assert.equal(
+    chosenAfterRead(sent, CASE, { read: true, moved: true, address: reports }),
+    sent,
+  );
+  // A refresh of the address on screen when it was picked (the poll, or a
+  // decision's) lands without moving it: kept.
+  assert.equal(
+    chosenAfterRead(sent, CASE, {
+      read: true,
+      moved: false,
+      address: accounts,
+    }),
+    sent,
+  );
+  // Its own read lets go of it.
+  assert.equal(
+    chosenAfterRead(sent, PICKED, { read: true, moved: true, address: picked }),
+    null,
+  );
+  // An address nobody here had sent (the back button, a link) still takes
+  // its place, read or not.
+  assert.equal(
+    chosenAfterRead(sent, CASE, { read: false, moved: true, address: before }),
+    null,
+  );
+  assert.equal(
+    chosenAfterRead(sent, CASE, { read: true, moved: true, address: before }),
+    null,
+  );
+  // Without a record of what it was sent over, as before.
+  const bare: ChosenCase = { key: PICKED, sent: true };
+  assert.equal(
+    chosenAfterRead(bare, CASE, { read: true, moved: true, address: reports }),
+    null,
+  );
+  // A step still waiting is kept whatever lands, as before.
+  const waiting: ChosenCase = { key: PICKED, sent: false };
+  assert.equal(
+    chosenAfterRead(waiting, CASE, {
+      read: true,
+      moved: true,
+      address: before,
+    }),
+    waiting,
+  );
+});
+
+test("an address on screen is no longer on its way, nor any sent before it", () => {
+  assert.deepEqual(stillOnTheirWay(["a", "b", "c"], "b"), ["c"]);
+  assert.deepEqual(stillOnTheirWay(["a", "b", "c"], "c"), []);
+  // Sent twice: the first of them is the one that landed.
+  assert.deepEqual(stillOnTheirWay(["a", "b", "a"], "a"), ["b", "a"]);
+  // Somebody else's address (the back button) leaves the list as it was.
+  const sending = ["a", "b"];
+  assert.equal(stillOnTheirWay(sending, "z"), sending);
+  assert.deepEqual(stillOnTheirWay([], "a"), []);
 });
 
 test("the console offers a decision only where the database would take it", () => {
