@@ -185,16 +185,21 @@ test("the sign-in code step offers to trust the device only where it works", asy
   // which Better Auth reads trustDevice.
   assert.match(
     page,
-    /<MfaChallenge lang=\{lang\} canTrustDevice=\{pending && !current\} \/>/,
+    /<MfaChallenge\s+lang=\{lang\}\s+canTrustDevice=\{pending && !current\}\s+signedIn=\{current !== null\}\s*\/>/,
   );
   for (const [lang, trust] of [
     ["pt-BR", "Confiar neste dispositivo por 30 dias"],
     ["en", "Trust this device for 30 days"],
     ["es", "Confiar en este dispositivo durante 30 días"],
   ] as const) {
+    // As the page draws it: the trust row only with no session yet.
     const draw = (canTrustDevice: boolean) =>
       renderToStaticMarkup(
-        createElement(MfaChallenge, { lang, canTrustDevice }),
+        createElement(MfaChallenge, {
+          lang,
+          canTrustDevice,
+          signedIn: !canTrustDevice,
+        }),
       );
     assert.ok(draw(true).includes(trust), lang);
     assert.ok(!draw(false).includes(trust), lang);
@@ -318,7 +323,11 @@ test("the method picker stacks rather than spilling a label", async () => {
     ["es", "Autenticador", "Recuperación"],
   ] as const) {
     const html = renderToStaticMarkup(
-      createElement(MfaChallenge, { lang, canTrustDevice: false }),
+      createElement(MfaChallenge, {
+        lang,
+        canTrustDevice: false,
+        signedIn: true,
+      }),
     );
     const options = [
       ...html.matchAll(

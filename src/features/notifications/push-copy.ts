@@ -228,18 +228,30 @@ export function isPushKind(value: string): value is PushKind {
   return Object.hasOwn(BODY, value);
 }
 
+/**
+ * Who a push is for, on a line under its sentence. A browser can hold several
+ * accounts ("Mudar de conta"), and its pushes keep going to the account that
+ * turned them on there, whichever one is active, so every push names its
+ * recipient. In lower case, so a platform that folds the line break into a
+ * space still reads one sentence ("... liked your review for @ana").
+ */
+const RECIPIENT: Copy = { pt: "para", en: "for", es: "para" };
+
 export function pushMessage(
   kind: PushKind,
   actorName: string | null,
   targetTitle: string | null,
   lang: UiLang,
+  recipientUsername: string | null = null,
 ) {
   const tag: keyof Copy = lang === "en" ? "en" : lang === "es" ? "es" : "pt";
   const phrase = BODY[kind][tag];
-  const body =
+  const sentence =
     HAS_ACTOR.has(kind) && actorName ? `${actorName} ${phrase}` : phrase;
   return {
     title: targetTitle || "uloggd",
-    body,
+    body: recipientUsername
+      ? `${sentence}\n${RECIPIENT[tag]} @${recipientUsername}`
+      : sentence,
   };
 }

@@ -398,6 +398,36 @@ test("a play uloggd closed is not told as a suspended game", () => {
   );
 });
 
+test("a play ends, and says why, when another tab switches the account", async () => {
+  // "Mudar de conta" in another tab: the play belonged to the account that
+  // left, so the player ends it instead of the page reloading under the
+  // game, and the cover offers the reload.
+  const titles = {
+    "pt-BR": "Outra conta está ativa agora",
+    en: "Another account is active now",
+    es: "Ahora hay otra cuenta activa",
+  } as const;
+  const reload = { "pt-BR": "Recarregar", en: "Reload", es: "Recargar" };
+  for (const lang of LANGS) {
+    const html = cover({ at: "ended", why: "account" }, "live", lang);
+    assert.ok(html.includes(titles[lang]), lang);
+    assert.ok(html.includes(reload[lang]), lang);
+    assert.ok(!html.includes(EM_DASH), lang);
+  }
+  const player = await readFile(
+    "src/features/arcade/components/player/arcade-player.tsx",
+    "utf8",
+  );
+  assert.match(
+    player,
+    /const accountMoved = useEffectEvent\(\(event: Event\) => \{\s*const current = play\.current;\s*if \(!current \|\| current\.ended\) return;\s*event\.preventDefault\(\);\s*finish\("account"\);/,
+  );
+  assert.match(
+    player,
+    /window\.addEventListener\(ACCOUNT_SWITCHED_EVENT, moved\)/,
+  );
+});
+
 test("a page with no policy says what its kind of play needs", () => {
   const unpinned = { at: "unpinned" } as const;
   const live = cover(unpinned, "live");

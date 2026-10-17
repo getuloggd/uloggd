@@ -3,6 +3,7 @@ import type { ApiIdentity } from "./identity";
 import { apiPool } from "@/server/db/pool";
 import { sameOrigin } from "@/server/api/same-origin";
 import { sessionFromHeaders } from "./session";
+import { secondFactorOwed } from "@/features/auth/mfa-challenge";
 
 async function fromKey(request: Request): Promise<ApiIdentity | null> {
   const presented = /^Bearer\s+(\S+)$/i.exec(
@@ -44,6 +45,7 @@ export async function identifyRequest(
         sessionId: current.user.sessionId,
         mfaVerified: current.user.mfaVerified,
         passkeyVerified: current.user.passkeyVerified,
+        secondFactorOwed: secondFactorOwed(current),
       }
     : null;
 }

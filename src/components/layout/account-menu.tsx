@@ -11,8 +11,6 @@ import { avatarInitial } from "@/features/profile/avatar";
 import {
   ChevronDown,
   FilePen,
-  LoaderCircle,
-  LogOut,
   Settings,
   ShieldCheck,
   UserRound,
@@ -33,6 +31,16 @@ import {
   OpenReportsBadge,
   useOpenReportCount,
 } from "@/features/moderation/components/open-reports";
+import {
+  PUSH_ENDPOINT_FIELD,
+  browserPushEndpoint,
+} from "@/features/notifications/push-endpoint";
+import {
+  AccountsDialog,
+  SignOutEntries,
+  SwitchAccountEntry,
+  useAccountSwitcher,
+} from "./account-switcher";
 
 export type NavigationAccount = {
   id: string;
@@ -54,7 +62,9 @@ export type NavigationAccount = {
  *
  * The menu keeps destinations that belong to the account itself. The wallet
  * remains a header action, while settings and moderation live here instead of
- * competing with the person's main navigation destinations.
+ * competing with the person's main navigation destinations. The other
+ * accounts in this browser are here too ("Mudar de conta",
+ * `account-switcher.tsx`), above the ways out.
  */
 const ACCOUNT_INITIAL =
   "grid size-9 flex-none place-items-center overflow-hidden rounded-full border border-control bg-inset font-interface text-12 leading-[normal] font-bold text-fg [&>img]:block [&>img]:size-full [&>img]:object-cover";
@@ -69,23 +79,33 @@ const ACCOUNT_INITIAL =
  * already gone but the fetch threw, so the page never moved until a manual
  * reload. The cookies arrive with the redirect itself, so it is not
  * followed; this navigates on its own. Shared by every account menu.
+ *
+ * Every account in the browser signs out ("Sair de todas as contas"), and
+ * this browser's push endpoint goes along so none of them keeps being
+ * pushed to here. Answers whether the page is on its way to the login page.
  */
 export function useSignOut(lang: UiLang) {
   const [signingOut, setSigningOut] = useState(false);
   async function signOut() {
-    if (signingOut) return;
+    if (signingOut) return false;
     setSigningOut(true);
     try {
+      const pushEndpoint = await browserPushEndpoint();
       const response = await fetch(`/${lang}/auth/signout`, {
         method: "POST",
         credentials: "same-origin",
         redirect: "manual",
+        body: pushEndpoint
+          ? new URLSearchParams({ [PUSH_ENDPOINT_FIELD]: pushEndpoint })
+          : undefined,
       });
       if (!response.ok && response.type !== "opaqueredirect")
         throw new Error("signout_failed");
       window.location.replace(`/${lang}/login`);
+      return true;
     } catch {
       setSigningOut(false);
+      return false;
     }
   }
   return { signingOut, signOut };
@@ -115,121 +135,123 @@ export function AccountMenu({
   const staff = account.role === "ADMIN" || account.role === "MODERATOR";
   const openReports = useOpenReportCount(staff);
 
-  const { signingOut, signOut } = useSignOut(lang);
+  const switcher = useAccountSwitcher(lang, useSignOut(lang));
 
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        className={accountButtonClass(variant)}
-        data-ui
-        data-account
+    <>
+      <DropdownMenu.Root
+        onOpenChange={(open) => {
+          if (open) switcher.opened();
+        }}
       >
-        <span className="relative flex-none">
-          <span className={ACCOUNT_INITIAL}>
-            {account.avatarUrl ? (
-              <img src={getMediaUrl(account.avatarUrl)} alt="" />
-            ) : (
-              initial
-            )}
-          </span>
-          {/* A dot on the row that opens the menu, since the count itself is
+        <DropdownMenu.Trigger
+          className={accountButtonClass(variant)}
+          data-ui
+          data-account
+        >
+          <span className="relative flex-none">
+            <span className={ACCOUNT_INITIAL}>
+              {account.avatarUrl ? (
+                <img src={getMediaUrl(account.avatarUrl)} alt="" />
+              ) : (
+                initial
+              )}
+            </span>
+            {/* A dot on the row that opens the menu, since the count itself is
               inside it. */}
-          {staff && openReports ? (
-            <span
-              className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-panel bg-alert"
-              aria-hidden
-            />
-          ) : null}
-        </span>
-        <span className={cn("min-w-0", variant === "sidebar" && RAIL_LABEL)}>
-          <strong className="flex min-w-0 items-center gap-1.5 text-12 text-fg">
-            <span className="min-w-0 truncate">{label}</span>
-            {/* Marks, not badges: this whole row is the trigger, and a button
+            {staff && openReports ? (
+              <span
+                className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-panel bg-alert"
+                aria-hidden
+              />
+            ) : null}
+          </span>
+          <span className={cn("min-w-0", variant === "sidebar" && RAIL_LABEL)}>
+            <strong className="flex min-w-0 items-center gap-1.5 text-12 text-fg">
+              <span className="min-w-0 truncate">{label}</span>
+              {/* Marks, not badges: this whole row is the trigger, and a button
                 inside a button is invalid. The interactive pair lives in the
                 menu below, where each has room to open what it describes. */}
-            {standing && <LevelMark lang={lang} standing={standing} />}
-            {account.verified && <VerifiedNameMark />}
-          </strong>
-          <small className="mt-0.75 block truncate text-11 text-muted">
-            {handle}
-          </small>
-        </span>
-        <ChevronDown
-          size={15}
-          className={cn("text-muted", variant === "sidebar" && RAIL_LABEL)}
-        />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          className="isolate w-58"
-          align="start"
-          side="top"
-          sideOffset={8}
-          collisionPadding={12}
-        >
-          <div className="p-2.25 [&>*]:block [&>*]:truncate">
-            <strong className="flex! min-w-0 items-center gap-1.5 text-11">
-              <span className="min-w-0 truncate">{label}</span>
-              {standing && (
-                <ProfileLevelBadge lang={lang} standing={standing} />
-              )}
-              {account.verified && (
-                <VerifiedBadge lang={lang} profileId={account.id} />
-              )}
+              {standing && <LevelMark lang={lang} standing={standing} />}
+              {account.verified && <VerifiedNameMark />}
             </strong>
-            <span className="mt-1 text-11 text-muted">{handle}</span>
-            <small className="mt-0.75 text-10 text-muted">
-              {account.email}
+            <small className="mt-0.75 block truncate text-11 text-muted">
+              {handle}
             </small>
-          </div>
-          <DropdownMenu.Separator />
-          <DropdownMenu.Item asChild>
-            <Link href={profileHref} onClick={onNavigate}>
-              <UserRound size={16} />
-              {t.seeProfile}
-            </Link>
-          </DropdownMenu.Item>
-          <DropdownMenu.Item asChild>
-            <Link href={`/${lang}/settings?tab=general`} onClick={onNavigate}>
-              <Settings size={16} />
-              {tri(lang, "Configurações", "Settings", "Configuración")}
-            </Link>
-          </DropdownMenu.Item>
-          <DropdownMenu.Item asChild>
-            <Link href={`/${lang}/drafts`} onClick={onNavigate}>
-              <FilePen size={16} />
-              {tri(lang, "Rascunhos", "Drafts", "Borradores")}
-            </Link>
-          </DropdownMenu.Item>
-          {staff && (
+          </span>
+          <ChevronDown
+            size={15}
+            className={cn("text-muted", variant === "sidebar" && RAIL_LABEL)}
+          />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          {/* As wide as the account row it opens from, so it stays inside
+            the sidebar's edge (a fixed 232px ran 12px past it) and fills
+            the drawer's row on a phone. The rail's 48px row is too narrow
+            to read, so it never goes under 208px. */}
+          <DropdownMenu.Content
+            className="isolate w-(--anchor-width) min-w-52"
+            align="start"
+            side="top"
+            sideOffset={8}
+            collisionPadding={12}
+          >
+            <div className="p-2.25 [&>*]:block [&>*]:truncate">
+              <strong className="flex! min-w-0 items-center gap-1.5 text-11">
+                <span className="min-w-0 truncate">{label}</span>
+                {standing && (
+                  <ProfileLevelBadge lang={lang} standing={standing} />
+                )}
+                {account.verified && (
+                  <VerifiedBadge lang={lang} profileId={account.id} />
+                )}
+              </strong>
+              <span className="mt-1 text-11 text-muted">{handle}</span>
+              <small className="mt-0.75 text-10 text-muted">
+                {account.email}
+              </small>
+            </div>
+            <DropdownMenu.Separator />
             <DropdownMenu.Item asChild>
-              <Link href={`/${lang}/moderation`} onClick={onNavigate}>
-                <ShieldCheck size={16} />
-                {tri(lang, "Moderação", "Moderation", "Moderación")}
-                <OpenReportsBadge count={openReports} lang={lang} />
+              <Link href={profileHref} onClick={onNavigate}>
+                <UserRound size={16} />
+                {t.seeProfile}
               </Link>
             </DropdownMenu.Item>
-          )}
-          <DropdownMenu.Separator />
-          <DropdownMenu.Item
-            tone="danger"
-            disabled={signingOut}
-            onSelect={(event) => {
-              event.preventDefault();
-              void signOut();
-            }}
-          >
-            {signingOut ? (
-              <LoaderCircle className="spin" size={16} />
-            ) : (
-              <LogOut size={16} />
+            <DropdownMenu.Item asChild>
+              <Link href={`/${lang}/settings?tab=general`} onClick={onNavigate}>
+                <Settings size={16} />
+                {tri(lang, "Configurações", "Settings", "Configuración")}
+              </Link>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item asChild>
+              <Link href={`/${lang}/drafts`} onClick={onNavigate}>
+                <FilePen size={16} />
+                {tri(lang, "Rascunhos", "Drafts", "Borradores")}
+              </Link>
+            </DropdownMenu.Item>
+            {staff && (
+              <DropdownMenu.Item asChild>
+                <Link href={`/${lang}/moderation`} onClick={onNavigate}>
+                  <ShieldCheck size={16} />
+                  {tri(lang, "Moderação", "Moderation", "Moderación")}
+                  <OpenReportsBadge count={openReports} lang={lang} />
+                </Link>
+              </DropdownMenu.Item>
             )}
-            {signingOut
-              ? tri(lang, "Saindo…", "Signing out…", "Cerrando sesión…")
-              : t.signOut}
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+            <DropdownMenu.Separator />
+            <SwitchAccountEntry
+              switcher={switcher}
+              lang={lang}
+              nested={variant === "sidebar"}
+              onNavigate={onNavigate}
+            />
+            <DropdownMenu.Separator />
+            <SignOutEntries switcher={switcher} lang={lang} />
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      <AccountsDialog switcher={switcher} lang={lang} onNavigate={onNavigate} />
+    </>
   );
 }

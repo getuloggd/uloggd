@@ -13,6 +13,10 @@ import {
 } from "./limit";
 import { asOwner } from "./owner";
 import { RECENT_SIGN_IN_MESSAGE, signedInRecently } from "./presence-rules";
+import { VIEWER_HEADER } from "@/shared/api/viewer-header";
+
+/** What a browser-cached answer depends on: who asked. */
+const PER_CREDENTIAL = "Cookie, Authorization";
 
 export type ApiContext = {
   request: Request;
@@ -173,11 +177,47 @@ export function apiRoute(
   },
 ) {
   async function answer(request: Request) {
-    const identity = await identifyRequest(request);
-    if (!identity && (!options.public || request.headers.get("authorization")))
+    const asked = await identifyRequest(request);
+    if (!asked && (!options.public || request.headers.get("authorization")))
       return request.headers.get("authorization")
         ? apiError("invalid_key", "This key is unknown, revoked or expired.")
         : apiError("unauthorized", "This request carries no identity.");
+
+    // A tab left open on one account, in a browser that has switched to
+    // another since, would otherwise write as whichever account is active
+    // now. The site's client says which account its page was rendered for
+    // (VIEWER_HEADER); a write naming another one is refused before anything
+    // runs, and the page offers a reload. No header is no check (the
+    // previous build), and a key has no browser to be stale in. The site's
+    // routes outside v1 make the same check (`staleViewer`).
+    const read = request.method === "GET" || request.method === "HEAD";
+    if (!read && asked?.kind === "session") {
+      const viewer = request.headers.get(VIEWER_HEADER);
+      if (viewer && viewer !== asked.profileId)
+        return apiError(
+          "conflict",
+          "This page was opened for another account. Reload it to continue.",
+          { reason: "account_changed" },
+        );
+    }
+
+    // A session that still owes its second factor (a switch into a
+    // two-factor account, a passkey sign-in before its code) is nobody here
+    // until the code is given: a public read is answered as it would be to
+    // anybody, and everything else is refused before the handler runs. The
+    // database refuses such a session's writes only on the tables that carry
+    // `require_mfa_for_mutation`, and its reads not at all, so leaving this
+    // to it would let whoever is at the browser read the account and write
+    // to the rest. The stale-tab check above still comes first: a tab left on
+    // another account is told to reload, not to give a code.
+    const owing = asked?.kind === "session" && asked.secondFactorOwed === true;
+    if (owing && !options.public)
+      return apiError(
+        "forbidden",
+        "Complete two-factor verification to continue.",
+        { reason: "mfa_required" },
+      );
+    const identity = owing ? null : asked;
 
     if (
       (options.sessionOnly || options.recentSignIn) &&
@@ -238,16 +278,18 @@ export function apiRoute(
     // page it already read no longer waits for the database to say the same
     // thing again. Private, because it is only the browser that is allowed to
     // reuse it, and only when the request carries no identity: with one, the
-    // answer holds what that account liked, follows and owns.
-    const read = request.method === "GET" || request.method === "HEAD";
-    const cacheable = options.public && !identity && read;
+    // answer holds what that account liked, follows and owns. Neither this nor
+    // the copy below is kept for a session owing its code, answered as
+    // nobody: once the code is given its cookies are the same, and the
+    // browser would read the anonymous copy back for the account.
+    const cacheable = options.public && !identity && !owing && read;
     // Some reads are the same for everybody even when somebody is signed in:
     // the most liked lists on the site, the newest public screenshots. Those
     // routes say so themselves, and how long their answer stays true. Still
     // private: the copy holds one viewer's like marks, and that is their copy
     // to reuse, nobody else's.
     const ownCache =
-      read && !cacheable ? (options.browserCache?.(request) ?? 0) : 0;
+      read && !cacheable && !owing ? (options.browserCache?.(request) ?? 0) : 0;
 
     try {
       // A personal answer is nobody's to keep, and that wins over both. Asked
@@ -276,7 +318,10 @@ export function apiRoute(
       return Response.json(resolveMediaValues(body), {
         status: options.status ?? 200,
         // Only the answer, never a failure: a cached error would outlive
-        // whatever caused it.
+        // whatever caused it. Kept per credential: the browser reuses a copy
+        // only for the cookies (or the key) it was asked with, so signing in,
+        // or switching to another account in this browser, never reads the
+        // previous identity's like marks back out of its cache.
         headers: personal
           ? { ...headers, "Cache-Control": "private, no-store" }
           : cacheable
@@ -284,11 +329,13 @@ export function apiRoute(
                 ...headers,
                 "Cache-Control":
                   "private, max-age=30, stale-while-revalidate=120",
+                Vary: PER_CREDENTIAL,
               }
             : ownCache > 0
               ? {
                   ...headers,
                   "Cache-Control": `private, max-age=${ownCache}, stale-while-revalidate=${ownCache * 4}`,
+                  Vary: PER_CREDENTIAL,
                 }
               : headers,
       });

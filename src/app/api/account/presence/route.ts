@@ -2,6 +2,7 @@ import { sessionFromHeaders } from "@/server/auth/session";
 import { settleDatabase } from "@/server/db/settle-database";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { sameOrigin } from "@/server/api/same-origin";
+import { staleViewer } from "@/server/api/stale-viewer";
 import { provePresence } from "@/server/api/presence";
 import { readPresenceProof } from "@/server/api/presence-rules";
 
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
   const current = await sessionFromHeaders(request.headers);
   if (!current)
     return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, current.user.id);
+  if (stale) return stale;
   // A session that still owes its second factor is not let near a password
   // check, as it is not let near the actions this one comes before.
   if (mfaChallengeRequired(current))

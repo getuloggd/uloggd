@@ -1,6 +1,7 @@
 import { getAuth } from "@/server/auth/auth";
 import { sessionFromHeaders } from "@/server/auth/session";
 import { sameOrigin } from "@/server/api/same-origin";
+import { staleViewer } from "@/server/api/stale-viewer";
 import { passwordSchema } from "@/features/auth/auth-validation";
 import { signedInRecently } from "@/server/api/presence-rules";
 
@@ -11,6 +12,8 @@ export async function POST(request: Request) {
   const current = await sessionFromHeaders(request.headers);
   if (!current)
     return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, current.user.id);
+  if (stale) return stale;
   if (
     !current.user.mfaVerified &&
     (current.twoFactorEnabled || current.legacyMfaReenrollment)

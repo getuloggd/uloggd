@@ -1,6 +1,12 @@
 "use client";
 
-import { api, settle, isReadAccessFailure } from "@/shared/api/api-client";
+import {
+  ApiError,
+  api,
+  settle,
+  isAccountChanged,
+  isReadAccessFailure,
+} from "@/shared/api/api-client";
 import { LoadError } from "@/components/ui/load-error";
 import { statusPillClass } from "@/components/ui/status-pill";
 
@@ -213,14 +219,26 @@ export function PushSettings({
       });
       setThisEndpoint(subscription.endpoint);
       await load();
-    } catch {
+    } catch (failure) {
       setError(
-        tri(
-          lang,
-          "Não foi possível ativar as notificações agora.",
-          "Could not turn notifications on right now.",
-          "No se pudieron activar las notificaciones ahora.",
-        ),
+        // A browser's subscription belongs to one account: the one that
+        // turned notifications on here keeps receiving them, and another
+        // account in the same browser is refused (409).
+        failure instanceof ApiError &&
+          failure.status === 409 &&
+          !isAccountChanged(failure)
+          ? tri(
+              lang,
+              "Outra conta neste navegador recebe as notificações aqui. Para recebê-las nesta, desative-as naquela conta ou saia dela.",
+              "Another account in this browser receives notifications here. To get them in this one, turn them off in that account or sign out of it.",
+              "Otra cuenta en este navegador recibe las notificaciones aquí. Para recibirlas en esta, desactívalas en esa cuenta o cierra sesión en ella.",
+            )
+          : tri(
+              lang,
+              "Não foi possível ativar as notificações agora.",
+              "Could not turn notifications on right now.",
+              "No se pudieron activar las notificaciones ahora.",
+            ),
       );
     } finally {
       setPending(null);

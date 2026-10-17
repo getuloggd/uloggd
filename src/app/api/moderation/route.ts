@@ -17,6 +17,7 @@ import { isArcadeUrlDeniedDetail } from "@/features/arcade/contracts";
 import { postgresError } from "@/features/arcade/server/refusal-reason";
 import { settleDatabase } from "@/server/db/settle-database";
 import { sameOrigin } from "@/server/api/same-origin";
+import { staleViewer } from "@/server/api/stale-viewer";
 
 /**
  * Staff work, and deliberately not v1.
@@ -36,6 +37,8 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "invalid_origin" }, { status: 403 });
   const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, user.id);
+  if (stale) return stale;
 
   const parsed = act.safeParse(await request.json().catch(() => null));
   if (!parsed.success)

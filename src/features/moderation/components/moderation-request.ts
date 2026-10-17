@@ -1,4 +1,5 @@
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 
 /**
  * One staff action, through the console's own route.
@@ -45,7 +46,7 @@ export async function moderate(
   body: Record<string, unknown>,
 ): Promise<ModerationAnswer> {
   try {
-    const answer = await fetch("/api/moderation", {
+    const answer = await viewerFetch("/api/moderation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

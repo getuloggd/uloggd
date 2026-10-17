@@ -194,7 +194,7 @@ test("auth wait states use the single-column frame of the page they wait for", a
   const mfaLoading = await read(`${APP}/auth/mfa/loading.tsx`);
   assert.match(
     await read(`${APP}/auth/mfa/page.tsx`),
-    /<MfaChallengeFrame>\s*<MfaChallenge lang=\{lang\} canTrustDevice=\{pending && !current\} \/>/,
+    /<MfaChallengeFrame>\s*<MfaChallenge\s+lang=\{lang\}\s+canTrustDevice=\{pending && !current\}\s+signedIn=\{current !== null\}\s*\/>/,
   );
   // With "Confiar neste dispositivo" where the page offers it: the pending
   // challenge of an email and password sign-in, its cookie with no session.

@@ -18,6 +18,7 @@ import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { SuspensionCountdown } from "./countdown";
 import { SuspensionExport } from "./export-button";
+import { LeaveAccountForm } from "@/features/auth/components/leave-account-form";
 import { getSiteConfig } from "@/shared/constants/site-config";
 import { localDate } from "@/shared/utils/dates";
 import {
@@ -304,17 +305,18 @@ export default async function SuspendedPage({ params }: Props) {
             />
             {/* A form, not a link: the route only signs out on POST, so a
                 link here answered 405 and left the account signed in. Last
-                and quiet, so the appeal is the thing being offered. */}
-            <form
-              action={`/${lang}/auth/signout`}
-              method="post"
+                and quiet, so the appeal is the thing being offered. Only
+                this account leaves the browser, with its notifications
+                here; another one in it becomes active. */}
+            <LeaveAccountForm
+              lang={lang}
               className="flex flex-1 sm:ml-auto sm:flex-none"
             >
               <button type="submit" className={quietAction} data-ui>
                 <LogOut size={15} aria-hidden />
                 {t.signOut}
               </button>
-            </form>
+            </LeaveAccountForm>
           </div>
         </div>
       </div>

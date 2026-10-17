@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { getAuthUser } from "@/server/auth/session";
 import { asOwner } from "@/server/api/owner";
 import { sameOrigin } from "@/server/api/same-origin";
+import { staleViewer } from "@/server/api/stale-viewer";
 import { settleDatabase } from "@/server/db/settle-database";
 
 // Records a view. The client posts here on the game/profile/list pages; auth
@@ -27,6 +28,10 @@ export async function POST(request: NextRequest) {
   }
 
   const user = await getAuthUser();
+  // Nobody signed in records a view as nobody; a tab still showing another
+  // account than the active one does not record it for the active one.
+  const stale = user ? staleViewer(request, user.id) : null;
+  if (stale) return stale;
   const { error } = await settleDatabase(
     asOwner(
       user?.id ?? null,

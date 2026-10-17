@@ -10,7 +10,11 @@ import {
   isSystemPushKind,
   pushMessage,
 } from "../push-copy";
-import { pushTargetGameId, resolvePushTarget } from "../push-target";
+import {
+  pushRecipientUsername,
+  pushTargetGameId,
+  resolvePushTarget,
+} from "../push-target";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import { getMediaUrl } from "@/features/media/media-url";
 import type { UiLang } from "@/shared/i18n/ui-text";
@@ -86,12 +90,13 @@ export async function dispatchClaimedPush(
   const kind = notification.kind as Parameters<
     typeof resolvePushTarget
   >[1]["kind"];
-  const [url, gameId] = await ownedDatabase(
+  const [url, gameId, recipient] = await ownedDatabase(
     { id: notification.recipient_id, mfaVerified: false },
     async (database) =>
       [
         await resolvePushTarget(database, { ...notification, kind }, lang),
         await pushTargetGameId(database, { ...notification, kind }),
+        await pushRecipientUsername(database, notification.recipient_id),
       ] as const,
   );
   // A like on a review, screenshot or session is titled with the game's name;
@@ -106,6 +111,9 @@ export async function dispatchClaimedPush(
     actor?.display_name || (actor?.username ? `@${actor.username}` : null),
     gameName ?? notification.target_title,
     lang,
+    // A browser can hold several accounts and keeps pushing for the one that
+    // turned notifications on there, so each push says whose it is.
+    recipient,
   );
   const { tag, topic } = replaces(notification);
   const result = await deliverPush(

@@ -1,3 +1,6 @@
+import { VIEWER_HEADER, pageViewer } from "./viewer-header";
+import { reportStaleAccount } from "./account-change";
+
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -21,12 +24,28 @@ export function isReadAccessFailure(error: unknown) {
 }
 
 /**
+ * The write was refused because this page shows another account than the
+ * one active in the browser now (switched in another tab). Nothing was
+ * written; reloading shows the active account.
+ */
+export function isAccountChanged(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    error.status === 409 &&
+    error.extra.reason === "account_changed"
+  );
+}
+
+/**
  * The website's way in to its own API.
  *
  * The browser holds a session cookie rather than a key, and the routes accept
- * both, so nothing has to be attached here: `fetch` sends same-origin cookies
- * on its own. What this adds is the half every caller would otherwise repeat:
- * turning an error envelope back into something `catch` can read.
+ * both, so no credential is attached here: `fetch` sends same-origin cookies
+ * on its own. A write also names the account its page was rendered for
+ * (VIEWER_HEADER), so a tab left open on another account is refused rather
+ * than writing as whichever account is active now. What this adds besides is
+ * the half every caller would otherwise repeat: turning an error envelope
+ * back into something `catch` can read.
  */
 async function call<T>(
   method: string,
@@ -35,11 +54,14 @@ async function call<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const isForm = body instanceof FormData;
+  const headers: Record<string, string> = {};
+  if (body && !isForm) headers["Content-Type"] = "application/json";
+  const viewer = method === "GET" ? null : pageViewer();
+  if (viewer) headers[VIEWER_HEADER] = viewer;
   const response = await fetch(`/api/v1${path}`, {
     method,
     signal,
-    headers:
-      body && !isForm ? { "Content-Type": "application/json" } : undefined,
+    headers: Object.keys(headers).length ? headers : undefined,
     body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
   });
 
@@ -49,12 +71,16 @@ async function call<T>(
       code?: string;
       message?: string;
     } & Record<string, unknown>;
-    throw new ApiError(
+    const error = new ApiError(
       code ?? "internal",
       message ?? "The request could not be completed.",
       response.status,
       extra,
     );
+    // The caller shows its own failure; the page as a whole offers the
+    // reload, once, wherever the write came from.
+    if (isAccountChanged(error)) reportStaleAccount();
+    throw error;
   }
   if (
     !payload ||

@@ -15,7 +15,8 @@ import { mock } from "node:test";
  *
  * Where a push lands is the real `resolvePushTarget`, so the payload's `url`
  * is the one a phone would open. Its database answers every lookup with the
- * moderator's username, which only a person's kind (a follow) asks for.
+ * moderator's username, which only a person's kind (a follow) asks for,
+ * except the recipient's own row (see RECIPIENT).
  */
 
 const MODERATOR = {
@@ -42,7 +43,7 @@ mock.module("@/server/db/pool", {
                   delivery: {
                     notification: {
                       id,
-                      recipient_id: "22222222-2222-4222-8222-222222222222",
+                      recipient_id: RECIPIENT.id,
                       actor_id: "33333333-3333-4333-8333-333333333333",
                       kind,
                       target_id: kind.startsWith("arcade_") ? GAME : null,
@@ -66,12 +67,38 @@ mock.module("@/server/db/pool", {
     }),
   },
 });
+/**
+ * The recipient, whose own row is the one lookup not answered with the
+ * moderator: every push names its recipient under its sentence, and a system
+ * notice must still never name the moderator.
+ */
+const RECIPIENT = {
+  id: "22222222-2222-4222-8222-222222222222",
+  username: "rui_recebe",
+};
+/** Whether a Drizzle condition binds `value` (an `eq(column, value)`). */
+function binds(condition: unknown, value: string): boolean {
+  const chunks = (condition as { queryChunks?: unknown[] } | null)?.queryChunks;
+  return (chunks ?? []).some(
+    (chunk) =>
+      (chunk as { value?: unknown } | null)?.value === value ||
+      binds(chunk, value),
+  );
+}
+let askedForRecipient = false;
 // The query builder as push-target uses it: select, from, where, limit.
 const lookups = {
   select: () => lookups,
   from: () => lookups,
-  where: () => lookups,
-  limit: async () => [{ username: MODERATOR.username }],
+  where: (condition: unknown) => {
+    askedForRecipient = binds(condition, RECIPIENT.id);
+    return lookups;
+  },
+  limit: async () => [
+    {
+      username: askedForRecipient ? RECIPIENT.username : MODERATOR.username,
+    },
+  ],
 };
 mock.module("@/server/db/owned-database", {
   namedExports: {
@@ -127,6 +154,7 @@ console.log(
     sent,
     avatar: getMediaUrl(MODERATOR.avatar_url),
     moderator: MODERATOR,
+    recipient: RECIPIENT.username,
     game: GAME,
   }),
 );

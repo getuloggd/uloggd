@@ -18,7 +18,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Read `docs/architecture/project-structure.md` before adding or moving application code.
 - `src/app` owns Next routing and composition. Preserve public route paths and metadata conventions.
 - Product UI, contracts, hooks, server readers and styles belong to `src/features/<domain>`.
-- Put external SDKs and protocols in `src/integrations/<provider>`. Supabase Auth stays in its integration until an explicitly requested migration.
+- Put external SDKs and protocols in `src/integrations/<provider>`. Authentication is Better Auth in `src/integrations/better-auth` (no Supabase code remains); the request identity built from its sessions belongs to `src/server/auth`.
 - Generic server infrastructure belongs to `src/server`; it must not import feature UI. Domain queries belong to the domain's `server` folder.
 - `src/components/ui` contains generic primitives. Layout belongs to `components/layout`; cross-domain widgets belong to `components/shared`.
 - `src/shared` must remain independent of features, server code and providers. Do not create a new catch-all `lib` directory or default to barrels.

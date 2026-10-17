@@ -1,7 +1,12 @@
 import { betterAuth } from "better-auth/minimal";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { passkey } from "@better-auth/passkey";
-import { captcha, twoFactor, lastLoginMethod } from "better-auth/plugins";
+import {
+  captcha,
+  twoFactor,
+  lastLoginMethod,
+  multiSession,
+} from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { canonicalAuthOrigin } from "./origin";
 import {
@@ -24,6 +29,9 @@ import {
   signedInRecently,
 } from "@/server/api/presence-rules";
 import { hashPassword, verifyPassword, needsPasswordRehash } from "./password";
+import { MAX_DEVICE_ACCOUNTS } from "./cookies";
+import { deviceAccounts, MULTI_SESSION_HTTP_PATHS } from "./device-accounts";
+import { staleViewerPlugin } from "./stale-viewer";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 type Environment = Record<string, string | undefined>;
@@ -70,6 +78,31 @@ const sensitivePaths = new Set([
   "/revoke-session",
   "/revoke-sessions",
   "/revoke-other-sessions",
+]);
+
+/**
+ * What Better Auth tells a browser about an account, or lets it change,
+ * outside signing in and the second factor: the email, the other sessions
+ * and where they are, the linked providers and their access tokens, the
+ * passkeys, the name, a password check. A session that still owes its code
+ * (a switch into a two-factor account clears it every time) is refused all of
+ * it over HTTP, as the site's own API refuses it (`secondFactorOwed` in
+ * `src/features/auth/mfa-challenge.ts`): whoever is at the browser has not
+ * shown they are that account yet. Only over HTTP, because the server reads
+ * `/get-session` through `auth.api` to learn that the session owes its code
+ * at all, and the presence check reads accounts and passwords the same way
+ * behind its own gate.
+ */
+export const owedCodePaths = new Set([
+  "/get-session",
+  "/list-sessions",
+  "/list-accounts",
+  "/account-info",
+  "/get-access-token",
+  "/refresh-token",
+  "/passkey/list-user-passkeys",
+  "/update-user",
+  "/verify-password",
 ]);
 
 /**
@@ -134,6 +167,21 @@ export function assurancePlugin(
                 message: "Complete two-factor verification to continue.",
               });
             }
+          }),
+        },
+        {
+          matcher: (context) => owedCodePaths.has(context.path ?? ""),
+          handler: createAuthMiddleware(async (context) => {
+            if (!context.request) return; // The server's own `auth.api` reads.
+            const current = await getSessionFromCtx(context);
+            if (
+              current?.user.twoFactorEnabled &&
+              current.session.mfaVerified !== true
+            )
+              throw new APIError("FORBIDDEN", {
+                code: "MFA_REQUIRED",
+                message: "Complete two-factor verification to continue.",
+              });
           }),
         },
         {
@@ -340,6 +388,11 @@ export function createUloggdAuth(
     baseURL: origin,
     basePath: "/api/auth",
     trustedOrigins: [origin],
+    // The multi-session plugin's own endpoints take and return session
+    // tokens, every device account's at once. The browser reaches its
+    // accounts through the site's token-free routes instead
+    // (`src/server/auth/device-accounts.ts`); `auth.api` still has them.
+    disabledPaths: [...MULTI_SESSION_HTTP_PATHS],
     logger: {
       level: "warn",
       log: (level) => {
@@ -578,9 +631,18 @@ export function createUloggdAuth(
           "/passkey/verify-authentication",
         ],
       }),
+      // Before the assurance gates: a tab left on another account is told to
+      // reload, not to give a code or sign in again.
+      staleViewerPlugin(),
       assurancePlugin(database),
       passwordPromotion,
       lastLoginMethod({ cookieName: "uloggd.last_used_login_method" }),
+      // After two-factor, so a password sign-in still owing its code (which
+      // has no session yet) is never added to the browser's accounts; then
+      // deviceAccounts, whose hook reads what the plugin wrote; nextCookies
+      // last, as Better Auth asks, so the cookies both write reach Next.
+      multiSession({ maximumSessions: MAX_DEVICE_ACCOUNTS }),
+      deviceAccounts(),
       nextCookies(),
     ],
   });
@@ -600,14 +662,20 @@ export function createUloggdAuth(
     fetch: scopedHandler,
     api: {
       ...auth.api,
-      signInEmail: ((...args: Parameters<typeof signIn>) =>
-        verifiedHashes.run(new Set(), async () => {
-          try {
-            return await signIn(...args);
-          } finally {
-            verifiedHashes.getStore()?.clear();
-          }
-        })) as typeof signIn,
+      // With the endpoint's path and options, as every other member of `api`
+      // has them: a test reads the endpoints production serves from here
+      // (stale-viewer.test.mts), and would otherwise not see this one.
+      signInEmail: Object.assign(
+        (...args: Parameters<typeof signIn>) =>
+          verifiedHashes.run(new Set(), async () => {
+            try {
+              return await signIn(...args);
+            } finally {
+              verifiedHashes.getStore()?.clear();
+            }
+          }),
+        { path: signIn.path, options: signIn.options },
+      ) as typeof signIn,
     },
   };
 }

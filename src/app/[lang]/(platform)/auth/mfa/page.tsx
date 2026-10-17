@@ -51,10 +51,15 @@ export default async function MfaPage({
 
   // Better Auth reads "trust this device" only on the pending challenge an
   // email and password sign-in leaves (the cookie, no session yet). A session
-  // that exists is verified first and on its own path, which ignores it.
+  // that exists is verified first and on its own path, which ignores it, and
+  // giving up the code signs it out.
   return (
     <MfaChallengeFrame>
-      <MfaChallenge lang={lang} canTrustDevice={pending && !current} />
+      <MfaChallenge
+        lang={lang}
+        canTrustDevice={pending && !current}
+        signedIn={current !== null}
+      />
     </MfaChallengeFrame>
   );
 }

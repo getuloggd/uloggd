@@ -8,6 +8,12 @@ export type ApiIdentity =
       sessionId: string;
       mfaVerified: boolean;
       passkeyVerified: boolean;
+      /**
+       * The account has two-factor and this session has not given the code
+       * (`secondFactorOwed`). `apiRoute` then acts as nobody: it answers a
+       * public read as it would anybody and refuses everything else.
+       */
+      secondFactorOwed: boolean;
     };
 
 export function holdsScope(identity: ApiIdentity, scope: string) {

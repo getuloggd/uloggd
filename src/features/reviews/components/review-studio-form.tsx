@@ -99,12 +99,27 @@ export type ReviewFields = {
   }>;
 };
 
+/**
+ * Where the text of a review not yet sent waits in this browser: per account
+ * and game, so another account signed in here ("Mudar de conta") never
+ * opens on somebody else's words.
+ */
+export function reviewDraftKey(profileId: string, gameId: number) {
+  return `uloggd:review-draft:${profileId}:${gameId}`;
+}
+
+/** The key before it named the account, read once and moved. */
+export function legacyReviewDraftKey(gameId: number) {
+  return `uloggd:review-draft:${gameId}`;
+}
+
 export function ReviewStudioForm({
   lang,
   platforms,
   journeyOptions = [],
   initial,
   draftKey,
+  legacyDraftKey,
   draftGame,
   draft,
   submitLabel,
@@ -117,6 +132,12 @@ export function ReviewStudioForm({
   journeyOptions?: JourneyOption[];
   initial?: ReviewFormInitial;
   draftKey?: string;
+  /**
+   * Where the same draft was kept before `draftKey` named the account: the
+   * first account to open the composer takes it over, once, rather than
+   * the text being lost.
+   */
+  legacyDraftKey?: string;
   /**
    * The game a new review is about. Given only where a review is being
    * written for the first time: editing a published one has nothing to keep
@@ -196,10 +217,16 @@ export function ReviewStudioForm({
   useEffect(() => {
     if (!draftKey || initial?.content) return;
     const frame = requestAnimationFrame(() => {
-      setContent(localStorage.getItem(draftKey) ?? "");
+      let kept = localStorage.getItem(draftKey);
+      if (kept === null && legacyDraftKey) {
+        kept = localStorage.getItem(legacyDraftKey);
+        localStorage.removeItem(legacyDraftKey);
+        if (kept !== null) localStorage.setItem(draftKey, kept);
+      }
+      setContent(kept ?? "");
     });
     return () => cancelAnimationFrame(frame);
-  }, [draftKey, initial?.content]);
+  }, [draftKey, legacyDraftKey, initial?.content]);
 
   const reviewHasSubstance =
     content.trim().length > 0 ||

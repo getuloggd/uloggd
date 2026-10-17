@@ -6,6 +6,7 @@ import {
 } from "@/features/media/server/media-records";
 import { getAuthUser } from "@/server/auth/session";
 import { sameOrigin } from "@/server/api/same-origin";
+import { staleViewer } from "@/server/api/stale-viewer";
 import { ImageProcessingBusyError } from "@/server/media/image-processing";
 import {
   parseProfileCrop,
@@ -62,6 +63,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "invalid_origin" }, { status: 403 });
   const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, user.id);
+  if (stale) return stale;
 
   if (!squareBlobConfigured())
     return Response.json({ error: "upload_unavailable" }, { status: 503 });
@@ -180,6 +183,8 @@ export async function DELETE(request: Request) {
     return Response.json({ error: "invalid_origin" }, { status: 403 });
   const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, user.id);
+  if (stale) return stale;
   const kind = new URL(request.url).searchParams.get("kind");
   if (kind !== "avatar" && kind !== "banner") {
     return Response.json({ error: "invalid_kind" }, { status: 400 });
@@ -213,6 +218,8 @@ export async function PATCH(request: Request) {
     return Response.json({ error: "invalid_origin" }, { status: 403 });
   const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, user.id);
+  if (stale) return stale;
 
   let body: unknown;
   try {

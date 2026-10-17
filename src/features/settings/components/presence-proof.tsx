@@ -11,7 +11,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { ApiError } from "@/shared/api/api-client";
-import { authClient } from "@/integrations/better-auth/client";
+import { leaveDeviceAccount } from "@/features/auth/device-accounts-client";
 import { signedInRecently } from "@/shared/constants/recent-sign-in";
 import {
   leaveWithoutAsking,
@@ -166,9 +166,11 @@ export function mustSignInFirst(
 }
 
 /**
- * Signs out and goes to the sign-in page, which brings the person back to the
- * tab that asked. Signing in again is the proof for an account with no
- * password, and a new session is the only way to have one that just started.
+ * Signs this account out and goes to the sign-in page, which brings the
+ * person back to the tab that asked. Signing in again is the proof for an
+ * account with no password, and a new session is the only way to have one
+ * that just started. Only this account leaves the browser, and no other
+ * becomes active, so the sign-in that follows never lands on another one.
  *
  * The page is left on purpose and the step already said what is lost, so the
  * browser's "Leave site?" must not come up after the session is gone: a draft
@@ -177,7 +179,7 @@ export function mustSignInFirst(
  */
 async function signInAgain(lang: UiLang, tab: SettingsTab) {
   leaveWithoutAsking();
-  await authClient.signOut().catch(() => {});
+  await leaveDeviceAccount({ then: "none" }).catch(() => {});
   window.location.assign(settingsSignInPath(lang, tab));
 }
 

@@ -3,6 +3,7 @@ import { getAuthSession } from "@/server/auth/session";
 import { publicUrl } from "@/server/auth/public-url";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { STATE_COOKIE_OPTIONS } from "@/integrations/better-auth/cookies";
+import { connectStateValue } from "@/features/connections/connect-state";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import {
   TWITCH_AUTHORIZE,
@@ -57,12 +58,18 @@ export async function GET(request: NextRequest) {
   authorize.searchParams.set("force_verify", "true");
 
   const response = NextResponse.redirect(authorize);
-  response.cookies.set(TWITCH_STATE_COOKIE, `${state}:${lang}`, {
-    ...STATE_COOKIE_OPTIONS,
-    // This one never has to be read by script, just like the session cookies, so
-    // it gets the protection they cannot have.
-    httpOnly: true,
-    maxAge: 600,
-  });
+  // With the account starting this, which the callback must still be signed
+  // in as: a browser can hold several and switch between them meanwhile.
+  response.cookies.set(
+    TWITCH_STATE_COOKIE,
+    connectStateValue({ nonce: state, lang, profileId: user.id }),
+    {
+      ...STATE_COOKIE_OPTIONS,
+      // This one never has to be read by script, just like the session cookies, so
+      // it gets the protection they cannot have.
+      httpOnly: true,
+      maxAge: 600,
+    },
+  );
   return response;
 }

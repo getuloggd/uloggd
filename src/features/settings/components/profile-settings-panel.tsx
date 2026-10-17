@@ -9,6 +9,7 @@ import { getMediaUrl } from "@/features/media/media-url";
 import { ShallowLink } from "@/components/shared/shallow-link";
 import { avatarInitial } from "@/features/profile/avatar";
 import { api, ApiError, settle } from "@/shared/api/api-client";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { useApi } from "@/shared/hooks/use-api";
 
 /* eslint-disable @next/next/no-img-element */
@@ -466,7 +467,7 @@ export function ProfileSettingsPanel({
     setImageError(null);
     setImageNotice(null);
     try {
-      const response = await fetch("/api/profile/image", {
+      const response = await viewerFetch("/api/profile/image", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ kind, url }),
@@ -540,7 +541,7 @@ export function ProfileSettingsPanel({
     setImageError(null);
     setImageNotice(null);
     try {
-      const response = await fetch(`/api/profile/image?kind=${kind}`, {
+      const response = await viewerFetch(`/api/profile/image?kind=${kind}`, {
         method: "DELETE",
       });
       if (!response.ok) throw new Error("remove_failed");

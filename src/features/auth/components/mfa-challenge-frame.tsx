@@ -37,7 +37,7 @@ const trustLine = "flex h-lh items-center justify-center";
 /**
  * The card before the form arrives: the mark, the title, the help lines,
  * the method picker, "Confiar neste dispositivo" when the page will offer it
- * (`trust`), six cells, the button and "Entrar com outra conta". Hidden
+ * (`trust`), six cells, the button and the way out. Hidden
  * rather than named, like the site's other route skeletons, and a div rather
  * than a second `main` beside the page Next streams in.
  *
@@ -112,7 +112,8 @@ export function MfaChallengeSkeleton({ trust = false }: { trust?: boolean }) {
           ))}
         </span>
         <span className="mt-4 skeleton-block h-11 w-full rounded-10" />
-        {/* "Entrar com outra conta" is a 40px button, 44px on touch. */}
+        {/* The way out ("Entrar com outra conta", or "Sair da conta" for a
+            session owing its code) is a 40px button, 44px on touch. */}
         <span className="mt-5 flex w-full justify-center border-t border-line pt-4">
           <span className="my-3 skeleton-block h-4 w-40 pointer-coarse:my-3.5" />
         </span>

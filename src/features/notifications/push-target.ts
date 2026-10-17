@@ -91,6 +91,22 @@ export async function pushTargetGameId(
   return data?.igdbId ?? null;
 }
 
+/**
+ * The recipient's username, which every push names under its sentence
+ * (`pushMessage`). Read as the recipient, its own row.
+ */
+export async function pushRecipientUsername(
+  database: DomainDatabase,
+  recipientId: string,
+): Promise<string | null> {
+  const [data] = await database
+    .select({ username: profiles.username })
+    .from(profiles)
+    .where(eq(profiles.id, recipientId))
+    .limit(1);
+  return data?.username ?? null;
+}
+
 export async function resolvePushTarget(
   database: DomainDatabase,
   notification: Notification,

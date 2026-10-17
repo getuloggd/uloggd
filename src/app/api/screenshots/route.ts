@@ -23,6 +23,7 @@ import { isCommentScope } from "@/features/privacy/comment-scope";
 import type { Visibility } from "@/features/privacy/visibility";
 import { ImageProcessingBusyError } from "@/server/media/image-processing";
 import { sameOrigin } from "@/server/api/same-origin";
+import { staleViewer } from "@/server/api/stale-viewer";
 import { classifyPublishedImage } from "@/server/media/server-image-screening";
 import { contentKey } from "@/shared/utils/public-id";
 
@@ -38,6 +39,8 @@ export async function POST(request: Request) {
 
   const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, user.id);
+  if (stale) return stale;
 
   const input = await request.formData();
   const image = input.get("image");
@@ -174,6 +177,8 @@ export async function DELETE(request: Request) {
     return Response.json({ error: "invalid_origin" }, { status: 403 });
   const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, user.id);
+  if (stale) return stale;
   const id = new URL(request.url).searchParams.get("id");
   if (!id || !/^[0-9a-f-]{36}$/i.test(id))
     return Response.json({ error: "invalid_input" }, { status: 400 });

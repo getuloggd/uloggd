@@ -1,6 +1,7 @@
 "use client";
 
 import { api, settle } from "@/shared/api/api-client";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 
 import {
   ChevronLeft,
@@ -200,7 +201,7 @@ export function useJournalImages(entryId: string | null) {
     if (!items.length && !removed.length) return true;
     setError(null);
     for (const id of removed) {
-      const response = await fetch(
+      const response = await viewerFetch(
         `/api/journal/images?id=${encodeURIComponent(id)}`,
         { method: "DELETE" },
       );
@@ -227,7 +228,7 @@ export function useJournalImages(entryId: string | null) {
         setError("upload");
         return false;
       }
-      const response = await fetch("/api/journal/images", {
+      const response = await viewerFetch("/api/journal/images", {
         method: "POST",
         body,
       });

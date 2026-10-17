@@ -3,6 +3,7 @@ import {
   MAX_IMAGE_INPUT_BYTES,
 } from "@/features/media/image-input";
 import { api, ApiError } from "@/shared/api/api-client";
+import { noticeStaleAccount, viewerHeaders } from "@/shared/api/viewer-fetch";
 
 /**
  * The editor's side of the layout media endpoints
@@ -188,6 +189,8 @@ function fromAnswer(status: number, text: string): LayoutMediaUpload {
       "The response could not be read.",
       status,
     );
+  // A tab left on another account: the page offers the reload.
+  noticeStaleAccount(status, payload);
   const { code, message, ...extra } = body.error ?? {};
   throw new LayoutMediaError(
     layoutMediaErrorKind(status, code ?? "internal", extra.reason),
@@ -254,6 +257,9 @@ export function uploadLayoutMedia(
     request.open("POST", `/api/v1${PATH}`);
     request.responseType = "text";
     request.setRequestHeader("Accept", "application/json");
+    // The account this page was rendered for, as the API client names it.
+    for (const [name, value] of Object.entries(viewerHeaders()))
+      request.setRequestHeader(name, value);
     // Every frame of an animation is checked; a large one can take minutes.
     request.timeout = 600_000;
     const abort = () => request.abort();

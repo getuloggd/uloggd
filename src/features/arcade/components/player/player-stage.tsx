@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeftRight,
   CirclePause,
   CloudOff,
   Gamepad2,
@@ -49,7 +50,8 @@ export type PlayerCover =
         | "lost"
         | "killed"
         | "revoked"
-        | "origin";
+        | "origin"
+        | "account";
     };
 
 const primaryClass = cn(
@@ -570,6 +572,39 @@ export function PlayerStageCover({
                 "Uma versão nova do jogo entrou no ar enquanto esta página abria. Recarregue em instantes para jogar a versão atual.",
                 "A new version of the game went live while this page was opening. Reload in a moment to play the current one.",
                 "Una versión nueva del juego se publicó mientras esta página se abría. Recarga en un momento para jugar la versión actual.",
+              )}
+            </Cover>
+          );
+        case "account":
+          // Another tab made another account the browser's active one: the
+          // play belonged to the account that left, and a reload shows the
+          // one active now.
+          return (
+            <Cover
+              icon={ArrowLeftRight}
+              title={tri(
+                lang,
+                "Outra conta está ativa agora",
+                "Another account is active now",
+                "Ahora hay otra cuenta activa",
+              )}
+              actions={
+                <button
+                  type="button"
+                  className={primaryClass}
+                  onClick={onReload}
+                  data-ui
+                >
+                  <RotateCcw size={16} aria-hidden />
+                  {tri(lang, "Recarregar", "Reload", "Recargar")}
+                </button>
+              }
+            >
+              {tri(
+                lang,
+                "Você mudou de conta em outra aba, e o uloggd encerrou esta partida. Recarregue para continuar com a conta ativa.",
+                "You switched accounts in another tab, and uloggd ended this play. Reload to carry on with the active account.",
+                "Cambiaste de cuenta en otra pestaña, y uloggd terminó esta partida. Recarga para seguir con la cuenta activa.",
               )}
             </Cover>
           );

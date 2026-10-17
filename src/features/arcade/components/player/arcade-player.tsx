@@ -29,6 +29,7 @@ import {
   arcadeRefusalFrom,
 } from "@/features/arcade/refusal-messages";
 import { ApiError } from "@/shared/api/api-client";
+import { ACCOUNT_SWITCHED_EVENT } from "@/shared/api/account-change";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { whenHostDialogMayOpen } from "../common/host-dialog";
@@ -697,6 +698,23 @@ export function ArcadePlayer({
     const changed = () => visibilityChanged();
     document.addEventListener("visibilitychange", changed);
     return () => document.removeEventListener("visibilitychange", changed);
+  }, []);
+
+  // Another account became the browser's active one, in another tab. A
+  // running play belongs to the account that left: it ends here, and the
+  // cover says why, rather than the page reloading under the game. With no
+  // play running, the page reloads like any other.
+  const accountMoved = useEffectEvent((event: Event) => {
+    const current = play.current;
+    if (!current || current.ended) return;
+    event.preventDefault();
+    finish("account");
+  });
+
+  useEffect(() => {
+    const moved = (event: Event) => accountMoved(event);
+    window.addEventListener(ACCOUNT_SWITCHED_EVENT, moved);
+    return () => window.removeEventListener(ACCOUNT_SWITCHED_EVENT, moved);
   }, []);
 
   // The back/forward cache would keep the frame running in a page nobody

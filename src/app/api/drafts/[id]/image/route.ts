@@ -16,6 +16,7 @@ import { uploadImage } from "@/integrations/square/square-blob";
 import { getAuthUser } from "@/server/auth/session";
 import { ImageProcessingBusyError } from "@/server/media/image-processing";
 import { sameOrigin } from "@/server/api/same-origin";
+import { staleViewer } from "@/server/api/stale-viewer";
 import { classifyPublishedImage } from "@/server/media/server-image-screening";
 import { contentKey } from "@/shared/utils/public-id";
 
@@ -41,6 +42,8 @@ export async function POST(
 
   const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, user.id);
+  if (stale) return stale;
 
   // Read under the caller's identity: the policy answers with their drafts
   // alone, so a draft that is not theirs is simply not found.

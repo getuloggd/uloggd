@@ -10,15 +10,17 @@ import type {
   ViolationRequest,
 } from "@/features/arcade/contracts";
 import { ApiError } from "@/shared/api/api-client";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 
 /**
  * The player's own routes, under `/api/arcade` (`arcade-contract.md` 4).
  *
  * They are not v1: their bodies are exactly the contract's, without the
  * `data` envelope the site's API client insists on, and their 204s are real
- * 204s. So they are read with a plain `fetch` here, and a refusal is thrown
- * as the same `ApiError` the client throws (code, status, and the reason and
- * wait in `extra`), which `refusal-messages.ts` turns into words.
+ * 204s. So they are read with `viewerFetch` here (a plain `fetch` that names
+ * the page's account, as the client does), and a refusal is thrown as the
+ * same `ApiError` the client throws (code, status, and the reason and wait
+ * in `extra`), which `refusal-messages.ts` turns into words.
  */
 async function call<T>(
   method: "GET" | "POST",
@@ -27,7 +29,7 @@ async function call<T>(
 ): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await viewerFetch(path, {
       method,
       cache: "no-store",
       credentials: "same-origin",

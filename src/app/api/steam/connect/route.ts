@@ -3,6 +3,7 @@ import { getAuthSession } from "@/server/auth/session";
 import { publicUrl } from "@/server/auth/public-url";
 import { mfaChallengeRequired } from "@/features/auth/mfa-challenge";
 import { STATE_COOKIE_OPTIONS } from "@/integrations/better-auth/cookies";
+import { connectStateValue } from "@/features/connections/connect-state";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import {
   STEAM_STATE_COOKIE,
@@ -26,13 +27,18 @@ export async function GET(request: NextRequest) {
     );
 
   // OpenID 2.0 has no state parameter, so this rides in `return_to`, which
-  // Steam signs and echoes back.
+  // Steam signs and echoes back. The cookie also names the account starting
+  // this, which the callback must still be signed in as.
   const nonce = crypto.randomUUID();
   const response = NextResponse.redirect(steamAuthorizeUrl(nonce));
-  response.cookies.set(STEAM_STATE_COOKIE, `${nonce}:${lang}`, {
-    ...STATE_COOKIE_OPTIONS,
-    httpOnly: true,
-    maxAge: 600,
-  });
+  response.cookies.set(
+    STEAM_STATE_COOKIE,
+    connectStateValue({ nonce, lang, profileId: user.id }),
+    {
+      ...STATE_COOKIE_OPTIONS,
+      httpOnly: true,
+      maxAge: 600,
+    },
+  );
   return response;
 }

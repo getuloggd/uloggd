@@ -26,6 +26,8 @@ import {
   rememberSignInMethod,
   useLastSignInMethod,
 } from "@/features/auth/last-sign-in-method";
+import { DEVICE_ACCOUNTS_FULL } from "@/integrations/better-auth/cookies";
+import { accountSwitchText } from "@/features/auth/account-switch-text";
 
 const providers = [
   ["google", "Google", GoogleIcon],
@@ -41,17 +43,30 @@ type FieldErrors = Partial<Record<FieldName, string>>;
 export function LoginPanel({
   lang,
   dictionary: d,
+  addAccount = false,
+  savedAccounts = null,
 }: {
   lang: Locale;
   dictionary: Dictionary;
+  /**
+   * "Adicionar conta" (/login?add=1): somebody already signed in brings
+   * another account into this browser.
+   */
+  addAccount?: boolean;
+  /** "Continuar como @a", for accounts the browser holds with none active. */
+  savedAccounts?: ReactNode;
 }) {
   const t = uiText(lang);
+  const switchText = accountSwitchText(lang);
   const router = useRouter();
   const searchParams = useSearchParams();
   // Which button this browser used last time. Four identical provider buttons
   // are a coin flip for anyone who signed up a year ago, and picking the wrong
-  // one makes a second account holding none of their entries.
-  const lastMethod = useLastSignInMethod();
+  // one makes a second account holding none of their entries. Not while
+  // adding an account: the hint is the browser's, and it would point at the
+  // way the account already here signed in.
+  const rememberedMethod = useLastSignInMethod();
+  const lastMethod = addAccount ? null : rememberedMethod;
   const lastUsedLabel = tri(
     lang,
     "usado por último",
@@ -66,9 +81,12 @@ export function LoginPanel({
         : "signin",
   );
   const [pending, setPending] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(
-    searchParams.get("error") ? d.auth.callbackError : null,
-  );
+  const [error, setError] = useState<string | null>(() => {
+    const failure = searchParams.get("error");
+    // A provider's sign-in refused for want of room lands back here.
+    if (failure === DEVICE_ACCOUNTS_FULL.toLowerCase()) return switchText.full;
+    return failure ? d.auth.callbackError : null;
+  });
   const [message, setMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -352,6 +370,8 @@ export function LoginPanel({
     )
       return copy.rate;
     switch (authError.code) {
+      case DEVICE_ACCOUNTS_FULL:
+        return switchText.full;
       case "EMAIL_NOT_VERIFIED":
       case "PROVIDER_EMAIL_NOT_VERIFIED":
         return copy.unconfirmed;
@@ -417,14 +437,16 @@ export function LoginPanel({
       }
       const errorCode = "code" in authError ? authError.code : undefined;
       setError(
-        errorCode === "CAPTCHA_VERIFICATION_FAILED"
-          ? copy.captchaFailed
-          : ("status" in authError && authError.status === 429) ||
-              errorCode?.includes("RATE_LIMIT")
-            ? copy.rate
-            : errorCode === "PASSKEY_DISABLED"
-              ? d.auth.passkeyDisabled
-              : d.auth.passkeyCancelled,
+        errorCode === DEVICE_ACCOUNTS_FULL
+          ? switchText.full
+          : errorCode === "CAPTCHA_VERIFICATION_FAILED"
+            ? copy.captchaFailed
+            : ("status" in authError && authError.status === 429) ||
+                errorCode?.includes("RATE_LIMIT")
+              ? copy.rate
+              : errorCode === "PASSKEY_DISABLED"
+                ? d.auth.passkeyDisabled
+                : d.auth.passkeyCancelled,
       );
     } catch {
       setError(copy.network);
@@ -463,13 +485,19 @@ export function LoginPanel({
         }
         rememberSignInMethod("email");
         const destination = safeInternalNext(searchParams.get("next"), lang);
-        router.replace(
+        const onward =
           signedIn &&
-            "twoFactorRedirect" in signedIn &&
-            signedIn.twoFactorRedirect
+          "twoFactorRedirect" in signedIn &&
+          signedIn.twoFactorRedirect
             ? `/${lang}/auth/mfa?next=${encodeURIComponent(destination)}`
-            : destination,
-        );
+            : destination;
+        // An added account takes over a page that was drawn for another
+        // one, menus and all: a full load starts every part of it over.
+        if (addAccount) {
+          window.location.replace(onward);
+          return;
+        }
+        router.replace(onward);
         router.refresh();
       } else if (mode === "signup") {
         // The link in the verification email goes through the callback,
@@ -620,19 +648,30 @@ export function LoginPanel({
           className="text-[1.875rem] leading-[1.08] font-[740] tracking-[-0.04em] text-balance text-fg"
         >
           {mode === "signin"
-            ? copy.signin
+            ? addAccount
+              ? switchText.addAccountTitle
+              : copy.signin
             : mode === "signup"
               ? copy.signup
               : copy.forgot}
         </h1>
         <p className="text-14 leading-relaxed text-dim">
           {mode === "signin"
-            ? copy.signinDescription
+            ? addAccount
+              ? switchText.addAccountDescription
+              : copy.signinDescription
             : mode === "signup"
               ? copy.signupDescription
               : copy.forgotDescription}
         </p>
       </header>
+
+      {mode === "signin" && savedAccounts && (
+        <div className="flex flex-col gap-4">
+          {savedAccounts}
+          <Divider>{switchText.orAnotherAccount}</Divider>
+        </div>
+      )}
 
       {showProviders && (
         <div className="flex flex-col gap-4">

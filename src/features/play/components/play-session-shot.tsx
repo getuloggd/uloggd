@@ -3,6 +3,7 @@
 import { Camera, LoaderCircle } from "lucide-react";
 import { useRef, useState } from "react";
 import { api, settle } from "@/shared/api/api-client";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { prepareImageUpload } from "@/features/media/prepare-image-upload";
 import type { OpenSession, PlayEvent } from "@/features/play/play-session";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
@@ -61,7 +62,7 @@ export function PlaySessionShot({
       body.set("sensitive", "false");
       body.set("sensitiveAuto", "false");
       body.set("commentsScope", "EVERYONE");
-      const response = await fetch("/api/screenshots", {
+      const response = await viewerFetch("/api/screenshots", {
         method: "POST",
         body,
       });

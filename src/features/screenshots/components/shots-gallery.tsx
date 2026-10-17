@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useApi } from "@/shared/hooks/use-api";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { PageLinks } from "@/components/shared/page-links";
 import { ShallowLink } from "@/components/shared/shallow-link";
 import { LoadError } from "@/components/ui/load-error";
@@ -76,7 +77,7 @@ function DeleteShot({
           setPending(true);
           setFailed(false);
           try {
-            const answer = await fetch(
+            const answer = await viewerFetch(
               `/api/screenshots?id=${encodeURIComponent(id)}`,
               { method: "DELETE" },
             );

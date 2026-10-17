@@ -26,8 +26,10 @@ import {
 import { SplashDismiss } from "@/components/layout/splash-dismiss";
 import { interfacePreferencesBootstrapScript } from "@/features/settings/interface-preferences";
 import { jsonLd, SITE_URL } from "@/server/seo/seo";
-import { getAuthUser } from "@/server/auth/session";
+import { getAuthSession, getAuthUser } from "@/server/auth/session";
 import { getDictionary, hasLocale, locales } from "@/shared/i18n/dictionaries";
+import { VIEWER_META } from "@/shared/api/viewer-header";
+import { AccountWatch } from "@/features/auth/components/account-watch";
 import "@/styles/globals.css";
 import "@/features/profile/styles/profile.css";
 
@@ -135,6 +137,11 @@ export default async function LocaleLayout({
   // nothing: it only tells the staff controls whether there is anybody to ask
   // about at all.
   const viewer = await getAuthUser();
+  // The browser's active account, also while it owes its second factor (and
+  // `viewer` is nobody): the code step is that account's page, so the other
+  // tabs follow the browser there once, rather than to "signed out" first
+  // and to the account again after the code.
+  const active = (await getAuthSession())?.user.id ?? "";
 
   return (
     <html lang={lang} className={fontVariables} suppressHydrationWarning>
@@ -143,6 +150,12 @@ export default async function LocaleLayout({
           id="uloggd-chunk-recovery"
           dangerouslySetInnerHTML={{ __html: chunkRecoveryBootstrapScript }}
         />
+        {/* The account this page was rendered for, which the site's API
+            client names on every write (`src/shared/api/viewer-header.ts`):
+            a tab left on one account after the browser switched to another
+            is refused instead of writing as the other. Empty when signed
+            out, which checks nothing. */}
+        <meta name={VIEWER_META} content={active} />
         {/*
           The manifest is a static file with a hand-written link, rather than
           `app/manifest.ts` and the link Next generates from it.
@@ -233,6 +246,8 @@ export default async function LocaleLayout({
         <TextareaAutosizeManager />
         <SkeletonPulseSync />
         <InputModality />
+        {/* After "Mudar de conta" in one tab, the others follow it. */}
+        <AccountWatch lang={lang} />
         <TooltipProvider>
           <StaffProvider
             signedIn={Boolean(viewer)}

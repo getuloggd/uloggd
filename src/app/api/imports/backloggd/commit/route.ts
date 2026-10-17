@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getAuthUser } from "@/server/auth/session";
 import { commitBackloggdImport } from "@/features/imports/server/import-records";
 import { sameOrigin } from "@/server/api/same-origin";
+import { staleViewer } from "@/server/api/stale-viewer";
 
 const inputSchema = z.object({ importId: z.uuid() });
 
@@ -42,6 +43,8 @@ export async function POST(request: Request) {
 
   const user = await getAuthUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const stale = staleViewer(request, user.id);
+  if (stale) return stale;
   const { data, error } = await commitBackloggdImport(
     user,
     parsed.data.importId,

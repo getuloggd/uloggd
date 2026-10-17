@@ -442,6 +442,7 @@ export default async function GamePage({ params, searchParams }: Props) {
             {user && (
               <GameLogActions
                 game={game}
+                viewerId={user.id}
                 platforms={game.platforms}
                 lang={lang}
                 logCount={ownLogCount}

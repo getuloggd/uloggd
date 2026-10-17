@@ -34,6 +34,7 @@ import { OtpInput, type OtpInputHandle } from "@/components/ui/otp-input";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { authClient } from "@/integrations/better-auth/client";
 import { toDataURL } from "qrcode";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import {
@@ -121,7 +122,7 @@ function verifySecondFactor(code: SecondFactorCode) {
 export async function checkPasswordFirst(
   password: string,
 ): Promise<PresenceAsk | "failed" | null> {
-  const response = await fetch("/api/account/presence", {
+  const response = await viewerFetch("/api/account/presence", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ password }),
