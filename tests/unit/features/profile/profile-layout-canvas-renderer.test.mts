@@ -321,7 +321,9 @@ test("an image element links to its page when it has one and veils a spoiler", (
   );
   assert.match(linked, /<a [^>]*href="\/en\/shot\/AbCdEf123"/);
   assert.match(linked, /object-contain/);
-  assert.match(linked, /blur-lg/);
+  // The shared veil: the picture blurred under a pill saying why.
+  assert.match(linked, /blur-xl/);
+  assert.match(linked, /data-veil="spoiler"/);
   assert.match(linked, /Spoiler/);
 });
 

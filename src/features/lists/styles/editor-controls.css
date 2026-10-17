@@ -123,17 +123,6 @@
 .social-form-options {
   align-items: end;
 }
-.social-check {
-  display: flex !important;
-  grid-auto-flow: column;
-  align-items: center;
-  justify-content: start;
-  min-height: 42px;
-}
-.social-check .ui-checkbox {
-  width: 16px;
-  height: 16px;
-}
 .social-editor-form footer,
 .create-list-form footer {
   display: flex;
@@ -472,17 +461,6 @@
 }
 .social-form-options {
   align-items: end;
-}
-.social-check {
-  display: flex !important;
-  grid-auto-flow: column;
-  align-items: center;
-  justify-content: start;
-  min-height: 42px;
-}
-.social-check .ui-checkbox {
-  width: 16px;
-  height: 16px;
 }
 .social-editor-form footer,
 .create-list-form footer {
@@ -1545,17 +1523,6 @@
     width: 74px;
     height: 50px;
   }
-  .media-lightbox {
-    inset: 0;
-    border: 0;
-    border-radius: 0;
-  }
-  .media-lightbox-header {
-    padding-inline: 12px;
-  }
-  .media-lightbox-footer {
-    padding-inline: 12px;
-  }
   .cover-modal {
     top: auto;
     right: 0;
@@ -1619,7 +1586,6 @@ html
     .drawer-backdrop,
     .search-modal-backdrop,
     .cover-modal-backdrop,
-    .media-lightbox-backdrop,
     .cookie-modal-backdrop,
     .create-list-overlay,
     .verified-dialog-overlay,
@@ -1636,7 +1602,6 @@ html
     .drawer-backdrop,
     .search-modal-backdrop,
     .cover-modal-backdrop,
-    .media-lightbox-backdrop,
     .cookie-modal-backdrop,
     .create-list-overlay,
     .verified-dialog-overlay,
@@ -1652,7 +1617,6 @@ html
   :is(
     .mobile-search-modal,
     .cover-modal,
-    .media-lightbox,
     .cookie-modal,
     .create-list-dialog,
     .verified-dialog,
@@ -1670,7 +1634,6 @@ html
   :is(
     .mobile-search-modal,
     .cover-modal,
-    .media-lightbox,
     .cookie-modal,
     .create-list-dialog,
     .verified-dialog,

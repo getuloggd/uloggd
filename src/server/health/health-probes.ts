@@ -140,6 +140,13 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
     migration: "0132",
     function: "private.settle_arcade_report_holds(integer)",
   },
+  // Capture thumbnails: the columns the galleries read, and the backfill.
+  {
+    migration: "0133",
+    function: "private.claim_screenshot_thumbnails(integer,integer)",
+  },
+  // A comment's author's spoiler mark, kept apart from staff's.
+  { migration: "0134", function: "private.derive_comment_spoilers()" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

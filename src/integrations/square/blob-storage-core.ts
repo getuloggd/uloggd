@@ -11,6 +11,11 @@ import type {
   UserImageKind,
 } from "@/server/media/user-image";
 export type BlobTransport = Pick<S3Client, "send">;
+/** What an upload reads of a picture: a processed image or a capture's thumbnail. */
+export type StoredImageInput = Pick<
+  ProcessedUserImage,
+  "buffer" | "extension" | "contentType" | "optimizedBytes"
+>;
 const MEDIA_KEY_PREFIX: Record<UserImageKind, string> = {
   avatar: "avatars",
   banner: "banners",
@@ -32,11 +37,7 @@ export function newMediaKey(
 }
 export function createBlobStore(backend: BlobTransport, bucket: string) {
   return {
-    async upload(
-      image: ProcessedUserImage,
-      userId: string,
-      kind: UserImageKind,
-    ) {
+    async upload(image: StoredImageInput, userId: string, kind: UserImageKind) {
       const key = newMediaKey(kind, userId, image.extension);
       console.info("media.upload.start", {
         type: kind,

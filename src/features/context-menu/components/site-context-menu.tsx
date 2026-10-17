@@ -321,7 +321,12 @@ export function SiteContextMenu({
           "[data-mark='DIM'], [data-sensitive='true'], [data-spoilers='true'], details:not([open]), [data-context-kind='list']",
         )
       ) {
-        const url = contextImageUrl(img.src || img.currentSrc, location.origin);
+        // A grid draws a capture's small copy and names the whole picture
+        // in `data-context-src`, which is the one worth opening.
+        const url = contextImageUrl(
+          img.dataset.contextSrc || img.src || img.currentSrc,
+          location.origin,
+        );
         if (url)
           actions.push({
             id: "image",

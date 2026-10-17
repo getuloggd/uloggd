@@ -1,14 +1,47 @@
 "use client";
 
 import Image from "next/image";
-import { EyeOff, Expand } from "lucide-react";
-import { useState } from "react";
+import { Expand, Eye } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 import { MediaLightbox } from "@/features/media/components/media-lightbox";
+import { SafeImage } from "@/features/media/components/safe-image";
+import {
+  SpoilerVeil,
+  veiledPictureClass,
+} from "@/components/shared/spoiler-veil";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
+/**
+ * The corner mark that says a picture opens full screen: always there on a
+ * phone, where nothing hovers, and under the pointer or the keyboard from
+ * 621px, where the zoom cursor already says it.
+ */
+function ExpandMark() {
+  return (
+    <span
+      aria-hidden
+      className="absolute top-2 right-2 grid size-7.5 place-items-center rounded-7 bg-(--image-control) text-white transition-[opacity,translate] duration-(--motion-quick) sm:translate-y-0.5 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 sm:group-focus-visible:translate-y-0 sm:group-focus-visible:opacity-100"
+    >
+      <Expand size={15} />
+    </span>
+  );
+}
+
+/**
+ * A screenshot in the feed, opening full screen. A spoiler is revealed where
+ * it is first (the veil goes on the first activation, and the button says so
+ * until then); after that the same button opens the viewer. Opening the
+ * viewer used to be the only way to see it, and the veil came back when the
+ * viewer closed.
+ *
+ * The card draws the capture's small WebP when it has one (`thumbnail`, with
+ * the whole picture as its fallback); the viewer always opens the whole one.
+ */
 export function ScreenshotLightbox({
   id,
   url,
+  thumbnail,
   width,
   height,
   spoilers,
@@ -17,6 +50,8 @@ export function ScreenshotLightbox({
 }: {
   id: string;
   url: string;
+  /** The small WebP and its size, when the capture has one. */
+  thumbnail?: { url: string; width: number; height: number } | null;
   width: number;
   height: number;
   spoilers: boolean;
@@ -25,44 +60,50 @@ export function ScreenshotLightbox({
 }) {
   const t = uiText(lang);
   const [active, setActive] = useState<number | null>(null);
-  const openLabel = tri(
-    lang,
-    "Abrir captura em tela cheia",
-    "Open screenshot full screen",
-    "Abrir captura a pantalla completa",
-  );
+  const [revealed, setRevealed] = useState(false);
+  const veiled = spoilers && !revealed;
 
   return (
     <>
       <button
         type="button"
-        className="activity-screenshot"
+        data-ui
         data-context-action="image"
-        onClick={() => setActive(0)}
-        aria-label={openLabel}
+        onClick={() => (veiled ? setRevealed(true) : setActive(0))}
+        aria-label={
+          veiled
+            ? tri(
+                lang,
+                "Revelar captura com spoiler",
+                "Reveal spoiler screenshot",
+                "Revelar captura con spoiler",
+              )
+            : tri(
+                lang,
+                "Abrir captura em tela cheia",
+                "Open screenshot full screen",
+                "Abrir captura a pantalla completa",
+              )
+        }
+        className={cn(
+          "group relative mt-1 block w-full max-w-120 overflow-hidden rounded-10 bg-inset p-0 text-left outline-1 -outline-offset-1 outline-white/9 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+          veiled ? "cursor-pointer" : "cursor-zoom-in",
+        )}
       >
-        <Image
-          src={url}
+        <SafeImage
+          src={thumbnail?.url ?? url}
+          fallbackSrc={thumbnail ? url : undefined}
           alt={alt}
-          width={width}
-          height={height}
+          width={thumbnail?.width ?? width}
+          height={thumbnail?.height ?? height}
           sizes="(max-width: 620px) calc(100vw - 112px), 480px"
           unoptimized
+          className={cn(
+            "block h-auto max-h-55 w-full object-contain transition-[scale,filter] duration-(--motion-enter) sm:max-h-70",
+            veiled ? veiledPictureClass : "group-hover:scale-[1.015]",
+          )}
         />
-        <span className="activity-screenshot-expand" aria-hidden>
-          <Expand size={15} />
-        </span>
-        {spoilers && (
-          <span className="activity-screenshot-spoiler">
-            <EyeOff size={18} />
-            {tri(
-              lang,
-              "Revelar captura",
-              "Reveal screenshot",
-              "Revelar captura",
-            )}
-          </span>
-        )}
+        {veiled ? <SpoilerVeil lang={lang} /> : <ExpandMark />}
       </button>
       <MediaLightbox
         items={[{ id, url, alt }]}
@@ -70,6 +111,137 @@ export function ScreenshotLightbox({
         onActiveChange={setActive}
         lang={lang}
         title={t.screenshot}
+        unoptimized
+      />
+    </>
+  );
+}
+
+/**
+ * The picture on a capture's own page, as large as the column allows, and a
+ * press away from the full-screen viewer (zoom from the pointer, pan, the
+ * + / - / 0 keys). It was a bare image: nothing opened it on the page, so on
+ * a phone there was no way to look closer at all.
+ *
+ * A sensitive capture's cover is the page's, around this: by the time this
+ * is on screen the reader has asked for it. A spoiler (`spoilers`) is veiled
+ * here instead, where the picture is: blurred in its own box under the veil,
+ * which says what it covers, so revealing it moves nothing. The first press
+ * reveals it, the next opens the viewer, as in the feed; "Ocultar spoilers"
+ * covers it again. What the spoiler also covers (`covered`, the
+ * description) shows with the picture.
+ */
+export function ShotViewer({
+  id,
+  url,
+  width,
+  height,
+  alt,
+  title,
+  lang,
+  spoilers = false,
+  covered,
+}: {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+  alt: string;
+  /** The viewer's heading: what the picture is of. */
+  title: string;
+  lang: UiLang;
+  spoilers?: boolean;
+  /** Under the picture, and only once a spoiler is revealed. */
+  covered?: ReactNode;
+}) {
+  const [active, setActive] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const picture = useRef<HTMLButtonElement>(null);
+  const veiled = spoilers && !revealed;
+  return (
+    <>
+      <div className="relative">
+        <button
+          ref={picture}
+          type="button"
+          data-ui
+          data-context-action="image"
+          // Kept from the context menu's "Ver imagem" while it is covered.
+          data-spoilers={veiled || undefined}
+          onClick={() => (veiled ? setRevealed(true) : setActive(0))}
+          aria-label={
+            veiled
+              ? tri(
+                  lang,
+                  "Revelar captura com spoiler",
+                  "Reveal spoiler screenshot",
+                  "Revelar captura con spoiler",
+                )
+              : tri(
+                  lang,
+                  "Abrir captura em tela cheia",
+                  "Open screenshot full screen",
+                  "Abrir captura a pantalla completa",
+                )
+          }
+          // The ring is drawn inside: the frame around the picture clips
+          // anything outside it.
+          className={cn(
+            "group relative block w-full overflow-hidden bg-page p-0 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
+            veiled ? "cursor-pointer" : "cursor-zoom-in",
+          )}
+        >
+          <Image
+            src={url}
+            alt={alt}
+            width={width || 1920}
+            height={height || 1080}
+            sizes="(max-width: 880px) 100vw, (max-width: 1100px) 880px, 1020px"
+            priority
+            unoptimized
+            className={cn(
+              "mx-auto block h-auto max-h-[78dvh] w-full object-contain transition-[scale,filter] duration-(--motion-enter) min-[1100px]:max-h-[min(82dvh,820px)]",
+              veiled && veiledPictureClass,
+            )}
+          />
+          {veiled ? (
+            <SpoilerVeil
+              lang={lang}
+              title={tri(
+                lang,
+                "Esta captura contém spoilers",
+                "This screenshot contains spoilers",
+                "Esta captura contiene spoilers",
+              )}
+            />
+          ) : (
+            <ExpandMark />
+          )}
+        </button>
+        {spoilers && revealed && (
+          <button
+            type="button"
+            data-ui
+            onClick={() => {
+              setRevealed(false);
+              // The button goes with the cover; the keyboard stays on the
+              // picture rather than falling back to the top of the page.
+              picture.current?.focus();
+            }}
+            className="absolute top-2 left-2 inline-flex min-h-8 items-center gap-1.5 rounded-8 border border-(--image-control-strong) bg-(--image-control) px-2.5 text-11 font-semibold text-(--image-foreground) transition-colors duration-(--motion-quick) hover:border-brand-bright hover:text-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-10"
+          >
+            <Eye size={13} aria-hidden />
+            {tri(lang, "Ocultar spoilers", "Hide spoilers", "Ocultar spoilers")}
+          </button>
+        )}
+      </div>
+      {(!spoilers || revealed) && covered}
+      <MediaLightbox
+        items={[{ id, url, alt }]}
+        active={active}
+        onActiveChange={setActive}
+        lang={lang}
+        title={title}
         unoptimized
       />
     </>

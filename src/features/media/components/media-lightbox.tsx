@@ -11,8 +11,26 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { useId, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import {
+  CLICK_ZOOM,
+  FIT_VIEW,
+  fittedSize,
+  panBy,
+  stepZoom,
+  zoomAt,
+  type LightboxBounds,
+  type LightboxView,
+  type StagePoint,
+} from "@/features/media/lightbox-view";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 export type LightboxItem = {
   id: string;
@@ -38,7 +56,36 @@ export function youtubePosterUrl(id: string) {
   return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 }
 
-/** Shared cinematic viewer for game media and community screenshots. */
+/**
+ * The header's buttons sit on the theme's raised surface, so they take the
+ * theme's colours: the image's dark control here was a black button on a light
+ * header in the light theme.
+ */
+const headerButtonClass = cn(
+  "grid size-10 flex-none place-items-center rounded-10 border border-control bg-inset text-dim pointer-coarse:size-11",
+  "transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-hover hover:text-fg",
+  "aria-pressed:border-brand aria-pressed:text-brand-bright",
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+);
+
+/** Over the picture: the image's own dark control and light glyph, in any theme. */
+const overImageButtonClass = cn(
+  "absolute top-1/2 z-3 grid size-10 -translate-y-1/2 place-items-center rounded-10 border border-(--image-control-strong) bg-(--image-control) text-(--image-foreground) pointer-coarse:size-11",
+  "transition-colors duration-(--motion-quick) hover:border-brand-bright hover:text-brand-bright",
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+);
+
+/**
+ * Shared cinematic viewer for game media, community screenshots, covers and
+ * profile pictures.
+ *
+ * A picture can be looked into: a click or a tap zooms in where it lands, a
+ * drag (or the wheel, or two fingers) moves around it, a pinch or Ctrl and
+ * the wheel zooms about the fingers or the pointer, and + / - / 0 zoom in,
+ * out and back to the whole picture from the keyboard. The old zoom only
+ * scaled the middle of the picture by 1.75 and could not move, so anything
+ * near an edge was out of reach.
+ */
 export function MediaLightbox({
   items,
   active,
@@ -59,51 +106,277 @@ export function MediaLightbox({
   const t = uiText(lang);
   const subtitleId = useId();
   const current = active === null ? null : items[active];
-  const [zoomed, setZoomed] = useState(false);
+  const [view, setView] = useState<LightboxView>(FIT_VIEW);
+  const [natural, setNatural] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+  // While a finger or the mouse is moving the picture it follows them
+  // without easing; easing is for the steps (a click, a key, a button).
+  const [moving, setMoving] = useState(false);
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  // The wheel listener lives outside React's render and has to decide at
+  // once whether to cancel the scroll, so it reads the view from here.
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+  const pointers = useRef(new Map<number, StagePoint>());
+  const gesture = useRef<
+    | { kind: "pan"; start: StagePoint; view: LightboxView; moved: boolean }
+    | {
+        kind: "pinch";
+        distance: number;
+        from: StagePoint;
+        view: LightboxView;
+      }
+    | null
+  >(null);
+  const zoomed = view.scale > 1;
   // A set that mixes pictures and videos is walked as "media"; one of
   // pictures only keeps the words it always had.
   const mixed = items.some((item) => item.youtubeId);
+  const picture = current && !current.youtubeId;
+  // The footer says what the header does not: where you are in a set, or a
+  // caption that is not the title again. With a single picture captioned
+  // with the title, it repeated it under the picture.
+  const caption = current?.label ?? current?.alt ?? "";
+  const ownCaption =
+    caption !== "" && caption !== title && caption !== subtitle;
+  const footer = items.length > 1 || ownCaption;
+
+  function reset() {
+    setView(FIT_VIEW);
+    setMoving(false);
+    pointers.current.clear();
+    gesture.current = null;
+  }
   const move = (direction: number) => {
     if (active === null || items.length < 2) return;
-    setZoomed(false);
+    reset();
+    setNatural(null);
     onActiveChange((active + direction + items.length) % items.length);
   };
+
+  /** The stage, the picture fitted in it, and a pointer measured from its middle. */
+  function measure(clientX?: number, clientY?: number) {
+    const rect = stage?.getBoundingClientRect();
+    if (!rect) return null;
+    const content = fittedSize(rect, natural);
+    const bounds: LightboxBounds = {
+      width: rect.width,
+      height: rect.height,
+      contentWidth: content.width,
+      contentHeight: content.height,
+    };
+    const point: StagePoint =
+      clientX === undefined || clientY === undefined
+        ? { x: 0, y: 0 }
+        : {
+            x: clientX - (rect.left + rect.width / 2),
+            y: clientY - (rect.top + rect.height / 2),
+          };
+    return { bounds, point };
+  }
+
+  function toggleZoom(clientX?: number, clientY?: number) {
+    const measured = measure(clientX, clientY);
+    if (!measured) return;
+    setView((now) =>
+      now.scale > 1
+        ? FIT_VIEW
+        : zoomAt(now, CLICK_ZOOM, measured.point, measured.bounds),
+    );
+  }
+
+  function step(direction: 1 | -1) {
+    const measured = measure();
+    if (!measured) return;
+    setView((now) => stepZoom(now, direction, measured.bounds));
+  }
+
+  // The wheel needs a listener that may cancel it: React's is passive, and a
+  // Ctrl+wheel (what a trackpad pinch sends) that is not cancelled zooms the
+  // whole page instead of the picture.
+  useEffect(() => {
+    if (!stage || !picture) return;
+    function wheel(event: WheelEvent) {
+      const rect = stage!.getBoundingClientRect();
+      const content = fittedSize(rect, natural);
+      const bounds = {
+        width: rect.width,
+        height: rect.height,
+        contentWidth: content.width,
+        contentHeight: content.height,
+      };
+      if (event.ctrlKey) {
+        event.preventDefault();
+        const point = {
+          x: event.clientX - (rect.left + rect.width / 2),
+          y: event.clientY - (rect.top + rect.height / 2),
+        };
+        setView((now) =>
+          zoomAt(
+            now,
+            now.scale * Math.exp(-event.deltaY * 0.01),
+            point,
+            bounds,
+          ),
+        );
+        return;
+      }
+      // At the whole picture there is nothing to move, and the wheel is
+      // left alone.
+      if (viewRef.current.scale === 1) return;
+      event.preventDefault();
+      setView((now) => panBy(now, -event.deltaX, -event.deltaY, bounds));
+    }
+    stage.addEventListener("wheel", wheel, { passive: false });
+    return () => stage.removeEventListener("wheel", wheel);
+  }, [stage, picture, natural]);
+
+  function pointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    // The right button is the site's context menu, which has its own
+    // actions for the picture.
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const measured = measure(event.clientX, event.clientY);
+    if (!measured) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, measured.point);
+    const points = [...pointers.current.values()];
+    if (points.length === 1)
+      gesture.current = {
+        kind: "pan",
+        start: measured.point,
+        view,
+        moved: false,
+      };
+    else if (points.length === 2) {
+      const [a, b] = points;
+      gesture.current = {
+        kind: "pinch",
+        distance: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+        from: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        view,
+      };
+      setMoving(true);
+    }
+  }
+
+  function pointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!pointers.current.has(event.pointerId)) return;
+    const measured = measure(event.clientX, event.clientY);
+    const now = gesture.current;
+    if (!measured || !now) return;
+    pointers.current.set(event.pointerId, measured.point);
+    if (now.kind === "pinch") {
+      const [a, b] = [...pointers.current.values()];
+      if (!a || !b) return;
+      const distance = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      setView(
+        zoomAt(
+          now.view,
+          (now.view.scale * distance) / now.distance,
+          { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+          measured.bounds,
+          now.from,
+        ),
+      );
+      return;
+    }
+    const dx = measured.point.x - now.start.x;
+    const dy = measured.point.y - now.start.y;
+    // A few pixels of wobble is still a click.
+    if (!now.moved && Math.hypot(dx, dy) < 5) return;
+    if (!now.moved) {
+      now.moved = true;
+      setMoving(true);
+    }
+    if (now.view.scale > 1) setView(panBy(now.view, dx, dy, measured.bounds));
+  }
+
+  function pointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!pointers.current.has(event.pointerId)) return;
+    const now = gesture.current;
+    pointers.current.delete(event.pointerId);
+    const left = [...pointers.current.values()];
+    if (now?.kind === "pinch") {
+      // One finger stays down: it carries on as a drag from where it is.
+      gesture.current = left[0]
+        ? { kind: "pan", start: left[0], view, moved: true }
+        : null;
+      if (!left[0]) setMoving(false);
+      return;
+    }
+    gesture.current = null;
+    setMoving(false);
+    if (now && !now.moved && event.type === "pointerup")
+      toggleZoom(event.clientX, event.clientY);
+  }
 
   return (
     <Dialog.Root
       open={Boolean(current)}
       onOpenChange={(open) => {
         if (!open) {
-          setZoomed(false);
+          reset();
+          setNatural(null);
           onActiveChange(null);
         }
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="media-lightbox-backdrop" />
+        <Dialog.Overlay
+          className={cn(
+            "fixed inset-0 z-(--layer-dialog-backdrop) bg-black/90 backdrop-blur-[10px]",
+            "transition-opacity duration-(--motion-normal) ease-(--ease-out) data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
+          )}
+        />
         <Dialog.Content
-          className="media-lightbox"
+          className={cn(
+            // Edge to edge on a phone; a framed stage with a margin of the
+            // page around it from 621px.
+            "fixed inset-0 z-(--layer-dialog) grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-page text-fg outline-none",
+            "sm:inset-5 sm:rounded-16 sm:border sm:border-control",
+            "transition-[opacity,scale,translate] duration-(--motion-normal) ease-(--ease-out)",
+            "data-[starting-style]:translate-y-1.5 data-[starting-style]:scale-[0.99] data-[starting-style]:opacity-0",
+            "data-[ending-style]:translate-y-1 data-[ending-style]:scale-[0.995] data-[ending-style]:opacity-0",
+          )}
           aria-describedby={subtitle ? subtitleId : undefined}
           onKeyDown={(event) => {
             if (event.key === "ArrowLeft") move(-1);
-            if (event.key === "ArrowRight") move(1);
+            else if (event.key === "ArrowRight") move(1);
+            else if (!picture || event.ctrlKey || event.metaKey || event.altKey)
+              return;
+            else if (event.key === "+" || event.key === "=") step(1);
+            else if (event.key === "-" || event.key === "_") step(-1);
+            else if (event.key === "0") reset();
+            else return;
+            event.preventDefault();
           }}
         >
-          <header className="media-lightbox-header">
-            <div>
-              <Dialog.Title>{title}</Dialog.Title>
+          <header className="z-2 flex min-h-17 min-w-0 items-center justify-between gap-4 border-b border-line bg-raised px-3 py-3 sm:px-4.5">
+            <div className="min-w-0">
+              <Dialog.Title className="m-0 truncate text-15 font-[650] text-fg">
+                {title}
+              </Dialog.Title>
               {subtitle && (
-                <Dialog.Description id={subtitleId}>
+                <Dialog.Description
+                  id={subtitleId}
+                  className="m-0 mt-0.75 truncate text-12 text-muted"
+                >
                   {subtitle}
                 </Dialog.Description>
               )}
             </div>
-            <div className="media-lightbox-actions">
+            <div className="flex flex-none gap-2">
               {current?.youtubeId ? (
                 <a
                   href={`https://www.youtube.com/watch?v=${current.youtubeId}`}
                   target="_blank"
                   rel="noopener noreferrer"
+                  data-ui
+                  className={headerButtonClass}
                   aria-label={tri(
                     lang,
                     "Abrir vídeo no YouTube",
@@ -111,7 +384,7 @@ export function MediaLightbox({
                     "Abrir vídeo en YouTube",
                   )}
                 >
-                  <ExternalLink size={18} />
+                  <ExternalLink size={18} aria-hidden />
                 </a>
               ) : current ? (
                 <>
@@ -119,6 +392,8 @@ export function MediaLightbox({
                     href={current.url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-ui
+                    className={headerButtonClass}
                     aria-label={tri(
                       lang,
                       "Abrir imagem original",
@@ -126,11 +401,13 @@ export function MediaLightbox({
                       "Abrir imagen original",
                     )}
                   >
-                    <ExternalLink size={18} />
+                    <ExternalLink size={18} aria-hidden />
                   </a>
                   <button
                     type="button"
-                    onClick={() => setZoomed((value) => !value)}
+                    data-ui
+                    className={headerButtonClass}
+                    onClick={() => toggleZoom()}
                     aria-label={
                       zoomed
                         ? tri(
@@ -147,21 +424,30 @@ export function MediaLightbox({
                           )
                     }
                     aria-pressed={zoomed}
+                    aria-keyshortcuts="+ - 0"
                   >
-                    {zoomed ? <ZoomOut size={18} /> : <ZoomIn size={18} />}
+                    {zoomed ? (
+                      <ZoomOut size={18} aria-hidden />
+                    ) : (
+                      <ZoomIn size={18} aria-hidden />
+                    )}
                   </button>
                 </>
               ) : null}
               <Dialog.Close
+                data-ui
+                className={headerButtonClass}
                 aria-label={t.close}
-                onClick={() => setZoomed(false)}
               >
-                <X size={20} />
+                <X size={20} aria-hidden />
               </Dialog.Close>
             </div>
           </header>
           {current?.youtubeId ? (
-            <div className="media-lightbox-stage" tabIndex={-1}>
+            <div
+              className="media-lightbox-stage relative min-h-0 overflow-hidden bg-[radial-gradient(circle,var(--console-inset),var(--console-black))] outline-none"
+              tabIndex={-1}
+            >
               {/* Keyed by the video, so walking to the next item stops this
                   one instead of leaving it playing behind the new one. */}
               <iframe
@@ -175,22 +461,53 @@ export function MediaLightbox({
             </div>
           ) : (
             <div
-              className="media-lightbox-stage"
+              ref={setStage}
+              // Kept as a hook: the context menu and media specs find the
+              // stage and its picture by it.
+              className={cn(
+                "media-lightbox-stage relative min-h-0 touch-none overflow-hidden bg-[radial-gradient(circle,var(--console-inset),var(--console-black))] outline-none select-none",
+                zoomed
+                  ? moving
+                    ? "cursor-grabbing"
+                    : "cursor-grab"
+                  : "cursor-zoom-in",
+              )}
               data-context-kind="image"
               data-context-title={current?.alt || title}
               data-context-href={current?.url}
               tabIndex={-1}
               data-zoomed={zoomed || undefined}
+              onPointerDown={pointerDown}
+              onPointerMove={pointerMove}
+              onPointerUp={pointerUp}
+              onPointerCancel={pointerUp}
             >
               {current && (
                 <Image
+                  key={current.id}
                   src={current.url}
                   alt={current.alt ?? title}
                   fill
                   sizes="100vw"
                   priority
                   unoptimized={unoptimized}
-                  onClick={() => setZoomed((value) => !value)}
+                  draggable={false}
+                  onLoad={(event) =>
+                    setNatural({
+                      width: event.currentTarget.naturalWidth,
+                      height: event.currentTarget.naturalHeight,
+                    })
+                  }
+                  className={cn(
+                    "object-contain",
+                    moving
+                      ? "transition-none"
+                      : "transition-transform duration-(--motion-quick) ease-(--ease-out)",
+                    zoomed && "will-change-transform",
+                  )}
+                  style={{
+                    transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+                  }}
                 />
               )}
             </div>
@@ -198,8 +515,9 @@ export function MediaLightbox({
           {items.length > 1 && active !== null && (
             <>
               <button
-                className="media-lightbox-prev"
+                className={cn(overImageButtonClass, "left-3")}
                 type="button"
+                data-ui
                 aria-label={
                   mixed
                     ? tri(
@@ -217,11 +535,12 @@ export function MediaLightbox({
                 }
                 onClick={() => move(-1)}
               >
-                <ChevronLeft size={24} />
+                <ChevronLeft size={24} aria-hidden />
               </button>
               <button
-                className="media-lightbox-next"
+                className={cn(overImageButtonClass, "right-3")}
                 type="button"
+                data-ui
                 aria-label={
                   mixed
                     ? tri(
@@ -239,76 +558,93 @@ export function MediaLightbox({
                 }
                 onClick={() => move(1)}
               >
-                <ChevronRight size={24} />
+                <ChevronRight size={24} aria-hidden />
               </button>
             </>
           )}
-          <footer className="media-lightbox-footer">
-            {/* Announced as it changes, so walking the set with the arrow
-                keys says where you are without moving focus. */}
-            <div className="media-lightbox-caption" aria-live="polite">
-              <strong>{current?.label ?? current?.alt ?? title}</strong>
-              {items.length > 1 && active !== null && (
-                <span>
-                  {active + 1} / {items.length}
-                </span>
-              )}
-            </div>
-            {items.length > 1 && (
+          {footer && (
+            <footer className="z-2 min-w-0 border-t border-line bg-raised px-3 py-3 sm:px-4">
+              {/* Announced as it changes, so walking the set with the arrow
+                  keys says where you are without moving focus. */}
               <div
-                className="media-lightbox-pages"
-                aria-label={
-                  mixed
-                    ? tri(
-                        lang,
-                        "Escolher mídia",
-                        "Choose item",
-                        "Elegir elemento",
-                      )
-                    : tri(
-                        lang,
-                        "Escolher imagem",
-                        "Choose image",
-                        "Elegir imagen",
-                      )
-                }
+                className="media-lightbox-caption flex min-w-0 justify-between gap-3 text-13 text-fg"
+                aria-live="polite"
               >
-                {items.map((item, index) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-label={
-                      item.youtubeId
-                        ? `${tri(lang, "Ver vídeo", "Watch video", "Ver vídeo")}: ${item.label ?? item.alt ?? index + 1}`
-                        : `${tri(lang, "Ver imagem", "View image", "Ver imagen")} ${index + 1}`
-                    }
-                    aria-current={active === index ? "true" : undefined}
-                    onClick={() => {
-                      setZoomed(false);
-                      onActiveChange(index);
-                    }}
-                  >
-                    <Image
-                      src={item.url}
-                      alt=""
-                      fill
-                      sizes="64px"
-                      unoptimized={unoptimized || Boolean(item.youtubeId)}
-                    />
-                    {item.youtubeId && (
-                      <Play
-                        size={14}
-                        fill="currentColor"
-                        aria-hidden
-                        className="absolute top-1/2 left-1/2 z-1 -translate-1/2 text-white drop-shadow-sm"
-                      />
-                    )}
-                    <span>{index + 1}</span>
-                  </button>
-                ))}
+                <strong className="min-w-0 truncate font-semibold">
+                  {ownCaption ? caption : title}
+                </strong>
+                {items.length > 1 && active !== null && (
+                  <span className="flex-none text-muted tabular-nums">
+                    {active + 1} / {items.length}
+                  </span>
+                )}
               </div>
-            )}
-          </footer>
+              {items.length > 1 && (
+                <div
+                  className="mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-color:var(--shell-line-strong)_transparent] [scrollbar-width:thin]"
+                  aria-label={
+                    mixed
+                      ? tri(
+                          lang,
+                          "Escolher mídia",
+                          "Choose item",
+                          "Elegir elemento",
+                        )
+                      : tri(
+                          lang,
+                          "Escolher imagem",
+                          "Choose image",
+                          "Elegir imagen",
+                        )
+                  }
+                >
+                  {items.map((item, index) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-ui
+                      className={cn(
+                        "relative h-10.5 w-16 flex-none overflow-hidden rounded-5 border border-transparent bg-inset p-0 text-white opacity-58",
+                        "transition-[opacity,border-color] duration-(--motion-quick) hover:border-white/54 hover:opacity-100 aria-[current=true]:border-white/54 aria-[current=true]:opacity-100",
+                        "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+                      )}
+                      aria-label={
+                        item.youtubeId
+                          ? `${tri(lang, "Ver vídeo", "Watch video", "Ver vídeo")}: ${item.label ?? item.alt ?? index + 1}`
+                          : `${tri(lang, "Ver imagem", "View image", "Ver imagen")} ${index + 1}`
+                      }
+                      aria-current={active === index ? "true" : undefined}
+                      onClick={() => {
+                        reset();
+                        if (index !== active) setNatural(null);
+                        onActiveChange(index);
+                      }}
+                    >
+                      <Image
+                        src={item.url}
+                        alt=""
+                        fill
+                        sizes="64px"
+                        unoptimized={unoptimized || Boolean(item.youtubeId)}
+                        className="object-cover"
+                      />
+                      {item.youtubeId && (
+                        <Play
+                          size={14}
+                          fill="currentColor"
+                          aria-hidden
+                          className="absolute top-1/2 left-1/2 z-1 -translate-1/2 text-white drop-shadow-sm"
+                        />
+                      )}
+                      <span className="absolute right-0.75 bottom-0.75 z-1 grid h-4.25 min-w-4.25 place-items-center rounded-4 bg-black/78 px-0.75 text-10 font-[650] tabular-nums">
+                        {index + 1}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </footer>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

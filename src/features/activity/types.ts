@@ -39,6 +39,13 @@ export type SocialEntry = {
   sensitive?: boolean;
   imageWidth?: number;
   imageHeight?: number;
+  /**
+   * A capture's WebP of at most 640 pixels across, for a card, with its size.
+   * Null on a capture that has none yet: draw `imageUrl` then. Screenshots.
+   */
+  thumbnailUrl?: string | null;
+  thumbnailWidth?: number | null;
+  thumbnailHeight?: number | null;
   images?: JournalImage[];
   playedOn?: string;
   endedOn?: string | null;

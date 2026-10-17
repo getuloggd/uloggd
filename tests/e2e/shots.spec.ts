@@ -3,6 +3,7 @@ import {
   canSignIn,
   createAccount,
   destroyAccount,
+  fixtureQuery,
   giveScreenshot,
   signIn,
   type TestAccount,
@@ -89,7 +90,9 @@ test.describe("screenshot gallery", () => {
       name: "Continuar com necessários",
     });
     if (await consent.isVisible()) await consent.click();
-    await page.getByRole("link", { name: "Seguintes", exact: true }).click();
+    // The numbered pager the library uses, with the page in the address.
+    const pager = page.getByRole("navigation", { name: "Paginação" });
+    await pager.getByRole("button", { name: "2", exact: true }).click();
     await expect(page).toHaveURL(/sort=old.*page=2/);
     await expect(page.locator(".screenshot-gallery-slot")).toHaveCount(1);
     await expect(page.locator(".screenshot-gallery-grid")).toContainText(
@@ -108,7 +111,10 @@ test.describe("screenshot gallery", () => {
       )
       .toBeLessThanOrEqual(2);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    await page.getByRole("link", { name: "Anteriores", exact: true }).click();
+    await expect(
+      pager.getByRole("button", { name: "2", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+    await pager.getByRole("button", { name: "1", exact: true }).click();
     await expect(page).not.toHaveURL(/page=/);
     await expect(page).toHaveURL(/sort=old/);
     await expect(page.locator(".screenshot-gallery-slot")).toHaveCount(48);
@@ -269,5 +275,163 @@ test.describe("screenshot gallery", () => {
         .getByRole("navigation", { name: "Filtrar capturas" })
         .getByRole("link"),
     ).toHaveCount(3);
+  });
+  /**
+   * What a gallery may show of a capture that has to be asked for. A
+   * sensitive capture was drawn in the clear (the gallery never read the
+   * mark), and a spoiler's description sat under its covered tile and was
+   * its alt text, which is the spoiler the cover was hiding.
+   */
+  test("covered captures are veiled and keep their words to themselves", async ({
+    page,
+    isMobile,
+  }) => {
+    test.setTimeout(90_000);
+    const owner = await createAccount("shotsveils");
+    accounts.push(owner);
+    await giveScreenshot(owner, {
+      game: 1,
+      description: "who should see this",
+      sensitive: true,
+    });
+    const spoiler = await giveScreenshot(owner, {
+      game: 2,
+      description: "the final boss falls",
+    });
+    await fixtureQuery(
+      owner,
+      "update public.screenshots set contains_spoilers = true where profile_id = $1 and id = $2",
+      [owner.id, spoiler.id],
+    );
+
+    await page.goto(`/pt-BR/shots/${owner.username}`);
+    const tiles = page.locator(".screenshot-gallery-slot");
+    await expect(tiles).toHaveCount(2, { timeout: 30_000 });
+    const sensitiveTile = tiles.filter({
+      has: page.locator('[data-veil="sensitive"]'),
+    });
+    await expect(sensitiveTile).toHaveAttribute("data-sensitive", "true");
+    const spoilerTile = tiles.filter({
+      has: page.locator('[data-veil="spoiler"]'),
+    });
+    await expect(spoilerTile).toHaveAttribute("data-spoilers", "true");
+    // The spoiler's words are on its page only: not under the tile, not as
+    // the picture's alt text.
+    await expect(page.locator("main")).not.toContainText(
+      "the final boss falls",
+    );
+    await expect(spoilerTile.locator("img")).not.toHaveAttribute(
+      "alt",
+      /final boss/,
+    );
+
+    // Its page veils the picture where it stands, with the words for the
+    // pointer in hand: revealing it moves nothing, the description comes
+    // with it, and it covers again.
+    await page.route("https://cdn.imgchest.com/files/e2e-*.png", (route) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#6655cc"/></svg>',
+      }),
+    );
+    await page.goto(`/pt-BR/shot/${spoiler.public_id}`);
+    const main = page.locator("main.screenshot-page");
+    const veil = main.locator('[data-veil="spoiler"]');
+    await expect(veil).toContainText("Esta captura contém spoilers");
+    await expect(
+      veil.getByText(isMobile ? "Toque para revelar" : "Clique para revelar"),
+    ).toBeVisible();
+    await expect(main.locator('details[data-cover="spoiler"]')).toHaveCount(0);
+    await expect(main).not.toContainText("the final boss falls");
+    const reveal = page.getByRole("button", {
+      name: "Revelar captura com spoiler",
+    });
+    await expect(reveal).toHaveAttribute("data-spoilers", "true");
+    const before = await reveal.boundingBox();
+    await reveal.click();
+    await expect(veil).toHaveCount(0);
+    const open = page.getByRole("button", {
+      name: "Abrir captura em tela cheia",
+    });
+    expect(await open.boundingBox()).toEqual(before);
+    await expect(main).toContainText("the final boss falls");
+    await page.getByRole("button", { name: "Ocultar spoilers" }).click();
+    await expect(veil).toBeVisible();
+    await expect(main).not.toContainText("the final boss falls");
+    await expect(reveal).toBeFocused();
+  });
+
+  /**
+   * The capture's page opens its picture full screen, where it can be looked
+   * into: there was no way to do that on the page at all, and on a phone no
+   * way at all.
+   */
+  test("the capture's picture opens the viewer and zooms from the keyboard", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const owner = await createAccount("shotsviewer");
+    accounts.push(owner);
+    const shot = await giveScreenshot(owner, {
+      game: 1,
+      description: "a sunset on the first map",
+    });
+    await page.route("https://cdn.imgchest.com/files/e2e-*.png", (route) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#6655cc"/></svg>',
+      }),
+    );
+    await page.goto(`/pt-BR/shot/${shot.public_id}`);
+    const open = page.getByRole("button", {
+      name: "Abrir captura em tela cheia",
+    });
+    await open.click();
+    const viewer = page.getByRole("dialog", { name: "Captura de E2E Game 01" });
+    await expect(viewer).toBeVisible();
+    const stage = viewer.locator(".media-lightbox-stage");
+    await expect(stage).not.toHaveAttribute("data-zoomed", "true");
+    await page.keyboard.press("+");
+    await expect(stage).toHaveAttribute("data-zoomed", "true");
+    await expect(
+      viewer.getByRole("button", { name: "Reduzir imagem" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("0");
+    await expect(stage).not.toHaveAttribute("data-zoomed", "true");
+    // A click zooms in where it lands; a second one comes back out.
+    await stage.click({ position: { x: 40, y: 40 } });
+    await expect(stage).toHaveAttribute("data-zoomed", "true");
+    await stage.click({ position: { x: 40, y: 40 } });
+    await expect(stage).not.toHaveAttribute("data-zoomed", "true");
+    // The caption is the description, said once under the picture rather
+    // than repeated from the title.
+    await expect(viewer.locator(".media-lightbox-caption")).toHaveText(
+      "a sunset on the first map",
+    );
+    await page.keyboard.press("Escape");
+    await expect(viewer).toBeHidden();
+    await expect(open).toBeFocused();
+  });
+
+  test("the owner can publish from the gallery's hero and its empty state", async ({
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    const owner = await createAccount("shotspublish");
+    accounts.push(owner);
+    const context = await browser.newContext();
+    await signIn(context, owner);
+    const page = await context.newPage();
+    await page.goto(`/pt-BR/shots/${owner.username}`);
+    const publish = page.getByRole("link", { name: "Publicar captura" });
+    // One in the hero, one in the empty gallery, both where the header's
+    // "+" goes.
+    await expect(publish).toHaveCount(2, { timeout: 30_000 });
+    for (const link of await publish.all())
+      await expect(link).toHaveAttribute(
+        "href",
+        "/pt-BR/search?create=screenshot",
+      );
+    await context.close();
   });
 });

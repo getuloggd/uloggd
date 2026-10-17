@@ -84,6 +84,11 @@ mock.module("@/server/media/media-cleanup", {
     rollbackMedia: async () => {},
   },
 });
+/** The catalogue names two of a gallery's three games; the third it forgot. */
+const CATALOGUE = [
+  { id: 900_001, name: "Zeta Saga", slug: "zeta-saga" },
+  { id: 900_002, name: "Alpha Quest", slug: "alpha-quest" },
+];
 // The filters the catalogue search was handed, so a case can say whether the
 // viewer's shelves reached it.
 let searched: Record<string, unknown> | null = null;
@@ -116,6 +121,10 @@ mock.module("@/integrations/igdb/igdb", {
         hasMore: false,
       };
     },
+    getGamesForRows: async (rows: { igdb_id: number }[]) =>
+      CATALOGUE.filter((game) =>
+        rows.some((row) => Number(row.igdb_id) === game.id),
+      ),
   },
 });
 mock.module("@/integrations/spawnd/spawnd", {
@@ -126,6 +135,9 @@ const followRequests =
   await import("@/app/api/v1/social/follow-requests/route");
 const reports = await import("@/app/api/v1/reports/route");
 const comments = await import("@/app/api/v1/comments/route");
+const comment = await import("@/app/api/v1/comments/[id]/route");
+const gallery =
+  await import("@/app/api/v1/profiles/[username]/screenshots/route");
 const people = await import("@/app/api/v1/search/people/route");
 const accountState = await import("@/app/api/v1/account/state/route");
 const summary = await import("@/app/api/v1/profiles/[username]/summary/route");
@@ -311,6 +323,89 @@ answers.commentsOnProfile = await run(
     responder: (sql) =>
       sql.startsWith("select id from public.profiles") ? [{ id: OWNER }] : [],
   },
+);
+
+/** A reply as the write functions return it, with the trigger's flag set. */
+const writtenReply = (sql: string, values: unknown[]) =>
+  sql.startsWith("select id from public.profiles")
+    ? [{ id: OWNER }]
+    : sql.startsWith("select 'content' as kind")
+      ? [{ kind: "content" }]
+      : [
+          {
+            id: "c2",
+            body: "words",
+            contains_spoilers: values.includes(true),
+            author_spoilers: values.includes(true),
+            staff_spoilers: false,
+          },
+        ];
+const newReply = (fields: Record<string, unknown>) =>
+  run(comments.POST, "/api/v1/comments", {
+    method: "POST",
+    body: { on: "review", id: CONTENT, body: "words", ...fields },
+    responder: writtenReply,
+  });
+answers.replyMarked = await newReply({ contains_spoilers: true });
+answers.replyPlain = await newReply({});
+answers.replyMarkedText = await newReply({ contains_spoilers: "true" });
+answers.replyOnWallMarked = await newReply({
+  on: "profile",
+  id: "someone",
+  contains_spoilers: true,
+});
+const rewrite = (fields: Record<string, unknown>) =>
+  run(comment.PATCH, `/api/v1/comments/${CONTENT}`, {
+    method: "PATCH",
+    body: { body: "words", ...fields },
+    responder: writtenReply,
+  });
+answers.rewriteKeeps = await rewrite({});
+answers.rewriteNull = await rewrite({ contains_spoilers: null });
+answers.rewriteClears = await rewrite({ contains_spoilers: false });
+answers.rewriteMarkedNumber = await rewrite({ contains_spoilers: 1 });
+
+/**
+ * A gallery whose three games the database lists by slug, one of them a game
+ * the catalogue no longer knows, and one capture on the page.
+ */
+const galleryResponder =
+  (owner: string): Responder =>
+  (sql) => {
+    if (sql.includes("resolve_username_alias"))
+      return [{ id: owner, username: "someone" }];
+    if (sql.startsWith("select igdb_id,game_slug,count(*)"))
+      return [
+        { igdb_id: 900_001, game_slug: "zeta-saga", count: 3 },
+        { igdb_id: 900_003, game_slug: "lost-game", count: 2 },
+        { igdb_id: 900_002, game_slug: "alpha-quest", count: 1 },
+      ];
+    if (sql.startsWith("select id,public_id"))
+      return [
+        {
+          id: "s1",
+          igdb_id: 900_001,
+          game_slug: "zeta-saga",
+          image_url: "https://cdn.imgchest.com/files/one.png",
+          thumbnail_url: `screenshots/${owner}/${CONTENT}.webp`,
+          thumbnail_width: 640,
+          thumbnail_height: 360,
+        },
+      ];
+    if (sql.startsWith("select count(*)::int as total"))
+      return [{ total: 6, safe_count: 6, spoiler_count: 0 }];
+    if (sql.startsWith("select count(*)::int as count")) return [{ count: 1 }];
+    return [];
+  };
+answers.galleryVisitor = await run(
+  gallery.GET,
+  "/api/v1/profiles/someone/screenshots?q=saga&games=1",
+  { responder: galleryResponder(OWNER) },
+);
+answers.galleryOwner = await run(
+  gallery.GET,
+  "/api/v1/profiles/someone/screenshots",
+  { responder: galleryResponder(VIEWER) },
 );
 
 answers.people = await run(people.GET, "/api/v1/search/people?q=ada", {

@@ -17,6 +17,8 @@ import {
   type ProcessedUserImage,
 } from "@/server/media/user-image";
 import { uploadImage } from "@/integrations/square/square-blob";
+import { downloadUserMedia } from "@/server/media/media-download";
+import { storeScreenshotThumbnail } from "@/server/media/screenshot-thumbnail";
 import { getAuthUser } from "@/server/auth/session";
 import { VISIBILITIES } from "@/server/api/enums";
 import { isCommentScope } from "@/features/privacy/comment-scope";
@@ -100,12 +102,18 @@ export async function POST(request: Request) {
   let height: number;
   let serverDetected: boolean;
   let uploaded: { key: string };
+  // The bytes the grids' thumbnail is made from: the stored picture of a
+  // draft (read back from the media origin, as a reused profile image is),
+  // or the picture just processed.
+  let thumbnailSource: () => Promise<Buffer> | Buffer;
   if (fromDraft?.image_url) {
     // Processed, screened and stored when the draft was saved.
     width = Number(fromDraft.image_width);
     height = Number(fromDraft.image_height);
     serverDetected = Boolean(fromDraft.image_sensitive_detected);
     uploaded = { key: fromDraft.image_url };
+    const stored = fromDraft.image_url;
+    thumbnailSource = () => downloadUserMedia(stored);
   } else {
     if (!(image instanceof File))
       return Response.json({ error: "invalid_input" }, { status: 400 });
@@ -133,7 +141,13 @@ export async function POST(request: Request) {
     } catch {
       return Response.json({ error: "upload_failed" }, { status: 502 });
     }
+    const processed = optimized.buffer;
+    thumbnailSource = () => processed;
   }
+  // Null when it could not be made; the capture is published either way.
+  const thumbnail = await storeScreenshotThumbnail(thumbnailSource, (file) =>
+    uploadImage(file, user.id, "screenshot"),
+  );
 
   const id = crypto.randomUUID();
 
@@ -154,13 +168,18 @@ export async function POST(request: Request) {
       commentsScope: commentsScope,
       width,
       height,
+      thumbnailUrl: thumbnail?.key ?? null,
+      thumbnailWidth: thumbnail?.width ?? null,
+      thumbnailHeight: thumbnail?.height ?? null,
     },
   );
 
   if (insertError || !screenshot) {
     console.error("[screenshots] database insert failed", insertError);
     // A draft's image stays with the draft; only a fresh upload is undone.
+    // The thumbnail is always this request's own.
     if (!fromDraft) await rollbackMedia(uploaded.key, user.id);
+    if (thumbnail) await rollbackMedia(thumbnail.key, user.id);
     return Response.json({ error: "publish_failed" }, { status: 500 });
   }
   // Published, so the draft is done. The image is the screenshot's now, and

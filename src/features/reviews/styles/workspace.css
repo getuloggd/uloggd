@@ -1,4 +1,4 @@
-/* Reviews workspace: compact archive controls and game-led journal dossiers. */
+/* Reviews workspace: the hero, the archive stream and its placeholders. */
 .reviews-page .workspace-hero,
 .reviews-page .workspace-hero-content {
   min-height: 304px;
@@ -11,200 +11,6 @@
   width: 100%;
   max-width: var(--page-max);
   margin-inline: 0 auto;
-}
-.reviews-workbench {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--surface-border);
-  border-radius: 12px;
-  background: var(--console-panel);
-}
-.reviews-search {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding-left: 12px;
-  border: 1px solid var(--field-border);
-  border-radius: 9px;
-  background: var(--console-inset);
-  color: var(--screen-muted);
-}
-.reviews-search:focus-within {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
-}
-.reviews-search input {
-  width: 100%;
-  min-width: 0;
-  height: 42px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--screen-white);
-  font: 500 0.75rem var(--interface-font-family);
-}
-.reviews-search input::placeholder {
-  color: var(--screen-muted);
-}
-.reviews-search .search-submit {
-  align-self: stretch;
-  margin: 3px;
-}
-.reviews-filter-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-.reviews-filter-trigger,
-.reviews-clear {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 10px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  background: var(--console-raised);
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 580;
-  cursor: pointer;
-}
-/* The filter is a select, so it takes a field's outline; the clear button
-   beside it is a labelled button and keeps the quieter edge. */
-.reviews-filter-trigger {
-  border-color: var(--field-border);
-}
-.reviews-filter-trigger > span:first-of-type {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-}
-.reviews-filter-trigger > span:first-of-type::after {
-  content: ":";
-}
-.reviews-filter-trigger > [data-slot="value"],
-.reviews-filter-trigger > span:nth-last-child(2) {
-  max-width: 190px;
-  overflow: hidden;
-  color: var(--screen-white);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.reviews-filter-trigger[data-popup-open],
-.reviews-filter-trigger:hover,
-.reviews-clear:hover {
-  border-color: var(--brand-blurple);
-  background: var(--brand-blurple-wash);
-  color: var(--screen-white);
-}
-.reviews-filter-chevron {
-  margin-left: 2px;
-}
-.reviews-filter-menu {
-  width: max(var(--anchor-width), 190px);
-  max-width: min(340px, calc(100vw - 24px));
-  max-height: min(360px, var(--available-height));
-  overflow: hidden auto;
-  padding: 5px;
-  border: 1px solid var(--control-border);
-  border-radius: 9px;
-  background: var(--console-raised);
-  box-shadow: 0 18px 48px var(--shadow-raised);
-  transform-origin: var(--transform-origin);
-}
-.reviews-filter-menu[data-open] {
-  animation: reviews-menu-in var(--motion-quick) var(--ease-out) both;
-}
-.reviews-filter-option {
-  /* Icon, label, check. The icon column is fixed so labels line up whether or
-     not an option has one, which matters while a menu mixes the two. */
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) 16px;
-  align-items: center;
-  gap: 9px;
-  min-height: 38px;
-  padding: 0 9px;
-  border-radius: 7px;
-  outline: 0;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  cursor: pointer;
-}
-.reviews-filter-option[data-highlighted] {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.reviews-filter-option[data-selected] {
-  color: var(--brand-blurple-bright);
-}
-.reviews-filter-option > span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.reviews-clear {
-  color: var(--screen-muted);
-}
-.reviews-results-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 24px;
-  margin: 28px 0 14px;
-}
-.reviews-results-heading > div > span {
-  color: var(--brand-blurple-bright);
-  font-size: 0.5625rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-}
-.reviews-results-heading h2 {
-  margin-top: 5px;
-  color: var(--screen-white);
-  font-size: 1.1875rem;
-  font-weight: 630;
-  letter-spacing: -0.03em;
-}
-.reviews-results-heading > p {
-  max-width: 440px;
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  line-height: 1.55;
-  text-align: right;
-}
-.reviews-filter-empty {
-  display: grid;
-  justify-items: center;
-  padding: 54px 20px;
-  border: 1px dashed var(--shell-line-strong);
-  border-radius: 12px;
-  text-align: center;
-}
-.reviews-filter-empty > span {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 13px;
-  border-radius: 10px;
-  background: var(--brand-blurple-wash);
-  color: var(--brand-blurple-bright);
-}
-.reviews-filter-empty h2 {
-  color: var(--screen-white);
-  font-size: 0.9375rem;
-}
-.reviews-filter-empty p {
-  max-width: 420px;
-  margin-top: 6px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.55;
 }
 .activity-stream[data-display="archive"] {
   gap: 0;
@@ -317,12 +123,6 @@
   width: 84px;
   height: 30px;
 }
-@keyframes reviews-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.985);
-  }
-}
 @media (max-width: 760px) {
   .reviews-page .workspace-hero,
   .reviews-page .workspace-hero-content {
@@ -330,22 +130,6 @@
   }
   .reviews-page .workspace-hero-content {
     padding-top: 88px;
-  }
-  .reviews-filter-trigger {
-    flex: 1 1 180px;
-    justify-content: flex-start;
-  }
-  .reviews-filter-chevron {
-    margin-left: auto;
-  }
-  .reviews-filter-row .view-switch {
-    margin-left: 0;
-  }
-  .reviews-clear {
-    margin-left: auto;
-  }
-  .reviews-results-heading > p {
-    display: none;
   }
 }
 @media (max-width: 620px) {
@@ -369,28 +153,6 @@
   .reviews-page .workspace-hero-stats > div:first-child {
     border-left: 0;
   }
-  .reviews-workbench {
-    padding: 9px;
-  }
-  .reviews-search {
-    grid-template-columns: 18px minmax(0, 1fr) auto;
-  }
-  .reviews-filter-trigger {
-    flex-basis: calc(50% - 4px);
-    min-width: 0;
-  }
-  .reviews-filter-trigger > span:first-of-type {
-    display: none;
-  }
-  .reviews-filter-trigger > span:nth-last-child(2) {
-    max-width: calc(100% - 28px);
-  }
-  .reviews-results-heading {
-    margin-top: 22px;
-  }
-  .reviews-results-heading h2 {
-    font-size: 1.0625rem;
-  }
   .activity-stream[data-display="archive"] .activity-entry {
     padding: 14px;
   }
@@ -410,19 +172,5 @@
   .reviews-loading-entry > span {
     width: 60px;
     height: 80px;
-  }
-}
-@media (max-width: 390px) {
-  .reviews-filter-trigger {
-    flex-basis: 100%;
-  }
-  .reviews-clear {
-    flex: 1;
-    justify-content: center;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .reviews-filter-menu {
-    animation: none !important;
   }
 }

@@ -616,6 +616,10 @@ export function removalForCase(
  * content can carry the mark and does not yet. Every content card used to
  * offer it, the violent screenshot and the self-harm entry included, where
  * it reads as a suggestion that a spoiler was the problem.
+ *
+ * On a comment the question is staff's own mark: its `contains_spoilers`
+ * also holds when only its author marked it, a mark the author can take off
+ * again. Staff's mark stays whatever the author does.
  */
 export function spoilerForCase(
   item: Pick<
@@ -625,8 +629,14 @@ export function spoilerForCase(
   reports: string[],
 ): Removal | null {
   const target = item.target;
-  if (!target?.exists || target.deleted || target.contains_spoilers)
-    return null;
+  if (!target?.exists || target.deleted) return null;
+  const comment =
+    item.content_type === "PROFILE_COMMENT" ||
+    item.content_type === "CONTENT_COMMENT";
+  const marked = comment
+    ? (target.staff_spoilers ?? target.contains_spoilers)
+    : target.contains_spoilers;
+  if (marked) return null;
   if (!item.content_id || !hasReason(item.reasons, "SPOILER")) return null;
   switch (item.content_type) {
     case "REVIEW":

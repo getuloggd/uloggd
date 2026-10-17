@@ -32,3 +32,26 @@ export function isValidCommentBody(value: string) {
     !containsDisallowedCommentControls(normalized)
   );
 }
+
+/**
+ * A comment's two spoiler marks as the routes send them: the author's own
+ * and staff's, which readers see combined as `contains_spoilers`. Absent
+ * from an answer by a build from before the two were kept apart (a replica
+ * not yet replaced in a rolling deploy): read as unmarked.
+ */
+type CommentSpoilerMarks = {
+  author_spoilers?: boolean;
+  staff_spoilers?: boolean;
+};
+
+/**
+ * Where the edit form's spoiler switch starts. The author's own mark, never
+ * the combined flag: on a comment staff marked, the flag read as the
+ * author's, and switching it off saved nothing (an author cannot lift staff's
+ * mark), so the comment came back covered with no reason given. `staff` says
+ * that moderation keeps it covered whatever the switch says.
+ */
+export function editSpoilerMark(comment: CommentSpoilerMarks) {
+  const own = comment.author_spoilers === true;
+  return { from: own, to: own, staff: comment.staff_spoilers === true };
+}

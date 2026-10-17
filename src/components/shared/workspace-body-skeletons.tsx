@@ -11,12 +11,16 @@
  * Each carries `data-shelf-skeleton`, the one mark that says "the frame is
  * here and the body is not". It is what the home page's placeholders use, and
  * it is how anything outside can tell a drawing of a grid from the grid: the
- * gallery's placeholder cards sit in a `.screenshot-gallery-grid` of their
- * own, so counting that grid's children before this mark is gone counts nine
+ * gallery's placeholder cards sit in a grid drawn exactly like the gallery's,
+ * so counting a grid's children before this mark is gone counts twelve
  * rectangles and calls them screenshots.
  */
 
 import { TabBarSkeleton } from "@/components/ui/tabs";
+import {
+  shotGridClass,
+  shotTileClass,
+} from "@/features/screenshots/screenshot-classes";
 
 /** The reviews and journeys stream. */
 export function ArchiveStreamSkeleton() {
@@ -58,40 +62,48 @@ export function ArchiveStreamSkeleton() {
 }
 
 /**
- * The screenshot gallery: its filter tabs, the filter workbench (search, then
- * the game, spoiler and order pickers), the results heading and the grid, in
- * the order and with the spacing `ShotsGallery` lands in.
+ * The screenshot gallery: its filter tabs, the filter workbench (the search,
+ * then the game and order pickers), the results heading and the grid, in the
+ * order and with the spacing `ShotsGallery` lands in. The grid and its tiles
+ * are the gallery's own classes, so the columns at every width and the 16:9
+ * pictures are the ones that arrive.
  */
 export function ShotsBodySkeleton() {
   return (
     <div aria-busy="true" aria-hidden data-shelf-skeleton="gallery">
       <TabBarSkeleton count={3} className="mb-3.5" />
-      <div className="grid gap-2.5 rounded-12 border border-edge bg-panel p-3 max-sm:p-2.25">
+      <div className="grid gap-2.5 rounded-12 border border-edge bg-panel p-2.25 sm:p-3">
         <span className="skeleton-block h-11 rounded-9" />
         <div className="flex flex-wrap gap-1.75">
-          {Array.from({ length: 3 }, (_, index) => (
+          {Array.from({ length: 2 }, (_, index) => (
             <span
-              className="skeleton-block h-10 flex-[0_1_140px] rounded-8 max-[760px]:flex-[1_1_150px] max-sm:basis-[calc(50%-4px)] max-[390px]:basis-full"
+              className="skeleton-block h-10 flex-[1_1_10rem] rounded-8 md:w-40 md:flex-none"
               key={index}
             />
           ))}
         </div>
       </div>
       <div className="mt-7 mb-3.5 flex items-end justify-between gap-6 max-sm:mt-5.5">
-        <span className="skeleton-block h-5.5 w-48 rounded-6" />
-        <span className="skeleton-block h-2.75 w-75 max-w-[40%] rounded-4 max-[760px]:hidden" />
+        {/* As tall as the heading's line, 17px type on a phone, 19px up. */}
+        <span className="flex h-[25.5px] items-center sm:h-[28.5px]">
+          <span className="skeleton-block h-5.5 w-48 rounded-6" />
+        </span>
+        <span className="skeleton-block hidden h-2.75 w-75 max-w-[40%] rounded-4 md:block" />
       </div>
-      {/* The gallery is the page: a grid of covers, not a stream of text. */}
-      <div className="screenshot-gallery-grid">
-        {Array.from({ length: 9 }, (_, index) => (
-          <div
-            className="screenshot-gallery-slot shots-loading-slot"
-            key={index}
-          >
-            <span className="skeleton-block shots-loading-card" />
-            <span className="skeleton-block" />
-            <span className="skeleton-block" />
-            <span className="skeleton-block" />
+      {/* The gallery is the page: a grid of pictures, not a stream of text.
+          Twelve tiles fill two, three and four columns alike. */}
+      <div className={shotGridClass}>
+        {Array.from({ length: 12 }, (_, index) => (
+          <div className={shotTileClass} key={index}>
+            {/* Each bar in a box of its line's height: the game's name, a
+                line of description, the date and the counts. */}
+            <span className="skeleton-block aspect-video w-full rounded-10" />
+            <span className="my-0.5 skeleton-block h-3.5 w-3/4 rounded-4" />
+            <span className="my-0.5 skeleton-block h-2.5 w-full rounded-4" />
+            <span className="mt-auto flex h-4.25 items-end justify-between gap-2.5 pb-0.5">
+              <span className="skeleton-block h-2.5 w-14 rounded-4" />
+              <span className="skeleton-block h-2.5 w-12 rounded-4" />
+            </span>
           </div>
         ))}
       </div>

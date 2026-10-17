@@ -24,6 +24,7 @@ import { ProfileLevelBadge } from "@/features/profile/components/profile-level-b
 import { useProfileLevels } from "@/features/profile/use-profile-levels";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
 import {
+  editSpoilerMark,
   isValidCommentBody,
   normalizeCommentBody,
 } from "@/features/comments/comments";
@@ -35,9 +36,11 @@ import {
   CommentArticle,
   CommentInlineForm,
   CommentLike,
+  commentSubmitClass,
   CommunityTextArea,
   PendingComment,
 } from "./comment-parts";
+import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
@@ -54,8 +57,17 @@ export type ProfileComment = {
   deleted_at: string | null;
   like_count: number;
   liked_by_viewer: boolean;
-  /** Marked as a spoiler by staff; the text waits behind a disclosure. */
+  /**
+   * Marked as a spoiler by its author or by staff (one flag); the text waits
+   * behind the spoiler cover.
+   */
   contains_spoilers: boolean;
+  /**
+   * The two marks apart, the author's own and staff's: the edit form's
+   * switch starts from the author's (`editSpoilerMark`).
+   */
+  author_spoilers?: boolean;
+  staff_spoilers?: boolean;
   /** Removed by a moderator rather than by its author or the wall owner. */
   removed_by_staff: boolean;
   author: {
@@ -96,10 +108,16 @@ export function ProfileComments({
     useMemo(() => comments.map((comment) => comment.author_id), [comments]),
   );
   const [body, setBody] = useState("");
+  // The author's own spoiler mark for each form: the new comment, the reply
+  // and the edit. An edit sends it only when changed, so saving new words
+  // does not also stamp the author's mark on a comment staff marked.
+  const [bodySpoilers, setBodySpoilers] = useState(false);
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState("");
+  const [replySpoilers, setReplySpoilers] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [editBody, setEditBody] = useState("");
+  const [editSpoilers, setEditSpoilers] = useState(() => editSpoilerMark({}));
   const [armedDelete, setArmedDelete] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [awaitingCommentId, setAwaitingCommentId] = useState<string | null>(
@@ -184,7 +202,11 @@ export function ProfileComments({
     return () => window.clearTimeout(fallback);
   }, [awaitingCommentId]);
 
-  async function createComment(content: string, parentId: string | null) {
+  async function createComment(
+    content: string,
+    parentId: string | null,
+    spoilers: boolean,
+  ) {
     const clean = normalizeCommentBody(content);
     if (!clean || pending) return;
     const pendingKey = parentId ? `reply-${parentId}` : "create";
@@ -202,6 +224,7 @@ export function ProfileComments({
         id: username,
         body: clean,
         parent_id: parentId,
+        contains_spoilers: spoilers,
       }),
     );
     if (createError) {
@@ -224,7 +247,11 @@ export function ProfileComments({
       if (parentId) {
         setReplyTo(null);
         setReplyBody("");
-      } else setBody("");
+        setReplySpoilers(false);
+      } else {
+        setBody("");
+        setBodySpoilers(false);
+      }
       if (created?.id) setAwaitingCommentId(String(created.id));
       router.refresh();
       if (!created?.id) setPending(null);
@@ -244,7 +271,12 @@ export function ProfileComments({
     setError(null);
     setErrorTarget(null);
     const { error: updateError } = await settle(
-      api.patch<{ data: unknown }>(`/comments/${commentId}`, { body: clean }),
+      api.patch<{ data: unknown }>(`/comments/${commentId}`, {
+        body: clean,
+        ...(editSpoilers.to !== editSpoilers.from && {
+          contains_spoilers: editSpoilers.to,
+        }),
+      }),
     );
     if (updateError) {
       setError(commentErrorMessage(reasonOf(updateError), lang));
@@ -353,6 +385,7 @@ export function ProfileComments({
     setErrorTarget(null);
     setEditing(null);
     setReplyBody("");
+    setReplySpoilers(false);
     setReplyTo(comment.id);
   }
 
@@ -361,6 +394,7 @@ export function ProfileComments({
     setErrorTarget(null);
     setReplyTo(null);
     setEditBody(comment.body);
+    setEditSpoilers(editSpoilerMark(comment));
     setEditing(comment.id);
   }
 
@@ -484,6 +518,12 @@ export function ProfileComments({
                     ? (error ?? undefined)
                     : undefined
                 }
+                spoiler={{
+                  checked: editSpoilers.to,
+                  staff: editSpoilers.staff,
+                  onCheckedChange: (to) =>
+                    setEditSpoilers((current) => ({ ...current, to })),
+                }}
               />
             ) : null
           }
@@ -656,12 +696,18 @@ export function ProfileComments({
               clearTargetedError(`reply-${comment.id}`);
               setReplyTo(null);
             }}
-            onSubmit={() => void createComment(replyBody, comment.id)}
+            onSubmit={() =>
+              void createComment(replyBody, comment.id, replySpoilers)
+            }
             error={
               errorTarget === `reply-${comment.id}`
                 ? (error ?? undefined)
                 : undefined
             }
+            spoiler={{
+              checked: replySpoilers,
+              onCheckedChange: setReplySpoilers,
+            }}
           />
         )}
         {comment.replies.length > 0 && (
@@ -708,7 +754,7 @@ export function ProfileComments({
           className="profile-comment-composer"
           onSubmit={(event) => {
             event.preventDefault();
-            void createComment(body, null);
+            void createComment(body, null, bodySpoilers);
           }}
         >
           <CommunityTextArea
@@ -734,9 +780,21 @@ export function ProfileComments({
             }}
             countCodePoints
             error={errorTarget === "create" ? (error ?? undefined) : undefined}
+            start={
+              <SpoilerFlagField
+                lang={lang}
+                kind="comment"
+                compact
+                checked={bodySpoilers}
+                onCheckedChange={setBodySpoilers}
+                disabled={pending === "create"}
+              />
+            }
             action={
               <button
                 type="submit"
+                data-ui
+                className={commentSubmitClass}
                 disabled={!isValidCommentBody(body) || Boolean(pending)}
               >
                 {pending === "create" ? (

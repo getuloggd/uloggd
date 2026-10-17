@@ -39,7 +39,58 @@ import {
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import { ScreenshotLightbox } from "@/features/screenshots/components/screenshot-lightbox";
 import { Reveal } from "@/components/ui/reveal";
+import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import { slugTitle } from "@/shared/utils/slug-title";
+
+/**
+ * A session's note and pictures. Marked as a spoiler, both wait behind one
+ * cover rather than a cover each; when its pictures are also sensitive, the
+ * sensitive cover is that one cover (saying the spoilers too), so the reader
+ * is asked once.
+ */
+function DiaryEntryBody({ entry, lang }: { entry: SocialEntry; lang: UiLang }) {
+  const images = entry.images ?? [];
+  // Same restricted markdown as a review body, so an image or link in a
+  // journal note renders instead of showing as raw text.
+  const note = entry.content ? (
+    <ReviewMarkdownPreview
+      content={entry.content}
+      spoilers={false}
+      lang={lang}
+    />
+  ) : null;
+  if (!entry.spoilers)
+    return (
+      <>
+        {note}
+        <JournalGallery
+          images={images}
+          lang={lang}
+          sensitive={Boolean(entry.sensitive)}
+          className="activity-journal-gallery"
+        />
+      </>
+    );
+  if (!note && !images.length) return null;
+  const gallery = (
+    <JournalGallery
+      images={images}
+      lang={lang}
+      className="activity-journal-gallery"
+    />
+  );
+  return entry.sensitive && images.length ? (
+    <SensitiveCover sensitive spoilers lang={lang}>
+      {note}
+      {gallery}
+    </SensitiveCover>
+  ) : (
+    <SpoilerCover kind="session" lang={lang}>
+      {note}
+      {gallery}
+    </SpoilerCover>
+  );
+}
 
 export function ActivityStream({
   entries,
@@ -229,13 +280,32 @@ export function ActivityStream({
               </Link>
             </p>
             {entry.kind === "screenshot" && entry.imageUrl && (
-              <SensitiveCover sensitive={Boolean(entry.sensitive)} lang={lang}>
+              // One ask: a sensitive capture's cover says its spoilers too,
+              // and the picture inside it is not veiled again.
+              <SensitiveCover
+                sensitive={Boolean(entry.sensitive)}
+                spoilers={entry.spoilers}
+                lang={lang}
+              >
                 <ScreenshotLightbox
                   id={entry.publicId ?? entry.id}
                   url={getMediaUrl(entry.imageUrl)}
+                  // The card draws the capture's small WebP when it has one;
+                  // the viewer opens the whole picture.
+                  thumbnail={
+                    entry.thumbnailUrl &&
+                    entry.thumbnailWidth &&
+                    entry.thumbnailHeight
+                      ? {
+                          url: getMediaUrl(entry.thumbnailUrl),
+                          width: entry.thumbnailWidth,
+                          height: entry.thumbnailHeight,
+                        }
+                      : null
+                  }
                   width={entry.imageWidth ?? 1280}
                   height={entry.imageHeight ?? 720}
-                  spoilers={entry.spoilers}
+                  spoilers={entry.spoilers && !entry.sensitive}
                   alt={entry.game?.name ?? slugTitle(entry.gameSlug)}
                   lang={lang}
                 />
@@ -356,25 +426,9 @@ export function ActivityStream({
                 lang={lang}
               />
             )}
-            {/* Same restricted markdown as a review body, so an image or link in a
-            journal note renders instead of showing as raw text. */}
-            {entry.content && entry.kind === "diary" && (
-              <ReviewMarkdownPreview
-                content={entry.content}
-                spoilers={entry.spoilers}
-                lang={lang}
-              />
+            {entry.kind === "diary" && (
+              <DiaryEntryBody entry={entry} lang={lang} />
             )}
-            {entry.kind === "diary" &&
-              entry.images &&
-              entry.images.length > 0 && (
-                <JournalGallery
-                  images={entry.images}
-                  lang={lang}
-                  spoilers={entry.spoilers}
-                  className="activity-journal-gallery"
-                />
-              )}
             {entry.kind === "review" &&
               entry.aspects &&
               entry.aspects.length > 0 && (

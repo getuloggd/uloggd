@@ -29,7 +29,7 @@ const SOURCES = {
   screenshot: {
     table: "screenshots",
     columns:
-      "image_url,description,contains_spoilers,sensitive,visibility,comments_scope,width,height,updated_at",
+      "image_url,thumbnail_url,thumbnail_width,thumbnail_height,description,contains_spoilers,sensitive,visibility,comments_scope,width,height,updated_at",
     search: ["description"],
   },
 } as const;

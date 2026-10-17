@@ -1,7 +1,6 @@
 "use client";
 
-import { EyeOff, ImageOff, Search, Trash2, Upload, X } from "lucide-react";
-import Image from "next/image";
+import { ImageOff, Search, Trash2, Upload, X } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -14,12 +13,17 @@ import {
   type ReactNode,
 } from "react";
 import { LoadError } from "@/components/ui/load-error";
+import {
+  SpoilerVeil,
+  veiledPictureClass,
+} from "@/components/shared/spoiler-veil";
 import { useCatalogSearch } from "@/features/catalog/use-catalog-search";
 import { IMAGE_INPUT_TYPES } from "@/features/media/image-input";
-import { getMediaUrl } from "@/features/media/media-url";
+import { SafeImage } from "@/features/media/components/safe-image";
 import type { LayoutMediaMap } from "@/features/profile/layout/block-data";
 import type { ImageSource } from "@/features/profile/layout/profile-layout";
 import type { ScreenshotPreview } from "@/features/screenshots/screenshot-types";
+import { shotThumbnail } from "@/features/screenshots/screenshot-classes";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
@@ -476,18 +480,21 @@ export function UploadStatus({ lang }: { lang: UiLang }) {
 
 function Thumb({
   src,
+  fallbackSrc,
   width,
   height,
   className,
 }: {
   src: string;
+  fallbackSrc?: string;
   width: number;
   height: number;
   className?: string;
 }) {
   return (
-    <Image
+    <SafeImage
       src={src}
+      fallbackSrc={fallbackSrc}
       alt=""
       width={width || 640}
       height={height || 360}
@@ -647,8 +654,10 @@ export function ShotThumb({
   shot: ScreenshotPreview;
   className?: string;
 }) {
-  const url = getMediaUrl(shot.image_url);
-  if (!url)
+  // The small WebP when the capture has one: a picker of 24 tiles has no use
+  // for 24 whole pictures.
+  const picture = shotThumbnail(shot.image_url, shot.thumbnail_url);
+  if (!picture.src)
     return (
       <span
         className={cn(
@@ -661,10 +670,14 @@ export function ShotThumb({
     );
   return (
     <Thumb
-      src={url}
-      width={shot.width}
-      height={shot.height}
-      className={cn(shot.contains_spoilers && "blur-sm", className)}
+      src={picture.src}
+      fallbackSrc={picture.fallback}
+      width={shot.thumbnail_width ?? shot.width}
+      height={shot.thumbnail_height ?? shot.height}
+      className={cn(
+        (shot.contains_spoilers || shot.sensitive) && veiledPictureClass,
+        className,
+      )}
     />
   );
 }
@@ -718,7 +731,8 @@ export function ScreenshotsGrid({
             data-screenshot-id={shot.public_id}
             aria-pressed={shot.public_id === current}
             aria-label={
-              shot.description ||
+              // A spoiler's description is the spoiler, here too.
+              (!shot.contains_spoilers && shot.description) ||
               tri(
                 lang,
                 `Captura de ${slugTitle(shot.game_slug)}`,
@@ -735,11 +749,8 @@ export function ScreenshotsGrid({
             className={tileClass}
           >
             <ShotThumb shot={shot} />
-            {shot.contains_spoilers && (
-              <span className="absolute inset-x-1 bottom-1 inline-flex items-center justify-center gap-1 rounded-5 bg-black/60 px-1 py-0.5 text-9 font-semibold text-white">
-                <EyeOff size={10} aria-hidden />
-                {tri(lang, "Spoiler", "Spoiler", "Spoiler")}
-              </span>
+            {(shot.contains_spoilers || shot.sensitive) && (
+              <SpoilerVeil lang={lang} sensitive={shot.sensitive} compact />
             )}
           </button>
         </li>

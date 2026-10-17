@@ -1,5 +1,6 @@
 import {
   jsonBody,
+  optionalBool,
   optionalUuid,
   optionalOneOf,
   optionalText,
@@ -24,18 +25,21 @@ export const dynamic = "force-dynamic";
  * here rather than sent and hidden, because a deleted comment's text should not
  * leave the database at all.
  *
- * Two flags ride along. `contains_spoilers` is a moderator's mark that a reply
- * gives something away, so a reader can be asked before it opens.
- * `removed_by_staff` tells a tombstone that moderation made from one its
- * author, or the owner of what it sits under, made: "removed by moderation"
- * and "deleted" are different things to say about somebody's words.
+ * Flags ride along. `contains_spoilers` says a reply gives something away, so
+ * a reader can be asked before it opens; it is either of two marks, the
+ * author's own (`author_spoilers`) and a moderator's (`staff_spoilers`), kept
+ * apart so an author editing a reply can neither clear the moderator's nor
+ * mistake it for theirs. `removed_by_staff` tells a tombstone that moderation
+ * made from one its author, or the owner of what it sits under, made:
+ * "removed by moderation" and "deleted" are different things to say about
+ * somebody's words.
  */
 const SHAPE = `id, public_id, parent_id, author_id,
   case when deleted_at is null then body else '' end as body,
   deleted_at, created_at,
   updated_at, like_count, liked_by_viewer,
   username, display_name, avatar_url, verified,
-  contains_spoilers, removed_by_staff`;
+  contains_spoilers, removed_by_staff, author_spoilers, staff_spoilers`;
 
 function target(url: URL) {
   const on = url.searchParams.get("on") ?? "";
@@ -86,7 +90,8 @@ export const GET = apiRoute({
                     as liked_by_viewer,
                   author.username, author.display_name, author.avatar_url,
                   author.verified, comment.contains_spoilers,
-                  comment.removed_by_staff
+                  comment.removed_by_staff, comment.author_spoilers,
+                  comment.staff_spoilers
              from public.profile_comments comment
              join public.profiles author on author.id = comment.author_id
              left join public.content_likes likes
@@ -124,24 +129,28 @@ export const POST = apiRoute({
     const said = optionalText(body, "body", 2000);
     if (!said) throw new ApiFailure("invalid_request", "body is required.");
     const parent = optionalUuid(body, "parent_id");
+    // The author's own mark. Staff's is separate and set only by staff.
+    const spoilers = optionalBool(body, "contains_spoilers") ?? false;
 
     return await db(async (client) => {
       const targetId = await resolveTarget(client, on, id);
       const { rows } =
         on === "profile"
           ? await client.query(
-              `select id, public_id, parent_id, author_id, body, created_at
+              `select id, public_id, parent_id, author_id, body, created_at,
+                      contains_spoilers, author_spoilers, staff_spoilers
                  from public.create_profile_comment(
                    target_profile => $1, comment_body => $2,
-                   parent_comment => $3)`,
-              [targetId, said, parent],
+                   parent_comment => $3, spoilers => $4::boolean)`,
+              [targetId, said, parent, spoilers],
             )
           : await client.query(
-              `select id, public_id, parent_id, author_id, body, created_at
+              `select id, public_id, parent_id, author_id, body, created_at,
+                      contains_spoilers, author_spoilers, staff_spoilers
                  from public.create_content_comment(
                    target_type => $1, target_id => $2, comment_body => $3,
-                   parent_comment => $4)`,
-              [on, targetId, said, parent],
+                   parent_comment => $4, spoilers => $5::boolean)`,
+              [on, targetId, said, parent, spoilers],
             );
       return { data: rows[0] ?? null };
     });

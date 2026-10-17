@@ -92,14 +92,16 @@ test(
     await withRollback(async (tx) => {
       // Revoking UPDATE on the table and granting columns back is how the flag
       // is protected, and it is also how this project once broke every
-      // signed-in page. `ScreenshotActions` writes exactly these three columns
-      // in one statement, and PostgREST fails the whole statement over one
-      // missing column privilege.
+      // signed-in page. `ScreenshotActions` edits through PATCH
+      // /api/v1/screenshots/{id}, which writes these columns in one statement
+      // as the author (the sensitive mark among them, which the edit dialog
+      // now moves both ways) and the comment scope through its function, and
+      // one missing column privilege fails the whole statement.
       const ownerId = await makeProfile(tx, { username: "shoteditor" });
       const [shot] = await tx.query<{ id: string }>(
         `insert into public.screenshots
-         (profile_id, igdb_id, game_slug, width, height, image_url)
-       values ($1, 103, 'c-game', 1920, 1080, 'https://cdn.imgchest.com/files/test-c.webp')
+         (profile_id, igdb_id, game_slug, width, height, image_url, sensitive, sensitive_detected)
+       values ($1, 103, 'c-game', 1920, 1080, 'https://cdn.imgchest.com/files/test-c.webp', true, true)
        returning id`,
         [ownerId],
       );
@@ -107,8 +109,17 @@ test(
       await tx.become("authenticated", ownerId);
       const refused = await tx.attempt(
         `update public.screenshots
-          set description = 'edited', contains_spoilers = true, visibility = 'FOLLOWERS'
-        where id = $1`,
+            set description = coalesce('edited', description),
+                contains_spoilers = coalesce(true, contains_spoilers),
+                sensitive = coalesce(false, sensitive),
+                visibility = coalesce('FOLLOWERS'::public."Visibility", visibility),
+                updated_at = now()
+          where id = $1 and deleted_at is null`,
+        [shot.id],
+      );
+      const scope = await tx.attempt(
+        `select public.set_content_comments_scope(
+           target_type => 'screenshot', target_id => $1, next_scope => 'FOLLOWERS')`,
         [shot.id],
       );
       await tx.query("reset role");
@@ -117,6 +128,21 @@ test(
         null,
         `the app's own edit was refused with ${refused}: a column it writes is not granted`,
       );
+      assert.equal(scope, null, `the comment scope was refused with ${scope}`);
+      // Taking an automatic mark off leaves the record that the check set it.
+      const [after] = await tx.query<{
+        sensitive: boolean;
+        sensitive_detected: boolean;
+        comments_scope: string;
+      }>(
+        "select sensitive, sensitive_detected, comments_scope from public.screenshots where id = $1",
+        [shot.id],
+      );
+      assert.deepEqual(after, {
+        sensitive: false,
+        sensitive_detected: true,
+        comments_scope: "FOLLOWERS",
+      });
     });
   },
 );

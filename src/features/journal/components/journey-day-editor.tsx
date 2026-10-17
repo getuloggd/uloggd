@@ -1,6 +1,6 @@
 "use client";
 
-import { Checkbox } from "@/components/ui/checkbox";
+import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { Tooltip } from "@/components/ui/tooltip";
 import { splitPlaytime } from "@/features/play/playtime";
 import { calendarDate } from "@/shared/utils/dates";
@@ -216,7 +216,13 @@ export function JourneyDaySheet({
                         length,
                         session.marksStart && t.start,
                         session.marksFinish && t.finish,
-                        session.spoilers && "spoilers",
+                        session.spoilers &&
+                          tri(
+                            lang,
+                            "com spoilers",
+                            "with spoilers",
+                            "con spoilers",
+                          ),
                       ]
                         .filter(Boolean)
                         .join(" · ") ||
@@ -688,10 +694,13 @@ export function JourneyEntryEditor({
             lang={lang}
           />
         </label>
-        <label className="social-check">
-          <Checkbox checked={spoilers} onCheckedChange={setSpoilers} />
-          <span>{t.containsSpoilers}</span>
-        </label>
+        <SpoilerFlagField
+          lang={lang}
+          kind="session"
+          checked={spoilers}
+          onCheckedChange={setSpoilers}
+          className="col-span-full"
+        />
       </div>
       {failure === "save" && (
         <p className="social-form-error" role="alert">

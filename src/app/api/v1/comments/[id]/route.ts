@@ -1,4 +1,4 @@
-import { jsonBody, optionalText } from "@/server/api/body";
+import { jsonBody, optionalBool, optionalText } from "@/server/api/body";
 import { lastSegment, UUID } from "@/server/api/path";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 import type { PoolClient } from "pg";
@@ -35,18 +35,23 @@ export const PATCH = apiRoute({
     const body = await jsonBody(request);
     const said = optionalText(body, "body", 2000);
     if (!said) throw new ApiFailure("invalid_request", "body is required.");
+    // Null keeps the author's mark as it is, so a client that never sends it
+    // changes the words only. A moderator's mark is not the author's to clear.
+    const spoilers = optionalBool(body, "contains_spoilers");
 
     return await db(async (client) => {
       const kind = await locate(client, id);
       const { rows } = await client.query(
         kind === "profile"
-          ? `select id, public_id, parent_id, author_id, body, updated_at
+          ? `select id, public_id, parent_id, author_id, body, updated_at,
+                    contains_spoilers, author_spoilers, staff_spoilers
                from public.update_profile_comment(
-                 target_comment => $1, comment_body => $2)`
-          : `select id, public_id, parent_id, author_id, body, updated_at
+                 target_comment => $1, comment_body => $2, spoilers => $3::boolean)`
+          : `select id, public_id, parent_id, author_id, body, updated_at,
+                    contains_spoilers, author_spoilers, staff_spoilers
                from public.update_content_comment(
-                 target_comment => $1, comment_body => $2)`,
-        [id, said],
+                 target_comment => $1, comment_body => $2, spoilers => $3::boolean)`,
+        [id, said, spoilers],
       );
       return { data: rows[0] ?? null };
     });

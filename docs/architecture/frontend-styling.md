@@ -177,6 +177,84 @@ Keep CSS for what CSS does better, and say why in a comment:
 No new feature stylesheet, and nothing new in `globals.css`. `@apply` is not a
 way to keep the old CSS: utilities belong next to the markup.
 
+## Spoilers and sensitive pictures
+
+One pattern, in `components/shared` (decided 2026-10-16). Each kind of
+covered content has one component; a new place that hides something uses one
+of them instead of drawing a sixth look.
+
+| What is covered                                                          | Component                                                      |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Whole content: a review's body, a session's note and pictures, a comment | `SpoilerCover` (`kind` picks the title)                        |
+| A picture the viewer has to ask for                                      | `SensitiveCover`, the heavier sibling (a panel, not a row)     |
+| A picture in a grid, a strip, a feed or a text                           | `SpoilerVeil` over the picture blurred by `veiledPictureClass` |
+| A few words, `\|\|texto\|\|`, in Markdown and in comments                | `SpoilerMark`                                                  |
+| The author's mark in a composer or an edit dialog                        | `SpoilerFlagField` (`SensitiveFlagField` for the other mark)   |
+
+- **Covers** (`CoverDisclosure`) are native details/summary: server-rendered,
+  working before hydration, the expanded state free for a screen reader.
+  Closed, a row says what is behind it ("Esta avaliação contém spoilers")
+  and how to open it for the pointer in hand ("Toque"/"Clique para
+  revelar"); open, it shrinks to "Ocultar spoilers", which closes it again.
+  Its open look keys on its own details (`[details[open]>&]:`), never on an
+  open ancestor. The spoiler row's dashed edge is the controls' 3:1 outline
+  (`border-field`, hovering to `border-field-hover`) in every theme; the
+  strong line colour all but vanished in dark and onyx.
+- **The warning tone** (`text-warning`, `bg-warning/10`) is the spoiler
+  accent: the cover's icon tile, the switch row's tile, the revealed mark's
+  trace and the moderation console's "Marcado como spoiler".
+- **The inline mark** is a fine diagonal hatch in `--field-border` (3:1 in
+  every theme) on a surface pill, with the same padding hidden and revealed so
+  nothing reflows. Hidden it is a button named "Revelar spoiler"; revealing is
+  one way, drops the role and the Tab stop, and leaves a faint warning trace.
+  In Markdown a spoiler is covered line by line, since any line can start a
+  list item, a quote or a heading that would end a single mark and leave the
+  rest in the clear; the lines share a group, and revealing one reveals the
+  whole spoiler. A fenced block inside a spoiler is covered the same way, one
+  line of inline code per line (a code block cannot sit inside a mark), and
+  a spoiler that opens inside a quote keeps the quote's markers outside its
+  marks. HTML the author types in a spoiler stays HTML only when it is inline
+  (the phrasing the sanitize schemas allow) and closes on its line; anything
+  else (a `<div>`, a table, a closing tag for something opened before the
+  pipes, a raw `<a>`, which inside a link closes it) would end the mark, so it
+  is written as text under it. Markdown links in a spoiler stay links, and a
+  `<!-- comment -->` is dropped as anywhere else. The marks are built before
+  the HTML is parsed: cut where emphasis, a link or a table cell crosses a
+  `||`, and given back by code that took their tags in as text (a block
+  indented by four spaces, a tilde fence), so nothing between the pipes is
+  drawn uncovered. Code spans are read as Markdown reads them, across a line
+  break but not a blank line, so a span that opens before a `||` and closes
+  after it makes those pipes code, in the editor and on the page alike.
+  Comments are plain text: their `||` marks hold words only. The editor
+  highlights exactly what the renderer covers (`markdown/spoiler-syntax.ts`).
+- **The veil** is black and white over artwork (a scrim and a pill), never the
+  theme's tokens, whose "white" is near-black in light. On a capture's own
+  page (decided 2026-10-16) a spoiler is not a cover row: the picture keeps
+  its place and shape, blurred under a veil that also says what it covers and
+  how to reveal it (`SpoilerVeil` with `title`, on a darker scrim so those
+  words read over any picture), so a reveal moves nothing; the description
+  comes with it, and "Ocultar spoilers" over the picture covers it again.
+- **One ask.** When a picture is both a spoiler and sensitive, the sensitive
+  cover (or the veil's sensitive wording) is the only one, and says the
+  spoilers too ("Também contém spoilers").
+- **Nothing is remembered** and there is no "always show spoilers" setting:
+  every page load starts covered. A spoiler review's title stays visible, so
+  the review composer's hint asks authors to keep spoilers out of it.
+
+| Words                 | pt-BR                           | en                                | es                                |
+| --------------------- | ------------------------------- | --------------------------------- | --------------------------------- |
+| Cover title (review)  | Esta avaliação contém spoilers  | This review contains spoilers     | Esta reseña contiene spoilers     |
+| Cover title (session) | Esta sessão contém spoilers     | This session contains spoilers    | Esta sesión contiene spoilers     |
+| Cover title (comment) | Este comentário contém spoilers | This comment contains spoilers    | Este comentario contiene spoilers |
+| Cover title (images)  | Imagens com spoilers            | Spoiler images                    | Imágenes con spoilers             |
+| Cover title (capture) | Esta captura contém spoilers    | This screenshot contains spoilers | Esta captura contiene spoilers    |
+| Cover hint            | Toque / Clique para revelar     | Tap / Click to reveal             | Toca / Haz clic para revelar      |
+| Open row              | Ocultar spoilers                | Hide spoilers                     | Ocultar spoilers                  |
+| Inline mark           | Revelar spoiler                 | Reveal spoiler                    | Revelar spoiler                   |
+| Spoiler image         | Revelar imagem com spoiler      | Reveal spoiler image              | Revelar imagen con spoiler        |
+| Veil pill             | Spoiler / Conteúdo sensível     | Spoiler / Sensitive content       | Spoiler / Contenido sensible      |
+| Author switch         | Contém spoilers                 | Contains spoilers                 | Contiene spoilers                 |
+
 ## Motion
 
 **Pages never fade or rise in.** The owner's rule (2026-10-14): a page that
@@ -390,7 +468,28 @@ found by data attributes (`data-catalog-filters`, `data-quick-filters`,
 could still style. The hero, the scope pages' headings, the rail and the
 empty state still wear `catalog.css`.
 
+Captures (2026-10-16): the gallery (`/shots/[username]`), its filters, the
+publish form, the edit dialog (on the dialog skin), the capture's page and
+the shared `MediaLightbox` are utilities. The gallery's grid and tile and the
+page's three frames are class strings in `features/screenshots/
+screenshot-classes.ts`, read by the components and by their placeholders
+(`ShotsBodySkeleton`, `ContentDetailSkeleton kind="screenshot"`), so the two
+cannot drift. Tiles are 16:9 and cropped, two columns on a phone, three from
+`md`, four from `xl`, then as many as fit at about 17rem. A grid or a card
+draws a capture's small WebP through `shotThumbnail` (the whole picture when
+there is none) and `SafeImage`, which falls back to the whole picture when
+the small one fails; the capture's page and the viewer draw the whole one,
+and a tile's `img` names it in `data-context-src` for the context menu's "Ver
+imagem". `FilterSelect` keeps its name ("Jogo:") on a phone. The viewer zooms
+from the pointer (a click or a tap, a pinch, Ctrl and the wheel), pans by a
+drag, the wheel or two fingers, and takes + / - / 0; its maths is in
+`features/media/lightbox-view.ts`. `.media-lightbox-stage`,
+`.media-lightbox-caption`, `.screenshot-gallery-*` and `.screenshot-game*`
+remain only as hooks for the specs. `screenshots/styles/journal.css` keeps
+the journal's rules, the server `.page-links` and the connection
+placeholders.
+
 Next: the rest of the layout (header, footer, page frame), then feature by
 feature: global search,
 lists and tierlists, profile, journal, library, game and catalogue,
-reviews, awards, screenshots, auth.
+reviews, awards, auth.

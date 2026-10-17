@@ -289,8 +289,7 @@ details.review-page-content > .markdown-body {
   align-items: center;
   gap: 5px;
 }
-.activity-content,
-.spoiler-content p {
+.activity-content {
   margin-top: 11px;
   color: var(--screen-dim);
   font-size: 0.8125rem;
@@ -344,18 +343,6 @@ details.review-page-content > .markdown-body {
 .activity-entry-actions span[role="alert"] {
   color: var(--danger-text);
   font-size: 0.6875rem;
-}
-.spoiler-content {
-  margin-top: 11px;
-}
-.spoiler-content summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  cursor: pointer;
 }
 .explore-lists,
 .explore-lists > a {

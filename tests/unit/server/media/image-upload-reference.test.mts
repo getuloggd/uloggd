@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { RESOURCES } from "@/features/docs/api-reference.ts";
-import { IMAGE_PRESETS } from "@/server/media/user-image.ts";
+import {
+  IMAGE_MIME_TYPES,
+  IMAGE_PRESETS,
+  MAX_IMAGE_INPUT_BYTES,
+} from "@/server/media/user-image.ts";
+import { SCREENSHOT_THUMBNAIL } from "@/server/media/screenshot-thumbnail.ts";
 
 /**
  * What the reference promises about the image uploads, held to the numbers
@@ -87,6 +92,73 @@ test("the layout media reference states how an image is processed", async () => 
     assert.match(text, mb(preset.hard));
     assert.match(text, mb(preset.animatedHard));
     assert.match(text, seconds(preset.duration));
+  }
+});
+
+// The capture reference said WebP inside 2560 by 2560, 160 pixels at least
+// and 12 MB at most long after the code stored an AVIF inside 1920 by 1080
+// and read up to 15 MB.
+test("the screenshot reference states how a capture is processed and what it reads", async () => {
+  const preset = IMAGE_PRESETS.screenshot;
+  const upload = endpoint("screenshots", "POST", "/api/v1/screenshots");
+  for (const text of upload.summary) {
+    assert.match(
+      text,
+      new RegExp(`\\b${preset.width} (por|by) ${preset.height}\\b`),
+      text,
+    );
+    assert.ok(text.includes(`${preset.target / 1024} KB`), text);
+    assert.match(text, mb(preset.hard), text);
+    assert.match(text, /\bAVIF\b/, text);
+    assert.match(
+      text,
+      new RegExp(`\\b${SCREENSHOT_THUMBNAIL.width} p[ií]x`),
+      text,
+    );
+  }
+  const image = upload.body?.find((param) => param.name === "image");
+  assert.ok(image, "the image field is documented");
+  for (const text of image.note) {
+    assert.match(text, mb(MAX_IMAGE_INPUT_BYTES), text);
+    for (const type of IMAGE_MIME_TYPES)
+      assert.match(
+        text,
+        new RegExp(`\\b${type.replace("image/", "")}\\b`, "i"),
+        `${type} in "${text}"`,
+      );
+  }
+
+  // Every capture listing names the thumbnail, at the width it is made.
+  const people = RESOURCES.find((resource) => resource.slug === "people");
+  const listings = [
+    endpoint("screenshots", "GET", "/api/v1/screenshots"),
+    people?.endpoints.find(
+      (entry) => entry.path === "/api/v1/profiles/{username}/screenshots",
+    ),
+  ];
+  for (const listing of listings) {
+    assert.ok(listing, "the listing is in the reference");
+    for (const text of listing.summary) {
+      assert.match(text, /\bthumbnail_url\b/, text);
+      assert.match(
+        text,
+        new RegExp(`\\b${SCREENSHOT_THUMBNAIL.width} p[ií]x`),
+        text,
+      );
+    }
+  }
+  for (const page of [
+    "screenshots.mdx",
+    "screenshots.en.mdx",
+    "screenshots.es.mdx",
+  ]) {
+    const text = await read(`content/docs/resources/${page}`);
+    assert.match(text, /`thumbnail_url`/, page);
+    assert.match(
+      text,
+      new RegExp(`\\b${SCREENSHOT_THUMBNAIL.width} p[ií]x`),
+      page,
+    );
   }
 });
 

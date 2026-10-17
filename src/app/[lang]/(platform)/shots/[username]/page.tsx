@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { EyeOff, Gamepad2, Images } from "lucide-react";
+import Link from "next/link";
+import { EyeOff, Gamepad2, ImagePlus, Images } from "lucide-react";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import { primaryActionClass } from "@/components/shared/page-sections";
+import { cn } from "@/shared/utils/utils";
 import { ShotsGallery } from "@/features/screenshots/components/shots-gallery";
 import { ProfileSummaryCount } from "@/features/profile/components/profile-summary-count";
 import { socialMetadata } from "@/server/seo/seo";
@@ -131,7 +134,26 @@ export default async function ScreenshotsGalleryPage({ params }: Props) {
             ),
           },
         ]}
-      />
+      >
+        {/* The owner's way in, as the other workspaces have theirs ("Nova
+            lista", "Nova premiação"): the route the header's "+" takes,
+            which asks for the game first. */}
+        {isOwner && (
+          <Link
+            href={`/${lang}/search?create=screenshot`}
+            data-ui
+            className={cn(primaryActionClass, "mt-5 max-sm:w-full")}
+          >
+            <ImagePlus size={16} aria-hidden />
+            {tri(
+              lang,
+              "Publicar captura",
+              "Publish screenshot",
+              "Publicar captura",
+            )}
+          </Link>
+        )}
+      </WorkspaceHero>
       <div
         className="workspace-page-body reviews-workspace"
         data-pagination-scope

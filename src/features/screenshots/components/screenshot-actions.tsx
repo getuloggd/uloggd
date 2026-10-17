@@ -1,10 +1,26 @@
 "use client";
 
-import { Checkbox } from "@/components/ui/checkbox";
+import {
+  SensitiveFlagField,
+  SpoilerFlagField,
+} from "@/components/shared/spoiler-flag-field";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
+import {
+  CommunityScopeSelect,
+  type CommunityScope,
+} from "@/components/shared/community-scope-select";
 
 import * as Dialog from "@/components/ui/dialog";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogCloseClass,
+  dialogFooterClass,
+  dialogHeaderClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
 import {
   Flag,
   LoaderCircle,
@@ -21,8 +37,19 @@ import { ReportDialog } from "@/components/shared/report-dialog";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
 import type { Visibility } from "@/features/privacy/visibility";
-import { CommunityTextArea } from "@/features/comments/components/comment-parts";
+import { ShotDescriptionField, ShotSelectField } from "./screenshot-fields";
 
+/**
+ * The "..." on a capture's page: the author edits or deletes it, anybody
+ * else signed in reports it.
+ *
+ * Editing asks what publishing asked, with the same limits: the words, who
+ * sees it, who may comment, and both marks, each either way. The sensitive
+ * mark can be taken off as well as put on; when the automatic check raised
+ * it, the database keeps that record apart from the author's choice
+ * (`sensitive_detected`), so turning it off does not erase where it came
+ * from.
+ */
 export function ScreenshotActions({
   shot,
   viewerId,
@@ -35,6 +62,8 @@ export function ScreenshotActions({
     ownerUsername: string;
     description: string;
     spoilers: boolean;
+    sensitive: boolean;
+    commentsScope: CommunityScope;
     visibility: Visibility;
   };
   viewerId: string | null;
@@ -47,10 +76,23 @@ export function ScreenshotActions({
   const [reporting, setReporting] = useState(false);
   const [description, setDescription] = useState(shot.description);
   const [spoilers, setSpoilers] = useState(shot.spoilers);
+  const [sensitive, setSensitive] = useState(shot.sensitive);
+  const [commentsScope, setCommentsScope] = useState(shot.commentsScope);
   const [visibility, setVisibility] = useState(shot.visibility);
   const [pending, setPending] = useState(false);
   const [armed, setArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /** Opens on what the capture says now, not on an edit cancelled earlier. */
+  function edit() {
+    setDescription(shot.description);
+    setSpoilers(shot.spoilers);
+    setSensitive(shot.sensitive);
+    setCommentsScope(shot.commentsScope);
+    setVisibility(shot.visibility);
+    setError(null);
+    setEditing(true);
+  }
 
   async function save() {
     setPending(true);
@@ -59,7 +101,12 @@ export function ScreenshotActions({
       api.patch<{ data: unknown }>(`/screenshots/${shot.id}`, {
         description: description.trim() || null,
         contains_spoilers: spoilers,
+        sensitive,
         visibility,
+        // Sent only when it changed: it is its own call on the server.
+        ...(commentsScope !== shot.commentsScope
+          ? { comments_scope: commentsScope }
+          : {}),
       }),
     );
     if (updateError) setError(t.couldNotSave);
@@ -96,19 +143,20 @@ export function ScreenshotActions({
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
           <button
-            className="screenshot-more-action"
+            className="grid size-10 flex-none place-items-center rounded-8 text-muted transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-popup-open:bg-hover data-popup-open:text-fg pointer-coarse:size-11"
+            data-ui
             data-context-action="more"
             type="button"
             aria-label={t.moreActions}
           >
-            <MoreHorizontal size={18} />
+            <MoreHorizontal size={18} aria-hidden />
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content align="end" sideOffset={6}>
             {owner ? (
               <>
-                <DropdownMenu.Item onSelect={() => setEditing(true)}>
+                <DropdownMenu.Item onSelect={edit}>
                   <Pencil size={14} /> {t.edit}
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
@@ -143,15 +191,27 @@ export function ScreenshotActions({
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
-      <Dialog.Root open={editing} onOpenChange={setEditing}>
+      {/* A failed delete has no dialog to say so in, so it says it beside
+          the menu it was asked from; it used to fail without a word. */}
+      {error && !editing && (
+        <span role="alert" className="text-11 text-danger">
+          {error}
+        </span>
+      )}
+      <Dialog.Root
+        open={editing}
+        onOpenChange={(open) => {
+          if (!pending) setEditing(open);
+        }}
+      >
         <Dialog.Portal>
-          <Dialog.Overlay className="drawer-backdrop" />
+          <Dialog.Overlay className={dialogBackdropClass()} />
           <Dialog.Content
-            className="social-editor-dialog screenshot-edit-dialog"
+            className={dialogPopupClass({ size: "lg" })}
             aria-describedby={undefined}
           >
-            <header>
-              <Dialog.Title>
+            <header className={dialogHeaderClass}>
+              <Dialog.Title className={dialogTitleClass}>
                 {tri(
                   lang,
                   "Editar captura",
@@ -159,18 +219,28 @@ export function ScreenshotActions({
                   "Editar captura",
                 )}
               </Dialog.Title>
-              <Dialog.Close aria-label={t.close}>
-                <X size={18} />
+              <Dialog.Close
+                className={dialogCloseClass}
+                aria-label={t.close}
+                disabled={pending}
+                data-ui
+              >
+                <X size={18} aria-hidden />
               </Dialog.Close>
             </header>
-            <form action={save} className="social-editor-form">
-              <CommunityTextArea
+            <form
+              className="flex min-w-0 flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!pending) void save();
+              }}
+            >
+              <ShotDescriptionField
                 id="edit-screenshot-description"
                 label={t.description}
                 value={description}
+                disabled={pending}
                 onChange={setDescription}
-                maxLength={1000}
-                rows={4}
                 placeholder={tri(
                   lang,
                   "Conte o contexto da captura…",
@@ -178,27 +248,59 @@ export function ScreenshotActions({
                   "Añade contexto a la captura…",
                 )}
               />
-              <label>
-                <span>{t.visibility}</span>
-                <VisibilitySelect
-                  value={visibility}
-                  onChange={setVisibility}
-                  lang={lang}
-                />
-              </label>
-              <label className="social-check">
-                <Checkbox checked={spoilers} onCheckedChange={setSpoilers} />
-                <span>{t.containsSpoilers}</span>
-              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <ShotSelectField label={t.visibility}>
+                  <VisibilitySelect
+                    value={visibility}
+                    onChange={setVisibility}
+                    lang={lang}
+                  />
+                </ShotSelectField>
+                <ShotSelectField label={t.comments}>
+                  <CommunityScopeSelect
+                    value={commentsScope}
+                    onChange={setCommentsScope}
+                    lang={lang}
+                  />
+                </ShotSelectField>
+              </div>
+              <SpoilerFlagField
+                lang={lang}
+                kind="screenshot"
+                checked={spoilers}
+                onCheckedChange={setSpoilers}
+                disabled={pending}
+              />
+              <SensitiveFlagField
+                lang={lang}
+                checked={sensitive}
+                onCheckedChange={setSensitive}
+                disabled={pending}
+              />
               {error && (
-                <p className="social-form-error" role="alert">
+                <p className="m-0 text-12 text-danger" role="alert">
                   {error}
                 </p>
               )}
-              <footer>
-                <Dialog.Close type="button">{t.cancel}</Dialog.Close>
-                <button type="submit" disabled={pending}>
-                  {pending && <LoaderCircle className="spin" size={14} />}{" "}
+              <footer className={dialogFooterClass}>
+                <Dialog.Close
+                  type="button"
+                  className={dialogActionClass({ tone: "neutral" })}
+                  disabled={pending}
+                  data-ui
+                >
+                  {t.cancel}
+                </Dialog.Close>
+                <button
+                  type="submit"
+                  className={dialogActionClass({ tone: "primary" })}
+                  disabled={pending}
+                  aria-busy={pending || undefined}
+                  data-ui
+                >
+                  {pending && (
+                    <LoaderCircle className="spin" size={14} aria-hidden />
+                  )}
                   {t.save}
                 </button>
               </footer>

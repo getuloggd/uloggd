@@ -72,3 +72,36 @@ test.describe("a showcase's scrolling game grid", () => {
     await context.close();
   });
 });
+
+/**
+ * A spoiler in Markdown is covered line by line: a line that starts a list
+ * item, a quote or a heading ends the paragraph above it, and one cover
+ * across that break left the rest in the clear. The lines are still one
+ * spoiler, revealed with one press.
+ */
+test.describe("a spoiler over several lines in a showcase", () => {
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+  const accounts: TestAccount[] = [];
+  test.afterAll(async () => {
+    for (const account of accounts) await destroyAccount(account);
+    accounts.length = 0;
+  });
+
+  test("is covered whole and revealed at once", async ({ page }) => {
+    test.slow();
+    const owner = await createAccount("spoilerlines");
+    accounts.push(owner);
+    await giveShowcase(owner, "Antes ||Plot:\n- Aerith dies|| depois.");
+
+    await page.goto(`/pt-BR/u/${owner.username}`);
+    const body = page.locator(".markdown-body").filter({ hasText: "Antes" });
+    const hidden = body.locator('[data-spoiler="hidden"]');
+    await expect(hidden).toHaveCount(2);
+    // The second line stays a covered line, not a list item in the clear.
+    await expect(body.locator("li")).toHaveCount(0);
+    await hidden.first().click();
+    await expect(body.locator('[data-spoiler="revealed"]')).toHaveCount(2);
+    await expect(hidden).toHaveCount(0);
+    await expect(body).toContainText("- Aerith dies");
+  });
+});

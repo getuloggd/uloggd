@@ -5,6 +5,7 @@ import { api, settle } from "@/shared/api/api-client";
 import { Heart } from "lucide-react";
 import { useState } from "react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 type ContentType =
   "review" | "diary" | "list" | "screenshot" | "award" | "content_comment";
@@ -16,6 +17,7 @@ export function LikeButton({
   liked,
   canLike,
   lang,
+  className,
 }: {
   contentType: ContentType;
   contentId: string;
@@ -23,6 +25,8 @@ export function LikeButton({
   liked: boolean;
   canLike: boolean;
   lang: UiLang;
+  /** Added to the shared look, a page's own size or place. */
+  className?: string;
 }) {
   const t = uiText(lang);
   const [currentCount, setCurrentCount] = useState(count);
@@ -32,7 +36,7 @@ export function LikeButton({
   if (!canLike) {
     return (
       <span
-        className="content-like"
+        className={cn("content-like", className)}
         data-static
         aria-label={tri(lang, "Curtidas", "Likes", "Me gusta")}
       >
@@ -68,7 +72,7 @@ export function LikeButton({
   return (
     <button
       type="button"
-      className="content-like"
+      className={cn("content-like", className)}
       aria-pressed={currentLiked}
       data-context-action="like"
       data-feedback="semantic"

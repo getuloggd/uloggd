@@ -7,4 +7,6 @@ full: true
 
 Publishing one is the single place this API takes a form instead of JSON, because a picture is bytes.
 
+Every capture has two pictures: `image_url`, the whole one, for whoever opens the capture, and `thumbnail_url`, a WebP of at most 640 pixels across with `thumbnail_width` and `thumbnail_height`, for grids and cards. A capture published before thumbnails, or one whose thumbnail could not be made, has those three fields null: show `image_url`.
+
 <Resource slug="screenshots" />

@@ -613,58 +613,6 @@ never the tracking violet. */
   gap: 12px;
   padding-top: 4px;
 }
-.review-spoiler-toggle {
-  display: grid !important;
-  grid-template-columns: 38px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-  min-height: 54px;
-  cursor: pointer;
-}
-.review-spoiler-toggle > .ui-switch {
-  width: 38px;
-  height: 22px;
-  border: 1px solid var(--field-border);
-  border-radius: 11px;
-  background: var(--console-inset);
-  transition:
-    background-color var(--motion-quick) var(--ease-out),
-    border-color var(--motion-quick) var(--ease-out);
-}
-.review-spoiler-toggle > .ui-switch .ui-switch-thumb {
-  top: 3px;
-  left: 3px;
-  width: 14px;
-  height: 14px;
-  background: var(--screen-muted);
-}
-/* On, the track's edge is the thumb's red at full strength: the translucent
-   one it had was 1.6:1, fainter than the switch at rest. */
-.review-spoiler-toggle > .ui-switch[data-checked] {
-  border-color: var(--danger-text);
-  background: rgb(239 83 92 / 0.12);
-}
-.review-spoiler-toggle > .ui-switch[data-checked] .ui-switch-thumb {
-  background: var(--danger-text);
-  transform: translateX(16px);
-}
-.review-spoiler-toggle > .ui-switch:focus-visible {
-  outline: 2px solid var(--danger-text);
-  outline-offset: 2px;
-}
-.review-spoiler-toggle p {
-  display: grid;
-  gap: 3px;
-}
-.review-spoiler-toggle strong {
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-}
-.review-spoiler-toggle small {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  line-height: 1.4;
-}
 .social-editor-dialog.review-studio-dialog
   .social-editor-form
   > footer.review-action-bar {
@@ -910,9 +858,5 @@ never the tracking violet. */
   .review-editor-section,
   .review-aspect-list article {
     animation-duration: 0.01ms;
-  }
-  .review-spoiler-toggle > .ui-switch,
-  .review-spoiler-toggle > .ui-switch .ui-switch-thumb {
-    transition-duration: 0.01ms;
   }
 }

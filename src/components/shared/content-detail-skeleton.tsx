@@ -1,3 +1,9 @@
+import {
+  shotBodyClass,
+  shotLayoutClass,
+  shotPostClass,
+} from "@/features/screenshots/screenshot-classes";
+
 export function ContentDetailSkeleton({
   kind = "review",
 }: {
@@ -146,43 +152,43 @@ export function ContentDetailSkeleton({
 
   // A screenshot is the picture across the width, with who posted it, the
   // game and what was said beside it from 1100px up and under it below that.
-  // The page's own frame classes, so the columns and the shared corner are
-  // the ones it lands in; it fell through to the 780px review card before.
+  // The page's own frame classes, so the columns and the joined corner are
+  // the ones it lands in, and the card's rows as the page draws them: the
+  // author with the date and the menu at the row's end, the game, the
+  // words, the reactions.
   return (
     <main
       className="social-page social-skeleton screenshot-page content-detail-skeleton content-detail-skeleton-screenshot"
       aria-busy="true"
     >
-      <div className="screenshot-layout" aria-hidden>
-        <div className="screenshot-post">
-          <span className="skeleton-block aspect-video w-full rounded-none" />
+      <div className={shotLayoutClass} aria-hidden>
+        <div className={shotPostClass}>
+          <span className="skeleton-block block aspect-video w-full rounded-none" />
         </div>
-        <div className="screenshot-post-body">
-          <div className="flex items-center gap-2.5">
+        <div className={shotBodyClass}>
+          <div className="flex items-center gap-2">
             <span className="skeleton-block size-9 flex-none rounded-full" />
-            <span className="grid flex-1 gap-1.5">
-              <span className="skeleton-block h-3.5 w-36 max-w-full rounded-4" />
-              <span className="skeleton-block h-3 w-24 rounded-4" />
+            <span className="grid min-w-0 flex-1 gap-1.5">
+              <span className="skeleton-block h-3.5 w-32 max-w-full rounded-4" />
+              <span className="skeleton-block h-2.5 w-24 max-w-full rounded-4" />
             </span>
+            <span className="skeleton-block h-2.5 w-16 flex-none rounded-4" />
+            <span className="skeleton-block size-10 flex-none rounded-8" />
           </div>
-          <div className="flex gap-2">
-            <span className="skeleton-block h-8.5 w-24 rounded-8" />
-            <span className="skeleton-block size-8.5 rounded-8" />
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="skeleton-block h-16 w-12 flex-none rounded-6" />
+          <div className="flex items-center gap-3 rounded-11 border border-edge p-2.25">
+            <span className="skeleton-block aspect-3/4 w-13 flex-none rounded-7" />
             <span className="grid flex-1 gap-1.5">
+              <span className="skeleton-block h-2.5 w-20 rounded-4" />
               <span className="skeleton-block h-3.5 w-40 max-w-full rounded-4" />
-              <span className="skeleton-block h-3 w-20 rounded-4" />
+              <span className="skeleton-block h-2.5 w-24 rounded-4" />
             </span>
           </div>
-          <span className="grid gap-2">
-            <span className="skeleton-block h-3 w-full rounded-4" />
-            <span className="skeleton-block h-3 w-3/4 rounded-4" />
-          </span>
+          <span className="my-1 skeleton-block h-3 w-3/4 rounded-4" />
+          {/* The like and the share, at the touch size the page gives them
+              under a finger. */}
           <div className="flex gap-2">
-            <span className="skeleton-block h-8.5 w-16 rounded-8" />
-            <span className="skeleton-block h-8.5 w-16 rounded-8" />
+            <span className="skeleton-block h-8 w-13 rounded-8 pointer-coarse:h-10" />
+            <span className="skeleton-block h-8 w-28 rounded-8 pointer-coarse:h-10" />
           </div>
         </div>
       </div>

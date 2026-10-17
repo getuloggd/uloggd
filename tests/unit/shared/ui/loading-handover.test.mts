@@ -130,19 +130,34 @@ test("skeletons draw only what their page draws", async () => {
     reviews,
     /className="[^"]*(workbench|reviews-loading-heading)/,
   );
-  // The screenshot gallery does have the workbench, between tabs and heading.
+  // The screenshot gallery does have the workbench, between tabs and heading,
+  // and its grid is the gallery's own: the same grid and tile classes, read
+  // from one module by both.
   const shots = await read(
     "src/components/shared/workspace-body-skeletons.tsx",
   );
   assert.match(
     shots,
-    /<TabBarSkeleton[\s\S]*rounded-12 border border-edge bg-panel[\s\S]*screenshot-gallery-grid/,
+    /<TabBarSkeleton[\s\S]*rounded-12 border border-edge bg-panel[\s\S]*className=\{shotGridClass\}[\s\S]*className=\{shotTileClass\}/,
   );
-  // A screenshot waits in the screenshot page's frame, not the review card.
+  const gallery = await read(
+    "src/features/screenshots/components/shots-gallery.tsx",
+  );
+  assert.match(gallery, /"screenshot-gallery-grid", shotGridClass/);
+  assert.match(
+    gallery,
+    /"screenshot-gallery-slot group\/shot",\s*shotTileClass/,
+  );
+  // A screenshot waits in the screenshot page's frame, not the review card:
+  // the page's own layout, picture and card classes.
   const detail = await read(
     "src/components/shared/content-detail-skeleton.tsx",
   );
-  assert.match(detail, /className="screenshot-layout"/);
+  const page = await read(`${APP}/shot/[id]/page.tsx`);
+  for (const frame of ["shotLayoutClass", "shotPostClass", "shotBodyClass"]) {
+    assert.ok(detail.includes(`className={${frame}}`), `skeleton: ${frame}`);
+    assert.ok(page.includes(`className={${frame}}`), `page: ${frame}`);
+  }
   assert.doesNotMatch(detail, /skeleton-review-card/);
   // The lists collection: the controls, then the tabs, no heading.
   const lists = await read(`${APP}/lists/loading.tsx`);

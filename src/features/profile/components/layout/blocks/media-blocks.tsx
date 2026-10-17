@@ -1,42 +1,22 @@
 import Image from "next/image";
 import Link from "next/link";
-import { EyeOff } from "lucide-react";
-import { getMediaUrl } from "@/features/media/media-url";
-import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import {
+  SpoilerVeil,
+  veiledPictureClass,
+} from "@/components/shared/spoiler-veil";
+import { SafeImage } from "@/features/media/components/safe-image";
+import { shotThumbnail } from "@/features/screenshots/screenshot-classes";
+import { tri, uiText } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
 import type { BlockViewProps } from "../block-types";
 import { BlockTitle, titleOr } from "./block-parts";
 
 /**
- * A spoiler (or a capture marked sensitive) stays blurred on the profile;
- * the capture's own page is where it is revealed.
+ * The latest captures, as a grid or a strip that slides sideways. A spoiler
+ * (or a capture marked sensitive) stays veiled on the profile; the capture's
+ * own page is where it is revealed.
  */
-export function SpoilerVeil({
-  lang,
-  sensitive,
-}: {
-  lang: UiLang;
-  sensitive?: boolean;
-}) {
-  return (
-    <span className="absolute inset-0 grid place-items-center bg-black/35 text-11 font-semibold text-white">
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1">
-        <EyeOff size={14} aria-hidden />
-        {sensitive
-          ? tri(
-              lang,
-              "Conteúdo sensível",
-              "Sensitive content",
-              "Contenido sensible",
-            )
-          : tri(lang, "Spoiler", "Spoiler", "Spoiler")}
-      </span>
-    </span>
-  );
-}
-
-/** The latest captures, as a grid or a strip that slides sideways. */
 export function ScreenshotsBlock({
   block,
   data,
@@ -71,6 +51,7 @@ export function ScreenshotsBlock({
           // "safe" leaves spoilers out of the read, and "all" veils them; a
           // sensitive capture is veiled either way, never shown in the clear.
           const veiled = shot.contains_spoilers || shot.sensitive;
+          const picture = shotThumbnail(shot.image_url, shot.thumbnail_url);
           return (
             <li
               key={shot.id}
@@ -88,22 +69,24 @@ export function ScreenshotsBlock({
                 )}
                 className="group relative block aspect-video overflow-hidden rounded-10 border border-line bg-raised focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
               >
-                <Image
-                  src={getMediaUrl(shot.image_url)}
-                  alt={shot.description || game}
+                <SafeImage
+                  // The capture's small WebP when it has one; the whole
+                  // picture is its page's, and the fallback here.
+                  src={picture.src ?? ""}
+                  fallbackSrc={picture.fallback}
+                  // A spoiler's description is the spoiler: it stays on the
+                  // capture's page, behind its cover.
+                  alt={shot.contains_spoilers ? game : shot.description || game}
                   fill
                   sizes="(max-width: 620px) 50vw, 280px"
                   unoptimized
                   className={cn(
-                    "object-cover transition-transform duration-(--motion-quick) group-hover:scale-[1.02] motion-reduce:transition-none",
-                    veiled && "blur-lg",
+                    "object-cover transition-transform duration-(--motion-quick) motion-reduce:transition-none",
+                    veiled ? veiledPictureClass : "group-hover:scale-[1.02]",
                   )}
                 />
                 {veiled && (
-                  <SpoilerVeil
-                    lang={lang}
-                    sensitive={!shot.contains_spoilers && shot.sensitive}
-                  />
+                  <SpoilerVeil lang={lang} sensitive={shot.sensitive} />
                 )}
               </Link>
             </li>
@@ -146,7 +129,10 @@ export function ImageBlock({ block, data, lang }: BlockViewProps<"image">) {
           height={data.height || (data.source.kind === "cover" ? 800 : 900)}
           sizes="(max-width: 620px) 100vw, 60vw"
           unoptimized
-          className={cn("block h-auto w-full", data.veiled && "blur-lg")}
+          className={cn(
+            "block h-auto w-full",
+            data.veiled && veiledPictureClass,
+          )}
         />
       ) : (
         <Image
@@ -157,7 +143,7 @@ export function ImageBlock({ block, data, lang }: BlockViewProps<"image">) {
           unoptimized
           className={cn(
             fit === "cover" ? "object-cover" : "object-contain",
-            data.veiled && "blur-lg",
+            data.veiled && veiledPictureClass,
           )}
         />
       )}

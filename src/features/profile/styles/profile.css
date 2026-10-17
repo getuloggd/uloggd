@@ -1381,22 +1381,6 @@ header[data-context-actions] .profile-secondary-actions {
   font-size: 0.625rem;
   font-variant-numeric: tabular-nums;
 }
-.profile-comment-composer button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
-  background: var(--brand-blurple);
-  color: white;
-  font-size: 0.6875rem;
-  font-weight: 650;
-}
-.profile-comment-composer button:disabled {
-  cursor: not-allowed;
-  opacity: 0.48;
-}
 .profile-comments-notice,
 .profile-comments-error {
   margin: 0;
@@ -1774,27 +1758,6 @@ header[data-context-actions] .profile-secondary-actions {
   color: var(--screen-muted);
   font-size: 0.5625rem;
   font-variant-numeric: tabular-nums;
-}
-.profile-comment-inline-form > footer button {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 0 9px;
-  border-radius: 7px;
-  color: var(--screen-dim);
-  font-size: 0.625rem;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-}
-.profile-comment-inline-form > footer button[type="submit"] {
-  min-height: 38px;
-  padding-inline: 12px;
-  background: var(--brand-blurple);
-  color: white;
 }
 .profile-comments-empty {
   display: flex;

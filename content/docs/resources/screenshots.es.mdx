@@ -7,4 +7,6 @@ full: true
 
 Publicar una es el único lugar donde esta API recibe un formulario en vez de JSON, porque una imagen son bytes.
 
+Cada captura tiene dos imágenes: `image_url`, la entera, para quien abre la captura, y `thumbnail_url`, un WebP de hasta 640 píxeles de ancho con `thumbnail_width` y `thumbnail_height`, para cuadrículas y tarjetas. Una captura publicada antes de las miniaturas, o cuya miniatura no se pudo hacer, tiene esos tres campos en null: muestra `image_url`.
+
 <Resource slug="screenshots" />

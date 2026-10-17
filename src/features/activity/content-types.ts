@@ -53,6 +53,10 @@ export type DiaryRecord = ContentRecord & {
 };
 export type ScreenshotRecord = ContentRecord & {
   image_url: string | null;
+  /** The WebP for grids and cards, or null when there is none: use image_url. */
+  thumbnail_url: string | null;
+  thumbnail_width: number | null;
+  thumbnail_height: number | null;
   description: string | null;
   sensitive: boolean;
   width: number;

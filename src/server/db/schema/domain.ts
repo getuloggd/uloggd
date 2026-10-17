@@ -177,6 +177,14 @@ export const contentComments = pgTable("content_comments", {
   removedByStaff: boolean("removed_by_staff")
     .default(sql`false`)
     .notNull(),
+  // 0134: containsSpoilers is kept as authorSpoilers OR staffSpoilers by a
+  // trigger; the author's mark is written by the comment functions only.
+  authorSpoilers: boolean("author_spoilers")
+    .default(sql`false`)
+    .notNull(),
+  staffSpoilers: boolean("staff_spoilers")
+    .default(sql`false`)
+    .notNull(),
 });
 
 export const contentViews = pgTable("content_views", {
@@ -611,6 +619,13 @@ export const profileComments = pgTable("profile_comments", {
   removedByStaff: boolean("removed_by_staff")
     .default(sql`false`)
     .notNull(),
+  // 0134: as on contentComments.
+  authorSpoilers: boolean("author_spoilers")
+    .default(sql`false`)
+    .notNull(),
+  staffSpoilers: boolean("staff_spoilers")
+    .default(sql`false`)
+    .notNull(),
 });
 
 export const profileImageChanges = pgTable("profile_image_changes", {
@@ -919,6 +934,11 @@ export const screenshots = pgTable("screenshots", {
   sensitiveDetected: boolean("sensitive_detected")
     .default(sql`false`)
     .notNull(),
+  // 0133: an owned key under the owner's screenshots/ prefix and its size,
+  // all three or none; written by the media pipeline only.
+  thumbnailUrl: text("thumbnail_url"),
+  thumbnailWidth: integer("thumbnail_width"),
+  thumbnailHeight: integer("thumbnail_height"),
 });
 
 export const tierlistItems = pgTable("tierlist_items", {

@@ -198,9 +198,11 @@ test("a named workspace title waits on two lines on a phone, every hero line at 
     await read(`${APP}/reviews/loading.tsx`),
     /<WorkspaceHeroSkeleton named \/>/,
   );
+  // The gallery's is named for everybody, with the owner's "Publicar
+  // captura" under it on their own gallery.
   assert.match(
     await read(`${APP}/shots/[username]/loading.tsx`),
-    /<WorkspaceHeroSkeleton named \/>/,
+    /<WorkspaceHeroSkeleton named action=\{owner\} \/>/,
   );
   assert.match(await read(`${APP}/lists/loading.tsx`), /named=\{!owner\}/);
   assert.match(

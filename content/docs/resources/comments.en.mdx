@@ -17,7 +17,12 @@ A removed reply does not leave the list: it stays in its place with an
 empty `body` and `deleted_at` set, because a conversation is a tree and
 the replies to it would otherwise come back as roots.
 `removed_by_staff` says whether moderation removed it, rather than its
-author or the owner of what it sits under. `contains_spoilers` says
-moderation marked the reply as a spoiler: ask before showing it.
+author or the owner of what it sits under.
+
+`contains_spoilers` says the reply gives something away: ask before
+showing it. There are two marks, and either is enough: the author's,
+set when replying or rewriting (`author_spoilers`), and moderation's
+(`staff_spoilers`), which the author cannot undo. A rewrite that does
+not send `contains_spoilers` leaves the author's mark as it is.
 
 <Resource slug="comments" />

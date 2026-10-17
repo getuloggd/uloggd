@@ -600,6 +600,58 @@ test("the spoiler mark is offered only where a spoiler was reported", () => {
   );
 });
 
+test("a comment its author marked still offers staff's own mark", () => {
+  for (const kind of ["CONTENT_COMMENT", "PROFILE_COMMENT"]) {
+    const comment = (marks: { contains: boolean; staff?: boolean }) =>
+      spoilerForCase(
+        item({
+          content_type: kind,
+          reasons: [{ reason: "SPOILER", count: 1 }],
+          target: {
+            kind,
+            id: ID,
+            exists: true,
+            deleted: false,
+            contains_spoilers: marks.contains,
+            ...(marks.staff === undefined
+              ? {}
+              : { staff_spoilers: marks.staff }),
+          },
+        }),
+        [R1],
+      );
+    // Covered by its author's mark alone, which the author can lift: staff's
+    // mark is still there to give.
+    assert.deepEqual(comment({ contains: true, staff: false }), {
+      kind: "SPOILER",
+      target: kind,
+      reports: [R1],
+      contentId: ID,
+    });
+    assert.equal(comment({ contains: false, staff: false })?.kind, "SPOILER");
+    // Staff's mark already holds.
+    assert.equal(comment({ contains: true, staff: true }), null, kind);
+    // A target read without the separate mark falls back on the flag.
+    assert.equal(comment({ contains: true }), null, kind);
+  }
+  // Every other kind has one mark, and its flag is it.
+  const review = item({ reasons: [{ reason: "SPOILER", count: 1 }] });
+  assert.equal(
+    spoilerForCase(
+      {
+        ...review,
+        target: {
+          ...review.target,
+          contains_spoilers: true,
+          staff_spoilers: false,
+        },
+      },
+      [R1],
+    ),
+    null,
+  );
+});
+
 test("a removal takes down the case's content and names its reports", () => {
   assert.deepEqual(removalForCase(item(), [R1, R2]), {
     kind: "POST",
