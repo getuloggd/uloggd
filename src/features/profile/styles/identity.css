@@ -60,9 +60,12 @@
   outline: 2px solid var(--brand-blurple-bright);
   outline-offset: 2px;
 }
+/* No z-index here: each of these dialogs takes the dialog layer as a utility
+   (`z-(--layer-dialog-backdrop)`, `z-(--layer-dialog)`), which a number in
+   this unlayered rule would beat. The screening dialog opens from inside the
+   editors, which sit on that layer, and at 111 it opened behind them. */
 .verified-dialog-overlay {
   position: fixed;
-  z-index: 110;
   inset: 0;
   background: rgb(4 3 8 / 0.72);
   backdrop-filter: blur(6px);
@@ -75,7 +78,6 @@
 }
 .verified-dialog {
   position: fixed;
-  z-index: 111;
   top: 50%;
   left: 50%;
   display: grid;

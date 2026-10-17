@@ -59,8 +59,8 @@ export function LevelUpDialog({
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="verified-dialog-overlay" />
-        <Dialog.Content className="verified-dialog level-dialog level-up-dialog">
+        <Dialog.Overlay className="verified-dialog-overlay z-(--layer-dialog-backdrop)" />
+        <Dialog.Content className="verified-dialog level-dialog level-up-dialog z-(--layer-dialog)">
           <Dialog.Close className="verified-dialog-close" aria-label={t.close}>
             <X size={18} />
           </Dialog.Close>

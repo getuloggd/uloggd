@@ -538,6 +538,15 @@ definite height on a phone. Studio keeps its own centred `dialogClass` on its
 editor surface, at 16px. Short states beside a name ("Ativa", "esta sessão")
 use `statusPillClass({ tone })` from `components/ui/status-pill.ts`.
 
+A dialog still off the skin stacks on the same layer as the skin, or one
+that opens from inside an editor opens behind it: the image check's dialog
+(`.verified-dialog`, the verified badge's frame, which the level dialogs
+share too) kept 110 and 111 when the editors moved to the dialog layer, and
+the editor, inert under a modal nobody could see, took no click. That frame
+takes `z-(--layer-dialog-backdrop)` and `z-(--layer-dialog)` as utilities on
+each dialog, and its stylesheet rule holds no z-index, which would beat them.
+Of two dialogs on one layer, the one opened later is drawn on top.
+
 Settings: the page frame, tab row and most tabs and dialogs are utilities;
 the Profile tab's forms still wear stylesheet classes. The Backloggd import
 is a `SettingsCard` like the rest, so `features/settings/styles/settings.css`

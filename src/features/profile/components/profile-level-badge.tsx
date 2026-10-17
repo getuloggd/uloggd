@@ -204,8 +204,8 @@ export function ProfileLevelBadge({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="verified-dialog-overlay" />
-        <Dialog.Content className="verified-dialog level-dialog">
+        <Dialog.Overlay className="verified-dialog-overlay z-(--layer-dialog-backdrop)" />
+        <Dialog.Content className="verified-dialog level-dialog z-(--layer-dialog)">
           <Dialog.Close className="verified-dialog-close" aria-label={t.close}>
             <X size={18} />
           </Dialog.Close>

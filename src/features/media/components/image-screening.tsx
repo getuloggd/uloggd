@@ -97,8 +97,11 @@ export function ScreeningDialog({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="verified-dialog-overlay" />
-        <Dialog.Content className="verified-dialog screening-dialog">
+        {/* On the dialog layer: it opens from inside the editors (a journey
+            day, a capture), which sit there too, and the later one is drawn
+            on top. */}
+        <Dialog.Overlay className="verified-dialog-overlay z-(--layer-dialog-backdrop)" />
+        <Dialog.Content className="verified-dialog screening-dialog z-(--layer-dialog)">
           {done && (
             <Dialog.Close
               className="verified-dialog-close"
