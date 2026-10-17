@@ -114,6 +114,26 @@ function processContent(content: string, variant: MarkdownContentVariant) {
   return restoreCode(result, code);
 }
 
+// remark-directive also reads `:name` inside a line as an inline (text)
+// directive, and any letter or digit can start the name: "Final:Aerith
+// morre", "às 10:30" or "mailto:ana" lost the word after the colon and the
+// paragraph split around an empty block. Only the block forms (`:::info` and
+// `::info`) mean anything here, so the inline construct is left out and such
+// text stays exactly as typed.
+function remarkBlockDirectives(this: { data(): object }) {
+  const data = this.data() as {
+    micromarkExtensions?: Array<{ text?: unknown }>;
+  };
+  const before = data.micromarkExtensions?.length ?? 0;
+  remarkDirective.call(this);
+  const extensions = data.micromarkExtensions ?? [];
+  for (let index = before; index < extensions.length; index++) {
+    const blocks = { ...extensions[index] };
+    delete blocks.text;
+    extensions[index] = blocks;
+  }
+}
+
 function remarkAlert() {
   return (tree: import("unist").Node) => {
     visit(
@@ -229,7 +249,12 @@ const reviewSanitizeSchema = {
   },
 };
 
-const remarkPlugins = [remarkGfm, remarkBreaks, remarkDirective, remarkAlert];
+const remarkPlugins = [
+  remarkGfm,
+  remarkBreaks,
+  remarkBlockDirectives,
+  remarkAlert,
+];
 // Spoiler marks are built from their tags before the HTML is parsed: left to
 // the parser, a mark whose tags Markdown put at different depths was closed
 // early (`rehypeSpoilerMarks`).

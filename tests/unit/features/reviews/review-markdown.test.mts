@@ -411,6 +411,38 @@ test("review markdown strips showcase-only embeds and unsafe media", () => {
   assert.match(html, /!game\(celeste\)/);
 });
 
+test("a colon inside a line stays text, and the block alerts still render", () => {
+  // remark-directive read `:word` as an inline directive: the word after the
+  // colon was lost and the paragraph split around an empty block.
+  const samples: [string, RegExp][] = [
+    ["Final:Aerith morre", /<p>Final:Aerith morre<\/p>/],
+    ["hora 10:30", /<p>hora 10:30<\/p>/],
+    ["Veja:guia[aqui]{.x}", /<p>Veja:guia\[aqui\]\{\.x\}<\/p>/],
+    ["http://x", /<p><a href="http:\/\/x"[^>]*>http:\/\/x<\/a><\/p>/],
+  ];
+  for (const render of [renderReview, renderShowcase])
+    for (const [source, expected] of samples) {
+      const html = render(source);
+      assert.match(html, expected, source);
+      assert.equal(html.match(/<p>/g)?.length, 1, source);
+      assert.doesNotMatch(html, /<div>/, source);
+    }
+  // The block forms are untouched: a showcase draws its alert box, and a
+  // review, which has no alerts, keeps the words.
+  const container = ":::info\nTexto do alerta\n:::";
+  assert.match(
+    renderShowcase(container),
+    /<div class="md-alert" data-tone="info">[\s\S]*<p>Texto do alerta<\/p><\/div><\/div>/,
+  );
+  assert.match(
+    renderShowcase("::warning[Cuidado]"),
+    /<div class="md-alert" data-tone="warning">[\s\S]*<div>Cuidado<\/div><\/div>/,
+  );
+  const review = renderReview(container);
+  assert.doesNotMatch(review, /md-alert|:::/);
+  assert.match(review, /<p>Texto do alerta<\/p>/);
+});
+
 test("showcase center preserves theme images and centered copy in one block", () => {
   const html = renderShowcase(`<center>
 <dark><img src="https://example.com/dark.gif" alt="dark" /></dark>
