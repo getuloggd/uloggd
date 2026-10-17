@@ -2,6 +2,16 @@
 import { useRef, useEffect, useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
 import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogCloseClass,
+  dialogDescriptionClass,
+  dialogFooterBarClass,
+  dialogHeaderBarClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
+import {
   Plus,
   Search,
   X,
@@ -15,6 +25,7 @@ import { useCatalogSearch } from "@/features/catalog/use-catalog-search";
 import { emptyStateClass } from "@/components/shared/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 import type { AwardCategory, AwardGame } from "@/features/awards/awards";
 
 export function AwardNomineePicker({
@@ -98,18 +109,26 @@ export function AwardNomineePicker({
         {tri(lang, "Adicionar indicado", "Add nominee", "Añadir nominado")}
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="create-list-overlay" />
-        <Dialog.Content className="create-list-dialog awards-picker-dialog">
-          <header>
-            <div>
-              <Dialog.Title>{title}</Dialog.Title>
-              <Dialog.Description>
+        <Dialog.Overlay className={dialogBackdropClass()} />
+        {/* Flush: the search, the results and the empty line carry their
+            own 20px inset. */}
+        <Dialog.Content
+          className={dialogPopupClass({ size: "lg", inset: "flush" })}
+        >
+          <header className={dialogHeaderBarClass}>
+            <div className="min-w-0">
+              <Dialog.Title className={dialogTitleClass}>{title}</Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
                 {category.name} · {category.nominees.length}/
                 {category.max_nominees}
               </Dialog.Description>
             </div>
-            <Dialog.Close aria-label={t.close}>
-              <X size={18} />
+            <Dialog.Close
+              className={dialogCloseClass}
+              aria-label={t.close}
+              data-ui
+            >
+              <X size={18} aria-hidden />
             </Dialog.Close>
           </header>
           <label className="awards-search">
@@ -134,7 +153,7 @@ export function AwardNomineePicker({
               }}
             />
           </label>
-          <p className="awards-help">
+          <p className="awards-help px-5 pb-3">
             {unrestricted
               ? tri(
                   lang,
@@ -149,9 +168,15 @@ export function AwardNomineePicker({
                   "Solo los juegos permitidos por las reglas de esta edición.",
                 )}
           </p>
-          {!!pool.error && <LoadError lang={lang} onRetry={pool.reload} />}
+          {!!pool.error && (
+            <div className="mx-5 mb-4">
+              <LoadError lang={lang} onRetry={pool.reload} />
+            </div>
+          )}
           {!!catalog.error && unrestricted && (
-            <LoadError lang={lang} onRetry={catalog.reload} />
+            <div className="mx-5 mb-4">
+              <LoadError lang={lang} onRetry={catalog.reload} />
+            </div>
           )}
           {(pool.loading || catalog.loading) && !games.length ? (
             <div className="awards-picker-grid" aria-hidden>
@@ -226,10 +251,11 @@ export function AwardNomineePicker({
                     )}
               </p>
             )}
-          <footer>
+          <footer className={cn(dialogFooterBarClass, "flex-row justify-end")}>
             <button
               type="button"
-              className="awards-button"
+              className={dialogActionClass()}
+              data-ui
               disabled={page === 1 || pool.loading}
               onClick={() => changePage(page - 1)}
             >
@@ -238,7 +264,8 @@ export function AwardNomineePicker({
             </button>
             <button
               type="button"
-              className="awards-button"
+              className={dialogActionClass()}
+              data-ui
               disabled={!pool.payload?.has_more || pool.loading}
               onClick={() => changePage(page + 1)}
             >

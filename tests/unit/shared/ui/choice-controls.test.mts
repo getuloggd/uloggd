@@ -401,13 +401,7 @@ test("no stylesheet styles the controls' hooks", async () => {
     for (const [index, line] of css.split("\n").entries())
       if (hooks.test(line)) found.push(`${file}:${index + 1}: ${line.trim()}`);
   }
-  // The create-list dialog's format picker still draws its cards on the
-  // radio item from its own sheet; it moves with that dialog onto the skin.
-  const remaining = found.filter(
-    (line) =>
-      !/^src\/features\/lists\/styles\/formats\.css:\d+: \.create-list-mode > \.ui-radio-item\b/.test(
-        line,
-      ),
-  );
-  assert.deepEqual(remaining, [], `\n  ${remaining.join("\n  ")}`);
+  // The create-list dialog's format picker, the last sheet that drew on the
+  // radio item, draws its cards with utilities on the skin now.
+  assert.deepEqual(found, [], `\n  ${found.join("\n  ")}`);
 });

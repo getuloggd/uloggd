@@ -19,8 +19,7 @@
    editor tightened its padding on mobile, visibly misaligned, and enough to
    put the horizontal scrollbar back. The padding is a variable so both track
    it. */
-.social-editor-form,
-.create-list-form {
+.social-editor-form {
   --editor-pad-x: 20px;
   --editor-pad-y: 20px;
   display: grid;
@@ -78,8 +77,7 @@
   border-bottom-color: var(--brand-blurple-bright);
   color: var(--screen-white);
 }
-.social-editor-form label,
-.create-list-form label {
+.social-editor-form label {
   display: grid;
   gap: 7px;
   color: var(--screen-dim);
@@ -88,10 +86,7 @@
 }
 .social-editor-form input,
 .social-editor-form textarea,
-.social-editor-form select,
-.create-list-form input,
-.create-list-form textarea,
-.create-list-form select {
+.social-editor-form select {
   width: 100%;
   min-height: 42px;
   padding: 10px 12px;
@@ -102,15 +97,12 @@
   color: var(--screen-white);
   font: 400 0.8125rem var(--interface-font-family);
 }
-.social-editor-form textarea,
-.create-list-form textarea {
+.social-editor-form textarea {
   line-height: 1.55;
 }
 .social-editor-form input:focus,
 .social-editor-form textarea:focus,
-.social-editor-form select:focus,
-.create-list-form input:focus,
-.create-list-form textarea:focus {
+.social-editor-form select:focus {
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
@@ -123,8 +115,7 @@
 .social-form-options {
   align-items: end;
 }
-.social-editor-form footer,
-.create-list-form footer {
+.social-editor-form footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -150,8 +141,7 @@
     transform: translateY(14px);
   }
 }
-.social-editor-form footer button,
-.create-list-form footer button {
+.social-editor-form footer button {
   /* inline-flex + nowrap so a spinner sits beside the label instead of pushing
      it onto a second line inside the button. */
   display: inline-flex;
@@ -167,12 +157,10 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.social-editor-form footer button .spin,
-.create-list-form footer button .spin {
+.social-editor-form footer button .spin {
   flex: none;
 }
-.social-editor-form footer button[type="submit"],
-.create-list-form footer button[type="submit"] {
+.social-editor-form footer button[type="submit"] {
   background: var(--brand-blurple);
   color: white;
 }
@@ -183,8 +171,7 @@
 .social-editor-form footer .social-delete-button:hover {
   background: rgb(190 70 70 / 10%);
 }
-.social-form-error,
-.create-list-form [role="alert"] {
+.social-form-error {
   color: var(--danger-text);
   font-size: 0.6875rem;
 }
@@ -359,13 +346,6 @@
   font-size: 0.625rem;
   font-variant-numeric: tabular-nums;
 }
-.create-list-form {
-  --editor-pad-x: 20px;
-  --editor-pad-y: 20px;
-  display: grid;
-  gap: 16px;
-  padding: var(--editor-pad-y) var(--editor-pad-x);
-}
 /* `overflow-y: auto` alone makes the other axis compute to `auto` too, so any
    child that overshot by a pixel gave the whole modal a horizontal scrollbar.
    Wide content (tables, code, cover rows) carries its own inner scroller. */
@@ -417,8 +397,7 @@
   border-bottom-color: var(--brand-blurple-bright);
   color: var(--screen-white);
 }
-.social-editor-form label,
-.create-list-form label {
+.social-editor-form label {
   display: grid;
   gap: 7px;
   color: var(--screen-dim);
@@ -427,10 +406,7 @@
 }
 .social-editor-form input,
 .social-editor-form textarea,
-.social-editor-form select,
-.create-list-form input,
-.create-list-form textarea,
-.create-list-form select {
+.social-editor-form select {
   width: 100%;
   min-height: 42px;
   padding: 10px 12px;
@@ -441,15 +417,12 @@
   color: var(--screen-white);
   font: 400 0.8125rem var(--interface-font-family);
 }
-.social-editor-form textarea,
-.create-list-form textarea {
+.social-editor-form textarea {
   line-height: 1.55;
 }
 .social-editor-form input:focus,
 .social-editor-form textarea:focus,
-.social-editor-form select:focus,
-.create-list-form input:focus,
-.create-list-form textarea:focus {
+.social-editor-form select:focus {
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
@@ -462,8 +435,7 @@
 .social-form-options {
   align-items: end;
 }
-.social-editor-form footer,
-.create-list-form footer {
+.social-editor-form footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -489,8 +461,7 @@
     transform: translateY(14px);
   }
 }
-.social-editor-form footer button,
-.create-list-form footer button {
+.social-editor-form footer button {
   /* inline-flex + nowrap so a spinner sits beside the label instead of pushing
      it onto a second line inside the button. */
   display: inline-flex;
@@ -506,12 +477,10 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.social-editor-form footer button .spin,
-.create-list-form footer button .spin {
+.social-editor-form footer button .spin {
   flex: none;
 }
-.social-editor-form footer button[type="submit"],
-.create-list-form footer button[type="submit"] {
+.social-editor-form footer button[type="submit"] {
   background: var(--brand-blurple);
   color: white;
 }
@@ -522,8 +491,7 @@
 .social-editor-form footer .social-delete-button:hover {
   background: rgb(190 70 70 / 10%);
 }
-.social-form-error,
-.create-list-form [role="alert"] {
+.social-form-error {
   color: var(--danger-text);
   font-size: 0.6875rem;
 }
@@ -615,12 +583,6 @@
   color: var(--screen-muted);
   font-size: 0.625rem;
   font-variant-numeric: tabular-nums;
-}
-.create-list-form {
-  width: min(420px, 100%);
-  border: 1px solid var(--control-border);
-  border-radius: 12px;
-  background: var(--console-panel);
 }
 .profile-connections-grid + .profile-connections-grid {
   margin-top: 10px;
@@ -1581,7 +1543,6 @@ html
     .search-modal-backdrop,
     .cover-modal-backdrop,
     .cookie-modal-backdrop,
-    .create-list-overlay,
     .verified-dialog-overlay,
     .notification-backdrop
   )[data-open] {
@@ -1596,7 +1557,6 @@ html
     .search-modal-backdrop,
     .cover-modal-backdrop,
     .cookie-modal-backdrop,
-    .create-list-overlay,
     .verified-dialog-overlay,
     .notification-backdrop
   )[data-closed] {
@@ -1610,7 +1570,6 @@ html
     .mobile-search-modal,
     .cover-modal,
     .cookie-modal,
-    .create-list-dialog,
     .verified-dialog,
     .social-editor-dialog,
     .notification-dialog
@@ -1625,7 +1584,6 @@ html
     .mobile-search-modal,
     .cover-modal,
     .cookie-modal,
-    .create-list-dialog,
     .verified-dialog,
     .social-editor-dialog,
     .notification-dialog

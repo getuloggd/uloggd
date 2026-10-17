@@ -19,7 +19,7 @@ export function AwardSettings({
   lang: UiLang;
 }) {
   return (
-    <div className="awards-settings create-list-form">
+    <div className="awards-settings">
       <label>
         <span>
           {tri(

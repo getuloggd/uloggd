@@ -221,3 +221,82 @@ test("a comment wall's notice and block question open on the skin, in all three 
   assert.doesNotMatch(css, /\.report-dialog\b/);
   assert.doesNotMatch(css, /\.profile-comment-(report|removed-notice)\b/);
 });
+
+test("making a list and the awards' dialogs open on the skin, the old frame gone", async () => {
+  // They wore `.create-list-dialog`, a 14px card whose phone sheet the
+  // awards' own width rule kept undoing.
+  const createList = await read(
+    "src/features/lists/components/create-list-form.tsx",
+  );
+  assert.match(createList, /dialogPopupClass\(\{ size: "md" \}\)/);
+  assert.match(createList, /<header className=\{dialogHeaderClass\}>/);
+  assert.match(createList, /className=\{fieldClass\(\)\}/);
+  assert.match(createList, /<footer className=\{dialogFooterClass\}>/);
+  assert.match(createList, /<ListRankSwitch\b/);
+  // The format cards are the radio items themselves, with utilities.
+  assert.match(createList, /className=\{formatOptionClass\}/);
+  assert.match(createList, /data-checked:bg-brand-wash/);
+  assert.doesNotMatch(
+    createList,
+    /create-list-(dialog|overlay|form|mode|hint|draft)/,
+  );
+
+  // The awards' editors keep their own 20px insets inside a flush popup,
+  // between a header bar and a footer bar.
+  for (const file of [
+    "src/features/awards/components/award-create.tsx",
+    "src/features/awards/components/award-detail.tsx",
+    "src/features/awards/components/award-nominee-picker.tsx",
+    "src/features/awards/components/award-source-picker.tsx",
+  ]) {
+    const source = await read(file);
+    assert.match(
+      source,
+      /dialogPopupClass\(\{ size: "lg", inset: "flush" \}\)/,
+      file,
+    );
+    assert.match(source, /<header className=\{dialogHeaderBarClass\}>/, file);
+    assert.match(source, /dialogFooterBarClass/, file);
+    assert.doesNotMatch(
+      source,
+      /create-list-(dialog|overlay)|awards-(create|picker)-dialog/,
+      file,
+    );
+  }
+  // Deleting an edition asks as every other removal does.
+  const detail = await read("src/features/awards/components/award-detail.tsx");
+  assert.match(detail, /dialogPopupClass\(\{ size: "sm", tone: "danger" \}\)/);
+  assert.match(
+    await read("src/features/awards/components/award-settings.tsx"),
+    /className="awards-settings"/,
+  );
+
+  const css =
+    (await globals()) + (await read("src/features/awards/styles/awards.css"));
+  assert.doesNotMatch(
+    css,
+    /\.create-list-(dialog|overlay|form|mode|hint)\b|\.awards-(create|picker)-dialog\b/,
+  );
+  assert.doesNotMatch(css, /@keyframes lists-sheet-in\b/);
+});
+
+test("a flush popup is the skin's frame without its padding, its bars inset by 20px", async () => {
+  const skin = await import("@/components/ui/dialog-skin.ts");
+  const flush = skin
+    .dialogPopupClass({ size: "lg", inset: "flush" })
+    .split(" ");
+  for (const kept of ["fixed", "rounded-t-16", "sm:rounded-16", "bg-panel"])
+    assert.ok(flush.includes(kept), kept);
+  for (const gone of ["px-4.5", "pt-5", "sm:p-6", "gap-4"])
+    assert.ok(!flush.includes(gone), gone);
+  assert.ok(flush.includes("p-0") && flush.includes("sm:p-0"));
+  // The padded popup is unchanged.
+  assert.ok(skin.dialogPopupClass().split(" ").includes("sm:p-6"));
+  assert.match(skin.dialogHeaderBarClass, /\bborder-b\b.*\bp-5\b/);
+  // On a phone the footer bar is the sheet's last row, above the home
+  // indicator.
+  assert.match(
+    skin.dialogFooterBarClass,
+    /pb-\[max\(18px,env\(safe-area-inset-bottom\)\)\]/,
+  );
+});

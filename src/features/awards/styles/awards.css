@@ -255,24 +255,6 @@
 .awards-error {
   color: var(--status-danger, #ed4245);
 }
-.awards-create-dialog {
-  width: min(600px, calc(100vw - 28px));
-}
-.awards-picker-dialog {
-  width: min(700px, calc(100vw - 28px));
-}
-/* The same title weight as every other dialog; it rendered in regular. */
-.awards-picker-dialog header h2,
-.awards-create-dialog header h2 {
-  font-size: 1.125rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-.awards-create-dialog header h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 .awards-form-fields {
   border: 0;
   padding: 0;
@@ -338,18 +320,6 @@
   width: 100%;
   min-height: 42px;
 }
-.awards-create-dialog footer,
-.awards-picker-dialog footer {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  padding: 18px 20px;
-  border-top: 1px solid var(--shell-line);
-}
-.awards-create-dialog form > .awards-error,
-.awards-create-dialog form > .awards-notice {
-  margin: 0 20px 16px;
-}
 .awards-search {
   display: flex;
   align-items: center;
@@ -375,9 +345,6 @@
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
-}
-.awards-picker-dialog > .load-error {
-  margin: 0 20px 16px;
 }
 .awards-picker-grid {
   display: grid;
@@ -471,9 +438,6 @@
   color: var(--screen-muted);
   font-size: 0.6875rem;
   line-height: 1.5;
-}
-.awards-picker-dialog .awards-help {
-  padding: 0 20px 12px;
 }
 .awards-source-skeleton .skeleton-block {
   min-height: 46px;
@@ -622,14 +586,6 @@
 
 /* ── The editor on a phone ─────────────────────────────────────────────── */
 @media (max-width: 620px) {
-  /* The bottom sheet is the full width of the screen. The dialog's own
-     width rule is for the centred version and was leaving a 28 px strip of
-     page down the right of the sheet. */
-  .awards-create-dialog,
-  .awards-picker-dialog {
-    width: 100%;
-  }
-
   .awards-detail .awards-nominees {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;

@@ -1,13 +1,4 @@
-/* ── Ranked/Collection format picker (create + edit dialogs) ───────────── */
-.create-list-mode {
-  display: grid;
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 550;
-}
+/* ── The list settings dialog's ranking switch ──────────────────────── */
 /* Ranking is a switch under the format cards, not a card of its own. */
 .create-list-rank-toggle {
   display: flex;
@@ -38,71 +29,6 @@
   color: var(--screen-muted);
   font-size: 0.65625rem;
   line-height: 1.4;
-}
-.create-list-mode legend {
-  padding: 0;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 550;
-}
-.create-list-mode > .ui-radio-item {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: start;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--console-inset);
-  background-clip: padding-box;
-  outline: 1px solid var(--shell-line-strong);
-  outline-offset: -1px;
-  cursor: pointer;
-  isolation: isolate;
-  transition:
-    box-shadow var(--motion-quick) var(--ease-out),
-    background-color var(--motion-quick) var(--ease-out);
-}
-.create-list-mode > .ui-radio-item:hover {
-  background: var(--console-hover);
-}
-.create-list-mode > .ui-radio-item > span:first-of-type {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--console-raised);
-  color: var(--screen-muted);
-}
-.create-list-mode > .ui-radio-item > span:nth-of-type(2) {
-  display: grid;
-  gap: 3px;
-}
-.create-list-mode > .ui-radio-item strong {
-  color: var(--screen-white);
-  font-size: 0.78125rem;
-  font-weight: 600;
-}
-.create-list-mode > .ui-radio-item small {
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.45;
-}
-.create-list-mode > .ui-radio-item[data-selected] {
-  background: var(--brand-blurple-wash);
-  outline: 1px solid var(--brand-blurple);
-  outline-offset: -1px;
-}
-.create-list-mode > .ui-radio-item[data-selected] > span:first-of-type {
-  background: var(--brand-blurple);
-  color: white;
-}
-.create-list-hint {
-  margin: -2px 0 0;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.5;
 }
 
 /* ── Lists workspace: toolbar, filters, mode chip ────────────────────── */
