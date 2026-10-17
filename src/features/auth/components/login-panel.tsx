@@ -3,6 +3,7 @@
 import { tabBarClass, tabClass } from "@/components/ui/tabs";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { statusPillClass } from "@/components/ui/status-pill";
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -21,6 +22,21 @@ import {
   providerMarkClass,
 } from "@/components/shared/provider-icons";
 import { AuthTurnstile } from "./turnstile";
+import {
+  authCardClass,
+  authErrorClass,
+  authFieldClass,
+  authFieldErrorClass,
+  authFormClass,
+  authHeaderClass,
+  authHintClass,
+  authInlineLinkClass,
+  authLabelClass,
+  authLeadClass,
+  authSubmitClass,
+  authSuccessClass,
+  authTitleClass,
+} from "./auth-ui";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import {
   rememberSignInMethod,
@@ -578,10 +594,8 @@ export function LoginPanel({
       >
         <IconTile icon={MailCheck} size="lg" />
         <div className="flex flex-col gap-2">
-          <h1 className="text-[1.75rem] leading-[1.1] font-[740] tracking-[-0.035em] text-fg">
-            {copy.checkTitle}
-          </h1>
-          <p className="text-14 leading-relaxed text-dim">{copy.checkBody}</p>
+          <h1 className={authTitleClass}>{copy.checkTitle}</h1>
+          <p className={authLeadClass}>{copy.checkBody}</p>
         </div>
         <div className="w-full">
           <AuthTurnstile
@@ -592,7 +606,7 @@ export function LoginPanel({
         </div>
         <button
           type="button"
-          className={submitClass}
+          className={authSubmitClass}
           onClick={resend}
           disabled={pending !== null || cooldown}
           data-ui
@@ -601,13 +615,13 @@ export function LoginPanel({
           {cooldown ? "60s" : copy.resend}
         </button>
         {message && (
-          <div className={successClass} role="status">
+          <div className={authSuccessClass} role="status">
             {message}
           </div>
         )}
         <button
           type="button"
-          className={inlineLinkClass}
+          className={authInlineLinkClass}
           onClick={() => changeMode("signin")}
           data-ui
         >
@@ -619,10 +633,7 @@ export function LoginPanel({
   const showProviders = mode === "signin" || mode === "signup";
 
   return (
-    <section
-      className="flex w-full flex-col gap-6 rounded-16 border border-line bg-panel p-5 sm:p-8"
-      aria-labelledby="login-title"
-    >
+    <section className={authCardClass} aria-labelledby="login-title">
       <div className={tabBarClass()} role="tablist" aria-label={d.auth.title}>
         {(["signin", "signup"] as const).map((tab) => (
           <button
@@ -642,11 +653,8 @@ export function LoginPanel({
         ))}
       </div>
 
-      <header className="flex flex-col gap-2">
-        <h1
-          id="login-title"
-          className="text-[1.875rem] leading-[1.08] font-[740] tracking-[-0.04em] text-balance text-fg"
-        >
+      <header className={authHeaderClass}>
+        <h1 id="login-title" className={authTitleClass}>
           {mode === "signin"
             ? addAccount
               ? switchText.addAccountTitle
@@ -655,7 +663,7 @@ export function LoginPanel({
               ? copy.signup
               : copy.forgot}
         </h1>
-        <p className="text-14 leading-relaxed text-dim">
+        <p className={authLeadClass}>
           {mode === "signin"
             ? addAccount
               ? switchText.addAccountDescription
@@ -711,7 +719,9 @@ export function LoginPanel({
                 )}
                 <span>{label}</span>
                 {lastMethod === provider && (
-                  <em className={cn(lastUsedClass, "absolute -top-2 right-2")}>
+                  <em
+                    className={cn(lastUsedClass, "absolute -top-2.5 right-2")}
+                  >
                     {lastUsedLabel}
                   </em>
                 )}
@@ -731,25 +741,22 @@ export function LoginPanel({
       )}
 
       {error && (
-        <div
-          className="rounded-10 border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-13 leading-relaxed text-danger"
-          role="alert"
-        >
+        <div className={authErrorClass} role="alert">
           {error}
         </div>
       )}
 
       {message && (
-        <div className={successClass} role="status">
+        <div className={authSuccessClass} role="status">
           {message}
         </div>
       )}
 
-      <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
-        <label className={labelClass}>
+      <form className={authFormClass} onSubmit={submit} noValidate>
+        <label className={authLabelClass}>
           {copy.email}
           <input
-            className={inputClass}
+            className={authFieldClass}
             name="email"
             type="email"
             placeholder={tri(
@@ -765,7 +772,7 @@ export function LoginPanel({
             onChange={() => clearFieldError("email")}
           />
           {fieldErrors.email && (
-            <span className={fieldErrorClass} id="email-error">
+            <span className={authFieldErrorClass} id="email-error">
               {fieldErrors.email}
             </span>
           )}
@@ -774,13 +781,13 @@ export function LoginPanel({
         {mode !== "forgot" && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">
-              <label className={labelClass} htmlFor="login-password">
+              <label className={authLabelClass} htmlFor="login-password">
                 {copy.password}
               </label>
               {mode === "signin" && (
                 <button
                   type="button"
-                  className={inlineLinkClass}
+                  className={authInlineLinkClass}
                   onClick={() => changeMode("forgot")}
                   data-ui
                 >
@@ -790,7 +797,7 @@ export function LoginPanel({
             </div>
             <input
               id="login-password"
-              className={inputClass}
+              className={authFieldClass}
               name="password"
               type="password"
               placeholder={
@@ -819,16 +826,13 @@ export function LoginPanel({
             />
 
             {mode === "signup" && !fieldErrors.password && (
-              <span
-                className="text-12 leading-snug text-muted"
-                id="password-hint"
-              >
+              <span className={authHintClass} id="password-hint">
                 {copy.passwordRules}
               </span>
             )}
 
             {fieldErrors.password && (
-              <span className={fieldErrorClass} id="password-error">
+              <span className={authFieldErrorClass} id="password-error">
                 {fieldErrors.password}
               </span>
             )}
@@ -837,10 +841,10 @@ export function LoginPanel({
 
         {mode === "signup" && (
           <>
-            <label className={labelClass}>
+            <label className={authLabelClass}>
               {copy.confirm}
               <input
-                className={inputClass}
+                className={authFieldClass}
                 name="confirmPassword"
                 type="password"
                 placeholder={tri(
@@ -858,7 +862,7 @@ export function LoginPanel({
                 onChange={() => clearFieldError("confirmPassword")}
               />
               {fieldErrors.confirmPassword && (
-                <span className={fieldErrorClass} id="confirm-error">
+                <span className={authFieldErrorClass} id="confirm-error">
                   {fieldErrors.confirmPassword}
                 </span>
               )}
@@ -879,7 +883,7 @@ export function LoginPanel({
                 <span>{copy.terms}</span>
               </label>
               {fieldErrors.terms && (
-                <span className={fieldErrorClass} id="terms-error">
+                <span className={authFieldErrorClass} id="terms-error">
                   {fieldErrors.terms}
                 </span>
               )}
@@ -895,7 +899,7 @@ export function LoginPanel({
 
         <button
           type="submit"
-          className={submitClass}
+          className={authSubmitClass}
           disabled={pending !== null}
           data-ui
         >
@@ -969,24 +973,8 @@ function Divider({ children }: { children: ReactNode }) {
   );
 }
 
-const labelClass = "flex flex-col gap-2 text-12 font-semibold text-dim";
-
-const inputClass =
-  "h-11 w-full rounded-10 border border-field bg-inset px-3.5 text-14 font-normal text-fg outline-none transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-invalid:border-danger";
-
-const fieldErrorClass = "text-12 font-medium text-danger";
-
-const submitClass =
-  "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-10 bg-brand px-4 text-14 font-semibold text-white transition-[background-color,transform] duration-(--motion-quick) hover:bg-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
-
-const successClass =
-  "w-full rounded-10 border border-success/30 bg-success/10 px-3.5 py-2.5 text-13 leading-relaxed text-success";
-
-const inlineLinkClass =
-  "cursor-pointer border-0 bg-transparent p-0 text-12 font-semibold text-brand-bright hover:underline focus-visible:underline";
-
 const legalLinkClass =
   "text-dim underline decoration-(--underline-quiet) underline-offset-3 hover:text-brand-bright hover:decoration-current";
 
-const lastUsedClass =
-  "rounded-full border border-brand/30 bg-brand-wash px-1.5 py-px text-10 font-semibold whitespace-nowrap text-brand-tonal not-italic";
+/** "usado por último": the same pill Settings shows for the same words. */
+const lastUsedClass = statusPillClass({ tone: "brand" });

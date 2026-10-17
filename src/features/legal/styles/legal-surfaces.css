@@ -4,18 +4,11 @@
   :root {
     --sidebar-width: 64px;
   }
-
-  .login-shell {
-    grid-template-columns: minmax(300px, 1fr) minmax(370px, 470px);
-  }
 }
 
 @media (max-width: 960px) {
   .home-shell {
     display: block;
-  }
-  .login-shell {
-    grid-template-columns: minmax(270px, 0.78fr) minmax(370px, 1fr);
   }
 }
 
@@ -39,10 +32,6 @@
   }
   html[data-sidebar-collapsed] .cookie-banner {
     left: 12px;
-  }
-  .login-shell.auth-single {
-    min-height: calc(100dvh - 60px);
-    padding: 24px 16px;
   }
   .cookie-banner-icon {
     width: 32px;
@@ -131,9 +120,6 @@
   .discoveries-section {
     padding: 30px 18px;
   }
-  .discoveries-heading {
-    grid-template-columns: 84px minmax(0, 1fr);
-  }
   .discovery-lane {
     display: block;
   }
@@ -195,18 +181,6 @@
   }
   .list-rating {
     grid-template-columns: 14px 24px;
-  }
-
-  .login-shell {
-    display: block;
-    min-height: calc(100dvh - 60px);
-  }
-  .login-panel {
-    max-width: none;
-    padding: 30px 20px 40px;
-  }
-  .login-panel-heading h1 {
-    font-size: 1.6875rem;
   }
 }
 .md-mobile-only {

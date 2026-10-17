@@ -3,6 +3,7 @@
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { forwardRef } from "react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { authFieldErrorClass } from "./auth-ui";
 
 function widgetTheme() {
   if (typeof document === "undefined") return "auto" as const;
@@ -18,7 +19,7 @@ export const AuthTurnstile = forwardRef<
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   if (!siteKey) {
     return (
-      <p className="field-error">
+      <p className={authFieldErrorClass}>
         {tri(
           language,
           "O Turnstile não está configurado.",
@@ -29,7 +30,9 @@ export const AuthTurnstile = forwardRef<
     );
   }
   return (
-    <div className="turnstile-wrap">
+    // The widget's height before it has drawn, so the button under it does
+    // not jump when it arrives.
+    <div className="min-h-[65px] overflow-hidden rounded-8">
       <Turnstile
         ref={ref}
         siteKey={siteKey}

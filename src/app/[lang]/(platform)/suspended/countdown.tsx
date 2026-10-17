@@ -3,10 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { cn } from "@/shared/utils/utils";
-
-/** The label over each of the screen's facts. */
-const eyebrow = "text-9 font-[650] tracking-[0.07em] text-muted uppercase";
 
 /**
  * How much of the suspension is left, counting down.
@@ -119,7 +117,7 @@ export function SuspensionCountdown({
 
   return (
     <div className="grid w-full gap-1 rounded-12 border border-control bg-inset px-4 py-3.5">
-      <small className={eyebrow}>
+      <small className={eyebrowClass}>
         {tri(lang, "Tempo restante", "Time left", "Tiempo restante")}
       </small>
       <strong className="text-19 font-[640] tracking-[-0.02em] text-fg tabular-nums sm:text-[1.375rem]">

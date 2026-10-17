@@ -18,7 +18,7 @@ export default function Loading() {
         <span className="skeleton-block h-5 w-3/5 rounded-6" />
         <div className="grid gap-3 sm:grid-cols-2">
           {Array.from({ length: 6 }, (_, index) => (
-            <span key={index} className="skeleton-block h-24 rounded-14" />
+            <span key={index} className="skeleton-block h-24 rounded-12" />
           ))}
         </div>
       </div>

@@ -524,13 +524,21 @@ test("the shared fields draw the field outline, not the quieter edge", async () 
       "src/features/settings/components/settings-parts.tsx",
       "settingsInputClass",
     ],
-    ["src/features/auth/components/login-panel.tsx", "inputClass"],
+    // The sign-in pages' fields (login, username, birth date, new password),
+    // calls into `fieldClass`. The username's "@" and the birth date's
+    // calendar sit over the field, which draws its own ring, where the
+    // `.username-input` and `.birth-date-input` frames drew one around it.
+    ["src/features/auth/components/auth-ui.ts", "authFieldClass"],
+    ["src/features/auth/components/auth-ui.ts", "authAffixedFieldClass"],
     ["src/features/auth/components/mfa-challenge.tsx", "recoveryFieldClass"],
     ["src/features/arcade/components/store/directory.tsx", "searchFieldClass"],
   ];
   for (const [file, name] of fields) {
     const classes = constant(await read(file), name);
-    assert.match(classes, /\bborder-field\b/, `${name} in ${file}`);
+    // A call into the shared field takes its outline from `fieldVariants`
+    // above; what it adds is held to the same edge as the rest.
+    if (!/=\s*fieldClass\(/.test(classes))
+      assert.match(classes, /\bborder-field\b/, `${name} in ${file}`);
     assert.doesNotMatch(classes, /\bborder-control\b/, `${name} in ${file}`);
     assert.doesNotMatch(
       classes,
@@ -715,9 +723,7 @@ test("gray draws every accent ring in the bright step, and no other ring", async
   // main search was missed by a rule that named `.search-field-hit` alone.
   const LEGACY_FRAMES: Record<string, "parent" | "label"> = {
     ".status-screen-search label:focus-within": "parent",
-    ".birth-date-input:focus-within": "parent",
     ".anonymous-age-form label > span:focus-within": "parent",
-    ".username-input:focus-within": "parent",
     ".awards-search:focus-within": "parent",
     ".catalog-search-main-form:has(input:focus-visible)": "label",
     ".library-copies-search:has(input:focus-visible)": "parent",

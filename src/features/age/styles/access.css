@@ -1,103 +1,6 @@
 /* Account age assurance,
 protected catalog states,
 and route recovery. */
-.auth-single .birth-date-panel {
-  align-self: auto;
-  margin: 0 auto;
-}
-.onboarding-progress {
-  display: grid;
-  grid-template-columns: 24px 44px 24px;
-  align-items: center;
-  width: max-content;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  font-variant-numeric: tabular-nums;
-}
-.onboarding-progress span {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--control-border);
-  border-radius: 50%;
-  background: var(--console-inset);
-}
-.onboarding-progress span:first-child,
-.onboarding-progress span[data-current] {
-  border-color: rgb(88 101 242 / 52%);
-  background: var(--brand-blurple-wash);
-  color: var(--screen-white);
-}
-.onboarding-progress i {
-  height: 1px;
-  background: rgb(88 101 242 / 38%);
-}
-.onboarding-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-bottom: 16px;
-  border: 1px solid rgb(115 198 154 / 24%);
-  border-radius: 10px;
-  background: rgb(115 198 154 / 8%);
-  color: var(--safe-green);
-}
-.birth-date-input {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  align-items: center;
-  overflow: hidden;
-  border: 1px solid var(--field-border);
-  border-radius: 8px;
-  background: var(--console-inset);
-  color: var(--screen-muted);
-}
-.birth-date-input > svg {
-  justify-self: center;
-}
-.birth-date-input input {
-  border: 0 !important;
-  border-left: 1px solid var(--shell-line) !important;
-  border-radius: 0 !important;
-  color-scheme: inherit;
-}
-.birth-date-input:focus-within {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
-}
-.birth-date-confirmation {
-  grid-template-columns: 20px minmax(0, 1fr) !important;
-  align-items: start;
-  gap: 10px !important;
-  line-height: 1.55;
-  cursor: pointer;
-}
-.birth-date-confirmation .ui-checkbox {
-  margin: 1px 0 0;
-}
-.birth-date-privacy {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
-  gap: 9px;
-  padding: 12px;
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  background: var(--console-inset);
-  color: var(--screen-muted);
-}
-.birth-date-privacy svg {
-  margin-top: 2px;
-  color: var(--safe-green);
-}
-.birth-date-privacy p {
-  margin: 0;
-  font-size: 0.6875rem;
-  line-height: 1.55;
-  text-wrap: pretty;
-}
 .age-gate-catalog {
   display: flex;
   align-items: center;
@@ -316,8 +219,7 @@ and route recovery. */
 .age-gate-actions a:active {
   transform: scale(0.97);
 }
-.age-gate-actions a:focus-visible,
-.birth-date-confirmation .ui-checkbox:focus-visible {
+.age-gate-actions a:focus-visible {
   outline: 2px solid rgb(121 131 245 / 82%);
   outline-offset: 3px;
 }

@@ -535,6 +535,27 @@ mostrar" on a fine pointer and "Toque para mostrar" otherwise
 variant); `.staff-remove-action` and `data-armed` remain only as hooks for the
 e2e specs.
 
+Sign-in and sign-up (2026-10-16): every step wears the login page's look.
+Its strings live in `features/auth/components/auth-ui.ts`, mapped onto the
+primitives: the card (`authCardClass`, an outline at 16px), the title
+(`authTitleClass`), the fields (`fieldClass` at its form size, with
+`authAffixedFieldClass` and `authAffixClass` for the username's "@" and the
+birth date's calendar, which sit over a field that rings itself), the
+submit (`buttonClass` large, primary, the card's width), the error and
+success boxes and the inline link. The steps that stand alone (choosing a
+username, the birth date, a new password) draw that card in `AuthStepFrame`
+and wait in `AuthStepSkeleton` (`auth-step-frame.tsx`), so a route and its
+`loading.tsx` cannot drift; the two onboarding steps share
+`OnboardingSteps`. The login's "usado por último" is
+`statusPillClass({ tone: "brand" })`, as Settings shows the same words.
+`features/auth/styles/access.css` keeps only shared rules (the spinner and
+the modal keyframes other sheets name): `.login-shell`, `.login-panel`,
+`.auth-form`, `.auth-primary`, `.username-input`, `.field-*`, `.auth-error`
+and their copies in other sheets are gone, and the onboarding library's
+column and the home page's empty-library prompt are utilities in their own
+components. The suspension screen's actions and labels are `buttonClass`
+and `eyebrowClass`.
+
 Sign-in's second factor: the code step (`/auth/mfa`) is utilities, and
 `features/auth/styles/mfa.css` is gone. The page and its `loading.tsx` share
 one frame, `MfaChallengeFrame` and `MfaChallengeSkeleton` in
@@ -611,4 +632,4 @@ placeholders.
 Next: the rest of the layout (header, footer, page frame), then feature by
 feature: global search,
 lists and tierlists, profile, journal, library, game and catalogue,
-reviews, awards, auth.
+reviews, awards.

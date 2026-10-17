@@ -5,6 +5,17 @@ import { LoaderCircle } from "lucide-react";
 import { authClient } from "@/integrations/better-auth/client";
 import { passwordSchema } from "@/features/auth/auth-validation";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import {
+  authCardClass,
+  authErrorClass,
+  authFieldClass,
+  authFormClass,
+  authHeaderClass,
+  authLabelClass,
+  authLeadClass,
+  authSubmitClass,
+  authTitleClass,
+} from "./auth-ui";
 
 export function ResetPasswordPanel({ lang }: { lang: UiLang }) {
   const router = useRouter();
@@ -64,9 +75,9 @@ export function ResetPasswordPanel({ lang }: { lang: UiLang }) {
     router.refresh();
   }
   return (
-    <section className="login-panel">
-      <div className="login-panel-heading">
-        <h1>
+    <section className={authCardClass} aria-labelledby="reset-password-title">
+      <header className={authHeaderClass}>
+        <h1 id="reset-password-title" className={authTitleClass}>
           {tri(
             lang,
             "Defina uma nova senha",
@@ -74,7 +85,7 @@ export function ResetPasswordPanel({ lang }: { lang: UiLang }) {
             "Define una nueva contraseña",
           )}
         </h1>
-        <p>
+        <p className={authLeadClass}>
           {tri(
             lang,
             "Escolha uma senha forte que você não usa em outros serviços.",
@@ -82,23 +93,33 @@ export function ResetPasswordPanel({ lang }: { lang: UiLang }) {
             "Elige una contraseña fuerte que no uses en otros servicios.",
           )}
         </p>
-      </div>
-      <form className="auth-form" onSubmit={submit}>
-        <label>
+      </header>
+      <form className={authFormClass} onSubmit={submit}>
+        <label className={authLabelClass}>
           {tri(lang, "Nova senha", "New password", "Nueva contraseña")}
-          <input name="password" type="password" autoComplete="new-password" />
+          <input
+            className={authFieldClass}
+            name="password"
+            type="password"
+            autoComplete="new-password"
+          />
         </label>
-        <label>
+        <label className={authLabelClass}>
           {tri(
             lang,
             "Confirmar senha",
             "Confirm password",
             "Confirmar contraseña",
           )}
-          <input name="confirm" type="password" autoComplete="new-password" />
+          <input
+            className={authFieldClass}
+            name="confirm"
+            type="password"
+            autoComplete="new-password"
+          />
         </label>
-        <button className="auth-primary" disabled={pending}>
-          {pending && <LoaderCircle className="spin" size={18} />}{" "}
+        <button className={authSubmitClass} disabled={pending} data-ui>
+          {pending && <LoaderCircle className="spin" size={18} />}
           {tri(
             lang,
             "Atualizar senha",
@@ -108,7 +129,7 @@ export function ResetPasswordPanel({ lang }: { lang: UiLang }) {
         </button>
       </form>
       {error && (
-        <div className="auth-error" role="alert">
+        <div className={authErrorClass} role="alert">
           {error}
         </div>
       )}

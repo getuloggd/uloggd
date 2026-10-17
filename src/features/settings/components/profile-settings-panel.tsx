@@ -587,7 +587,7 @@ export function ProfileSettingsPanel({
   const previewBio = draft.bio.trim();
 
   return (
-    <div className="profile-settings-content">
+    <div className="profile-settings-content min-w-0">
       <UnsavedChangesGuard lang={lang} dirty={detailsDirty || drawerDirty} />
       {/* Where the page's arrangement is changed, next to what is on it. The
           same card as every other tab's, with its one action in the body,

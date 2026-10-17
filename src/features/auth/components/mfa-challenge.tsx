@@ -289,7 +289,7 @@ export function MfaChallenge({
   return (
     <section className={mfaCardClass} aria-labelledby="mfa-title">
       <span
-        className={dialogMarkClass({ className: "size-14 rounded-14" })}
+        className={dialogMarkClass({ className: "size-14 rounded-16" })}
         aria-hidden
       >
         <ShieldCheck size={26} />

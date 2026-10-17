@@ -7,6 +7,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LayoutLoadingStatus } from "@/features/profile/components/layout/layout-loading-status.tsx";
 import { MfaChallengeSkeleton } from "@/features/auth/components/mfa-challenge-frame.tsx";
+import {
+  AuthStepFrame,
+  AuthStepSkeleton,
+} from "@/features/auth/components/auth-step-frame.tsx";
+import { authCardClass } from "@/features/auth/components/auth-ui.ts";
 
 /**
  * The moment a placeholder gives way to the page.
@@ -198,12 +203,41 @@ test("skeletons draw only what their page draws", async () => {
 });
 
 test("auth wait states use the single-column frame of the page they wait for", async () => {
-  for (const route of ["auth/reset-password", "onboarding/username"])
+  // The steps that stand alone (a username, a birth date, a new password)
+  // and their wait states draw one frame and one card, from the module both
+  // share, where they had two copies of the legacy single-column shell.
+  for (const [route, step] of [
+    ["auth/reset-password", "password"],
+    ["onboarding/username", "username"],
+  ]) {
     assert.match(
-      await read(`${APP}/${route}/loading.tsx`),
-      /className="login-shell auth-single"/,
+      await read(`${APP}/${route}/page.tsx`),
+      /return \(\s*<AuthStepFrame>/,
       route,
     );
+    assert.match(
+      await read(`${APP}/${route}/loading.tsx`),
+      new RegExp(`return <AuthStepSkeleton step="${step}" />;`),
+      route,
+    );
+  }
+  const stepFrame = /^<main class="([^"]+)">/.exec(
+    renderToStaticMarkup(createElement(AuthStepFrame, null, "x")),
+  )?.[1];
+  assert.ok(stepFrame, "the step's page lost its frame");
+  for (const step of ["username", "password"] as const) {
+    const waiting = renderToStaticMarkup(
+      createElement(AuthStepSkeleton, { step }),
+    );
+    // The card is a size container besides (`@container/auth`), so the
+    // skeleton's lines can wrap where the real text does.
+    assert.ok(
+      waiting.startsWith(
+        `<div class="${stepFrame}" aria-busy="true" aria-hidden="true"><div class="${authCardClass} @container/auth">`,
+      ),
+      waiting.slice(0, 300),
+    );
+  }
   // The code step's card waits in the frame the page draws it in, from the
   // module both share, so the two cannot drift apart.
   const mfaLoading = await read(`${APP}/auth/mfa/loading.tsx`);

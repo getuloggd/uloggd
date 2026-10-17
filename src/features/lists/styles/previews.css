@@ -116,26 +116,6 @@
   font-weight: 550;
 }
 
-.form-loading-card {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-  width: min(420px, 100%);
-  margin: 60px auto;
-  padding: 26px;
-  border: 1px solid var(--surface-border);
-  border-radius: 14px;
-  background: var(--console-panel);
-}
-.form-loading-card > span:first-child {
-  width: 62%;
-  height: 22px;
-}
-.form-loading-card > span:not(:first-child) {
-  height: 42px;
-  border-radius: 9px;
-}
-
 .lists-search .spin {
   color: var(--brand-blurple-bright);
 }

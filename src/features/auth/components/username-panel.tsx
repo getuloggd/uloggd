@@ -6,7 +6,24 @@ import { useRouter } from "next/navigation";
 import { Check, LoaderCircle, LogOut, X } from "lucide-react";
 import { usernameSchema } from "@/features/auth/auth-validation";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 import { LeaveAccountForm } from "./leave-account-form";
+import { OnboardingSteps } from "./auth-step-frame";
+import {
+  authAffixClass,
+  authAffixedFieldClass,
+  authCardClass,
+  authErrorClass,
+  authFooterButtonClass,
+  authFooterClass,
+  authFormClass,
+  authHeaderClass,
+  authHintClass,
+  authLabelClass,
+  authLeadClass,
+  authSubmitClass,
+  authTitleClass,
+} from "./auth-ui";
 
 const reserved = new Set([
   "admin",
@@ -144,17 +161,10 @@ export function UsernamePanel({ lang }: { lang: UiLang }) {
     router.refresh();
   }
   return (
-    <section className="login-panel username-panel">
-      <div
-        className="onboarding-progress"
-        aria-label={tri(lang, "Etapa 1 de 2", "Step 1 of 2", "Paso 1 de 2")}
-      >
-        <span data-current>1</span>
-        <i />
-        <span>2</span>
-      </div>
-      <div className="login-panel-heading">
-        <h1>
+    <section className={authCardClass} aria-labelledby="username-title">
+      <OnboardingSteps lang={lang} current={1} />
+      <header className={authHeaderClass}>
+        <h1 id="username-title" className={authTitleClass}>
           {tri(
             lang,
             "Escolha seu username",
@@ -162,7 +172,7 @@ export function UsernamePanel({ lang }: { lang: UiLang }) {
             "Elige tu nombre de usuario",
           )}
         </h1>
-        <p>
+        <p className={authLeadClass}>
           {tri(
             lang,
             "Este será seu endereço público no uloggd. Você poderá definir um nome de exibição depois.",
@@ -170,54 +180,63 @@ export function UsernamePanel({ lang }: { lang: UiLang }) {
             "Esta será tu dirección pública en uloggd. Podrás definir un nombre visible después.",
           )}
         </p>
-      </div>
-      <form className="auth-form" onSubmit={submit}>
-        <label>
-          {tri(lang, "Username", "Username", "Nombre de usuario")}
-          <span className="username-input">
-            <span>@</span>
-            <input
-              value={value}
-              onChange={(e) => {
-                setValue(e.target.value.toLowerCase());
-                setAvailable(null);
-              }}
-              onBlur={() => check(value)}
-              maxLength={32}
-              autoComplete="username"
-              aria-describedby="username-hint"
-            />
-          </span>
-        </label>
-        <p
-          id="username-hint"
-          className={valid ? "field-success" : "field-hint"}
-        >
-          {available === true ? (
-            <Check size={14} />
-          ) : available === false ? (
-            <X size={14} />
-          ) : null}
-          {hint}
-        </p>
+      </header>
+      <form className={authFormClass} onSubmit={submit}>
+        <div className="flex flex-col gap-2">
+          <label className={authLabelClass}>
+            {tri(lang, "Username", "Username", "Nombre de usuario")}
+            <span className="relative">
+              <span className={authAffixClass} aria-hidden>
+                @
+              </span>
+              <input
+                className={authAffixedFieldClass}
+                value={value}
+                onChange={(e) => {
+                  setValue(e.target.value.toLowerCase());
+                  setAvailable(null);
+                }}
+                onBlur={() => check(value)}
+                maxLength={32}
+                autoComplete="username"
+                aria-describedby="username-hint"
+              />
+            </span>
+          </label>
+          <p
+            id="username-hint"
+            className={cn(
+              authHintClass,
+              available === false ? "text-danger" : valid && "text-success",
+            )}
+          >
+            {available === true ? (
+              <Check size={14} aria-hidden />
+            ) : available === false ? (
+              <X size={14} aria-hidden />
+            ) : null}
+            {hint}
+          </p>
+        </div>
         <button
-          className="auth-primary"
+          className={authSubmitClass}
           disabled={!valid || available === false || pending}
+          data-ui
         >
-          {pending && <LoaderCircle className="spin" size={18} />}{" "}
+          {pending && <LoaderCircle className="spin" size={18} />}
           {tri(lang, "Continuar", "Continue", "Continuar")}
         </button>
       </form>
       {error && (
-        <div className="auth-error" role="alert">
+        <div className={authErrorClass} role="alert">
           {error}
         </div>
       )}
       {/* This account alone leaves the browser, which may hold others, and
           its notifications here go with it. */}
-      <LeaveAccountForm lang={lang}>
-        <button className="auth-text-button" type="submit">
-          <LogOut size={15} />
+      <LeaveAccountForm lang={lang} className={authFooterClass}>
+        <button className={authFooterButtonClass} type="submit" data-ui>
+          <LogOut size={15} aria-hidden />
           {t.signOut}
         </button>
       </LeaveAccountForm>

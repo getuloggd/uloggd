@@ -32,7 +32,6 @@
 }
 
 :root[data-theme="light"] .search-message-error,
-:root[data-theme="light"] .field-error,
 :root[data-theme="light"] .review-delete-confirm span,
 :root[data-theme="light"] .anonymous-age-form > p {
   color: var(--danger-text);
