@@ -230,6 +230,28 @@ trigger as a field (`md`, a toolbar's, by default), with what it chooses
 named inside it before the value (`selectTriggerLabelClass`), so a row of
 them reads on a phone without a label over each.
 
+**Choice controls** (`components/ui/switch.tsx`, `checkbox.tsx`,
+`radio-group.tsx`, `toggle.tsx`). Their look is utilities in the component,
+exported as class strings (`switchClass`, `checkboxClass`, `radioItemClass`,
+`toggleClass`), and each carries `data-ui`. `ui-switch`, `ui-checkbox`,
+`ui-radio-item`, `ui-toggle` and their parts are hooks for the specs only: no
+stylesheet may name them (`choice-controls.test.mts`), since an unlayered
+rule would take the look back from the component and from its caller's
+classes. Every state holds 3:1 against what it sits on, in all four themes
+(the owner's rule of 2026-10-16, after the light theme's switch off showed a
+white thumb on a pale track):
+
+- off or empty, a switch's track and a checkbox are fields, the inset well
+  inside `border-field`, and the switch's thumb is the muted text colour,
+  never white;
+- on or ticked, the accent fill edged in `border-brand-bright` (the accent
+  alone is under 3:1 on gray's lighter surfaces), with a white thumb or tick;
+- a toggle at rest is a quiet outline, as a button with a label may be, and
+  pressed takes the accent's wash and the `border-brand-bright` edge.
+
+A radio item has no look of its own: its group draws the options, on the item
+itself or on a box inside it, and a caller's utilities reach the item.
+
 **Small labels.** `eyebrowClass` (`components/ui/eyebrow.ts`) is the small
 heading in capitals over a value, Settings' fact-card label; a short state
 beside a name is `statusPillClass`.
@@ -445,10 +467,12 @@ a divider under the header; the Profile tab's layout card included), with
 a body only for children that render (`[false, false]` is no body), and a
 card's result line is `SettingsResult`: one `role="status"` element that is
 always in the page and visually hidden while empty, never a hidden live
-region beside a visible copy, which a screen reader read twice. Radio items
-carry their look on an inner box (`settingsChoiceClass`), because
-`.ui-radio-item` in `lists/styles/formats.css` is unlayered and resets border,
-background and font. Opened tabs stay mounted and hidden rather than
+region beside a visible copy, which a screen reader read twice. A radio
+item (`settingsChoiceItemClass`, carrying `group` so `ChoiceDot` reads its
+state) holds a box that draws the option (`settingsChoiceClass`). That box
+began as a way round an unlayered rule on the radio, gone since 2026-10-16;
+it stays because the appearance tab's cards draw a box of their own in the
+same item. Opened tabs stay mounted and hidden rather than
 unmounted, so a draft survives a tab switch; a panel with unsaved edits marks
 its tab by calling `useSettingsTabDirty(dirty)` (`features/settings/
 components/settings-tab-state.tsx`). Card headings carry ids

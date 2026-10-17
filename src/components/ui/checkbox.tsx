@@ -5,13 +5,37 @@ import { Check } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/shared/utils/utils";
 
+/**
+ * The box. Empty, it is a field: the inset well inside the 3:1 outline.
+ * Ticked, it is the accent edged in the bright step, which holds 3:1 where
+ * the accent alone does not (gray's lighter surfaces), with a white tick
+ * (`choice-controls.test.mts`).
+ */
+export const checkboxClass =
+  "grid size-4.5 flex-none cursor-pointer place-items-center rounded-5 border border-field bg-inset p-0 text-transparent transition-[background-color,border-color,color] duration-(--motion-quick) ease-(--ease-out) hover:not-data-checked:not-data-disabled:border-field-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-checked:border-brand-bright data-checked:bg-brand data-checked:text-white data-disabled:cursor-not-allowed data-disabled:opacity-50";
+
+/** The tick, which grows in when the box is ticked. */
+export const checkboxIndicatorClass =
+  "grid scale-[0.68] place-items-center opacity-0 transition-[opacity,scale] duration-(--motion-quick) ease-(--ease-out) data-checked:scale-100 data-checked:opacity-100";
+
+/**
+ * Base UI's checkbox, drawn by the classes above. `ui-checkbox` and
+ * `ui-checkbox-indicator` are hooks only, for the specs.
+ */
 export function Checkbox({
   className,
   ...props
 }: ComponentProps<typeof BaseCheckbox.Root>) {
   return (
-    <BaseCheckbox.Root className={cn("ui-checkbox", className)} {...props}>
-      <BaseCheckbox.Indicator className="ui-checkbox-indicator" keepMounted>
+    <BaseCheckbox.Root
+      data-ui
+      className={cn("ui-checkbox", checkboxClass, className)}
+      {...props}
+    >
+      <BaseCheckbox.Indicator
+        className={cn("ui-checkbox-indicator", checkboxIndicatorClass)}
+        keepMounted
+      >
         <Check size={12} strokeWidth={3} />
       </BaseCheckbox.Indicator>
     </BaseCheckbox.Root>

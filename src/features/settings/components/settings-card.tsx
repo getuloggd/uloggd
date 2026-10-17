@@ -173,10 +173,11 @@ export function SettingsResult({ children }: { children?: ReactNode }) {
 }
 
 /**
- * The box drawn inside a radio item. Inside rather than on the item: the
- * shared radio's own rule (`.ui-radio-item`, still an unlayered stylesheet)
- * resets border, background and font, and an unlayered rule beats every
- * utility. The item carries `group`, so this reads its checked state.
+ * The box drawn inside a radio item. Inside rather than on the item, so one
+ * item class serves every choice in Settings while each draws its own box
+ * (this row, the appearance tab's cards). The item carries `group`, so this
+ * reads its checked state; its rounded corners keep the focus ring on the
+ * box's shape.
  */
 export const settingsChoiceClass =
   "flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-9 border border-edge bg-inset px-3.5 py-2.5 text-left text-12 font-[580] text-dim transition-[background-color,border-color,color] duration-(--motion-quick) group-hover:border-line-strong group-hover:text-fg group-data-checked:border-brand/45 group-data-checked:bg-brand-wash group-data-checked:text-fg";

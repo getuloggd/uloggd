@@ -539,14 +539,19 @@ test("the shared fields draw the field outline, not the quieter edge", async () 
     );
   }
 
-  // The checkbox and the switch's track still take their look from this
-  // unlayered sheet.
-  const sheet = await read("src/features/lists/styles/formats.css");
-  for (const selector of [".ui-checkbox {", ".ui-switch {"]) {
-    const start = sheet.indexOf(`\n${selector}`);
-    assert.ok(start >= 0, `could not find ${selector}`);
-    const rule = sheet.slice(start, sheet.indexOf("\n}", start));
-    assert.match(rule, /border: 1px solid var\(--field-border\)/, selector);
+  // The checkbox and the switch's track, utilities in their components since
+  // the unlayered sheet they came from went: at rest the field outline over
+  // the inset well, hovering stronger (`choice-controls.test.mts` holds
+  // their other states).
+  for (const [file, name] of [
+    ["src/components/ui/checkbox.tsx", "checkboxClass"],
+    ["src/components/ui/switch.tsx", "switchClass"],
+  ] as const) {
+    const classes = constant(await read(file), name);
+    assert.match(classes, /[\s"]border-field[\s"]/, `${name} in ${file}`);
+    assert.match(classes, /[\s"]bg-inset[\s"]/, `${name} in ${file}`);
+    assert.match(classes, /\bhover:[\w:-]*:border-field-hover\b/, name);
+    assert.doesNotMatch(classes, /\bborder-control\b/, `${name} in ${file}`);
   }
 });
 

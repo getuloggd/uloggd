@@ -354,9 +354,8 @@ export type Choice<V extends string = string> = {
  * One value out of a few. "segmented" for two or three short ones that share
  * the row equally; "pills" for more, or longer, which wrap.
  *
- * The look is on a box inside each item, as in Settings: the shared radio's
- * own rule (`.ui-radio-item`) is an unlayered stylesheet that resets border,
- * background and font, and an unlayered rule beats every utility.
+ * The look is on a box inside each item, as in Settings; the item lays it
+ * out and carries `group` for its checked state.
  */
 export function ChoiceGroup<V extends string>({
   label,
