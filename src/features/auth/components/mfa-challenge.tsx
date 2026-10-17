@@ -32,6 +32,7 @@ import {
   wayBackAccount,
 } from "@/features/auth/account-switch";
 import { accountSwitchText } from "@/features/auth/account-switch-text";
+import { AccountAvatar } from "@/components/layout/account-switcher";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { OtpInput, type OtpInputHandle } from "@/components/ui/otp-input";
@@ -41,7 +42,11 @@ import {
 } from "@/components/ui/dialog-skin";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
-import { mfaCardClass } from "./mfa-challenge-frame";
+import {
+  MfaAccountPlaceholder,
+  mfaAccountClass,
+  mfaCardClass,
+} from "./mfa-challenge-frame";
 
 type Method = "totp" | "backup";
 
@@ -123,19 +128,30 @@ export function MfaChallenge({
   // not mean signing in to it again.
   const [wayBack, setWayBack] = useState<DeviceAccount | null>(null);
   const [owing, setOwing] = useState<string | null>(null);
+  // The account owing the code, named under the title: undefined while the
+  // list is read, null when it cannot be told. Only for a session owing its
+  // code, which is the list's active account; a sign-in still waiting for
+  // its code has no session, and the active one, if any, is somebody else.
+  const [confirming, setConfirming] = useState<
+    DeviceAccount | null | undefined
+  >(undefined);
 
   useEffect(() => {
     let live = true;
     listDeviceAccounts()
       .then((answer) => {
         if (!live) return;
+        const active =
+          answer.accounts.find((account) => account.active) ?? null;
         setWayBack(wayBackAccount(answer.accounts));
-        setOwing(
-          answer.accounts.find((account) => account.active)?.handle ?? null,
-        );
+        setOwing(active?.handle ?? null);
+        setConfirming(active);
       })
-      // No list (an older server while a deploy rolls): no way back offered.
-      .catch(() => {});
+      // No list (an older server while a deploy rolls): no way back offered,
+      // and no account named.
+      .catch(() => {
+        if (live) setConfirming(null);
+      });
     return () => {
       live = false;
     };
@@ -306,6 +322,9 @@ export function MfaChallenge({
           "Confirma que eres tú",
         )}
       </h1>
+      {signedIn && confirming !== null && (
+        <ConfirmingAccount account={confirming} lang={lang} />
+      )}
       {/* Held to two lines, so switching the method does not move the
           code up or down, and the route's skeleton has the same height. */}
       <p
@@ -504,5 +523,33 @@ export function MfaChallenge({
         </button>
       </div>
     </section>
+  );
+}
+
+/**
+ * Whose code it is: with several accounts in one browser, the card named the
+ * way back ("Continuar como @a") but not the account it asked about, so the
+ * person could not tell whose authenticator to open. Its picture and
+ * @username, as the account menu already lists it; until the list arrives,
+ * a placeholder of the same height, as the route's skeleton draws it.
+ */
+export function ConfirmingAccount({
+  account,
+  lang,
+}: {
+  account: DeviceAccount | undefined;
+  lang: UiLang;
+}) {
+  if (!account) return <MfaAccountPlaceholder />;
+  return (
+    <p className={mfaAccountClass} data-confirming-account>
+      <AccountAvatar account={account} size="xs" />
+      <span className="sr-only">
+        {tri(lang, "Conta:", "Account:", "Cuenta:")}{" "}
+      </span>
+      <span className="min-w-0 truncate">
+        {accountHandle(account) ?? accountName(account)}
+      </span>
+    </p>
   );
 }

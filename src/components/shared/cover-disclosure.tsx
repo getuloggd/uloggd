@@ -54,7 +54,10 @@ export function CoverDisclosure({
       <summary
         data-ui
         className={cn(
-          "flex cursor-pointer list-none items-center text-muted select-none transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright [&::-webkit-details-marker]:hidden",
+          // Its small words (the hint, the open row's "Ocultar") are 11px,
+          // so they take the dim step, the one that holds 4.5:1 on every
+          // surface in all four themes; muted is 3.3:1 in onyx.
+          "flex cursor-pointer list-none items-center text-dim select-none transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright [&::-webkit-details-marker]:hidden",
           // The spoiler row's dashed edge is the controls' 3:1 outline: in
           // the strong line colour it all but vanished in dark and onyx.
           spoiler
@@ -91,7 +94,7 @@ export function CoverDisclosure({
             >
               {title}
             </span>
-            <span className="text-11 leading-snug text-muted">
+            <span className="text-11 leading-snug text-dim">
               <span className="pointer-fine:hidden">{touchHint}</span>
               <span className="hidden pointer-fine:inline">{pointerHint}</span>
             </span>

@@ -217,9 +217,11 @@ test("auth wait states use the single-column frame of the page they wait for", a
   // cookies, which say the same right after such a sign-in. Without the row
   // the code, the button and everything under them dropped about 34px as
   // the page replaced its skeleton.
+  // And with the account's pill under the title where a session owes the
+  // code (a switch, a passkey or provider sign-in): the page names it there.
   assert.match(
     mfaLoading,
-    /const cookie = \(await headers\(\)\)\.get\("cookie"\);\s*return \(\s*<MfaChallengeSkeleton\s+trust=\{hasMfaChallengeCookie\(cookie\) && !hasAuthSessionCookie\(cookie\)\}\s*\/>/,
+    /const cookie = \(await headers\(\)\)\.get\("cookie"\);\s*return \(\s*<MfaChallengeSkeleton\s+trust=\{hasMfaChallengeCookie\(cookie\) && !hasAuthSessionCookie\(cookie\)\}\s+account=\{hasAuthSessionCookie\(cookie\)\}\s*\/>/,
   );
   const skeleton = (trust: boolean) =>
     renderToStaticMarkup(createElement(MfaChallengeSkeleton, { trust }));
@@ -248,6 +250,25 @@ test("auth wait states use the single-column frame of the page they wait for", a
     form,
     /className="mt-6 flex w-full min-w-0 flex-col gap-4"[\s\S]*\{canTrustDevice && \(\s*<label className="flex cursor-pointer items-center justify-center gap-2\.5 text-left text-12 text-dim">/,
   );
+  // The account's pill: the skeleton's placeholder right under the title,
+  // and the page's, the same element, while the list says which account it
+  // is, so the help and the code below it never move when it lands.
+  const pill =
+    /<span class="([^"]+)" aria-hidden="true" data-account-placeholder="true">/;
+  const named = renderToStaticMarkup(
+    createElement(MfaChallengeSkeleton, { trust: false, account: true }),
+  );
+  assert.match(
+    named,
+    /<span class="skeleton-block h-6 w-1\/3"><\/span><\/span><\/span><span class="[^"]+" aria-hidden="true" data-account-placeholder="true">/,
+  );
+  assert.doesNotMatch(plain, pill);
+  assert.doesNotMatch(offered, pill);
+  assert.match(
+    form,
+    /<\/h1>\s*\{signedIn && confirming !== null && \(\s*<ConfirmingAccount account=\{confirming\} lang=\{lang\} \/>\s*\)\}/,
+  );
+  assert.match(form, /if \(!account\) return <MfaAccountPlaceholder \/>;/);
   const frame = await read(
     "src/features/auth/components/mfa-challenge-frame.tsx",
   );

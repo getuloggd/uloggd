@@ -114,18 +114,27 @@ export function LoginMethods({ lang }: { lang: UiLang }) {
             const known = PROVIDERS[identity.provider];
             const Icon = known?.Icon ?? ShieldCheck;
             return (
+              // From the top: a long address and the date wrap the row to
+              // three lines on a phone, and a mark centred on all of them
+              // floated beside the address rather than the provider's name.
+              // The mark's box and the name's line are both a pill tall
+              // (h-5), so the two stay level with or without "usado por
+              // último".
               <li
                 key={identity.provider}
-                className={cn(settingsRowClass, "justify-start")}
+                className={cn(settingsRowClass, "items-start justify-start")}
               >
                 <span
                   aria-hidden
-                  className={cn("flex-none", known?.tint ?? "text-dim")}
+                  className={cn(
+                    "flex h-5 flex-none items-center",
+                    known?.tint ?? "text-dim",
+                  )}
                 >
                   <Icon size={16} />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <strong className="text-12 font-semibold text-fg">
                       {known?.label(lang) ?? identity.provider}
                     </strong>

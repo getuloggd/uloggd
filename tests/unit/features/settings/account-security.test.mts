@@ -176,6 +176,21 @@ test("the sign-in methods card draws the login page's marks", async () => {
   // The dot between the address and the date is drawn in the gap, not
   // written after the address, where a wrap left it opening the next line.
   assert.doesNotMatch(methods, /\$\{identity\.email\} · /);
+  // The mark lines up with the provider's name, not with the middle of a
+  // row a long address wrapped to three lines on a phone: the row starts
+  // from the top, and the mark's box is as tall as the name's line.
+  assert.match(
+    methods,
+    /className=\{cn\(settingsRowClass, "items-start justify-start"\)\}/,
+  );
+  assert.match(
+    methods,
+    /className=\{cn\(\s*"flex h-5 flex-none items-center",\s*known\?\.tint \?\? "text-dim",\s*\)\}\s*>\s*<Icon size=\{16\} \/>/,
+  );
+  assert.match(
+    methods,
+    /<span className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">\s*<strong/,
+  );
 
   const root = new URL("../../../../src/", import.meta.url);
   const offenders: string[] = [];

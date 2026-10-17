@@ -46,12 +46,6 @@
 .markdown-body strong {
   color: var(--screen-white);
 }
-.markdown-body ul,
-.markdown-body ol {
-  display: grid;
-  gap: 4px;
-  padding-left: 20px;
-}
 .markdown-body li > input[type="checkbox"] {
   margin-right: 6px;
 }

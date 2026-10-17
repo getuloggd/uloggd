@@ -68,11 +68,23 @@ function Item({ children, asChild, disabled, ...props }: Props) {
   return createElement("div", { role: "menuitem", ...marks }, children);
 }
 
+/**
+ * The backdrop, and whether it is drawn when its dialog opens inside
+ * another one (Base UI's `forceRender`): the phone drawer is a dialog.
+ */
+function Overlay({ forceRender, ...props }: Props) {
+  return createElement("div", {
+    ...attributes(props),
+    "data-part": "overlay",
+    "data-force-render": forceRender ? "" : undefined,
+  });
+}
+
 mock.module("@/components/ui/dialog", {
   namedExports: {
     Root: through,
     Portal: through,
-    Overlay: () => null,
+    Overlay,
     Content: part("div", "dialog"),
     Title: part("h2", "title"),
     Description: part("p", "description"),

@@ -23,7 +23,10 @@ import {
   listReadsSettled,
   refusalOf,
 } from "@/features/auth/device-accounts-client.ts";
-import { MfaChallenge } from "@/features/auth/components/mfa-challenge.tsx";
+import {
+  ConfirmingAccount,
+  MfaChallenge,
+} from "@/features/auth/components/mfa-challenge.tsx";
 import { ApiError, api } from "@/shared/api/api-client.ts";
 import { ACCOUNT_STALE_EVENT } from "@/shared/api/account-change.ts";
 import type { DeviceAccount } from "@/features/auth/device-accounts.ts";
@@ -318,6 +321,24 @@ test("the sheet switches on a tap and leads to 'Gerenciar contas'", async () => 
   assert.match(words(html), /Gerenciar contas Adicionar conta$/);
 });
 
+test("the sheets dim the phone drawer they open from", async () => {
+  // On a phone "Mudar de conta" and "Gerenciar contas" open from the account
+  // menu inside the drawer, which is a dialog of its own, and Base UI skips
+  // a nested dialog's backdrop unless it is forced: the drawer's links
+  // stayed bright right above the sheet, which read as part of the drawer.
+  for (const name of ["switch dialog", "manage dialog"])
+    assert.match(
+      await drawn(name),
+      /<div class="fixed inset-0 [^"]*bg-black\/55[^"]*" data-part="overlay" data-force-render="">/,
+      name,
+    );
+  const drawer = await read("src/components/layout/mobile-sidebar.tsx");
+  assert.match(
+    drawer,
+    /<Dialog\.Content[\s\S]*<AccountMenu[\s\S]*variant="drawer"[\s\S]*<\/Dialog\.Content>/,
+  );
+});
+
 test("'Continuar como @a' offers each account the browser holds, with no password", async () => {
   const html = await drawn("continue as");
   assert.equal((html.match(/data-continue-as="true"/g) ?? []).length, 2);
@@ -392,6 +413,74 @@ test("the code page offers the way back to the previous account", async () => {
   assert.match(mfa, /switchText\.continueAs\(/);
   // Giving the account up stays what it was.
   assert.match(mfa, /leaveDeviceAccount\(\{ then: "none" \}\)/);
+});
+
+test("the code page names the account it asks the code of", async () => {
+  // It named the way back ("Continuar como @a") and not the account asking,
+  // so with several accounts nobody could tell whose authenticator to open.
+  const ana = account("ana", { display_name: "Ana Lima", active: true });
+  for (const [lang, said] of [
+    ["pt-BR", "Conta: @ana"],
+    ["en", "Account: @ana"],
+    ["es", "Cuenta: @ana"],
+  ] as const) {
+    const html = renderToStaticMarkup(
+      createElement(ConfirmingAccount, { account: ana, lang }),
+    );
+    assert.equal(words(html), said, lang);
+    assert.ok(!html.includes(EM_DASH), lang);
+    // A long @username is cut short rather than widening the card.
+    assert.match(html, /<span class="min-w-0 truncate">@ana<\/span>/);
+    assert.match(html, /<span class="size-6 [^"]*flex-none [^"]*rounded-full/);
+  }
+  // Without a @username, the name the menu shows.
+  assert.equal(
+    words(
+      renderToStaticMarkup(
+        createElement(ConfirmingAccount, {
+          account: account("x", { username: null, display_name: "Ana" }),
+          lang: "pt-BR",
+        }),
+      ),
+    ),
+    "Conta: Ana",
+  );
+  // The pill and the placeholder it replaces are one box, so the help and
+  // the code under them stay where they are when the list lands.
+  // Its classes without the colours and the type, which only the pill has.
+  const box = (html: string) =>
+    (/^<(?:p|span) class="([^"]+)"/.exec(html)?.[1] ?? "")
+      .split(" ")
+      .filter(
+        (name) => !/^(?:bg-|text-|font-|border-|skeleton-block$)/.test(name),
+      )
+      .sort();
+  const pill = renderToStaticMarkup(
+    createElement(ConfirmingAccount, { account: ana, lang: "pt-BR" }),
+  );
+  const waiting = renderToStaticMarkup(
+    createElement(ConfirmingAccount, { account: undefined, lang: "pt-BR" }),
+  );
+  assert.match(waiting, /aria-hidden="true" data-account-placeholder="true"/);
+  assert.deepEqual(box(pill), box(waiting));
+  // Only a session owing its code is named, and from the first paint it holds
+  // the pill's place; a sign-in still waiting for its code has no session,
+  // and the list's active account is then somebody else.
+  const card = (signedIn: boolean) =>
+    renderToStaticMarkup(
+      createElement(MfaChallenge, {
+        lang: "pt-BR",
+        canTrustDevice: !signedIn,
+        signedIn,
+      }),
+    );
+  assert.match(card(true), /data-account-placeholder/);
+  assert.doesNotMatch(card(false), /data-account-placeholder|data-confirming/);
+  const mfa = await read("src/features/auth/components/mfa-challenge.tsx");
+  assert.match(
+    mfa,
+    /const active =\s*answer\.accounts\.find\(\(account\) => account\.active\) \?\? null;[\s\S]*?setConfirming\(active\);/,
+  );
 });
 
 test("giving up the code says it signs out when a session owes it", async () => {

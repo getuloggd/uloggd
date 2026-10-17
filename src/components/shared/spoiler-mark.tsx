@@ -15,6 +15,14 @@ import { cn } from "@/shared/utils/utils";
 const markBox = "rounded-5 px-1 box-decoration-clone";
 
 /**
+ * The keyboard's ring, drawn on the inside edge of the rounded box. The mark
+ * is inline, a space away from the words beside it: a ring 2px outside it ran
+ * into the letter before and the one after.
+ */
+const markRing =
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright";
+
+/**
  * Which spoilers of one text the reader has revealed, by group. Markdown
  * covers a spoiler line by line (`wrapSpoiler`), so one `||...||` over a
  * list or a quote is several marks; they share a group, and revealing any of
@@ -81,10 +89,7 @@ export function SpoilerMark({
       <span
         data-spoiler="revealed"
         tabIndex={-1}
-        className={cn(
-          markBox,
-          "bg-warning/10 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-        )}
+        className={cn(markBox, markRing, "bg-warning/10")}
       >
         {children}
       </span>
@@ -113,7 +118,8 @@ export function SpoilerMark({
       }}
       className={cn(
         markBox,
-        "cursor-pointer bg-raised bg-[repeating-linear-gradient(135deg,var(--spoiler-hatch)_0_1px,transparent_1px_5px)] text-transparent transition-colors duration-(--motion-quick) select-none [--spoiler-hatch:var(--field-border)] hover:bg-hover hover:[--spoiler-hatch:var(--field-border-hover)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright [&_*]:invisible",
+        markRing,
+        "cursor-pointer bg-raised bg-[repeating-linear-gradient(135deg,var(--spoiler-hatch)_0_1px,transparent_1px_5px)] text-transparent transition-colors duration-(--motion-quick) select-none [--spoiler-hatch:var(--field-border)] hover:bg-hover hover:[--spoiler-hatch:var(--field-border-hover)] [&_*]:invisible",
       )}
     >
       {children}

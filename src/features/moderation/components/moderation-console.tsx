@@ -184,6 +184,25 @@ export function ModerationConsole({
     };
   }, [router, onItsWay, behindNow]);
 
+  // Back and Forward bring an address back from the history, and that
+  // address is the truth: the pick, a step still waiting to be written and
+  // the addresses noted as on their way all belong to the page left. Kept,
+  // a pick held on over an address it was sent over (`behind`) even when
+  // the history brought that address back, and a navigation the router
+  // dropped stayed in `sending`, to be counted in every pick after it.
+  // Only the router's own entries: it ignores one without its state (a
+  // fragment link's), which changes nothing on screen.
+  useEffect(() => {
+    function restored(event: PopStateEvent) {
+      if (!event.state) return;
+      sending.current = [];
+      caseWriter.current?.cancel();
+      setChosen(null);
+    }
+    window.addEventListener("popstate", restored);
+    return () => window.removeEventListener("popstate", restored);
+  }, []);
+
   // A case replaces the address's history entry (`router.replace`) where a
   // filter, a tab or a page adds one (`navigate`, `router.push`): Back leaves
   // the cases looked at and returns to the filters before, rather than

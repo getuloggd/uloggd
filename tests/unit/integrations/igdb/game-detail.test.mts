@@ -22,6 +22,8 @@ type Probe = {
     expansion: { type: number | null; parent: unknown } | null;
     main: { type: number | null; parent: unknown } | null;
     expansionsFound: string[];
+    counted: { everything: number; sixties: number; capped: number };
+    found: { everything: number; sixties: number };
   };
 };
 
@@ -82,6 +84,26 @@ test("the browser fixtures carry one expansion with its base game", () => {
   // The category row links to the catalogue filtered by type; under the
   // harness that filter finds the expansion alone.
   assert.deepEqual(fixture.expansionsFound, ["e2e-game-45"]);
+});
+
+/**
+ * Under the harness the "Jogos" tab counted a list of sixty ids while the
+ * fixture catalogue holds sixty-one games, so it said 60 over "61
+ * encontrados" in every screenshot of the search.
+ */
+test("the browser fixtures count the games their search finds", async () => {
+  const igdb = await readFile("src/integrations/igdb/igdb.ts", "utf8");
+  assert.match(
+    igdb,
+    /export async function countGames[\s\S]*?if \(E2E_ENABLED\) \{[\s\S]*?return e2eCountGames\(query, cap\);/,
+  );
+  const { counted, found } = runProbe().fixture;
+  assert.equal(found.everything, 61);
+  assert.equal(counted.everything, found.everything);
+  // E2E Game 60 and 61: the last one counts too.
+  assert.equal(found.sixties, 2);
+  assert.equal(counted.sixties, found.sixties);
+  assert.equal(counted.capped, 10);
 });
 
 test("the game page reads the base game's card and draws the lineage rows first", async () => {

@@ -63,10 +63,13 @@ const filtersButtonClass = cn(
 /**
  * A toggle on the toolbar: "Demos", "Lançados", "Jogados". Pressed, it takes
  * the accent's wash and edge, the way a chosen option does in the drawer.
+ * The toolbar's own 12px of padding, as "Filtros" and the order have: at
+ * 14px the six a signed-in reader has were 24px wider, which Spanish's
+ * longer words could not spare beside the rail at 1440px.
  */
 export const quickChipClass = cn(
   toolbarControlClass,
-  "gap-1.5 rounded-full px-3.5 [&>svg]:flex-none",
+  "gap-1.5 rounded-full [&>svg]:flex-none",
   "border-control bg-transparent text-dim hover:border-line-strong hover:text-fg",
   "aria-pressed:border-brand/55 aria-pressed:bg-brand-wash aria-pressed:text-fg",
 );
@@ -694,9 +697,13 @@ export function OptionList<V extends number | string>({
             what={lower}
           />
         )}
+        {/* As wide as the list's heading, its rows padded back in, so their
+            boxes sit in the column of the drawer's single checkboxes
+            (CheckRow) and their hover is as wide as the heading's. Inset by
+            the rows instead, they sat 6px to the right of those. */}
         <div
           className={cn(
-            "grid min-w-0 gap-0.5 overscroll-y-contain [scrollbar-width:thin]",
+            "-mx-2 grid min-w-0 gap-0.5 overscroll-y-contain [scrollbar-width:thin]",
             visible.length > 6 &&
               "h-[min(232px,32dvh)] overflow-y-auto [contain:layout_paint]",
           )}
@@ -709,7 +716,7 @@ export function OptionList<V extends number | string>({
             return (
               <label
                 key={`${option.id}-${option.name}`}
-                className="flex min-h-9 min-w-0 cursor-pointer items-center gap-2.5 rounded-7 px-1.5 py-1 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg has-[[data-checked]]:text-fg pointer-coarse:min-h-10"
+                className="flex min-h-9 min-w-0 cursor-pointer items-center gap-2.5 rounded-7 px-2 py-1 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg has-[[data-checked]]:text-fg pointer-coarse:min-h-10"
               >
                 <Checkbox
                   checked={checked}
@@ -742,7 +749,7 @@ export function OptionList<V extends number | string>({
             );
           })}
           {visible.length === 0 && !remoteFailed && (
-            <p className="m-0 flex items-center gap-1.5 px-1.5 py-2 text-11 text-muted">
+            <p className="m-0 flex items-center gap-1.5 px-2 py-2 text-11 text-muted">
               {remotePending ? (
                 <>
                   <LoaderCircle className="spin" size={13} aria-hidden />

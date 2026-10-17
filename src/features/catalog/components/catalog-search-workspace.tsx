@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Search, SearchX, X } from "lucide-react";
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -40,6 +41,10 @@ import {
   type CatalogSearchFilters,
 } from "@/features/catalog/catalog-filter-definitions";
 import { CATALOG_SORTS } from "@/features/catalog/catalog-policy";
+import {
+  catalogToolbarClasses,
+  catalogToolbarFrameClass,
+} from "@/features/catalog/catalog-toolbar-classes";
 import {
   catalogSearchHref,
   demoCountSearch,
@@ -157,7 +162,7 @@ const VIEWER_KEYS = CATALOG_FILTERS.filter(
  * The toolbar's toggles, in the order of the owner's reference bar. Words
  * only, as there, but for spawnd's mark on Demos: with an icon each, the six
  * a signed-in reader has no longer fitted beside "Filtros" and the order at
- * 1440px.
+ * 1440px. Where they do fit on that row is `catalog-toolbar-classes.ts`.
  */
 const QUICK: { quick: QuickFilter; viewer?: true }[] = [
   { quick: "demo" },
@@ -537,9 +542,38 @@ export function CatalogSearchWorkspace({
     label: say(lang, CATALOG_SORT_LABELS[sort]),
   }));
   const quick = QUICK.filter((chip) => enabled || !chip.viewer);
+  const toolbar = catalogToolbarClasses(enabled);
   const { ref: chipRow, fade: chipFade } = useScrollFade<HTMLDivElement>(
     `${demoCount}-${enabled}`,
   );
+  // On a phone the toggles scroll sideways, and a link that arrives with some
+  // on ("?library=1&unplayed=1") opened with them past the edge, so nothing
+  // in sight said the search was narrowed. The row opens with the pressed
+  // ones in view, the first one always, as the scope tabs do with the current
+  // tab. Again when the Demos count lands, since it widens the first toggle
+  // and pushes the rest along; never on a press, which would move the row
+  // under the finger.
+  const demoCountLanded = demoCount !== null;
+  useLayoutEffect(() => {
+    const node = chipRow.current;
+    const pressed = node?.querySelectorAll<HTMLElement>(
+      '[aria-pressed="true"]',
+    );
+    if (!node || !pressed?.length) return;
+    const origin = node.getBoundingClientRect().left - node.scrollLeft;
+    const first = pressed[0].getBoundingClientRect();
+    const last = pressed[pressed.length - 1].getBoundingClientRect();
+    // 28px is the fade's width: a toggle under it reads as cut.
+    const left = first.left - origin - 28;
+    const right = Math.min(last.right - origin + 28, left + node.clientWidth);
+    const target =
+      left < node.scrollLeft
+        ? Math.max(0, left)
+        : right > node.scrollLeft + node.clientWidth
+          ? right - node.clientWidth
+          : null;
+    if (target !== null) node.scrollTo({ left: target, behavior: "instant" });
+  }, [chipRow, demoCountLanded]);
 
   return (
     <main
@@ -708,7 +742,10 @@ export function CatalogSearchWorkspace({
             data-pagination-scope
           >
             <header
-              className="mb-4.5 grid min-w-0 gap-3.5 border-b border-line pb-3.5"
+              className={cn(
+                "mb-4.5 grid min-w-0 gap-3.5 border-b border-line pb-3.5",
+                catalogToolbarFrameClass,
+              )}
               data-pagination-start
             >
               <div className="min-w-0">
@@ -739,9 +776,10 @@ export function CatalogSearchWorkspace({
                 </p>
               </div>
               {/* A phone has the drawer and the order on one row and the
-                  toggles under them, scrolling sideways; from 621px it is
-                  one row, the toggles between the two. */}
-              <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+                  toggles under them, scrolling sideways; wider, one row with
+                  the toggles between the two, from where they fit
+                  (catalog-toolbar-classes.ts). */}
+              <div className={toolbar.row}>
                 <FiltersTrigger lang={lang} count={drawerCount} />
                 <div
                   ref={chipRow}
@@ -753,7 +791,8 @@ export function CatalogSearchWorkspace({
                     "Filtros rápidos",
                   )}
                   className={cn(
-                    "col-span-2 row-start-2 -m-1 flex min-w-0 items-center gap-1.5 overflow-x-auto p-1 [scrollbar-width:none] sm:col-span-1 sm:col-start-2 sm:row-start-1 [&::-webkit-scrollbar]:hidden",
+                    "-m-1 flex min-w-0 items-center gap-1.5 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+                    toolbar.toggles,
                     chipFade,
                   )}
                   data-quick-filters
@@ -795,7 +834,9 @@ export function CatalogSearchWorkspace({
                       page: 1,
                     })
                   }
-                  className="col-start-2 row-start-1 w-full sm:col-start-3 sm:w-auto"
+                  // As wide as "Mais populares" at least, not the 172px the
+                  // other scopes keep, which the six toggles need beside it.
+                  className={cn("w-full sm:w-auto sm:min-w-34", toolbar.sort)}
                 />
               </div>
               {chips.length > 0 && (

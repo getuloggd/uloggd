@@ -173,6 +173,76 @@ function VisibilityMark({
   );
 }
 
+/**
+ * What a tile shows in its picture's place when the file is gone: the row
+ * has no picture at all, or neither the small WebP nor the whole picture
+ * could be loaded. `frame` places it: the tile's own frame, or the whole of
+ * the link's.
+ */
+function ShotGone({ lang, frame }: { lang: UiLang; frame: string }) {
+  return (
+    <span
+      className={cn(
+        frame,
+        "grid place-content-center justify-items-center gap-1.5 p-2 text-center text-11 font-semibold text-muted",
+      )}
+    >
+      <ImageOff size={16} aria-hidden />
+      {tri(
+        lang,
+        "Imagem indisponível",
+        "Image unavailable",
+        "Imagen no disponible",
+      )}
+    </span>
+  );
+}
+
+/**
+ * A tile's picture: the small WebP, then the whole picture, then the state a
+ * capture with no file shows. Left to the browser, a file gone from storage
+ * was its broken-image glyph with the alt text (the description) spilling
+ * over the tile. A veil over a picture that is not there hides nothing, so it
+ * goes with the picture.
+ */
+function TilePicture({
+  shot,
+  picture,
+  alt,
+  veiled,
+  lang,
+}: {
+  shot: ScreenshotPreview;
+  picture: { src: string; fallback?: string };
+  alt: string;
+  veiled: boolean;
+  lang: UiLang;
+}) {
+  const [gone, setGone] = useState(false);
+  if (gone) return <ShotGone lang={lang} frame="absolute inset-0" />;
+  return (
+    <>
+      <SafeImage
+        src={picture.src}
+        fallbackSrc={picture.fallback}
+        onUnavailable={() => setGone(true)}
+        alt={alt}
+        fill
+        sizes="(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw"
+        unoptimized
+        // The context menu's "Ver imagem" opens the whole picture, not the
+        // tile's small one.
+        data-context-src={getMediaUrl(shot.image_url) || undefined}
+        className={cn(
+          "object-cover transition-transform duration-(--motion-enter) ease-(--ease-out) motion-reduce:transition-none",
+          veiled ? veiledPictureClass : "group-hover/shot:scale-[1.025]",
+        )}
+      />
+      {veiled && <SpoilerVeil lang={lang} sensitive={shot.sensitive} compact />}
+    </>
+  );
+}
+
 type SpoilerScope = "all" | "safe" | "spoilers";
 type Sort = "new" | "old";
 
@@ -189,10 +259,11 @@ type Sort = "new" | "old";
  * one read draws the grid rather than two that cannot overlap.
  *
  * Each tile draws the capture's small WebP (the whole picture when it has
- * none, or when the small one fails to load); its page and the viewer there
- * draw the whole picture. A spoiler or a sensitive capture is veiled, and a
- * spoiler's description stays on its page, behind its cover: under a veiled
- * tile, or as its alt text, it was the spoiler the veil was hiding.
+ * none, or when the small one fails to load, and "Imagem indisponível" when
+ * neither does); its page and the viewer there draw the whole picture. A
+ * spoiler or a sensitive capture is veiled, and a spoiler's description stays
+ * on its page, behind its cover: under a veiled tile, or as its alt text, it
+ * was the spoiler the veil was hiding.
  */
 export function ShotsGallery({
   username,
@@ -488,20 +559,7 @@ export function ShotsGallery({
             if (!picture.src)
               return (
                 <div key={shot.id} className={shotTileClass}>
-                  <span
-                    className={cn(
-                      shotFrameClass,
-                      "grid place-content-center justify-items-center gap-1.5 p-2 text-center text-11 font-semibold text-muted",
-                    )}
-                  >
-                    <ImageOff size={16} aria-hidden />
-                    {tri(
-                      lang,
-                      "Imagem indisponível",
-                      "Image unavailable",
-                      "Imagen no disponible",
-                    )}
-                  </span>
+                  <ShotGone lang={lang} frame={shotFrameClass} />
                   {gameLink}
                   {description}
                 </div>
@@ -555,32 +613,15 @@ export function ShotsGallery({
                       : ""
                   }`}
                 >
-                  <SafeImage
-                    src={picture.src}
-                    fallbackSrc={picture.fallback}
+                  <TilePicture
+                    shot={shot}
+                    picture={{ src: picture.src, fallback: picture.fallback }}
                     // Neutral when the picture is veiled: the description of
                     // a spoiler is the spoiler.
                     alt={(!veiled && shot.description) || name}
-                    fill
-                    sizes="(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw"
-                    unoptimized
-                    // The context menu's "Ver imagem" opens the whole picture,
-                    // not the tile's small one.
-                    data-context-src={getMediaUrl(shot.image_url) || undefined}
-                    className={cn(
-                      "object-cover transition-transform duration-(--motion-enter) ease-(--ease-out) motion-reduce:transition-none",
-                      veiled
-                        ? veiledPictureClass
-                        : "group-hover/shot:scale-[1.025]",
-                    )}
+                    veiled={veiled}
+                    lang={lang}
                   />
-                  {veiled && (
-                    <SpoilerVeil
-                      lang={lang}
-                      sensitive={shot.sensitive}
-                      compact
-                    />
-                  )}
                   <VisibilityMark shot={shot} lang={lang} />
                 </Link>
                 {gameLink}

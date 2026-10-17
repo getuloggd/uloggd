@@ -15,6 +15,11 @@ import { cn } from "@/shared/utils/utils";
  * four radii, three widths and z-indexes from 120 to 151, and only two of
  * them remembered the safe area. Plain functions in a plain module, so a
  * Server Component can call them too.
+ *
+ * A dialog that can open from inside another one (the phone drawer is a
+ * dialog, so anything its account menu opens) gives its overlay
+ * `forceRender`: Base UI skips a nested dialog's backdrop otherwise, and the
+ * dialog underneath stays bright around the sheet.
  */
 export function dialogBackdropClass(className?: string) {
   return cn(

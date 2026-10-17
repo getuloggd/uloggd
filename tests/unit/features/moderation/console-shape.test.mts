@@ -639,6 +639,44 @@ test("a picked case rides on every address, and keyboard steps write it once", a
 });
 
 /**
+ * Back and Forward: a pick sent over an address (`ChosenCase.behind`) held
+ * on when the history brought that very address back, and `sending` was
+ * trimmed only when the console's own addresses landed, so a navigation the
+ * router dropped stayed noted as on its way and was counted in every pick
+ * after it.
+ */
+test("Back and Forward make the address the truth again", async () => {
+  const shell = await read(`${COMPONENTS}/moderation-console.tsx`);
+  const listen = shell.indexOf(
+    'window.addEventListener("popstate", restored);',
+  );
+  assert.ok(listen > 0, "the console does not listen for Back and Forward");
+  const handler = shell.slice(shell.indexOf("function restored("), listen);
+  // The pick, a step still waiting and the addresses on their way all go.
+  assert.match(handler, /sending\.current = \[\];/);
+  assert.match(handler, /caseWriter\.current\?\.cancel\(\);/);
+  assert.match(handler, /setChosen\(null\);/);
+  assert.match(
+    shell.slice(listen),
+    /^window\.addEventListener\("popstate", restored\);\s*return \(\) => window\.removeEventListener\("popstate", restored\);\s*\}, \[\]\);/,
+  );
+  // Only for the entries the router restores: it skips one without its
+  // state (a fragment link's), which changes nothing on screen, and so
+  // does the console.
+  assert.match(handler, /if \(!event\.state\) return;/);
+  const router = await read(
+    "node_modules/next/dist/client/components/app-router.js",
+  );
+  const onPopState = router.slice(router.indexOf("const onPopState ="));
+  assert.ok(
+    /if \(!event\.state\) \{[\s\S]*?return;/.test(onPopState) &&
+      onPopState.indexOf("if (!event.state)") <
+        onPopState.indexOf("dispatchTraverseAction"),
+    "Next's router no longer skips a history entry without its state",
+  );
+});
+
+/**
  * A decision the server gave no time for was timed by the browser's clock,
  * which may be minutes off the server's: held by the read instead.
  */

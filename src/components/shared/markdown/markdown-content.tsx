@@ -348,6 +348,71 @@ type HastElement = {
   children?: HastElement[];
 };
 
+/**
+ * How deep a list sits in lists of its own kind, which picks its marker:
+ * discs, then circles, then squares; numbers, then letters, then roman
+ * numerals. Tailwind's base takes the markers off every list, and the
+ * stylesheet never gave them back, so a list read as indented lines and a
+ * list item covered by a spoiler as a bar floating in the text.
+ */
+const ListDepth = createContext({ ul: 0, ol: 0 });
+
+const LIST_MARKERS = {
+  ul: ["list-disc", "list-[circle]", "list-[square]"],
+  ol: ["list-decimal", "list-[lower-alpha]", "list-[lower-roman]"],
+} as const;
+
+/**
+ * A Markdown list: its marker for its depth, in the body text's dim step
+ * even inside a muted quote, since a number is text and dim is the step that
+ * reads at 4.5:1 in every theme (muted does not in onyx); its items 4px apart
+ * and the markers in the 20px it is indented by.
+ */
+function MarkdownList({
+  kind,
+  className,
+  start,
+  children,
+}: {
+  kind: "ul" | "ol";
+  className?: string;
+  start?: number;
+  children?: ReactNode;
+}) {
+  const depth = useContext(ListDepth);
+  const level = depth[kind];
+  const classes = cn(
+    className,
+    "grid gap-1 pl-5 marker:text-dim",
+    LIST_MARKERS[kind][level % LIST_MARKERS[kind].length],
+  );
+  return (
+    <ListDepth.Provider value={{ ...depth, [kind]: level + 1 }}>
+      {kind === "ol" ? (
+        <ol start={start} className={classes}>
+          {children}
+        </ol>
+      ) : (
+        <ul className={classes}>{children}</ul>
+      )}
+    </ListDepth.Provider>
+  );
+}
+
+/**
+ * A task item's checkbox is its marker, so it has no bullet besides. Read
+ * from the item itself: a review's schema drops the checkbox, and the item
+ * is then a plain one, with its bullet.
+ */
+function isTaskItem(node?: HastElement) {
+  const first = node?.children?.find((child) => child.type === "element");
+  const box =
+    first?.tagName === "p"
+      ? first.children?.find((child) => child.type === "element")
+      : first;
+  return box?.tagName === "input";
+}
+
 // Tags that keep a paragraph a paragraph; anything else forces a block wrapper.
 const INLINE_TAGS = new Set([
   "a",
@@ -964,6 +1029,50 @@ export function MarkdownContent({
           loading="lazy"
           style={sizeStyle(props)}
         />
+      ),
+      ul: ({
+        className,
+        children,
+      }: {
+        className?: string;
+        children?: ReactNode;
+      }) => (
+        <MarkdownList kind="ul" className={className}>
+          {children}
+        </MarkdownList>
+      ),
+      ol: ({
+        className,
+        start,
+        children,
+      }: {
+        className?: string;
+        start?: number;
+        children?: ReactNode;
+      }) => (
+        <MarkdownList kind="ol" className={className} start={start}>
+          {children}
+        </MarkdownList>
+      ),
+      li: ({
+        node,
+        className,
+        id,
+        children,
+      }: {
+        node?: HastElement;
+        className?: string;
+        id?: string;
+        children?: ReactNode;
+      }) => (
+        <li
+          id={id}
+          className={
+            cn(className, isTaskItem(node) && "list-none") || undefined
+          }
+        >
+          {children}
+        </li>
       ),
       table: ({ children }: { children?: ReactNode }) => (
         <div className="md-table-wrap">

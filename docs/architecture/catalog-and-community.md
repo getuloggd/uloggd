@@ -183,7 +183,11 @@ value reaches SQL as a parameter.
 - **The search page.** The toolbar over the results has "Filtros" (counting
   what the drawer set), the toggles of the definitions marked `quick` (Demos
   with spawnd's mark first, then released and coming soon, then played, in my
-  library and not played for somebody signed in) and the order. The Demos
+  library and not played for somebody signed in) and the order. On a phone
+  the toggles have a row under the other two; wider it is one row, from
+  621px for the three anybody has and from 55rem of results for the six of
+  somebody signed in, where they fit in every language
+  (`catalog-toolbar-classes.ts`, read by the route's skeleton too). The Demos
   count is the total of the same search with `demo=1`. Played and not played
   turn each other off, as released and coming soon do. The drawer holds
   every filter, by group, with "onde informado" beside the partial ones and

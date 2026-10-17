@@ -30,14 +30,42 @@ export function MfaChallengeFrame({ children }: { children: ReactNode }) {
   return <main className={frameClass}>{children}</main>;
 }
 
+/**
+ * The pill under the title that names the account owing its code, and its
+ * placeholder: one box, so both are as tall at every reading size (a 24px
+ * picture, 4px of padding and a 1px border; the 12px name is shorter).
+ */
+const accountPillBox =
+  "mt-3 mb-1 inline-flex max-w-full min-w-0 items-center gap-2 rounded-full border p-1 pr-3";
+
+export const mfaAccountClass = cn(
+  accountPillBox,
+  "border-line bg-raised text-12 font-semibold text-fg",
+);
+
+/** The pill while the browser's list says which account it is. */
+export function MfaAccountPlaceholder() {
+  return (
+    <span
+      className={cn(accountPillBox, "skeleton-block border-transparent")}
+      aria-hidden
+      data-account-placeholder
+    >
+      <span className="size-6 flex-none" />
+      <span className="h-3 w-28" />
+    </span>
+  );
+}
+
 /** One line of the title (24px, tight) and of the trust row (12px). */
 const titleLine = "flex h-7.5 items-center justify-center";
 const trustLine = "flex h-lh items-center justify-center";
 
 /**
- * The card before the form arrives: the mark, the title, the help lines,
- * the method picker, "Confiar neste dispositivo" when the page will offer it
- * (`trust`), six cells, the button and the way out. Hidden
+ * The card before the form arrives: the mark, the title, the account's pill
+ * when a session owes the code (`account`), the help lines, the method
+ * picker, "Confiar neste dispositivo" when the page will offer it (`trust`),
+ * six cells, the button and the way out. Hidden
  * rather than named, like the site's other route skeletons, and a div rather
  * than a second `main` beside the page Next streams in.
  *
@@ -50,7 +78,13 @@ const trustLine = "flex h-lh items-center justify-center";
  * and the trust row takes one line from 237px (289px): their 15px icons and
  * 18px box do not grow with the text, hence a rem part and a px part.
  */
-export function MfaChallengeSkeleton({ trust = false }: { trust?: boolean }) {
+export function MfaChallengeSkeleton({
+  trust = false,
+  account = false,
+}: {
+  trust?: boolean;
+  account?: boolean;
+}) {
   return (
     <div className={frameClass} aria-busy="true" aria-hidden>
       <div className={mfaCardClass}>
@@ -65,6 +99,7 @@ export function MfaChallengeSkeleton({ trust = false }: { trust?: boolean }) {
             <span className="skeleton-block h-6 w-1/3" />
           </span>
         </span>
+        {account && <MfaAccountPlaceholder />}
         {/* The help is held to two lines on the page, so the same height,
             and three where the card is too narrow for two (the larger
             reading sizes on a 320px phone). */}

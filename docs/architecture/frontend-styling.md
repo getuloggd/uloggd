@@ -199,7 +199,10 @@ of them instead of drawing a sixth look.
   Its open look keys on its own details (`[details[open]>&]:`), never on an
   open ancestor. The spoiler row's dashed edge is the controls' 3:1 outline
   (`border-field`, hovering to `border-field-hover`) in every theme; the
-  strong line colour all but vanished in dark and onyx.
+  strong line colour all but vanished in dark and onyx. Its 11px words (the
+  hint and the open row) are `text-dim`, the step that holds 4.5:1 on every
+  surface in all four themes; `text-muted` is 3.3:1 in onyx
+  (`spoiler-legibility.test.mts`).
 - **The warning tone** (`text-warning`, `bg-warning/10`) is the spoiler
   accent: the cover's icon tile, the switch row's tile, the revealed mark's
   trace and the moderation console's "Marcado como spoiler".
@@ -207,6 +210,9 @@ of them instead of drawing a sixth look.
   every theme) on a surface pill, with the same padding hidden and revealed so
   nothing reflows. Hidden it is a button named "Revelar spoiler"; revealing is
   one way, drops the role and the Tab stop, and leaves a faint warning trace.
+  Its focus ring is drawn on the inside edge of the box
+  (`-outline-offset-2`): the mark is a space away from the words beside it,
+  and a ring outside it ran into them.
   In Markdown a spoiler is covered line by line, since any line can start a
   list item, a quote or a heading that would end a single mark and leave the
   rest in the clear; the lines share a group, and revealing one reveals the
@@ -232,8 +238,12 @@ of them instead of drawing a sixth look.
   page (decided 2026-10-16) a spoiler is not a cover row: the picture keeps
   its place and shape, blurred under a veil that also says what it covers and
   how to reveal it (`SpoilerVeil` with `title`, on a darker scrim so those
-  words read over any picture), so a reveal moves nothing; the description
-  comes with it, and "Ocultar spoilers" over the picture covers it again.
+  words read over any picture), so a reveal moves nothing, and "Ocultar
+  spoilers" over the picture covers it again. A covered capture's
+  description is where a plain capture's is, in the card under the game,
+  and is neither drawn nor read out until the picture (or a sensitive
+  capture's cover) is revealed; it goes again when it is covered
+  (`ShotRevealScope`, decided 2026-10-17, so the page has one layout).
 - **One ask.** When a picture is both a spoiler and sensitive, the sensitive
   cover (or the veil's sensitive wording) is the only one, and says the
   spoilers too ("Também contém spoilers").

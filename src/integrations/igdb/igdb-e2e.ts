@@ -375,6 +375,23 @@ export function e2eOfficialGamesByHost(hosts: string[], now = Date.now()) {
   return { verified: true, byHost };
 }
 
+/**
+ * How many fixture games the search's "Jogos" tab counts for these words,
+ * capped as the real count is: the whole fixture catalogue, as the search
+ * reads it. The count used to read a list of sixty ids, so the tab said 60
+ * over "61 encontrados".
+ */
+export function e2eCountGames(query: string, cap: number) {
+  const needle = query.toLocaleLowerCase();
+  return Math.min(
+    cap,
+    allGames.filter(
+      (game) =>
+        query.length < 2 || game.name.toLocaleLowerCase().includes(needle),
+    ).length,
+  );
+}
+
 export function e2eGamesByIds(ids: number[]): Game[] {
   return allGames.filter((game) => ids.includes(game.id));
 }

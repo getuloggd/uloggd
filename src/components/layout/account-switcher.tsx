@@ -262,18 +262,24 @@ export function useAccountSwitcher(lang: UiLang, everyAccount: EveryAccount) {
   };
 }
 
+const AVATAR_SIZES = {
+  xs: ["size-6", 24],
+  sm: ["size-8", 32],
+  md: ["size-9", 36],
+} as const;
+
 /** A round picture of the account, or its letter. */
 export function AccountAvatar({
   account,
   size,
 }: {
   account: Pick<DeviceAccount, "avatar_url" | "username" | "display_name">;
-  size: "sm" | "md";
+  /** `xs` is the code page's account chip; `sm` a menu row; `md` a sheet's. */
+  size: "xs" | "sm" | "md";
 }) {
   // A square whatever the photo: the base style lets an image keep its own
   // proportions, so the size is set in CSS and the photo cropped.
-  const box = size === "sm" ? "size-8" : "size-9";
-  const pixels = size === "sm" ? 32 : 36;
+  const [box, pixels] = AVATAR_SIZES[size];
   return account.avatar_url ? (
     <Image
       className={cn(
@@ -582,7 +588,11 @@ export function AccountsDialog({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className={dialogBackdropClass()} />
+        {/* Forced: on a phone the sheet opens from inside the drawer's own
+            dialog, and Base UI draws a nested dialog's backdrop only when
+            told to. Without it the drawer's links stayed bright right above
+            the sheet, which read as part of the drawer. */}
+        <Dialog.Overlay className={dialogBackdropClass()} forceRender />
         <Dialog.Content
           className={dialogPopupClass({ size: "sm" })}
           data-accounts-dialog={shown}

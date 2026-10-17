@@ -7,7 +7,11 @@
  */
 import { persistentCatalogue } from "@/features/catalog/server/persistent-catalog";
 import { baseGameOf, getGamesByIds } from "@/integrations/igdb/igdb";
-import { e2eGameBySlug, searchE2eCatalog } from "@/integrations/igdb/igdb-e2e";
+import {
+  e2eCountGames,
+  e2eGameBySlug,
+  searchE2eCatalog,
+} from "@/integrations/igdb/igdb-e2e";
 import { readCatalogFilters } from "@/features/catalog/catalog-filters";
 
 // Stored documents keep `game_type` as an id (catalog-repository.ts); an
@@ -36,8 +40,12 @@ const cards = new Map([
 const games = await getGamesByIds([1, 2, 3, 4]);
 const expansion = e2eGameBySlug("e2e-game-45");
 const main = e2eGameBySlug("e2e-game-1");
-const expansions = await searchE2eCatalog(
-  readCatalogFilters(new URLSearchParams("types=2")),
+// What the "Jogos" tab counts against what the search finds, for the whole
+// fixture catalogue and for words that reach its last game.
+const [expansions, everything, sixties] = await Promise.all(
+  ["types=2", "", "q=game+6"].map((search) =>
+    searchE2eCatalog(readCatalogFilters(new URLSearchParams(search))),
+  ),
 );
 
 console.log(
@@ -57,6 +65,12 @@ console.log(
       },
       main: main && { type: main.type, parent: main.parent },
       expansionsFound: expansions.games.map((game) => game.slug),
+      counted: {
+        everything: e2eCountGames("", 1000),
+        sixties: e2eCountGames("game 6", 1000),
+        capped: e2eCountGames("", 10),
+      },
+      found: { everything: everything.total, sixties: sixties.total },
     },
   }),
 );

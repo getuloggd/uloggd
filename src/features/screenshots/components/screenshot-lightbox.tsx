@@ -1,14 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import { Expand, Eye } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { Expand, Eye, ImageOff } from "lucide-react";
+import { useRef, useState } from "react";
 import { MediaLightbox } from "@/features/media/components/media-lightbox";
 import { SafeImage } from "@/features/media/components/safe-image";
 import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
+import { ShotCover, useShotReveal } from "./shot-reveal";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
@@ -118,6 +119,27 @@ export function ScreenshotLightbox({
 }
 
 /**
+ * What a capture's page shows in the picture's place when its file is gone:
+ * the row has no picture, or the picture it names could not be loaded. The
+ * author, the game, the words and the thread are all still there.
+ */
+export function ShotUnavailable({ lang }: { lang: UiLang }) {
+  return (
+    <div className="grid min-h-60 place-content-center justify-items-center gap-2 bg-page p-6 text-center text-12 text-muted">
+      <ImageOff size={22} aria-hidden />
+      <p className="m-0">
+        {tri(
+          lang,
+          "Esta imagem não está mais disponível.",
+          "This image is no longer available.",
+          "Esta imagen ya no está disponible.",
+        )}
+      </p>
+    </div>
+  );
+}
+
+/**
  * The picture on a capture's own page, as large as the column allows, and a
  * press away from the full-screen viewer (zoom from the pointer, pan, the
  * + / - / 0 keys). It was a bare image: nothing opened it on the page, so on
@@ -128,8 +150,12 @@ export function ScreenshotLightbox({
  * here instead, where the picture is: blurred in its own box under the veil,
  * which says what it covers, so revealing it moves nothing. The first press
  * reveals it, the next opens the viewer, as in the feed; "Ocultar spoilers"
- * covers it again. What the spoiler also covers (`covered`, the
- * description) shows with the picture.
+ * covers it again. Inside the page's `ShotRevealScope` the reveal is the
+ * page's, so the description in the card comes and goes with the picture.
+ *
+ * A file that cannot be loaded is the page's "no longer available" state, as
+ * a row with no file is, behind the spoiler row when it is a spoiler; the
+ * frame used to stay black with the browser's broken-image glyph in a corner.
  */
 export function ShotViewer({
   id,
@@ -140,7 +166,6 @@ export function ShotViewer({
   title,
   lang,
   spoilers = false,
-  covered,
 }: {
   id: string;
   url: string;
@@ -151,13 +176,26 @@ export function ShotViewer({
   title: string;
   lang: UiLang;
   spoilers?: boolean;
-  /** Under the picture, and only once a spoiler is revealed. */
-  covered?: ReactNode;
 }) {
   const [active, setActive] = useState<number | null>(null);
-  const [revealed, setRevealed] = useState(false);
+  const scope = useShotReveal();
+  const [own, setOwn] = useState(false);
+  const revealed = scope ? scope.revealed : own;
+  const setRevealed = scope ? scope.setRevealed : setOwn;
+  const [failed, setFailed] = useState(false);
   const picture = useRef<HTMLButtonElement>(null);
   const veiled = spoilers && !revealed;
+  if (failed) {
+    const gone = <ShotUnavailable lang={lang} />;
+    // The row starts closed and tells the page so, whatever the veil said.
+    return spoilers ? (
+      <ShotCover sensitive={false} spoilers lang={lang}>
+        {gone}
+      </ShotCover>
+    ) : (
+      gone
+    );
+  }
   return (
     <>
       <div className="relative">
@@ -199,6 +237,7 @@ export function ShotViewer({
             sizes="(max-width: 880px) 100vw, (max-width: 1100px) 880px, 1020px"
             priority
             unoptimized
+            onError={() => setFailed(true)}
             className={cn(
               "mx-auto block h-auto max-h-[78dvh] w-full object-contain transition-[scale,filter] duration-(--motion-enter) min-[1100px]:max-h-[min(82dvh,820px)]",
               veiled && veiledPictureClass,
@@ -235,7 +274,6 @@ export function ShotViewer({
           </button>
         )}
       </div>
-      {(!spoilers || revealed) && covered}
       <MediaLightbox
         items={[{ id, url, alt }]}
         active={active}

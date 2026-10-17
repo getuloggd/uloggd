@@ -354,11 +354,77 @@ test.describe("screenshot gallery", () => {
       name: "Abrir captura em tela cheia",
     });
     expect(await open.boundingBox()).toEqual(before);
-    await expect(main).toContainText("the final boss falls");
+    // In the card under the game, where every plain capture has it, not in
+    // a box of its own under the picture.
+    await expect(main.locator(".screenshot-game + p")).toHaveText(
+      "the final boss falls",
+    );
+    await expect(main.locator("article").first()).not.toContainText(
+      "the final boss falls",
+    );
     await page.getByRole("button", { name: "Ocultar spoilers" }).click();
     await expect(veil).toBeVisible();
     await expect(main).not.toContainText("the final boss falls");
     await expect(reveal).toBeFocused();
+  });
+
+  /**
+   * A capture whose file went missing from storage. The tile showed the
+   * browser's broken-image glyph with the description spilling over it as
+   * alt text, and the capture's page an empty black frame.
+   */
+  test("a capture whose file is gone says so on its tile and its page", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const owner = await createAccount("shotsgone");
+    accounts.push(owner);
+    const shot = await giveScreenshot(owner, {
+      game: 1,
+      description: "a capture whose file is gone",
+    });
+    // With a small WebP too, so the tile tries both before it gives up.
+    await fixtureQuery(
+      owner,
+      `update public.screenshots
+          set thumbnail_url = 'screenshots/' || profile_id || '/' || gen_random_uuid() || '.webp',
+              thumbnail_width = 640, thumbnail_height = 480
+        where profile_id = $1 and id = $2`,
+      [owner.id, shot.id],
+    );
+    const tried = new Set<string>();
+    await page.route("**/screenshots/*/*.webp", (route) => {
+      tried.add("thumbnail");
+      return route.fulfill({ status: 404, body: "" });
+    });
+    await page.route("https://cdn.imgchest.com/files/e2e-*.png", (route) => {
+      tried.add("picture");
+      return route.fulfill({ status: 404, body: "" });
+    });
+
+    await page.goto(`/pt-BR/shots/${owner.username}`);
+    const tile = page.locator(".screenshot-gallery-slot");
+    await expect(tile).toHaveCount(1, { timeout: 30_000 });
+    await expect(tile.getByText("Imagem indisponível")).toBeVisible();
+    expect([...tried].sort()).toEqual(["picture", "thumbnail"]);
+    await expect(tile.locator("img")).toHaveCount(0);
+    // Still a way to the capture's page, its words and its thread.
+    await expect(
+      tile.getByRole("link", { name: "Abrir captura de E2E Game 01" }),
+    ).toBeVisible();
+
+    await page.goto(`/pt-BR/shot/${shot.public_id}`);
+    const main = page.locator("main.screenshot-page");
+    await expect(
+      main.getByText("Esta imagem não está mais disponível."),
+    ).toBeVisible();
+    await expect(main.locator("article").first().locator("img")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Abrir captura em tela cheia" }),
+    ).toHaveCount(0);
+    await expect(main.locator(".screenshot-game + p")).toHaveText(
+      "a capture whose file is gone",
+    );
   });
 
   /**
