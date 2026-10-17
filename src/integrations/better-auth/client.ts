@@ -7,8 +7,27 @@ import {
   lastLoginMethodClient,
 } from "better-auth/client/plugins";
 import { passkeyClient } from "@better-auth/passkey/client";
+import { noticeStaleAccount, viewerHeaders } from "@/shared/api/viewer-fetch";
 
 export const authClient = createAuthClient({
+  // Every write names the account the page was rendered for, as the API
+  // client and `viewerFetch` do, so a tab left open on another account is
+  // refused (409 `account_changed`, `stale-viewer.ts`) rather than changing
+  // whichever account is active now; the refusal offers the reload. The
+  // sign-ins carry it too, and the server leaves them unchecked. These run
+  // on every call, whatever hooks a call passes itself (Better Auth installs
+  // them as a fetch plugin of their own).
+  fetchOptions: {
+    onRequest: (context) => {
+      const method = context.method.toUpperCase();
+      if (method === "GET" || method === "HEAD") return;
+      for (const [name, value] of Object.entries(viewerHeaders()))
+        context.headers.set(name, value);
+    },
+    onError: (context) => {
+      noticeStaleAccount(context.response.status, context.error);
+    },
+  },
   plugins: [
     twoFactorClient(),
     passkeyClient(),

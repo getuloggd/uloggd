@@ -31,6 +31,7 @@ import {
 import { hashPassword, verifyPassword, needsPasswordRehash } from "./password";
 import { MAX_DEVICE_ACCOUNTS } from "./cookies";
 import { deviceAccounts, MULTI_SESSION_HTTP_PATHS } from "./device-accounts";
+import { staleViewerPlugin } from "./stale-viewer";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 type Environment = Record<string, string | undefined>;
@@ -630,6 +631,9 @@ export function createUloggdAuth(
           "/passkey/verify-authentication",
         ],
       }),
+      // Before the assurance gates: a tab left on another account is told to
+      // reload, not to give a code or sign in again.
+      staleViewerPlugin(),
       assurancePlugin(database),
       passwordPromotion,
       lastLoginMethod({ cookieName: "uloggd.last_used_login_method" }),

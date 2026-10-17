@@ -269,22 +269,51 @@ own cookies.
   account.
 - **Stale tabs.** The locale layout writes the active session's profile id
   (also while it owes its code) into `<meta name="uloggd-viewer">`, and
-  every write the browser sends to a session route names it as
-  `X-Uloggd-Viewer`: the site's API client (`src/shared/api/api-client.ts`)
-  on v1, and `viewerFetch` and `viewerHeaders`
-  (`src/shared/api/viewer-fetch.ts`) everywhere else (the uploads, their
-  `XMLHttpRequest`s included, the moderation console, the account's own
-  routes, the Backloggd import, view history, the Arcade player).
-  `apiRoute` refuses a session write whose header names another account
-  with 409 `conflict`, `reason: "account_changed"`, before the handler runs
-  (`isAccountChanged` reads it in the browser). The site's routes outside v1
-  that read the session themselves answer 409 `{ error: "account_changed" }`
-  the same way, right after reading it (`staleViewer` in
-  `src/server/api/stale-viewer.ts`); a unit test reads every such route and
-  every browser write for it. No header is no check (the previous build, the
-  sign-out forms), reads are never checked, and API keys never are. A switch
-  reloads the tab it happens in, so the meta always names the account the
-  page shows.
+  every write the browser sends names it as `X-Uloggd-Viewer`: the site's
+  API client (`src/shared/api/api-client.ts`) on v1; `viewerFetch` and
+  `viewerHeaders` (`src/shared/api/viewer-fetch.ts`) on the site's other
+  routes (the uploads, their `XMLHttpRequest`s included, the moderation
+  console, the account's own routes, the Backloggd import, view history, the
+  Arcade player); and Better Auth's client
+  (`src/integrations/better-auth/client.ts`, its `fetchOptions.onRequest`)
+  on every call to `/api/auth` that is not a GET. A switch reloads the tab
+  it happens in, so the meta always names the account the page shows. No
+  header is no check (the previous build, the sign-out forms, a provider's
+  callback), nor is no session (the endpoint decides); reads are never
+  checked, and API keys never are. The browser reads every refusal as the
+  reload prompt (`viewerFetch`, the API client, and the auth client's
+  `onError`). Unit tests read every such route, every browser `fetch` write
+  and every `authClient` call, and run the auth client's calls and Better
+  Auth's endpoints for real. A session write whose header names another
+  account than the active session's is refused before anything runs, in
+  three places:
+  - `apiRoute` (v1): 409 `conflict`, `reason: "account_changed"`
+    (`isAccountChanged` reads it in the browser);
+  - the site's routes outside v1 that read the session themselves: 409
+    `{ error: "account_changed" }`, right after reading it (`staleViewer` in
+    `src/server/api/stale-viewer.ts`);
+  - Better Auth's endpoints: the same 409 `{ error: "account_changed" }`,
+    with Better Auth's `code: "ACCOUNT_CHANGED"` and a `message` beside it,
+    from a before hook (`staleViewerPlugin` in
+    `src/integrations/better-auth/stale-viewer.ts`) installed ahead of the
+    second-factor and recent sign-in gates, so a stale tab is told to
+    reload rather than to give a code. It checks every write there (other
+    sessions signed out, the email, the password, the profile, passkeys
+    added, renamed or removed, two-factor on or off, recovery codes,
+    providers linked or unlinked, the account deleted) and any endpoint an
+    upgrade adds, except those of signing in or changing accounts, which a
+    page sends while another account or none is active and which act on a
+    new session, a code the active session owes, an address or a link's
+    token: `/sign-in/*`, `/sign-up/*`, the providers' `/callback/*`, the
+    code step (`/two-factor/verify-totp`, `/two-factor/verify-backup-code`,
+    `/two-factor/verify-otp`, `/two-factor/send-otp`), the passkey sign-in
+    (`/passkey/verify-authentication`), `/sign-out` (every account),
+    `/send-verification-email`, `/request-password-reset`,
+    `/reset-password`, and `/get-session` taken as POST. Only over HTTP:
+    the server's own `auth.api` calls come from site routes that make the
+    check first. A passkey's registration options are a GET, so a stale tab
+    still opens the authenticator; it is the verification that is refused,
+    and nothing reaches the account.
 - **The menus.** "Mudar de conta" sits in every account menu (the sidebar's,
   the phone drawer's and the developer portal's;
   `src/components/layout/account-switcher.tsx`): a submenu where there is

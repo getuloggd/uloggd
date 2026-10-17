@@ -10,6 +10,7 @@ import {
   viewerHeaders,
 } from "@/shared/api/viewer-fetch";
 import { staleViewer } from "@/server/api/stale-viewer";
+import type { authClient as AuthClient } from "@/integrations/better-auth/client";
 
 /**
  * The stale-tab guard beyond v1. `apiRoute` refuses a session write that
@@ -19,7 +20,10 @@ import { staleViewer } from "@/server/api/stale-viewer";
  * routes), and those sent no header and checked none: a tab left on one
  * account decided reports, deleted captures or changed a picture as
  * whichever account was active. `viewerFetch` and `viewerHeaders` name the
- * page's account there; `staleViewer` refuses it on the routes.
+ * page's account there; `staleViewer` refuses it on the routes. Better
+ * Auth's client writes to /api/auth with a fetch of its own, which the scan
+ * below cannot see: its calls are read separately and run through the real
+ * client (`stale-viewer.test.mts` tests the server's side).
  */
 
 const A = "00000000-0000-4000-8000-00000000000a";
@@ -246,4 +250,253 @@ test("every site route outside v1 that writes as the session checks the page's a
     }
   }
   assert.deepEqual(unchecked, []);
+});
+
+type Client = typeof AuthClient;
+
+/**
+ * Each `authClient` call the site makes, as a call that can run here. A new
+ * call in `src` fails the scan below until it is added: to this list when it
+ * reaches the server, or to NOT_REQUESTS when it does not.
+ */
+const AUTH_CALLS: Record<string, (client: Client) => Promise<unknown>> = {
+  getSession: (client) => client.getSession(),
+  revokeOtherSessions: (client) => client.revokeOtherSessions(),
+  changeEmail: (client) => client.changeEmail({ newEmail: "new@example.com" }),
+  changePassword: (client) =>
+    client.changePassword({ currentPassword: "old-1", newPassword: "new-1" }),
+  resetPassword: (client) =>
+    client.resetPassword({ newPassword: "new-1", token: "token" }),
+  requestPasswordReset: (client) =>
+    client.requestPasswordReset({ email: "a@example.com" }),
+  sendVerificationEmail: (client) =>
+    client.sendVerificationEmail({ email: "a@example.com" }),
+  "signIn.email": (client) =>
+    client.signIn.email({ email: "a@example.com", password: "secret-1" }),
+  "signIn.social": (client) => client.signIn.social({ provider: "google" }),
+  "signIn.passkey": (client) => client.signIn.passkey(),
+  "signUp.email": (client) =>
+    client.signUp.email({
+      email: "a@example.com",
+      password: "secret-1",
+      name: "A",
+    }),
+  "passkey.addPasskey": (client) => client.passkey.addPasskey({ name: "Key" }),
+  "passkey.deletePasskey": (client) =>
+    client.passkey.deletePasskey({ id: "key" }),
+  "passkey.updatePasskey": (client) =>
+    client.passkey.updatePasskey({ id: "key", name: "Key" }),
+  "passkey.listUserPasskeys": (client) => client.passkey.listUserPasskeys(),
+  "twoFactor.enable": (client) => client.twoFactor.enable({ password: "p-1" }),
+  "twoFactor.disable": (client) =>
+    client.twoFactor.disable({ password: "p-1" }),
+  "twoFactor.generateBackupCodes": (client) =>
+    client.twoFactor.generateBackupCodes({ password: "p-1" }),
+  "twoFactor.verifyTotp": (client) =>
+    client.twoFactor.verifyTotp({ code: "000000" }),
+  "twoFactor.verifyBackupCode": (client) =>
+    client.twoFactor.verifyBackupCode({ code: "backup" }),
+};
+const NOT_REQUESTS: Record<string, string> = {
+  useSession: "a React hook over the session getSession reads",
+  getLastUsedLoginMethod: "reads a cookie in the browser",
+};
+
+type AuthRequest = { method: string; path: string; viewer: string | null };
+
+/**
+ * The client keeps the fetch it finds when it is created, for the life of
+ * the module: this one, which hands each request to the page of the test
+ * running now.
+ */
+const authFetch: { to: typeof fetch } = {
+  to: async () => Response.json({}),
+};
+const forwardAuthFetch: typeof fetch = (input, init) =>
+  authFetch.to(input, init);
+
+/**
+ * The real auth client in a page rendered for A, with a fetch that records
+ * what it is sent and answers with `state.answer`, and a WebAuthn that
+ * always says yes, so the passkey ceremonies reach their second request.
+ */
+async function authPage() {
+  const fired = page(A);
+  Object.assign(globalThis.window as object, {
+    location: new URL("http://localhost:3100/pt-BR/settings"),
+  });
+  const sent: AuthRequest[] = [];
+  const state = {
+    answer: (requestPath: string): Response =>
+      requestPath.endsWith("/passkey/generate-register-options")
+        ? Response.json({
+            challenge: "AAAA",
+            user: { id: "AAAA", name: "a", displayName: "a" },
+            rp: { name: "uloggd", id: "localhost" },
+            pubKeyCredParams: [],
+          })
+        : requestPath.endsWith("/passkey/generate-authenticate-options")
+          ? Response.json({ challenge: "AAAA" })
+          : Response.json({}),
+  };
+  authFetch.to = async (input, init) => {
+    const url = new URL(
+      input instanceof Request ? input.url : String(input),
+      "http://localhost:3100",
+    );
+    sent.push({
+      method: (init?.method ?? "GET").toUpperCase(),
+      path: url.pathname,
+      viewer: new Headers(init?.headers).get(VIEWER_HEADER),
+    });
+    return state.answer(url.pathname);
+  };
+  globalThis.fetch = forwardAuthFetch;
+  const buffer = new Uint8Array([1, 2, 3]).buffer;
+  const credential = {
+    id: "AQID",
+    rawId: buffer,
+    type: "public-key",
+    authenticatorAttachment: "platform",
+    getClientExtensionResults: () => ({}),
+  };
+  Object.assign(globalThis, {
+    PublicKeyCredential: function PublicKeyCredential() {},
+  });
+  Object.defineProperty(globalThis.navigator, "credentials", {
+    configurable: true,
+    value: {
+      create: async () => ({
+        ...credential,
+        response: { attestationObject: buffer, clientDataJSON: buffer },
+      }),
+      get: async () => ({
+        ...credential,
+        response: {
+          authenticatorData: buffer,
+          clientDataJSON: buffer,
+          signature: buffer,
+          userHandle: null,
+        },
+      }),
+    },
+  });
+  const { authClient } = await import("@/integrations/better-auth/client");
+  return { authClient, sent, fired, state };
+}
+
+function leaveAuthPage(fetchBefore: typeof fetch) {
+  globalThis.fetch = fetchBefore;
+  leave();
+  delete (globalThis as { PublicKeyCredential?: unknown }).PublicKeyCredential;
+  delete (globalThis.navigator as { credentials?: unknown }).credentials;
+}
+
+/** Every `authClient.<call>(` in the site's code, by its dotted name. */
+async function authClientCalls() {
+  const found = new Map<string, string>();
+  for (const file of await sources("src")) {
+    if (file === "src/integrations/better-auth/client.ts") continue;
+    const source = await readFile(file, "utf8");
+    for (const match of source.matchAll(/\bauthClient((?:\.[\w$]+)+)\(/g))
+      found.set(match[1].slice(1), file);
+  }
+  return found;
+}
+
+test("every call the site makes through Better Auth's client names the page's account on its writes", async () => {
+  const fetchBefore = globalThis.fetch;
+  try {
+    // One client: another would send its writes without the header.
+    const clients: string[] = [];
+    for (const file of await sources("src"))
+      if (/\bcreateAuthClient\(/.test(await readFile(file, "utf8")))
+        clients.push(file);
+    assert.deepEqual(clients, ["src/integrations/better-auth/client.ts"]);
+
+    const calls = await authClientCalls();
+    const unknown = [...calls]
+      .filter(([name]) => !(name in AUTH_CALLS) && !(name in NOT_REQUESTS))
+      .map(([name, file]) => `${file}: authClient.${name}`);
+    assert.deepEqual(unknown, []);
+    // The writes a stale tab sent as whichever account was active.
+    for (const name of [
+      "revokeOtherSessions",
+      "changeEmail",
+      "passkey.addPasskey",
+      "passkey.deletePasskey",
+      "passkey.updatePasskey",
+    ])
+      assert.ok(calls.has(name), `the site no longer calls ${name}`);
+
+    const { authClient, sent } = await authPage();
+    for (const name of calls.keys()) {
+      if (name in NOT_REQUESTS) continue;
+      sent.length = 0;
+      await AUTH_CALLS[name](authClient);
+      assert.ok(sent.length > 0, `${name} sent nothing`);
+      for (const request of sent)
+        assert.equal(
+          request.viewer,
+          request.method === "GET" ? null : A,
+          `${name}: ${request.method} ${request.path}`,
+        );
+    }
+
+    // Those writes, by what reached the server.
+    const exchanged = async (call: (client: Client) => Promise<unknown>) => {
+      sent.length = 0;
+      await call(authClient);
+      return sent.map(
+        (request) => `${request.method} ${request.path} ${request.viewer}`,
+      );
+    };
+    assert.deepEqual(await exchanged(AUTH_CALLS.revokeOtherSessions), [
+      `POST /api/auth/revoke-other-sessions ${A}`,
+    ]);
+    assert.deepEqual(await exchanged(AUTH_CALLS.changeEmail), [
+      `POST /api/auth/change-email ${A}`,
+    ]);
+    assert.deepEqual(await exchanged(AUTH_CALLS["passkey.addPasskey"]), [
+      "GET /api/auth/passkey/generate-register-options null",
+      `POST /api/auth/passkey/verify-registration ${A}`,
+    ]);
+    assert.deepEqual(await exchanged(AUTH_CALLS["passkey.deletePasskey"]), [
+      `POST /api/auth/passkey/delete-passkey ${A}`,
+    ]);
+    assert.deepEqual(await exchanged(AUTH_CALLS["passkey.updatePasskey"]), [
+      `POST /api/auth/passkey/update-passkey ${A}`,
+    ]);
+  } finally {
+    leaveAuthPage(fetchBefore);
+  }
+});
+
+test("a write Better Auth refuses as stale asks the page for a reload, and the caller still reads its error", async () => {
+  const fetchBefore = globalThis.fetch;
+  try {
+    const { authClient, fired, state } = await authPage();
+    state.answer = () =>
+      Response.json(
+        {
+          error: "account_changed",
+          code: "ACCOUNT_CHANGED",
+          message: "This page was opened for another account.",
+        },
+        { status: 409 },
+      );
+    const { error } = await authClient.revokeOtherSessions();
+    assert.equal(error?.status, 409);
+    assert.deepEqual(fired, [ACCOUNT_STALE_EVENT]);
+    // Better Auth's other refusals are the caller's own business.
+    state.answer = () =>
+      Response.json(
+        { code: "MFA_REQUIRED", message: "Complete two-factor verification." },
+        { status: 403 },
+      );
+    await authClient.revokeOtherSessions();
+    assert.deepEqual(fired, [ACCOUNT_STALE_EVENT]);
+  } finally {
+    leaveAuthPage(fetchBefore);
+  }
 });
