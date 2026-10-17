@@ -1,12 +1,4 @@
-/* Reviews workspace: the hero, the archive stream and its placeholders. */
-.reviews-page .workspace-hero,
-.reviews-page .workspace-hero-content {
-  min-height: 304px;
-}
-.reviews-page .workspace-hero-content {
-  padding-top: 108px;
-  padding-bottom: 28px;
-}
+/* Reviews workspace: the archive stream and its placeholders. */
 .reviews-workspace {
   width: 100%;
   max-width: var(--page-max);
@@ -123,36 +115,7 @@
   width: 84px;
   height: 30px;
 }
-@media (max-width: 760px) {
-  .reviews-page .workspace-hero,
-  .reviews-page .workspace-hero-content {
-    min-height: 276px;
-  }
-  .reviews-page .workspace-hero-content {
-    padding-top: 88px;
-  }
-}
 @media (max-width: 620px) {
-  .reviews-page .workspace-hero,
-  .reviews-page .workspace-hero-content {
-    min-height: 268px;
-  }
-  .reviews-page .workspace-hero-content {
-    padding: 84px 16px 18px;
-  }
-  .reviews-page .workspace-hero-stats {
-    grid-auto-flow: column;
-    grid-template-columns: repeat(4, minmax(78px, 1fr));
-    overflow-x: auto;
-  }
-  .reviews-page .workspace-hero-stats > div,
-  .reviews-page .workspace-hero-stats > div:nth-child(n + 3) {
-    border-top: 0;
-    border-left: 1px solid var(--shell-line);
-  }
-  .reviews-page .workspace-hero-stats > div:first-child {
-    border-left: 0;
-  }
   .activity-stream[data-display="archive"] .activity-entry {
     padding: 14px;
   }

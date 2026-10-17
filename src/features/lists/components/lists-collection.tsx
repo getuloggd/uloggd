@@ -2,11 +2,12 @@
 
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 
-import * as Select from "@/components/ui/select";
+import {
+  FilterSelect,
+  type FilterOption,
+} from "@/components/shared/filter-select";
 import {
   ArrowDownAZ,
-  Check,
-  ChevronDown,
   Clock3,
   Filter,
   Gamepad2,
@@ -20,6 +21,7 @@ import {
   Search,
   X,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { usePathname } from "next/navigation";
@@ -41,6 +43,23 @@ import { LoadError } from "@/components/ui/load-error";
 
 type Mode = "ALL" | "RANKED" | "COLLECTION" | "TIERLIST";
 type Visibility = ListVisibility | "ALL";
+
+/** A filter's choices, each with its mark, as the filter row draws them. */
+type MarkedOption = { value: string; label: string; icon: LucideIcon };
+
+function filterOptions(options: MarkedOption[]): FilterOption[] {
+  return options.map(({ value, label, icon: Icon }) => ({
+    value,
+    label,
+    icon: <Icon size={14} aria-hidden />,
+  }));
+}
+
+/** The mark of the choice in force, beside its filter's name. */
+function chosenMark(options: MarkedOption[], value: string) {
+  const Icon = options.find((option) => option.value === value)?.icon;
+  return Icon ? <Icon size={14} aria-hidden /> : null;
+}
 
 type Filters = {
   visibility: Visibility;
@@ -500,147 +519,45 @@ export function ListsCollection({
             </button>
             <SearchSubmit lang={lang} pending={loading} />
           </form>
-          <label className="lists-toolbar-select">
-            <span>{tri(lang, "Tipo", "Kind", "Tipo")}</span>
-            <Select.Root
-              value={filters.mode}
-              onValueChange={(value) =>
-                setFilters((prev) => ({ ...prev, mode: value as Mode }))
-              }
-            >
-              <Select.Trigger className="editor-select-trigger">
-                <Select.Value>
-                  {modeOptions.find((o) => o.value === filters.mode)?.label}
-                </Select.Value>
-                <Select.Icon>
-                  <ChevronDown size={14} />
-                </Select.Icon>
-              </Select.Trigger>
-              <Select.Portal>
-                <Select.Content
-                  className="editor-select-menu"
-                  position="popper"
-                  sideOffset={6}
-                  collisionPadding={12}
-                >
-                  <Select.Viewport>
-                    {modeOptions.map(({ value, label, icon: Icon }) => (
-                      <Select.Item
-                        key={value}
-                        value={value}
-                        className="editor-select-option"
-                      >
-                        <Icon size={14} />
-                        <Select.ItemText>{label}</Select.ItemText>
-                        <Select.ItemIndicator>
-                          <Check size={13} />
-                        </Select.ItemIndicator>
-                      </Select.Item>
-                    ))}
-                  </Select.Viewport>
-                </Select.Content>
-              </Select.Portal>
-            </Select.Root>
-          </label>
+          {/* The filter row every workspace draws (the captures', the
+              library's): what each select chooses named inside it, before
+              the value, so the row reads on a phone without a label over
+              each, and the current choice's mark beside it. */}
+          <FilterSelect
+            icon={chosenMark(modeOptions, filters.mode)}
+            label={tri(lang, "Tipo", "Kind", "Tipo")}
+            value={filters.mode}
+            options={filterOptions(modeOptions)}
+            onChange={(value) =>
+              setFilters((prev) => ({ ...prev, mode: value as Mode }))
+            }
+          />
           {/* The owner's alone: a visitor has nothing to filter, since
                 the policies answer with the public ones whatever is asked
                 for. */}
           {owner && !shared && (
-            <label className="lists-toolbar-select">
-              <span>{t.visibility}</span>
-              <Select.Root
-                value={filters.visibility}
-                onValueChange={(value) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    visibility: value as Visibility,
-                  }))
-                }
-              >
-                <Select.Trigger className="editor-select-trigger">
-                  <Select.Value>
-                    {
-                      visibilityOptions.find(
-                        (o) => o.value === filters.visibility,
-                      )?.label
-                    }
-                  </Select.Value>
-                  <Select.Icon>
-                    <ChevronDown size={14} />
-                  </Select.Icon>
-                </Select.Trigger>
-                <Select.Portal>
-                  <Select.Content
-                    className="editor-select-menu"
-                    position="popper"
-                    sideOffset={6}
-                    collisionPadding={12}
-                  >
-                    <Select.Viewport>
-                      {visibilityOptions.map(({ value, label, icon: Icon }) => (
-                        <Select.Item
-                          key={value}
-                          value={value}
-                          className="editor-select-option"
-                        >
-                          <Icon size={14} />
-                          <Select.ItemText>{label}</Select.ItemText>
-                          <Select.ItemIndicator>
-                            <Check size={13} />
-                          </Select.ItemIndicator>
-                        </Select.Item>
-                      ))}
-                    </Select.Viewport>
-                  </Select.Content>
-                </Select.Portal>
-              </Select.Root>
-            </label>
-          )}
-          <label className="lists-toolbar-select">
-            <span>{t.sort}</span>
-            <Select.Root
-              value={filters.sort}
-              onValueChange={(value) =>
+            <FilterSelect
+              icon={chosenMark(visibilityOptions, filters.visibility)}
+              label={t.visibility}
+              value={filters.visibility}
+              options={filterOptions(visibilityOptions)}
+              onChange={(value) =>
                 setFilters((prev) => ({
                   ...prev,
-                  sort: value as ListSort,
+                  visibility: value as Visibility,
                 }))
               }
-            >
-              <Select.Trigger className="editor-select-trigger">
-                <Select.Value>
-                  {sortOptions.find((o) => o.value === filters.sort)?.label}
-                </Select.Value>
-                <Select.Icon>
-                  <ChevronDown size={14} />
-                </Select.Icon>
-              </Select.Trigger>
-              <Select.Portal>
-                <Select.Content
-                  className="editor-select-menu"
-                  position="popper"
-                  sideOffset={6}
-                  collisionPadding={12}
-                >
-                  <Select.Viewport>
-                    {sortOptions.map(({ value, label, icon: Icon }) => (
-                      <Select.Item
-                        key={value}
-                        value={value}
-                        className="editor-select-option"
-                      >
-                        <Icon size={14} />
-                        <Select.ItemText>{label}</Select.ItemText>
-                        <Select.ItemIndicator>
-                          <Check size={13} />
-                        </Select.ItemIndicator>
-                      </Select.Item>
-                    ))}
-                  </Select.Viewport>
-                </Select.Content>
-              </Select.Portal>
-            </Select.Root>
-          </label>
+            />
+          )}
+          <FilterSelect
+            icon={chosenMark(sortOptions, filters.sort)}
+            label={t.sort}
+            value={filters.sort}
+            options={filterOptions(sortOptions)}
+            onChange={(value) =>
+              setFilters((prev) => ({ ...prev, sort: value as ListSort }))
+            }
+          />
           {filtersActive && (
             <button
               type="button"

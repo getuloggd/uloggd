@@ -390,8 +390,7 @@ details.review-page-content > .markdown-body {
   margin-top: 10px;
 }
 .game-log-actions button,
-.game-log-actions > a,
-.create-list-trigger {
+.game-log-actions > a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -409,8 +408,7 @@ details.review-page-content > .markdown-body {
     color var(--motion-quick) var(--ease-out);
 }
 .game-log-actions button:hover,
-.game-log-actions > a:hover,
-.create-list-trigger:hover {
+.game-log-actions > a:hover {
   background: var(--console-hover);
   color: var(--screen-white);
 }

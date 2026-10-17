@@ -19,6 +19,8 @@ import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { primaryActionClass } from "@/components/shared/page-sections";
+import { cn } from "@/shared/utils/utils";
 
 function createListErrorMessage(message: string, lang: UiLang) {
   const lower = message.toLowerCase();
@@ -151,7 +153,13 @@ export function CreateListForm({
   return (
     <Dialog.Root open={open} onOpenChange={setDialogOpen}>
       <Dialog.Trigger asChild>
-        <button className="create-list-trigger" type="button">
+        {/* The hero's call to action, as the gallery's "Publicar captura":
+            the whole row on a phone. */}
+        <button
+          className={cn(primaryActionClass, "max-sm:w-full")}
+          type="button"
+          data-ui
+        >
           <Plus size={16} />{" "}
           {tri(lang, "Nova lista", "New list", "Nueva lista")}
         </button>

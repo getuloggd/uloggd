@@ -13,7 +13,12 @@ import {
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { ListsCollection } from "./lists-collection";
-import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import {
+  WorkspaceHero,
+  workspaceBodyClass,
+  workspacePageClass,
+} from "@/components/shared/workspace-hero";
+import { cn } from "@/shared/utils/utils";
 
 const MODES = new Set<NonNullable<ListFilters["mode"]>>([
   "ALL",
@@ -98,7 +103,7 @@ export async function ListsByUsername({
   const name = profile.display_name || `@${profile.username}`;
 
   return (
-    <main className="social-page lists-page workspace-layout-page">
+    <main className={cn(workspacePageClass, "lists-page")}>
       <WorkspaceHero
         profile={profile}
         title={{
@@ -125,7 +130,7 @@ export async function ListsByUsername({
           },
         ]}
       />
-      <div className="workspace-page-body">
+      <div className={cn(workspaceBodyClass, "workspace-page-body")}>
         {result.total === 0 && !result.shared ? (
           <EmptyState
             icon={Layers3}

@@ -188,15 +188,16 @@ export function layoutStackClass(page: LayoutPage) {
 /**
  * What "wide" changes. Standard is the page as it always was; wide trades the
  * page's side gutter for a narrow one so the sections use the whole content
- * area. The gutter is the legacy page padding, set inline because that rule
- * is unlayered and would beat a utility; `--profile-page-gutter` moves with it
- * so the banner still bleeds exactly to the edge.
+ * area: the phone's, 12px, the narrowest the site has. The gutter is the
+ * legacy page padding, set inline because that rule is unlayered and would
+ * beat a utility; `--profile-page-gutter` moves with it so the banner still
+ * bleeds exactly to the edge.
  */
 export function layoutPageStyle(page: LayoutPage): CSSProperties | undefined {
   return page.width === "wide"
     ? ({
-        paddingInline: 16,
-        "--profile-page-gutter": "16px",
+        paddingInline: 12,
+        "--profile-page-gutter": "12px",
       } as CSSProperties)
     : undefined;
 }

@@ -2,17 +2,23 @@
 
 import { usePathname } from "next/navigation";
 import { WorkspaceHeroSkeleton } from "@/components/shared/workspace-hero-skeleton";
+import {
+  workspaceBodyClass,
+  workspacePageClass,
+} from "@/components/shared/workspace-hero";
 import { ShotsBodySkeleton } from "@/components/shared/workspace-body-skeletons";
 import { useOwnPageSkeleton } from "@/components/shared/skeleton-viewer";
+import { cn } from "@/shared/utils/utils";
 
 /**
  * The screenshot workspace, waiting.
  *
  * Without this file the router had nothing to show while the page resolved, so
  * navigating here left the previous page on screen with no sign anything was
- * happening. The shapes mirror `page.tsx`: the same hero (with the owner's
- * "Publicar captura" when it is the viewer's own gallery), the same scope
- * tabs, then the gallery grid.
+ * happening. The shapes mirror `page.tsx`: the same hero (the owner's "Suas
+ * capturas" on one line with "Publicar captura" under it, or anybody else's
+ * named title on two lines on a phone), the same scope tabs, then the
+ * gallery grid.
  */
 export default function Loading() {
   const pathname = usePathname() ?? "";
@@ -21,11 +27,16 @@ export default function Loading() {
   const owner = own || /^\/[^/]+\/shots\/?$/.test(pathname);
   return (
     <main
-      className="social-page social-skeleton workspace-layout-page reviews-page"
+      className={cn(workspacePageClass, "social-skeleton reviews-page")}
       aria-busy="true"
     >
-      <WorkspaceHeroSkeleton named action={owner} />
-      <div className="workspace-page-body reviews-workspace">
+      <WorkspaceHeroSkeleton named={!owner} action={owner} />
+      <div
+        className={cn(
+          workspaceBodyClass,
+          "workspace-page-body reviews-workspace",
+        )}
+      >
         <ShotsBodySkeleton />
       </div>
     </main>

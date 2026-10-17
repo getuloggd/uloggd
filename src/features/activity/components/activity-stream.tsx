@@ -156,8 +156,11 @@ export function ActivityStream({
       // A plain wrapper now: entries are part of the feed's first paint, and
       // a page never fades in (the owner's rule, 2026-10-14).
       <Reveal key={`${entry.kind}-${entry.id}`} index={index}>
+        {/* Cards side by side are as tall as the taller one; what is left
+            over goes between the post and its footer, so the two footers
+            end on the same line instead of following each post's length. */}
         <article
-          className="activity-entry"
+          className="activity-entry content-between"
           data-kind={entry.kind}
           data-context-kind={entry.kind}
           data-context-href={detailHref ?? undefined}

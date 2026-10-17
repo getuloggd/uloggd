@@ -53,7 +53,7 @@ test.describe("screenshot gallery", () => {
         .getByRole("navigation", { name: "Filtrar capturas" })
         .getByRole("link"),
     ).toHaveCount(3);
-    await expect(page.locator(".workspace-hero")).toContainText("2");
+    await expect(page.locator("[data-workspace-hero]")).toContainText("2");
   });
 
   test("gallery pagination smoothly returns to results and preserves its filters", async ({

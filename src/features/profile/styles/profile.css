@@ -510,7 +510,7 @@
    was laid out with that padding; when the order flipped it pulled the
    header 32px up, so the declaration that never applied is gone. */
 .profile-page {
-  --profile-page-gutter: 36px;
+  --profile-page-gutter: 32px;
   position: relative;
   isolation: isolate;
   margin-top: -76px;
@@ -550,7 +550,7 @@
   background: transparent;
   box-shadow: none;
 }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .profile-page {
     --profile-page-gutter: 24px;
   }
@@ -895,7 +895,7 @@ header[data-context-actions] .profile-secondary-actions {
 }
 @media (max-width: 620px) {
   .profile-page {
-    --profile-page-gutter: 16px;
+    --profile-page-gutter: 12px;
   }
   .profile-page .profile-shelf .cover-shelf {
     gap: 10px;

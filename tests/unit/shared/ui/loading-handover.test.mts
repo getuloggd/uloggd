@@ -174,12 +174,18 @@ test("skeletons draw only what their page draws", async () => {
   // The game stage has its rail, as the page does at every width.
   const game = await read(`${APP}/game/[slug]/loading.tsx`);
   assert.match(game, /className="game-stage-rail"/);
-  // The library no longer draws the bar it moved into the hero.
+  // The library no longer draws the bar it moved into the hero: it waits in
+  // the hero every workspace has, with who can see it beside the numbers, as
+  // the page draws it.
   const library = await read(
     "src/features/library/components/library-skeleton.tsx",
   );
   assert.doesNotMatch(library, /library-context-bar/);
-  assert.match(library, /library-hero-side/);
+  assert.match(library, /<WorkspaceHeroSkeleton[^>]*\bside=\{/);
+  assert.match(
+    await read("src/features/library/components/library-screen.tsx"),
+    /<WorkspaceHero[^>]*\bside=\{\s*owner && \(\s*<LibraryPrivacyControl/,
+  );
   // Home: the highlights grid with its two sections, then the reviews.
   const home = await read(
     "src/features/home/components/home-page-skeleton.tsx",

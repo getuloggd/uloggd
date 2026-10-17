@@ -433,7 +433,11 @@ export function ContentComments({
                     {t.reply}
                   </button>
                 )}
-                <span className="activity-entry-tools">
+                {/* Under 700px the author's and staff's controls take a
+                    row of their own under a line (profile.css); the more
+                    menu stays on the first row, at its end, rather than
+                    falling to a third row alone. */}
+                <span className="activity-entry-tools max-[700px]:order-1">
                   {isAuthor && (
                     <button
                       type="button"
@@ -489,7 +493,7 @@ export function ContentComments({
                 <DropdownMenu.Root>
                   <DropdownMenu.Trigger asChild>
                     <button
-                      className="profile-comment-more"
+                      className="profile-comment-more max-[700px]:ml-auto"
                       data-context-action="more"
                       type="button"
                       aria-label={tri(

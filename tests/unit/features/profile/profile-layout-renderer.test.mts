@@ -499,8 +499,8 @@ test("pages and sections map their settings to classes", () => {
   assert.deepEqual(
     layoutPageStyle({ width: "wide", density: "compact", background: null }),
     {
-      paddingInline: 16,
-      "--profile-page-gutter": "16px",
+      paddingInline: 12,
+      "--profile-page-gutter": "12px",
     },
   );
   const plain = layoutSectionClass({

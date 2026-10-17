@@ -3,6 +3,15 @@ import { CoverCaptionSkeleton } from "@/components/shared/cover-card-skeleton";
 import { LibrarySeriesRowSkeleton } from "./library-series-row-skeleton";
 import { Layers } from "lucide-react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import {
+  WorkspaceHeroSkeleton,
+  WorkspaceHeroStatsSkeleton,
+} from "@/components/shared/workspace-hero-skeleton";
+import {
+  workspaceBodyClass,
+  workspacePageClass,
+} from "@/components/shared/workspace-hero";
+import { cn } from "@/shared/utils/utils";
 
 /**
  * The collection, waiting: the filter rail and the grid of covers.
@@ -82,38 +91,33 @@ export function LibrarySkeleton({
   series?: boolean;
   copies?: boolean;
   view?: "grid" | "list";
-  /** The viewer's own library, which shows who can see it above the numbers. */
+  /**
+   * The viewer's own library, which says "Sua biblioteca" on one line and
+   * shows who can see it above the numbers; anybody else's names its owner.
+   */
   owner?: boolean;
 }) {
   return (
     <main
-      className="library-page library-loading"
+      className={cn(workspacePageClass, "library-page library-loading")}
       aria-busy="true"
       aria-hidden="true"
       data-page-skeleton="library"
     >
-      <header className="library-hero">
-        <div className="library-hero-content library-loading-hero">
-          {/* The avatar's three sizes, from library/styles/workspace.css. */}
-          <span className="skeleton-block size-16 rounded-12 max-[960px]:size-14 max-sm:size-12 max-sm:rounded-9" />
-          <div>
-            <i className="skeleton-block" />
-            <i className="skeleton-block" />
-            <i className="skeleton-block" />
-          </div>
-          {/* The page's own column: who can see the library (its owner only),
-              then the numbers. */}
-          {(owner || !series) && (
-            <div className="library-hero-side">
-              {owner && (
-                <span className="skeleton-block h-13 w-65 max-w-full rounded-10 max-sm:w-full" />
-              )}
-              {!series && <LibraryStatsSkeleton />}
-            </div>
-          )}
-        </div>
-      </header>
-      <div className="library-page-body">
+      {/* The hero every workspace waits in. Its side column: who can see the
+          library (its owner only), then the numbers, which the series shelf
+          does not count. */}
+      <WorkspaceHeroSkeleton
+        named={!owner}
+        stats={series ? 0 : 3}
+        statsClassName="library-hero-stats library-stats-skeleton"
+        side={
+          owner && (
+            <span className="skeleton-block h-13 w-65 max-w-full rounded-10 max-sm:w-full" />
+          )
+        }
+      />
+      <div className={cn(workspaceBodyClass, "library-page-body")}>
         {series ? (
           <div className="library-workspace">
             <TabBarSkeleton
@@ -149,24 +153,10 @@ export function LibrarySkeleton({
   );
 }
 
+/** The hero's three numbers, waiting while the collection is read. */
 export function LibraryStatsSkeleton() {
   return (
-    <dl
-      className="workspace-hero-stats library-hero-stats library-stats-skeleton"
-      aria-hidden
-      aria-busy="true"
-    >
-      {Array.from({ length: 3 }, (_, index) => (
-        <div key={index}>
-          <dt>
-            <span className="skeleton-block" />
-          </dt>
-          <dd>
-            <span className="skeleton-block" />
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <WorkspaceHeroStatsSkeleton className="library-hero-stats library-stats-skeleton" />
   );
 }
 

@@ -2,14 +2,11 @@
 
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import type { ReactNode } from "react";
-import * as Select from "@/components/ui/select";
 import {
   ArrowDownAZ,
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
   CalendarDays,
-  Check,
-  ChevronDown,
   LayoutGrid,
   LibraryBig,
   List,
@@ -19,7 +16,10 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
+import { FilterSelect } from "@/components/shared/filter-select";
+import { useScrollFade } from "@/shared/hooks/use-scroll-fade";
+import { cn } from "@/shared/utils/utils";
 import type { Game } from "@/integrations/igdb/igdb";
 import { QuickGameCard } from "./quick-game-card";
 import { Pagination } from "@/components/shared/pagination";
@@ -185,6 +185,25 @@ export function LibraryCollection({
     (currentPage - 1) * pageSize,
     currentPage * pageSize,
   );
+  // Ten shelves are wider than the column from a phone up to a laptop. The
+  // row scrolls inside itself and fades at the edge with more beyond it, and
+  // opens with the current shelf in view: "Avaliados" was cut to "Avalia..."
+  // at 1440 with nothing saying there was more.
+  const { ref: shelfRow, fade: shelfFade } = useScrollFade<HTMLElement>(counts);
+  useLayoutEffect(() => {
+    const node = shelfRow.current;
+    const current = node?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!node || !current) return;
+    const left = current.offsetLeft - 28;
+    const right = current.offsetLeft + current.offsetWidth + 28;
+    const target =
+      left < node.scrollLeft
+        ? Math.max(0, left)
+        : right > node.scrollLeft + node.clientWidth
+          ? right - node.clientWidth
+          : null;
+    if (target !== null) node.scrollTo({ left: target, behavior: "instant" });
+  }, [filter, shelfRow]);
 
   function update(
     values: Record<string, string | null>,
@@ -331,9 +350,12 @@ export function LibraryCollection({
     <div className="library-workspace" data-pagination-scope>
       {views("games")}
       <nav
+        ref={shelfRow}
         className={tabBarClass({
-          className:
+          className: cn(
             "mb-4 snap-x snap-proximity gap-1 max-sm:-mx-0.5 max-sm:px-0.5",
+            shelfFade,
+          ),
         })}
         role="tablist"
         aria-label={tri(
@@ -407,94 +429,64 @@ export function LibraryCollection({
           </button>
           <SearchSubmit lang={lang} />
         </form>
-        <div className="library-sort">
-          <span>{t.sort}</span>
-          <Select.Root
-            value={sort}
-            onValueChange={(value) =>
-              update({
-                sort: value === "recent" ? null : value,
-              })
-            }
-          >
-            <Select.Trigger
-              className="library-sort-trigger"
-              aria-label={tri(
-                lang,
-                "Ordenar biblioteca",
-                "Sort library",
-                "Ordenar biblioteca",
-              )}
-            >
-              <Select.Value />
-              <Select.Icon>
-                <ChevronDown size={14} />
-              </Select.Icon>
-            </Select.Trigger>
-            <Select.Portal>
-              <Select.Content
-                className="library-sort-menu"
-                position="popper"
-                sideOffset={6}
-                collisionPadding={12}
-              >
-                <Select.Viewport>
-                  {[
-                    [
-                      "recent",
-                      tri(
-                        lang,
-                        "Atualizados recentemente",
-                        "Recently updated",
-                        "Actualizados recientemente",
-                      ),
-                    ],
-                    [
-                      "oldest",
-                      tri(
-                        lang,
-                        "Mais antigos primeiro",
-                        "Oldest first",
-                        "Más antiguos primero",
-                      ),
-                    ],
-                    [
-                      "rating",
-                      tri(
-                        lang,
-                        "Minha maior nota",
-                        "My highest rating",
-                        "Mi nota más alta",
-                      ),
-                    ],
-                    ["title", "A–Z"],
-                    [
-                      "year",
-                      tri(
-                        lang,
-                        "Ano de lançamento",
-                        "Release year",
-                        "Año de lanzamiento",
-                      ),
-                    ],
-                  ].map(([value, label]) => (
-                    <Select.Item
-                      key={value}
-                      value={value}
-                      className="library-sort-option"
-                    >
-                      {SORT_ICONS[value as Sort]}
-                      <Select.ItemText>{label}</Select.ItemText>
-                      <Select.ItemIndicator>
-                        <Check size={13} />
-                      </Select.ItemIndicator>
-                    </Select.Item>
-                  ))}
-                </Select.Viewport>
-              </Select.Content>
-            </Select.Portal>
-          </Select.Root>
-        </div>
+        {/* The filter row every workspace draws (the captures', the
+            lists'): what it orders by named inside it, kept on a phone,
+            where it used to be hidden. */}
+        <FilterSelect
+          icon={SORT_ICONS[sort]}
+          label={t.sort}
+          value={sort}
+          options={(
+            [
+              [
+                "recent",
+                tri(
+                  lang,
+                  "Atualizados recentemente",
+                  "Recently updated",
+                  "Actualizados recientemente",
+                ),
+              ],
+              [
+                "oldest",
+                tri(
+                  lang,
+                  "Mais antigos primeiro",
+                  "Oldest first",
+                  "Más antiguos primero",
+                ),
+              ],
+              [
+                "rating",
+                tri(
+                  lang,
+                  "Minha maior nota",
+                  "My highest rating",
+                  "Mi nota más alta",
+                ),
+              ],
+              ["title", "A–Z"],
+              [
+                "year",
+                tri(
+                  lang,
+                  "Ano de lançamento",
+                  "Release year",
+                  "Año de lanzamiento",
+                ),
+              ],
+            ] as [Sort, string][]
+          ).map(([value, label]) => ({
+            value,
+            label,
+            icon: SORT_ICONS[value],
+          }))}
+          onChange={(value) =>
+            update({
+              sort: value === "recent" ? null : value,
+            })
+          }
+        />
         <ViewSwitch
           value={view}
           label={tri(

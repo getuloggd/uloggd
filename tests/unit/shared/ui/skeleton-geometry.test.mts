@@ -14,7 +14,14 @@ import {
 } from "@/features/home/components/highlight-lists-skeleton.tsx";
 import { AwardDetailSkeleton } from "@/features/awards/components/award-skeleton.tsx";
 import { WorkspaceHeroSkeleton } from "@/components/shared/workspace-hero-skeleton.tsx";
-import { WorkspaceHero } from "@/components/shared/workspace-hero.tsx";
+import {
+  WorkspaceHero,
+  heroLeadClass,
+  heroStatLabelClass,
+  heroStatValueClass,
+  heroTitleClass,
+} from "@/components/shared/workspace-hero.tsx";
+import { cn } from "@/shared/utils/utils.ts";
 import { CoverCaptionSkeleton } from "@/components/shared/cover-card-skeleton.tsx";
 
 /**
@@ -149,62 +156,85 @@ const globals = async () =>
   );
 const APP = "src/app/[lang]/(platform)";
 
+/** A class string as React writes it into an attribute. */
+const attr = (value: string) =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#x27;");
+const tokens = (value: string) => value.split(/\s+/);
+
 test("a named workspace title waits on two lines on a phone, every hero line at its own height", async () => {
-  const css = await globals();
-  // The title: line-height 1, 30px on a phone, 8px under the frame's top.
-  const [title, phoneTitle] = blocks(css, ".workspace-hero-copy h1");
-  assert.match(title, /margin: 8px 0 0;/);
-  assert.match(title, /line-height: 1;/);
-  assert.match(phoneTitle, /font-size: 1\.875rem;/);
-  // The description, 10px under it, 12px type on 1.65 lines; the counters'
-  // label at 10px and number at 19px, 7px apart, on the page's 1.5.
-  const [copy] = blocks(css, ".workspace-hero-copy p");
-  assert.match(copy, /margin: 10px 0 0;/);
-  assert.match(copy, /font-size: 0\.75rem;/);
-  assert.match(copy, /line-height: 1\.65;/);
-  assert.match(
-    blocks(css, ".workspace-hero-stats dt")[0],
-    /font-size: 0\.625rem;/,
+  // The hero's lines, from its own classes (workspace-hero.tsx), which its
+  // loading state draws with: the title on a line as tall as its type, 30px
+  // on a phone; the description 10px under it, 12px type on 1.65 lines; the
+  // counters' label at 10px and number at 19px, 7px apart, on the page's 1.5.
+  assert.ok(tokens(heroTitleClass).includes("leading-none"), heroTitleClass);
+  assert.ok(
+    tokens(heroTitleClass).includes("text-[clamp(1.875rem,4vw,2.625rem)]"),
+    heroTitleClass,
   );
-  const [number] = blocks(css, ".workspace-hero-stats dd");
-  assert.match(number, /margin: 7px 0 0;/);
-  assert.match(number, /font-size: 1\.1875rem;/);
+  for (const token of ["mt-2.5", "text-12", "leading-[1.65]"])
+    assert.ok(tokens(heroLeadClass).includes(token), token);
+  assert.ok(tokens(heroStatLabelClass).includes("text-10"));
+  for (const token of ["mt-1.75", "text-19"])
+    assert.ok(tokens(heroStatValueClass).includes(token), token);
 
   const plain = renderToStaticMarkup(createElement(WorkspaceHeroSkeleton));
   const named = renderToStaticMarkup(
     createElement(WorkspaceHeroSkeleton, { named: true }),
   );
+  const label = attr(cn(heroStatLabelClass, "h-[1.5em]"));
+  const value = attr(cn(heroStatValueClass, "flex h-[1.5em] items-center"));
   for (const html of [plain, named]) {
-    assert.match(
-      html,
-      /<div class="mt-2\.5 text-12"><div class="flex h-\[1\.65em\] items-center">/,
+    assert.ok(
+      html.includes(
+        `<div class="${attr(heroLeadClass)}"><div class="flex h-[1.65em] items-center">`,
+      ),
+      "the description waits in the description's classes",
     );
-    assert.equal((html.match(/<dt class="h-\[1\.5em\]">/g) ?? []).length, 3);
-    assert.equal(
-      (html.match(/<dd class="flex h-\[1\.5em\] items-center">/g) ?? []).length,
-      3,
-    );
+    assert.equal(html.split(`<dt class="${label}">`).length - 1, 3);
+    assert.equal(html.split(`<dd class="${value}">`).length - 1, 3);
+    // The avatar is round, as on the page (`Avatar`).
+    assert.match(html, /<span class="skeleton-block size-16 rounded-full/);
   }
   // One line of 30px for a title of one word; for a named one, two 27px
   // bars 6px apart on a phone, the 60px its two lines take.
   assert.doesNotMatch(plain, /h-6\.75/);
   assert.match(
     named,
-    /<div class="mt-2 grid gap-1\.5"><div class="skeleton-block h-\[clamp\(1\.875rem,4vw,2\.625rem\)\] w-\[min\(14rem,80%\)\] rounded-8 max-sm:h-6\.75"><\/div><div class="skeleton-block h-6\.75 [^"]*sm:hidden"><\/div><\/div>/,
+    /<div class="grid gap-1\.5"><div class="skeleton-block h-\[clamp\(1\.875rem,4vw,2\.625rem\)\] w-\[min\(14rem,80%\)\] rounded-8 max-sm:h-6\.75"><\/div><div class="skeleton-block h-6\.75 [^"]*sm:hidden"><\/div><\/div>/,
   );
   assert.equal(27 * 2 + 6, 2 * 30);
-  // Who has a named title: the archive, the gallery and a visitor's lists.
-  assert.match(
-    await read(`${APP}/reviews/loading.tsx`),
-    /<WorkspaceHeroSkeleton named \/>/,
-  );
-  // The gallery's is named for everybody, with the owner's "Publicar
-  // captura" under it on their own gallery.
+  // Who has a named title: anybody else's workspace. The owner's own says so
+  // on one line ("Suas avaliações"), so each workspace's loading state draws
+  // the named title for a visitor only.
+  for (const file of [
+    `${APP}/reviews/loading.tsx`,
+    `${APP}/wallet/[username]/loading.tsx`,
+  ])
+    assert.match(
+      await read(file),
+      /<WorkspaceHeroSkeleton named=\{!owner\} \/>/,
+      file,
+    );
+  // The gallery's, with the owner's "Publicar captura" under it on their own
+  // gallery.
   assert.match(
     await read(`${APP}/shots/[username]/loading.tsx`),
-    /<WorkspaceHeroSkeleton named action=\{owner\} \/>/,
+    /<WorkspaceHeroSkeleton named=\{!owner\} action=\{owner\} \/>/,
   );
-  assert.match(await read(`${APP}/lists/loading.tsx`), /named=\{!owner\}/);
+  // The lists' and the awards' shelves, and the library.
+  assert.equal(
+    (await read(`${APP}/lists/loading.tsx`)).split("named={!owner}").length - 1,
+    2,
+  );
+  assert.match(
+    await read("src/features/library/components/library-skeleton.tsx"),
+    /named=\{!owner\}/,
+  );
   assert.match(
     await read("src/features/lists/components/lists-by-username.tsx"),
     /"Listas de \{name\}"/,
@@ -253,10 +283,10 @@ test("a named workspace title is the two lines it waited in, whatever the name",
     const h1 = namedHeading(template, long);
     // The whole title, in its language's order, as one text: what 621px and
     // up draws, and on a phone what a screen reader reads, the lines beside
-    // it hidden from it.
-    const [whole] = h1
-      .match(/^<h1><span class="max-sm:sr-only">([^<]*)<\/span>/)!
-      .slice(1);
+    // it hidden from it. The h1 is in the title's classes.
+    const open = `<h1 class="${attr(heroTitleClass)}"><span class="max-sm:sr-only">`;
+    assert.ok(h1.startsWith(open), h1.slice(0, 160));
+    const whole = h1.slice(open.length, h1.indexOf("</span>"));
     assert.equal(unescape(whole), template.replace("{name}", long));
     const words = `<span ${LINE}">${first === long ? second : first}</span>`;
     const name = `<span class="flex"><span ${LINE} min-w-0">${long}</span>${glued}</span>`;
@@ -287,32 +317,47 @@ test("a named workspace title is the two lines it waited in, whatever the name",
       stats: [],
     }),
   );
-  assert.match(plain, /<h1>Listas<\/h1>/);
+  assert.ok(plain.includes(`<h1 class="${attr(heroTitleClass)}">Listas</h1>`));
   // Lines as tall as the type (line-height 1) would have the ellipsis's
   // overflow cut accents and descenders; the padding gives them room and the
-  // margins of the same size take it back, so each line stays 30px.
-  const css = await globals();
-  assert.match(blocks(css, ".workspace-hero-copy h1")[0], /line-height: 1;/);
-  assert.doesNotMatch(css, /\.workspace-hero-copy h1 \{[^}]*display:/);
-  // Every page whose skeleton draws a named title gives its hero one, in
-  // three languages.
+  // margins of the same size take it back, so each line stays 30px. The h1
+  // keeps its own display, so the phone's grid of lines is inside it.
+  assert.ok(tokens(heroTitleClass).includes("leading-none"));
+  assert.ok(
+    !tokens(heroTitleClass).some((token) =>
+      /^(?:[a-z-]+:)*(?:block|flex|grid|inline|inline-block|hidden|contents)$/.test(
+        token,
+      ),
+    ),
+    heroTitleClass,
+  );
+  // Every workspace names its owner to a visitor, in three languages, and
+  // says "Sua" or "Suas" to its owner on one line, as the library did.
   for (const file of [
     `${APP}/reviews/[username]/page.tsx`,
     `${APP}/shots/[username]/page.tsx`,
-    "src/features/lists/components/lists-by-username.tsx",
+    `${APP}/wallet/[username]/page.tsx`,
+    "src/features/awards/components/awards-shelf.tsx",
+    "src/features/library/components/library-screen.tsx",
   ])
     assert.match(
       await read(file),
-      /<WorkspaceHero\s+profile=\{profile\}\s+title=\{\{\s+name,\s+template: tri\(\s+lang,\s+"[^"]+ de \{name\}",\s+"\{name\}'s [^"]+",\s+"[^"]+ de \{name\}",\s+\),\s+\}\}/,
+      /\?\s*tri\(\s*lang,\s*"Suas? [^"]+",\s*"Your [^"]+",\s*"Tus? [^"]+",?\s*\)\s*:\s*\{\s*name,\s*template: tri\(\s+lang,\s+"[^"]+ de \{name\}",\s+"\{name\}'s [^"]+",\s+"[^"]+ de \{name\}",\s+\),\s+\}/,
       file,
     );
-  // And no page that waits in a one-line title does.
-  for (const file of [
+  assert.match(
+    await read("src/features/lists/components/lists-by-username.tsx"),
+    /<WorkspaceHero\s+profile=\{profile\}\s+title=\{\{\s+name,\s+template: tri\(\s+lang,\s+"Listas de \{name\}",\s+"\{name\}'s lists",\s+"Listas de \{name\}",\s+\),\s+\}\}/,
+  );
+  // The owner's lists are a component of their own, on one line only.
+  const ownLists = await read(
     "src/features/lists/components/lists-owner-workspace.tsx",
-    "src/features/awards/components/awards-shelf.tsx",
-    `${APP}/wallet/[username]/page.tsx`,
-  ])
-    assert.doesNotMatch(await read(file), /template: tri\(/, file);
+  );
+  assert.doesNotMatch(ownLists, /template: tri\(/);
+  assert.match(
+    ownLists,
+    /title=\{tri\(lang, "Suas listas", "Your lists", "Tus listas"\)\}/,
+  );
 });
 
 test("an empty archive keeps the room of the stream its placeholder drew", async () => {

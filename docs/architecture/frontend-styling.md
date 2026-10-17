@@ -282,6 +282,28 @@ any proportion fills it; with no picture it shows `avatarInitial`. It is
 hidden from screen readers beside the name it belongs to, and named by
 `label` where it stands alone.
 
+**Workspaces** (`components/shared/workspace-hero.tsx`). The pages of
+somebody's own things (Biblioteca, Listas, Avaliações, Capturas, Carteira,
+Premiações) are one frame (`workspacePageClass`), one hero (`WorkspaceHero`,
+waiting as `WorkspaceHeroSkeleton` in the same classes) and one body
+(`workspaceBodyClass`). The hero is a banner hero: the owner's banner under a
+scrim, the round `Avatar` beside the title and its sentence, the owner's
+action under them, and the frosted counters (`WorkspaceHeroStats`), with the
+library's "who can see it" above them through `side`. On a phone it is as
+tall as what it holds, with the same room above it on every page; from
+621px it is at least 344px. The title says whose the page is the same way
+everywhere: "Sua biblioteca", "Suas listas", "Suas avaliações" (one line) to
+the owner, "Biblioteca de {name}" (a `NamedTitle`, two lines on a phone) to
+anybody else, and the page's loading state draws the same for each
+(`useOwnPageSkeleton`). A filter row on these pages is `FilterSelect`, what
+it filters named inside the trigger and kept on a phone.
+
+**Gutters.** Every page's side margin is `pageColumnClass`'s: 12px on a
+phone, 24px from 621px, 32px from 1024px. The workspace body, the hero's
+content, and the legacy `.social-page` and `.profile-page` (with
+`--profile-page-gutter`, which the Studio's frame reads through
+`pageGutter`) use the same steps, so the left edge stays put between pages.
+
 ## When a stylesheet is still right
 
 Keep CSS for what CSS does better, and say why in a comment:

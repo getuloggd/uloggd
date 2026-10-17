@@ -1,13 +1,16 @@
-import { getMediaUrl } from "@/features/media/media-url";
 import type { ReactNode } from "react";
-import { avatarInitial } from "@/features/profile/avatar";
-import Image from "next/image";
 import { LibraryProvider, LibraryStats, LibraryBody } from "./library-loader";
 import {
   LibraryPrivacyControl,
   type LibraryVisibility,
 } from "./library-privacy-control";
+import {
+  WorkspaceHero,
+  workspaceBodyClass,
+  workspacePageClass,
+} from "@/components/shared/workspace-hero";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 type Profile = {
   username: string;
@@ -25,6 +28,9 @@ type Profile = {
  * then every game hydrated from IGDB. The frame is the part that is known
  * immediately, so it is the part that renders immediately, and the collection
  * arrives underneath it.
+ *
+ * Its hero is the one every page of somebody's own things has: it drew its
+ * own copy, the same scrim and sizes written twice, and a square avatar.
  */
 export function LibraryScreen({
   profile,
@@ -53,71 +59,53 @@ export function LibraryScreen({
       showCreatorCovers={showCreatorCovers}
       owner={owner}
     >
-      <main className="library-page">
-        <header className="library-hero">
-          {profile.banner_url && (
-            <Image
-              src={getMediaUrl(profile.banner_url)}
-              alt=""
-              fill
-              priority
-              sizes="1200px"
-              unoptimized
-            />
-          )}
-          <div className="library-hero-scrim" />
-          <div className="library-hero-content">
-            <div className="library-owner-avatar">
-              {profile.avatar_url ? (
-                <Image
-                  src={getMediaUrl(profile.avatar_url)}
-                  alt=""
-                  fill
-                  sizes="64px"
-                  unoptimized
-                />
-              ) : (
-                avatarInitial(profile)
-              )}
-            </div>
-            <div className="library-owner-copy">
-              <h1>
-                {owner
-                  ? tri(lang, "Sua biblioteca", "Your library", "Tu biblioteca")
-                  : name}
-              </h1>
-              {/* Every other page of somebody's own things says what it holds
-                  under its heading; this was the one that did not. */}
-              <p>
-                {owner
-                  ? tri(
-                      lang,
-                      "Tudo que você jogou, está jogando ou quer jogar, com suas notas e o tempo registrado.",
-                      "Everything you have played, are playing or want to play, with your ratings and the time you logged.",
-                      "Todo lo que jugaste, estás jugando o quieres jugar, con tus notas y el tiempo registrado.",
-                    )
-                  : tri(
-                      lang,
-                      `Explore os jogos que fazem parte da jornada de @${profile.username}.`,
-                      `Explore the games in @${profile.username}'s journey.`,
-                      `Explora los juegos que forman parte del viaje de @${profile.username}.`,
-                    )}
-              </p>
-            </div>
-            {/* Who can see the library sits above its numbers, beside the
-                name it belongs to, rather than in a bar of its own below. */}
-            <div className="library-hero-side">
-              {owner && (
-                <LibraryPrivacyControl
-                  initial={profile.library_visibility}
-                  lang={lang}
-                />
-              )}
-              <LibraryStats lang={lang} />
-            </div>
-          </div>
-        </header>
-        <div className="library-page-body">
+      <main className={cn(workspacePageClass, "library-page")}>
+        <WorkspaceHero
+          profile={profile}
+          title={
+            owner
+              ? tri(lang, "Sua biblioteca", "Your library", "Tu biblioteca")
+              : {
+                  name,
+                  template: tri(
+                    lang,
+                    "Biblioteca de {name}",
+                    "{name}'s library",
+                    "Biblioteca de {name}",
+                  ),
+                }
+          }
+          // Every other page of somebody's own things says what it holds
+          // under its heading; this was the one that did not.
+          description={
+            owner
+              ? tri(
+                  lang,
+                  "Tudo que você jogou, está jogando ou quer jogar, com suas notas e o tempo registrado.",
+                  "Everything you have played, are playing or want to play, with your ratings and the time you logged.",
+                  "Todo lo que jugaste, estás jugando o quieres jugar, con tus notas y el tiempo registrado.",
+                )
+              : tri(
+                  lang,
+                  `Explore os jogos que fazem parte da jornada de @${profile.username}.`,
+                  `Explore the games in @${profile.username}'s journey.`,
+                  `Explora los juegos que forman parte del viaje de @${profile.username}.`,
+                )
+          }
+          // Who can see the library sits above its numbers, beside the name
+          // it belongs to, rather than in a bar of its own below.
+          side={
+            owner && (
+              <LibraryPrivacyControl
+                initial={profile.library_visibility}
+                lang={lang}
+              />
+            )
+          }
+          // Counted in the browser as the collection arrives.
+          stats={<LibraryStats lang={lang} />}
+        />
+        <div className={cn(workspaceBodyClass, "library-page-body")}>
           <LibraryBody lang={lang} owner={owner} />
           {series}
         </div>

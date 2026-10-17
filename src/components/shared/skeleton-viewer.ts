@@ -11,20 +11,24 @@ const unchanging = () => () => {};
  *
  * A route's loading state is given nothing but the URL, and a username in it
  * says nothing about who is looking. The navigation already on screen does:
- * the sidebar links the viewer's own library, lists, reviews and screenshots
- * by exactly these paths. On the server and before hydration the answer is
- * unknown, so the owner's extras are left out rather than promised to a
- * visitor, and a page that stops linking from the sidebar only loses the
- * extras, never the skeleton.
+ * the sidebar links the viewer's own library, lists, reviews, screenshots and
+ * awards by exactly these paths, and the header its wallet. On the server and
+ * before hydration the answer is unknown, so the owner's extras are left out
+ * rather than promised to a visitor, and a page that stops linking from the
+ * sidebar only loses the extras, never the skeleton.
  */
 export function useOwnPageSkeleton(pathname: string) {
   return useSyncExternalStore(
     unchanging,
-    () =>
-      pathname !== "" &&
-      document.querySelector(
-        `.sidebar a[href="${pathname.replace(/["\\]/g, "\\$&")}"]`,
-      ) !== null,
+    () => {
+      if (pathname === "") return false;
+      const href = pathname.replace(/["\\]/g, "\\$&");
+      return (
+        document.querySelector(
+          `.sidebar a[href="${href}"], a.header-wallet-link[href="${href}"]`,
+        ) !== null
+      );
+    },
     () => false,
   );
 }

@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { BookOpen, CalendarDays, Map as MapIcon } from "lucide-react";
 import { notFound } from "next/navigation";
-import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import {
+  WorkspaceHero,
+  workspaceBodyClass,
+  workspacePageClass,
+} from "@/components/shared/workspace-hero";
 import { ProfileSummaryCount } from "@/features/profile/components/profile-summary-count";
 import { ProfileArchive } from "@/features/profile/components/profile-archive";
 import { socialMetadata } from "@/server/seo/seo";
@@ -9,6 +13,7 @@ import { getPublicProfile } from "@/features/profile/server/profiles";
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
+import { cn } from "@/shared/utils/utils";
 
 type Props = {
   params: Promise<{ lang: string; username: string }>;
@@ -61,24 +66,29 @@ export default async function ReviewsByUsernamePage({ params }: Props) {
   // One page for everybody. It used to fork into an owner workspace with its
   // own title, its own four figures and its own archive component, so the
   // page somebody published was not the page they had been looking at. The
-  // owner's extra is per entry, in the stream, where editing belongs.
+  // owner's extra is per entry, in the stream, where editing belongs, and
+  // the title, which says whose archive this is the way every workspace does.
 
   const t = uiText(lang);
   const name = profile.display_name || `@${profile.username}`;
   const base = `/${lang}/reviews/${profile.username}`;
   return (
-    <main className="social-page workspace-layout-page reviews-page">
+    <main className={cn(workspacePageClass, "reviews-page")}>
       <WorkspaceHero
         profile={profile}
-        title={{
-          name,
-          template: tri(
-            lang,
-            "Avaliações de {name}",
-            "{name}'s reviews",
-            "Reseñas de {name}",
-          ),
-        }}
+        title={
+          viewerId === profile.id
+            ? tri(lang, "Suas avaliações", "Your reviews", "Tus reseñas")
+            : {
+                name,
+                template: tri(
+                  lang,
+                  "Avaliações de {name}",
+                  "{name}'s reviews",
+                  "Reseñas de {name}",
+                ),
+              }
+        }
         description={tri(
           lang,
           `O arquivo público de críticas e jornadas de @${profile.username}.`,
@@ -121,7 +131,12 @@ export default async function ReviewsByUsernamePage({ params }: Props) {
           },
         ]}
       />
-      <div className="workspace-page-body reviews-workspace">
+      <div
+        className={cn(
+          workspaceBodyClass,
+          "workspace-page-body reviews-workspace",
+        )}
+      >
         <ProfileArchive
           username={profile.username}
           profileId={profile.id}

@@ -1018,15 +1018,6 @@ a.year-genre-name:focus-visible {
   min-width: 0;
 }
 
-.library-page {
-  flex: 1;
-}
-.library-page > header p {
-  margin: 0;
-  color: var(--screen-muted);
-  font-size: 0.75rem;
-  line-height: 1.6;
-}
 .library-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));

@@ -3,10 +3,15 @@ import { FilePen, Layers3, Trophy, Users } from "lucide-react";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import { getPublicProfile } from "@/features/profile/server/profiles";
 import { getAuthUser } from "@/server/auth/session";
-import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import {
+  WorkspaceHero,
+  workspaceBodyClass,
+  workspacePageClass,
+} from "@/components/shared/workspace-hero";
 import { ReloadError } from "@/components/ui/reload-error";
 import { awardsLabel, type AwardPreview } from "@/features/awards/awards";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 import { AwardCreate } from "./award-create";
 import { AwardsCollection } from "./awards-collection";
 
@@ -50,6 +55,7 @@ export async function AwardsShelf({
   const profile = profileAnswer?.data;
   if (!profile?.username) notFound();
   const owner = viewer?.id === profile.id;
+  const name = profile.display_name || `@${profile.username}`;
   const totals = shelf.data?.totals ?? {
     total: 0,
     published: 0,
@@ -57,10 +63,24 @@ export async function AwardsShelf({
     categories: 0,
   };
   return (
-    <main className="social-page lists-page workspace-layout-page awards-page">
+    <main className={cn(workspacePageClass, "lists-page")}>
       <WorkspaceHero
         profile={profile}
-        title={awardsLabel(lang)}
+        // The owner's own shelf says so, as every workspace does; anybody
+        // else's names its owner.
+        title={
+          owner
+            ? tri(lang, "Suas premiações", "Your awards", "Tus premios")
+            : {
+                name,
+                template: tri(
+                  lang,
+                  "Premiações de {name}",
+                  "{name}'s awards",
+                  "Premios de {name}",
+                ),
+              }
+        }
         description={
           owner
             ? tri(
@@ -100,23 +120,17 @@ export async function AwardsShelf({
               },
         ]}
       >
-        {owner && (
-          <div className="awards-shelf-actions">
-            <AwardCreate lang={lang} year={new Date().getFullYear()} />
-          </div>
-        )}
+        {owner && <AwardCreate lang={lang} year={new Date().getFullYear()} />}
       </WorkspaceHero>
-      <div className="workspace-page-body">
+      <div className={cn(workspaceBodyClass, "workspace-page-body")}>
         {shelf.data ? (
           <AwardsCollection
             lang={lang}
             username={profile.username}
             owner={owner}
-            heading={
-              owner
-                ? tri(lang, "Suas premiações", "Your awards", "Tus premios")
-                : awardsLabel(lang)
-            }
+            // The hero says whose they are; the shelf's own heading only
+            // names what it holds, beside the count.
+            heading={awardsLabel(lang)}
             initial={shelf.data}
             grandTotal={owner ? totals.total : totals.published}
           />

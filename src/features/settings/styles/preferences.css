@@ -73,21 +73,3 @@
     gap: 4px;
   }
 }
-
-@media (max-width: 620px) {
-  .library-page {
-    margin-top: -64px;
-  }
-
-  .social-page.workspace-layout-page {
-    margin-top: -64px;
-  }
-
-  .library-hero,
-  .library-hero-content,
-  .library-loading-hero,
-  .workspace-layout-page .workspace-hero,
-  .workspace-layout-page .workspace-hero-content {
-    min-height: 348px;
-  }
-}

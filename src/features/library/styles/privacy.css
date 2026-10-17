@@ -9,8 +9,7 @@
   background: var(--console-panel);
 }
 
-.library-search:focus-within,
-.library-sort:focus-within {
+.library-search:focus-within {
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
@@ -70,7 +69,6 @@
     padding: 6px;
   }
 
-  .library-sort,
   .view-switch {
     min-height: 40px;
   }

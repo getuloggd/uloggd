@@ -9,10 +9,28 @@ import {
 } from "@/components/shared/skeleton-viewer";
 import { ListDetailSkeleton } from "@/features/lists/components/list-detail-skeleton";
 import { WorkspaceHeroSkeleton } from "@/components/shared/workspace-hero-skeleton";
+import {
+  workspaceBodyClass,
+  workspacePageClass,
+} from "@/components/shared/workspace-hero";
+import { cn } from "@/shared/utils/utils";
 import { ListCardsSkeleton } from "@/features/lists/components/list-cards-skeleton";
 import { AwardDetailSkeleton } from "@/features/awards/components/award-skeleton";
 
-/** A labelled picker in the lists toolbar: its small caps label, then the field. */
+/**
+ * A filter in the lists toolbar (`FilterSelect`): one 40px trigger with its
+ * name inside, a cell of the phone's two columns.
+ */
+function FilterSkeleton() {
+  return (
+    <span className="skeleton-block h-10 w-36 flex-none rounded-8 max-sm:w-auto" />
+  );
+}
+
+/**
+ * A labelled picker in the awards toolbar: its small caps label, then the
+ * field.
+ */
 function PickerSkeleton() {
   return (
     <span className="grid min-w-35.5 gap-1.25 max-sm:min-w-0">
@@ -32,23 +50,24 @@ function PickerSkeleton() {
 export function ListsIndexSkeleton({ owner = false }: { owner?: boolean }) {
   return (
     <main
-      className="social-page lists-page lists-loading workspace-layout-page"
+      className={cn(workspacePageClass, "lists-page lists-loading")}
       aria-busy="true"
     >
-      {/* The owner's hero says "Listas"; anybody else's names its owner. */}
+      {/* The owner's hero says "Suas listas"; anybody else's names its
+          owner. */}
       <WorkspaceHeroSkeleton
         stats={owner ? 3 : 2}
         action={owner}
         named={!owner}
       />
-      <div className="workspace-page-body">
+      <div className={cn(workspaceBodyClass, "workspace-page-body")}>
         <section className="lists-collection" aria-hidden="true">
           <div className="lists-toolbar">
             <div className="lists-toolbar-controls">
               <span className="skeleton-block min-h-11 min-w-60 flex-[1_1_260px] rounded-9 max-sm:col-span-full max-sm:min-w-0" />
-              <PickerSkeleton />
-              {owner && <PickerSkeleton />}
-              <PickerSkeleton />
+              <FilterSkeleton />
+              {owner && <FilterSkeleton />}
+              <FilterSkeleton />
             </div>
           </div>
           <TabBarSkeleton count={2} className="mt-4.5 mb-4" />
@@ -71,12 +90,10 @@ export function ListsIndexSkeleton({ owner = false }: { owner?: boolean }) {
  */
 function AwardsShelfSkeleton({ owner }: { owner: boolean }) {
   return (
-    <main
-      className="social-page lists-page workspace-layout-page awards-page"
-      aria-busy="true"
-    >
-      <WorkspaceHeroSkeleton action={owner} />
-      <div className="workspace-page-body">
+    <main className={cn(workspacePageClass, "lists-page")} aria-busy="true">
+      {/* "Suas premiações" for the owner; anybody else's names its owner. */}
+      <WorkspaceHeroSkeleton action={owner} named={!owner} />
+      <div className={cn(workspaceBodyClass, "workspace-page-body")}>
         <section className="lists-collection" aria-hidden="true">
           <div className="lists-toolbar">
             <div className="flex flex-wrap items-baseline justify-between gap-3">

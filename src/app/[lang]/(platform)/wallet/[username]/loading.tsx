@@ -1,18 +1,38 @@
+"use client";
+
+import { usePathname } from "next/navigation";
 import { WorkspaceHeroSkeleton } from "@/components/shared/workspace-hero-skeleton";
+import {
+  workspaceBodyClass,
+  workspacePageClass,
+} from "@/components/shared/workspace-hero";
+import { useOwnPageSkeleton } from "@/components/shared/skeleton-viewer";
+import { cn } from "@/shared/utils/utils";
 
 /**
  * The wallet, waiting: the next-draw bar, the collection's heading and its
  * six slots (a wallet always has six, full or empty), in the sizes the page
- * lands in, so nothing moves when it arrives.
+ * lands in, so nothing moves when it arrives. The owner's hero says "Sua
+ * carteira" on one line, anybody else's names its owner (two lines on a
+ * phone); the header's wallet button says which, and a bare /wallet is the
+ * viewer's own (it redirects there).
  */
 export default function Loading() {
+  const pathname = usePathname() ?? "";
+  const owner =
+    useOwnPageSkeleton(pathname) || /^\/[^/]+\/wallet\/?$/.test(pathname);
   return (
     <main
-      className="social-page social-skeleton wallet-page workspace-layout-page"
+      className={cn(workspacePageClass, "social-skeleton wallet-page")}
       aria-busy="true"
     >
-      <WorkspaceHeroSkeleton />
-      <div className="workspace-page-body reviews-workspace">
+      <WorkspaceHeroSkeleton named={!owner} />
+      <div
+        className={cn(
+          workspaceBodyClass,
+          "workspace-page-body reviews-workspace",
+        )}
+      >
         <div className="flex flex-col gap-8">
           <div className="flex items-center gap-4 rounded-14 border border-line bg-panel p-4 sm:p-5">
             <span className="skeleton-block size-10 flex-none rounded-10" />

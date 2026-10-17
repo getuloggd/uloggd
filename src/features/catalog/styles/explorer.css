@@ -67,32 +67,6 @@ shareable IGDB search workspace. */
   }
 }
 
-/* The hero's frame is the page's own (.library-hero-content, at every
-   width); these only size the bars inside it. */
-.library-loading-hero > div {
-  display: grid;
-  gap: 9px;
-  width: min(100%, 480px);
-}
-.library-stats-skeleton dt > span {
-  width: 64px;
-  height: 14px;
-}
-.library-stats-skeleton dd > span {
-  width: 32px;
-  height: 28px;
-}
-.library-loading-hero i {
-  height: 10px;
-  border-radius: 4px;
-}
-.library-loading-hero i:first-child {
-  width: 58%;
-  height: 30px;
-}
-.library-loading-hero i:last-child {
-  width: 78%;
-}
 .library-loading-layout {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -178,7 +152,4 @@ shareable IGDB search workspace. */
   .library-workspace {
     display: grid;
   }
-}
-
-@media (max-width: 620px) {
 }

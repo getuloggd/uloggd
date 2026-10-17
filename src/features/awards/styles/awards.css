@@ -574,16 +574,6 @@
   }
 }
 
-/* ── The shelf ────────────────────────────────────────────────────────────
-   The page is the lists page now (hero, toolbar, grid), so almost nothing
-   here is of its own. What is: the two actions under the hero's title. */
-.awards-shelf-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 14px;
-}
 /* ── An edition's page: the list page's header. ───────────────────────── */
 .awards-detail-header .list-detail-author > a > span img {
   width: 100%;
