@@ -407,7 +407,13 @@
   --hover-lift: 1.08;
   --screen-white: #f2f3f5;
   --screen-dim: #b5bac1;
-  --screen-muted: #8a8e98;
+  /* Lifted from #8a8e98, which was below AA on four of gray's surfaces
+     (3.11 on --console-hover to 4.21 on --console-canvas). #a9adb7 is the
+     first even lift of all three channels that holds 4.5:1 on every one,
+     4.54 at worst on hover; gray's surfaces are light enough that this
+     leaves it one small step under --screen-dim (1.15:1), as close as the
+     dark tone's steps are and no closer. */
+  --screen-muted: #a9adb7;
   --shell-line: rgb(255 255 255 / 7%);
   --shell-line-strong: rgb(255 255 255 / 11%);
   --surface-border: var(--shell-line);
@@ -436,7 +442,10 @@
   --hover-lift: 1.14;
   --screen-white: #f7f7f8;
   --screen-dim: #aaaab1;
-  --screen-muted: #5f5f66;
+  /* Lifted from #5f5f66, which was below AA on every surface (2.77 on
+     --console-hover to 3.32 on --console-black). #818188 is the first even
+     lift that holds 4.5:1 on all of them, 4.53 at worst on hover. */
+  --screen-muted: #818188;
   --shell-line: rgb(255 255 255 / 8%);
   --shell-line-strong: rgb(255 255 255 / 13%);
   --header-glass-start: rgb(18 18 21 / 88%);

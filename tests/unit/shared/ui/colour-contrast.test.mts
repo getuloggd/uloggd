@@ -56,49 +56,88 @@ function token(css: string, blockStart: number, name: string) {
 
 const AA_NORMAL = 4.5;
 
-test("muted text is readable on every surface it lands on", async () => {
+/**
+ * Every background muted or dim text is drawn on. Panel and canvas are the
+ * common ones; inset is the dimmest, and it is the one that used to fail
+ * while the others passed, which is how a value picked against white ships
+ * unreadable everywhere else.
+ *
+ * Raised and hover were missing from this list until 2026-08-05, and the
+ * dark theme's muted text was below AA on both the whole time (4.30 and
+ * 4.01) while the three surfaces here passed and the suite stayed green.
+ * The lesson this file already stated was the exact one it was breaking:
+ * a token checked against some of its surfaces has not been checked. The
+ * page itself (a capture whose file is gone says so on it) and the overlay
+ * (menus, popovers, dialogs) joined them on 2026-10-17.
+ */
+const SURFACES = [
+  "console-black",
+  "console-canvas",
+  "console-panel",
+  "console-inset",
+  "console-raised",
+  "console-hover",
+  "overlay-panel",
+];
+
+/**
+ * The four themes, each as the page sees it. Anchored at the start of each
+ * block so the reader stays inside it. The dark colours are not the first
+ * `:root {` any more (the measures and layers are, apart, so a toned subtree
+ * can redeclare the colours alone): dark and light are found by their
+ * `color-scheme`, declared ahead of their colours, gray and onyx by their
+ * selector.
+ *
+ * Gray and onyx were not here until 2026-10-17, and the muted step was
+ * below AA in both the whole time: onyx 2.77 to 3.32 on every surface, gray
+ * 3.11 to 4.21 on four of them. Small words were moved to the dim step one
+ * component at a time (a spoiler cover's hint, Markdown's list markers)
+ * while the token stayed wrong. A theme a token is not checked in is a
+ * theme it has not been checked in.
+ */
+function themesOf(css: string) {
+  const dark = css.indexOf("color-scheme: dark");
+  const themes = [
+    { name: "dark", at: dark },
+    { name: "light", at: css.indexOf("color-scheme: light") },
+    { name: "gray", at: css.indexOf(':root[data-theme="gray"] {') },
+    { name: "onyx", at: css.indexOf(':root[data-theme="onyx"] {') },
+  ];
+  for (const theme of themes)
+    assert.ok(theme.at > 0, `could not find the ${theme.name} theme block`);
+  return themes.map((theme) => ({
+    name: theme.name,
+    // What a theme leaves out it takes from the dark rule, which every
+    // theme's root also matches: gray and onyx keep its overlay and its
+    // semantic colours.
+    value: (name: string) => {
+      const end = css.indexOf("\n}", theme.at);
+      const own = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(
+        css.slice(theme.at, end),
+      );
+      return own ? own[1].toLowerCase() : token(css, dark, name);
+    },
+  }));
+}
+
+test("small text is readable on every surface it lands on, in every theme", async () => {
   const css = await readProjectCss(
     path.join(process.cwd(), "src/styles/globals.css"),
   );
-  // Anchored at the start of each block so the reader stays inside it. The
-  // dark colours are not the first `:root {` any more (the measures and
-  // layers are, apart, so a toned subtree can redeclare the colours alone):
-  // each theme is found by its `color-scheme`, declared ahead of its colours.
-  const themes = [
-    { name: "dark", at: css.indexOf("color-scheme: dark") },
-    { name: "light", at: css.indexOf("color-scheme: light") },
-  ];
 
   const failures: string[] = [];
-  for (const theme of themes) {
-    assert.ok(theme.at > 0, `could not find the ${theme.name} theme block`);
-    const muted = token(css, theme.at, "screen-muted");
-    const dim = token(css, theme.at, "screen-dim");
-    // Every background muted or dim text is drawn on. Panel and canvas are the
-    // common ones; inset is the dimmest, and it is the one that used to fail
-    // while the others passed, which is how a value picked against white ships
-    // unreadable everywhere else.
-    //
-    // Raised and hover were missing from this list until 2026-08-05, and the
-    // dark theme's muted text was below AA on both the whole time (4.30 and
-    // 4.01) while the three surfaces here passed and the suite stayed green.
-    // The lesson this file already stated was the exact one it was breaking:
-    // a token checked against some of its surfaces has not been checked.
-    const surfaces = [
-      "console-canvas",
-      "console-panel",
-      "console-inset",
-      "console-raised",
-      "console-hover",
-    ].map((name) => [name, token(css, theme.at, name)] as const);
+  for (const theme of themesOf(css)) {
+    const muted = theme.value("screen-muted");
+    const dim = theme.value("screen-dim");
+    const surfaces = SURFACES.map((name) => [name, theme.value(name)] as const);
 
     // Not just the two that started this. The gold was corrected once against
     // white and the canvas, passed both, and still failed on the inset in the
     // next browser run: a token checked against some of its surfaces is a
     // token that has not been checked.
-    const gold = token(css, theme.at, "achievement-gold");
-    const safe = token(css, theme.at, "safe-green");
-    const warning = token(css, theme.at, "warning-text");
+    const gold = theme.value("achievement-gold");
+    const safe = theme.value("safe-green");
+    const warning = theme.value("warning-text");
 
     for (const [label, text] of [
       ["screen-muted", muted],
@@ -116,6 +155,40 @@ test("muted text is readable on every surface it lands on", async () => {
       }
   }
 
+  assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
+});
+
+test("the three text steps stay apart in every theme", async () => {
+  // Reaching 4.5:1 on gray's lighter surfaces lifts its muted step close to
+  // its dim one, and a lift too far would leave the site with two text
+  // colours where it draws three. On every surface the text reads strongest,
+  // dim next, muted last, and muted sits at least STEP under dim. The
+  // closest two steps the site draws are the dark tone's, about 1.15:1 apart
+  // (five points of lightness, see tokens.css), which is where gray's muted
+  // landed; STEP is a floor under that, not a target.
+  const STEP = 1.1;
+  const css = await readProjectCss(
+    path.join(process.cwd(), "src/styles/globals.css"),
+  );
+  const failures: string[] = [];
+  for (const theme of themesOf(css)) {
+    const fg = theme.value("screen-white");
+    const dim = theme.value("screen-dim");
+    const muted = theme.value("screen-muted");
+    for (const name of SURFACES) {
+      const surface = theme.value(name);
+      const [a, b, c] = [fg, dim, muted].map((text) => contrast(text, surface));
+      if (!(a > b && b > c))
+        failures.push(
+          `${theme.name}: on --${name} the text, dim and muted read ${a.toFixed(2)}, ${b.toFixed(2)} and ${c.toFixed(2)}:1, out of order`,
+        );
+    }
+    const step = contrast(dim, muted);
+    if (step < STEP)
+      failures.push(
+        `${theme.name}: --screen-muted ${muted} is ${step.toFixed(2)}:1 from --screen-dim ${dim}, needs ${STEP}:1`,
+      );
+  }
   assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
 });
 

@@ -389,9 +389,10 @@ const LIST_MARKERS = {
 
 /**
  * A Markdown list: its marker for its depth, in the body text's dim step
- * even inside a muted quote, since a number is text and dim is the step that
- * reads at 4.5:1 in every theme (muted does not in onyx); its items 4px apart
- * and the markers in the 20px it is indented by.
+ * even inside a muted quote, since a number is text and reads with the words
+ * it numbers (chosen when muted was under 4.5:1 in onyx; both steps reach it
+ * in every theme now); its items 4px apart and the markers in the 20px it is
+ * indented by.
  */
 function MarkdownList({
   kind,

@@ -14,7 +14,7 @@ import {
 /**
  * Whether the spoiler pattern's small parts can be read and found in every
  * theme. The covers' hint ("Toque/Clique para revelar") and their open row
- * are 11px, and were in the muted step, which in onyx is 3.3:1 on the cover's
+ * are 11px, and were in the muted step, which in onyx was 3.3:1 on the cover's
  * own inset; and the inline mark's focus ring sat 2px outside a box that is a
  * space away from the words beside it, so it ran into them.
  */

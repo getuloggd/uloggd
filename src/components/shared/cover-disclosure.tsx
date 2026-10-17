@@ -54,9 +54,10 @@ export function CoverDisclosure({
       <summary
         data-ui
         className={cn(
-          // Its small words (the hint, the open row's "Ocultar") are 11px,
-          // so they take the dim step, the one that holds 4.5:1 on every
-          // surface in all four themes; muted is 3.3:1 in onyx.
+          // Its small words (the hint, the open row's "Ocultar") are 11px
+          // and say what to do, so they take the dim step rather than the
+          // muted one; it holds 4.5:1 on every surface in all four themes.
+          // (They moved here when muted was 3.3:1 in onyx.)
           "flex cursor-pointer list-none items-center text-dim select-none transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright [&::-webkit-details-marker]:hidden",
           // The spoiler row's dashed edge is the controls' 3:1 outline: in
           // the strong line colour it all but vanished in dark and onyx.

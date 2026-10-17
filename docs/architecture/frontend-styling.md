@@ -70,6 +70,23 @@ Tailwind's stock palette is switched off (`text-gray-400` does not exist), so a
 colour that ignores the themes cannot slip in. `white` and `black` remain for
 text and scrims over artwork, which keep their colour in every theme.
 
+The three text steps (`text-fg`, `text-dim`, `text-muted`) each hold 4.5:1,
+WCAG AA for small text, on every surface they can sit on (`bg-page`,
+`bg-canvas`, `bg-panel`, `bg-raised`, `bg-inset`, `bg-hover`, `bg-overlay`)
+in all four themes, so an 11px caption, hint or timestamp may take the muted
+step anywhere; pick the step for its place in the hierarchy, not to rescue
+contrast. Until 2026-10-17 the muted step was under that in gray (3.11:1 on
+hover to 4.21:1 on canvas) and onyx (2.77:1 to 3.32:1, every surface), and
+some small words were moved to `text-dim` for it. Gray's is now `#a9adb7`
+and onyx's `#818188`, the first even lift of each that reaches 4.5:1 on the
+theme's lightest surface, hover. Gray's surfaces are light enough that its
+muted step now sits one small step under dim (1.15:1, as close as the dark
+tone's steps), which is the closest the two may come: on every surface the
+text reads strongest, then dim, then muted, and muted stays at least 1.1:1
+from dim. `colour-contrast.test.mts` holds both rules, with the semantic
+text colours (`text-gold`, `text-success`, `text-warning`), in all four
+themes.
+
 A form field's outline (a text box, a textarea, a select's trigger, a
 checkbox, a switch's track, a search box, a code cell) reads `border-field`
 (`var(--field-border)` in a legacy stylesheet), and its hover
@@ -347,9 +364,10 @@ of them instead of drawing a sixth look.
   open ancestor. The spoiler row's dashed edge is the controls' 3:1 outline
   (`border-field`, hovering to `border-field-hover`) in every theme; the
   strong line colour all but vanished in dark and onyx. Its 11px words (the
-  hint and the open row) are `text-dim`, the step that holds 4.5:1 on every
-  surface in all four themes; `text-muted` is 3.3:1 in onyx
-  (`spoiler-legibility.test.mts`).
+  hint and the open row) are `text-dim`, which holds 4.5:1 on every surface
+  in all four themes (`spoiler-legibility.test.mts`); they moved there when
+  `text-muted` was 3.3:1 in onyx, and stay, since the hint is the row's
+  instruction.
 - **The warning tone** (`text-warning`, `bg-warning/10`) is the spoiler
   accent: the cover's icon tile, the switch row's tile, the revealed mark's
   trace and the moderation console's "Marcado como spoiler".
