@@ -64,8 +64,11 @@ out as CRLF, so the guarded command fails with "Applied migration was changed"
 there. Rewrite those working copies to the main checkout's line endings
 (uncommitted; the content does not change), write new migrations as LF, and
 after merging a branch into the main checkout make its new migration files LF
-again before `db:apply` (a merge writes them CRLF). Never commit a line-ending
-change to an applied migration.
+again before `db:apply` (a merge writes them CRLF). Then `git add` those files:
+the blob does not change, but it clears the stale stat that keeps them listed
+as modified, which a deploy would refuse. The quickest worktree setup is to
+copy every `db/` `.sql` file byte for byte from the main checkout. Never commit
+a line-ending change to an applied migration.
 
 ## 3. Test it as the roles would
 
