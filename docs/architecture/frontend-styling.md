@@ -477,6 +477,22 @@ carry their own `.grid` or `.px-3`, and whichever sheet loads later wins over
 the other's variants, in both directions: layering one under the other only
 moves the breakage. Don't add a second precompiled Tailwind sheet.
 
+`globals.css` and `profile.css` (imported right after it by the locale
+layout) reach the browser as two files, and the bundlers link them in
+opposite orders: webpack put `profile.css` first, Turbopack puts it last. A
+rule in one and a rule of the same specificity in the other, on one element
+and one property, therefore has no fixed winner. Found when the build moved
+to Turbopack (2026-10-17): the comments under a post came out 20px lower
+(`.content-comments` against `.profile-comments`), the level ring beside a
+profile name smaller, and the level dialog's title, a pending follow request
+and the minerals note field changed look. Each was fixed to what webpack
+showed, the reviewed look, by moving the property to a utility or deleting
+the losing declaration; `stylesheet-order.test.mts` keeps the two files from
+tying again. The route stylesheets (awards, catalog, publisher, developers,
+legal) are linked after both on every bundler, so a tie with them always
+resolves the same way. Don't add a rule to `profile.css` for something a
+global sheet already styles; put the difference in the markup.
+
 Migrated interactive elements carry `data-ui`. The legacy global rules in
 `src/styles/controls.css` (hover outlines, link colours, transitions) skip
 anything with `data-ui`, so a migrated control owns its states. When nothing is

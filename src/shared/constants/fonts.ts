@@ -20,10 +20,21 @@ export const sourceSans = Source_Sans_3({
   subsets: ["latin"],
 });
 
+/**
+ * Next has no metrics for this family (its table knows the first Atkinson
+ * Hyperlegible, not Next), so no metric-matched fallback face can be made:
+ * `adjustFontFallback: false` stops webpack asking for one, and the explicit
+ * `fallback` stops Turbopack, which looks the metrics up whatever the first
+ * option says and warns "Failed to find font override values" on every
+ * build. Both bundlers then write the same stack (the one base.css also
+ * lists after `var(--font-readable)`), so the text drawn while the font
+ * loads is the same on either.
+ */
 export const readable = Atkinson_Hyperlegible_Next({
   variable: "--font-readable",
   subsets: ["latin"],
   adjustFontFallback: false,
+  fallback: ["Verdana", "Tahoma", "sans-serif"],
 });
 
 export const sourceSerif = Source_Serif_4({

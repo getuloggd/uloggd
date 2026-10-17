@@ -26,10 +26,11 @@
   color: var(--screen-dim);
   backdrop-filter: blur(12px);
 }
-/* Brand-only social marks: still for somebody who asked for less motion. */
+/* Brand-only social marks: still for somebody who asked for less motion.
+   Their transitions are already cut by reset.css's reduced-motion rule; one
+   more here only tied with the shorthand in profile.css. */
 @media (prefers-reduced-motion: reduce) {
   .profile-social-links a {
     animation: none;
-    transition-duration: 0.01ms;
   }
 }

@@ -551,7 +551,11 @@ header[data-context-actions] .profile-secondary-actions {
   font-weight: 580;
   white-space: nowrap;
 }
-.profile-follow-control button:not([data-following]) {
+/* Not on a pending request: its quieter look is
+   `.profile-follow-control button[data-requested]` (navigation-and-
+   conversations.css), which this rule tied with, so whichever file the
+   bundler linked last decided whether "Solicitado" read as "Seguir". */
+.profile-follow-control button:not([data-following], [data-requested]) {
   background: var(--brand-blurple);
   border-color: var(--brand-blurple);
   color: white;
@@ -684,13 +688,14 @@ header[data-context-actions] .profile-secondary-actions {
   gap: 18px;
   margin-top: 10px;
 }
+/* Its transition is the shared link treatment's (global-search.css), which
+   a shorter one here tied with. */
 .profile-connections-summary a {
   display: inline-flex;
   align-items: baseline;
   gap: 5px;
   color: var(--screen-muted);
   font-size: 0.6875rem;
-  transition: color var(--motion-quick) var(--ease-out);
 }
 .profile-connections-summary strong {
   color: var(--screen-white);
@@ -869,11 +874,12 @@ header[data-context-actions] .profile-secondary-actions {
     left: -1px;
     clip-path: polygon(0 0, 100% 0, 0 100%);
   }
+  /* Only the name shrinks. The row around it keeps identity.css's 1.75rem,
+     so the level and verified marks (sized in em against the row) stay at
+     their 34px cap on a phone. A phone size for the row used to sit here;
+     it tied with identity.css's rule and lost under webpack, so the marks
+     were reviewed at the cap, and it won under Turbopack. */
   .profile-header h1 {
-    font-size: 1.3125rem;
-  }
-  /* Keeps the verified mark scaled to the smaller heading. */
-  .profile-verified-title {
     font-size: 1.3125rem;
   }
   .profile-bio {
@@ -974,9 +980,6 @@ header[data-context-actions] .profile-secondary-actions {
     clip-path: polygon(0 0, 100% 0, 0 100%);
   }
   .profile-header h1 {
-    font-size: 1.3125rem;
-  }
-  .profile-verified-title {
     font-size: 1.3125rem;
   }
   .profile-bio {
@@ -1154,9 +1157,13 @@ header[data-context-actions] .profile-secondary-actions {
   overflow: visible;
 }
 /* As wide as the sections above it: its own side inset made the
-   conversation read as a narrower box under the lists and activity. */
+   conversation read as a narrower box under the lists and activity.
+   The space above it is a utility on each section (profile-comments.tsx,
+   content-comments.tsx), not a margin here: the comments under a post carry
+   this class too, and their own 36px, declared in the global sheet, beat this
+   one or lost to it depending on which of the two files the bundler linked
+   last (webpack and Turbopack disagree). */
 .profile-comments {
-  margin: 56px 0 0;
   padding-top: 28px;
   border-top: 1px solid var(--shell-line);
 }
@@ -1830,7 +1837,6 @@ header[data-context-actions] .profile-secondary-actions {
 }
 @media (max-width: 620px) {
   .profile-comments {
-    margin: 44px 0 0;
     padding-top: 24px;
   }
   .profile-blocked-notice {
@@ -1874,7 +1880,6 @@ header[data-context-actions] .profile-secondary-actions {
 /* The same, by the block's width (see the first `@container block`). */
 @container block (max-width: 30rem) {
   .profile-comments {
-    margin: 44px 0 0;
     padding-top: 24px;
   }
   .profile-stats {
@@ -2744,11 +2749,12 @@ a.year-top-game:hover .year-top-copy strong {
   width: 100%;
   height: 100%;
 }
+/* The title's size, weight and tracking are `.verified-dialog h2`'s
+   (identity.css), in both level dialogs. A second set here tied with that
+   rule, so the global sheet or this one won depending on which file the
+   bundler linked last; the dialog was reviewed with the global one. */
 .level-dialog h2 {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
 }
 /* This level as a panel: XP into it, what is left, the bar and its ends. */
 .level-dialog-progress {
@@ -3076,24 +3082,13 @@ a.year-top-game:hover .year-top-copy strong {
   gap: 6px;
   margin-top: 14px;
 }
+/* The field itself, and the footer of the sent state, are the form's
+   (`.social-editor-form input`, `footer`, in editor-controls.css). Rules of
+   their own here tied with those, and which won depended on which file the
+   bundler linked last. */
 .send-minerals-note span {
   color: var(--screen-dim);
   font-size: 0.6875rem;
-}
-.send-minerals-note input {
-  min-height: 38px;
-  padding: 0 11px;
-  border: 1px solid var(--field-border);
-  border-radius: 8px;
-  background: var(--console-inset);
-  color: var(--screen-white);
-  font: inherit;
-  font-size: 0.75rem;
-}
-.send-minerals-note input:focus {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
 }
 .send-minerals-done,
 .send-minerals-empty {
@@ -3114,10 +3109,6 @@ a.year-top-game:hover .year-top-copy strong {
 .send-minerals-done p {
   margin: 0;
   color: var(--screen-white);
-}
-.send-minerals-done footer {
-  display: flex;
-  justify-content: center;
 }
 
 /* Narrow screens: send rows break downward instead of squeezing four things
@@ -3279,9 +3270,6 @@ a.year-top-game:hover .year-top-copy strong {
   gap: 3px;
   justify-items: center;
   text-align: center;
-}
-.level-up-copy h2 {
-  font-size: 1.5rem;
 }
 .level-up-copy p {
   margin: 0;

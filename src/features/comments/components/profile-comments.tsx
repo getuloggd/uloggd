@@ -782,8 +782,10 @@ export function ProfileComments({
   }
 
   return (
+    // 56px above the wall, 44px on a phone or in a narrow block of the
+    // profile's layout (CommentsBlock pulls it back by the column's gap).
     <section
-      className="profile-comments"
+      className="profile-comments mt-14 max-sm:mt-11 @max-[30rem]/block:mt-11"
       aria-labelledby="profile-comments-title"
     >
       <header>

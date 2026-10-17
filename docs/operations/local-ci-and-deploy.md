@@ -162,6 +162,14 @@ What the packager does about it, in `scripts/deploy/turbopack-externals.mjs`:
 `npm run build` alone (the CI build, `npm run e2e:serve`) keeps the links: on
 the machine that built it they resolve, which is what they are for.
 
+The pages themselves: the locale layout's two stylesheets (`globals.css`,
+`profile.css`) are linked in the opposite order from Webpack's, which moved
+a few equal-specificity ties between them; they were fixed to the Webpack
+look (`docs/architecture/frontend-styling.md`, "Layers"). The build's
+warning about fallback metrics for Atkinson Hyperlegible Next is answered in
+`src/shared/constants/fonts.ts`: Next has no metrics for that family, so
+neither bundler draws a metric-matched fallback for it.
+
 ### Migrations come first
 
 A build that needs a migration ships after it: the owner runs `db:migrate`

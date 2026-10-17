@@ -99,9 +99,9 @@ export function SpacerBlock({ block }: BlockViewProps<"spacer">) {
 /**
  * The comment wall. Separated from what is above it by its own rule and more
  * room than the blocks between them, as it always was: the wall keeps its
- * 56px top margin (profile.css, shared with the comments under posts), and
- * this pulls it back by the 40px the column already puts between blocks, so
- * the default profile keeps exactly the space it had.
+ * 56px top margin (`mt-14` on ProfileComments' section), and this pulls it
+ * back by the 40px the column already puts between blocks, so the default
+ * profile keeps exactly the space it had.
  */
 export function CommentsBlock({ bundle, lang }: BlockViewProps<"comments">) {
   const { profile, viewerId } = bundle;

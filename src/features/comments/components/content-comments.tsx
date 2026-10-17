@@ -641,8 +641,11 @@ export function ContentComments({
   const total = rows?.filter((row) => !row.deleted_at).length ?? 0;
 
   return (
+    // The profile wall's frame (profile-comments) with less room above it
+    // than the wall takes, at every width. `content-comments` is the hook
+    // the awards page narrows that room by (awards.css).
     <section
-      className="profile-comments content-comments"
+      className="profile-comments content-comments mt-9"
       aria-labelledby="content-comments-title"
     >
       <header>
