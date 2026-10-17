@@ -52,7 +52,7 @@ import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
-import { CODE_PATTERN, SPOILER_PATTERN, wrapSpoiler } from "./spoiler-syntax";
+import { coverSpoilers, restoreCode, shieldCode } from "./spoiler-syntax";
 
 // Ported from the legacy uloggd markdown editor: shortcut syntax becomes
 // custom elements that survive sanitization and render as rich components.
@@ -82,11 +82,8 @@ export type MarkdownContentVariant = "showcase" | "review";
 
 function processContent(content: string, variant: MarkdownContentVariant) {
   // Code spans and fences are shielded from every transform.
-  const shielded: string[] = [];
-  let result = content.replace(CODE_PATTERN, (match) => {
-    shielded.push(match);
-    return `\u0000${shielded.length - 1}\u0000`;
-  });
+  const { shielded, code } = shieldCode(content);
+  let result = shielded;
   // Single newlines become <br> via remark-breaks; markdown would otherwise
   // swallow the blank lines beyond the first, so keep them as explicit spacers.
   // Lines holding only spaces count as blank, editors leave those behind
@@ -107,15 +104,9 @@ function processContent(content: string, variant: MarkdownContentVariant) {
     "<spoilerimg$1></spoilerimg>",
   );
   result = result.replace(/@(\w[\w.-]{0,38})/g, "<mention>$1</mention>");
-  // Numbered in order, so the lines of one spoiler share a group.
-  let spoiler = 0;
-  result = result.replace(SPOILER_PATTERN, (_, body: string) =>
-    wrapSpoiler(body, spoiler++),
-  );
-  result = result.replace(/\u0000(\d+)\u0000/g, (_, index) =>
-    String(shielded[Number(index)] ?? ""),
-  );
-  return result;
+  // Code inside a spoiler is covered with it; the rest goes back as it was.
+  result = coverSpoilers(result, code);
+  return restoreCode(result, code);
 }
 
 function remarkAlert() {

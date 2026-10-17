@@ -310,6 +310,9 @@ test("the editor marks what the renderer covers, and only that", () => {
     source.slice(from, to),
   );
   assert.deepEqual(marked, ["||um\ndois||", "||fim||"]);
+  // A fence inside a spoiler is part of it, for the editor as for the page.
+  const fenced = "||a\n```\n||b\n```\nc||";
+  assert.deepEqual(spoilerRanges(fenced), [[0, fenced.length]]);
   // A spoiler's paragraphs are covered one by one; the spacers stay out.
   assert.equal(
     wrapSpoiler("um\n\ndois\n\n<br />\n\ntrês"),

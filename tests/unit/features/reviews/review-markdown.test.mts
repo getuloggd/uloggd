@@ -103,6 +103,72 @@ test("a spoiler over two lines is one spoiler, and code is left alone", () => {
   assert.match(code, /\|\|y\|\|/);
 });
 
+// The text a reader sees before revealing anything: the covered marks (and
+// the inline code a covered line may hold) taken out.
+const uncovered = (html: string) =>
+  html.replace(
+    /<span[^>]*data-spoiler="hidden"[^>]*>(?:[^<]|<\/?code>)*<\/span>/g,
+    "",
+  );
+
+test("a spoiler holding a fenced block covers the code and leaves the text after it alone", () => {
+  // The fence was shielded while the spoiler was wrapped and put back whole:
+  // its closing backticks, with `</spoiler>` after them, opened a code block
+  // that never closed, so the spoiler's last words and the rest of the
+  // review were drawn in the clear inside it.
+  const source =
+    "||Plot twist:\n```\nboss = Aerith\n```\nShe dies.||\n\nRest of the review with **bold**.";
+  for (const render of [renderReview, renderShowcase]) {
+    const html = render(source);
+    assert.equal(html.match(/data-spoiler="hidden"/g)?.length, 3, source);
+    // No code block anywhere, and no tag drawn as text.
+    assert.doesNotMatch(html, /<pre\b/, source);
+    assert.doesNotMatch(html, /&lt;\/?spoiler/, source);
+    assert.doesNotMatch(uncovered(html), /Plot|Aerith|dies|```/, source);
+    // The code line is covered as code, so the reveal still reads as code.
+    assert.match(
+      html,
+      /data-spoiler="hidden"[^>]*><code>boss = Aerith<\/code><\/span>/,
+      source,
+    );
+    assert.match(
+      html,
+      /<p>Rest of the review with <strong>bold<\/strong>\.<\/p>/,
+      source,
+    );
+  }
+  // A fence outside any spoiler is still a code block, pipes and all, and
+  // the spoilers around it are covered as before.
+  const outside = renderReview(
+    "||um||\n\n```\ncódigo || aqui\n```\n\n||dois|| e depois.",
+  );
+  assert.match(outside, /<pre><code>código \|\| aqui\n<\/code><\/pre>/);
+  assert.equal(outside.match(/data-spoiler="hidden"/g)?.length, 2);
+  assert.match(outside, /data-spoiler-group="1"[^>]*>dois<\/span> e depois\./);
+});
+
+test("a spoiler inside a quote stays in the quote, with no marker in its words", () => {
+  // The quote's markers on a spoiler's later lines went inside the cover:
+  // the reveal showed "> more secret".
+  const source = "> quote ||secret\n> more secret||";
+  for (const render of [renderReview, renderShowcase]) {
+    const html = render(source);
+    assert.match(
+      html,
+      /^<div[^>]*><blockquote>\s*<p>quote <span[^>]*data-spoiler="hidden"[^>]*>secret<\/span><br\/>\s*<span[^>]*data-spoiler="hidden"[^>]*>more secret<\/span><\/p>\s*<\/blockquote><\/div>$/,
+      source,
+    );
+    // What a mark holds is what its reveal shows: no `>` in it.
+    assert.doesNotMatch(html, /&gt;/, source);
+    assert.doesNotMatch(uncovered(html), /secret/, source);
+  }
+  // A deeper marker is a word of the spoiler, not a quote of its own.
+  const deeper = renderReview("> quote ||secret\n> > deeper secret||");
+  assert.equal(deeper.match(/<blockquote>/g)?.length, 1);
+  assert.match(deeper, /data-spoiler="hidden"[^>]*>&gt; deeper secret<\/span>/);
+  assert.doesNotMatch(uncovered(deeper), /secret/);
+});
+
 test("the marks of one spoiler are revealed together, and no other", () => {
   const marks = (revealed: string[]) =>
     renderToStaticMarkup(

@@ -210,7 +210,10 @@ of them instead of drawing a sixth look.
   In Markdown a spoiler is covered line by line, since any line can start a
   list item, a quote or a heading that would end a single mark and leave the
   rest in the clear; the lines share a group, and revealing one reveals the
-  whole spoiler. The editor highlights exactly what the renderer covers
+  whole spoiler. A fenced block inside a spoiler is covered the same way, one
+  line of inline code per line (a code block cannot sit inside a mark), and
+  a spoiler that opens inside a quote keeps the quote's markers outside its
+  marks. The editor highlights exactly what the renderer covers
   (`markdown/spoiler-syntax.ts`).
 - **The veil** is black and white over artwork (a scrim and a pill), never the
   theme's tokens, whose "white" is near-black in light. On a capture's own
