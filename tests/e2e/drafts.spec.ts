@@ -54,7 +54,9 @@ test.describe("drafts", () => {
       .click();
     await filtered;
     await expect(row).toHaveCount(0);
-    await expect(page.locator(".drafts-empty")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Nenhum rascunho deste tipo" }),
+    ).toBeVisible();
     await page
       .getByRole("navigation", { name: "Tipos de rascunho" })
       .getByRole("button", { name: /Avaliações/ })
@@ -82,7 +84,10 @@ test.describe("drafts", () => {
     await row.getByRole("button", { name: "Excluir", exact: true }).click();
     expect((await removed).ok()).toBe(true);
     await expect(row).toHaveCount(0);
-    await expect(page.locator(".drafts-empty")).toBeVisible();
+    // Back on every kind, so the page's own empty state, not a tab's.
+    await expect(
+      page.getByRole("heading", { name: "Nenhum rascunho", exact: true }),
+    ).toBeVisible();
   });
 
   test("a list made as a draft is listed with lists and stays private", async ({
