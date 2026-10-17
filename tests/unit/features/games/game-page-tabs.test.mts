@@ -91,7 +91,11 @@ test("the community stream waits in the shape of its entries", async () => {
     ),
     "utf8",
   );
-  const fallback = page.slice(page.indexOf("<h2>{t.community}</h2>"));
+  // From the section's title (the shared section title now, so the anchor
+  // is its words and its closing tag).
+  const heading = page.indexOf("{t.community}</h2>");
+  assert.ok(heading > 0, "the community section has its title");
+  const fallback = page.slice(heading);
   assert.doesNotMatch(page, /skeleton-title/);
   assert.match(fallback, /skeleton-block aspect-3\/4 w-18/);
   assert.match(fallback, /role="status"/);

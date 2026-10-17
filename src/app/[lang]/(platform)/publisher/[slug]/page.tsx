@@ -42,6 +42,10 @@ import {
   PublisherCardSkeleton,
   PublisherSectionSkeleton,
 } from "@/features/catalog/components/publisher-skeleton";
+import {
+  PublisherSectionHeading,
+  publisherSeeAllClass,
+} from "@/features/catalog/components/publisher-section-heading";
 
 type Props = PageProps<"/[lang]/company/[slug]">;
 
@@ -205,26 +209,20 @@ async function CatalogueRhythm({
 
   return (
     <section className="publisher-section">
-      <header>
-        <div>
-          <h2>
-            {tri(
-              lang,
-              "Lançamentos por ano",
-              "Releases per year",
-              "Lanzamientos por año",
-            )}
-          </h2>
-          <p>
-            {tri(
-              lang,
-              `Cada barra é um ano. Contado sobre ${releases(counted, lang)} com data no IGDB.`,
-              `One bar per year, counted over ${releases(counted, lang)} with a date on IGDB.`,
-              `Cada barra es un año. Contado sobre ${releases(counted, lang)} con fecha en IGDB.`,
-            )}
-          </p>
-        </div>
-      </header>
+      <PublisherSectionHeading
+        title={tri(
+          lang,
+          "Lançamentos por ano",
+          "Releases per year",
+          "Lanzamientos por año",
+        )}
+        lead={tri(
+          lang,
+          `Cada barra é um ano. Contado sobre ${releases(counted, lang)} com data no IGDB.`,
+          `One bar per year, counted over ${releases(counted, lang)} with a date on IGDB.`,
+          `Cada barra es un año. Contado sobre ${releases(counted, lang)} con fecha en IGDB.`,
+        )}
+      />
 
       <dl className="publisher-rhythm-facts">
         {facts.map((fact) => (
@@ -520,13 +518,9 @@ function GameShelf({
   if (!games.length) return null;
   return (
     <section className="publisher-section">
-      <header>
-        <div>
-          <h2>{title}</h2>
-          {description && <p>{description}</p>}
-        </div>
+      <PublisherSectionHeading title={title} lead={description}>
         {total > games.length && (
-          <Link className="publisher-see-all" href={href}>
+          <Link className={publisherSeeAllClass} href={href} data-ui>
             {tri(
               lang,
               `Ver todos (${total})`,
@@ -535,7 +529,7 @@ function GameShelf({
             )}
           </Link>
         )}
-      </header>
+      </PublisherSectionHeading>
       {/* Same shelf the profile uses for "jogos recentes": five per row on
           desktop, a snapping strip of 126px covers on a phone. The carousel
           this replaced sized its columns for a viewport this page never has. */}
@@ -571,11 +565,9 @@ async function UpcomingGames({
   if (!games.length) return null;
   return (
     <section className="publisher-section">
-      <header>
-        <div>
-          <h2>{tri(lang, "Em breve", "Coming soon", "Próximamente")}</h2>
-        </div>
-      </header>
+      <PublisherSectionHeading
+        title={tri(lang, "Em breve", "Coming soon", "Próximamente")}
+      />
       <ol className="publisher-upcoming">
         {games.map((game) => (
           <li key={game.id}>
@@ -617,19 +609,15 @@ async function RecentTrailers({
   if (!trailers.length) return null;
   return (
     <section className="publisher-section">
-      <header>
-        <div>
-          <h2>{tri(lang, "Trailers", "Trailers", "Tráilers")}</h2>
-          <p>
-            {tri(
-              lang,
-              "Lançamentos mais recentes com vídeo",
-              "Most recent releases with video",
-              "Lanzamientos más recientes con video",
-            )}
-          </p>
-        </div>
-      </header>
+      <PublisherSectionHeading
+        title={tri(lang, "Trailers", "Trailers", "Tráilers")}
+        lead={tri(
+          lang,
+          "Lançamentos mais recentes com vídeo",
+          "Most recent releases with video",
+          "Lanzamientos más recientes con video",
+        )}
+      />
       <div className="publisher-trailers">
         {trailers.map((trailer) => (
           <article key={trailer.id}>
@@ -664,21 +652,17 @@ async function CompanyEvents({
   if (!events.length) return null;
   return (
     <section className="publisher-section">
-      <header>
-        <div>
-          <h2>{tri(lang, "Eventos", "Events", "Eventos")}</h2>
-          {/* Said plainly: IGDB has no company field on events, so this is
-              "events that featured their games", not a hosting credit. */}
-          <p>
-            {tri(
-              lang,
-              "Onde os jogos da empresa apareceram",
-              "Where the company's games showed up",
-              "Donde aparecieron los juegos de la empresa",
-            )}
-          </p>
-        </div>
-      </header>
+      {/* Said plainly: IGDB has no company field on events, so this is
+          "events that featured their games", not a hosting credit. */}
+      <PublisherSectionHeading
+        title={tri(lang, "Eventos", "Events", "Eventos")}
+        lead={tri(
+          lang,
+          "Onde os jogos da empresa apareceram",
+          "Where the company's games showed up",
+          "Donde aparecieron los juegos de la empresa",
+        )}
+      />
       <ol className="publisher-events">
         {events.map((event) => (
           <li key={event.id}>

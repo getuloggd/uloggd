@@ -1,3 +1,5 @@
+import { PublisherSectionHeading } from "./publisher-section-heading";
+
 export function PublisherSectionSkeleton({
   kind,
   title,
@@ -12,16 +14,20 @@ export function PublisherSectionSkeleton({
       className="publisher-section publisher-section-loading"
       aria-hidden
     >
-      <header>
-        <div>
-          {title ? (
-            <h2>{title}</h2>
-          ) : (
-            <span className="publisher-loading-heading skeleton-block" />
-          )}
-          {description && <p>{description}</p>}
-        </div>
-      </header>
+      {/* The section's own heading. Without the words (the route's wait,
+          which is not given the locale) a bar stands in the title's line:
+          the title is a flex row, so the bar sits in a span that holds the
+          line, or it would be its own 0.9em. */}
+      <PublisherSectionHeading
+        title={
+          title ?? (
+            <span className="min-w-0">
+              <span className="skeleton-block inline-block h-[0.9em] w-45 max-w-full rounded-6 align-[-0.1em]" />
+            </span>
+          )
+        }
+        lead={description}
+      />
       {kind === "covers" ? (
         <div className="cover-shelf">
           {Array.from({ length: 5 }, (_, index) => (

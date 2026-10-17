@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { sectionTitleClass } from "@/components/shared/page-sections";
 import { ConnectionCard } from "@/features/connections/components/connection-card";
 import type { TasteNeighbour } from "@/features/connections/taste-neighbours-order";
 import type { ProfileLevel } from "@/features/profile/profile-level";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { homeSectionLinkClass, homeSectionRowClass } from "./home-ui";
 
 /**
  * The introduction the site never made.
@@ -33,23 +35,25 @@ export function TasteNeighboursShelf({
   if (!neighbours.length) return null;
   return (
     <section className="home-playing-section" aria-labelledby="taste-title">
-      <div className="home-section-heading">
-        <div>
-          <h2 id="taste-title">
-            {tri(
-              lang,
-              "Jogam o que você joga",
-              "They play what you play",
-              "Juegan lo que juegas",
-            )}
-          </h2>
-        </div>
+      <div className={homeSectionRowClass}>
+        <h2 id="taste-title" className={sectionTitleClass}>
+          {tri(
+            lang,
+            "Jogam o que você joga",
+            "They play what you play",
+            "Juegan lo que juegas",
+          )}
+        </h2>
         {/* Six are shown of the twelve ranked, and the search page holds
             everybody. A shelf that suggests people and leads nowhere else is
             the same dead end this feature exists to fix. */}
-        <Link href={`/${lang}/search?scope=people`}>
+        <Link
+          href={`/${lang}/search?scope=people`}
+          className={homeSectionLinkClass}
+          data-ui
+        >
           {tri(lang, "Ver mais", "See more", "Ver más")}
-          <ArrowRight size={15} />
+          <ArrowRight size={15} aria-hidden />
         </Link>
       </div>
       <div className="profile-connections-grid">

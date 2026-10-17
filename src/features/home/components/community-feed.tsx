@@ -5,7 +5,9 @@ import Link from "next/link";
 import { ArrowRight, Star } from "lucide-react";
 import { useApi } from "@/shared/hooks/use-api";
 import { ShelfSkeleton } from "./shelf-skeleton";
+import { homeSectionLinkClass, homeSectionRowClass } from "./home-ui";
 import { LoadError } from "@/components/ui/load-error";
+import { sectionTitleClass } from "@/components/shared/page-sections";
 import { ActivityStream } from "@/features/activity/components/activity-stream";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -47,24 +49,26 @@ export function CommunityFeed({
         className="home-reviews-section"
         aria-labelledby="community-reviews-title"
       >
-        <div className="home-section-heading">
-          <div>
-            <h2 id="community-reviews-title">
-              {tri(
-                lang,
-                "Avaliações recentes",
-                "Recent reviews",
-                "Reseñas recientes",
-              )}
-            </h2>
-          </div>
+        <div className={homeSectionRowClass}>
+          <h2 id="community-reviews-title" className={sectionTitleClass}>
+            {tri(
+              lang,
+              "Avaliações recentes",
+              "Recent reviews",
+              "Reseñas recientes",
+            )}
+          </h2>
           {/* The way out of the four slots. Three hundred and seventy-six
               reviews exist and this section shows four of them, so without this
               the rest are only reachable by somebody who thinks to open advanced
               search and notice a new tab. */}
-          <Link href={`/${lang}/search?scope=reviews`}>
+          <Link
+            href={`/${lang}/search?scope=reviews`}
+            className={homeSectionLinkClass}
+            data-ui
+          >
             {tri(lang, "Ver todas", "See all", "Ver todas")}
-            <ArrowRight size={15} />
+            <ArrowRight size={15} aria-hidden />
           </Link>
         </div>
         {feed.loading && !feed.payload ? (
@@ -105,17 +109,15 @@ export function CommunityFeed({
           className="home-activity-section"
           aria-labelledby="community-updates-title"
         >
-          <div className="home-section-heading">
-            <div>
-              <h2 id="community-updates-title">
-                {tri(
-                  lang,
-                  "Últimos registros da comunidade",
-                  "Latest community logs",
-                  "Últimos registros de la comunidad",
-                )}
-              </h2>
-            </div>
+          <div className={homeSectionRowClass}>
+            <h2 id="community-updates-title" className={sectionTitleClass}>
+              {tri(
+                lang,
+                "Últimos registros da comunidade",
+                "Latest community logs",
+                "Últimos registros de la comunidad",
+              )}
+            </h2>
           </div>
           {feed.loading && !feed.payload ? (
             <ShelfSkeleton layout="rows" count={3} />

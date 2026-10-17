@@ -56,7 +56,9 @@ import { getActivity } from "@/features/activity/server/activity";
 import { getSpawndGame } from "@/integrations/spawnd/spawnd";
 import { getCommunityGameStats } from "@/features/games/server/community-stats";
 import { SpawndLogo } from "@/features/games/components/spawnd-logo";
+import { gamePanelRowClass } from "@/features/games/components/game-ui";
 import { hasLocale } from "@/shared/i18n/dictionaries";
+import { sectionTitleClass } from "@/components/shared/page-sections";
 import { ShareButton } from "@/components/shared/share-button";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { getCommunityGameRatings } from "@/features/games/server/community-ratings";
@@ -429,7 +431,10 @@ export default async function GamePage({ params, searchParams }: Props) {
               )}
               <span>{game.releaseYear ?? "TBA"}</span>
             </div>
-            <h1>{game.name}</h1>
+            {/* At the weight of the other titles (the workspace and profile
+                heroes, PageHeader); its size and tracking are still the
+                stage's (game-stage.css and the phone rules in motion.css). */}
+            <h1 className="font-[660]">{game.name}</h1>
             {spawnd.available && (
               <GameTabTrigger className="game-spawnd-cta" tab="spawnd">
                 <SpawndLogo compact />
@@ -575,8 +580,8 @@ export default async function GamePage({ params, searchParams }: Props) {
           <div className="game-body-layout">
             <div className="game-wide-content">
               <section className="game-summary game-surface">
-                <header className="game-panel-heading">
-                  <h2>
+                <header className={gamePanelRowClass}>
+                  <h2 className={sectionTitleClass}>
                     {tri(
                       lang,
                       "Sobre o jogo",
@@ -603,8 +608,10 @@ export default async function GamePage({ params, searchParams }: Props) {
                 lang={lang}
               />
               <section className="game-details-panel game-surface">
-                <header className="game-panel-heading">
-                  <h2>{tri(lang, "Detalhes", "Details", "Detalles")}</h2>
+                <header className={gamePanelRowClass}>
+                  <h2 className={sectionTitleClass}>
+                    {tri(lang, "Detalhes", "Details", "Detalles")}
+                  </h2>
                 </header>
                 {/* Release, genres and platforms always have a row, with
                     "-" when the catalogue has nothing; the rest only appear
@@ -756,8 +763,8 @@ export default async function GamePage({ params, searchParams }: Props) {
               </section>
               {game.languages.length > 0 && (
                 <section className="game-languages-panel game-surface">
-                  <header className="game-panel-heading">
-                    <h2>
+                  <header className={gamePanelRowClass}>
+                    <h2 className={sectionTitleClass}>
                       {tri(
                         lang,
                         "Idiomas suportados",
@@ -1017,10 +1024,8 @@ export default async function GamePage({ params, searchParams }: Props) {
         }
         community={
           <section className="game-community-section game-surface">
-            <div className="social-section-title">
-              <div>
-                <h2>{t.community}</h2>
-              </div>
+            <div className={gamePanelRowClass}>
+              <h2 className={sectionTitleClass}>{t.community}</h2>
             </div>
             {/* Cards in the shape the stream lands in (cover, then the author,
                 the verb and a line of meta), two to a row where the stream

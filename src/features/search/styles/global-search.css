@@ -541,12 +541,6 @@
   max-width: 100%;
   overflow: hidden;
 }
-.genre-collection .section-heading h3 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-}
 .genre-collection .shelf-carousel-track {
   /* Capped as well as divided. A fixed number of columns means each cover
      keeps the same share of the viewport, so zooming out shrinks the text and
@@ -555,34 +549,6 @@
      what an ordinary desktop already produces, so nothing moves at normal
      widths and only very wide or zoomed-out ones are held back. */
   grid-auto-columns: min(calc((100% - 70px) / 6), 170px);
-}
-.section-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-}
-.section-heading h2 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-}
-.section-heading p {
-  margin: 5px 0 0;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
-.section-heading > a {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 28px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-.section-heading > a:hover {
-  color: var(--screen-white);
 }
 .cover-shelf {
   display: grid;
@@ -1008,23 +974,9 @@ a.year-genre-name:focus-visible {
   padding: 36px 32px 40px;
   border-bottom: 1px solid var(--shell-line);
 }
-.discoveries-heading {
-  margin-bottom: 24px;
-}
-.discoveries-heading h2 {
-  margin: 0;
-  font-size: 1.3125rem;
-  font-weight: 620;
-  letter-spacing: -0.035em;
-}
-.discoveries-heading p,
 .discovery-lane header p,
 .discovery-game p {
   color: var(--screen-muted);
-}
-.discoveries-heading p {
-  margin: 5px 0 0;
-  font-size: 0.6875rem;
 }
 .discovery-lanes {
   border-top: 1px solid var(--shell-line);
@@ -1672,10 +1624,6 @@ a.year-genre-name:focus-visible {
 .game-summary {
   padding: 28px 0;
 }
-.game-summary h2 {
-  margin: 0 0 10px;
-  font-size: 0.875rem;
-}
 .game-summary p {
   margin: 0;
   color: var(--screen-dim);
@@ -1743,22 +1691,6 @@ a.year-genre-name:focus-visible {
   max-width: 100%;
   padding: 36px 0;
   border-top: 1px solid var(--shell-line);
-}
-.game-section-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin-bottom: 18px;
-}
-.game-section-heading h2 {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: 640;
-  letter-spacing: -0.03em;
-}
-.game-section-heading small {
-  color: var(--screen-muted);
-  font: 550 0.6875rem var(--interface-font-family);
 }
 .game-gallery-grid {
   display: grid;

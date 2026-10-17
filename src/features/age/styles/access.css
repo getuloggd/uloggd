@@ -348,13 +348,6 @@ and route recovery. */
   .home-activity-section {
     padding: 26px 18px 30px;
   }
-  .home-section-heading {
-    align-items: end;
-    margin-bottom: 16px;
-  }
-  .home-section-heading h2 {
-    font-size: 1.0625rem;
-  }
   .home-activity-section .activity-entry {
     grid-template-columns: 58px minmax(0, 1fr);
     padding: 12px;

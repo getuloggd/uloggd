@@ -6,7 +6,12 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowRight, Compass } from "lucide-react";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
+import {
+  sectionRowClass,
+  sectionTitleClass,
+} from "@/components/shared/page-sections";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
+import { homeSectionLeadClass } from "@/features/home/components/home-ui";
 import {
   ViewerShelves,
   ViewerDiscoveryShelves,
@@ -29,6 +34,7 @@ import { socialMetadata } from "@/server/seo/seo";
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { getDictionary, hasLocale } from "@/shared/i18n/dictionaries";
+import { cn } from "@/shared/utils/utils";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
@@ -147,12 +153,7 @@ async function HomeContent({ lang }: { lang: UiLang }) {
         <Suspense
           fallback={
             <section className="discoveries-section home-discoveries-section">
-              <div className="discoveries-heading">
-                <div>
-                  <h2>{d.home.discoveries}</h2>
-                  <p>{d.home.discoveriesDescription}</p>
-                </div>
-              </div>
+              <DiscoveriesHeading d={d} />
               <ShelfSkeleton layout="covers" count={8} />
             </section>
           }
@@ -179,13 +180,16 @@ async function HomeContent({ lang }: { lang: UiLang }) {
         <Suspense
           fallback={
             <section className="library-section home-catalog-shelf">
-              <div className="section-heading">
-                <div>
-                  <h2>{d.home.mostLogged}</h2>
-                  <p>{d.home.mostLoggedDescription}</p>
+              <div className={sectionRowClass}>
+                <div className="min-w-0">
+                  <h2 className={sectionTitleClass}>{d.home.mostLogged}</h2>
+                  <p className={homeSectionLeadClass}>
+                    {d.home.mostLoggedDescription}
+                  </p>
                 </div>
               </div>
-              <ShelfSkeleton layout="covers" count={5} />
+              {/* The carousel's 20px and its track's 6px (HomeGameShelf). */}
+              <ShelfSkeleton layout="covers" count={5} className="mt-6.5" />
             </section>
           }
         >
@@ -370,6 +374,26 @@ async function SpotlightBand({
 
 type Catalogue = ReturnType<typeof loadCatalogue>;
 
+/** The discoveries' title, over the lanes and over their placeholder. */
+function DiscoveriesHeading({
+  d,
+  id,
+}: {
+  d: Awaited<ReturnType<typeof getDictionary>>;
+  id?: string;
+}) {
+  return (
+    <div className={cn(sectionRowClass, "mb-6")}>
+      <div className="min-w-0">
+        <h2 id={id} className={sectionTitleClass}>
+          {d.home.discoveries}
+        </h2>
+        <p className={homeSectionLeadClass}>{d.home.discoveriesDescription}</p>
+      </div>
+    </div>
+  );
+}
+
 async function DiscoveryLanes({
   lang,
   d,
@@ -386,12 +410,7 @@ async function DiscoveryLanes({
       className="discoveries-section home-discoveries-section"
       aria-labelledby="home-discoveries-title"
     >
-      <div className="discoveries-heading">
-        <div>
-          <h2 id="home-discoveries-title">{d.home.discoveries}</h2>
-          <p>{d.home.discoveriesDescription}</p>
-        </div>
-      </div>
+      <DiscoveriesHeading d={d} id="home-discoveries-title" />
       <div className="discovery-lanes">
         {discoveryLanes.map((lane) => (
           <section className="discovery-lane" key={lane.key}>

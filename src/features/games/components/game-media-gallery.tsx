@@ -9,6 +9,13 @@ import {
   type LightboxItem,
 } from "@/features/media/components/media-lightbox";
 import { GameTabTrigger } from "@/features/games/components/game-tab-trigger";
+import {
+  gamePanelRowClass,
+  gameSectionCountClass,
+  gameSectionLinkClass,
+  gameSectionRowClass,
+} from "@/features/games/components/game-ui";
+import { sectionTitleClass } from "@/components/shared/page-sections";
 import type { GameDetail } from "@/integrations/igdb/igdb";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -111,11 +118,11 @@ export function GameMediaGallery({
     <>
       {trailers.length > 0 && (
         <section className="game-section">
-          <header className="game-section-heading">
-            <div>
-              <h2>{tri(lang, "Vídeos", "Videos", "Vídeos")}</h2>
-            </div>
-            <small>{trailers.length}</small>
+          <header className={gameSectionRowClass}>
+            <h2 className={sectionTitleClass}>
+              {tri(lang, "Vídeos", "Videos", "Vídeos")}
+            </h2>
+            <small className={gameSectionCountClass}>{trailers.length}</small>
           </header>
           <div className="grid gap-x-3 gap-y-5 sm:grid-cols-2">
             {trailers.map((item, index) => (
@@ -153,11 +160,11 @@ export function GameMediaGallery({
       )}
       {gallery.length > 0 && (
         <section className="game-section game-gallery-section">
-          <header className="game-section-heading">
-            <div>
-              <h2>{tri(lang, "Galeria", "Gallery", "Galería")}</h2>
-            </div>
-            <small>{gallery.length}</small>
+          <header className={gameSectionRowClass}>
+            <h2 className={sectionTitleClass}>
+              {tri(lang, "Galeria", "Gallery", "Galería")}
+            </h2>
+            <small className={gameSectionCountClass}>{gallery.length}</small>
           </header>
           <div className="game-gallery-grid">
             {visible.map((item, index) => (
@@ -230,13 +237,11 @@ export function GameMediaPreview({
 
   return (
     <section className="game-surface" aria-labelledby={headingId}>
-      <header className="game-panel-heading flex items-center justify-between gap-3">
-        <h2 id={headingId}>{tri(lang, "Mídia", "Media", "Multimedia")}</h2>
-        <GameTabTrigger
-          tab="media"
-          data-ui
-          className="-my-2 -mr-2 inline-flex min-h-10 flex-none items-center gap-1 rounded-8 px-2 text-12 font-semibold text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg"
-        >
+      <header className={gamePanelRowClass}>
+        <h2 id={headingId} className={sectionTitleClass}>
+          {tri(lang, "Mídia", "Media", "Multimedia")}
+        </h2>
+        <GameTabTrigger tab="media" data-ui className={gameSectionLinkClass}>
           {tri(lang, "Ver tudo", "See all", "Ver todo")}
           <ArrowRight size={14} aria-hidden />
         </GameTabTrigger>

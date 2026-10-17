@@ -1336,13 +1336,6 @@
   .shelf-game:last-child {
     margin-right: 14px;
   }
-  .section-heading h2 {
-    font-size: 0.9375rem;
-  }
-  .section-heading > a {
-    flex: 0 0 auto;
-    margin-left: 8px;
-  }
 }
 
 @media (hover: none) {

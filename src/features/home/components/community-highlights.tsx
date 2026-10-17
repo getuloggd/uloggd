@@ -8,6 +8,7 @@ import type { SocialEntry } from "@/features/activity/types";
 import { SafeImage } from "@/features/media/components/safe-image";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { LoadError } from "@/components/ui/load-error";
+import { sectionTitleClass } from "@/components/shared/page-sections";
 import type { ListPreview } from "@/features/lists/lists-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useApi } from "@/shared/hooks/use-api";
@@ -18,6 +19,7 @@ import {
   HighlightListsSkeleton,
 } from "./highlight-lists-skeleton";
 import { HighlightShotsSkeleton } from "./highlight-shots-skeleton";
+import { homeSectionLinkClass, homeSectionRowClass } from "./home-ui";
 
 export function CommunityHighlights({ lang }: { lang: UiLang }) {
   const t = uiText(lang);
@@ -61,8 +63,8 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
           className="home-highlight-lists"
           aria-labelledby="home-popular-lists-title"
         >
-          <div className="home-section-heading">
-            <h2 id="home-popular-lists-title">
+          <div className={homeSectionRowClass}>
+            <h2 id="home-popular-lists-title" className={sectionTitleClass}>
               {tri(
                 lang,
                 "Listas populares",
@@ -70,8 +72,9 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                 "Listas populares",
               )}
             </h2>
+            {/* `home-highlight-links` is a hook for the discovery spec. */}
             <nav
-              className="home-highlight-links"
+              className="home-highlight-links flex flex-none items-center gap-3"
               aria-label={tri(
                 lang,
                 "Explorar listas",
@@ -79,9 +82,19 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                 "Explorar listas",
               )}
             >
-              <Link href={`/${lang}/search?scope=lists`}>{t.lists}</Link>
-              <Link href={`/${lang}/search?scope=tierlists`}>
-                Tierlists <ArrowRight size={14} />
+              <Link
+                href={`/${lang}/search?scope=lists`}
+                className={homeSectionLinkClass}
+                data-ui
+              >
+                {t.lists}
+              </Link>
+              <Link
+                href={`/${lang}/search?scope=tierlists`}
+                className={homeSectionLinkClass}
+                data-ui
+              >
+                Tierlists <ArrowRight size={14} aria-hidden />
               </Link>
             </nav>
           </div>
@@ -123,8 +136,8 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
           className="home-highlight-shots"
           aria-labelledby="home-gallery-title"
         >
-          <div className="home-section-heading">
-            <h2 id="home-gallery-title">
+          <div className={homeSectionRowClass}>
+            <h2 id="home-gallery-title" className={sectionTitleClass}>
               {tri(
                 lang,
                 "Capturas da comunidade",

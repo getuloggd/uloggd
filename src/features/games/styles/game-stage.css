@@ -106,13 +106,19 @@ catalog modules second. */
   grid-column: 1 / -1;
 }
 
+/* 11px, as on a phone and as the log actions beside the title, with the
+   icon 5px from its label: in the rail's 123px columns "Lista de desejos"
+   at 12px needed 92px of the 81px it had and broke onto two lines on every
+   desktop width. */
 .game-stage .game-action-panel > button,
 .game-stage .game-action-panel .game-status-button {
   justify-content: flex-start;
+  gap: 5px;
   width: 100%;
   min-width: 0;
   min-height: 38px;
-  padding-inline: 10px;
+  padding-inline: 8px;
+  font-size: 0.6875rem;
 }
 
 .game-stage .game-action-panel .game-status-button svg:last-child {
@@ -234,8 +240,7 @@ catalog modules second. */
   padding: 15px;
 }
 
-.game-stage-rail .game-score-line > span,
-.game-panel-heading > span {
+.game-stage-rail .game-score-line > span {
   color: var(--screen-muted);
   font: 600 0.625rem var(--interface-font-family);
   letter-spacing: 0.09em;
@@ -334,8 +339,7 @@ catalog modules second. */
 
 .game-page .game-title-meta,
 .game-page .game-time-panel header span,
-.game-page .game-similar-rail > header span,
-.game-page .game-panel-heading > span {
+.game-page .game-similar-rail > header span {
   color: var(--screen-muted);
   font-family: var(--interface-font-family);
   letter-spacing: 0.045em;
@@ -533,17 +537,6 @@ catalog modules second. */
   background: var(--console-panel);
 }
 
-.game-panel-heading {
-  margin-bottom: 14px;
-}
-
-.game-panel-heading h2 {
-  margin: 4px 0 0;
-  font-size: 1rem;
-  font-weight: 620;
-  letter-spacing: -0.025em;
-}
-
 .game-body-layout .game-summary {
   scroll-margin-top: 78px;
 }
@@ -555,10 +548,6 @@ catalog modules second. */
 
 .game-body-layout .game-section {
   scroll-margin-top: 78px;
-}
-
-.game-body-layout .game-section-heading {
-  margin-bottom: 16px;
 }
 
 .game-body-layout .game-community-section {

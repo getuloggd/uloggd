@@ -1,3 +1,5 @@
+import { cn } from "@/shared/utils/utils";
+
 /**
  * The place a shelf holds while it loads.
  *
@@ -15,14 +17,17 @@
 export function ShelfSkeleton({
   layout,
   count,
+  className,
 }: {
   /** Which of the home page's placeholder grids to stand in for. */
   layout: "covers" | "reviews" | "rows";
   count: number;
+  /** The room above it, where the shelf it stands for has some. */
+  className?: string;
 }) {
   return (
     <div
-      className={`home-loading-${layout}`}
+      className={cn(`home-loading-${layout}`, className)}
       aria-busy="true"
       aria-hidden
       data-shelf-skeleton={layout}
