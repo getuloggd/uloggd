@@ -21,6 +21,7 @@ import {
   Star,
   UserPlus,
 } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ShareButton } from "@/components/shared/share-button";
@@ -439,27 +440,21 @@ export default async function YearWrappedPage({ params }: Props) {
         />
       </div>
       {isEmpty ? (
-        <div className="social-empty profile-subpage-empty">
-          <span aria-hidden>
-            <Sparkles size={22} />
-          </span>
-          <h2>
-            {tri(
-              lang,
-              `Nada registrado em ${year}`,
-              `Nothing logged in ${year}`,
-              `Nada registrado en ${year}`,
-            )}
-          </h2>
-          <p>
-            {tri(
-              lang,
-              "Jogos, sessões, avaliações, listas e capturas visíveis para você aparecerão aqui.",
-              "Games, sessions, reviews, lists and screenshots visible to you will appear here.",
-              "Juegos, sesiones, reseñas, listas y capturas visibles para ti aparecerán aquí.",
-            )}
-          </p>
-        </div>
+        <EmptyState
+          icon={Sparkles}
+          title={tri(
+            lang,
+            `Nada registrado em ${year}`,
+            `Nothing logged in ${year}`,
+            `Nada registrado en ${year}`,
+          )}
+          lead={tri(
+            lang,
+            "Jogos, sessões, avaliações, listas e capturas visíveis para você aparecerão aqui.",
+            "Games, sessions, reviews, lists and screenshots visible to you will appear here.",
+            "Juegos, sesiones, reseñas, listas y capturas visibles para ti aparecerán aquí.",
+          )}
+        />
       ) : (
         <>
           <section className="year-hero-card">

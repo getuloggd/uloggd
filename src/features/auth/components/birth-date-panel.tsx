@@ -3,10 +3,10 @@
 import { api, settle } from "@/shared/api/api-client";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { IconTile } from "@/components/shared/page-sections";
 
 import {
   CalendarDays,
-  Check,
   LoaderCircle,
   LockKeyhole,
   ShieldCheck,
@@ -15,6 +15,19 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ageOnDate, birthDateLimits } from "@/features/age/age-access";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { OnboardingSteps } from "./auth-step-frame";
+import {
+  authAffixClass,
+  authAffixedFieldClass,
+  authCardClass,
+  authErrorClass,
+  authFormClass,
+  authHeaderClass,
+  authLabelClass,
+  authLeadClass,
+  authSubmitClass,
+  authTitleClass,
+} from "./auth-ui";
 
 export function BirthDatePanel({ lang }: { lang: UiLang }) {
   const router = useRouter();
@@ -51,22 +64,14 @@ export function BirthDatePanel({ lang }: { lang: UiLang }) {
   }
 
   return (
-    <section className="login-panel birth-date-panel">
-      <div
-        className="onboarding-progress"
-        aria-label={tri(lang, "Etapa 2 de 2", "Step 2 of 2", "Paso 2 de 2")}
-      >
-        <span>
-          <Check size={12} aria-hidden />
-        </span>
-        <i />
-        <span data-current>2</span>
-      </div>
-      <div className="login-panel-heading">
-        <span className="onboarding-icon">
-          <ShieldCheck size={21} />
-        </span>
-        <h1>
+    <section className={authCardClass} aria-labelledby="birth-date-title">
+      <OnboardingSteps lang={lang} current={2} />
+      <header className={authHeaderClass}>
+        <IconTile
+          icon={ShieldCheck}
+          className="mb-2 border-success/25 bg-success/10 text-success"
+        />
+        <h1 id="birth-date-title" className={authTitleClass}>
           {tri(
             lang,
             "Proteja sua experiência",
@@ -74,7 +79,7 @@ export function BirthDatePanel({ lang }: { lang: UiLang }) {
             "Protege tu experiencia",
           )}
         </h1>
-        <p>
+        <p className={authLeadClass}>
           {tri(
             lang,
             "Sua data de nascimento define quais jogos podem ser acessados conforme a Classificação Indicativa brasileira.",
@@ -82,13 +87,16 @@ export function BirthDatePanel({ lang }: { lang: UiLang }) {
             "Tu fecha de nacimiento determina a qué juegos puedes acceder según la clasificación por edades brasileña.",
           )}
         </p>
-      </div>
-      <form className="auth-form" onSubmit={submit}>
-        <label>
+      </header>
+      <form className={authFormClass} onSubmit={submit}>
+        <label className={authLabelClass}>
           {tri(lang, "Data de nascimento", "Birth date", "Fecha de nacimiento")}
-          <span className="birth-date-input">
-            <CalendarDays size={17} aria-hidden />
+          <span className="relative">
+            <span className={authAffixClass} aria-hidden>
+              <CalendarDays size={17} />
+            </span>
             <input
+              className={authAffixedFieldClass}
               type="date"
               value={value}
               min={limits.min}
@@ -103,8 +111,12 @@ export function BirthDatePanel({ lang }: { lang: UiLang }) {
             />
           </span>
         </label>
-        <label className="birth-date-confirmation">
-          <Checkbox checked={confirmed} onCheckedChange={setConfirmed} />
+        <label className="flex cursor-pointer items-start gap-2.5 text-13 leading-relaxed text-dim">
+          <Checkbox
+            className="mt-0.5"
+            checked={confirmed}
+            onCheckedChange={setConfirmed}
+          />
           <span>
             {tri(
               lang,
@@ -114,9 +126,13 @@ export function BirthDatePanel({ lang }: { lang: UiLang }) {
             )}
           </span>
         </label>
-        <div className="birth-date-privacy">
-          <LockKeyhole size={15} aria-hidden />
-          <p>
+        <div className="flex gap-2.5 rounded-10 border border-line bg-inset p-3 text-12 leading-relaxed text-pretty text-muted">
+          <LockKeyhole
+            size={15}
+            aria-hidden
+            className="mt-0.5 flex-none text-success"
+          />
+          <p className="min-w-0">
             {tri(
               lang,
               "A data não aparece no seu perfil. Ela é usada para proteção etária e segurança da conta. O cadastro exige pelo menos 12 anos.",
@@ -126,8 +142,9 @@ export function BirthDatePanel({ lang }: { lang: UiLang }) {
           </p>
         </div>
         <button
-          className="auth-primary"
+          className={authSubmitClass}
           disabled={!valid || !confirmed || pending}
+          data-ui
         >
           {pending ? (
             <LoaderCircle className="spin" size={18} />
@@ -143,7 +160,7 @@ export function BirthDatePanel({ lang }: { lang: UiLang }) {
         </button>
       </form>
       {error && (
-        <div className="auth-error" role="alert">
+        <div className={authErrorClass} role="alert">
           {error}
         </div>
       )}

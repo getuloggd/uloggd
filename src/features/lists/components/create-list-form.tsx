@@ -5,20 +5,42 @@ import { api, ApiError, settle } from "@/shared/api/api-client";
 
 import * as Dialog from "@/components/ui/dialog";
 import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogCloseClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogHeaderClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
+import { fieldClass, fieldLabelClass } from "@/components/ui/field";
+import {
   FilePen,
   Layers3,
   LayoutGrid,
-  ListOrdered,
   LoaderCircle,
   Plus,
   X,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { ListRankSwitch } from "./list-rank-switch";
+import { primaryActionClass } from "@/components/shared/page-sections";
+import { cn } from "@/shared/utils/utils";
+
+/**
+ * A format to choose, as a card: its icon in a square, its name and what it
+ * is. The chosen one takes the accent, its square filled.
+ */
+const formatOptionClass =
+  "group grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-10 border border-line-strong bg-inset px-3.5 py-3 transition-[background-color,border-color] duration-(--motion-quick) hover:bg-hover data-checked:border-brand data-checked:bg-brand-wash";
+
+const formatIconClass =
+  "grid size-8 place-items-center rounded-8 bg-raised text-muted group-data-checked:bg-brand group-data-checked:text-white";
 
 function createListErrorMessage(message: string, lang: UiLang) {
   const lower = message.toLowerCase();
@@ -151,18 +173,26 @@ export function CreateListForm({
   return (
     <Dialog.Root open={open} onOpenChange={setDialogOpen}>
       <Dialog.Trigger asChild>
-        <button className="create-list-trigger" type="button">
+        {/* The hero's call to action, as the gallery's "Publicar captura":
+            the whole row on a phone. */}
+        <button
+          className={cn(primaryActionClass, "max-sm:w-full")}
+          type="button"
+          data-ui
+        >
           <Plus size={16} />{" "}
           {tri(lang, "Nova lista", "New list", "Nueva lista")}
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="create-list-overlay" />
-        <Dialog.Content className="create-list-dialog">
-          <header>
-            <div>
-              <Dialog.Title>{t.createList}</Dialog.Title>
-              <Dialog.Description>
+        <Dialog.Overlay className={dialogBackdropClass()} />
+        <Dialog.Content className={dialogPopupClass({ size: "md" })}>
+          <header className={dialogHeaderClass}>
+            <div className="min-w-0">
+              <Dialog.Title className={dialogTitleClass}>
+                {t.createList}
+              </Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
                 {tri(
                   lang,
                   "Dê um tema à sua seleção. Você adiciona e organiza os jogos depois.",
@@ -171,14 +201,19 @@ export function CreateListForm({
                 )}
               </Dialog.Description>
             </div>
-            <Dialog.Close aria-label={t.close}>
-              <X size={18} />
+            <Dialog.Close
+              className={dialogCloseClass}
+              aria-label={t.close}
+              data-ui
+            >
+              <X size={18} aria-hidden />
             </Dialog.Close>
           </header>
-          <form action={submit} className="create-list-form">
-            <label>
+          <form action={submit} className="flex min-w-0 flex-col gap-4">
+            <label className={fieldLabelClass}>
               <span>{t.name}</span>
               <input
+                className={fieldClass()}
                 name="name"
                 required
                 minLength={1}
@@ -192,9 +227,10 @@ export function CreateListForm({
                 )}
               />
             </label>
-            <label>
+            <label className={fieldLabelClass}>
               <span>{t.description}</span>
               <textarea
+                className={fieldClass()}
                 name="description"
                 rows={3}
                 maxLength={500}
@@ -207,7 +243,7 @@ export function CreateListForm({
               />
             </label>
             <RadioGroup
-              className="create-list-mode"
+              className="m-0 grid gap-2 border-0 p-0"
               name="format"
               value={format}
               onValueChange={(value) =>
@@ -215,19 +251,18 @@ export function CreateListForm({
               }
               render={<fieldset />}
             >
-              <legend>{tri(lang, "Formato", "Format", "Formato")}</legend>
-              <RadioGroupItem
-                value="COLLECTION"
-                data-selected={format === "COLLECTION" || undefined}
-              >
-                <span>
+              <legend className="mb-2 p-0 text-12 font-semibold text-dim">
+                {tri(lang, "Formato", "Format", "Formato")}
+              </legend>
+              <RadioGroupItem value="COLLECTION" className={formatOptionClass}>
+                <span className={formatIconClass}>
                   <Layers3 size={17} aria-hidden />
                 </span>
-                <span>
-                  <strong>
+                <span className="grid min-w-0 gap-0.75">
+                  <strong className="text-13 font-semibold text-fg">
                     {tri(lang, "Coleção", "Collection", "Colección")}
                   </strong>
-                  <small>
+                  <small className="text-11 leading-normal text-muted">
                     {tri(
                       lang,
                       "Jogos reunidos por tema.",
@@ -237,16 +272,15 @@ export function CreateListForm({
                   </small>
                 </span>
               </RadioGroupItem>
-              <RadioGroupItem
-                value="TIERLIST"
-                data-selected={format === "TIERLIST" || undefined}
-              >
-                <span>
+              <RadioGroupItem value="TIERLIST" className={formatOptionClass}>
+                <span className={formatIconClass}>
                   <LayoutGrid size={17} aria-hidden />
                 </span>
-                <span>
-                  <strong>Tierlist</strong>
-                  <small>
+                <span className="grid min-w-0 gap-0.75">
+                  <strong className="text-13 font-semibold text-fg">
+                    Tierlist
+                  </strong>
+                  <small className="text-11 leading-normal text-muted">
                     {tri(
                       lang,
                       "Arraste os jogos da biblioteca para tiers de S a D.",
@@ -260,29 +294,13 @@ export function CreateListForm({
             {/* Ranking is a switch on top of a collection, not a format of its
                 own: a tierlist already ranks through its tiers. */}
             {format === "COLLECTION" && (
-              <div className="create-list-rank-toggle">
-                <span>
-                  <ListOrdered size={16} aria-hidden />
-                  <span>
-                    <strong>{t.rank}</strong>
-                    <small>
-                      {tri(
-                        lang,
-                        "Numera do melhor ao pior; você define a posição.",
-                        "Numbers from best to worst; you set the position.",
-                        "Numera del mejor al peor; tú defines la posición.",
-                      )}
-                    </small>
-                  </span>
-                </span>
-                <Switch
-                  checked={ranked}
-                  onCheckedChange={setRanked}
-                  aria-label={t.rank}
-                />
-              </div>
+              <ListRankSwitch
+                lang={lang}
+                checked={ranked}
+                onCheckedChange={setRanked}
+              />
             )}
-            <p className="create-list-hint">
+            <p className="m-0 text-11 leading-normal text-muted">
               {tri(
                 lang,
                 "Visibilidade e comentários ficam nas configurações da lista após criar. Um rascunho fica só com você até você publicar.",
@@ -290,15 +308,26 @@ export function CreateListForm({
                 "La visibilidad y los comentarios están en la configuración de la lista tras crearla. Un borrador queda solo para ti hasta que lo publiques.",
               )}
             </p>
-            {error && <p role="alert">{error}</p>}
-            <footer>
-              <Dialog.Close type="button">{t.cancel}</Dialog.Close>
+            {error && (
+              <p className="m-0 text-12 text-danger" role="alert">
+                {error}
+              </p>
+            )}
+            <footer className={dialogFooterClass}>
+              <Dialog.Close
+                type="button"
+                className={dialogActionClass({ tone: "quiet" })}
+                data-ui
+              >
+                {t.cancel}
+              </Dialog.Close>
               <button
                 type="submit"
                 name="intent"
                 value="draft"
-                className="create-list-draft"
+                className={dialogActionClass()}
                 disabled={busy}
+                data-ui
               >
                 <FilePen size={14} aria-hidden />
                 {tri(
@@ -312,9 +341,13 @@ export function CreateListForm({
                 type="submit"
                 name="intent"
                 value="publish"
+                className={dialogActionClass({ tone: "primary" })}
                 disabled={busy}
+                data-ui
               >
-                {busy && <LoaderCircle className="spin" size={15} />}
+                {busy && (
+                  <LoaderCircle className="spin" size={15} aria-hidden />
+                )}
                 {busy
                   ? tri(lang, "Criando…", "Creating…", "Creando…")
                   : t.createList}

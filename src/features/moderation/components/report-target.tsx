@@ -1,6 +1,7 @@
 "use client";
 
 import { ExternalLink, Gamepad2, ImageOff } from "lucide-react";
+import { Avatar } from "@/components/shared/avatar";
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import Image from "next/image";
 import Link from "next/link";
@@ -27,7 +28,6 @@ import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
 import { consoleEyebrowClass, consoleLinkClass } from "./console-classes";
 import { ModerationTime } from "./moderation-time";
-import { PartyAvatar } from "./party";
 
 /** The public address of a post or a profile, or null when it has none. */
 export function targetHref(
@@ -346,8 +346,8 @@ export function ReportTarget({
             />
           )}
           <div className="flex min-w-0 items-center gap-3">
-            <PartyAvatar
-              party={{
+            <Avatar
+              person={{
                 avatar_url: target.avatar_url ?? null,
                 username: target.username ?? null,
                 display_name: target.title ?? null,
@@ -556,7 +556,7 @@ export function ReportTarget({
             // opposite of what it says in its thread.
             <div className="grid min-w-0 gap-1 border-l-2 border-line pl-3 text-12 text-muted">
               <span className="flex min-w-0 items-center gap-1.5">
-                <PartyAvatar party={answered.owner} size="xs" />
+                <Avatar person={answered.owner} size="xs" />
                 <span className="min-w-0 truncate">
                   {tri(
                     lang,
@@ -703,7 +703,7 @@ function ArcadeEvidence({
             {tri(lang, "Desenvolvedor", "Developer", "Desarrollador")}
           </dt>
           <dd className="m-0 flex min-w-0 items-center gap-1.5 text-dim">
-            <PartyAvatar party={target.owner ?? null} size="xs" />
+            <Avatar person={target.owner ?? null} size="xs" />
             <span className="min-w-0 truncate">
               {target.owner?.username
                 ? `@${target.owner.username}`

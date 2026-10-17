@@ -2,13 +2,17 @@
 
 import type { ReactNode } from "react";
 import { TabBarSkeleton } from "@/components/ui/tabs";
+import { sectionTitleClass } from "@/components/shared/page-sections";
 import { useSignedInSkeleton } from "@/components/shared/skeleton-viewer";
+import { gamePanelRowClass } from "@/features/games/components/game-ui";
 import { cn } from "@/shared/utils/utils";
 
 /**
- * A panel heading in the page's own box (`game-panel-heading`), so its line
- * height and margins are the real ones; the words are a bar, because a route's
- * loading state is not given the locale.
+ * A panel heading in the page's own row and title (`gamePanelRowClass`,
+ * `sectionTitleClass`), so its line height and margins are the real ones; the
+ * words are a bar, because a route's loading state is not given the locale.
+ * The title is a flex row, so the bar sits in a span of its own: a flex item
+ * with a line in it is the line's height, and the bar alone would be 0.9em.
  */
 function PanelHeading({
   width,
@@ -18,19 +22,16 @@ function PanelHeading({
   children?: ReactNode;
 }) {
   return (
-    <header
-      className={cn(
-        "game-panel-heading",
-        children && "flex items-center justify-between gap-3",
-      )}
-    >
-      <h2>
-        <span
-          className={cn(
-            "skeleton-block inline-block h-[0.9em] max-w-full rounded-6 align-[-0.1em]",
-            width,
-          )}
-        />
+    <header className={gamePanelRowClass}>
+      <h2 className={sectionTitleClass}>
+        <span className="min-w-0">
+          <span
+            className={cn(
+              "skeleton-block inline-block h-[0.9em] max-w-full rounded-6 align-[-0.1em]",
+              width,
+            )}
+          />
+        </span>
       </h2>
       {children}
     </header>

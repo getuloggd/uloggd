@@ -3,6 +3,7 @@
 import { Keyboard } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { pageHeadingClass } from "@/components/shared/page-sections";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -326,7 +327,15 @@ export function ModerationConsole({
     >
       <div className={consoleFrameClass(view)}>
         <header className="flex min-w-0 flex-none flex-wrap items-center gap-x-3 border-b border-line">
-          <h1 className="m-0 flex min-h-10.5 items-center text-24 leading-none font-semibold tracking-[-0.04em] text-fg sm:min-h-12 sm:text-28">
+          {/* The title every in-app page opens with, in the console's own
+              row, which the sections share from `lg`: the row keeps its
+              height, so the queue below does not move. */}
+          <h1
+            className={cn(
+              pageHeadingClass,
+              "flex min-h-10.5 items-center sm:min-h-12",
+            )}
+          >
             {pageTitle}
           </h1>
           {/* Who you are, because what the buttons will let you do depends on it. */}

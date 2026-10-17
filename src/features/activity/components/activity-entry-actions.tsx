@@ -5,7 +5,10 @@ import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { splitPlaytime } from "@/features/play/playtime";
 
 import * as Dialog from "@/components/ui/dialog";
-import { Flag, LoaderCircle, Pencil, Play, Trash2, X } from "lucide-react";
+import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import { EditorDialogHeader } from "@/components/shared/editor-dialog";
+import { editorDialogClass } from "@/components/shared/editor-dialog-class";
+import { Flag, LoaderCircle, Pencil, Play, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, settle } from "@/shared/api/api-client";
@@ -204,26 +207,20 @@ export function ActivityEntryActions({
       {kind === "diary" && (
         <Dialog.Root open={editing} onOpenChange={setEditing}>
           <Dialog.Portal>
-            <Dialog.Overlay className="drawer-backdrop" />
+            <Dialog.Overlay className={dialogBackdropClass()} />
             <Dialog.Content
-              className="social-editor-dialog"
+              className={editorDialogClass()}
               aria-describedby={undefined}
             >
-              <header>
-                <div>
-                  <Dialog.Title>
-                    {tri(
-                      lang,
-                      "Editar jornada",
-                      "Edit journey",
-                      "Editar recorrido",
-                    )}
-                  </Dialog.Title>
-                </div>
-                <Dialog.Close aria-label={t.close}>
-                  <X size={19} />
-                </Dialog.Close>
-              </header>
+              <EditorDialogHeader
+                title={tri(
+                  lang,
+                  "Editar jornada",
+                  "Edit journey",
+                  "Editar recorrido",
+                )}
+                closeLabel={t.close}
+              />
               <form action={update} className="social-editor-form">
                 <div className="social-form-row journey-date-fields">
                   <label>

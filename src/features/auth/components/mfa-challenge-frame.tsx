@@ -88,7 +88,7 @@ export function MfaChallengeSkeleton({
   return (
     <div className={frameClass} aria-busy="true" aria-hidden>
       <div className={mfaCardClass}>
-        <span className="skeleton-block size-14 rounded-14" />
+        <span className="skeleton-block size-14 rounded-16" />
         {/* The title's line box (24px type, tight), two of them where a
             narrow card wraps it. */}
         <span className="mt-5 flex w-full flex-col">

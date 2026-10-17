@@ -1,188 +1,4 @@
-/* Library workspace */
-.library-page {
-  width: 100%;
-  min-width: 0;
-  overflow-x: clip;
-  margin-top: -76px;
-  padding: 0 0 72px;
-}
-.library-hero {
-  position: relative;
-  min-height: 344px;
-  overflow: hidden;
-  border-bottom: 1px solid var(--shell-line);
-  background: var(--console-panel);
-}
-.library-hero > img {
-  object-fit: cover;
-  object-position: center 34%;
-  opacity: 0.34;
-  filter: saturate(0.62);
-}
-.library-hero-scrim {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--console-canvas) 96%, transparent),
-      color-mix(in srgb, var(--console-canvas) 62%, transparent) 55%,
-      color-mix(in srgb, var(--console-canvas) 24%, transparent)
-    ),
-    linear-gradient(0deg, var(--console-canvas), transparent 72%);
-}
-.library-hero-content {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 16px;
-  min-height: 344px;
-  padding: 120px 36px 34px;
-}
-.library-owner-avatar {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  overflow: hidden;
-  border: 1px solid var(--control-border);
-  border-radius: 12px;
-  background: var(--console-raised);
-  color: var(--screen-white);
-  font-size: 1.25rem;
-  font-weight: 680;
-  outline: 1px solid var(--shell-line);
-  outline-offset: -1px;
-}
-.library-owner-avatar img {
-  object-fit: cover;
-}
-.library-owner-copy {
-  min-width: 0;
-}
-.library-owner-copy h1 {
-  margin: 0;
-  font-size: clamp(1.875rem, 4vw, 2.625rem);
-  font-weight: 660;
-  letter-spacing: -0.05em;
-  line-height: 1;
-  text-wrap: balance;
-}
-.library-owner-copy p {
-  max-width: 570px;
-  margin: 10px 0 0;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  line-height: 1.6;
-  text-wrap: pretty;
-}
-.library-hero-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 82px);
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--control-border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--console-panel) 82%, transparent);
-  backdrop-filter: blur(12px);
-}
-.library-hero-stats > div {
-  padding: 12px;
-  border-left: 1px solid var(--shell-line);
-}
-.library-hero-stats > div:first-child {
-  border-left: 0;
-}
-.library-hero-stats dt {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-}
-.library-hero-stats dt svg {
-  color: var(--brand-blurple-bright);
-}
-.library-hero-stats dd {
-  margin: 5px 0 0;
-  color: var(--screen-white);
-  font-size: 1.0625rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-/* Who can see the library, above its numbers, on the hero's right. */
-.library-hero-side {
-  display: grid;
-  align-self: end;
-  justify-items: end;
-  gap: 10px;
-  min-width: 0;
-}
-.library-hero-side .library-privacy-control > label {
-  background: color-mix(in srgb, var(--console-panel) 82%, transparent);
-  backdrop-filter: blur(12px);
-}
-.library-page-body {
-  min-width: 0;
-  padding: 24px 36px 0;
-}
-.library-privacy-control {
-  position: relative;
-}
-/* The mark, the question and the answer on one surface, rather than a label
-   and a select floating side by side with nothing joining them. */
-.library-privacy-control > label {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 4px 4px 4px 11px;
-  border: 1px solid var(--surface-border);
-  border-radius: 10px;
-  background: var(--console-panel);
-}
-.library-privacy-control > label:focus-within {
-  border-color: var(--brand-blurple);
-}
-.library-privacy-mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  color: var(--screen-muted);
-}
-/* The mark says what the answer is before anybody reads it. */
-.library-privacy-control[data-visibility="PUBLIC"] .library-privacy-mark {
-  color: var(--safe-green);
-}
-.library-privacy-control[data-visibility="PRIVATE"] .library-privacy-mark {
-  color: var(--screen-dim);
-}
-.library-privacy-label {
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  font-weight: 560;
-  white-space: nowrap;
-}
-.library-privacy-control > p {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  margin: 4px 0 0;
-  color: var(--danger-text);
-  font-size: 0.625rem;
-}
-@media (max-width: 620px) {
-  /* The question goes, not the answer: at this width the row cannot hold
-     both, and the field is still labelled for a screen reader. */
-  .library-privacy-control {
-    flex: 1;
-  }
-  .library-privacy-label {
-    display: none;
-  }
-}
+/* Library workspace: the collection under the hero. */
 .library-workspace {
   display: grid;
   grid-template-columns: 176px minmax(0, 1fr);
@@ -198,8 +14,7 @@
   min-width: 0;
   margin: 0;
 }
-.library-search,
-.library-sort {
+.library-search {
   display: flex;
   align-items: center;
   min-width: 0;
@@ -208,8 +23,6 @@
   border-radius: 8px;
   background: var(--console-inset);
   color: var(--screen-muted);
-}
-.library-search {
   gap: 8px;
   padding: 4px 4px 4px 12px;
 }
@@ -315,25 +128,6 @@ focuses the
 .library-search-clear[data-hidden] {
   visibility: hidden;
   pointer-events: none;
-}
-.library-sort {
-  gap: 7px;
-  padding: 0 10px;
-}
-.library-sort > span {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.library-sort select {
-  max-width: 170px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
 }
 .view-switch {
   display: inline-grid;
@@ -467,7 +261,6 @@ focuses the
   font-size: 0.6875rem;
   cursor: pointer;
 }
-.library-empty,
 .library-private {
   display: grid;
   justify-items: center;
@@ -479,14 +272,12 @@ focuses the
   color: var(--screen-muted);
   text-align: center;
 }
-.library-empty h2,
 .library-private h1 {
   margin: 0;
   color: var(--screen-white);
   font-size: 1.125rem;
   letter-spacing: -0.025em;
 }
-.library-empty p,
 .library-private p {
   max-width: 440px;
   margin: 0;
@@ -495,88 +286,22 @@ focuses the
 }
 
 @media (max-width: 960px) {
-  .library-hero-content {
-    grid-template-columns: 56px minmax(0, 1fr);
-    padding-inline: 24px;
-  }
-  .library-owner-avatar {
-    width: 56px;
-    height: 56px;
-  }
-  .library-hero-side {
-    grid-column: 1 / -1;
-    justify-items: start;
-    margin-top: 4px;
-  }
-  .library-hero-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: min(100%, 360px);
-  }
   .library-workspace {
     display: block;
   }
 }
 
 @media (max-width: 620px) {
-  .library-page {
-    padding-bottom: 48px;
-  }
-  /* As tall as what it holds, like the other workspace heroes on a phone. */
-  .library-hero,
-  .library-hero-content {
-    min-height: 0;
-  }
-  .library-hero-content {
-    grid-template-columns: 48px minmax(0, 1fr);
-    align-content: end;
-    gap: 12px;
-    padding: 40px 16px 20px;
-  }
-  .library-owner-avatar {
-    width: 48px;
-    height: 48px;
-    border-radius: 9px;
-  }
-  .library-owner-copy h1 {
-    font-size: 1.75rem;
-  }
-  .library-owner-copy p {
-    font-size: 0.6875rem;
-    -webkit-line-clamp: 2;
-  }
-  .library-hero-side {
-    justify-items: stretch;
-  }
-  .library-hero-stats {
-    width: 100%;
-  }
-  .library-hero-stats > div {
-    padding: 10px;
-  }
-  .library-page-body {
-    padding: 16px 14px 0;
-  }
   .library-toolbar {
     grid-template-columns: minmax(0, 1fr) auto;
   }
   .library-search {
     grid-column: 1 / -1;
   }
-  .library-sort {
-    min-width: 0;
-  }
-  .library-sort > span {
-    display: none;
-  }
-  .library-sort select {
-    width: 100%;
-    max-width: none;
-  }
   .library-results[data-view="grid"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 22px 12px;
   }
-  .library-empty,
   .library-private {
     margin: 20px 14px;
     padding: 48px 18px;

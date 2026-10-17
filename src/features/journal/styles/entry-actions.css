@@ -19,13 +19,6 @@
   color: var(--screen-white);
 }
 
-.game-list-dialog-backdrop {
-  z-index: var(--layer-dialog-backdrop);
-}
-.social-editor-dialog.game-list-dialog {
-  z-index: var(--layer-dialog);
-}
-
 .social-empty-inline[data-loading] {
   display: flex;
   align-items: center;

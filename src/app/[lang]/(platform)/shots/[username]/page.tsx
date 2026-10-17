@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { EyeOff, Gamepad2, ImagePlus, Images } from "lucide-react";
-import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import {
+  WorkspaceHero,
+  workspaceBodyClass,
+  workspacePageClass,
+} from "@/components/shared/workspace-hero";
 import { primaryActionClass } from "@/components/shared/page-sections";
 import { cn } from "@/shared/utils/utils";
 import { ShotsGallery } from "@/features/screenshots/components/shots-gallery";
@@ -78,18 +82,24 @@ export default async function ScreenshotsGalleryPage({ params }: Props) {
   const isOwner = viewer?.id === profile.id;
 
   return (
-    <main className="social-page workspace-layout-page reviews-page">
+    <main className={cn(workspacePageClass, "reviews-page")}>
       <WorkspaceHero
         profile={profile}
-        title={{
-          name,
-          template: tri(
-            lang,
-            "Capturas de {name}",
-            "{name}'s screenshots",
-            "Capturas de {name}",
-          ),
-        }}
+        // The owner's gallery says so, as every workspace does; anybody
+        // else's names its owner.
+        title={
+          isOwner
+            ? tri(lang, "Suas capturas", "Your screenshots", "Tus capturas")
+            : {
+                name,
+                template: tri(
+                  lang,
+                  "Capturas de {name}",
+                  "{name}'s screenshots",
+                  "Capturas de {name}",
+                ),
+              }
+        }
         description={tri(
           lang,
           `A galeria pública de momentos que @${profile.username} guardou.`,
@@ -142,7 +152,7 @@ export default async function ScreenshotsGalleryPage({ params }: Props) {
           <Link
             href={`/${lang}/search?create=screenshot`}
             data-ui
-            className={cn(primaryActionClass, "mt-5 max-sm:w-full")}
+            className={cn(primaryActionClass, "max-sm:w-full")}
           >
             <ImagePlus size={16} aria-hidden />
             {tri(
@@ -155,7 +165,10 @@ export default async function ScreenshotsGalleryPage({ params }: Props) {
         )}
       </WorkspaceHero>
       <div
-        className="workspace-page-body reviews-workspace"
+        className={cn(
+          workspaceBodyClass,
+          "workspace-page-body reviews-workspace",
+        )}
         data-pagination-scope
       >
         <ShotsGallery

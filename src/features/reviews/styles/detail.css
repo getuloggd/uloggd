@@ -373,16 +373,7 @@ details.review-page-content > .markdown-body {
   color: var(--screen-muted);
   font-size: 0.6875rem;
 }
-.social-empty {
-  padding: 44px 20px;
-  border: 1px dashed var(--shell-line-strong);
-  border-radius: 12px;
-  text-align: center;
-}
-.social-empty > span[aria-hidden],
-.library-empty > span[aria-hidden],
-.library-filter-empty > span[aria-hidden],
-.catalog-results-empty > span[aria-hidden] {
+.library-filter-empty > span[aria-hidden] {
   display: grid;
   place-items: center;
   width: 48px;
@@ -392,16 +383,6 @@ details.review-page-content > .markdown-body {
   background: var(--brand-blurple-wash);
   color: var(--brand-blurple-bright);
 }
-.social-empty h2 {
-  color: var(--screen-white);
-  font-size: 1rem;
-  font-weight: 600;
-}
-.social-empty p {
-  margin-top: 7px;
-  color: var(--screen-muted);
-  font-size: 0.75rem;
-}
 .game-log-actions {
   display: flex;
   flex-wrap: wrap;
@@ -409,8 +390,7 @@ details.review-page-content > .markdown-body {
   margin-top: 10px;
 }
 .game-log-actions button,
-.game-log-actions > a,
-.create-list-trigger {
+.game-log-actions > a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -428,64 +408,7 @@ details.review-page-content > .markdown-body {
     color var(--motion-quick) var(--ease-out);
 }
 .game-log-actions button:hover,
-.game-log-actions > a:hover,
-.create-list-trigger:hover {
+.game-log-actions > a:hover {
   background: var(--console-hover);
   color: var(--screen-white);
-}
-.social-editor-dialog {
-  position: fixed;
-  z-index: 90;
-  top: 50%;
-  left: 50%;
-  display: flex;
-  flex-direction: column;
-  width: min(640px, calc(100vw - 32px));
-  max-height: calc(100dvh - 40px);
-  overflow: hidden;
-  transform: translate(-50%, -50%);
-  border: 1px solid var(--control-border);
-  border-radius: 14px;
-  background: var(--console-panel);
-  box-shadow: 0 24px 80px var(--shadow-raised);
-  animation: modal-center-in var(--motion-normal) var(--ease-out);
-}
-.social-editor-dialog[data-closed] {
-  pointer-events: none;
-  animation: modal-center-out var(--motion-quick) var(--ease-in);
-}
-.social-editor-dialog > header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 20px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.social-editor-dialog > header span {
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
-/* A dialog's description under its title. It had no rule of its own and
-   rendered at the browser's 16px, louder than the title above it. */
-.social-editor-dialog > header p {
-  margin: 4px 0 0;
-  color: var(--screen-dim);
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-.social-editor-dialog > header h2 {
-  margin-top: 3px;
-  color: var(--screen-white);
-  font-size: 1.125rem;
-  font-weight: 620;
-}
-.social-editor-dialog > header button {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  color: var(--screen-muted);
-  cursor: pointer;
 }

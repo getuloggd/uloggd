@@ -53,29 +53,33 @@ const LEAD: Record<ArcadePage, { lines: number; extra: string[] }> = {
 
 const leadLine = "flex h-[1.625em] items-center";
 
+/** A line of the heading's lead: `pageLeadClass` sets a 24px line. */
+const headingLine = "flex h-6 items-center";
+
 /**
- * `ArcadeScreen`'s header: the title's line box (1.1 of its size), then the
- * lead's lines (15px type, relaxed), so the page under them lands where the
- * real heading puts it. Every page links its guide: below the lead on a
- * phone, a row of its own; from `md` right after the title, where it is
- * shorter than the title's line and adds nothing.
+ * `ArcadeScreen`'s header, as `PageHeaderSkeleton` draws a page's: the
+ * title's line (32px, 36px from 621px), then the lead's lines (24px each,
+ * at most 640px wide), so the page under them lands where the real heading
+ * puts it. Every page links its guide: below the lead on a phone, a row of
+ * its own; from `md` right after the title, where it is shorter than the
+ * title's line and adds nothing.
  */
 function Heading({ page }: { page: ArcadePage }) {
   const { lines, extra } = LEAD[page];
   return (
     <div className="@container/lead flex max-w-[720px] flex-col gap-2">
-      <span className="flex h-[1.1em] items-center gap-4 text-[clamp(1.5rem,3vw,2rem)]">
-        <span className="skeleton-block h-[1em] w-64 max-w-full rounded-8" />
+      <span className="flex h-8 items-center gap-4 sm:h-9">
+        <span className="skeleton-block h-8 w-64 max-w-full sm:h-9" />
         <span className="skeleton-block hidden h-4 w-14 flex-none rounded-4 md:block" />
       </span>
-      <span className="grid text-15">
+      <span className="grid max-w-[640px] text-15">
         {extra.map((hidden) => (
-          <span key={hidden} className={cn(leadLine, hidden)}>
+          <span key={hidden} className={cn(headingLine, hidden)}>
             <span className="skeleton-block h-4 w-full rounded-6" />
           </span>
         ))}
         {Array.from({ length: lines }, (_, index) => (
-          <span key={index} className={leadLine}>
+          <span key={index} className={headingLine}>
             <span
               className={cn(
                 "skeleton-block h-4 rounded-6",

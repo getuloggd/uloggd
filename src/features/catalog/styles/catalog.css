@@ -4,40 +4,6 @@
   min-width: 0;
   padding: 20px 32px 72px;
 }
-.catalog-search-hero {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  overflow: hidden;
-  padding: 24px;
-  border: 1px solid var(--surface-border);
-  border-radius: 13px;
-  background: var(--console-panel);
-}
-.catalog-search-hero-copy {
-  display: grid;
-  gap: 7px;
-  max-width: 780px;
-}
-.catalog-search-hero h1 {
-  max-width: 760px;
-  margin: 0;
-  color: var(--screen-white);
-  font-size: clamp(1.5rem, 2.4vw, 1.875rem);
-  font-weight: 660;
-  letter-spacing: -0.052em;
-  line-height: 1.04;
-  text-wrap: balance;
-}
-.catalog-search-hero-copy > p {
-  max-width: 680px;
-  margin: 0;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.65;
-  text-wrap: pretty;
-}
 .catalog-search-main-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -303,42 +269,6 @@
 .catalog-result-entry {
   min-width: 0;
 }
-.catalog-results-empty {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  min-height: 300px;
-  padding: 64px 24px;
-  border: 1px solid var(--surface-border);
-  border-radius: 11px;
-  color: var(--screen-muted);
-  text-align: center;
-}
-.catalog-results-empty h2 {
-  margin: 4px 0 0;
-  color: var(--screen-white);
-  font-size: 1.0625rem;
-}
-.catalog-results-empty p {
-  max-width: 440px;
-  margin: 0;
-  font-size: 0.6875rem;
-  line-height: 1.6;
-}
-.catalog-results-empty a {
-  min-height: 36px;
-  margin-top: 8px;
-  padding: 0 12px;
-  border-radius: 7px;
-  background: var(--brand-blurple-wash);
-  color: var(--tonal-brand-text);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 36px;
-}
-.catalog-search-hero-loading {
-  min-height: 164px;
-}
 .catalog-search-form-loading {
   width: 100%;
   height: 48px;
@@ -443,14 +373,6 @@
   .catalog-search-page {
     padding: 22px 14px 48px;
   }
-  .catalog-search-hero {
-    gap: 8px;
-    padding: 18px;
-    border-radius: 11px;
-  }
-  .catalog-search-hero h1 {
-    font-size: 1.5625rem;
-  }
   .catalog-search-main-form {
     grid-template-columns: minmax(0, 1fr) auto auto;
     min-height: 48px;
@@ -493,12 +415,6 @@
 @media (max-width: 420px) {
   .catalog-search-page {
     padding-inline: 12px;
-  }
-  .catalog-search-hero {
-    padding-inline: 15px;
-  }
-  .catalog-search-hero h1 {
-    font-size: 1.5625rem;
   }
   .catalog-results-grid,
   .catalog-results-loading-grid {
@@ -671,9 +587,6 @@
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-.entity-results-empty {
-  min-height: 220px;
 }
 
 .catalog-context-navigation a,

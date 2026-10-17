@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Library } from "lucide-react";
+import { buttonClass } from "@/components/ui/button";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
@@ -13,13 +14,23 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
  * It points at the same import the onboarding step offers, because that step
  * only exists for accounts created after it shipped and these people are
  * already past it.
+ *
+ * Bordered (dashed) rather than filled, so it reads as a prompt in the gap
+ * rather than as one more panel competing with the community sections
+ * around it.
  */
 export function EmptyLibraryCallout({ lang }: { lang: UiLang }) {
   return (
-    <section className="home-empty-library" aria-labelledby="empty-library">
-      <Library size={20} aria-hidden />
-      <div>
-        <h2 id="empty-library">
+    <section
+      className="grid grid-cols-1 items-start gap-x-3.5 gap-y-1.5 rounded-12 border border-dashed border-line-strong bg-panel p-4.5 sm:grid-cols-[auto_minmax(0,1fr)]"
+      aria-labelledby="empty-library"
+    >
+      <Library size={20} aria-hidden className="mt-0.5 text-muted" />
+      <div className="min-w-0">
+        <h2
+          id="empty-library"
+          className="m-0 text-15 font-[640] tracking-[-0.02em] text-fg"
+        >
           {tri(
             lang,
             "Sua biblioteca está vazia",
@@ -27,7 +38,7 @@ export function EmptyLibraryCallout({ lang }: { lang: UiLang }) {
             "Tu biblioteca está vacía",
           )}
         </h2>
-        <p>
+        <p className="m-0 mt-1.5 max-w-[62ch] text-12 leading-normal text-dim">
           {tri(
             lang,
             "É ela que diz o que continuar, o que está na fila e quem tem o seu gosto. Traga a sua do Backloggd ou escolha alguns jogos no catálogo.",
@@ -36,20 +47,26 @@ export function EmptyLibraryCallout({ lang }: { lang: UiLang }) {
           )}
         </p>
       </div>
-      <div className="home-empty-library-actions">
-        <Link href={`/${lang}/onboarding/library`}>
+      <div className="mt-3 flex flex-wrap gap-2 sm:col-start-2">
+        <Link
+          className={actionClass}
+          href={`/${lang}/onboarding/library`}
+          data-ui
+        >
           {tri(
             lang,
             "Importar do Backloggd",
             "Import from Backloggd",
             "Importar de Backloggd",
           )}
-          <ArrowRight size={15} />
+          <ArrowRight size={15} aria-hidden />
         </Link>
-        <Link href={`/${lang}/search`}>
+        <Link className={actionClass} href={`/${lang}/search`} data-ui>
           {tri(lang, "Ver o catálogo", "Browse the catalog", "Ver el catálogo")}
         </Link>
       </div>
     </section>
   );
 }
+
+const actionClass = buttonClass();

@@ -208,6 +208,21 @@ test("a profile's header waits with as many buttons as it will have", async () =
   ])
     assert.ok(actions.includes(control), control);
   assert.match(actions, /\{viewerId && \(\s*<SendMinerals/);
+  // In two pairs that wrap as pairs, so a phone's two rows are two and two
+  // ("Personalizar" was left alone on the second), and the placeholder draws
+  // the same pairs in the same classes.
+  const pair = /export const PROFILE_ACTION_PAIR =\s*"([^"]+)";/.exec(
+    parts,
+  )?.[1];
+  assert.ok(pair, "the header's pairs");
+  assert.equal(count(actions, /className=\{PROFILE_ACTION_PAIR\}/g), 3);
+  for (const signedIn of [false, true])
+    assert.equal(
+      renderToStaticMarkup(
+        createElement(ProfileActionsPlaceholder, { signedIn }),
+      ).split(`<div class="${pair}">`).length - 1,
+      2,
+    );
   const skeleton = await read(
     "src/features/profile/components/profile-skeleton.tsx",
   );

@@ -1,4 +1,9 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import {
+  buttonClass,
+  type ButtonSize,
+  type ButtonTone,
+} from "@/components/ui/button";
+import { emptyStateClass } from "@/components/shared/empty-state";
 import {
   statusPillClass,
   type StatusPillTone,
@@ -8,64 +13,56 @@ import { cn } from "@/shared/utils/utils";
 /**
  * The console's controls, as class strings.
  *
- * One button for the whole console, the settings button's shape: 40px tall
- * by default (a queue worked from a phone is worked with a thumb), the same
- * radius, type and states, with a compact size for dense rows that still
- * grows to 40px under a finger.
+ * One button for the whole console, the site's (`buttonClass`): 40px tall
+ * by default (a queue worked from a phone is worked with a thumb), with the
+ * compact size for dense rows that still grows to 40px under a finger.
  *
  * Tones say what a button does, in order of how loud it may be: `solid` is
- * the one decision a view exists for (Resolver), `primary` a tinted step
- * towards it, `neutral` everything ordinary, `danger` what takes something
- * away (an outline: destructive, never the loudest thing on screen), `quiet`
- * what only adjusts the view. Resolver used to be a pale outline beside a red
- * Banir, so the most frequent decision read as the least important one.
+ * the one decision a view exists for (Resolver, the site's primary), `primary`
+ * a tinted step towards it, `neutral` everything ordinary, `danger` what
+ * takes something away, `quiet` what only adjusts the view. Resolver used to
+ * be a pale outline beside a red Banir, so the most frequent decision read as
+ * the least important one. Two tones are the console's own, drawn over the
+ * site's: the tinted step, and the danger as an outline rather than the
+ * site's tinted fill, since here a removal is one decision among several and
+ * must never be the loudest thing on screen.
  *
  * A plain module so the page skeleton, a server file, can read the same
  * measurements.
  */
-const buttonVariants = cva(
-  [
-    "inline-flex min-w-0 flex-none items-center justify-center gap-1.5 rounded-8 border",
-    "font-semibold whitespace-nowrap no-underline",
-    "transition-[background-color,border-color,color,scale] duration-(--motion-quick)",
-    "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-    "active:not-disabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45",
-  ],
-  {
-    variants: {
-      tone: {
-        neutral:
-          "border-control bg-raised text-dim hover:not-disabled:border-line-strong hover:not-disabled:bg-hover hover:not-disabled:text-fg",
-        solid:
-          "border-brand bg-brand text-white hover:not-disabled:border-brand-bright hover:not-disabled:bg-brand-bright",
-        primary:
-          "border-brand/45 bg-brand-wash text-brand-tonal hover:not-disabled:border-brand hover:not-disabled:bg-brand/20 hover:not-disabled:text-fg",
-        danger:
-          "border-danger/35 bg-transparent text-danger hover:not-disabled:border-danger hover:not-disabled:bg-danger/12",
-        quiet:
-          "border-transparent bg-transparent text-muted hover:not-disabled:bg-hover hover:not-disabled:text-fg",
-      },
-      size: {
-        md: "min-h-10 px-3.5 text-12",
-        sm: "min-h-8 px-2.5 text-11 pointer-coarse:min-h-10",
-      },
-    },
-    defaultVariants: { tone: "neutral", size: "md" },
+const consoleTones = {
+  neutral: { tone: "neutral", className: "" },
+  solid: { tone: "primary", className: "" },
+  primary: {
+    tone: "neutral",
+    className:
+      "border-brand/45 bg-brand-wash text-brand-tonal hover:not-disabled:border-brand hover:not-disabled:bg-brand/20 hover:not-disabled:text-fg",
   },
-);
+  danger: {
+    tone: "danger",
+    className:
+      "border-danger/35 bg-transparent hover:not-disabled:bg-danger/12",
+  },
+  quiet: { tone: "quiet", className: "" },
+} as const satisfies Record<string, { tone: ButtonTone; className: string }>;
 
-export type ConsoleButtonTone = VariantProps<typeof buttonVariants>["tone"];
+export type ConsoleButtonTone = keyof typeof consoleTones;
 
 export function consoleButtonClass({
-  tone,
+  tone = "neutral",
   size,
   className,
 }: {
   tone?: ConsoleButtonTone;
-  size?: VariantProps<typeof buttonVariants>["size"];
+  size?: Extract<ButtonSize, "sm" | "md">;
   className?: string;
 } = {}) {
-  return cn(buttonVariants({ tone, size }), className);
+  const own = consoleTones[tone];
+  return buttonClass({
+    tone: own.tone,
+    size,
+    className: cn("min-w-0", own.className, className),
+  });
 }
 
 /** A square icon button: the size of its text neighbours, 40px under a finger. */
@@ -114,9 +111,11 @@ export const consoleLinkClass =
 export const consoleEyebrowClass =
   "text-11 font-semibold tracking-[0.04em] text-muted uppercase";
 
-/** The empty and waiting states inside a section. */
-export const consoleEmptyClass =
-  "m-0 grid min-h-24 place-items-center gap-2 rounded-10 border border-dashed border-line-strong p-5 text-center text-12 leading-normal text-muted";
+/**
+ * The empty and waiting states inside a section: the site's inline empty
+ * state (`EmptyState variant="inline"`), as a class for a bare paragraph.
+ */
+export const consoleEmptyClass = emptyStateClass({ variant: "inline" });
 
 /** The colour a report's state is drawn in, everywhere it is drawn. */
 export function reportStatusTone(status: string): StatusPillTone {

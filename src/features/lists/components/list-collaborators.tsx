@@ -1,12 +1,15 @@
 "use client";
 
+import { Avatar } from "@/components/shared/avatar";
 import { tabCountClass } from "@/components/ui/tabs";
 import * as Dialog from "@/components/ui/dialog";
+import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import { EditorDialogHeader } from "@/components/shared/editor-dialog";
+import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import { LoaderCircle, LogOut, Search, UserPlus, Users, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, settle } from "@/shared/api/api-client";
-import { getMediaUrl } from "@/features/media/media-url";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import type { ListCollaborator } from "@/features/activity/content-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -21,30 +24,6 @@ type Person = {
   avatar_url: string | null;
   verified: boolean;
 };
-
-export function PersonAvatar({
-  person,
-  size = 32,
-}: {
-  person: Pick<Person, "username" | "display_name" | "avatar_url">;
-  size?: number;
-}) {
-  const initial = (person.display_name || person.username).slice(0, 1);
-  return (
-    <span
-      className="list-person-avatar"
-      style={{ width: size, height: size }}
-      aria-hidden
-    >
-      {person.avatar_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={getMediaUrl(person.avatar_url)} alt="" loading="lazy" />
-      ) : (
-        initial.toUpperCase()
-      )}
-    </span>
-  );
-}
 
 function failure(error: unknown, lang: UiLang) {
   const message = error instanceof Error ? error.message : "";
@@ -176,26 +155,25 @@ export function ListCollaboratorsControl({
       </button>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="drawer-backdrop" />
-          <Dialog.Content className="social-editor-dialog list-collab-dialog">
-            <header>
-              <div>
-                <Dialog.Title>
-                  {tri(lang, "Colaboradores", "Collaborators", "Colaboradores")}
-                </Dialog.Title>
-                <Dialog.Description>
-                  {tri(
-                    lang,
-                    "Quem você convidar adiciona, remove e organiza os jogos com você. Nome, visibilidade e exclusão continuam só seus.",
-                    "Whoever you invite adds, removes and arranges the games with you. The name, visibility and deletion stay yours.",
-                    "Quien invites añade, quita y organiza los juegos contigo. El nombre, la visibilidad y la eliminación siguen siendo tuyos.",
-                  )}
-                </Dialog.Description>
-              </div>
-              <Dialog.Close aria-label={t.close}>
-                <X size={19} />
-              </Dialog.Close>
-            </header>
+          <Dialog.Overlay className={dialogBackdropClass()} />
+          <Dialog.Content
+            className={editorDialogClass({ className: "list-collab-dialog" })}
+          >
+            <EditorDialogHeader
+              title={tri(
+                lang,
+                "Colaboradores",
+                "Collaborators",
+                "Colaboradores",
+              )}
+              description={tri(
+                lang,
+                "Quem você convidar adiciona, remove e organiza os jogos com você. Nome, visibilidade e exclusão continuam só seus.",
+                "Whoever you invite adds, removes and arranges the games with you. The name, visibility and deletion stay yours.",
+                "Quien invites añade, quita y organiza los juegos contigo. El nombre, la visibilidad y la eliminación siguen siendo tuyos.",
+              )}
+              closeLabel={t.close}
+            />
 
             <div className="list-collab-body">
               <label className="list-collab-search">
@@ -232,7 +210,7 @@ export function ListCollaboratorsControl({
                         onClick={() => void invite(person.username)}
                         disabled={busy !== null}
                       >
-                        <PersonAvatar person={person} size={30} />
+                        <Avatar person={person} />
                         <span className="list-collab-name">
                           <strong>
                             {person.display_name || `@${person.username}`}
@@ -273,7 +251,7 @@ export function ListCollaboratorsControl({
                 <ul className="list-collab-people">
                   {people.map((person) => (
                     <li key={person.profile_id}>
-                      <PersonAvatar person={person} size={34} />
+                      <Avatar person={person} />
                       <span className="list-collab-name">
                         <strong>
                           {person.display_name || `@${person.username}`}

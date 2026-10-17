@@ -4,6 +4,8 @@ import { calendarDateFromSeconds } from "@/shared/utils/dates";
 import { CalendarDays, ExternalLink, Play } from "lucide-react";
 import type { GameDetail } from "@/integrations/igdb/igdb";
 import { RelatedGamesTabs, type SavedState } from "./related-games-tabs";
+import { gameSectionCountClass, gameSectionRowClass } from "./game-ui";
+import { sectionTitleClass } from "@/components/shared/page-sections";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 export function GameExtendedContent({
@@ -31,18 +33,18 @@ export function GameExtendedContent({
     <div className="game-primary-sections">
       {sections.includes("updates") && game.events.length > 0 && (
         <section className="game-section">
-          <header className="game-section-heading">
-            <div>
-              <h2>
-                {tri(
-                  lang,
-                  "Notícias e eventos",
-                  "News and events",
-                  "Noticias y eventos",
-                )}
-              </h2>
-            </div>
-            <small>{game.events.length}</small>
+          <header className={gameSectionRowClass}>
+            <h2 className={sectionTitleClass}>
+              {tri(
+                lang,
+                "Notícias e eventos",
+                "News and events",
+                "Noticias y eventos",
+              )}
+            </h2>
+            <small className={gameSectionCountClass}>
+              {game.events.length}
+            </small>
           </header>
           <div className="game-event-list">
             {game.events.map((event) => {
@@ -81,10 +83,8 @@ export function GameExtendedContent({
       )}
       {sections.includes("links") && game.websites.length > 0 && (
         <section className="game-section game-links-section">
-          <header className="game-section-heading">
-            <div>
-              <h2>Links</h2>
-            </div>
+          <header className={gameSectionRowClass}>
+            <h2 className={sectionTitleClass}>Links</h2>
           </header>
           <div>
             {game.websites.map((website) => {

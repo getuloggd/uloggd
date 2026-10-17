@@ -211,7 +211,7 @@ export default async function LoginPage({
           {highlights.map(([Icon, title, description]) => (
             <li
               key={title}
-              className="flex gap-4 rounded-14 border border-line bg-panel p-4"
+              className="flex gap-4 rounded-12 border border-line bg-panel p-4"
             >
               <IconTile icon={Icon} />
               <div className="flex min-w-0 flex-col gap-1">

@@ -2,8 +2,21 @@
 import { getMediaUrl } from "@/features/media/media-url";
 
 import * as Dialog from "@/components/ui/dialog";
-import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogCloseClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogHeaderClass,
+  dialogMarkClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
+import * as DropdownMenu from "@/components/ui/dropdown-menu";
+import { eyebrowClass } from "@/components/ui/eyebrow";
+import {
+  Ban,
   Check,
   CornerDownRight,
   Flag,
@@ -42,6 +55,7 @@ import {
 } from "./comment-parts";
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { AnimatePresence } from "motion/react";
@@ -97,7 +111,6 @@ export function ProfileComments({
   commentsClosed: boolean;
   lang: UiLang;
 }) {
-  const pt = lang === "pt-BR";
   const t = uiText(lang);
   const router = useRouter();
   const tree = useMemo(
@@ -550,7 +563,11 @@ export function ProfileComments({
                     <CornerDownRight size={13} /> {t.reply}
                   </button>
                 )}
-                <span className="activity-entry-tools">
+                {/* Under 700px the author's and staff's controls take a
+                    row of their own under a line (profile.css); the more
+                    menu stays on the first row, at its end, rather than
+                    falling to a third row alone. */}
+                <span className="activity-entry-tools max-[700px]:order-1">
                   {isAuthor && !deleted && (
                     <button
                       type="button"
@@ -599,7 +616,7 @@ export function ProfileComments({
                   <DropdownMenu.Root>
                     <DropdownMenu.Trigger asChild>
                       <button
-                        className="profile-comment-more"
+                        className="profile-comment-more max-[700px]:ml-auto"
                         data-context-action="more"
                         type="button"
                         aria-label={tri(
@@ -884,43 +901,54 @@ export function ProfileComments({
         onOpenChange={setRemovedReplyNotice}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="report-dialog-overlay" />
-          <Dialog.Content className="report-dialog profile-comment-report">
-            <header>
-              <div>
-                <span>
-                  {tri(
-                    lang,
-                    "CONVERSA ATUALIZADA",
-                    "THREAD UPDATED",
-                    "CONVERSACIÓN ACTUALIZADA",
-                  )}
-                </span>
-                <Dialog.Title>
-                  {tri(
-                    lang,
-                    "Não é mais possível responder",
-                    "This comment can no longer receive replies",
-                    "Este comentario ya no admite respuestas",
-                  )}
-                </Dialog.Title>
-              </div>
-              <Dialog.Close aria-label={t.close}>
-                <X size={17} />
+          <Dialog.Overlay className={dialogBackdropClass()} />
+          <Dialog.Content className={dialogPopupClass({ size: "sm" })}>
+            <header className={dialogHeaderClass}>
+              <span className={dialogMarkClass({ tone: "danger" })} aria-hidden>
+                <Trash2 size={20} />
+              </span>
+              <Dialog.Close
+                className={dialogCloseClass}
+                aria-label={t.close}
+                data-ui
+              >
+                <X size={18} aria-hidden />
               </Dialog.Close>
             </header>
-            <div className="profile-comment-removed-notice">
-              <Trash2 size={20} />
-              <p>
+            <div className="min-w-0">
+              <span className={eyebrowClass}>
+                {tri(
+                  lang,
+                  "Conversa atualizada",
+                  "Thread updated",
+                  "Conversación actualizada",
+                )}
+              </span>
+              <Dialog.Title className={cn(dialogTitleClass, "mt-1")}>
+                {tri(
+                  lang,
+                  "Não é mais possível responder",
+                  "This comment can no longer receive replies",
+                  "Este comentario ya no admite respuestas",
+                )}
+              </Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
                 {tri(
                   lang,
                   "O comentário foi removido enquanto você escrevia. Conteúdos removidos não podem receber novas respostas.",
                   "The comment was removed while you were writing. Removed content cannot receive new replies.",
                   "El comentario se eliminó mientras escribías. El contenido eliminado no admite nuevas respuestas.",
                 )}
-              </p>
-              <Dialog.Close>{t.gotIt}</Dialog.Close>
+              </Dialog.Description>
             </div>
+            <footer className={dialogFooterClass}>
+              <Dialog.Close
+                className={dialogActionClass({ tone: "primary" })}
+                data-ui
+              >
+                {t.gotIt}
+              </Dialog.Close>
+            </footer>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -930,49 +958,56 @@ export function ProfileComments({
         onOpenChange={(open) => !open && !pending && setBlocking(null)}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="report-dialog-overlay" />
-          <Dialog.Content className="report-dialog profile-comment-report">
-            <header>
-              <div>
-                <Dialog.Title>
-                  {pt
-                    ? `Bloquear @${blocking?.author.username ?? ""}?`
-                    : `Block @${blocking?.author.username ?? ""}?`}
-                </Dialog.Title>
-              </div>
-              <Dialog.Close aria-label={t.close}>
-                <X size={17} />
-              </Dialog.Close>
-            </header>
-            <div className="profile-comment-removed-notice">
-              <UserRoundX size={20} />
-              <p>
+          <Dialog.Overlay className={dialogBackdropClass()} />
+          {/* The question the profile's own "Bloquear" asks
+              (profile-actions.tsx), here from a comment's menu. */}
+          <Dialog.Content
+            className={dialogPopupClass({ size: "sm", tone: "danger" })}
+          >
+            <span className={dialogMarkClass({ tone: "danger" })} aria-hidden>
+              <Ban size={20} />
+            </span>
+            <div className="min-w-0">
+              <Dialog.Title className={cn(dialogTitleClass, "wrap-anywhere")}>
+                {tri(
+                  lang,
+                  `Bloquear @${blocking?.author.username ?? ""}?`,
+                  `Block @${blocking?.author.username ?? ""}?`,
+                  `¿Bloquear a @${blocking?.author.username ?? ""}?`,
+                )}
+              </Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
                 {tri(
                   lang,
                   "Vocês deixarão de se seguir e não poderão ver o conteúdo nem interagir um com o outro.",
                   "You will unfollow each other and will no longer see or interact with each other's content.",
                   "Dejaréis de seguiros y no podréis ver el contenido ni interactuar entre vosotros.",
                 )}
-              </p>
-              <footer>
-                <Dialog.Close disabled={Boolean(pending)}>
-                  {t.cancel}
-                </Dialog.Close>
-                <button
-                  type="button"
-                  data-danger
-                  disabled={Boolean(pending)}
-                  onClick={() => void blockCommentAuthor()}
-                >
-                  {pending?.startsWith("block-") && (
-                    <LoaderCircle className="spin" size={14} />
-                  )}
-                  {pending?.startsWith("block-")
-                    ? tri(lang, "Bloqueando…", "Blocking…", "Bloqueando…")
-                    : t.block}
-                </button>
-              </footer>
+              </Dialog.Description>
             </div>
+            <footer className={dialogFooterClass}>
+              <Dialog.Close
+                className={dialogActionClass()}
+                disabled={Boolean(pending)}
+                data-ui
+              >
+                {t.cancel}
+              </Dialog.Close>
+              <button
+                type="button"
+                className={dialogActionClass({ tone: "danger" })}
+                disabled={Boolean(pending)}
+                data-ui
+                onClick={() => void blockCommentAuthor()}
+              >
+                {pending?.startsWith("block-") && (
+                  <LoaderCircle className="spin" size={15} aria-hidden />
+                )}
+                {pending?.startsWith("block-")
+                  ? tri(lang, "Bloqueando…", "Blocking…", "Bloqueando…")
+                  : t.block}
+              </button>
+            </footer>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

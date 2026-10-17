@@ -54,7 +54,7 @@ type Show = "all" | "grant" | "transfer";
 /** How many history rows show before "Mostrar mais". */
 const PAGE = 8;
 
-const panel = "rounded-14 border border-line bg-panel";
+const panel = "rounded-12 border border-line bg-panel";
 
 /** Two decimals at the rare end: ruby is 0.2%, and 0% would read as broken. */
 function formatOdds(odds: number) {
@@ -274,7 +274,7 @@ export function WalletWorkspace({
               <li
                 key={holding.mineral}
                 className={cn(
-                  "flex flex-col items-center gap-3 rounded-14 px-3 pt-6 pb-4 text-center",
+                  "flex flex-col items-center gap-3 rounded-12 px-3 pt-6 pb-4 text-center",
                   missing
                     ? "border border-dashed border-line-strong"
                     : "border border-line bg-panel",
@@ -359,7 +359,7 @@ export function WalletWorkspace({
               ))}
             </div>
           ) : entries.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 rounded-14 border border-dashed border-line-strong px-6 py-12 text-center">
+            <div className="flex flex-col items-center gap-3 rounded-12 border border-dashed border-line-strong px-6 py-12 text-center">
               <IconTile icon={History} />
               <strong className="text-15 font-semibold text-fg">
                 {tri(
@@ -418,7 +418,7 @@ export function WalletWorkspace({
                 ))}
               </div>
               {visible.length === 0 ? (
-                <p className="rounded-14 border border-dashed border-line-strong px-6 py-8 text-center text-13 text-dim">
+                <p className="rounded-12 border border-dashed border-line-strong px-6 py-8 text-center text-13 text-dim">
                   {tri(
                     lang,
                     "Nenhuma transferência ainda. Você pode enviar minérios pelo perfil de outra pessoa.",

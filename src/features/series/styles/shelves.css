@@ -633,9 +633,6 @@
 .game-copies li button:last-child:hover {
   color: var(--danger-text);
 }
-.game-copy-dialog {
-  width: min(520px, calc(100vw - 32px));
-}
 .game-copy-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;

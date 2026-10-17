@@ -1,8 +1,8 @@
-/* Share and report surfaces used across the site (game pages, comments,
-   lists, profiles). Settings no longer draws anything from this file: the
-   account tabs moved to utilities, the delete-account dialog to the shared
-   dialog skin in components/ui/dialog-skin.ts. These rules still live here
-   because the file is loaded globally; they belong with their features. */
+/* Share buttons used across the site (game pages, lists, profiles).
+   Settings no longer draws anything from this file: the account tabs moved
+   to utilities, and the delete-account, share and report dialogs wear the
+   shared dialog skin in components/ui/dialog-skin.ts. These rules still live
+   here because the file is loaded globally; they belong with their features. */
 .game-share-action {
   display: inline-flex;
   align-items: center;
@@ -26,115 +26,6 @@
   color: var(--screen-dim);
   backdrop-filter: blur(12px);
 }
-.report-dialog {
-  position: fixed;
-  z-index: 101;
-  top: 50%;
-  left: 50%;
-  width: min(480px, calc(100vw - 28px));
-  max-height: calc(100dvh - 28px);
-  overflow-y: auto;
-  border: 1px solid var(--control-border);
-  border-radius: 12px;
-  background: var(--console-raised);
-  box-shadow: 0 24px 70px var(--shadow-modal);
-  transform: translate(-50%, -50%);
-}
-.report-dialog > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 15px 18px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.report-dialog header span {
-  color: var(--brand-blurple-bright);
-  font-size: 0.625rem;
-  letter-spacing: 0.08em;
-}
-.report-dialog h2 {
-  margin: 5px 0 0;
-  color: var(--screen-white);
-  font-size: 1.125rem;
-}
-.report-dialog header button {
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--screen-muted);
-}
-.report-dialog form,
-.report-dialog fieldset {
-  display: grid;
-  gap: 10px;
-}
-.report-dialog form {
-  gap: 15px;
-  padding: 18px;
-}
-.report-dialog fieldset {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 12px;
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-}
-.report-dialog legend {
-  padding: 0 5px;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-}
-.report-dialog label {
-  display: grid;
-  gap: 6px;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-}
-.report-dialog fieldset label {
-  display: flex;
-  align-items: center;
-}
-/* Three rows, because the field asks for an explanation and a one-line box
-   asks for three words. */
-.report-dialog textarea {
-  width: 100%;
-  min-height: 84px;
-  padding: 10px;
-  border: 1px solid var(--field-border);
-  border-radius: 8px;
-  outline: 0;
-  background: var(--console-inset);
-  color: var(--screen-white);
-}
-/* Off the bottom edge, and a size that matches the field above it. */
-.report-dialog form > button {
-  margin-top: 3px;
-  min-height: 40px;
-  border: 0;
-  border-radius: 7px;
-  background: var(--brand-blurple);
-  color: white;
-  font-size: 0.6875rem;
-  font-weight: 620;
-}
-
-@media (max-width: 620px) {
-  .report-dialog {
-    top: auto;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    max-height: calc(100dvh - 24px);
-    border-radius: 14px 14px 0 0;
-    transform: none;
-  }
-  .report-dialog fieldset {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Brand-only social marks: still for somebody who asked for less motion. */
 @media (prefers-reduced-motion: reduce) {
   .profile-social-links a {

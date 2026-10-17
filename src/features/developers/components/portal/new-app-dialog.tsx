@@ -5,21 +5,21 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { LoaderCircle } from "lucide-react";
 import * as Dialog from "@/components/ui/dialog";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError, api } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import type { DeveloperApp } from "@/features/developers/app-types";
 import { APP_LIMIT } from "@/features/developers/app-scopes";
 import { usePortalData } from "./portal-data";
-import {
-  dialogOverlay,
-  dialogPopup,
-  formError,
-  portalInput,
-  portalLabel,
-  portalPrimary,
-  portalSecondary,
-} from "./portal-ui";
+import { formError, portalInput, portalLabel } from "./portal-ui";
 
 /**
  * "Novo aplicativo": a name and agreeing to the terms, then straight into
@@ -90,13 +90,13 @@ export function NewAppDialog({
     >
       <Dialog.Trigger asChild>{children}</Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className={dialogOverlay} />
-        <Dialog.Content className={dialogPopup}>
-          <div className="flex flex-col gap-1.5">
-            <Dialog.Title className="text-20 font-[740] tracking-[-0.025em] text-fg">
+        <Dialog.Overlay className={dialogBackdropClass()} />
+        <Dialog.Content className={dialogPopupClass({ size: "sm" })}>
+          <div className="min-w-0">
+            <Dialog.Title className={dialogTitleClass}>
               {t("Novo aplicativo", "New application", "Nueva aplicación")}
             </Dialog.Title>
-            <Dialog.Description className="text-13 leading-relaxed text-dim">
+            <Dialog.Description className={dialogDescriptionClass}>
               {full
                 ? t(
                     `Você já tem ${APP_LIMIT} aplicativos, o máximo por conta. Exclua um para criar outro.`,
@@ -111,7 +111,7 @@ export function NewAppDialog({
             </Dialog.Description>
           </div>
           {!full && (
-            <form className="flex flex-col gap-5" onSubmit={create}>
+            <form className="flex flex-col gap-4" onSubmit={create}>
               <label className={portalLabel}>
                 {t("Nome", "Name", "Nombre")}
                 <input
@@ -151,15 +151,15 @@ export function NewAppDialog({
                   {error}
                 </p>
               )}
-              <div className="flex justify-end gap-2">
+              <div className={dialogFooterClass}>
                 <Dialog.Close asChild>
-                  <button type="button" className={portalSecondary} data-ui>
+                  <button type="button" className={dialogActionClass()} data-ui>
                     {t("Cancelar", "Cancel", "Cancelar")}
                   </button>
                 </Dialog.Close>
                 <button
                   type="submit"
-                  className={portalPrimary}
+                  className={dialogActionClass({ tone: "primary" })}
                   disabled={!name.trim() || !agreed || pending}
                   data-ui
                 >

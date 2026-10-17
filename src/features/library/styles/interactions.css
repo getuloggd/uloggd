@@ -113,12 +113,6 @@
   }
 }
 
-@media (max-width: 370px) {
-  .login-panel {
-    padding-inline: 16px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .spin {
     animation-duration: 1600ms;

@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { Avatar } from "@/components/shared/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
@@ -27,7 +28,6 @@ import { reportContentLabel } from "@/features/moderation/moderation";
 import type { ModerationCase } from "@/features/moderation/types";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
-import { PartyAvatar } from "./party";
 import { PriorityMark } from "./priority-mark";
 
 const KIND_ICON: Record<string, LucideIcon> = {
@@ -263,7 +263,7 @@ export function CaseRow({
               )}
             >
               <span className="grid">
-                <PartyAvatar party={claimed} size="xs" />
+                <Avatar person={claimed} size="xs" />
                 <span className="sr-only">
                   {item.claimed_by_me
                     ? tri(lang, "Com você", "With you", "Contigo")

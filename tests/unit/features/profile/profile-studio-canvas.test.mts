@@ -160,11 +160,11 @@ test("pasted text fits the layout's text rules", () => {
 
 test("the device frame carries the public page's margins", () => {
   const page = defaultLayout().page;
-  assert.equal(pageGutter("mobile", page), 16);
+  assert.equal(pageGutter("mobile", page), 12);
   assert.equal(pageGutter("tablet", page), 24);
-  assert.equal(pageGutter("desktop", page), 36);
+  assert.equal(pageGutter("desktop", page), 32);
   for (const device of ["mobile", "tablet", "desktop"] as const)
-    assert.equal(pageGutter(device, { width: "wide" }), 16);
+    assert.equal(pageGutter(device, { width: "wide" }), 12);
 });
 
 test("the canvas draws blocks through the renderer, never its own copy", () => {

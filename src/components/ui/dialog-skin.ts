@@ -1,4 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
+import { buttonClass, iconButtonClass } from "@/components/ui/button";
 import { cn } from "@/shared/utils/utils";
 
 /**
@@ -59,8 +60,16 @@ const popupVariants = cva(
         default: "",
         danger: "border-danger/30",
       },
+      // `flush` drops the popup's own padding and gap, for an editor whose
+      // parts carry their inset: a header bar and a footer bar
+      // (`dialogHeaderBarClass`, `dialogFooterBarClass`) around a body that
+      // scrolls on its own or is inset by its own rules.
+      inset: {
+        padded: "",
+        flush: "gap-0 p-0 sm:p-0",
+      },
     },
-    defaultVariants: { size: "md", tone: "default" },
+    defaultVariants: { size: "md", tone: "default", inset: "padded" },
   },
 );
 
@@ -77,19 +86,29 @@ export function dialogPopupClass({
 export const dialogHeaderClass =
   "flex min-w-0 items-start justify-between gap-4";
 
+/**
+ * The title row of a flush popup: the same row as a bar, inset by 20px and
+ * divided from the body under it, so the body can scroll alone.
+ */
+export const dialogHeaderBarClass = cn(
+  dialogHeaderClass,
+  "flex-none border-b border-line p-5",
+);
+
 export const dialogTitleClass =
   "m-0 text-18 font-[650] tracking-[-0.03em] text-pretty text-fg";
 
 export const dialogDescriptionClass =
   "m-0 mt-1.5 text-12 leading-relaxed text-pretty text-dim";
 
-/** 40px, 44px on a touch screen, like every other icon button. */
-export const dialogCloseClass = cn(
-  "-mt-1.5 -mr-1.5 grid size-10 flex-none place-items-center rounded-10 text-muted pointer-coarse:size-11",
-  "transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg",
-  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-  "disabled:cursor-not-allowed disabled:opacity-50",
-);
+/**
+ * The site's icon button (`iconButtonClass`, 40px, 44px on a touch screen),
+ * pulled into the corner so the X lines up with the dialog's edge.
+ */
+export const dialogCloseClass = iconButtonClass({
+  size: "md",
+  className: "-mt-1.5 -mr-1.5",
+});
 
 const markVariants = cva(
   "grid size-12 flex-none place-items-center rounded-12 border",
@@ -119,31 +138,24 @@ export function dialogMarkClass({
 export const dialogFooterClass =
   "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end";
 
-const actionVariants = cva(
-  [
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-10 border px-4 text-13 font-semibold whitespace-nowrap",
-    "transition-[background-color,border-color,color,scale] duration-(--motion-quick)",
-    "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 active:not-disabled:scale-[0.98]",
-    "disabled:cursor-not-allowed disabled:opacity-50",
-  ],
-  {
-    variants: {
-      tone: {
-        primary:
-          "border-brand bg-brand text-white hover:not-disabled:bg-brand-bright focus-visible:outline-brand-bright",
-        neutral:
-          "border-control bg-raised text-fg hover:not-disabled:border-line-strong hover:not-disabled:bg-hover focus-visible:outline-brand-bright",
-        danger:
-          "border-danger/40 bg-danger/10 text-danger hover:not-disabled:border-danger hover:not-disabled:bg-danger/20 focus-visible:outline-danger",
-      },
-    },
-    defaultVariants: { tone: "neutral" },
-  },
+/**
+ * The buttons at the foot of a flush popup, as a bar with a divider. On a
+ * phone the bar is the sheet's last row, so it keeps the home indicator's
+ * inset the padded popup keeps under its own last row.
+ */
+export const dialogFooterBarClass = cn(
+  dialogFooterClass,
+  "flex-none border-t border-line px-5 pt-4.5 pb-[max(18px,env(safe-area-inset-bottom))] sm:pb-4.5",
 );
 
+/**
+ * A dialog's answers: the site's large buttons (`buttonClass`, 44px).
+ * `quiet` is Cancelar when two other answers stand beside it ("Criar como
+ * rascunho" and "Criar lista"), so it does not read as a third choice.
+ */
 export function dialogActionClass({
+  tone = "neutral",
   className,
-  ...props
-}: VariantProps<typeof actionVariants> & Extra = {}) {
-  return cn(actionVariants(props), className);
+}: { tone?: "primary" | "neutral" | "quiet" | "danger" } & Extra = {}) {
+  return buttonClass({ tone, size: "lg", className });
 }

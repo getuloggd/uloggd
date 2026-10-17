@@ -505,6 +505,10 @@ test("the shared fields draw the field outline, not the quieter edge", async () 
     return source.slice(start, source.indexOf(";", start));
   };
   const fields: [string, string][] = [
+    // The shared field and select trigger (`fieldClass`,
+    // `selectTriggerClass`), which the areas' own fields move onto.
+    ["src/components/ui/field.ts", "fieldVariants"],
+    ["src/components/ui/field.ts", "selectTriggerVariants"],
     ["src/components/ui/otp-input.tsx", "cellClass"],
     ["src/features/developers/components/portal/portal-ui.ts", "portalInput"],
     [
@@ -520,13 +524,21 @@ test("the shared fields draw the field outline, not the quieter edge", async () 
       "src/features/settings/components/settings-parts.tsx",
       "settingsInputClass",
     ],
-    ["src/features/auth/components/login-panel.tsx", "inputClass"],
+    // The sign-in pages' fields (login, username, birth date, new password),
+    // calls into `fieldClass`. The username's "@" and the birth date's
+    // calendar sit over the field, which draws its own ring, where the
+    // `.username-input` and `.birth-date-input` frames drew one around it.
+    ["src/features/auth/components/auth-ui.ts", "authFieldClass"],
+    ["src/features/auth/components/auth-ui.ts", "authAffixedFieldClass"],
     ["src/features/auth/components/mfa-challenge.tsx", "recoveryFieldClass"],
     ["src/features/arcade/components/store/directory.tsx", "searchFieldClass"],
   ];
   for (const [file, name] of fields) {
     const classes = constant(await read(file), name);
-    assert.match(classes, /\bborder-field\b/, `${name} in ${file}`);
+    // A call into the shared field takes its outline from `fieldVariants`
+    // above; what it adds is held to the same edge as the rest.
+    if (!/=\s*fieldClass\(/.test(classes))
+      assert.match(classes, /\bborder-field\b/, `${name} in ${file}`);
     assert.doesNotMatch(classes, /\bborder-control\b/, `${name} in ${file}`);
     assert.doesNotMatch(
       classes,
@@ -535,14 +547,19 @@ test("the shared fields draw the field outline, not the quieter edge", async () 
     );
   }
 
-  // The checkbox and the switch's track still take their look from this
-  // unlayered sheet.
-  const sheet = await read("src/features/lists/styles/formats.css");
-  for (const selector of [".ui-checkbox {", ".ui-switch {"]) {
-    const start = sheet.indexOf(`\n${selector}`);
-    assert.ok(start >= 0, `could not find ${selector}`);
-    const rule = sheet.slice(start, sheet.indexOf("\n}", start));
-    assert.match(rule, /border: 1px solid var\(--field-border\)/, selector);
+  // The checkbox and the switch's track, utilities in their components since
+  // the unlayered sheet they came from went: at rest the field outline over
+  // the inset well, hovering stronger (`choice-controls.test.mts` holds
+  // their other states).
+  for (const [file, name] of [
+    ["src/components/ui/checkbox.tsx", "checkboxClass"],
+    ["src/components/ui/switch.tsx", "switchClass"],
+  ] as const) {
+    const classes = constant(await read(file), name);
+    assert.match(classes, /[\s"]border-field[\s"]/, `${name} in ${file}`);
+    assert.match(classes, /[\s"]bg-inset[\s"]/, `${name} in ${file}`);
+    assert.match(classes, /\bhover:[\w:-]*:border-field-hover\b/, name);
+    assert.doesNotMatch(classes, /\bborder-control\b/, `${name} in ${file}`);
   }
 });
 
@@ -706,9 +723,7 @@ test("gray draws every accent ring in the bright step, and no other ring", async
   // main search was missed by a rule that named `.search-field-hit` alone.
   const LEGACY_FRAMES: Record<string, "parent" | "label"> = {
     ".status-screen-search label:focus-within": "parent",
-    ".birth-date-input:focus-within": "parent",
     ".anonymous-age-form label > span:focus-within": "parent",
-    ".username-input:focus-within": "parent",
     ".awards-search:focus-within": "parent",
     ".catalog-search-main-form:has(input:focus-visible)": "label",
     ".library-copies-search:has(input:focus-visible)": "parent",

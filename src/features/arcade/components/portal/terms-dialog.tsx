@@ -4,14 +4,16 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { ArrowUpRight, FileCheck2, LoaderCircle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import * as Dialog from "@/components/ui/dialog";
-import type { TermsAcceptResponse } from "@/features/arcade/contracts";
 import {
-  dialogOverlay,
-  dialogPopup,
-  formError,
-  portalPrimary,
-  portalSecondary,
-} from "@/features/developers/components/portal/portal-ui";
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
+import type { TermsAcceptResponse } from "@/features/arcade/contracts";
+import { formError } from "@/features/developers/components/portal/portal-ui";
 import { ARCADE_DEVELOPER_TERMS_VERSION } from "@/features/legal/legal-versions";
 import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -107,17 +109,20 @@ export function ArcadeTermsDialog({
     >
       <Dialog.Trigger asChild>{children}</Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className={dialogOverlay} />
-        <Dialog.Content className={dialogPopup} data-arcade-terms-dialog>
-          <div className="flex flex-col gap-1.5">
-            <Dialog.Title className="text-20 font-[740] tracking-[-0.025em] text-fg">
+        <Dialog.Overlay className={dialogBackdropClass()} />
+        <Dialog.Content
+          className={dialogPopupClass({ size: "sm" })}
+          data-arcade-terms-dialog
+        >
+          <div className="min-w-0">
+            <Dialog.Title className={dialogTitleClass}>
               {t(
                 "Aceitar os novos termos",
                 "Accept the new terms",
                 "Aceptar los nuevos términos",
               )}
             </Dialog.Title>
-            <Dialog.Description className="text-13 leading-relaxed text-dim">
+            <Dialog.Description className={dialogDescriptionClass}>
               {/* A page read before the terms moved still holds the
                   version as accepted: then naming it says nothing. */}
               {accepted && accepted !== version
@@ -133,7 +138,7 @@ export function ArcadeTermsDialog({
                   )}
             </Dialog.Description>
           </div>
-          <form className="flex flex-col gap-5" onSubmit={accept}>
+          <form className="flex flex-col gap-4" onSubmit={accept}>
             <label className="flex min-w-0 cursor-pointer items-start gap-3 text-13 leading-relaxed text-dim">
               <Checkbox
                 checked={agreed}
@@ -175,15 +180,15 @@ export function ArcadeTermsDialog({
             {failure?.need && (
               <ArcadeSignInAgain lang={lang} need={failure.need} />
             )}
-            <div className="flex justify-end gap-2">
+            <div className={dialogFooterClass}>
               <Dialog.Close asChild>
-                <button type="button" className={portalSecondary} data-ui>
+                <button type="button" className={dialogActionClass()} data-ui>
                   {uiText(lang).cancel}
                 </button>
               </Dialog.Close>
               <button
                 type="submit"
-                className={portalPrimary}
+                className={dialogActionClass({ tone: "primary" })}
                 disabled={!agreed || sending}
                 data-ui
               >

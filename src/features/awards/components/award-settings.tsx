@@ -19,7 +19,7 @@ export function AwardSettings({
   lang: UiLang;
 }) {
   return (
-    <div className="awards-settings create-list-form">
+    <div className="awards-settings">
       <label>
         <span>
           {tri(
@@ -176,6 +176,7 @@ export function AwardSettings({
             "Quién puede verlo al publicar",
           )}
           onChange={(visibility) => onChange({ ...doc, visibility })}
+          className="min-h-10.5"
         />
         <p className="awards-help">
           {tri(

@@ -10,6 +10,7 @@ import {
   VisibilitySelect,
 } from "@/components/shared/visibility-select";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 export type LibraryVisibility = Visibility;
 
@@ -31,6 +32,10 @@ export type LibraryVisibility = Visibility;
  * It was a two-state toggle until the read policy learned to honour
  * followers-only. Offering the middle option before that would have meant a
  * setting that did not do what it said.
+ *
+ * The question stays on a phone, where it used to be dropped to make room:
+ * a select saying "Público" with nothing before it did not say what was
+ * public. Frosted like the counters under it, since it sits on the banner.
  */
 export function LibraryPrivacyControl({
   initial,
@@ -60,16 +65,27 @@ export function LibraryPrivacyControl({
   }
 
   return (
-    <div className="library-privacy-control" data-visibility={visibility}>
-      <label>
-        <span className="library-privacy-mark" aria-hidden>
+    <div className="relative min-w-0" data-visibility={visibility}>
+      <label className="flex min-w-0 items-center gap-2.25 rounded-10 border border-edge bg-panel/82 py-1 pr-1 pl-2.75 backdrop-blur-md transition-colors duration-(--motion-quick) focus-within:border-brand">
+        {/* The mark says what the answer is before anybody reads it. */}
+        <span
+          className={cn(
+            "grid flex-none place-items-center",
+            visibility === "PUBLIC"
+              ? "text-success"
+              : visibility === "PRIVATE"
+                ? "text-dim"
+                : "text-muted",
+          )}
+          aria-hidden
+        >
           {pending ? (
             <LoaderCircle className="spin" size={14} />
           ) : (
             <Mark size={14} />
           )}
         </span>
-        <span className="library-privacy-label">
+        <span className="flex-none text-11 font-[560] whitespace-nowrap text-muted">
           {tri(
             lang,
             "Quem vê sua biblioteca",
@@ -84,7 +100,10 @@ export function LibraryPrivacyControl({
         />
       </label>
       {error && (
-        <p role="alert">
+        <p
+          role="alert"
+          className="absolute top-full right-0 m-0 mt-1 text-10 text-danger"
+        >
           {tri(
             lang,
             "Não foi possível alterar.",

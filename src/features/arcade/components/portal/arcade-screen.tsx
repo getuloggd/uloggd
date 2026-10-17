@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BookOpen, Gamepad2, SearchX } from "lucide-react";
+import { BookOpen, Gamepad2 } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import type { ArcadeOwnerView, Eligibility } from "@/features/arcade/contracts";
 import {
@@ -10,6 +11,7 @@ import {
   portalPrimary,
   portalTitle,
 } from "@/features/developers/components/portal/portal-ui";
+import { AppNotFound } from "@/features/developers/components/portal/app-screen";
 import { arcadePortalHref } from "@/features/arcade/arcade-links";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -47,40 +49,7 @@ export function ArcadeScreen({
   const { appId, state, reload } = useArcadePortal();
 
   if (state.phase === "loading") return <ArcadePageSkeleton page={page} />;
-  if (state.phase === "missing")
-    return (
-      <div className="flex flex-col items-center gap-4 rounded-16 border border-dashed border-line-strong px-6 py-16 text-center">
-        <SearchX size={32} className="text-muted" aria-hidden />
-        <h1 className="text-20 font-semibold text-fg">
-          {tri(
-            lang,
-            "Aplicativo não encontrado",
-            "Application not found",
-            "Aplicación no encontrada",
-          )}
-        </h1>
-        <p className="max-w-[420px] text-14 leading-relaxed text-dim">
-          {tri(
-            lang,
-            "Ele não existe, ou não é seu.",
-            "It does not exist, or it is not yours.",
-            "No existe, o no es tuya.",
-          )}
-        </p>
-        <Link
-          className={portalPrimary}
-          href={`/${lang}/developers/applications`}
-          data-ui
-        >
-          {tri(
-            lang,
-            "Ver meus aplicativos",
-            "See my applications",
-            "Ver mis aplicaciones",
-          )}
-        </Link>
-      </div>
-    );
+  if (state.phase === "missing") return <AppNotFound lang={lang} />;
 
   return (
     <div className="flex flex-col gap-6" data-arcade-page={page}>
@@ -92,29 +61,35 @@ export function ArcadeScreen({
           onRetry={() => void reload()}
         />
       ) : page !== "overview" && !state.app ? (
-        <div className="flex flex-col items-start gap-3 rounded-16 border border-dashed border-line-strong p-6">
-          <Gamepad2 size={24} className="text-muted" aria-hidden />
-          <p className="max-w-[520px] text-14 leading-relaxed text-dim">
-            {tri(
-              lang,
-              "O Arcade ainda não está ativado neste aplicativo. Ative na visão geral do Arcade, onde estão os requisitos.",
-              "Arcade is not enabled on this application yet. Enable it in the Arcade overview, where the requirements are.",
-              "Arcade aún no está activado en esta aplicación. Actívalo en la visión general de Arcade, donde están los requisitos.",
-            )}
-          </p>
-          <Link
-            className={portalPrimary}
-            href={arcadePortalHref(lang, appId)}
-            data-ui
-          >
-            {tri(
-              lang,
-              "Ir para a visão geral",
-              "Go to the overview",
-              "Ir a la visión general",
-            )}
-          </Link>
-        </div>
+        <EmptyState
+          icon={Gamepad2}
+          title={tri(
+            lang,
+            "O Arcade ainda não está ativado neste aplicativo",
+            "Arcade is not enabled on this application yet",
+            "Arcade aún no está activado en esta aplicación",
+          )}
+          lead={tri(
+            lang,
+            "Ative na visão geral do Arcade, onde estão os requisitos.",
+            "Enable it in the Arcade overview, where the requirements are.",
+            "Actívalo en la visión general de Arcade, donde están los requisitos.",
+          )}
+          action={
+            <Link
+              className={portalPrimary}
+              href={arcadePortalHref(lang, appId)}
+              data-ui
+            >
+              {tri(
+                lang,
+                "Ir para a visão geral",
+                "Go to the overview",
+                "Ir a la visión general",
+              )}
+            </Link>
+          }
+        />
       ) : (
         children({ eligibility: state.eligibility, app: state.app })
       )}
@@ -123,8 +98,8 @@ export function ArcadeScreen({
 }
 
 /**
- * The page's title and lead, in the portal's heading sizes (`portalTitle`,
- * `portalLead`), and its guide when it has one: one link, below the lead on
+ * The page's title and lead, in the site's page heading (`portalTitle` and
+ * `portalLead` are `PageHeader`'s two), and its guide when it has one: one link, below the lead on
  * a phone, and from `md` right after the title's text, where it is no taller
  * than the title's line, so the lead does not move. The title's column is
  * only as wide as the title, so the link stays beside it rather than at the

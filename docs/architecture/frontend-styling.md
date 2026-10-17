@@ -162,6 +162,153 @@ Componentise by meaning and behaviour (a tab, a menu, a dialog), not to save
 characters: two elements that happen to share four classes are not a
 component.
 
+## One standard: the shared pieces
+
+The owner's decisions of 2026-10-16, and the primitives that carry them.
+Reach for these before writing a button, a field, a title or an empty
+state; an area's own name for one (`settingsButtonClass`, `portalPrimary`)
+is a call into the shared one, never a copy.
+
+**Radius tiers.** Two for surfaces, two for what sits in them:
+
+| Radius                    | For                                                                                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `rounded-16`              | standalone frames: the sign-in card, the portal's groups, dialogs, a page-level empty state, `IconTile`'s large square                  |
+| `rounded-12`              | cards and panels inside the app: Settings, the console, profile blocks, game sections, list and library cards, an empty state in a page |
+| `rounded-9`               | a row inside a card (`settingsRowClass`)                                                                                                |
+| `rounded-8`, `rounded-10` | controls: 8 at the small and middle sizes, 10 at the large one                                                                          |
+
+11, 13 and 14 are retired: a box being touched moves to its tier.
+
+**Titles.** An in-app page without a banner (Settings, Moderação, Rascunhos,
+Conexões, the search page, the developer portal, Arcade) opens with
+`PageHeader` (`components/shared/page-sections.tsx`): its title in
+`pageHeadingClass`, 28px on a phone and 30px from 621px at weight 660, an
+optional lead (`pageLeadClass`), and optional actions at the end of the row
+from 621px. Its loading state draws `PageHeaderSkeleton`, whose lines are the
+title's (32px, then 36px) and the lead's (24px). Banner heroes (`WorkspaceHero`
+on the library, lists, reviews, captures, wallet and awards, and the
+profile's) keep their larger clamp: the owner's decision covered the pages
+without a banner, and these open on the person's banner under a scrim.
+`WorkspaceHero`'s is `heroTitleClass`, 30px on a phone up to 42px at the
+same weight. The long-form editorial pages (Sobre, Segurança, Marca,
+Desenvolvedores, Verificação, Qirvox) keep the display title,
+`pageTitleClass`. A section inside a page is titled with `sectionTitleClass`
+(17px, 18px from 621px, weight 630, an icon before it muted), in a
+`sectionRowClass` row whose other end is the "Ver tudo" link
+(`sectionLinkClass`).
+
+**Buttons** (`components/ui/button.ts`). `buttonClass({ tone, size })` and
+`iconButtonClass({ tone, size })`, plain functions a Server Component can
+call too:
+
+| Size | Height                    | Radius, type | For                                                   |
+| ---- | ------------------------- | ------------ | ----------------------------------------------------- |
+| `sm` | 32px, 40px under a finger | 8px, 11px    | dense rows (the console's)                            |
+| `md` | 40px                      | 8px, 12px    | a card's, a panel's or a toolbar's controls (default) |
+| `lg` | 44px                      | 10px, 13px   | a dialog's answers, a form's submit, a page's action  |
+
+An icon button is square at the same heights, and grows under a finger (`sm`
+to 40px, `md` to 44px). Tones: `primary` (the accent fill, for the one
+action a view exists for), `neutral` (raised, the control edge, hovering to
+`border-line-strong` and the hover fill; one neutral hover everywhere, where
+Settings used to hover to the accent), `quiet` (no edge or fill until
+hovered: the partner of a pair, what only adjusts the view) and `danger` (a
+tinted fill, `bg-danger/10` hovering to `/20`, its ring in the danger
+colour). The moderation console keeps two tones of its own over these
+(`consoleButtonClass`): a tinted accent step, and its danger as an outline,
+since there a removal is one decision among several and never the loudest.
+`settings*ButtonClass`, `consoleButtonClass`, `dialogActionClass`,
+`dialogCloseClass`, the portal's `portalPrimary`, `portalSecondary` and
+`portalDanger`, and the long-form pages' `primaryActionClass` and
+`secondaryActionClass` are thin calls into these.
+
+**Fields** (`components/ui/field.ts`). `fieldClass({ size })` for a text
+field or a textarea, `md` 40px in a toolbar or filter row and `lg` 44px in
+a form (the default), on `bg-inset` with the 3:1 `border-field`, focus drawn
+by one ring, `outline-brand-bright` with `outline-solid`. The height is a
+minimum, so a textarea still grows from the base style. `fieldLabelClass` is
+the label around a field, semibold; the field states its own weight (400),
+as does each size of the select trigger, because base.css gives inputs and
+buttons `font: inherit`. `selectTriggerClass({ size })` draws a select's
+trigger as a field (`md`, a toolbar's, by default), with what it chooses
+named inside it before the value (`selectTriggerLabelClass`), so a row of
+them reads on a phone without a label over each. `FilterSelect`
+(`components/shared/filter-select.tsx`) is that trigger in a workspace's
+filter row, and every `.editor-select-trigger` (the composers', the dialogs'
+and `VisibilitySelect`) is it at `md`, full width, with `data-ui`; the class
+stays only as the specs' hook, and no stylesheet may name it, not even from
+inside a row (`select-triggers.test.mts`): an unlayered row rule beat the
+trigger's own height and width. A row that wants another size passes it as
+classes (`VisibilitySelect`'s `className`, the copies toolbar's pickers, the
+awards form's 42px selects).
+
+**Choice controls** (`components/ui/switch.tsx`, `checkbox.tsx`,
+`radio-group.tsx`, `toggle.tsx`). Their look is utilities in the component,
+exported as class strings (`switchClass`, `checkboxClass`, `radioItemClass`,
+`toggleClass`), and each carries `data-ui`. `ui-switch`, `ui-checkbox`,
+`ui-radio-item`, `ui-toggle` and their parts are hooks for the specs only: no
+stylesheet may name them (`choice-controls.test.mts`), since an unlayered
+rule would take the look back from the component and from its caller's
+classes. The create-list dialog's format cards, the last to draw on the
+radio item from a sheet, are utilities on the item now.
+Every state holds 3:1 against what it sits on, in all four themes
+(the owner's rule of 2026-10-16, after the light theme's switch off showed a
+white thumb on a pale track):
+
+- off or empty, a switch's track and a checkbox are fields, the inset well
+  inside `border-field`, and the switch's thumb is the muted text colour,
+  never white;
+- on or ticked, the accent fill edged in `border-brand-bright` (the accent
+  alone is under 3:1 on gray's lighter surfaces), with a white thumb or tick;
+- a toggle at rest is a quiet outline, as a button with a label may be, and
+  pressed takes the accent's wash and the `border-brand-bright` edge.
+
+A radio item has no look of its own: its group draws the options, on the item
+itself or on a box inside it, and a caller's utilities reach the item.
+
+**Small labels.** `eyebrowClass` (`components/ui/eyebrow.ts`) is the small
+heading in capitals over a value, Settings' fact-card label; a short state
+beside a name is `statusPillClass`.
+
+**Empty states** (`components/shared/empty-state.tsx`). `EmptyState` with
+`variant="page"` when the empty thing is the page's whole content: a dashed
+`border-line-strong` frame at 16px, `IconTile` large, a 17px title, a 14px
+sentence and at most one action. `variant="inline"` inside a card or panel:
+a dashed box at 12px with a line or two of muted text, which the console
+also uses as a class on its own paragraphs (`consoleEmptyClass` is
+`emptyStateClass({ variant: "inline" })`).
+
+**Avatars** (`components/shared/avatar.tsx`). `Avatar` is always a circle,
+the workspace heroes included, at one of five sizes (`xs` 18, `sm` 24, `md`
+32, `lg` 40, `xl` 64px; `className` for a size between them). The picture is
+`next/image` at an explicit CSS size, cropped to the circle, so a photo in
+any proportion fills it; with no picture it shows `avatarInitial`. It is
+hidden from screen readers beside the name it belongs to, and named by
+`label` where it stands alone.
+
+**Workspaces** (`components/shared/workspace-hero.tsx`). The pages of
+somebody's own things (Biblioteca, Listas, Avaliações, Capturas, Carteira,
+Premiações) are one frame (`workspacePageClass`), one hero (`WorkspaceHero`,
+waiting as `WorkspaceHeroSkeleton` in the same classes) and one body
+(`workspaceBodyClass`). The hero is a banner hero: the owner's banner under a
+scrim, the round `Avatar` beside the title and its sentence, the owner's
+action under them, and the frosted counters (`WorkspaceHeroStats`), with the
+library's "who can see it" above them through `side`. On a phone it is as
+tall as what it holds, with the same room above it on every page; from
+621px it is at least 344px. The title says whose the page is the same way
+everywhere: "Sua biblioteca", "Suas listas", "Suas avaliações" (one line) to
+the owner, "Biblioteca de {name}" (a `NamedTitle`, two lines on a phone) to
+anybody else, and the page's loading state draws the same for each
+(`useOwnPageSkeleton`). A filter row on these pages is `FilterSelect`, what
+it filters named inside the trigger and kept on a phone.
+
+**Gutters.** Every page's side margin is `pageColumnClass`'s: 12px on a
+phone, 24px from 621px, 32px from 1024px. The workspace body, the hero's
+content, and the legacy `.social-page` and `.profile-page` (with
+`--profile-page-gutter`, which the Studio's frame reads through
+`pageGutter`) use the same steps, so the left edge stays put between pages.
+
 ## When a stylesheet is still right
 
 Keep CSS for what CSS does better, and say why in a comment:
@@ -343,11 +490,34 @@ Dialogs: `components/ui/dialog.tsx` stays unstyled, because forty callers
 pass their own classes and a default would restyle all of them. The site's
 skin is opt-in from `components/ui/dialog-skin.ts` (plain functions, so a
 Server Component can call them): `dialogBackdropClass()`,
-`dialogPopupClass({ size, tone })` (a bottom sheet with the safe-area inset on
-a phone, a centred card from 621px; `tone: "danger"` for confirmations that
-destroy), the header, title, description, close, mark, footer and
-`dialogActionClass({ tone })`. Use it for any dialog being migrated instead
-of writing another skin. Short states beside a name ("Ativa", "esta sessão")
+`dialogPopupClass({ size, tone, inset })` (a bottom sheet with the safe-area
+inset on a phone, a centred card at 16px from 621px; `tone: "danger"` for
+confirmations that destroy), the header, title, description, close, mark,
+footer and `dialogActionClass({ tone })`. Use it for any dialog being
+migrated instead of writing another skin. `inset: "flush"` drops the popup's
+padding for an editor whose parts carry their own inset, between
+`dialogHeaderBarClass` and `dialogFooterBarClass` (the header and the footer
+as bars with a divider; the footer bar keeps the home indicator's inset on a
+phone). A dialog's width is a utility on the popup (`sm:w-[...]`), never a
+stylesheet rule: an unlayered width beats the sheet's and pins it to the
+left edge, which happened three times.
+
+On the skin (2026-10-16): Settings', the moderation console's, the portal's
+and Arcade's dialogs, sharing and a list's members, the comment wall's
+notice and block question, making a list, the awards' five, and the
+editors. The editors (a review and the game's studio, a journey and its
+days, a copy, a list's settings, note, collaborators and folders, adding to
+a list, closing a session, sending minerals) open on `editorDialogClass()`
+(`components/shared/editor-dialog-class.ts`: flush, the frame never
+scrolling) under `EditorDialogHeader` (`components/shared/
+editor-dialog.tsx`). Their bodies are still `.social-editor-form`, from
+`lists/styles/editor-controls.css`, scoped under `social-editor-dialog`,
+which stays on the popup as a hook for the specs and those rules only, as
+`review-studio-dialog`, `journey-details-dialog`, `play-close-dialog`,
+`game-copy-dialog` and `list-folders-dialog` do. The review studio's popup is
+`reviewStudioDialogClass` (`features/reviews/review-studio-dialog.ts`), of a
+definite height on a phone. Studio keeps its own centred `dialogClass` on its
+editor surface, at 16px. Short states beside a name ("Ativa", "esta sessão")
 use `statusPillClass({ tone })` from `components/ui/status-pill.ts`.
 
 Settings: the page frame, tab row and most tabs and dialogs are utilities;
@@ -367,16 +537,40 @@ a divider under the header; the Profile tab's layout card included), with
 a body only for children that render (`[false, false]` is no body), and a
 card's result line is `SettingsResult`: one `role="status"` element that is
 always in the page and visually hidden while empty, never a hidden live
-region beside a visible copy, which a screen reader read twice. Radio items
-carry their look on an inner box (`settingsChoiceClass`), because
-`.ui-radio-item` in `lists/styles/formats.css` is unlayered and resets border,
-background and font. Opened tabs stay mounted and hidden rather than
+region beside a visible copy, which a screen reader read twice. A radio
+item (`settingsChoiceItemClass`, carrying `group` so `ChoiceDot` reads its
+state) holds a box that draws the option (`settingsChoiceClass`). That box
+began as a way round an unlayered rule on the radio, gone since 2026-10-16;
+it stays because the appearance tab's cards draw a box of their own in the
+same item. Opened tabs stay mounted and hidden rather than
 unmounted, so a draft survives a tab switch; a panel with unsaved edits marks
 its tab by calling `useSettingsTabDirty(dirty)` (`features/settings/
 components/settings-tab-state.tsx`). Card headings carry ids
 (`security-sessions-title`), listed in `features/settings/
 settings-search-index.ts`, which are both the search's targets and links
 (`?tab=security#security-sessions-title`).
+
+Page headers, empty states and avatars (2026-10-16): Settings, Rascunhos,
+Conexões, the developer portal's home, apps and app pages, the Arcade
+directory and the search page open with `PageHeader`, and their
+`loading.tsx` draw `PageHeaderSkeleton` or the same lines (the portal's
+`portalTitle` and `portalLead` are `pageHeadingClass` and `pageLeadClass`,
+so `ArcadeHeading` and its skeleton follow). The moderation console keeps
+its own title row, where the sections sit beside the title from `lg`, and
+its title reads `pageHeadingClass`. The search page's top is `SearchHero`
+(`features/catalog/components/search-hero.tsx`, its placeholder
+`SearchHeroSkeleton`): `PageHeader` over the scope's search box in a panel
+at 12px. `social-empty`, `lists-empty`, `library-empty`,
+`profile-subpage-empty`, `catalog-results-empty`, `entity-results-empty`
+and `awards-empty` are gone: those pages draw `EmptyState` (the page
+variant; the awards pickers' lines take the inline one through
+`emptyStateClass`), and the specs find the state by its heading. An app page
+whose app is not the reader's (the portal's and Arcade's) is `AppNotFound`
+in `app-screen.tsx`, the page variant drawn with its own h1, since its
+title is the page's. `CommentAvatar`, the list collaborators and the
+console's parties draw `Avatar`; `PartyAvatar`, `PersonAvatar`,
+`.profile-comment-avatar` and `.list-person-avatar` are gone. The Arcade
+directory's cards and the store page's panels are at 12px.
 
 Provider marks: Google, Discord, Twitch and Steam are drawn from one module,
 `components/shared/provider-icons.tsx`, by the login page, "Como você entra"
@@ -426,6 +620,27 @@ mostrar" on a fine pointer and "Toque para mostrar" otherwise
 variant); `.staff-remove-action` and `data-armed` remain only as hooks for the
 e2e specs.
 
+Sign-in and sign-up (2026-10-16): every step wears the login page's look.
+Its strings live in `features/auth/components/auth-ui.ts`, mapped onto the
+primitives: the card (`authCardClass`, an outline at 16px), the title
+(`authTitleClass`), the fields (`fieldClass` at its form size, with
+`authAffixedFieldClass` and `authAffixClass` for the username's "@" and the
+birth date's calendar, which sit over a field that rings itself), the
+submit (`buttonClass` large, primary, the card's width), the error and
+success boxes and the inline link. The steps that stand alone (choosing a
+username, the birth date, a new password) draw that card in `AuthStepFrame`
+and wait in `AuthStepSkeleton` (`auth-step-frame.tsx`), so a route and its
+`loading.tsx` cannot drift; the two onboarding steps share
+`OnboardingSteps`. The login's "usado por último" is
+`statusPillClass({ tone: "brand" })`, as Settings shows the same words.
+`features/auth/styles/access.css` keeps only shared rules (the spinner and
+the modal keyframes other sheets name): `.login-shell`, `.login-panel`,
+`.auth-form`, `.auth-primary`, `.username-input`, `.field-*`, `.auth-error`
+and their copies in other sheets are gone, and the onboarding library's
+column and the home page's empty-library prompt are utilities in their own
+components. The suspension screen's actions and labels are `buttonClass`
+and `eyebrowClass`.
+
 Sign-in's second factor: the code step (`/auth/mfa`) is utilities, and
 `features/auth/styles/mfa.css` is gone. The page and its `loading.tsx` share
 one frame, `MfaChallengeFrame` and `MfaChallengeSkeleton` in
@@ -449,8 +664,9 @@ own colour, never a panel floating on a darker ground; inputs are wells
 (`bg-inset`) and secondary buttons are filled (`bg-raised`). The frame runs
 edge to edge, so it drops the site's scrollbar gutter. The strings live in
 `features/developers/components/portal/portal-ui.ts` (`portalCard`,
-`portalTitle`, `portalLead`, `portalSectionTitle` and the buttons), which the
-Arcade pages of the portal (`ArcadeHeading`) and their skeletons read too.
+`portalTitle` and `portalLead`, which are the site's page title and lead,
+`portalSectionTitle` and the buttons), which the Arcade pages of the portal
+(`ArcadeHeading`) and their skeletons read too.
 Each page and its route's `loading.tsx` share one placeholder
 (`PortalHomeSkeleton`, `AppsGridSkeleton`, `AppPageSkeleton`,
 `ArcadePageSkeleton`), and the route's sidebar placeholder opens the section
@@ -475,8 +691,9 @@ that scroll sideways (the scope tabs, the toolbar's toggles) fade the edge
 with more beyond it through `useScrollFade` (`shared/hooks`). The pieces are
 found by data attributes (`data-catalog-filters`, `data-quick-filters`,
 `data-active-filters`, `data-filter-list`), never by a class a stylesheet
-could still style. The hero, the scope pages' headings, the rail and the
-empty state still wear `catalog.css`.
+could still style. The hero and the empty states are the shared pieces
+(`SearchHero`, `EmptyState`); the hero's search box and the rail still
+wear `catalog.css`.
 
 Captures (2026-10-16): the gallery (`/shots/[username]`), its filters, the
 publish form, the edit dialog (on the dialog skin), the capture's page and
@@ -502,4 +719,4 @@ placeholders.
 Next: the rest of the layout (header, footer, page frame), then feature by
 feature: global search,
 lists and tierlists, profile, journal, library, game and catalogue,
-reviews, awards, auth.
+reviews, awards.

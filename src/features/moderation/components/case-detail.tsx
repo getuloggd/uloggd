@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode, Ref } from "react";
+import { Avatar } from "@/components/shared/avatar";
 import { LoadError } from "@/components/ui/load-error";
 import { statusPillClass } from "@/components/ui/status-pill";
 import {
@@ -64,7 +65,6 @@ import {
 } from "./console-classes";
 import type { ActionTarget } from "./moderation-dialogs";
 import { ModerationTime } from "./moderation-time";
-import { PartyAvatar } from "./party";
 import { PriorityMark } from "./priority-mark";
 import { ArcadePlay, ReportTarget, reportOpenHref } from "./report-target";
 import { ArcadeCaseActions } from "@/features/arcade/components/moderation/arcade-case-actions";
@@ -479,7 +479,7 @@ export function CaseDetail({
         <footer className="grid flex-none gap-2.5 border-t border-line bg-panel px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-5">
           {item.claimed_by && (
             <p className="m-0 flex min-w-0 items-center gap-1.5 text-12 text-muted">
-              <PartyAvatar party={item.claimed_by} size="xs" />
+              <Avatar person={item.claimed_by} size="xs" />
               <span className="min-w-0 truncate">
                 {item.claimed_by_me
                   ? tri(
@@ -655,8 +655,8 @@ function ReportItem({ report, lang }: { report: CaseReport; lang: UiLang }) {
       className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1 border-b border-line py-3 first:pt-1 last:border-b-0"
       data-case-report={report.id}
     >
-      <PartyAvatar
-        party={report.reporter}
+      <Avatar
+        person={report.reporter}
         size="sm"
         className="row-span-3 mt-0.5"
       />
@@ -769,7 +769,7 @@ function HistoryLine({
         };
   return (
     <li className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 py-1.5 text-12">
-      <PartyAvatar party={who} size="xs" className="mt-0.5" />
+      <Avatar person={who} size="xs" className="mt-0.5" />
       <p className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-dim">
         <strong className="font-semibold text-fg">
           {moderationActionCountLabel(line.action, count, lang)}

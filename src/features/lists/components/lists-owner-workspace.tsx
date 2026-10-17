@@ -1,7 +1,11 @@
 import { Gamepad2, Globe2, Layers3 } from "lucide-react";
 import { redirect } from "next/navigation";
 import { CreateListForm } from "./create-list-form";
-import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import {
+  WorkspaceHero,
+  workspaceBodyClass,
+  workspacePageClass,
+} from "@/components/shared/workspace-hero";
 import { ListsCollection } from "./lists-collection";
 import { serverApi } from "@/server/api/api-server";
 import type { PublicProfile } from "@/features/profile/profile-types";
@@ -14,6 +18,7 @@ import {
   type ListVisibility,
 } from "@/features/lists/lists-types";
 import { tri, uiText } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 const VISIBILITIES = new Set<ListVisibility | "ALL">([
   "ALL",
@@ -98,10 +103,12 @@ export async function ListsWorkspacePage({
   const heroTotal = totalCount.count ?? 0;
 
   return (
-    <main className="social-page lists-page workspace-layout-page">
+    <main className={cn(workspacePageClass, "lists-page")}>
       <WorkspaceHero
         profile={profile}
-        title={t.lists}
+        // The owner's own shelf says so, as the library does ("Sua
+        // biblioteca"); anybody else's names its owner.
+        title={tri(lang, "Suas listas", "Your lists", "Tus listas")}
         description={tri(
           lang,
           "Monte coleções por tema ou rankings quando a ordem importar.",
@@ -128,7 +135,7 @@ export async function ListsWorkspacePage({
       >
         <CreateListForm lang={lang} defaultOpen={query.create === "1"} />
       </WorkspaceHero>
-      <div className="workspace-page-body">
+      <div className={cn(workspaceBodyClass, "workspace-page-body")}>
         {/* Not branched on "has any lists" any more: the folders are part of
             this view, and somebody with none is exactly the person who might
             want to set their shelves up first. The collection draws the empty

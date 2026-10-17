@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { Avatar } from "@/components/shared/avatar";
 import { Pagination } from "@/components/shared/pagination";
 import {
   AUDIT_ACTIONS,
@@ -49,7 +50,6 @@ import {
 } from "./console-classes";
 import { ConsoleSelect } from "./console-select";
 import { ModerationTime } from "./moderation-time";
-import { PartyAvatar } from "./party";
 import { auditContentLink } from "./report-target";
 
 /**
@@ -331,8 +331,8 @@ export function AuditLog({
                       {/* Who did it, by name and handle: a handle alone made
                         the team hard to tell apart down the log. */}
                       <span className="inline-flex min-w-0 items-center gap-1.5">
-                        <PartyAvatar
-                          party={
+                        <Avatar
+                          person={
                             action.moderator_deleted ||
                             !action.moderator_username
                               ? null

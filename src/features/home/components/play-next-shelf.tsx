@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarPlus } from "lucide-react";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
+import { sectionTitleClass } from "@/components/shared/page-sections";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
 // The rule from the module that holds it, and the type from the module that
 // describes it. This used to take both from lib/play-next, which is
@@ -9,6 +10,7 @@ import { ShelfCarousel } from "@/components/shared/shelf-carousel";
 import { weeksSince } from "@/features/home/play-next-idle";
 import type { PlayNextEntry } from "@/features/home/server/play-next";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { homeSectionRowClass } from "./home-ui";
 
 /**
  * One shelf of a person's own library, on the page they land on.
@@ -38,10 +40,10 @@ export function PlayNextShelf({
   if (!entries.length) return null;
   return (
     <section className="home-playing-section" aria-labelledby={`${id}-title`}>
-      <div className="home-section-heading">
-        <div>
-          <h2 id={`${id}-title`}>{title}</h2>
-        </div>
+      <div className={homeSectionRowClass}>
+        <h2 id={`${id}-title`} className={sectionTitleClass}>
+          {title}
+        </h2>
       </div>
       <ShelfCarousel
         label={title}

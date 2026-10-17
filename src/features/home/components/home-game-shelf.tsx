@@ -1,7 +1,12 @@
+import {
+  sectionRowClass,
+  sectionTitleClass,
+} from "@/components/shared/page-sections";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
 import type { Game } from "@/integrations/igdb/igdb";
 import type { UiLang } from "@/shared/i18n/ui-text";
+import { homeSectionLeadClass } from "./home-ui";
 
 /**
  * What a card needs to know about the viewer's own copy of a game.
@@ -47,10 +52,11 @@ export function HomeGameShelf({
   if (!games.length) return null;
   return (
     <section className="library-section home-catalog-shelf">
-      <div className="section-heading">
-        <div>
-          <h2>{title}</h2>
-          {description && <p>{description}</p>}
+      {/* No room under the row: the carousel keeps its own 20px above it. */}
+      <div className={sectionRowClass}>
+        <div className="min-w-0">
+          <h2 className={sectionTitleClass}>{title}</h2>
+          {description && <p className={homeSectionLeadClass}>{description}</p>}
         </div>
       </div>
       <ShelfCarousel

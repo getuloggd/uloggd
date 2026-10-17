@@ -1,7 +1,11 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
+import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import { EditorDialogHeader } from "@/components/shared/editor-dialog";
+import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import * as Select from "@/components/ui/select";
+import { selectTriggerClass } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Check,
@@ -15,7 +19,6 @@ import {
   Repeat,
   Star,
   Trophy,
-  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -87,7 +90,12 @@ function Picker({
   const chosen = options.find((option) => option.value === value);
   return (
     <Select.Root value={value} onValueChange={onChange}>
-      <Select.Trigger className="editor-select-trigger">
+      <Select.Trigger
+        className={selectTriggerClass({
+          className: "editor-select-trigger w-full justify-between",
+        })}
+        data-ui
+      >
         <Select.Value>{chosen?.label ?? placeholder}</Select.Value>
         <Select.Icon>
           <ChevronDown size={15} />
@@ -394,34 +402,30 @@ export function JourneyDetails({
             }}
           >
             <Dialog.Portal>
-              <Dialog.Overlay className="drawer-backdrop" />
+              <Dialog.Overlay className={dialogBackdropClass()} />
               <Dialog.Content
-                className="social-editor-dialog journey-details-dialog"
+                className={editorDialogClass({
+                  size: "md",
+                  className: "journey-details-dialog",
+                })}
                 aria-describedby={undefined}
               >
-                <header>
-                  <div>
-                    <Dialog.Title>
-                      {tri(
-                        lang,
-                        "Sobre esta jornada",
-                        "About this run",
-                        "Sobre este recorrido",
-                      )}
-                    </Dialog.Title>
-                    <span>
-                      {tri(
-                        lang,
-                        "Tudo aqui é opcional.",
-                        "Everything here is optional.",
-                        "Todo aquí es opcional.",
-                      )}
-                    </span>
-                  </div>
-                  <Dialog.Close aria-label={t.close} disabled={pending}>
-                    <X size={18} />
-                  </Dialog.Close>
-                </header>
+                <EditorDialogHeader
+                  title={tri(
+                    lang,
+                    "Sobre esta jornada",
+                    "About this run",
+                    "Sobre este recorrido",
+                  )}
+                  note={tri(
+                    lang,
+                    "Tudo aqui é opcional.",
+                    "Everything here is optional.",
+                    "Todo aquí es opcional.",
+                  )}
+                  closeLabel={t.close}
+                  disabled={pending}
+                />
                 <div className="social-editor-form">
                   <label>
                     <span>{tri(lang, "Situação", "State", "Situación")}</span>

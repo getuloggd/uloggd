@@ -6,12 +6,17 @@ import { getAuthUser } from "@/server/auth/session";
 import { getPublicProfile } from "@/features/profile/server/profiles";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import type { ProfileWallet } from "@/features/profile/profile-types";
-import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import {
+  WorkspaceHero,
+  workspaceBodyClass,
+  workspacePageClass,
+} from "@/components/shared/workspace-hero";
 import { WalletWorkspace } from "@/features/wallet/components/wallet-workspace";
 import { SendMinerals } from "@/features/wallet/components/send-minerals";
 import type { MineralHolding } from "@/features/wallet/minerals";
-import { tri, uiText } from "@/shared/i18n/ui-text";
+import { tri } from "@/shared/i18n/ui-text";
 import { socialMetadata } from "@/server/seo/seo";
+import { cn } from "@/shared/utils/utils";
 
 type Props = { params: Promise<{ lang: string; username: string }> };
 
@@ -94,24 +99,28 @@ export default async function WalletPage({ params }: Props) {
   const name = profile.display_name || `@${profile.username}`;
   const owned = holdings.reduce((sum, holding) => sum + holding.amount, 0);
   const kinds = holdings.filter((holding) => holding.amount > 0).length;
-  const t = uiText(lang);
   // A signed-in visitor can send minerals from here, as from the profile; the
   // dialog's steppers stop at the sender's own balances, read here.
   const senderWallet = viewer && !isOwner ? await readViewerWallet() : null;
 
   return (
-    <main className="social-page wallet-page workspace-layout-page">
+    <main className={cn(workspacePageClass, "wallet-page")}>
       <WorkspaceHero
         profile={profile}
+        // The owner's own wallet says so, as every workspace does; anybody
+        // else's names its owner, on two lines on a phone like the others.
         title={
           isOwner
-            ? t.wallet
-            : tri(
-                lang,
-                `Carteira de ${name}`,
-                `${name}'s wallet`,
-                `Cartera de ${name}`,
-              )
+            ? tri(lang, "Sua carteira", "Your wallet", "Tu cartera")
+            : {
+                name,
+                template: tri(
+                  lang,
+                  "Carteira de {name}",
+                  "{name}'s wallet",
+                  "Cartera de {name}",
+                ),
+              }
         }
         description={
           isOwner
@@ -147,17 +156,20 @@ export default async function WalletPage({ params }: Props) {
         ]}
       >
         {senderWallet && (
-          <div className="mt-3 flex">
-            <SendMinerals
-              lang={lang}
-              recipientUsername={profile.username}
-              recipientName={name}
-              wallet={senderWallet}
-            />
-          </div>
+          <SendMinerals
+            lang={lang}
+            recipientUsername={profile.username}
+            recipientName={name}
+            wallet={senderWallet}
+          />
         )}
       </WorkspaceHero>
-      <div className="workspace-page-body reviews-workspace">
+      <div
+        className={cn(
+          workspaceBodyClass,
+          "workspace-page-body reviews-workspace",
+        )}
+      >
         <WalletWorkspace
           holdings={holdings}
           grants={wallet.grants ?? []}

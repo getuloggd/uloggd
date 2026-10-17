@@ -36,11 +36,6 @@
   width: min(640px, 96%);
   height: 44px;
 }
-.publisher-loading-heading {
-  display: block;
-  width: 180px;
-  height: 24px;
-}
 .publisher-loading-game {
   display: grid;
   gap: 5px;
@@ -358,40 +353,9 @@
 }
 
 /* ── Sections ─────────────────────────────────────────────────────────── */
+/* Each section's heading is PublisherSectionHeading's utilities. */
 .publisher-section {
   margin-top: 30px;
-}
-.publisher-section > header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-.publisher-section h2 {
-  color: var(--screen-white);
-  font-size: 1.125rem;
-  font-weight: 640;
-  letter-spacing: -0.02em;
-}
-.publisher-section > header p {
-  margin-top: 4px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
-.publisher-see-all {
-  flex: none;
-  padding: 7px 12px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  color: var(--screen-dim);
-  font-size: 0.65625rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.publisher-see-all:hover {
-  border-color: var(--brand-blurple);
-  color: var(--screen-white);
 }
 
 /* ── Game shelves ─────────────────────────────────────────────────────────
@@ -1025,14 +989,6 @@
   .publisher-links,
   .publisher-stats {
     grid-column: 1 / -1;
-  }
-  .publisher-section > header {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .publisher-see-all {
-    align-self: flex-start;
   }
   .publisher-upcoming {
     grid-template-columns: minmax(0, 1fr);

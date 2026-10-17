@@ -1,6 +1,9 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
+import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import { EditorDialogHeader } from "@/components/shared/editor-dialog";
+import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import {
   FolderClosed,
   FolderOpen,
@@ -9,7 +12,6 @@ import {
   Pencil,
   Plus,
   Trash2,
-  X,
 } from "lucide-react";
 import { Reorder, useDragControls } from "motion/react";
 import { useRouter } from "next/navigation";
@@ -188,24 +190,23 @@ export function ListFoldersBar({
             <Plus size={14} aria-hidden />
           </Dialog.Trigger>
           <Dialog.Portal>
-            <Dialog.Overlay className="drawer-backdrop" />
-            <Dialog.Content className="social-editor-dialog list-folders-dialog">
-              <header>
-                <div>
-                  <Dialog.Title>{t.folders}</Dialog.Title>
-                  <Dialog.Description>
-                    {tri(
-                      lang,
-                      "Só suas: uma pasta é um título sobre suas listas, e não muda quem vê o quê. Apagar uma pasta não apaga as listas dentro dela.",
-                      "Yours alone: a folder is a heading over your lists, and it changes nothing about who sees what. Deleting one does not delete the lists in it.",
-                      "Solo tuyas: una carpeta es un título sobre tus listas y no cambia quién ve qué. Borrar una no borra las listas que hay dentro.",
-                    )}
-                  </Dialog.Description>
-                </div>
-                <Dialog.Close aria-label={t.close}>
-                  <X size={19} />
-                </Dialog.Close>
-              </header>
+            <Dialog.Overlay className={dialogBackdropClass()} />
+            <Dialog.Content
+              className={editorDialogClass({
+                className:
+                  "list-folders-dialog grid grid-rows-[auto_minmax(0,1fr)_auto]",
+              })}
+            >
+              <EditorDialogHeader
+                title={t.folders}
+                description={tri(
+                  lang,
+                  "Só suas: uma pasta é um título sobre suas listas, e não muda quem vê o quê. Apagar uma pasta não apaga as listas dentro dela.",
+                  "Yours alone: a folder is a heading over your lists, and it changes nothing about who sees what. Deleting one does not delete the lists in it.",
+                  "Solo tuyas: una carpeta es un título sobre tus listas y no cambia quién ve qué. Borrar una no borra las listas que hay dentro.",
+                )}
+                closeLabel={t.close}
+              />
 
               {order.length ? (
                 <Reorder.Group

@@ -2,9 +2,12 @@
 
 import * as Select from "@/components/ui/select";
 import { menuItemClass, menuPanelClass } from "@/components/ui/dropdown-menu";
+import {
+  selectTriggerClass,
+  selectTriggerLabelClass,
+} from "@/components/ui/field";
 import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
-import { cn } from "@/shared/utils/utils";
 
 export type FilterOption = {
   value: string;
@@ -25,6 +28,9 @@ export type FilterOption = {
  * The name stays on a phone. It used to be hidden there to save room, which
  * left "Todos" and "Mais recentes" told apart by their icons alone; two to a
  * row, the current choice is cut with an ellipsis before the name goes.
+ *
+ * The trigger is the shared select trigger at the toolbar's height
+ * (`selectTriggerClass`), the name inside it, as every filter row draws it.
  */
 export function FilterSelect({
   icon,
@@ -44,16 +50,13 @@ export function FilterSelect({
       <Select.Trigger
         aria-label={label}
         data-ui
-        className={cn(
-          "inline-flex min-h-10 min-w-0 flex-[1_1_10rem] items-center gap-1.75 rounded-8 border border-field bg-raised px-2.5 text-11 font-[580] text-dim md:flex-none [&>svg]:flex-none",
-          "transition-[background-color,border-color,color] duration-(--motion-quick)",
-          "hover:border-field-hover hover:bg-hover hover:text-fg data-popup-open:border-brand data-popup-open:text-fg",
-          "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-        )}
+        className={selectTriggerClass({
+          className: "flex-[1_1_10rem] md:flex-none [&>svg]:text-muted",
+        })}
       >
         {icon}
-        <span className="flex-none text-10 text-muted">{label}:</span>
-        <span className="min-w-0 truncate text-fg md:max-w-47.5">
+        <span className={selectTriggerLabelClass}>{label}:</span>
+        <span className="min-w-0 truncate md:max-w-47.5">
           <Select.Value />
         </span>
         <Select.Icon className="ml-auto flex-none text-muted md:ml-0.5">

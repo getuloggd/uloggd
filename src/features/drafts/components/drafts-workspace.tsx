@@ -15,6 +15,7 @@ import {
   Trash2,
   Trophy,
 } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 import { api, settle } from "@/shared/api/api-client";
 import { getMediaUrl } from "@/features/media/media-url";
 import { RelativeTime } from "@/components/shared/relative-time";
@@ -298,34 +299,26 @@ export function DraftsWorkspace({
       {page.data.length
         ? null
         : !loading && (
-            <div className="social-empty drafts-empty">
-              <span aria-hidden>
-                <FilePen size={22} />
-              </span>
-              <h2>
-                {kind
+            <EmptyState
+              icon={FilePen}
+              title={
+                kind
                   ? tri(
                       lang,
                       "Nenhum rascunho deste tipo",
                       "No drafts of this kind",
                       "Ningún borrador de este tipo",
                     )
-                  : tri(
-                      lang,
-                      "Nenhum rascunho",
-                      "No drafts",
-                      "Ningún borrador",
-                    )}
-              </h2>
-              <p>
-                {tri(
-                  lang,
-                  "Ao escrever uma avaliação, uma sessão ou uma captura, ou ao criar uma lista ou uma premiação, use “Salvar rascunho” para continuar depois. Eles ficam aqui.",
-                  "While writing a review, a session or a screenshot, or making a list or an awards edition, use “Save draft” to come back to it later. They wait here.",
-                  "Al escribir una reseña, una sesión o una captura, o al crear una lista o unos premios, usa “Guardar borrador” para seguir después. Quedan aquí.",
-                )}
-              </p>
-            </div>
+                  : tri(lang, "Nenhum rascunho", "No drafts", "Ningún borrador")
+              }
+              lead={tri(
+                lang,
+                "Ao escrever uma avaliação, uma sessão ou uma captura, ou ao criar uma lista ou uma premiação, use “Salvar rascunho” para continuar depois. Eles ficam aqui.",
+                "While writing a review, a session or a screenshot, or making a list or an awards edition, use “Save draft” to come back to it later. They wait here.",
+                "Al escribir una reseña, una sesión o una captura, o al crear una lista o unos premios, usa “Guardar borrador” para seguir después. Quedan aquí.",
+              )}
+              role="status"
+            />
           )}
     </section>
   );

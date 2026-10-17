@@ -3,6 +3,7 @@
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import { useMemo, useState } from "react";
 import { Search, UserRound } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 import { useSearchParams } from "next/navigation";
 import { ShallowLink, shallowNavigate } from "@/components/shared/shallow-link";
 import { SearchSubmit } from "@/features/search/components/search-submit";
@@ -179,12 +180,10 @@ export function ConnectionsList({
           )}
         </div>
       ) : answer.error || answer.loading ? null : (
-        <div className="social-empty profile-subpage-empty">
-          <span aria-hidden>
-            <UserRound size={22} />
-          </span>
-          <h2>
-            {query
+        <EmptyState
+          icon={UserRound}
+          title={
+            query
               ? tri(
                   lang,
                   "Nenhuma conexão encontrada",
@@ -196,17 +195,16 @@ export function ConnectionsList({
                   "Ninguém por aqui ainda",
                   "No one here yet",
                   "Todavía no hay nadie por aquí",
-                )}
-          </h2>
-          <p>
-            {tri(
-              lang,
-              "Esta parte da rede ainda está vazia.",
-              "This part of the network is still empty.",
-              "Esta parte de la red todavía está vacía.",
-            )}
-          </p>
-        </div>
+                )
+          }
+          lead={tri(
+            lang,
+            "Esta parte da rede ainda está vazia.",
+            "This part of the network is still empty.",
+            "Esta parte de la red todavía está vacía.",
+          )}
+          role="status"
+        />
       )}
     </>
   );

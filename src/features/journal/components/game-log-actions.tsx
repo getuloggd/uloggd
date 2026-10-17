@@ -2,6 +2,14 @@
 
 import { tabCountClass } from "@/components/ui/tabs";
 import * as Dialog from "@/components/ui/dialog";
+import {
+  reviewStudioDialogClass,
+  reviewStudioHeaderClass,
+  reviewStudioTitleClass,
+} from "@/features/reviews/review-studio-dialog";
+import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import { EditorDialogHeader } from "@/components/shared/editor-dialog";
+import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import { calendarDate, localFormatter } from "@/shared/utils/dates";
 import { formatVerdict } from "@/features/reviews/review-rating";
 import { playtimeCell } from "@/features/play/playtime";
@@ -684,32 +692,46 @@ export function GameLogActions({
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="drawer-backdrop" />
+          <Dialog.Overlay className={dialogBackdropClass()} />
           <Dialog.Content
-            className={`social-editor-dialog${mode === "review" ? " review-studio-dialog" : ""}${mode === "diary" ? " journey-studio-dialog" : ""}`}
+            className={
+              mode === "review"
+                ? reviewStudioDialogClass
+                : editorDialogClass({
+                    className:
+                      mode === "diary"
+                        ? "journey-studio-dialog sm:w-[min(720px,calc(100vw-32px))]"
+                        : undefined,
+                  })
+            }
             aria-describedby={undefined}
           >
-            <header>
-              <div>
-                {/* The year belongs to the game, so it sits in the line above
-                    its name rather than floating against the close button. */}
-                <span>
-                  {mode ? labels[mode] : ""}
-                  {game.releaseYear ? (
-                    <>
-                      {" · "}
-                      <time className="social-editor-year">
-                        {game.releaseYear}
-                      </time>
-                    </>
-                  ) : null}
-                </span>
-                <Dialog.Title>{game.name}</Dialog.Title>
-              </div>
-              <Dialog.Close aria-label={t.close} disabled={pending}>
-                <X size={19} />
-              </Dialog.Close>
-            </header>
+            {/* The year belongs to the game, so it sits in the line above
+                its name rather than floating against the close button. */}
+            <EditorDialogHeader
+              kicker={
+                mode ? (
+                  <>
+                    {labels[mode]}
+                    {game.releaseYear ? (
+                      <>
+                        {" · "}
+                        <time>{game.releaseYear}</time>
+                      </>
+                    ) : null}
+                  </>
+                ) : undefined
+              }
+              title={game.name}
+              closeLabel={t.close}
+              disabled={pending}
+              className={
+                mode === "review" ? reviewStudioHeaderClass : undefined
+              }
+              titleClassName={
+                mode === "review" ? reviewStudioTitleClass : undefined
+              }
+            />
             {mode === "review" && step === "choose" && (
               <div className="social-editor-form studio-choose-step">
                 <section className="review-history-strip" data-standalone>

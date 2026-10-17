@@ -15,7 +15,7 @@ export default function Loading() {
         aria-hidden
       >
         <span className="grid grid-cols-[48px_minmax(0,1fr)] items-center gap-3.5">
-          <span className="skeleton-block size-12 rounded-14" />
+          <span className="skeleton-block size-12 rounded-12" />
           <span className="grid gap-2">
             <span className="skeleton-block h-2.5 w-28" />
             <span className="skeleton-block h-5 w-full max-w-80" />
@@ -33,8 +33,8 @@ export default function Loading() {
         </span>
         <span className="skeleton-block block h-24 w-full rounded-12" />
         <span className="flex flex-wrap gap-2.5">
-          <span className="skeleton-block h-10 flex-1 rounded-9 sm:w-44 sm:flex-none" />
-          <span className="skeleton-block h-10 flex-1 rounded-9 sm:w-48 sm:flex-none" />
+          <span className="skeleton-block h-10 flex-1 rounded-8 sm:w-44 sm:flex-none" />
+          <span className="skeleton-block h-10 flex-1 rounded-8 sm:w-48 sm:flex-none" />
         </span>
       </div>
     </main>

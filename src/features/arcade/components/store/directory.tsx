@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Gamepad2, Search, X } from "lucide-react";
 import { arcadeDirectoryHref } from "@/features/arcade/arcade-links";
 import type { DirectoryResponse } from "@/features/arcade/contracts";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-sections";
 import { ServerReadError } from "@/components/ui/server-read-error";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -26,19 +28,15 @@ const searchFieldClass = cn(
 
 function Intro({ lang }: { lang: UiLang }) {
   return (
-    <header className="flex max-w-[680px] flex-col gap-2">
-      <h1 className="m-0 text-[clamp(1.75rem,3.4vw,2.25rem)] leading-[1.1] font-[740] tracking-[-0.035em] text-fg">
-        {ARCADE_NAME}
-      </h1>
-      <p className="m-0 text-14 leading-relaxed text-pretty text-dim sm:text-15">
-        {tri(
-          lang,
-          "Jogos de navegador feitos pela comunidade. Cada um roda no site do próprio desenvolvedor e passa pela revisão do uloggd antes de aparecer aqui.",
-          "Browser games made by the community. Each runs on its developer's own site and is reviewed by uloggd before it appears here.",
-          "Juegos de navegador hechos por la comunidad. Cada uno funciona en el sitio de su desarrollador y pasa la revisión de uloggd antes de aparecer aquí.",
-        )}
-      </p>
-    </header>
+    <PageHeader
+      title={ARCADE_NAME}
+      lead={tri(
+        lang,
+        "Jogos de navegador feitos pela comunidade. Cada um roda no site do próprio desenvolvedor e passa pela revisão do uloggd antes de aparecer aqui.",
+        "Browser games made by the community. Each runs on its developer's own site and is reviewed by uloggd before it appears here.",
+        "Juegos de navegador hechos por la comunidad. Cada uno funciona en el sitio de su desarrollador y pasa la revisión de uloggd antes de aparecer aquí.",
+      )}
+    />
   );
 }
 
@@ -133,46 +131,44 @@ export function ArcadeDirectory({
           what={tri(lang, "os jogos", "the games", "los juegos")}
         />
       ) : page.data.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 rounded-16 border border-dashed border-line-strong px-6 py-14 text-center">
-          <span
-            className="grid size-14 place-items-center rounded-16 bg-brand-wash text-brand-bright"
-            aria-hidden
-          >
-            <Gamepad2 size={26} />
-          </span>
-          <div className="flex flex-col gap-1.5">
-            <h2 className="m-0 text-17 font-semibold text-balance text-fg">
-              {query
-                ? tri(
-                    lang,
-                    `Nenhum jogo com "${query}" no nome`,
-                    `No game named "${query}"`,
-                    `Ningún juego con "${query}" en el nombre`,
-                  )
-                : tri(
-                    lang,
-                    "Nenhum jogo no Arcade ainda",
-                    "No games in Arcade yet",
-                    "Todavía no hay juegos en Arcade",
-                  )}
-            </h2>
-            <p className="m-0 max-w-[420px] text-13 leading-relaxed text-dim">
-              {query
-                ? tri(
-                    lang,
-                    "Confira a grafia ou busque por outra parte do nome.",
-                    "Check the spelling or search for another part of the name.",
-                    "Revisa la ortografía o busca otra parte del nombre.",
-                  )
-                : tri(
-                    lang,
-                    "Os jogos aparecem aqui depois de revisados.",
-                    "Games appear here once they are reviewed.",
-                    "Los juegos aparecen aquí después de revisarse.",
-                  )}
-            </p>
-          </div>
-        </div>
+        <EmptyState
+          icon={Gamepad2}
+          title={
+            query ? (
+              // A search is up to 80 characters with no space to break at.
+              <span className="wrap-anywhere">
+                {tri(
+                  lang,
+                  `Nenhum jogo com "${query}" no nome`,
+                  `No game named "${query}"`,
+                  `Ningún juego con "${query}" en el nombre`,
+                )}
+              </span>
+            ) : (
+              tri(
+                lang,
+                "Nenhum jogo no Arcade ainda",
+                "No games in Arcade yet",
+                "Todavía no hay juegos en Arcade",
+              )
+            )
+          }
+          lead={
+            query
+              ? tri(
+                  lang,
+                  "Confira a grafia ou busque por outra parte do nome.",
+                  "Check the spelling or search for another part of the name.",
+                  "Revisa la ortografía o busca otra parte del nombre.",
+                )
+              : tri(
+                  lang,
+                  "Os jogos aparecem aqui depois de revisados.",
+                  "Games appear here once they are reviewed.",
+                  "Los juegos aparecen aquí después de revisarse.",
+                )
+          }
+        />
       ) : (
         <section
           className="flex flex-col gap-3"
@@ -203,27 +199,25 @@ export function ArcadeDirectory({
 /**
  * `/arcade` while it loads: the heading, the search and a page of cards.
  *
- * The heading's lines are drawn in boxes of their own height (the title's
- * 1.1, the description's 1.625, at their font sizes), with the bars inside:
- * bars as tall as a guess left the search and the cards 12px above where
- * the page puts them. The description is two lines from 621px and three on
- * a phone.
+ * The heading is `PageHeaderSkeleton`'s, line for line: the title's line
+ * (32px, 36px from 621px), then the description's 24px lines with the bars
+ * inside, so the search and the cards land where the page puts them. The
+ * description is two lines from 621px and three on a phone, one more than
+ * `PageHeaderSkeleton` can say, so the lines are drawn here.
  */
 export function ArcadeDirectorySkeleton() {
   return (
     <main className={arcadeColumnClass} aria-busy="true" aria-hidden>
-      <span className="flex max-w-[680px] flex-col gap-2">
-        <span className="flex h-[1.1em] items-center text-[clamp(1.75rem,3.4vw,2.25rem)]">
-          <span className="skeleton-block h-[0.8em] w-36 rounded-8" />
-        </span>
-        <span className="block text-14 sm:text-15">
-          <span className="flex h-[1.625em] items-center">
-            <span className="skeleton-block h-4 w-full max-w-[600px]" />
+      <span className="flex min-w-0 flex-col gap-2">
+        <span className="skeleton-block h-8 w-36 sm:h-9" />
+        <span className="block max-w-[640px]">
+          <span className="flex h-6 items-center">
+            <span className="skeleton-block h-4 w-full" />
           </span>
-          <span className="flex h-[1.625em] items-center">
+          <span className="flex h-6 items-center">
             <span className="skeleton-block h-4 w-full sm:w-[70%]" />
           </span>
-          <span className="flex h-[1.625em] items-center sm:hidden">
+          <span className="flex h-6 items-center sm:hidden">
             <span className="skeleton-block h-4 w-[55%]" />
           </span>
         </span>

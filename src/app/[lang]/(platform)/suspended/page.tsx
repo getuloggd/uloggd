@@ -14,6 +14,9 @@ import {
   ScrollText,
 } from "lucide-react";
 import { getAuthUser } from "@/server/auth/session";
+import { buttonClass } from "@/components/ui/button";
+import { eyebrowClass } from "@/components/ui/eyebrow";
+import { cn } from "@/shared/utils/utils";
 import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { SuspensionCountdown } from "./countdown";
@@ -41,14 +44,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-/** The label over each of the screen's facts. */
-const eyebrow = "text-9 font-[650] tracking-[0.07em] text-muted uppercase";
-
-const action =
-  "inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-9 border px-4 text-12 font-[620] whitespace-nowrap no-underline transition-[background-color,border-color,color] duration-(--motion-quick) focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none";
-const primaryAction = `${action} border-brand bg-brand text-white hover:bg-brand-bright hover:text-white`;
-const secondaryAction = `${action} border-control bg-raised text-dim hover:border-brand hover:text-fg`;
-const quietAction = `${action} border-transparent bg-transparent text-muted hover:bg-hover hover:text-fg`;
+/**
+ * The screen's actions, the site's buttons at their middle size. On a phone
+ * a button takes its label's width and grows to fill its row, so two that
+ * fit share a row and one that does not starts the next; from 621px each is
+ * as wide as its label.
+ */
+const actionLayout = "flex-auto sm:flex-none";
+const primaryAction = buttonClass({ tone: "primary", className: actionLayout });
+const secondaryAction = buttonClass({ className: actionLayout });
+const quietAction = buttonClass({ tone: "quiet", className: actionLayout });
 
 export default async function SuspendedPage({ params }: Props) {
   const { lang } = await params;
@@ -133,13 +138,13 @@ export default async function SuspendedPage({ params }: Props) {
             of this screen is what happened. */}
         <header className="grid w-full grid-cols-[48px_minmax(0,1fr)] items-center gap-3.5">
           <span
-            className="grid size-12 place-items-center rounded-14 border border-danger/35 bg-danger/12 text-danger"
+            className="grid size-12 place-items-center rounded-12 border border-danger/35 bg-danger/12 text-danger"
             aria-hidden
           >
             <Ban size={24} />
           </span>
           <div className="min-w-0">
-            <small className="mb-0.5 block text-9 font-[650] tracking-[0.07em] text-danger uppercase">
+            <small className={cn(eyebrowClass, "mb-0.5 block text-danger")}>
               {tri(
                 lang,
                 "Decisão da moderação",
@@ -175,7 +180,7 @@ export default async function SuspendedPage({ params }: Props) {
           />
         ) : (
           <div className="grid w-full gap-1 rounded-12 border border-control bg-inset px-4 py-3.5">
-            <small className={eyebrow}>
+            <small className={eyebrowClass}>
               {tri(lang, "Liberação", "Reinstatement", "Reincorporación")}
             </small>
             <strong className="text-16 font-[640] text-danger">
@@ -191,7 +196,7 @@ export default async function SuspendedPage({ params }: Props) {
 
         {state.reason && (
           <blockquote className="m-0 w-full rounded-r-9 border-l-3 border-danger bg-inset px-3.5 py-3 text-12 leading-relaxed text-dim [overflow-wrap:anywhere]">
-            <strong className={`${eyebrow} mb-1 block`}>
+            <strong className={cn(eyebrowClass, "mb-1 block")}>
               {tri(
                 lang,
                 "Motivo informado",
@@ -205,7 +210,7 @@ export default async function SuspendedPage({ params }: Props) {
 
         <dl className="m-0 grid w-full gap-2.5 sm:grid-cols-2">
           <div className="grid gap-0.5 rounded-10 border border-edge bg-inset px-3.5 py-3">
-            <dt className={eyebrow}>
+            <dt className={eyebrowClass}>
               {tri(lang, "Suspensa em", "Suspended on", "Suspendida el")}
             </dt>
             <dd className="m-0 text-12 font-[560] text-fg">
@@ -216,7 +221,7 @@ export default async function SuspendedPage({ params }: Props) {
             </dd>
           </div>
           <div className="grid gap-0.5 rounded-10 border border-edge bg-inset px-3.5 py-3">
-            <dt className={eyebrow}>
+            <dt className={eyebrowClass}>
               {state.banned_until
                 ? tri(lang, "Termina em", "Ends on", "Termina el")
                 : tri(

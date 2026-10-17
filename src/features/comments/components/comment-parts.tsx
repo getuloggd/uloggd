@@ -1,9 +1,9 @@
 "use client";
 
 import { Heart } from "lucide-react";
-import { avatarInitial } from "@/features/profile/avatar";
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
+import { Avatar } from "@/components/shared/avatar";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
@@ -124,18 +124,16 @@ export function CommentAvatar({
   name: string;
   avatarUrl: string | null;
 }) {
+  // Above the thread's trunk (`profile-comment-trunk`), which starts inside
+  // the picture and is hidden behind it.
   return (
     <Link
-      className="profile-comment-avatar"
+      className="relative z-1 size-8 flex-none rounded-full no-underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
       href={`/${lang}/u/${username}`}
       aria-label={name}
+      data-ui
     >
-      {avatarUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={avatarUrl} alt="" />
-      ) : (
-        avatarInitial(username)
-      )}
+      <Avatar person={{ username, avatar_url: avatarUrl }} />
     </Link>
   );
 }

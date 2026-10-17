@@ -20,6 +20,7 @@ import {
   Trophy,
   X,
 } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 
 import { formatEntryTime } from "@/features/journal/journal-entry";
 import { RelativeTime } from "@/components/shared/relative-time";
@@ -123,27 +124,21 @@ export function ActivityStream({
   const t = uiText(lang);
   if (!entries.length)
     return (
-      <div className="social-empty">
-        <span aria-hidden>
-          <NotebookPen size={22} />
-        </span>
-        <h2>
-          {tri(
-            lang,
-            "Nada registrado ainda",
-            "Nothing logged yet",
-            "Nada registrado todavía",
-          )}
-        </h2>
-        <p>
-          {tri(
-            lang,
-            "Avaliações e sessões públicas aparecerão aqui.",
-            "Public reviews and sessions will appear here.",
-            "Las reseñas y sesiones públicas aparecerán aquí.",
-          )}
-        </p>
-      </div>
+      <EmptyState
+        icon={NotebookPen}
+        title={tri(
+          lang,
+          "Nada registrado ainda",
+          "Nothing logged yet",
+          "Nada registrado todavía",
+        )}
+        lead={tri(
+          lang,
+          "Avaliações e sessões públicas aparecerão aqui.",
+          "Public reviews and sessions will appear here.",
+          "Las reseñas y sesiones públicas aparecerán aquí.",
+        )}
+      />
     );
   const items = entries.map((entry, index) => {
     // Where this post lives on its own, which is where its conversation is.
@@ -161,8 +156,11 @@ export function ActivityStream({
       // A plain wrapper now: entries are part of the feed's first paint, and
       // a page never fades in (the owner's rule, 2026-10-14).
       <Reveal key={`${entry.kind}-${entry.id}`} index={index}>
+        {/* Cards side by side are as tall as the taller one; what is left
+            over goes between the post and its footer, so the two footers
+            end on the same line instead of following each post's length. */}
         <article
-          className="activity-entry"
+          className="activity-entry content-between"
           data-kind={entry.kind}
           data-context-kind={entry.kind}
           data-context-href={detailHref ?? undefined}

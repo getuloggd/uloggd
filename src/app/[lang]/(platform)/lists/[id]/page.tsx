@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import { FolderClosed, LayoutGrid, Layers3, ListOrdered } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 import { LikeButton } from "@/components/shared/like-button";
 import { RecordView } from "@/features/games/components/record-view";
 import { ShareButton } from "@/components/shared/share-button";
@@ -320,20 +321,16 @@ async function CollectionBody({
           )}
         />
       ) : (
-        <div className="social-empty">
-          <span aria-hidden>
-            <Layers3 size={22} />
-          </span>
-          <h2>{tri(lang, "Lista vazia", "Empty list", "Lista vacía")}</h2>
-          <p>
-            {tri(
-              lang,
-              "Os jogos adicionados aparecerão aqui.",
-              "Added games will appear here.",
-              "Los juegos añadidos aparecerán aquí.",
-            )}
-          </p>
-        </div>
+        <EmptyState
+          icon={Layers3}
+          title={tri(lang, "Lista vazia", "Empty list", "Lista vacía")}
+          lead={tri(
+            lang,
+            "Os jogos adicionados aparecerão aqui.",
+            "Added games will appear here.",
+            "Los juegos añadidos aparecerán aquí.",
+          )}
+        />
       )}
     </>
   );

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Gamepad2, Play, Star } from "lucide-react";
 import type { LibraryRecord } from "./library-collection";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { WorkspaceHeroStats } from "@/components/shared/workspace-hero";
 
 export function LibraryLiveStats({
   records,
@@ -55,26 +56,16 @@ export function LibraryLiveStats({
     [liveRecords],
   );
 
+  // The hero's counters; `library-hero-stats` is the specs' hook.
   return (
-    <dl className="workspace-hero-stats library-hero-stats" aria-live="polite">
-      <div>
-        <dt>
-          <Gamepad2 size={14} /> {t.games}
-        </dt>
-        <dd>{stats.games}</dd>
-      </div>
-      <div>
-        <dt>
-          <Play size={14} /> {t.playing}
-        </dt>
-        <dd>{stats.playing}</dd>
-      </div>
-      <div>
-        <dt>
-          <Star size={14} /> {t.rated}
-        </dt>
-        <dd>{stats.rated}</dd>
-      </div>
-    </dl>
+    <WorkspaceHeroStats
+      className="library-hero-stats"
+      live
+      stats={[
+        { icon: <Gamepad2 size={14} />, label: t.games, value: stats.games },
+        { icon: <Play size={14} />, label: t.playing, value: stats.playing },
+        { icon: <Star size={14} />, label: t.rated, value: stats.rated },
+      ]}
+    />
   );
 }

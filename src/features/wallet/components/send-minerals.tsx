@@ -6,6 +6,9 @@ import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import * as Dialog from "@/components/ui/dialog";
+import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import { EditorDialogHeader } from "@/components/shared/editor-dialog";
+import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import {
   CheckCircle2,
   HandCoins,
@@ -13,7 +16,6 @@ import {
   Minus,
   Plus,
   Send,
-  X,
 } from "lucide-react";
 import { MINERAL_ART, type MineralHolding } from "@/features/wallet/minerals";
 import { mineralName } from "@/features/wallet/minerals";
@@ -124,26 +126,23 @@ export function SendMinerals({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="drawer-backdrop" />
+        <Dialog.Overlay className={dialogBackdropClass()} />
         <Dialog.Content
-          className="social-editor-dialog send-minerals-dialog"
+          className={editorDialogClass({
+            size: "md",
+            className: "send-minerals-dialog",
+          })}
           aria-describedby={undefined}
         >
-          <header>
-            <div>
-              <Dialog.Title>
-                {tri(
-                  lang,
-                  `Enviar para ${recipientName}`,
-                  `Send to ${recipientName}`,
-                  `Enviar a ${recipientName}`,
-                )}
-              </Dialog.Title>
-            </div>
-            <Dialog.Close aria-label={t.close}>
-              <X size={19} />
-            </Dialog.Close>
-          </header>
+          <EditorDialogHeader
+            title={tri(
+              lang,
+              `Enviar para ${recipientName}`,
+              `Send to ${recipientName}`,
+              `Enviar a ${recipientName}`,
+            )}
+            closeLabel={t.close}
+          />
 
           {/* A real `.social-editor-form`, like every other dialog here: the
               padding, the field rhythm, the sticky footer and the primary

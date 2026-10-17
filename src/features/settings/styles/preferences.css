@@ -32,7 +32,6 @@
 }
 
 :root[data-theme="light"] .search-message-error,
-:root[data-theme="light"] .field-error,
 :root[data-theme="light"] .review-delete-confirm span,
 :root[data-theme="light"] .anonymous-age-form > p {
   color: var(--danger-text);
@@ -72,23 +71,5 @@
   .mobile-header-actions {
     flex: 0 0 auto;
     gap: 4px;
-  }
-}
-
-@media (max-width: 620px) {
-  .library-page {
-    margin-top: -64px;
-  }
-
-  .social-page.workspace-layout-page {
-    margin-top: -64px;
-  }
-
-  .library-hero,
-  .library-hero-content,
-  .library-loading-hero,
-  .workspace-layout-page .workspace-hero,
-  .workspace-layout-page .workspace-hero-content {
-    min-height: 348px;
   }
 }

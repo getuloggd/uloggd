@@ -3,9 +3,45 @@
 import * as Dialog from "@/components/ui/dialog";
 import { Check, Copy, Send, Share2, X } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
+import {
+  dialogBackdropClass,
+  dialogCloseClass,
+  dialogDescriptionClass,
+  dialogHeaderClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 const subscribe = () => () => undefined;
+
+/**
+ * The dialog's two answers, a tile each: the icon over the words from 621px,
+ * beside them in a row on a phone. "Link copiado" stays green under the
+ * pointer that copied it: the hover's edge and fill stand down while the
+ * button carries `data-success`, rather than painting over it.
+ */
+const shareActionClass = cn(
+  "group grid min-h-18 w-full min-w-0 cursor-pointer grid-cols-[34px_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5",
+  "rounded-10 border border-edge bg-inset p-3.5 text-left text-muted",
+  "sm:flex sm:min-h-31.5 sm:flex-col sm:items-start sm:gap-1",
+  "transition-[background-color,border-color,scale] duration-(--motion-quick) ease-(--ease-out)",
+  "hover:not-disabled:not-data-success:border-line-strong hover:not-disabled:not-data-success:bg-hover",
+  "active:not-disabled:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40",
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+  "data-success:animate-[mfa-copy-confirm_320ms_var(--ease-out)] data-success:border-success/40 data-success:bg-success/8",
+);
+
+const shareIconClass =
+  "row-span-2 grid size-8.5 place-items-center rounded-8 bg-brand-wash text-brand-bright sm:mb-auto group-data-success:bg-success/15 group-data-success:text-success";
+
+const shareLabelClass =
+  "col-start-2 min-w-0 text-12 font-semibold text-fg sm:col-start-auto";
+
+const shareHintClass =
+  "col-start-2 min-w-0 text-11 text-muted sm:col-start-auto";
 
 export function ShareButton({
   title,
@@ -68,27 +104,54 @@ export function ShareButton({
         </Dialog.Trigger>
       )}
       <Dialog.Portal>
-        <Dialog.Overlay className="drawer-backdrop" />
-        <Dialog.Content className="share-dialog">
-          <header>
-            <div>
-              <span>{label.toUpperCase()}</span>
-              <Dialog.Title>{title}</Dialog.Title>
-              <Dialog.Description>{text}</Dialog.Description>
+        <Dialog.Overlay className={dialogBackdropClass()} />
+        <Dialog.Content className={dialogPopupClass({ size: "sm" })}>
+          <header className={dialogHeaderClass}>
+            <div className="min-w-0">
+              <span className={eyebrowClass}>{label}</span>
+              <Dialog.Title
+                className={cn(
+                  dialogTitleClass,
+                  "mt-1 line-clamp-2 wrap-anywhere",
+                )}
+              >
+                {title}
+              </Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
+                {text}
+              </Dialog.Description>
             </div>
-            <Dialog.Close aria-label={t.close}>
-              <X size={17} />
+            <Dialog.Close
+              className={dialogCloseClass}
+              aria-label={t.close}
+              data-ui
+            >
+              <X size={18} aria-hidden />
             </Dialog.Close>
           </header>
-          <div className="share-dialog-actions">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <button
               type="button"
+              className={shareActionClass}
               onClick={copy}
               data-success={copied || undefined}
+              data-ui
             >
-              <span>{copied ? <Check size={19} /> : <Copy size={19} />}</span>
-              <strong>{copied ? copiedLabel : t.copyLink}</strong>
-              <small>
+              <span className={shareIconClass} aria-hidden>
+                {copied ? (
+                  // Drawn when the link is copied, so it pops in once each time.
+                  <Check
+                    size={19}
+                    className="animate-[share-check-pop_var(--motion-normal)_var(--ease-out)]"
+                  />
+                ) : (
+                  <Copy size={19} />
+                )}
+              </span>
+              <strong className={shareLabelClass}>
+                {copied ? copiedLabel : t.copyLink}
+              </strong>
+              <small className={shareHintClass}>
                 {tri(
                   lang,
                   "URL desta página",
@@ -97,11 +160,17 @@ export function ShareButton({
                 )}
               </small>
             </button>
-            <button type="button" onClick={send} disabled={!canShare}>
-              <span>
+            <button
+              type="button"
+              className={shareActionClass}
+              onClick={send}
+              disabled={!canShare}
+              data-ui
+            >
+              <span className={shareIconClass} aria-hidden>
                 <Send size={19} />
               </span>
-              <strong>
+              <strong className={shareLabelClass}>
                 {tri(
                   lang,
                   "Enviar para alguém",
@@ -109,7 +178,7 @@ export function ShareButton({
                   "Enviar a alguien",
                 )}
               </strong>
-              <small>
+              <small className={shareHintClass}>
                 {canShare
                   ? tri(
                       lang,

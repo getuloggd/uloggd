@@ -2,6 +2,16 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import * as Dialog from "@/components/ui/dialog";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogCloseClass,
+  dialogDescriptionClass,
+  dialogFooterBarClass,
+  dialogHeaderBarClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
 import { Plus, X, LoaderCircle, Trophy } from "lucide-react";
 import { api } from "@/shared/api/api-client";
 import {
@@ -12,6 +22,7 @@ import {
 import { AwardSettings } from "./award-settings";
 import { AwardSelect } from "./award-select";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 export function AwardCreate({ lang, year }: { lang: UiLang; year: number }) {
   const t = uiText(lang);
@@ -89,15 +100,20 @@ export function AwardCreate({ lang, year }: { lang: UiLang; year: number }) {
         {title}
       </button>
       <Dialog.Portal>
-        <Dialog.Overlay className="create-list-overlay" />
-        <Dialog.Content className="create-list-dialog awards-create-dialog">
-          <header>
-            <div>
-              <Dialog.Title>
-                <Trophy size={20} />
+        <Dialog.Overlay className={dialogBackdropClass()} />
+        {/* Flush: the settings inside carry their own 20px inset. */}
+        <Dialog.Content
+          className={dialogPopupClass({ size: "lg", inset: "flush" })}
+        >
+          <header className={dialogHeaderBarClass}>
+            <div className="min-w-0">
+              <Dialog.Title
+                className={cn(dialogTitleClass, "flex items-center gap-2.5")}
+              >
+                <Trophy size={20} className="flex-none" aria-hidden />
                 {title}
               </Dialog.Title>
-              <Dialog.Description>
+              <Dialog.Description className={dialogDescriptionClass}>
                 {tri(
                   lang,
                   "Comece por um modelo e personalize categorias, indicados e vencedores.",
@@ -106,8 +122,13 @@ export function AwardCreate({ lang, year }: { lang: UiLang; year: number }) {
                 )}
               </Dialog.Description>
             </div>
-            <Dialog.Close disabled={pending} aria-label={t.close}>
-              <X size={18} />
+            <Dialog.Close
+              className={dialogCloseClass}
+              disabled={pending}
+              aria-label={t.close}
+              data-ui
+            >
+              <X size={18} aria-hidden />
             </Dialog.Close>
           </header>
           {doc && (
@@ -184,22 +205,22 @@ export function AwardCreate({ lang, year }: { lang: UiLang; year: number }) {
                 </div>
               </fieldset>
               {error && (
-                <p className="form-error" role="alert">
+                <p className="mx-5 mt-0 mb-4 text-12 text-danger" role="alert">
                   {error}
                 </p>
               )}
-              <footer>
+              <footer className={dialogFooterBarClass}>
                 <button
-                  className="awards-button"
-                  data-primary
+                  className={dialogActionClass({ tone: "primary" })}
                   disabled={pending}
                   type="submit"
+                  data-ui
                 >
                   {pending ? (
-                    <LoaderCircle size={16} className="spin" />
+                    <LoaderCircle size={16} className="spin" aria-hidden />
                   ) : (
-                    <Plus size={16} />
-                  )}{" "}
+                    <Plus size={16} aria-hidden />
+                  )}
                   {tri(
                     lang,
                     "Criar rascunho",

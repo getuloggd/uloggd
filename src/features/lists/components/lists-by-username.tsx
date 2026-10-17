@@ -1,4 +1,5 @@
 import { Gamepad2, Layers3 } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 import { notFound } from "next/navigation";
 import { ListsWorkspacePage } from "./lists-owner-workspace";
 import { serverApi } from "@/server/api/api-server";
@@ -12,7 +13,12 @@ import {
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { ListsCollection } from "./lists-collection";
-import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import {
+  WorkspaceHero,
+  workspaceBodyClass,
+  workspacePageClass,
+} from "@/components/shared/workspace-hero";
+import { cn } from "@/shared/utils/utils";
 
 const MODES = new Set<NonNullable<ListFilters["mode"]>>([
   "ALL",
@@ -97,7 +103,7 @@ export async function ListsByUsername({
   const name = profile.display_name || `@${profile.username}`;
 
   return (
-    <main className="social-page lists-page workspace-layout-page">
+    <main className={cn(workspacePageClass, "lists-page")}>
       <WorkspaceHero
         profile={profile}
         title={{
@@ -124,29 +130,23 @@ export async function ListsByUsername({
           },
         ]}
       />
-      <div className="workspace-page-body">
+      <div className={cn(workspaceBodyClass, "workspace-page-body")}>
         {result.total === 0 && !result.shared ? (
-          <div className="social-empty lists-empty">
-            <span aria-hidden>
-              <Layers3 size={22} />
-            </span>
-            <h2>
-              {tri(
-                lang,
-                "Nenhuma lista visível",
-                "No visible lists",
-                "Ninguna lista visible",
-              )}
-            </h2>
-            <p>
-              {tri(
-                lang,
-                "Este usuário ainda não publicou nenhuma coleção.",
-                "This user has not published any collections yet.",
-                "Este usuario todavía no ha publicado ninguna colección.",
-              )}
-            </p>
-          </div>
+          <EmptyState
+            icon={Layers3}
+            title={tri(
+              lang,
+              "Nenhuma lista visível",
+              "No visible lists",
+              "Ninguna lista visible",
+            )}
+            lead={tri(
+              lang,
+              "Este usuário ainda não publicou nenhuma coleção.",
+              "This user has not published any collections yet.",
+              "Este usuario todavía no ha publicado ninguna colección.",
+            )}
+          />
         ) : (
           <ListsCollection
             lang={lang}

@@ -22,6 +22,14 @@ import {
 } from "lucide-react";
 import { RelativeTime } from "@/components/shared/relative-time";
 import * as Dialog from "@/components/ui/dialog";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
 import { Checkbox } from "@/components/ui/checkbox";
 import { statusPillClass } from "@/components/ui/status-pill";
 import {
@@ -34,8 +42,6 @@ import { arcadeStoreHref } from "@/features/arcade/arcade-links";
 import { arcadeRefusalMessage } from "@/features/arcade/refusal-messages";
 import { arcadeGuideHref } from "@/features/docs/docs-links";
 import {
-  dialogOverlay,
-  dialogPopup,
   formError,
   portalCard,
   portalDanger,
@@ -1214,24 +1220,28 @@ function RemoveFromArcade({
           </button>
         </Dialog.Trigger>
         <Dialog.Portal>
-          <Dialog.Overlay className={dialogOverlay} />
-          <Dialog.Content className={dialogPopup}>
-            <Dialog.Title className="text-20 font-[740] tracking-[-0.025em] text-fg">
-              {tri(
-                lang,
-                "Remover do Arcade?",
-                "Remove from Arcade?",
-                "¿Quitar de Arcade?",
-              )}
-            </Dialog.Title>
-            <Dialog.Description className="text-13 leading-relaxed text-dim">
-              {tri(
-                lang,
-                "Os jogadores deixam de conseguir abrir o jogo na hora. Digite o endereço do jogo para confirmar.",
-                "Players stop being able to open the game at once. Type the game's address to confirm.",
-                "Los jugadores dejan de poder abrir el juego al instante. Escribe la dirección del juego para confirmar.",
-              )}
-            </Dialog.Description>
+          <Dialog.Overlay className={dialogBackdropClass()} />
+          <Dialog.Content
+            className={dialogPopupClass({ size: "sm", tone: "danger" })}
+          >
+            <div className="min-w-0">
+              <Dialog.Title className={dialogTitleClass}>
+                {tri(
+                  lang,
+                  "Remover do Arcade?",
+                  "Remove from Arcade?",
+                  "¿Quitar de Arcade?",
+                )}
+              </Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
+                {tri(
+                  lang,
+                  "Os jogadores deixam de conseguir abrir o jogo na hora. Digite o endereço do jogo para confirmar.",
+                  "Players stop being able to open the game at once. Type the game's address to confirm.",
+                  "Los jugadores dejan de poder abrir el juego al instante. Escribe la dirección del juego para confirmar.",
+                )}
+              </Dialog.Description>
+            </div>
             <input
               className={cn(portalInput, "h-11")}
               value={confirm}
@@ -1253,15 +1263,15 @@ function RemoveFromArcade({
             {failure?.need && (
               <ArcadeSignInAgain lang={lang} need={failure.need} />
             )}
-            <div className="flex justify-end gap-2">
+            <div className={dialogFooterClass}>
               <Dialog.Close asChild>
-                <button type="button" className={portalSecondary} data-ui>
+                <button type="button" className={dialogActionClass()} data-ui>
                   {uiText(lang).cancel}
                 </button>
               </Dialog.Close>
               <button
                 type="button"
-                className={portalDanger}
+                className={dialogActionClass({ tone: "danger" })}
                 disabled={confirm.trim() !== app.slug || removing}
                 onClick={() => void remove()}
                 data-ui

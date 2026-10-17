@@ -152,6 +152,17 @@ export function SocialIcons({
 }
 
 /**
+ * Two of the header's buttons that stay together when the row wraps. Four
+ * buttons do not fit a phone's row, and wrapping one at a time left the last
+ * ("Personalizar", "Enviar minérios") alone on a second row; in pairs it is
+ * two and two. `justify-[inherit]` keeps a pair that wraps inside itself on
+ * the row's side, and a pair with nothing in it (the follow button signed
+ * out) takes no room. `ProfileActionsPlaceholder` draws the same pairs.
+ */
+export const PROFILE_ACTION_PAIR =
+  "flex min-w-0 flex-wrap items-center justify-[inherit] gap-2 empty:hidden";
+
+/**
  * What a visitor can do here: the more menu (block, report), the awards, and
  * either editing and customizing the profile or following and sending
  * minerals. The header
@@ -169,25 +180,27 @@ export function IdentityActions({
   const name = profile.display_name || `@${profile.username}`;
   return (
     <>
-      <ProfileActions
-        profileId={profile.id}
-        viewerId={viewerId}
-        username={profile.username}
-        lang={lang}
-        viewerBlocked={bundle.viewerBlocked}
-        blockedByTarget={bundle.blockedByTarget}
-      />
-      <Link
-        className="profile-edit-link"
-        href={`/${lang}/awards/${encodeURIComponent(profile.username)}`}
-      >
-        <Trophy size={15} />
-        {tri(lang, "Premiações", "Awards", "Premios")}
-      </Link>
+      <div className={PROFILE_ACTION_PAIR}>
+        <ProfileActions
+          profileId={profile.id}
+          viewerId={viewerId}
+          username={profile.username}
+          lang={lang}
+          viewerBlocked={bundle.viewerBlocked}
+          blockedByTarget={bundle.blockedByTarget}
+        />
+        <Link
+          className="profile-edit-link"
+          href={`/${lang}/awards/${encodeURIComponent(profile.username)}`}
+        >
+          <Trophy size={15} />
+          {tri(lang, "Premiações", "Awards", "Premios")}
+        </Link>
+      </div>
       {/* In the studio the owner is already editing; these two would leave
           it. */}
       {bundle.isOwner && !bundle.inStudio ? (
-        <>
+        <div className={PROFILE_ACTION_PAIR}>
           <Link
             className="profile-edit-link"
             href={`/${lang}/settings?tab=profile`}
@@ -201,9 +214,9 @@ export function IdentityActions({
             <LayoutTemplate size={15} />{" "}
             {tri(lang, "Personalizar", "Customize", "Personalizar")}
           </Link>
-        </>
+        </div>
       ) : !bundle.isOwner && !bundle.interactionBlocked ? (
-        <>
+        <div className={PROFILE_ACTION_PAIR}>
           <FollowButton
             viewerId={viewerId}
             profileId={profile.id}
@@ -225,7 +238,7 @@ export function IdentityActions({
               wallet={bundle.social.viewer_wallet}
             />
           )}
-        </>
+        </div>
       ) : null}
     </>
   );

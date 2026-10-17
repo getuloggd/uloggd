@@ -510,7 +510,7 @@
    was laid out with that padding; when the order flipped it pulled the
    header 32px up, so the declaration that never applied is gone. */
 .profile-page {
-  --profile-page-gutter: 36px;
+  --profile-page-gutter: 32px;
   position: relative;
   isolation: isolate;
   margin-top: -76px;
@@ -550,7 +550,7 @@
   background: transparent;
   box-shadow: none;
 }
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .profile-page {
     --profile-page-gutter: 24px;
   }
@@ -895,7 +895,7 @@ header[data-context-actions] .profile-secondary-actions {
 }
 @media (max-width: 620px) {
   .profile-page {
-    --profile-page-gutter: 16px;
+    --profile-page-gutter: 12px;
   }
   .profile-page .profile-shelf .cover-shelf {
     gap: 10px;
@@ -1338,8 +1338,7 @@ header[data-context-actions] .profile-secondary-actions {
   font-size: 0.6875rem;
   font-weight: 600;
 }
-.profile-comment-composer textarea,
-.profile-comment-report select {
+.profile-comment-composer textarea {
   width: 100%;
   border: 1px solid var(--field-border);
   border-radius: 8px;
@@ -1352,8 +1351,7 @@ header[data-context-actions] .profile-secondary-actions {
   min-height: 52px;
   padding: 11px 12px;
 }
-.profile-comment-composer textarea:focus,
-.profile-comment-report select:focus {
+.profile-comment-composer textarea:focus {
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
@@ -1465,13 +1463,10 @@ header[data-context-actions] .profile-secondary-actions {
 /* Trunk: drops from under the replied-to avatar down to where its replies
    begin, so the thread visibly hangs off that person's picture instead of
    starting below it in empty space. It starts well inside the avatar and the
-   avatar sits above it (z-index below), so the line is hidden behind the photo
-   and emerges cleanly from its rounded bottom, no gap at the top. Colinear
-   with the reply rail so it reads as one continuous branch. */
-.profile-comment-avatar {
-  position: relative;
-  z-index: 1;
-}
+   avatar sits above it (`CommentAvatar` is `relative z-1`), so the line is
+   hidden behind the photo and emerges cleanly from its rounded bottom, no gap
+   at the top. Colinear with the reply rail so it reads as one continuous
+   branch. */
 .profile-comment-thread[data-has-replies] > article {
   position: relative;
 }
@@ -1505,23 +1500,6 @@ header[data-context-actions] .profile-secondary-actions {
 .profile-comment-thread > article[data-deleted] p {
   margin: 0;
   font-size: 0.6875rem;
-}
-.profile-comment-avatar {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  overflow: hidden;
-  border-radius: 50%;
-  background: var(--console-inset);
-  color: var(--screen-white);
-  font-size: 0.75rem;
-  font-weight: 650;
-}
-.profile-comment-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 .profile-comment-list article > div {
   min-width: 0;
@@ -1768,11 +1746,6 @@ header[data-context-actions] .profile-secondary-actions {
   color: var(--screen-muted);
   font-size: 0.6875rem;
 }
-.profile-comment-report select {
-  min-height: 42px;
-  margin-top: 7px;
-  padding: 0 10px;
-}
 .profile-subpage {
   max-width: 100%;
 }
@@ -1825,14 +1798,6 @@ header[data-context-actions] .profile-secondary-actions {
 .profile-subpage-summary strong {
   color: var(--screen-white);
   font-size: 0.75rem;
-}
-.profile-subpage-empty {
-  display: grid;
-  justify-items: center;
-  padding: 52px 20px;
-  border: 1px dashed var(--shell-line-strong);
-  border-radius: 12px;
-  color: var(--brand-blurple-bright);
 }
 .profile-connections-grid {
   display: grid;
@@ -3162,9 +3127,6 @@ a.year-top-game:hover .year-top-copy strong {
 /* Sending minerals, from somebody else's profile.
    The dialog body is a `.social-editor-form`, so padding, field rhythm and
    footer come from the shared base; only the rows below are its own. */
-.send-minerals-dialog {
-  width: min(460px, calc(100vw - 32px));
-}
 .send-minerals-dialog .social-editor-form > footer {
   display: flex;
   justify-content: flex-end;

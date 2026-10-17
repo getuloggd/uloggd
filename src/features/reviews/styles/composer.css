@@ -93,14 +93,6 @@ never the tracking violet. */
 .review-writing-field .md-editor-write {
   min-height: 190px;
 }
-.social-editor-dialog.review-studio-dialog {
-  width: min(780px, calc(100vw - 32px));
-  max-width: calc(100vw - 32px);
-  overflow-x: hidden;
-}
-.review-studio-dialog > header {
-  flex: none;
-}
 .review-history-strip {
   display: grid;
   flex: none;
@@ -474,9 +466,6 @@ never the tracking violet. */
   font-size: 0.625rem;
   font-variant-numeric: tabular-nums;
 }
-.review-platform-trigger {
-  width: 100%;
-}
 .review-platform-menu {
   min-width: var(--anchor-width);
   max-height: min(280px, var(--available-height));
@@ -569,40 +558,6 @@ never the tracking violet. */
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
-.review-achievement-toggles button {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  align-items: center;
-  gap: 9px;
-  min-height: 62px;
-  padding: 10px 12px;
-  border: 1px solid var(--surface-border);
-  border-radius: 9px;
-  background: var(--console-panel);
-  color: var(--screen-muted);
-  text-align: left;
-}
-.review-achievement-toggles button > span {
-  display: grid;
-  gap: 3px;
-}
-.review-achievement-toggles strong {
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-}
-.review-achievement-toggles small {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  line-height: 1.4;
-}
-.review-achievement-toggles button[aria-pressed="true"] {
-  border-color: rgb(211 181 91 / 0.3);
-  background: rgb(211 181 91 / 0.08);
-  color: var(--achievement-gold);
-}
-.review-achievement-toggles button[aria-pressed="true"] strong {
-  color: var(--screen-white);
-}
 .review-date-fields {
   grid-column: 1 / -1;
 }
@@ -663,27 +618,6 @@ never the tracking violet. */
 .review-studio-dialog .social-form-success {
   margin: 0 20px 12px;
 }
-.editor-select-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  min-height: 42px;
-  padding: 0 11px;
-  border: 1px solid var(--field-border);
-  border-radius: 8px;
-  background: var(--console-inset);
-  color: var(--screen-white);
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-.editor-select-trigger[data-popup-open] svg {
-  transform: rotate(180deg);
-}
-.editor-select-trigger svg {
-  transition: transform var(--motion-quick) var(--ease-out);
-}
 .editor-select-menu {
   min-width: var(--anchor-width);
   padding: 5px;
@@ -738,29 +672,6 @@ never the tracking violet. */
   .review-writing-field .md-editor-stage,
   .review-writing-field .md-editor-write {
     min-height: 164px;
-  }
-  .social-editor-dialog.review-studio-dialog {
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: 100dvw;
-    max-width: 100dvw;
-    height: min(88dvh, 760px);
-    max-height: calc(100dvh - max(24px, env(safe-area-inset-top)));
-    margin: 0;
-    border-radius: 14px 14px 0 0;
-    transform: none;
-  }
-  .review-studio-dialog > header {
-    padding: 14px 16px;
-  }
-  .review-studio-dialog > header h2 {
-    max-width: calc(100vw - 126px);
-    overflow: hidden;
-    font-size: 1rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .social-editor-dialog.review-studio-dialog
     .social-editor-form

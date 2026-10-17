@@ -98,8 +98,7 @@
   color: var(--screen-muted);
   font-size: 0.75rem;
 }
-.home-community-intro > div:first-child > span,
-.home-section-heading > div > span {
+.home-community-intro > div:first-child > span {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -176,34 +175,6 @@
   padding: 30px 32px 34px;
   border-bottom: 1px solid var(--shell-line);
 }
-.home-section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 18px;
-}
-.home-section-heading h2 {
-  margin: 0;
-  color: var(--screen-white);
-  font-size: 1.125rem;
-  font-weight: 630;
-  letter-spacing: -0.032em;
-}
-.home-section-heading > svg {
-  color: var(--screen-muted);
-}
-.home-section-heading > a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-.home-section-heading > a:hover {
-  color: var(--screen-white);
-}
 .home-community-highlights {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
@@ -231,24 +202,6 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-}
-.home-highlight-links {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  flex: none;
-}
-.home-highlight-links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-.home-highlight-links a:hover,
-.home-highlight-links a:focus-visible {
-  color: var(--screen-white);
 }
 .home-highlight-list-grid .list-preview-stack > span {
   border-radius: 6px;
@@ -506,9 +459,6 @@
 .shelf-cover-placeholder > i:last-child {
   width: 70%;
   height: 12px;
-}
-.home-catalog-shelf > .home-loading-covers {
-  padding-top: 44px;
 }
 
 .home-loading-reviews {

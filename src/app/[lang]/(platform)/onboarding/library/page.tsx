@@ -2,6 +2,13 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Compass } from "lucide-react";
 import { getAuthUser } from "@/server/auth/session";
+import { buttonClass } from "@/components/ui/button";
+import { eyebrowClass } from "@/components/ui/eyebrow";
+import { onboardingLibraryClass } from "@/features/auth/components/auth-ui";
+import {
+  pageHeadingClass,
+  pageLeadClass,
+} from "@/components/shared/page-sections";
 import { BackloggdImportSettings } from "@/features/settings/components/backloggd-import-settings";
 import { privatePageMetadata } from "@/server/seo/seo";
 import { tri } from "@/shared/i18n/ui-text";
@@ -58,10 +65,12 @@ export default async function Page({
   // here; arriving with a full library just means seeing the import tool.
 
   return (
-    <main className="onboarding-library">
-      <header>
-        <span>{tri(lang, "ÚLTIMO PASSO", "LAST STEP", "ÚLTIMO PASO")}</span>
-        <h1>
+    <main className={onboardingLibraryClass}>
+      <header className="flex min-w-0 flex-col gap-2">
+        <span className={eyebrowClass}>
+          {tri(lang, "Último passo", "Last step", "Último paso")}
+        </span>
+        <h1 className={pageHeadingClass}>
           {tri(
             lang,
             "Traga sua biblioteca",
@@ -69,7 +78,7 @@ export default async function Page({
             "Trae tu biblioteca",
           )}
         </h1>
-        <p>
+        <p className={pageLeadClass}>
           {tri(
             lang,
             "O uloggd fica útil quando sabe o que você joga: o que ficou pela metade, o que está na fila e quem tem o seu gosto. Se você já guarda uma lista no Backloggd, isso leva um minuto.",
@@ -81,9 +90,11 @@ export default async function Page({
 
       <BackloggdImportSettings lang={lang} username={profile.username} />
 
-      <footer className="onboarding-library-exits">
-        <Link className="onboarding-library-browse" href={`/${lang}/search`}>
-          <Compass size={16} />
+      {/* The way out, and deliberately not a quiet footnote: a first-run
+          screen that looks compulsory is one people abandon the tab on. */}
+      <footer className="flex flex-wrap items-center justify-between gap-3">
+        <Link className={buttonClass()} href={`/${lang}/search`} data-ui>
+          <Compass size={16} aria-hidden />
           {tri(
             lang,
             "Prefiro escolher no catálogo",
@@ -91,9 +102,13 @@ export default async function Page({
             "Prefiero elegir del catálogo",
           )}
         </Link>
-        <Link className="onboarding-library-skip" href={`/${lang}`}>
+        <Link
+          className={buttonClass({ className: "text-dim" })}
+          href={`/${lang}`}
+          data-ui
+        >
           {tri(lang, "Pular por agora", "Skip for now", "Omitir por ahora")}
-          <ArrowRight size={15} />
+          <ArrowRight size={15} aria-hidden />
         </Link>
       </footer>
     </main>

@@ -5,12 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { useApi } from "@/shared/hooks/use-api";
 import { LoadError } from "@/components/ui/load-error";
+import { sectionTitleClass } from "@/components/shared/page-sections";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
 import { PlayNextShelf } from "./play-next-shelf";
 import { TasteNeighboursShelf } from "./taste-neighbours-shelf";
 import { ShelfSkeleton } from "./shelf-skeleton";
 import { HomeGameShelf } from "./home-game-shelf";
+import { homeSectionRowClass } from "./home-ui";
 import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import type { DiscoveryPeople } from "@/features/catalog/discovery-types";
@@ -160,17 +162,15 @@ export function ViewerShelves({
             className="home-playing-section"
             aria-labelledby="playing-now-title"
           >
-            <div className="home-section-heading">
-              <div>
-                <h2 id="playing-now-title">
-                  {tri(
-                    lang,
-                    "Amigos jogando agora",
-                    "Friends playing now",
-                    "Amigos jugando ahora",
-                  )}
-                </h2>
-              </div>
+            <div className={homeSectionRowClass}>
+              <h2 id="playing-now-title" className={sectionTitleClass}>
+                {tri(
+                  lang,
+                  "Amigos jogando agora",
+                  "Friends playing now",
+                  "Amigos jugando ahora",
+                )}
+              </h2>
             </div>
             <ShelfCarousel
               label={tri(
@@ -314,7 +314,13 @@ export function ViewerDiscoveryShelves({
   if (history.loading && !history.payload)
     return (
       <section className="library-section home-catalog-shelf">
-        <ShelfSkeleton layout="covers" count={5} />
+        {/* The first shelf's covers wait where they land: under its title's
+            line, held here without words because which shelves come back is
+            not known yet, then the carousel's 20px and its track's 6px. */}
+        <div className={sectionTitleClass} aria-hidden>
+          &nbsp;
+        </div>
+        <ShelfSkeleton layout="covers" count={5} className="mt-6.5" />
       </section>
     );
 

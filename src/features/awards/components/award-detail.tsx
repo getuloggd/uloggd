@@ -25,6 +25,18 @@ import { ContentComments } from "@/features/comments/components/content-comments
 import { ShareButton } from "@/components/shared/share-button";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import * as Dialog from "@/components/ui/dialog";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogCloseClass,
+  dialogDescriptionClass,
+  dialogFooterBarClass,
+  dialogFooterClass,
+  dialogHeaderBarClass,
+  dialogMarkClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
 import { Tooltip } from "@/components/ui/tooltip";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
 import { SafeImage } from "@/features/media/components/safe-image";
@@ -727,11 +739,14 @@ export function AwardDetail({
       )}
       <Dialog.Root open={settings} onOpenChange={setSettings}>
         <Dialog.Portal>
-          <Dialog.Overlay className="create-list-overlay" />
-          <Dialog.Content className="create-list-dialog awards-create-dialog">
-            <header>
-              <div>
-                <Dialog.Title>
+          <Dialog.Overlay className={dialogBackdropClass()} />
+          {/* Flush: the settings inside carry their own 20px inset. */}
+          <Dialog.Content
+            className={dialogPopupClass({ size: "lg", inset: "flush" })}
+          >
+            <header className={dialogHeaderBarClass}>
+              <div className="min-w-0">
+                <Dialog.Title className={dialogTitleClass}>
                   {tri(
                     lang,
                     "Configurar edição",
@@ -739,7 +754,7 @@ export function AwardDetail({
                     "Configurar edición",
                   )}
                 </Dialog.Title>
-                <Dialog.Description>
+                <Dialog.Description className={dialogDescriptionClass}>
                   {tri(
                     lang,
                     "Personalize sua premiação.",
@@ -748,8 +763,12 @@ export function AwardDetail({
                   )}
                 </Dialog.Description>
               </div>
-              <Dialog.Close aria-label={t.close}>
-                <X size={18} />
+              <Dialog.Close
+                className={dialogCloseClass}
+                aria-label={t.close}
+                data-ui
+              >
+                <X size={18} aria-hidden />
               </Dialog.Close>
             </header>
             <form
@@ -778,7 +797,7 @@ export function AwardDetail({
               />
               {eligibilityChanged &&
                 doc.categories.some((c) => c.nominees.length > 0) && (
-                  <p className="awards-notice">
+                  <p className="awards-notice mx-5">
                     {tri(
                       lang,
                       "Ao aplicar uma nova base de jogos, as indicações e vencedores desta edição serão limpos para você escolher novamente.",
@@ -787,14 +806,14 @@ export function AwardDetail({
                     )}
                   </p>
                 )}
-              <footer>
-                <Dialog.Close className="awards-button">
+              <footer className={dialogFooterBarClass}>
+                <Dialog.Close className={dialogActionClass()} data-ui>
                   {t.cancel}
                 </Dialog.Close>
                 <button
                   type="submit"
-                  className="awards-button"
-                  data-primary
+                  className={dialogActionClass({ tone: "primary" })}
+                  data-ui
                   disabled={
                     settingsDoc.source === "LIST" && !settingsDoc.source_list_id
                   }
@@ -813,45 +832,54 @@ export function AwardDetail({
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="create-list-overlay" />
-          <Dialog.Content className="create-list-dialog">
-            <header>
-              <div>
-                <Dialog.Title>
-                  {tri(
-                    lang,
-                    "Excluir esta edição?",
-                    "Delete this edition?",
-                    "¿Eliminar esta edición?",
-                  )}
-                </Dialog.Title>
-                <Dialog.Description>
-                  {tri(
-                    lang,
-                    "Categorias, indicações e vencedores serão removidos permanentemente.",
-                    "Categories, nominees and winners will be permanently removed.",
-                    "Las categorías, nominaciones y ganadores se eliminarán permanentemente.",
-                  )}
-                </Dialog.Description>
-              </div>
-            </header>
+          <Dialog.Overlay className={dialogBackdropClass()} />
+          <Dialog.Content
+            className={dialogPopupClass({ size: "sm", tone: "danger" })}
+          >
+            <span className={dialogMarkClass({ tone: "danger" })} aria-hidden>
+              <Trash2 size={20} />
+            </span>
+            <div className="min-w-0">
+              <Dialog.Title className={dialogTitleClass}>
+                {tri(
+                  lang,
+                  "Excluir esta edição?",
+                  "Delete this edition?",
+                  "¿Eliminar esta edición?",
+                )}
+              </Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
+                {tri(
+                  lang,
+                  "Categorias, indicações e vencedores serão removidos permanentemente.",
+                  "Categories, nominees and winners will be permanently removed.",
+                  "Las categorías, nominaciones y ganadores se eliminarán permanentemente.",
+                )}
+              </Dialog.Description>
+            </div>
             {error && (
-              <p role="alert" className="awards-error">
+              <p role="alert" className="m-0 text-12 text-danger">
                 {error}
               </p>
             )}
-            <footer>
-              <Dialog.Close className="awards-button" disabled={pending}>
+            <footer className={dialogFooterClass}>
+              <Dialog.Close
+                className={dialogActionClass()}
+                disabled={pending}
+                data-ui
+              >
                 {t.cancel}
               </Dialog.Close>
               <button
                 type="button"
-                className="awards-button"
-                data-danger
+                className={dialogActionClass({ tone: "danger" })}
                 disabled={pending}
+                data-ui
                 onClick={() => void remove()}
               >
-                {pending && <LoaderCircle size={15} className="spin" />}
+                {pending && (
+                  <LoaderCircle size={15} className="spin" aria-hidden />
+                )}
                 {tri(
                   lang,
                   "Excluir edição",

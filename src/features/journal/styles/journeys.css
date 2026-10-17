@@ -470,11 +470,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.journey-studio-dialog {
-  width: min(720px, calc(100vw - 32px));
-  max-width: calc(100vw - 32px);
-  overflow-x: hidden;
-}
 .journey-studio-dialog .journey-editor {
   gap: 12px;
 }

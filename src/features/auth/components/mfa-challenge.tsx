@@ -71,9 +71,8 @@ const pickerClass =
 const optionItemClass = "group block min-w-max flex-1 rounded-8";
 
 /**
- * The look of a picker option, on an inner box: `.ui-radio-item` in
- * `lists/styles/formats.css` is unlayered and resets border, background and
- * font, so utilities on the item itself would lose to it.
+ * The look of a picker option, on a box inside the radio item, which only
+ * lays it out and carries `group` for its checked state.
  */
 const optionClass =
   "flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-8 px-2 text-12 font-semibold whitespace-nowrap text-dim transition-[background-color,color,box-shadow] duration-(--motion-quick) group-hover:text-fg group-data-checked:bg-panel group-data-checked:text-fg group-data-checked:shadow-[0_1px_2px_var(--shadow-soft)] pointer-coarse:min-h-11 [&>svg]:flex-none group-data-checked:[&>svg]:text-brand-bright";
@@ -306,7 +305,7 @@ export function MfaChallenge({
   return (
     <section className={mfaCardClass} aria-labelledby="mfa-title">
       <span
-        className={dialogMarkClass({ className: "size-14 rounded-14" })}
+        className={dialogMarkClass({ className: "size-14 rounded-16" })}
         aria-hidden
       >
         <ShieldCheck size={26} />

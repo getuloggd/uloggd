@@ -21,6 +21,7 @@ import { orderSessions } from "@/features/settings/components/session-settings";
 import { enabledHere } from "@/features/settings/components/push-settings";
 import { passkeyName } from "@/features/settings/components/passkey-settings";
 import { dialogPopupClass } from "@/components/ui/dialog-skin";
+import { settingsIconButtonClass } from "@/features/settings/components/settings-parts";
 
 const read = (file: string) =>
   readFile(new URL(`../../../../${file}`, import.meta.url), "utf8");
@@ -267,11 +268,13 @@ test("every touch target in these cards is at least 40px", async () => {
       `${name} has a short button`,
     );
   }
-  const parts = await component("settings-parts");
-  assert.match(
-    parts,
-    /grid size-10 flex-none place-items-center[^"]*pointer-coarse:size-11/,
-  );
+  // The icon button these cards share, now the site's (`iconButtonClass`):
+  // 40px, 44px under a finger, in every tone.
+  for (const tone of ["neutral", "danger"] as const) {
+    const icon = settingsIconButtonClass({ tone }).split(/\s+/);
+    for (const size of ["size-10", "pointer-coarse:size-11"])
+      assert.ok(icon.includes(size), `the ${tone} icon button lacks ${size}`);
+  }
 });
 
 test("the search reaches every tab, in any locale's words", () => {

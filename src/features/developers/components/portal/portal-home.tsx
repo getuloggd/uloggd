@@ -16,7 +16,7 @@ import {
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { RelativeTime } from "@/components/shared/relative-time";
-import { IconTile } from "@/components/shared/page-sections";
+import { IconTile, PageHeader } from "@/components/shared/page-sections";
 import { LoadError } from "@/components/ui/load-error";
 import { statusPillClass } from "@/components/ui/status-pill";
 import type { DeveloperApp } from "@/features/developers/app-types";
@@ -35,7 +35,6 @@ import {
   portalPrimary,
   portalSecondary,
   portalSectionTitle,
-  portalTitle,
 } from "./portal-ui";
 
 /** A row of the home's lists: an outline on the page, lit on hover. */
@@ -325,10 +324,14 @@ export function PortalHomeView({
     app.arcade ? [{ app, arcade: app.arcade }] : [],
   );
   const welcome = (
-    <h1 className={portalTitle}>
-      {t("Boas-vindas", "Welcome", "Bienvenida")}
-      {name ? `, ${name}` : ""}
-    </h1>
+    <PageHeader
+      title={
+        <>
+          {t("Boas-vindas", "Welcome", "Bienvenida")}
+          {name ? `, ${name}` : ""}
+        </>
+      }
+    />
   );
 
   // The guides need nothing read: only what the list decides waits for it.

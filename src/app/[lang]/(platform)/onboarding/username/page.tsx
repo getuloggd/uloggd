@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { UsernamePanel } from "@/features/auth/components/username-panel";
 import { BirthDatePanel } from "@/features/auth/components/birth-date-panel";
 import { serverApi, settleServer } from "@/server/api/api-server";
+import { AuthStepFrame } from "@/features/auth/components/auth-step-frame";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { privatePageMetadata } from "@/server/seo/seo";
 
@@ -36,12 +37,12 @@ export default async function Page({
   if (me.owner.username && age?.data.birth_date)
     redirect(games ? `/${lang}` : `/${lang}/onboarding/library`);
   return (
-    <main className="login-shell auth-single">
+    <AuthStepFrame>
       {me.owner.username ? (
         <BirthDatePanel lang={lang} />
       ) : (
         <UsernamePanel lang={lang} />
       )}
-    </main>
+    </AuthStepFrame>
   );
 }

@@ -5,9 +5,6 @@
   min-width: 0;
   color: var(--screen-white);
 }
-.awards-select-trigger {
-  font-size: 0.875rem;
-}
 .awards-select-menu {
   max-width: min(var(--anchor-width), calc(100vw - 24px));
   max-height: var(--available-height);
@@ -255,24 +252,6 @@
 .awards-error {
   color: var(--status-danger, #ed4245);
 }
-.awards-create-dialog {
-  width: min(600px, calc(100vw - 28px));
-}
-.awards-picker-dialog {
-  width: min(700px, calc(100vw - 28px));
-}
-/* The same title weight as every other dialog; it rendered in regular. */
-.awards-picker-dialog header h2,
-.awards-create-dialog header h2 {
-  font-size: 1.125rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-.awards-create-dialog header h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 .awards-form-fields {
   border: 0;
   padding: 0;
@@ -334,22 +313,6 @@
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
 }
-.awards-field > .editor-select-trigger {
-  width: 100%;
-  min-height: 42px;
-}
-.awards-create-dialog footer,
-.awards-picker-dialog footer {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  padding: 18px 20px;
-  border-top: 1px solid var(--shell-line);
-}
-.awards-create-dialog form > .awards-error,
-.awards-create-dialog form > .awards-notice {
-  margin: 0 20px 16px;
-}
 .awards-search {
   display: flex;
   align-items: center;
@@ -375,9 +338,6 @@
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
-}
-.awards-picker-dialog > .load-error {
-  margin: 0 20px 16px;
 }
 .awards-picker-grid {
   display: grid;
@@ -472,23 +432,6 @@
   font-size: 0.6875rem;
   line-height: 1.5;
 }
-.awards-picker-dialog .awards-help {
-  padding: 0 20px 12px;
-}
-/* "No games found" in the picker. It had no rule and rendered at 16px from
-   edge to edge of the dialog; now it sits in the body's inset like an empty
-   list. */
-.awards-empty {
-  margin: 4px 20px 20px;
-  padding: 22px 16px;
-  border: 1px dashed var(--surface-border);
-  border-radius: 10px;
-  color: var(--screen-muted);
-  font-size: 0.75rem;
-  line-height: 1.5;
-  text-align: center;
-  text-wrap: balance;
-}
 .awards-source-skeleton .skeleton-block {
   min-height: 46px;
   width: 100%;
@@ -571,10 +514,6 @@
   outline: 2px solid var(--brand-blurple-bright);
   outline-offset: 3px;
 }
-.awards-select-trigger:focus-visible {
-  outline: 2px solid var(--brand-blurple-bright);
-  outline-offset: 2px;
-}
 .awards-error {
   padding: 12px;
   border: 1px solid
@@ -588,16 +527,6 @@
   }
 }
 
-/* ── The shelf ────────────────────────────────────────────────────────────
-   The page is the lists page now (hero, toolbar, grid), so almost nothing
-   here is of its own. What is: the two actions under the hero's title. */
-.awards-shelf-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 14px;
-}
 /* ── An edition's page: the list page's header. ───────────────────────── */
 .awards-detail-header .list-detail-author > a > span img {
   width: 100%;
@@ -646,14 +575,6 @@
 
 /* ── The editor on a phone ─────────────────────────────────────────────── */
 @media (max-width: 620px) {
-  /* The bottom sheet is the full width of the screen. The dialog's own
-     width rule is for the centred version and was leaving a 28 px strip of
-     page down the right of the sheet. */
-  .awards-create-dialog,
-  .awards-picker-dialog {
-    width: 100%;
-  }
-
   .awards-detail .awards-nominees {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;

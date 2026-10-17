@@ -2,6 +2,16 @@
 import { useRef, useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
 import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogCloseClass,
+  dialogDescriptionClass,
+  dialogFooterBarClass,
+  dialogHeaderBarClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
+import {
   List,
   Search,
   X,
@@ -11,8 +21,10 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { useApi } from "@/shared/hooks/use-api";
+import { emptyStateClass } from "@/components/shared/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 export function AwardSourcePicker({
   value,
@@ -54,12 +66,16 @@ export function AwardSourcePicker({
         {name || title}
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="create-list-overlay" />
-        <Dialog.Content className="create-list-dialog awards-picker-dialog">
-          <header>
-            <div>
-              <Dialog.Title>{title}</Dialog.Title>
-              <Dialog.Description>
+        <Dialog.Overlay className={dialogBackdropClass()} />
+        {/* Flush: the search, the results and the empty line carry their
+            own 20px inset. */}
+        <Dialog.Content
+          className={dialogPopupClass({ size: "lg", inset: "flush" })}
+        >
+          <header className={dialogHeaderBarClass}>
+            <div className="min-w-0">
+              <Dialog.Title className={dialogTitleClass}>{title}</Dialog.Title>
+              <Dialog.Description className={dialogDescriptionClass}>
                 {tri(
                   lang,
                   "Somente jogos da lista escolhida poderão concorrer. A seleção acompanha as mudanças da lista.",
@@ -68,8 +84,12 @@ export function AwardSourcePicker({
                 )}
               </Dialog.Description>
             </div>
-            <Dialog.Close aria-label={t.close}>
-              <X size={18} />
+            <Dialog.Close
+              className={dialogCloseClass}
+              aria-label={t.close}
+              data-ui
+            >
+              <X size={18} aria-hidden />
             </Dialog.Close>
           </header>
           <label className="awards-search">
@@ -104,7 +124,9 @@ export function AwardSourcePicker({
               ))}
             </div>
           ) : answer.error ? (
-            <LoadError lang={lang} onRetry={answer.reload} />
+            <div className="mx-5 mb-4">
+              <LoadError lang={lang} onRetry={answer.reload} />
+            </div>
           ) : (
             <div
               className="awards-source-list"
@@ -127,7 +149,7 @@ export function AwardSourcePicker({
                 </button>
               ))}
               {!answer.payload?.data.length && (
-                <p className="awards-empty">
+                <p className={emptyStateClass({ variant: "inline" })}>
                   {tri(
                     lang,
                     "Nenhuma lista encontrada.",
@@ -138,10 +160,11 @@ export function AwardSourcePicker({
               )}
             </div>
           )}
-          <footer>
+          <footer className={cn(dialogFooterBarClass, "flex-row justify-end")}>
             <button
               type="button"
-              className="awards-button"
+              className={dialogActionClass()}
+              data-ui
               disabled={page === 1 || answer.loading}
               onClick={() => changePage(page - 1)}
             >
@@ -150,7 +173,8 @@ export function AwardSourcePicker({
             </button>
             <button
               type="button"
-              className="awards-button"
+              className={dialogActionClass()}
+              data-ui
               disabled={!answer.payload?.has_more || answer.loading}
               onClick={() => changePage(page + 1)}
             >

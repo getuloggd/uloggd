@@ -3,15 +3,12 @@
 import Link from "next/link";
 import { useEffect, type ReactNode } from "react";
 import { SearchX } from "lucide-react";
+import { emptyStateClass } from "@/components/shared/empty-state";
+import { IconTile, PageHeader } from "@/components/shared/page-sections";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import type { DeveloperAppDetail } from "@/features/developers/app-types";
 import { usePortalData } from "./portal-data";
-import {
-  portalCard,
-  portalLead,
-  portalPrimary,
-  portalTitle,
-} from "./portal-ui";
+import { portalCard, portalPrimary } from "./portal-ui";
 
 /** Which of an app's pages is waiting, for the shape its placeholder takes. */
 export type AppPageShape = "general" | "permissions" | "keys";
@@ -125,11 +122,27 @@ export function AppScreen({
     void loadApp(appId);
   }, [appId, loadApp]);
 
-  if (app === "missing")
-    return (
-      <div className="flex flex-col items-center gap-4 rounded-16 border border-dashed border-line-strong px-6 py-16 text-center">
-        <SearchX size={32} className="text-muted" aria-hidden />
-        <h1 className="text-20 font-semibold text-fg">
+  if (app === "missing") return <AppNotFound lang={lang} />;
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader title={title} lead={lead} />
+      {app ? children(app) : <AppPageSkeleton shape={shape} />}
+    </div>
+  );
+}
+
+/**
+ * An app page whose app is not the reader's, or does not exist: the site's
+ * page-level empty state (`emptyStateClass`), drawn here with its own
+ * elements because its title is the page's title, an h1, which `EmptyState`
+ * does not draw. The Arcade pages answer the same way (`ArcadeScreen`).
+ */
+export function AppNotFound({ lang }: { lang: UiLang }) {
+  return (
+    <div className={emptyStateClass()}>
+      <IconTile icon={SearchX} size="lg" />
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <h1 className="m-0 text-17 font-semibold text-balance text-fg">
           {tri(
             lang,
             "Aplicativo não encontrado",
@@ -137,7 +150,7 @@ export function AppScreen({
             "Aplicación no encontrada",
           )}
         </h1>
-        <p className="max-w-[420px] text-14 leading-relaxed text-dim">
+        <p className="m-0 max-w-[420px] text-14 leading-relaxed text-pretty text-dim">
           {tri(
             lang,
             "Ele não existe, ou não é seu.",
@@ -145,27 +158,19 @@ export function AppScreen({
             "No existe, o no es tuya.",
           )}
         </p>
-        <Link
-          className={portalPrimary}
-          href={`/${lang}/developers/applications`}
-          data-ui
-        >
-          {tri(
-            lang,
-            "Ver meus aplicativos",
-            "See my applications",
-            "Ver mis aplicaciones",
-          )}
-        </Link>
       </div>
-    );
-  return (
-    <div className="flex flex-col gap-6">
-      <header className="flex max-w-[720px] flex-col gap-2">
-        <h1 className={portalTitle}>{title}</h1>
-        <p className={portalLead}>{lead}</p>
-      </header>
-      {app ? children(app) : <AppPageSkeleton shape={shape} />}
+      <Link
+        className={portalPrimary}
+        href={`/${lang}/developers/applications`}
+        data-ui
+      >
+        {tri(
+          lang,
+          "Ver meus aplicativos",
+          "See my applications",
+          "Ver mis aplicaciones",
+        )}
+      </Link>
     </div>
   );
 }

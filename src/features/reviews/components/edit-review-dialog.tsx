@@ -1,7 +1,13 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
-import { X } from "lucide-react";
+import {
+  reviewStudioDialogClass,
+  reviewStudioHeaderClass,
+  reviewStudioTitleClass,
+} from "@/features/reviews/review-studio-dialog";
+import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import { EditorDialogHeader } from "@/components/shared/editor-dialog";
 import { useRouter } from "next/navigation";
 import { api, settle } from "@/shared/api/api-client";
 import { useState } from "react";
@@ -78,24 +84,24 @@ export function EditReviewDialog({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="drawer-backdrop" />
+        <Dialog.Overlay className={dialogBackdropClass()} />
         <Dialog.Content
-          className="social-editor-dialog review-studio-dialog"
+          className={reviewStudioDialogClass}
           aria-describedby={undefined}
         >
-          <header>
-            <div>
-              <span>
-                {tri(lang, "Editar avaliação", "Edit review", "Editar reseña")}
-              </span>
-              <Dialog.Title>
-                {entry.game?.name ?? slugTitle(entry.gameSlug)}
-              </Dialog.Title>
-            </div>
-            <Dialog.Close aria-label={t.close} disabled={pending}>
-              <X size={19} />
-            </Dialog.Close>
-          </header>
+          <EditorDialogHeader
+            kicker={tri(
+              lang,
+              "Editar avaliação",
+              "Edit review",
+              "Editar reseña",
+            )}
+            title={entry.game?.name ?? slugTitle(entry.gameSlug)}
+            closeLabel={t.close}
+            disabled={pending}
+            className={reviewStudioHeaderClass}
+            titleClassName={reviewStudioTitleClass}
+          />
           <ReviewStudioForm
             lang={lang}
             platforms={entry.platform ? [entry.platform] : []}

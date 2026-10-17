@@ -155,14 +155,14 @@ export function deviceFrame(device: Device, available: number) {
 }
 
 /**
- * The page's side margin on a device, as the public page has it: 16px on a
- * phone, 24px on a tablet, 36px on a desktop (`.profile-page`'s steps), and
- * 16px everywhere on a wide page. The banner bleeds into it, so the canvas
- * frame draws it too.
+ * The page's side margin on a device, as the public page has it: 12px on a
+ * phone, 24px on a tablet, 32px on a desktop (`.profile-page`'s steps, the
+ * gutters of every page), and 12px everywhere on a wide page. The banner
+ * bleeds into it, so the canvas frame draws it too.
  */
 export function pageGutter(device: Device, page: Pick<LayoutPage, "width">) {
-  if (page.width === "wide") return 16;
-  return device === "desktop" ? 36 : device === "tablet" ? 24 : 16;
+  if (page.width === "wide") return 12;
+  return device === "desktop" ? 32 : device === "tablet" ? 24 : 12;
 }
 
 /** The frame's own border, around the page and its margins. */

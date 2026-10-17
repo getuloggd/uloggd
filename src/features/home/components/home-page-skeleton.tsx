@@ -1,23 +1,29 @@
+import { sectionTitleClass } from "@/components/shared/page-sections";
 import { cn } from "@/shared/utils/utils";
 import { HighlightListsSkeleton } from "./highlight-lists-skeleton";
 import { HighlightShotsSkeleton } from "./highlight-shots-skeleton";
+import { homeSectionRowClass } from "./home-ui";
 import { ShelfSkeleton } from "./shelf-skeleton";
 
 /**
  * A section heading while the route waits: the heading's own element, so the
  * line is its height, with a bar where the words go. The route's loading
  * state is not given the locale, and the words arrive with the page a moment
- * later in the same place.
+ * later in the same place. The title is a flex row, so the bar sits in a
+ * span of its own: a flex item with a line in it is the line's height, and
+ * the bar alone would be its own 0.9em.
  */
 function HeadingBar({ width = "w-44" }: { width?: string }) {
   return (
-    <h2>
-      <span
-        className={cn(
-          "skeleton-block inline-block h-[0.9em] max-w-full rounded-6 align-[-0.1em]",
-          width,
-        )}
-      />
+    <h2 className={sectionTitleClass}>
+      <span className="min-w-0">
+        <span
+          className={cn(
+            "skeleton-block inline-block h-[0.9em] max-w-full rounded-6 align-[-0.1em]",
+            width,
+          )}
+        />
+      </span>
     </h2>
   );
 }
@@ -65,27 +71,28 @@ export function HomePageSkeleton() {
             <span className="skeleton-block h-10 w-44 rounded-8 max-sm:w-full" />
           </div>
         </header>
+        {/* The rows' links reach past their row (homeSectionLinkClass), so a
+            row is its title's line with or without them, and a bar stands in
+            for the links. */}
         <div className="home-community-highlights">
           <section className="home-highlight-lists">
-            <div className="home-section-heading">
+            <div className={homeSectionRowClass}>
               <HeadingBar />
-              <span className="skeleton-block h-3 w-24 rounded-4" />
+              <span className="skeleton-block h-3 w-24 flex-none rounded-4" />
             </div>
             <HighlightListsSkeleton />
           </section>
           <section className="home-highlight-shots">
-            <div className="home-section-heading">
+            <div className={homeSectionRowClass}>
               <HeadingBar width="w-52" />
             </div>
             <HighlightShotsSkeleton />
           </section>
         </div>
         <section className="home-reviews-section">
-          <div className="home-section-heading">
-            <div>
-              <HeadingBar width="w-48" />
-            </div>
-            <span className="skeleton-block h-3 w-16 rounded-4" />
+          <div className={homeSectionRowClass}>
+            <HeadingBar width="w-48" />
+            <span className="skeleton-block h-3 w-16 flex-none rounded-4" />
           </div>
           <ShelfSkeleton layout="reviews" count={4} />
         </section>

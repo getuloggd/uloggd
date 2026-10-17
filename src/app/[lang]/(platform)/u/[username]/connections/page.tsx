@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PageHeader } from "@/components/shared/page-sections";
 import { ConnectionsList } from "@/features/connections/components/connections-list";
 import { getPublicProfile } from "@/features/profile/server/profiles";
 import { serverApi } from "@/server/api/api-server";
@@ -68,16 +69,15 @@ export default async function ProfileConnectionsPage({ params }: Props) {
 
   return (
     <main className="social-page profile-subpage">
-      <header className="profile-subpage-header">
-        <h1>
-          {tri(
-            lang,
-            `Conexões de ${name}`,
-            `${name}'s connections`,
-            `Conexiones de ${name}`,
-          )}
-        </h1>
-      </header>
+      <PageHeader
+        title={tri(
+          lang,
+          `Conexões de ${name}`,
+          `${name}'s connections`,
+          `Conexiones de ${name}`,
+        )}
+        className="mb-6"
+      />
       <ConnectionsList
         username={profile.username}
         lang={lang}

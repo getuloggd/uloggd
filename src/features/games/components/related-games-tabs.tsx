@@ -1,10 +1,12 @@
 "use client";
 
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
+import { sectionTitleClass } from "@/components/shared/page-sections";
 import { useState } from "react";
 import type { Game, GameDetail } from "@/integrations/igdb/igdb";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { gameSectionRowClass } from "./game-ui";
 
 export type SavedState = {
   status:
@@ -55,17 +57,15 @@ export function RelatedGamesTabs({
 
   return (
     <section className="game-section game-related-section" id="related">
-      <header className="game-section-heading">
-        <div>
-          <h2>
-            {tri(
-              lang,
-              "Jogos relacionados",
-              "Related games",
-              "Juegos relacionados",
-            )}
-          </h2>
-        </div>
+      <header className={gameSectionRowClass}>
+        <h2 className={sectionTitleClass}>
+          {tri(
+            lang,
+            "Jogos relacionados",
+            "Related games",
+            "Juegos relacionados",
+          )}
+        </h2>
       </header>
       <div
         className={tabBarClass({ className: "-mt-1 mb-4.5 w-full" })}
