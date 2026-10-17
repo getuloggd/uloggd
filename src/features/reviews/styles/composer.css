@@ -93,14 +93,6 @@ never the tracking violet. */
 .review-writing-field .md-editor-write {
   min-height: 190px;
 }
-.social-editor-dialog.review-studio-dialog {
-  width: min(780px, calc(100vw - 32px));
-  max-width: calc(100vw - 32px);
-  overflow-x: hidden;
-}
-.review-studio-dialog > header {
-  flex: none;
-}
 .review-history-strip {
   display: grid;
   flex: none;
@@ -717,29 +709,6 @@ never the tracking violet. */
   .review-writing-field .md-editor-stage,
   .review-writing-field .md-editor-write {
     min-height: 164px;
-  }
-  .social-editor-dialog.review-studio-dialog {
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: 100dvw;
-    max-width: 100dvw;
-    height: min(88dvh, 760px);
-    max-height: calc(100dvh - max(24px, env(safe-area-inset-top)));
-    margin: 0;
-    border-radius: 14px 14px 0 0;
-    transform: none;
-  }
-  .review-studio-dialog > header {
-    padding: 14px 16px;
-  }
-  .review-studio-dialog > header h2 {
-    max-width: calc(100vw - 126px);
-    overflow: hidden;
-    font-size: 1rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .social-editor-dialog.review-studio-dialog
     .social-editor-form

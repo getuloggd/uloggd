@@ -189,7 +189,12 @@ test("showcase overlays and card list actions share the intended surfaces", asyn
   assert.match(quickActions, /side = "right"/);
   assert.match(listDialog, /\/api\/lists\/options\?gameId=\$\{game\.id\}/);
   assert.doesNotMatch(listDialog, /supabase\.auth\.getUser/);
-  assert.match(listDialog, /game-list-dialog-backdrop/);
+  // The dialog it opens is on the skin, whose backdrop and popup sit in the
+  // dialog layer, under the menus above.
+  assert.match(
+    listDialog,
+    /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\} \/>/,
+  );
   // A list that already holds the game is marked as such, and pressing it
   // takes the game out: each row is a toggle now, saved at once, not a
   // radio choice where a member list could only be shown disabled.

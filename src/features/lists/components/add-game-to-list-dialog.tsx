@@ -1,6 +1,9 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
+import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import { EditorDialogHeader } from "@/components/shared/editor-dialog";
+import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import {
   ArrowUpRight,
   Check,
@@ -457,14 +460,14 @@ export function AddGameToListDialog({
     <Dialog.Root open={dialogOpen} onOpenChange={changeOpen}>
       {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
       <Dialog.Portal>
-        <Dialog.Overlay className="drawer-backdrop game-list-dialog-backdrop" />
+        <Dialog.Overlay className={dialogBackdropClass()} />
         <Dialog.Content
-          className="social-editor-dialog game-list-dialog"
+          className={editorDialogClass({ className: "game-list-dialog" })}
           aria-describedby={undefined}
         >
-          <header>
-            <div>
-              <span>
+          <EditorDialogHeader
+            kicker={
+              <>
                 {tri(
                   lang,
                   "Adicionar à lista",
@@ -474,18 +477,15 @@ export function AddGameToListDialog({
                 {game.releaseYear ? (
                   <>
                     {" · "}
-                    <time className="social-editor-year">
-                      {game.releaseYear}
-                    </time>
+                    <time>{game.releaseYear}</time>
                   </>
                 ) : null}
-              </span>
-              <Dialog.Title>{game.name}</Dialog.Title>
-            </div>
-            <Dialog.Close aria-label={t.close} disabled={busy}>
-              <X size={19} />
-            </Dialog.Close>
-          </header>
+              </>
+            }
+            title={game.name}
+            closeLabel={t.close}
+            disabled={busy}
+          />
           <div className="social-editor-form">
             <p className="sr-only" role="status" aria-live="polite">
               {announcement}

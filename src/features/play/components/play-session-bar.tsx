@@ -1,6 +1,9 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
+import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import { EditorDialogHeader } from "@/components/shared/editor-dialog";
+import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import { playtimeClock } from "@/features/play/playtime";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SafeImage } from "@/features/media/components/safe-image";
@@ -13,7 +16,6 @@ import {
   Pencil,
   Square,
   Trash2,
-  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -544,27 +546,24 @@ export function PlaySessionBar({
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="drawer-backdrop" />
+          <Dialog.Overlay className={dialogBackdropClass()} />
           <Dialog.Content
-            className="social-editor-dialog play-close-dialog"
+            className={editorDialogClass({
+              size: "md",
+              className: "play-close-dialog",
+            })}
             aria-describedby={undefined}
           >
-            <header>
-              <div>
-                <Dialog.Title>
-                  {tri(
-                    lang,
-                    "Encerrar a sessão",
-                    "Finish the session",
-                    "Terminar la sesión",
-                  )}
-                </Dialog.Title>
-                <span>{closing?.title}</span>
-              </div>
-              <Dialog.Close aria-label={t.close}>
-                <X size={18} />
-              </Dialog.Close>
-            </header>
+            <EditorDialogHeader
+              title={tri(
+                lang,
+                "Encerrar a sessão",
+                "Finish the session",
+                "Terminar la sesión",
+              )}
+              note={closing?.title}
+              closeLabel={t.close}
+            />
             <div className="social-editor-form">
               <label>
                 <span>{tri(lang, "Minutos", "Minutes", "Minutos")}</span>

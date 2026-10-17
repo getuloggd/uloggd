@@ -1,19 +1,3 @@
-/* Without these the close control looked inert next to every other dialog's. */
-.social-editor-dialog > header button:hover {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.social-editor-dialog > header time {
-  margin-left: auto;
-  color: var(--screen-muted);
-  font: 400 0.75rem var(--interface-font-family);
-}
-/* A year in the line above the game's name, not against the close button. */
-.social-editor-dialog > header .social-editor-year {
-  margin-left: 0;
-  color: inherit;
-  font: inherit;
-}
 /* The sticky footer and the step bar bleed to the form's edges with negative
    margins. Hard-coding 20px there meant they overhung by 8px once the journey
    editor tightened its padding on mobile, visibly misaligned, and enough to
@@ -1154,29 +1138,6 @@
   .social-form-row {
     grid-template-columns: 1fr;
   }
-  /* As a bottom sheet the dialog spans the viewport, so any desktop
-     `max-width` has to be released here, leaving one pinned the sheet to the
-     left edge with a gap down the right side.
-
-     The class is doubled to raise specificity on purpose. Per-dialog width
-     caps live in route stylesheets that load after this file, so at equal
-     specificity source order handed them the win and the sheet ended up
-     left-aligned. This has now caused that bug three times. */
-  .social-editor-dialog.social-editor-dialog {
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    max-width: 100%;
-    max-height: calc(100dvh - 28px);
-    border-radius: 14px 14px 0 0;
-    transform: none;
-    animation-name: sheet-rise-in;
-  }
-  .social-editor-dialog[data-closed] {
-    animation-name: modal-sheet-out;
-  }
   .activity-body > header time {
     flex: none;
     margin-top: 2px;
@@ -1571,7 +1532,6 @@ html
     .cover-modal,
     .cookie-modal,
     .verified-dialog,
-    .social-editor-dialog,
     .notification-dialog
   )[data-open] {
   animation-duration: var(--motion-normal);
@@ -1585,7 +1545,6 @@ html
     .cover-modal,
     .cookie-modal,
     .verified-dialog,
-    .social-editor-dialog,
     .notification-dialog
   )[data-closed] {
   animation-duration: var(--motion-quick);

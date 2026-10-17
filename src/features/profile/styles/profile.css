@@ -3127,9 +3127,6 @@ a.year-top-game:hover .year-top-copy strong {
 /* Sending minerals, from somebody else's profile.
    The dialog body is a `.social-editor-form`, so padding, field rhythm and
    footer come from the shared base; only the rows below are its own. */
-.send-minerals-dialog {
-  width: min(460px, calc(100vw - 32px));
-}
 .send-minerals-dialog .social-editor-form > footer {
   display: flex;
   justify-content: flex-end;

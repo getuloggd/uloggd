@@ -1,6 +1,9 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
+import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import { EditorDialogHeader } from "@/components/shared/editor-dialog";
+import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import { SafeImage } from "@/features/media/components/safe-image";
 import { LoadError } from "@/components/ui/load-error";
 import { useCatalogSearch } from "@/features/catalog/use-catalog-search";
@@ -111,21 +114,15 @@ export function ListAddGame({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="drawer-backdrop" />
+        <Dialog.Overlay className={dialogBackdropClass()} />
         <Dialog.Content
-          className="social-editor-dialog list-add-game-dialog"
+          className={editorDialogClass({ className: "list-add-game-dialog" })}
           aria-describedby={undefined}
         >
-          <header>
-            <div>
-              <Dialog.Title>
-                {tri(lang, "Adicionar jogos", "Add games", "Añadir juegos")}
-              </Dialog.Title>
-            </div>
-            <Dialog.Close aria-label={t.close}>
-              <X size={19} />
-            </Dialog.Close>
-          </header>
+          <EditorDialogHeader
+            title={tri(lang, "Adicionar jogos", "Add games", "Añadir juegos")}
+            closeLabel={t.close}
+          />
           <div className="list-add-game">
             <label>
               <Search size={15} />

@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { dialogHeaderBarClass } from "@/components/ui/dialog-skin";
+import {
+  reviewStudioDialogClass,
+  reviewStudioHeaderClass,
+} from "@/features/reviews/review-studio-dialog";
 
 test.beforeEach(async ({ page }) => {
   page.on("pageerror", (error) =>
@@ -230,12 +235,15 @@ test("contains intrinsic review-editor width inside the mobile sheet", async ({
 }, testInfo) => {
   test.skip(!testInfo.project.name.startsWith("mobile"));
   await page.goto("/pt-BR");
-  await page.evaluate(() => {
-    const fixture = document.createElement("div");
-    fixture.className = "social-editor-dialog review-studio-dialog";
-    fixture.setAttribute("data-testid", "review-sheet-fixture");
-    fixture.innerHTML = `
-      <header><div><span>Editar avaliação</span><h2>The Legend of Zelda: Ocarina of Time</h2></div><button>×</button></header>
+  // The studio's own popup and header classes (the dialog skin's phone
+  // sheet), so the sheet measured is the one the editor opens in.
+  await page.evaluate(
+    ({ popup, header }) => {
+      const fixture = document.createElement("div");
+      fixture.className = popup;
+      fixture.setAttribute("data-testid", "review-sheet-fixture");
+      fixture.innerHTML = `
+      <header class="${header}"><div><span>Editar avaliação</span><h2>The Legend of Zelda: Ocarina of Time</h2></div><button>×</button></header>
       <form class="social-editor-form">
         <nav class="review-section-tabs">
           <button><svg></svg><span>Avaliação</span></button>
@@ -255,8 +263,13 @@ test("contains intrinsic review-editor width inside the mobile sheet", async ({
         </div>
         <footer class="review-action-bar"><span class="review-action-status"></span><button>Cancelar</button><button type="submit">Salvar alterações</button></footer>
       </form>`;
-    document.body.append(fixture);
-  });
+      document.body.append(fixture);
+    },
+    {
+      popup: reviewStudioDialogClass,
+      header: `${dialogHeaderBarClass} ${reviewStudioHeaderClass}`,
+    },
+  );
 
   const geometry = await page.evaluate(() => {
     const viewportWidth = window.innerWidth;

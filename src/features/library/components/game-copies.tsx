@@ -1,6 +1,9 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
+import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import { EditorDialogHeader } from "@/components/shared/editor-dialog";
+import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import * as Select from "@/components/ui/select";
 import { selectTriggerClass } from "@/components/ui/field";
 import {
@@ -11,7 +14,6 @@ import {
   Pencil,
   Plus,
   Trash2,
-  X,
 } from "lucide-react";
 import { useState } from "react";
 import { api, settle, isReadAccessFailure } from "@/shared/api/api-client";
@@ -449,31 +451,29 @@ export function GameCopies({
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="drawer-backdrop" />
+          <Dialog.Overlay className={dialogBackdropClass()} />
           <Dialog.Content
-            className="social-editor-dialog game-copy-dialog"
+            className={editorDialogClass({
+              size: "md",
+              className: "game-copy-dialog",
+            })}
             aria-describedby={undefined}
           >
-            <header>
-              <div>
-                <Dialog.Title>
-                  {draft.id
-                    ? tri(lang, "Editar cópia", "Edit copy", "Editar copia")
-                    : tri(lang, "Nova cópia", "New copy", "Nueva copia")}
-                </Dialog.Title>
-                <span>
-                  {tri(
-                    lang,
-                    "Só a plataforma já basta.",
-                    "The platform alone is enough.",
-                    "Solo la plataforma ya basta.",
-                  )}
-                </span>
-              </div>
-              <Dialog.Close aria-label={t.close} disabled={pending}>
-                <X size={18} />
-              </Dialog.Close>
-            </header>
+            <EditorDialogHeader
+              title={
+                draft.id
+                  ? tri(lang, "Editar cópia", "Edit copy", "Editar copia")
+                  : tri(lang, "Nova cópia", "New copy", "Nueva copia")
+              }
+              note={tri(
+                lang,
+                "Só a plataforma já basta.",
+                "The platform alone is enough.",
+                "Solo la plataforma ya basta.",
+              )}
+              closeLabel={t.close}
+              disabled={pending}
+            />
             <div className="social-editor-form">
               <label>
                 <span>{t.platform}</span>

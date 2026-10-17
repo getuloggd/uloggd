@@ -1,12 +1,14 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
+import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import { EditorDialogHeader } from "@/components/shared/editor-dialog";
+import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import type { CommentScope } from "@/features/privacy/comment-scope";
 import type { Visibility } from "@/features/privacy/visibility";
 import {
   FolderClosed,
   FolderOpen,
-  ListOrdered,
   LoaderCircle,
   Settings2,
   Trash2,
@@ -17,7 +19,7 @@ import { api } from "@/shared/api/api-client";
 import { useApi } from "@/shared/hooks/use-api";
 import { LoadError } from "@/components/ui/load-error";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Switch } from "@/components/ui/switch";
+import { ListRankSwitch } from "./list-rank-switch";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
 import {
   CommunityScopeSelect,
@@ -180,31 +182,23 @@ export function ListOwnerControls({
       </div>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="drawer-backdrop" />
-          <Dialog.Content className="social-editor-dialog">
-            <header>
-              <div>
-                <Dialog.Title>
-                  {tri(
-                    lang,
-                    "Configurações da lista",
-                    "List settings",
-                    "Configuración de la lista",
-                  )}
-                </Dialog.Title>
-                <Dialog.Description>
-                  {tri(
-                    lang,
-                    "Nome, descrição, formato e visibilidade.",
-                    "Name, description, format, and visibility.",
-                    "Nombre, descripción, formato y visibilidad.",
-                  )}
-                </Dialog.Description>
-              </div>
-              <Dialog.Close aria-label={t.close}>
-                <X size={19} />
-              </Dialog.Close>
-            </header>
+          <Dialog.Overlay className={dialogBackdropClass()} />
+          <Dialog.Content className={editorDialogClass()}>
+            <EditorDialogHeader
+              title={tri(
+                lang,
+                "Configurações da lista",
+                "List settings",
+                "Configuración de la lista",
+              )}
+              description={tri(
+                lang,
+                "Nome, descrição, formato e visibilidade.",
+                "Name, description, format, and visibility.",
+                "Nombre, descripción, formato y visibilidad.",
+              )}
+              closeLabel={t.close}
+            />
             <form action={update} className="social-editor-form">
               <label>
                 <span>{t.name}</span>
@@ -227,27 +221,11 @@ export function ListOwnerControls({
               {/* A tierlist ranks through its tiers, so it never shows the
                   numbered-ranking switch. */}
               {!isTierlist && (
-                <div className="create-list-rank-toggle">
-                  <span>
-                    <ListOrdered size={16} aria-hidden />
-                    <span>
-                      <strong>{t.rank}</strong>
-                      <small>
-                        {tri(
-                          lang,
-                          "Numera do melhor ao pior; você define a posição.",
-                          "Numbers from best to worst; you set the position.",
-                          "Numera del mejor al peor; tú defines la posición.",
-                        )}
-                      </small>
-                    </span>
-                  </span>
-                  <Switch
-                    checked={ranked}
-                    onCheckedChange={setRanked}
-                    aria-label={t.rank}
-                  />
-                </div>
+                <ListRankSwitch
+                  lang={lang}
+                  checked={ranked}
+                  onCheckedChange={setRanked}
+                />
               )}
               <label>
                 <span>{t.visibility}</span>

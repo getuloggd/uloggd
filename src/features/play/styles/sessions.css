@@ -343,9 +343,6 @@
   background: var(--state-completed-bg);
   color: var(--screen-white);
 }
-.play-close-dialog {
-  width: min(460px, calc(100vw - 32px));
-}
 /* Prefixed: `.social-editor-form label` is a grid, and a checkbox row that
    inherits it puts a full-width box above the words. */
 .social-editor-form .play-close-finished {
@@ -642,9 +639,6 @@
   border-style: dashed;
   background: none;
   color: var(--screen-muted);
-}
-.journey-details-dialog {
-  width: min(480px, calc(100vw - 32px));
 }
 .journey-details-dates {
   display: grid;

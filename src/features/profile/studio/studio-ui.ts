@@ -29,9 +29,13 @@ export const panelHeadingClass =
 export const overlayClass =
   "fixed inset-0 z-(--layer-dialog-backdrop) bg-(--overlay-scrim) backdrop-blur-[3px] transition-opacity duration-(--motion-enter) data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
 
-/** A centred dialog: confirmations, the conflict. */
+/**
+ * A centred dialog: confirmations, the conflict. Studio's own, on its editor
+ * surface (`bg-overlay`), not the site's skin; its corners are the 16px every
+ * dialog has.
+ */
 export const dialogClass =
-  "fixed top-1/2 left-1/2 z-(--layer-dialog) flex w-[min(440px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-14 border border-control bg-overlay p-5 text-fg shadow-[0_24px_70px_var(--overlay-shadow)] outline-0 transition-[opacity,scale] duration-(--motion-normal) data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0";
+  "fixed top-1/2 left-1/2 z-(--layer-dialog) flex w-[min(440px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-16 border border-control bg-overlay p-5 text-fg shadow-[0_24px_70px_var(--overlay-shadow)] outline-0 transition-[opacity,scale] duration-(--motion-normal) data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0";
 
 /** A bottom sheet on a phone or tablet: Add, Layers, Properties. */
 export const sheetClass =

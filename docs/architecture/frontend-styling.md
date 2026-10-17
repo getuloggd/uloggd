@@ -244,9 +244,8 @@ exported as class strings (`switchClass`, `checkboxClass`, `radioItemClass`,
 `ui-radio-item`, `ui-toggle` and their parts are hooks for the specs only: no
 stylesheet may name them (`choice-controls.test.mts`), since an unlayered
 rule would take the look back from the component and from its caller's
-classes. The one exception left is the create-list dialog's format cards
-(`.create-list-mode > .ui-radio-item` in `lists/styles/formats.css`), which
-go when that dialog moves onto the skin, and the test's exception with them.
+classes. The create-list dialog's format cards, the last to draw on the
+radio item from a sheet, are utilities on the item now.
 Every state holds 3:1 against what it sits on, in all four themes
 (the owner's rule of 2026-10-16, after the light theme's switch off showed a
 white thumb on a pale track):
@@ -475,11 +474,34 @@ Dialogs: `components/ui/dialog.tsx` stays unstyled, because forty callers
 pass their own classes and a default would restyle all of them. The site's
 skin is opt-in from `components/ui/dialog-skin.ts` (plain functions, so a
 Server Component can call them): `dialogBackdropClass()`,
-`dialogPopupClass({ size, tone })` (a bottom sheet with the safe-area inset on
-a phone, a centred card from 621px; `tone: "danger"` for confirmations that
-destroy), the header, title, description, close, mark, footer and
-`dialogActionClass({ tone })`. Use it for any dialog being migrated instead
-of writing another skin. Short states beside a name ("Ativa", "esta sessão")
+`dialogPopupClass({ size, tone, inset })` (a bottom sheet with the safe-area
+inset on a phone, a centred card at 16px from 621px; `tone: "danger"` for
+confirmations that destroy), the header, title, description, close, mark,
+footer and `dialogActionClass({ tone })`. Use it for any dialog being
+migrated instead of writing another skin. `inset: "flush"` drops the popup's
+padding for an editor whose parts carry their own inset, between
+`dialogHeaderBarClass` and `dialogFooterBarClass` (the header and the footer
+as bars with a divider; the footer bar keeps the home indicator's inset on a
+phone). A dialog's width is a utility on the popup (`sm:w-[...]`), never a
+stylesheet rule: an unlayered width beats the sheet's and pins it to the
+left edge, which happened three times.
+
+On the skin (2026-10-16): Settings', the moderation console's, the portal's
+and Arcade's dialogs, sharing and a list's members, the comment wall's
+notice and block question, making a list, the awards' five, and the
+editors. The editors (a review and the game's studio, a journey and its
+days, a copy, a list's settings, note, collaborators and folders, adding to
+a list, closing a session, sending minerals) open on `editorDialogClass()`
+(`components/shared/editor-dialog-class.ts`: flush, the frame never
+scrolling) under `EditorDialogHeader` (`components/shared/
+editor-dialog.tsx`). Their bodies are still `.social-editor-form`, from
+`lists/styles/editor-controls.css`, scoped under `social-editor-dialog`,
+which stays on the popup as a hook for the specs and those rules only, as
+`review-studio-dialog`, `journey-details-dialog`, `play-close-dialog`,
+`game-copy-dialog` and `list-folders-dialog` do. The review studio's popup is
+`reviewStudioDialogClass` (`features/reviews/review-studio-dialog.ts`), of a
+definite height on a phone. Studio keeps its own centred `dialogClass` on its
+editor surface, at 16px. Short states beside a name ("Ativa", "esta sessão")
 use `statusPillClass({ tone })` from `components/ui/status-pill.ts`.
 
 Settings: the page frame, tab row and most tabs and dialogs are utilities;

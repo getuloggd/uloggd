@@ -300,3 +300,100 @@ test("a flush popup is the skin's frame without its padding, its bars inset by 2
     /pb-\[max\(18px,env\(safe-area-inset-bottom\)\)\]/,
   );
 });
+
+test("the editors open on the skin, keeping social-editor-dialog only as a hook", async () => {
+  // Thirteen editors wore `.social-editor-dialog`: a 14px card with its own
+  // phone sheet, which per-dialog widths in later stylesheets undid three
+  // times. Each is the skin's flush popup now, its width a utility.
+  const editors: Record<string, RegExp> = {
+    "src/features/activity/components/activity-entry-actions.tsx":
+      /editorDialogClass\(\)/,
+    "src/features/journal/components/game-log-actions.tsx":
+      /reviewStudioDialogClass[\s\S]*editorDialogClass\(\{[\s\S]*"journey-studio-dialog sm:w-\[min\(720px,calc\(100vw-32px\)\)\]"/,
+    "src/features/journal/components/journey-details.tsx":
+      /editorDialogClass\(\{\s*size: "md",\s*className: "journey-details-dialog",?\s*\}\)/,
+    "src/features/library/components/game-copies.tsx":
+      /editorDialogClass\(\{\s*size: "md",\s*className: "game-copy-dialog",?\s*\}\)/,
+    "src/features/lists/components/add-game-to-list-dialog.tsx":
+      /editorDialogClass\(\{ className: "game-list-dialog" \}\)/,
+    "src/features/lists/components/list-add-game.tsx":
+      /editorDialogClass\(\{ className: "list-add-game-dialog" \}\)/,
+    "src/features/lists/components/list-collaborators.tsx":
+      /editorDialogClass\(\{ className: "list-collab-dialog" \}\)/,
+    "src/features/lists/components/list-folders-bar.tsx":
+      /"list-folders-dialog grid grid-rows-\[auto_minmax\(0,1fr\)_auto\]"/,
+    "src/features/lists/components/list-item-tools.tsx":
+      /editorDialogClass\(\)/,
+    "src/features/lists/components/list-owner-controls.tsx":
+      /editorDialogClass\(\)/,
+    "src/features/play/components/play-session-bar.tsx":
+      /editorDialogClass\(\{\s*size: "md",\s*className: "play-close-dialog",?\s*\}\)/,
+    "src/features/reviews/components/edit-review-dialog.tsx":
+      /className=\{reviewStudioDialogClass\}/,
+    "src/features/wallet/components/send-minerals.tsx":
+      /editorDialogClass\(\{\s*size: "md",\s*className: "send-minerals-dialog",?\s*\}\)/,
+  };
+  for (const [file, frame] of Object.entries(editors)) {
+    const source = await read(file);
+    assert.match(
+      source,
+      /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\} \/>/,
+      file,
+    );
+    assert.match(source, frame, file);
+    assert.match(source, /<EditorDialogHeader\b/, file);
+    assert.doesNotMatch(
+      source,
+      /drawer-backdrop|className="social-editor-dialog|social-editor-year/,
+      file,
+    );
+  }
+  // The list's settings rank the way a new list does.
+  assert.match(
+    await read("src/features/lists/components/list-owner-controls.tsx"),
+    /<ListRankSwitch\b/,
+  );
+
+  // The hook stays on every editor's popup, flush and never scrolling.
+  const { editorDialogClass } =
+    await import("@/components/shared/editor-dialog-class.ts");
+  const popup = editorDialogClass().split(" ");
+  for (const one of ["social-editor-dialog", "p-0", "overflow-hidden"])
+    assert.ok(popup.includes(one), one);
+  assert.ok(!popup.includes("overflow-y-auto"));
+  const studio = await import("@/features/reviews/review-studio-dialog.ts");
+  const review = studio.reviewStudioDialogClass.split(" ");
+  for (const one of [
+    "review-studio-dialog",
+    "h-[min(88dvh,760px)]",
+    "sm:h-auto",
+    "sm:w-[min(780px,calc(100vw-32px))]",
+  ])
+    assert.ok(review.includes(one), one);
+  // Its own width replaces the skin's, rather than both applying.
+  assert.ok(!review.includes("sm:w-[min(650px,calc(100vw-32px))]"));
+
+  // No stylesheet draws an editor's frame or header any more; the form's
+  // rules scoped under the hook stay.
+  const css = await globals();
+  const frames =
+    /(^|\n)\s*\.(social-editor-dialog|review-studio-dialog|journey-studio-dialog|journey-details-dialog|game-copy-dialog|game-list-dialog|list-add-game-dialog|list-collab-dialog|list-folders-dialog|play-close-dialog|send-minerals-dialog)(\.[\w-]+)*(\[[^\]]+\])?\s*(\{|,)/;
+  assert.doesNotMatch(css, frames);
+  assert.doesNotMatch(
+    css,
+    /\.(social-editor-dialog|review-studio-dialog) > header\b/,
+  );
+  assert.doesNotMatch(
+    css,
+    /\.game-list-dialog-backdrop|\.create-list-rank-toggle/,
+  );
+  assert.match(css, /\.social-editor-dialog \.social-editor-form \{/);
+});
+
+test("Studio keeps its own centred dialog, at the 16px every dialog has", async () => {
+  const { dialogClass } =
+    await import("@/features/profile/studio/studio-ui.ts");
+  const classes = dialogClass.split(" ");
+  assert.ok(classes.includes("rounded-16"));
+  assert.ok(!classes.includes("rounded-14"));
+});
