@@ -18,10 +18,14 @@ import { cn } from "@/shared/utils/utils";
  * step, 3:1 in every theme as it is, and a text field keeps it after a click
  * (base.css). A textarea grows with its text from the base style, so the
  * height here is a minimum, one line tall, never a fixed box.
+ *
+ * The weight is stated, not inherited: base.css gives a field `font:
+ * inherit`, and a field sits inside its label (`fieldLabelClass`, semibold),
+ * so what was typed and the placeholder came out at 600.
  */
 const fieldVariants = cva(
   [
-    "w-full min-w-0 border border-field bg-inset text-fg outline-none",
+    "w-full min-w-0 border border-field bg-inset font-normal text-fg outline-none",
     "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover",
     "focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
     "disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger",
@@ -54,7 +58,10 @@ export const fieldLabelClass =
  * The trigger of a select (Base UI's `Select.Trigger`), drawn as a field:
  * the same well, outline and ring, at the same two heights. What it chooses
  * is named inside it, before the value (`selectTriggerLabelClass`), so a row
- * of them reads on a phone without a label above each.
+ * of them reads on a phone without a label above each. Each size states its
+ * weight for the same reason as the field: a trigger is a button, which
+ * takes its label's weight otherwise. The form's size reads as the field
+ * beside it.
  */
 const selectTriggerVariants = cva(
   [
@@ -68,7 +75,7 @@ const selectTriggerVariants = cva(
     variants: {
       size: {
         md: "min-h-10 rounded-8 px-3 text-12 font-[580]",
-        lg: "min-h-11 rounded-10 px-3.5 text-14",
+        lg: "min-h-11 rounded-10 px-3.5 text-14 font-normal",
       },
     },
     defaultVariants: { size: "md" },

@@ -181,14 +181,17 @@ is a call into the shared one, never a copy.
 11, 13 and 14 are retired: a box being touched moves to its tier.
 
 **Titles.** An in-app page without a banner (Settings, Moderação, Rascunhos,
-Conexões, the search page, the developer portal, Arcade, the library and
-list workspaces) opens with `PageHeader` (`components/shared/
-page-sections.tsx`): its title in `pageHeadingClass`, 28px on a phone and
-30px from 621px at weight 660, an optional lead (`pageLeadClass`), and
-optional actions at the end of the row from 621px. Its loading state draws
-`PageHeaderSkeleton`, whose lines are the title's (32px, then 36px) and the
-lead's (24px). Banner heroes (`WorkspaceHero`, the profile) keep their larger
-clamp, and the long-form editorial pages (Sobre, Segurança, Marca,
+Conexões, the search page, the developer portal, Arcade) opens with
+`PageHeader` (`components/shared/page-sections.tsx`): its title in
+`pageHeadingClass`, 28px on a phone and 30px from 621px at weight 660, an
+optional lead (`pageLeadClass`), and optional actions at the end of the row
+from 621px. Its loading state draws `PageHeaderSkeleton`, whose lines are the
+title's (32px, then 36px) and the lead's (24px). Banner heroes (`WorkspaceHero`
+on the library, lists, reviews, captures, wallet and awards, and the
+profile's) keep their larger clamp: the owner's decision covered the pages
+without a banner, and these open on the person's banner under a scrim.
+`WorkspaceHero`'s is `heroTitleClass`, 30px on a phone up to 42px at the
+same weight. The long-form editorial pages (Sobre, Segurança, Marca,
 Desenvolvedores, Verificação, Qirvox) keep the display title,
 `pageTitleClass`. A section inside a page is titled with `sectionTitleClass`
 (17px, 18px from 621px, weight 630, an icon before it muted), in a
@@ -225,7 +228,9 @@ field or a textarea, `md` 40px in a toolbar or filter row and `lg` 44px in
 a form (the default), on `bg-inset` with the 3:1 `border-field`, focus drawn
 by one ring, `outline-brand-bright` with `outline-solid`. The height is a
 minimum, so a textarea still grows from the base style. `fieldLabelClass` is
-the label around a field. `selectTriggerClass({ size })` draws a select's
+the label around a field, semibold; the field states its own weight (400),
+as does each size of the select trigger, because base.css gives inputs and
+buttons `font: inherit`. `selectTriggerClass({ size })` draws a select's
 trigger as a field (`md`, a toolbar's, by default), with what it chooses
 named inside it before the value (`selectTriggerLabelClass`), so a row of
 them reads on a phone without a label over each. `FilterSelect`

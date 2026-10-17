@@ -222,6 +222,37 @@ test("a field is a well with the 3:1 outline and one bright ring, 40px in a tool
   has(fieldLabelClass, "text-12", "font-semibold", "text-dim");
 });
 
+test("a field and a select trigger state their weight, so neither takes its label's semibold", () => {
+  // base.css gives inputs, textareas and buttons `font: inherit`, and a
+  // field sits inside `fieldLabelClass` (a new list's name and
+  // description were drawn at 600). Each size names its own weight.
+  const weight = /^font-(?:normal|medium|semibold|bold|\[\d+\])$/;
+  for (const make of [fieldClass, selectTriggerClass])
+    for (const size of ["md", "lg"] as const) {
+      const value = make({ size });
+      assert.ok(
+        classes(value).some((one) => weight.test(one)),
+        value,
+      );
+      lacks(value, "font-semibold", "font-bold");
+    }
+  // What was typed reads as text, at the form's size and the toolbar's.
+  has(fieldClass({ size: "md" }), "font-normal");
+  has(fieldClass({ size: "lg" }), "font-normal");
+  // A form's select reads as the field beside it.
+  has(selectTriggerClass({ size: "lg" }), "font-normal");
+  // The label's weight is the label's, inside it the field's wins.
+  const html = renderToStaticMarkup(
+    createElement(
+      "label",
+      { className: fieldLabelClass },
+      createElement("span", null, "Nome"),
+      createElement("input", { className: fieldClass(), name: "name" }),
+    ),
+  );
+  assert.match(html, /<input class="[^"]*\bfont-normal\b[^"]*" name="name"\/>/);
+});
+
 test("the eyebrow is Settings' fact-card label", () => {
   const html = renderToStaticMarkup(
     createElement(
@@ -275,6 +306,46 @@ test("an in-app page opens with one title: 28px, 30px from 621px, at 660", () =>
     createElement(PageHeader, { title: "Rascunhos" }),
   );
   assert.doesNotMatch(bare, /<p|flex-wrap/);
+});
+
+test("the title scale's notes name only the pages that open with PageHeader, not a banner hero's", async () => {
+  // The owner's decision (2026-10-16) was about the pages without a banner;
+  // the library and the lists open with `WorkspaceHero`, the person's banner
+  // under a scrim, and keep its clamp. The doc and the primitive's comment
+  // once listed them among the 28/30px pages, which the next session would
+  // have "fixed" one way or the other.
+  for (const file of [
+    "src/features/library/components/library-screen.tsx",
+    "src/features/lists/components/lists-owner-workspace.tsx",
+    "src/features/lists/components/lists-by-username.tsx",
+  ]) {
+    const source = await readFile(path.join(ROOT, file), "utf8");
+    assert.match(source, /<WorkspaceHero\b/, file);
+    assert.doesNotMatch(source, /\bpageHeadingClass\b|<PageHeader\b/, file);
+  }
+  const doc = await readFile(
+    path.join(ROOT, "docs/architecture/frontend-styling.md"),
+    "utf8",
+  );
+  const pages = doc.match(
+    /\*\*Titles\.\*\* An in-app page without a banner \(([^)]*)\)/,
+  );
+  assert.ok(pages, "the Titles paragraph no longer lists its pages");
+  const sections = await readFile(
+    path.join(ROOT, "src/components/shared/page-sections.tsx"),
+    "utf8",
+  );
+  const comment = sections.match(
+    /when it has no banner:([^]*?)\.\s+(?:\*\s+)?28px/,
+  );
+  assert.ok(comment, "pageHeadingClass's comment no longer lists its pages");
+  for (const list of [pages[1], comment[1]])
+    assert.doesNotMatch(list, /librar|\blists?\b|workspace/i, list);
+  // And the doc says where those pages' titles come from instead.
+  assert.match(
+    doc,
+    /Banner heroes \(`WorkspaceHero`[^)]*\) keep their larger\s+clamp/,
+  );
 });
 
 test("the header's skeleton draws the title's and the lead's lines at their own heights", () => {
