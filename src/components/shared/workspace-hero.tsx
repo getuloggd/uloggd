@@ -48,14 +48,15 @@ export const heroFrameClass =
 
 /**
  * What the hero holds, at the body's gutters. On a phone it is as tall as
- * that, with the same room above it on every page: the lists opened right
- * under the header and the library a hundred pixels lower, because one had
- * outgrown a fixed 348px and the other had not. From 621px it is at least
- * 344px with what it holds at the bottom, and from 1024px the counters sit to
- * the right of the words.
+ * that, with the same room above it on every page (the title 92px from the
+ * top, under the header, where the archive's always was): the lists opened
+ * right under the header and the library a hundred pixels lower, because
+ * one had outgrown a fixed 348px and the other had not. From 621px it is at
+ * least 344px with what it holds at the bottom, and from 1024px the counters
+ * sit to the right of the words.
  */
 export const heroContentClass =
-  "relative z-1 grid min-w-0 content-end items-end gap-4 px-3 pt-21 pb-5 sm:min-h-86 sm:px-6 sm:pt-30 sm:pb-8.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6 lg:px-8";
+  "relative z-1 grid min-w-0 content-end items-end gap-4 px-3 pt-23 pb-5 sm:min-h-86 sm:px-6 sm:pt-30 sm:pb-8.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6 lg:px-8";
 
 /**
  * The avatar beside the words and centred on them, and the owner's action

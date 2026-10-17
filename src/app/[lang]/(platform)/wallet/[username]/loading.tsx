@@ -34,7 +34,7 @@ export default function Loading() {
         )}
       >
         <div className="flex flex-col gap-8">
-          <div className="flex items-center gap-4 rounded-14 border border-line bg-panel p-4 sm:p-5">
+          <div className="flex items-center gap-4 rounded-12 border border-line bg-panel p-4 sm:p-5">
             <span className="skeleton-block size-10 flex-none rounded-10" />
             <span className="flex flex-1 flex-col gap-3">
               <span className="skeleton-block h-3.5 w-52 rounded-4" />
@@ -49,7 +49,7 @@ export default function Loading() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
               {Array.from({ length: 6 }, (_, index) => (
                 <span
-                  className="skeleton-block h-[198px] rounded-14"
+                  className="skeleton-block h-[198px] rounded-12"
                   key={index}
                 />
               ))}
