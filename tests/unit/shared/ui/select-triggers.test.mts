@@ -52,12 +52,13 @@ test("every editor select wears the shared trigger, with its hook", async () => 
   assert.deepEqual(bare, [], `\n  ${bare.join("\n  ")}`);
 });
 
-test("no stylesheet draws the editor select or the filter select on its own", async () => {
-  // A rule on the bare hook is unlayered and would win over the utilities.
-  // A row may still size the trigger it holds (a toolbar's height, a
-  // dialog's width): those name the row before the hook.
+test("no stylesheet draws the editor select or the filter select", async () => {
+  // A rule naming the hook is unlayered and wins over the utilities, from a
+  // row (`.list-draft-bar .editor-select-trigger`) as much as on its own:
+  // the copies toolbar, the draft bar and the awards form each held the
+  // trigger at their old height that way. A row passes its size as classes.
   const own =
-    /(^|[,}]\s*)\.(?:editor-select-trigger|reviews-filter-trigger)(?:[\s[:{,]|$)/m;
+    /\.(?:editor-select-trigger|reviews-filter-trigger|awards-select-trigger|review-platform-trigger|review-journey-trigger)(?![\w-])/;
   const found: string[] = [];
   for (const file of await sources(/\.css$/)) {
     const css = (await read(file)).replace(/\/\*[\s\S]*?\*\//g, "");

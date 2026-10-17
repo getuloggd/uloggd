@@ -25,6 +25,7 @@ import {
 } from "@/features/library/copy-browsing";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
+import { cn } from "@/shared/utils/utils";
 
 type CatalogGame = {
   id: number;
@@ -448,6 +449,7 @@ export function LibraryCopies({
             },
           ]}
           label={t.sort}
+          className={toolbarPickerClass}
         />
         <Picker
           value={group}
@@ -465,6 +467,7 @@ export function LibraryCopies({
             { value: "storefront", label: facetTitle.storefront },
           ]}
           label={tri(lang, "Agrupar", "Group", "Agrupar")}
+          className={toolbarPickerClass}
         />
         <div
           className="library-copies-views"
@@ -495,10 +498,21 @@ export function LibraryCopies({
           {FACETS.map((facet) => {
             const options = facets[facet] ?? [];
             if (!options.length && !chosen[facet]) return null;
+            const menu = options.length > CHIPS_AT_MOST;
             return (
               <div className="library-copies-facet" key={facet}>
-                <span>{facetTitle[facet]}</span>
-                {options.length > CHIPS_AT_MOST ? (
+                {/* Level with the first row of chips (30px), or with the
+                    menu (40px) that stands in for them; above them on a
+                    phone. */}
+                <span
+                  className={cn(
+                    "pt-1.75 text-10 font-[650] tracking-[0.06em] text-muted uppercase max-sm:pt-0",
+                    menu && "sm:pt-3",
+                  )}
+                >
+                  {facetTitle[facet]}
+                </span>
+                {menu ? (
                   <Picker
                     value={chosen[facet] ?? ""}
                     onChange={(next) => choose(facet, next || null)}
@@ -640,24 +654,36 @@ export function LibraryCopies({
   );
 }
 
+/**
+ * A menu in the toolbar: as wide as its words (148px at least) at the search
+ * field's 36px, and on a phone sharing the row with the other one.
+ */
+const toolbarPickerClass =
+  "min-h-9 w-auto min-w-37 max-sm:min-w-0 max-sm:flex-[1_1_132px]";
+
 /** The one select shape this view needs, written once. */
 function Picker({
   value,
   onChange,
   options,
   label,
+  className,
 }: {
   value: string;
   onChange: (next: string) => void;
   options: { value: string; label: string }[];
   label: string;
+  className?: string;
 }) {
   const chosen = options.find((option) => option.value === value);
   return (
     <Select.Root value={value} onValueChange={onChange}>
       <Select.Trigger
         className={selectTriggerClass({
-          className: "editor-select-trigger w-full justify-between",
+          className: cn(
+            "editor-select-trigger w-full justify-between",
+            className,
+          ),
         })}
         aria-label={label}
         data-ui

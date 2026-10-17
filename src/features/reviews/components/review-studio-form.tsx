@@ -500,11 +500,17 @@ export function ReviewStudioForm({
           data-section="details"
         >
           <div className="review-achievement-toggles">
-            <Toggle pressed={mastered} onPressedChange={setMastered}>
+            <Toggle
+              pressed={mastered}
+              onPressedChange={setMastered}
+              className={achievementToggleClass}
+            >
               <Trophy size={18} />
-              <span>
-                <strong>{tri(lang, "Dominei", "Mastered", "Dominé")}</strong>
-                <small>
+              <span className="grid gap-0.75">
+                <strong className={achievementNameClass}>
+                  {tri(lang, "Dominei", "Mastered", "Dominé")}
+                </strong>
+                <small className={achievementNoteClass}>
                   {tri(
                     lang,
                     "Completei tudo que importava para mim",
@@ -514,11 +520,15 @@ export function ReviewStudioForm({
                 </small>
               </span>
             </Toggle>
-            <Toggle pressed={replay} onPressedChange={setReplay}>
+            <Toggle
+              pressed={replay}
+              onPressedChange={setReplay}
+              className={achievementToggleClass}
+            >
               <RotateCcw size={18} />
-              <span>
-                <strong>{t.replay}</strong>
-                <small>
+              <span className="grid gap-0.75">
+                <strong className={achievementNameClass}>{t.replay}</strong>
+                <small className={achievementNoteClass}>
                   {tri(
                     lang,
                     "Esta não foi minha primeira jornada",
@@ -657,6 +667,18 @@ export function ReviewStudioForm({
     </form>
   );
 }
+
+/**
+ * The two achievements (mastered, replay) as cards on the shared Toggle: the
+ * mark, a name and a line under it, pressed in the achievement's gold. The
+ * pressed edge is the whole gold, 3:1 on the panel in every theme; the 30%
+ * of it the composer's sheet drew was not, and that sheet also beat the
+ * Toggle's own hover, so the cards had none.
+ */
+const achievementToggleClass =
+  "group grid min-h-15.5 grid-cols-[34px_minmax(0,1fr)] items-center gap-2.25 rounded-9 bg-panel px-3 py-2.5 text-left data-pressed:border-gold data-pressed:bg-gold/8 data-pressed:text-gold";
+const achievementNameClass = "text-11 text-dim group-data-pressed:text-fg";
+const achievementNoteClass = "text-10 leading-[1.4] text-muted";
 
 function ratingLabel(rating: number, lang: UiLang) {
   if (rating >= 90)

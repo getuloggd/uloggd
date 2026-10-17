@@ -466,9 +466,6 @@ never the tracking violet. */
   font-size: 0.625rem;
   font-variant-numeric: tabular-nums;
 }
-.review-platform-trigger {
-  width: 100%;
-}
 .review-platform-menu {
   min-width: var(--anchor-width);
   max-height: min(280px, var(--available-height));
@@ -560,40 +557,6 @@ never the tracking violet. */
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-}
-.review-achievement-toggles button {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  align-items: center;
-  gap: 9px;
-  min-height: 62px;
-  padding: 10px 12px;
-  border: 1px solid var(--surface-border);
-  border-radius: 9px;
-  background: var(--console-panel);
-  color: var(--screen-muted);
-  text-align: left;
-}
-.review-achievement-toggles button > span {
-  display: grid;
-  gap: 3px;
-}
-.review-achievement-toggles strong {
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-}
-.review-achievement-toggles small {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  line-height: 1.4;
-}
-.review-achievement-toggles button[aria-pressed="true"] {
-  border-color: rgb(211 181 91 / 0.3);
-  background: rgb(211 181 91 / 0.08);
-  color: var(--achievement-gold);
-}
-.review-achievement-toggles button[aria-pressed="true"] strong {
-  color: var(--screen-white);
 }
 .review-date-fields {
   grid-column: 1 / -1;

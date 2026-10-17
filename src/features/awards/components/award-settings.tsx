@@ -176,6 +176,7 @@ export function AwardSettings({
             "Quién puede verlo al publicar",
           )}
           onChange={(visibility) => onChange({ ...doc, visibility })}
+          className="min-h-10.5"
         />
         <p className="awards-help">
           {tri(

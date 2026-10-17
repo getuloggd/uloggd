@@ -48,7 +48,11 @@ export function EmptyLibraryCallout({ lang }: { lang: UiLang }) {
         </p>
       </div>
       <div className="mt-3 flex flex-wrap gap-2 sm:col-start-2">
-        <Link className={actionClass} href={`/${lang}/onboarding/library`}>
+        <Link
+          className={actionClass}
+          href={`/${lang}/onboarding/library`}
+          data-ui
+        >
           {tri(
             lang,
             "Importar do Backloggd",
@@ -57,7 +61,7 @@ export function EmptyLibraryCallout({ lang }: { lang: UiLang }) {
           )}
           <ArrowRight size={15} aria-hidden />
         </Link>
-        <Link className={actionClass} href={`/${lang}/search`}>
+        <Link className={actionClass} href={`/${lang}/search`} data-ui>
           {tri(lang, "Ver o catálogo", "Browse the catalog", "Ver el catálogo")}
         </Link>
       </div>

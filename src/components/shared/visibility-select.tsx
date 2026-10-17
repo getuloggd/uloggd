@@ -9,6 +9,7 @@ import {
   type Visibility,
 } from "@/features/privacy/visibility";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 /**
  * The mark that says which answer is in force, wherever one is drawn without
@@ -34,6 +35,7 @@ export function VisibilitySelect({
   lang,
   name = "visibility",
   label = uiText(lang).visibility,
+  className,
 }: {
   value: Visibility;
   onChange?: (value: Visibility) => void;
@@ -41,6 +43,8 @@ export function VisibilitySelect({
   /** The field name, for the composers that post a plain form. */
   name?: string;
   label?: string;
+  /** The row's own size for the trigger, when it is not a form's field. */
+  className?: string;
 }) {
   return (
     <Select.Root
@@ -50,7 +54,10 @@ export function VisibilitySelect({
     >
       <Select.Trigger
         className={selectTriggerClass({
-          className: "editor-select-trigger w-full justify-between",
+          className: cn(
+            "editor-select-trigger w-full justify-between",
+            className,
+          ),
         })}
         aria-label={label}
         data-ui

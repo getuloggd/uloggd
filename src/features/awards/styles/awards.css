@@ -5,9 +5,6 @@
   min-width: 0;
   color: var(--screen-white);
 }
-.awards-select-trigger {
-  font-size: 0.875rem;
-}
 .awards-select-menu {
   max-width: min(var(--anchor-width), calc(100vw - 24px));
   max-height: var(--available-height);
@@ -316,10 +313,6 @@
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
 }
-.awards-field > .editor-select-trigger {
-  width: 100%;
-  min-height: 42px;
-}
 .awards-search {
   display: flex;
   align-items: center;
@@ -520,10 +513,6 @@
 .awards-icon-button:focus-visible {
   outline: 2px solid var(--brand-blurple-bright);
   outline-offset: 3px;
-}
-.awards-select-trigger:focus-visible {
-  outline: 2px solid var(--brand-blurple-bright);
-  outline-offset: 2px;
 }
 .awards-error {
   padding: 12px;

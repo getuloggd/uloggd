@@ -16,10 +16,12 @@ export function AwardSelect({
 }) {
   return (
     <Select.Root value={value} onValueChange={onChange}>
+      {/* 42px and 14px, the height and type of the awards form's text
+          fields it sits between. */}
       <Select.Trigger
         className={selectTriggerClass({
           className:
-            "editor-select-trigger awards-select-trigger w-full justify-between",
+            "editor-select-trigger awards-select-trigger min-h-10.5 w-full justify-between text-14",
         })}
         aria-label={label}
         data-ui

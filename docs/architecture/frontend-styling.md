@@ -232,10 +232,11 @@ them reads on a phone without a label over each. `FilterSelect`
 (`components/shared/filter-select.tsx`) is that trigger in a workspace's
 filter row, and every `.editor-select-trigger` (the composers', the dialogs'
 and `VisibilitySelect`) is it at `md`, full width, with `data-ui`; the class
-stays only as the specs' hook, and no stylesheet may draw it on its own
-(`select-triggers.test.mts`). A row may still size the select it holds
-(`.library-copies-toolbar`, `.list-draft-bar`, `.awards-field`), until that
-row moves to utilities.
+stays only as the specs' hook, and no stylesheet may name it, not even from
+inside a row (`select-triggers.test.mts`): an unlayered row rule beat the
+trigger's own height and width. A row that wants another size passes it as
+classes (`VisibilitySelect`'s `className`, the copies toolbar's pickers, the
+awards form's 42px selects).
 
 **Choice controls** (`components/ui/switch.tsx`, `checkbox.tsx`,
 `radio-group.tsx`, `toggle.tsx`). Their look is utilities in the component,

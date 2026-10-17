@@ -57,20 +57,15 @@
   align-items: start;
   gap: 10px;
 }
-.library-copies-facet > span {
-  padding-top: 7px;
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
 .library-copies-facet > div {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.library-copies-facet button {
+/* The chips only: a facet with too many answers holds the shared select
+   trigger instead, which draws itself, and these unlayered rules would turn
+   it back into a chip. */
+.library-copies-facet > div > button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -87,16 +82,16 @@
     border-color var(--motion-quick) var(--ease-out),
     color var(--motion-quick) var(--ease-out);
 }
-.library-copies-facet button:hover {
+.library-copies-facet > div > button:hover {
   background: var(--console-hover);
   color: var(--screen-white);
 }
-.library-copies-facet button[data-active] {
+.library-copies-facet > div > button[data-active] {
   border-color: var(--brand-blurple);
   background: var(--brand-blurple-wash);
   color: var(--tonal-brand-text);
 }
-.library-copies-facet button strong {
+.library-copies-facet > div > button strong {
   color: var(--screen-muted);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
@@ -180,13 +175,6 @@
     flex: 1 1 100%;
     max-width: none;
   }
-  .library-copies-toolbar .editor-select-trigger {
-    min-width: 0;
-  }
-  .library-copies-toolbar > .editor-select-trigger,
-  .library-copies-toolbar > button {
-    flex: 1 1 132px;
-  }
   .library-copies-views {
     margin-left: 0;
     width: 100%;
@@ -198,10 +186,7 @@
     grid-template-columns: 1fr;
     gap: 5px;
   }
-  .library-copies-facet > span {
-    padding-top: 0;
-  }
-  .library-copies-facet button {
+  .library-copies-facet > div > button {
     min-height: 34px;
   }
 }
@@ -233,11 +218,6 @@
      to edge and looked like form fields rather than filters. */
   max-width: 320px;
   min-width: 0;
-}
-.library-copies-toolbar .editor-select-trigger {
-  width: auto;
-  min-width: 148px;
-  min-height: 36px;
 }
 /* The two shapes go to the far end, where the eye looks for them: they change
    how the same answer is drawn rather than what is being asked. */

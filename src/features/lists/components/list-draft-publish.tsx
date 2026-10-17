@@ -63,10 +63,13 @@ export function ListDraftPublish({
         </span>
       </p>
       <div>
+        {/* Beside one button rather than filling a form row: 168px at the
+            button's 38px, and sharing the row with it on a phone. */}
         <VisibilitySelect
           value={visibility}
           onChange={setVisibility}
           lang={lang}
+          className="h-9.5 min-h-9.5 w-42 max-[601px]:w-auto max-[601px]:flex-1"
         />
         <button
           type="button"

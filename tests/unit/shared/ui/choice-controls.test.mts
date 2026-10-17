@@ -307,6 +307,46 @@ test("every state of a switch, a checkbox and a toggle holds 3:1, in every theme
   assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
 });
 
+test("the review composer's achievement cards are the Toggle, pressed in a gold edge that holds 3:1", async () => {
+  // composer.css drew them as `.review-achievement-toggles button`, which
+  // beat the Toggle's utilities (its hover among them, so the cards had
+  // none once it carried data-ui) and pressed them at 30% gold, under 3:1.
+  const source = await read(
+    "src/features/reviews/components/review-studio-form.tsx",
+  );
+  const classes = /const achievementToggleClass =\s*"([^"]+)"/.exec(
+    source,
+  )?.[1];
+  assert.ok(classes, "the composer names its achievement cards' classes");
+  assert.equal(
+    [...source.matchAll(/className=\{achievementToggleClass\}/g)].length,
+    2,
+  );
+  const colour = await resolver();
+  const edge = utilityColour(classes, "border", "data-pressed");
+  const failures: string[] = [];
+  for (const theme of await themes())
+    for (const name of SURFACES) {
+      const surface = parse(theme.tokens, `var(--${name})`).rgb;
+      const line = colour(theme.tokens, edge);
+      const ratio = contrast(over(line, surface), surface);
+      if (ratio < needed(line))
+        failures.push(
+          `${theme.name}: ${ratio.toFixed(2)}:1 on --${name} (${edge.name})`,
+        );
+    }
+  assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
+  for (const file of [
+    "src/features/reviews/styles/composer.css",
+    "src/styles/state-overrides.css",
+  ])
+    assert.doesNotMatch(
+      (await read(file)).replace(/\/\*[\s\S]*?\*\//g, ""),
+      /\.review-achievement-toggles\s+(?:button|strong|small)/,
+      file,
+    );
+});
+
 test("the light theme's switch off shows its thumb", async () => {
   // The case that started the rule, by name: a white thumb on the light
   // theme's pale well was 1.2:1.

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { createElement } from "react";
@@ -403,4 +403,87 @@ test("the primitives sit on the radius tiers, never a retired one", async () => 
     const source = await readFile(path.join(ROOT, file), "utf8");
     assert.doesNotMatch(source, /\brounded-(?:[a-z]+-)?(?:11|13|14)\b/, file);
   }
+});
+
+test("a control drawn by the shared button carries data-ui, so controls.css leaves it alone", async () => {
+  // controls.css's hover outline, press filter and focus ring are unlayered
+  // and reach every button, and every link whose class says "control"
+  // (`border-control` does), unless it carries data-ui. The home page's
+  // empty-library links wore buttonClass() without it, and their focus ring
+  // was the legacy grey !important one instead of the bright accent.
+  const shared = [
+    "buttonClass",
+    "iconButtonClass",
+    "dialogActionClass",
+    "dialogCloseClass",
+    "primaryActionClass",
+    "secondaryActionClass",
+    "settingsButtonClass",
+    "settingsQuietButtonClass",
+    "settingsDangerButtonClass",
+    "settingsPrimaryButtonClass",
+    "settingsIconButtonClass",
+    "portalPrimary",
+    "portalSecondary",
+    "portalDanger",
+    "consoleButtonClass",
+    "authSubmitClass",
+    "authFooterButtonClass",
+  ];
+  const tagEnd = (source: string, from: number) => {
+    let depth = 0;
+    let quote = "";
+    for (let index = from; index < source.length; index++) {
+      const char = source[index];
+      if (quote) {
+        if (char === quote && source[index - 1] !== "\\") quote = "";
+      } else if (char === '"' || char === "'" || char === "`") quote = char;
+      else if (char === "{") depth++;
+      else if (char === "}") depth--;
+      else if (char === ">" && depth === 0) return index;
+    }
+    return source.length;
+  };
+  const entries = await readdir(path.join(ROOT, "src"), { recursive: true });
+  let found = 0;
+  const missing: string[] = [];
+  for (const entry of entries.filter((name) => name.endsWith(".tsx"))) {
+    const file = path.join("src", entry).replaceAll("\\", "/");
+    const source = await readFile(path.join(ROOT, file), "utf8");
+    // A file's own name for one: `const actionClass = buttonClass();`.
+    const local = [
+      ...source.matchAll(
+        new RegExp(
+          `const (\\w+) =\\s*(?:cn\\()?\\s*(?:${shared.join("|")})\\b`,
+          "g",
+        ),
+      ),
+    ].map((match) => match[1]);
+    const names = new RegExp(`\\b(?:${[...shared, ...local].join("|")})\\b`);
+    for (const match of source.matchAll(
+      /<(button|a|Link|ShallowLink|[A-Z]\w*\.(?:Trigger|Close))(?=[\s>])/g,
+    )) {
+      const tag = source.slice(
+        match.index,
+        tagEnd(source, match.index + 1) + 1,
+      );
+      const at = tag.indexOf("className={");
+      if (at < 0) continue;
+      let depth = 0;
+      let end = at + "className=".length;
+      for (; end < tag.length; end++) {
+        if (tag[end] === "{") depth++;
+        else if (tag[end] === "}" && --depth === 0) break;
+      }
+      if (!names.test(tag.slice(at, end + 1))) continue;
+      found++;
+      if (!/\sdata-ui\b/.test(tag))
+        missing.push(
+          `${file}:${source.slice(0, match.index).split("\n").length} <${match[1]}>`,
+        );
+    }
+  }
+  // Found, not an empty scan agreeing with itself.
+  assert.ok(found > 100, `the scan found only ${found} shared buttons`);
+  assert.deepEqual(missing, [], `\n  ${missing.join("\n  ")}`);
 });

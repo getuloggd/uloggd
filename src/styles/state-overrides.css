@@ -224,10 +224,3 @@
   background: rgb(226 76 110 / 14%);
   color: var(--state-liked-text);
 }
-
-:root[data-theme="light"]
-  .review-achievement-toggles
-  button[aria-pressed="true"] {
-  border-color: rgb(143 116 35 / 42%);
-  background: rgb(211 181 91 / 17%);
-}
