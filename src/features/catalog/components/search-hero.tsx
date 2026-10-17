@@ -11,9 +11,13 @@ import { cn } from "@/shared/utils/utils";
  *
  * `catalog-search-hero` and `catalog-search-hero-copy` are hooks for the
  * specs (the box sits right under the words); no stylesheet styles them.
+ *
+ * On a phone the sides are 15px, a pixel under a card's 16: at 320px the
+ * box's short placeholder ("Game or DLC…", the widest of the three) needs
+ * both pixels to show whole, which `game-lineage.spec.ts` measures.
  */
 const searchHeroClass =
-  "catalog-search-hero relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 overflow-hidden rounded-12 border border-edge bg-panel p-4 sm:gap-3 sm:p-6";
+  "catalog-search-hero relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 overflow-hidden rounded-12 border border-edge bg-panel px-3.75 py-4 sm:gap-3 sm:p-6";
 
 export function SearchHero({
   title,

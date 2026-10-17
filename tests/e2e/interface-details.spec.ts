@@ -22,14 +22,24 @@ test("list metadata, session width and level dialog retain their layout", async 
       expect(response.status(), await response.text()).toBe(201);
       const list = (await response.json()).data;
       await page.goto(`/pt-BR/lists/${list.public_id}`);
-      await expect(page.locator(".list-detail-meta:visible")).toBeVisible();
-      const author = (await page
-        .locator(".list-detail-author:visible")
-        .boundingBox())!;
-      const meta = (await page
-        .locator(".list-detail-meta:visible")
-        .boundingBox())!;
-      expect(meta.y).toBeGreaterThanOrEqual(author.y + author.height);
+      // The route's loading skeleton draws this header in the same classes
+      // and can outlive `load` by a few frames (React reveals streamed
+      // content in batches), so measure the page's own header, not the
+      // skeleton's. The page's copy can still be swapped once for the
+      // client's, and a copy that left the document between finding it and
+      // measuring it has no box: measure again rather than read a null.
+      const header = page.locator(
+        'main:not([aria-busy="true"]) > .list-detail-header:visible',
+      );
+      await expect(header.locator(".list-detail-meta")).toBeVisible();
+      await expect(async () => {
+        const author = await header
+          .locator(".list-detail-author")
+          .boundingBox();
+        const meta = await header.locator(".list-detail-meta").boundingBox();
+        expect(author && meta, "author and metadata boxes").toBeTruthy();
+        expect(meta!.y).toBeGreaterThanOrEqual(author!.y + author!.height);
+      }).toPass({ timeout: 10_000 });
     }
     const logged = await context.request.post("/api/v1/journal/entries", {
       data: {
@@ -44,13 +54,18 @@ test("list metadata, session width and level dialog retain their layout", async 
     const entry = (await logged.json()).data;
     await page.goto(`/pt-BR/entry/${entry.public_id || entry.id}`);
     // `:visible`, because while the page streams React holds the next copy
-    // in a hidden segment for a moment before swapping it in.
+    // in a hidden segment for a moment before swapping it in, and the
+    // skeleton's `main` carries the page's class too. The swap can land
+    // between finding the page and measuring it, as with the lists above.
     await expect(page.locator(".diary-entry-card:visible")).toBeVisible();
-    const main = (await page
-      .locator(".diary-entry-page:visible")
-      .boundingBox())!;
-    const content = (await page.locator(".platform-content").boundingBox())!;
-    expect(Math.abs(main.width - content.width)).toBeLessThan(2);
+    await expect(async () => {
+      const main = await page
+        .locator('main.diary-entry-page:not([aria-busy="true"]):visible')
+        .boundingBox();
+      const content = await page.locator(".platform-content").boundingBox();
+      expect(main && content, "page and content boxes").toBeTruthy();
+      expect(Math.abs(main!.width - content!.width)).toBeLessThan(2);
+    }).toPass({ timeout: 10_000 });
     await page.goto(`/pt-BR/u/${owner.username}`);
     const badge = page.locator(".profile-verified-title .level-badge:visible");
     await badge.click();
