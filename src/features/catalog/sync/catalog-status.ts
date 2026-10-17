@@ -4,6 +4,7 @@ import {
   IGDB_OFFICIAL_WEBSITE_TYPE,
   isOfficialWebsiteTypeName,
 } from "@/integrations/igdb/catalog-websites";
+import { FILTER_COLUMNS_CHECKPOINT } from "./filter-columns-backfill";
 
 /**
  * Everything ops needs to know about the catalogue in one read: what is
@@ -87,6 +88,33 @@ const websiteStatusOrUnavailable = (db: Pool) =>
     return { error: "unavailable" as const };
   });
 
+/**
+ * The filter columns (catalog 0008): where the backfill stands, and how many
+ * games carry a Steam id (read off its partial index). Null before 0008.
+ */
+async function filterColumnStatus(db: Pool) {
+  const {
+    rows: [column],
+  } = await db.query<{ present: boolean }>(
+    "select to_regclass('catalog.games_steam_app_id') is not null as present",
+  );
+  if (!column.present) return null;
+  const [backfill, steam] = await Promise.all([
+    db.query(
+      `select status, cursor_id, records_processed, started_at, completed_at, detail
+       from catalog.sync_checkpoints where name = $1`,
+      [FILTER_COLUMNS_CHECKPOINT],
+    ),
+    db.query<{ games_with_steam_id: number }>(
+      "select count(*)::int as games_with_steam_id from catalog.games where steam_app_id is not null",
+    ),
+  ]);
+  return {
+    backfill: backfill.rows[0] ?? null,
+    games_with_steam_id: steam.rows[0].games_with_steam_id,
+  };
+}
+
 export async function catalogStatus(db: Pool) {
   const [
     sizes,
@@ -97,7 +125,9 @@ export async function catalogStatus(db: Pool) {
     inbox,
     community,
     embeds,
+    discovery,
     websites,
+    filterColumns,
   ] = await Promise.all([
     db.query(`select pg_database_size(current_database())::bigint as database_bytes,
         sum(pg_relation_size(c.oid)) filter (where c.relkind='r')::bigint as table_bytes,
@@ -132,7 +162,12 @@ export async function catalogStatus(db: Pool) {
     db.query(
       "select status, count(*)::int as count from catalog.game_embeds group by 1 order by 1",
     ),
+    // The embed discovery's last answer, refused or not, and why.
+    db.query(
+      "select status, completed_at, detail from catalog.sync_checkpoints where name = 'job:embeds-discover'",
+    ),
     websiteStatusOrUnavailable(db),
+    filterColumnStatus(db).catch(() => ({ error: "unavailable" as const })),
   ]);
   const size = Object.fromEntries(
     Object.entries(sizes.rows[0]).map(([key, value]) => [key, Number(value)]),
@@ -157,6 +192,8 @@ export async function catalogStatus(db: Pool) {
     embeds: Object.fromEntries(
       embeds.rows.map((row) => [row.status, row.count]),
     ),
+    embeds_discovery: discovery.rows[0] ?? null,
     websites,
+    filter_columns: filterColumns,
   };
 }

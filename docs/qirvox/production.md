@@ -133,7 +133,18 @@ The global search row matches production's last report (41 ms p50).
 
 - Each worker holds an index (3 x ~85 MB) and builds or opens it on boot.
 - A filtered page sees at most 2,400 candidates, the same depth the
-  catalogue lets you page to.
+  catalogue lets you page to. A filter that keeps few games and a common word
+  miss each other there: measured on the local snapshot index (2026-10-16),
+  "the" matches 38,152 games and none of spawnd's playable demos is among
+  Qirvox's first 2,400, while the catalogue's own search finds ten ("of":
+  one of three, "game": none of four). A query inside a set chosen game by
+  game (`demo`, `played`, `library`, `wishlist`; `keepsToChosenSet`) is
+  therefore searched by PostgreSQL, which filters before it ranks: ten
+  demos for "the" in 95 ms on the local copy. Every other filter with a
+  query (a language, an age rating, a franchise) still sees the first
+  2,400; typing more of the name finds the rest. Qirvox's own allow-list
+  (`only` in SearchOptions, applied in the `allowed` closure) would keep
+  Qirvox's ranking for those sets; it is not built.
 - The tab count (Qirvox's match count) and the catalogue total (candidates
   that pass the page's filters) measure different things, as they did with
   PostgreSQL (245 and 183 for "mega man" there).

@@ -1,11 +1,14 @@
-import type { CatalogSearchFilters } from "@/integrations/igdb/igdb";
 import {
-  CATALOG_FILTER_LIMIT,
-  CATALOG_MAX_PAGE,
-  CATALOG_SORTS,
-  CATALOG_YEAR_MIN,
-  CATALOG_YEAR_MAX,
-} from "./catalog-policy";
+  CATALOG_FILTERS,
+  boundedNumber,
+  defaultFilterValue,
+  filterCompanionMissing,
+  isDefaultFilterValue,
+  readFilterValue,
+  writeAgeFilter,
+  type CatalogSearchFilters,
+} from "./catalog-filter-definitions";
+import { CATALOG_MAX_PAGE, CATALOG_SORTS } from "./catalog-policy";
 
 /**
  * A catalogue search, read from a URL.
@@ -18,76 +21,33 @@ import {
  * asked.
  *
  * Every value is bounded rather than trusted: this is a public address, and
- * anything a link can carry, a link can carry badly.
+ * anything a link can carry, a link can carry badly. What each parameter
+ * means, and its bounds, is in `catalog-filter-definitions.ts`; this file only
+ * walks that list.
  */
 
 type Source = { get(name: string): string | null };
 
-function numberList(value: string | null) {
-  return (value ?? "")
-    .split(",")
-    .map(Number)
-    .filter((item) => Number.isSafeInteger(item) && item > 0)
-    .slice(0, CATALOG_FILTER_LIMIT);
-}
-
-function nameList(value: string | null) {
-  return [
-    ...new Set(
-      (value ?? "")
-        .split(",")
-        .map((item) => item.normalize("NFKC").trim())
-        .filter((item) => item.length > 0 && item.length <= 80),
-    ),
-  ].slice(0, CATALOG_FILTER_LIMIT);
-}
-
-function boundedNumber(value: string | null, minimum: number, maximum: number) {
-  if (value === null || value === "") return null;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed >= minimum && parsed <= maximum
-    ? parsed
-    : null;
-}
-
 const SORTS = new Set<string>(CATALOG_SORTS);
 
 export function readCatalogFilters(source: Source): CatalogSearchFilters {
-  const sort = source.get("sort");
-  const role = source.get("role");
-  const release = source.get("release");
-  return {
+  const filters: Record<string, unknown> = {
     query: (source.get("q") ?? "").trim().replace(/\s+/g, " ").slice(0, 80),
-    genres: numberList(source.get("genres")),
-    platforms: numberList(source.get("platforms")),
-    themes: numberList(source.get("themes")),
-    modes: numberList(source.get("modes")),
-    engines: nameList(source.get("engines")),
-    types: numberList(source.get("types")),
-    perspectives: numberList(source.get("perspectives")),
-    publishers: numberList(source.get("publishers")),
-    publisherRole: role === "publisher" || role === "developer" ? role : "any",
-    releaseStatus:
-      release === "released" || release === "upcoming" ? release : "all",
-    ratedOnly: source.get("rated") === "1",
-    anticipatedOnly: source.get("anticipated") === "1",
-    yearFrom: boundedNumber(
-      source.get("yearFrom"),
-      CATALOG_YEAR_MIN,
-      CATALOG_YEAR_MAX,
-    ),
-    yearTo: boundedNumber(
-      source.get("yearTo"),
-      CATALOG_YEAR_MIN,
-      CATALOG_YEAR_MAX,
-    ),
-    ratingMin: boundedNumber(source.get("rating"), 0, 100),
-    ratingCountMin: boundedNumber(source.get("votes"), 0, 10_000_000),
-    sort: SORTS.has(sort as CatalogSearchFilters["sort"])
-      ? (sort as CatalogSearchFilters["sort"])
-      : "popular",
-    page: boundedNumber(source.get("page"), 1, CATALOG_MAX_PAGE) ?? 1,
   };
+  for (const definition of CATALOG_FILTERS)
+    filters[definition.key] = readFilterValue(
+      definition,
+      source.get(definition.param),
+    );
+  // A company's role alone, or all-of with no genre, would filter nothing and
+  // still look like an active filter.
+  for (const definition of CATALOG_FILTERS)
+    if (filterCompanionMissing(definition, filters))
+      filters[definition.key] = defaultFilterValue(definition);
+  const sort = source.get("sort");
+  filters.sort = sort !== null && SORTS.has(sort) ? sort : "popular";
+  filters.page = boundedNumber(source.get("page"), 1, CATALOG_MAX_PAGE) ?? 1;
+  return filters as CatalogSearchFilters;
 }
 
 /**
@@ -96,31 +56,21 @@ export function readCatalogFilters(source: Source): CatalogSearchFilters {
  */
 export function writeCatalogFilters(filters: CatalogSearchFilters) {
   const params = new URLSearchParams();
-  const list = (name: string, values: (number | string)[]) => {
-    if (values.length) params.set(name, values.join(","));
-  };
+  const values = filters as unknown as Record<string, unknown>;
   if (filters.query) params.set("q", filters.query);
-  list("genres", filters.genres);
-  list("platforms", filters.platforms);
-  list("themes", filters.themes);
-  list("modes", filters.modes);
-  list("engines", filters.engines);
-  list("types", filters.types);
-  list("perspectives", filters.perspectives);
-  list("publishers", filters.publishers);
-  if (filters.publisherRole !== "any")
-    params.set("role", filters.publisherRole);
-  if (filters.releaseStatus !== "all")
-    params.set("release", filters.releaseStatus);
-  if (filters.ratedOnly) params.set("rated", "1");
-  if (filters.anticipatedOnly) params.set("anticipated", "1");
-  if (filters.yearFrom !== null)
-    params.set("yearFrom", String(filters.yearFrom));
-  if (filters.yearTo !== null) params.set("yearTo", String(filters.yearTo));
-  if (filters.ratingMin !== null)
-    params.set("rating", String(filters.ratingMin));
-  if (filters.ratingCountMin !== null)
-    params.set("votes", String(filters.ratingCountMin));
+  for (const definition of CATALOG_FILTERS) {
+    const value = values[definition.key];
+    if (
+      isDefaultFilterValue(definition, value) ||
+      filterCompanionMissing(definition, values)
+    )
+      continue;
+    if (Array.isArray(value)) params.set(definition.param, value.join(","));
+    else if (definition.kind === "flag") params.set(definition.param, "1");
+    else if (definition.kind === "age")
+      params.set(definition.param, writeAgeFilter(String(value)));
+    else params.set(definition.param, String(value));
+  }
   if (filters.sort !== "popular") params.set("sort", filters.sort);
   if (filters.page > 1) params.set("page", String(filters.page));
   return params;

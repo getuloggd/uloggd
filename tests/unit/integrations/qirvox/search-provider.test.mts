@@ -112,3 +112,29 @@ test("an index that is not ready says so, for the fallback", async () => {
     "a one-letter query is no search at all",
   );
 });
+
+test("a query inside a set chosen game by game is searched by the catalogue, not cut to 2,400", async () => {
+  for (const chosen of [
+    { demo: true },
+    { played: true },
+    { inLibrary: true },
+    { wishlist: true },
+  ]) {
+    const { provider, searches, calls } = setup(
+      Array.from({ length: 5000 }, (_, i) => i + 1),
+    );
+    await provider.browse({
+      ...filters("  the  "),
+      ...chosen,
+    } as CatalogSearchFilters);
+    assert.deepEqual(searches, [], JSON.stringify(chosen));
+    assert.deepEqual(calls, [["browse"]]);
+  }
+  // Leaving games out is no chosen set: Qirvox still ranks.
+  const { provider, calls } = setup([1, 2, 3]);
+  await provider.browse({
+    ...filters("the"),
+    unplayed: true,
+  } as CatalogSearchFilters);
+  assert.deepEqual(calls, [["browseCandidates", 3, "the", 1]]);
+});

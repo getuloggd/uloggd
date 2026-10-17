@@ -6,6 +6,7 @@ import { CatalogResultsGridSkeleton } from "@/features/catalog/components/catalo
 import { EntityResultsSkeleton } from "@/features/catalog/components/entity-results-skeleton";
 import { ArchiveStreamSkeleton } from "@/components/shared/workspace-body-skeletons";
 import { TabBarSkeleton } from "@/components/ui/tabs";
+import { cn } from "@/shared/utils/utils";
 
 // The scopes `SearchScopeTabs` offers, in its order.
 const SEARCH_SCOPES = [
@@ -18,10 +19,15 @@ const SEARCH_SCOPES = [
   "companies",
 ];
 
+// The toolbar's controls, at their own sizes (catalog-filter-controls.tsx).
+const BUTTON = "skeleton-block h-9.5 w-24.5 flex-none rounded-10";
+const SORT = "skeleton-block h-9.5 w-full rounded-10";
+
 export default function SearchLoading() {
   const params = useSearchParams();
   const scope = params.get("scope") ?? "games";
   const entity = scope !== "games" && SEARCH_SCOPES.includes(scope);
+  const filtered = scope === "people" || scope === "companies";
   return (
     <main
       className={`catalog-search-page catalog-search-loading${entity ? " entity-search-page" : ""}`}
@@ -53,38 +59,80 @@ export default function SearchLoading() {
       <div
         className={`catalog-search-workspace${entity ? " entity-search-workspace" : ""}`}
       >
-        <section className="catalog-results-loading">
-          <header>
-            <div>
-              <span className="skeleton-block" />
-              <i className="skeleton-block" />
-              <i className="skeleton-block" />
-            </div>
-            <div className="catalog-results-tools">
-              <span className="skeleton-block catalog-filter-trigger-loading" />
-              <span className="skeleton-block catalog-sort-loading" />
-            </div>
-          </header>
-          {scope === "reviews" ? (
-            <ArchiveStreamSkeleton />
-          ) : entity ? (
-            <EntityResultsSkeleton scope={scope} count={24} />
-          ) : (
+        {entity ? (
+          <section className="catalog-results-loading">
+            <header>
+              <div>
+                <span className="skeleton-block" />
+                <i className="skeleton-block" />
+                <i className="skeleton-block" />
+              </div>
+              <div className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 min-[701px]:flex min-[701px]:w-auto min-[701px]:flex-none">
+                {filtered && <span className={BUTTON} />}
+                <span
+                  className={cn(
+                    SORT,
+                    "min-[701px]:w-43",
+                    !filtered && "col-span-2",
+                  )}
+                />
+              </div>
+            </header>
+            {scope === "reviews" ? (
+              <ArchiveStreamSkeleton />
+            ) : (
+              <EntityResultsSkeleton scope={scope} count={24} />
+            )}
+          </section>
+        ) : (
+          <section className="min-w-0">
+            {/* The catalogue's heading and toolbar: the title and its count,
+                then "Filtros", the toggles and the order, which a phone
+                splits into two rows. */}
+            <header className="mb-4.5 grid min-w-0 gap-3.5 border-b border-line pb-3.5">
+              <span className="grid gap-2.5 pt-1.25">
+                <span className="skeleton-block h-5.5 w-47.5" />
+                <span className="skeleton-block h-2.5 w-33" />
+              </span>
+              <span className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+                <span className={BUTTON} />
+                <span className="col-span-2 row-start-2 flex min-w-0 gap-1.5 overflow-hidden sm:col-span-1 sm:col-start-2 sm:row-start-1">
+                  {["w-28", "w-20.5", "w-21"].map((width) => (
+                    <span
+                      key={width}
+                      className={cn(
+                        "skeleton-block h-9.5 flex-none rounded-full",
+                        width,
+                      )}
+                    />
+                  ))}
+                </span>
+                <span
+                  className={cn(
+                    SORT,
+                    "col-start-2 row-start-1 sm:col-start-3 sm:w-43",
+                  )}
+                />
+              </span>
+            </header>
             <CatalogResultsGridSkeleton />
-          )}
-        </section>
+          </section>
+        )}
         <aside className="catalog-context-rail catalog-context-loading">
           <section>
             <span className="skeleton-block" />
             <i className="skeleton-block" />
             <i className="skeleton-block" />
           </section>
-          <section>
-            <span className="skeleton-block" />
-            {Array.from({ length: 4 }, (_, index) => (
-              <i className="skeleton-block" key={index} />
-            ))}
-          </section>
+          {/* Only the other scopes still have a pager in the rail. */}
+          {entity && (
+            <section>
+              <span className="skeleton-block" />
+              {Array.from({ length: 4 }, (_, index) => (
+                <i className="skeleton-block" key={index} />
+              ))}
+            </section>
+          )}
         </aside>
       </div>
     </main>

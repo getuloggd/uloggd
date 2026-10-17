@@ -23,6 +23,7 @@ import {
   type JudgedRow as Row,
   type SearchFixture,
 } from "./search-corpus";
+import { emptyCatalogFilters } from "../../src/features/catalog/catalog-filter-definitions";
 
 nextEnv.loadEnvConfig(process.cwd(), true);
 const pool = new Pool({
@@ -139,27 +140,7 @@ try {
 
   // Browse (the catalogue page) with a filter and no query, and with one.
   const browseTimes: number[] = [];
-  const baseFilters = {
-    query: "",
-    genres: [12],
-    platforms: [],
-    themes: [],
-    modes: [],
-    engines: [],
-    types: [],
-    perspectives: [],
-    publishers: [],
-    publisherRole: "any" as const,
-    releaseStatus: "all" as const,
-    ratedOnly: false,
-    anticipatedOnly: false,
-    yearFrom: null,
-    yearTo: null,
-    ratingMin: null,
-    ratingCountMin: null,
-    sort: "popular" as const,
-    page: 1,
-  };
+  const baseFilters = { ...emptyCatalogFilters(), genres: [12] };
   for (let index = 0; index < runs; index++) {
     const start = performance.now();
     await search.browse(baseFilters);

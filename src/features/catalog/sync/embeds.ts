@@ -4,11 +4,16 @@ import type { Pool } from "pg";
  * The playable embed registry (`catalog.game_embeds`), kept up to date out
  * of any request.
  *
- * - `syncEmbeds` loads what the provider catalogue says (for spawnd, the file
- *   `npm run spawnd:sync` produces). A provider id is never replaced by null:
- *   a row without one is skipped, and a known game id is kept when the new
- *   row does not carry it. Rows the provider no longer lists become
- *   `removed`, never deleted.
+ * - `syncEmbeds` loads what the provider says. In "listing" mode (the
+ *   `embeds-discover` job, reading spawnd.gg itself) it fails safe: a listing
+ *   with fewer than half the rows the registry serves today writes nothing,
+ *   and a row the listing misses is removed only when two listings in a row
+ *   have missed it (`missed_listings`). In "seed" mode (a file loaded by
+ *   hand with `embeds:sync --file=`) it adds and updates and never removes.
+ *   A provider id is never replaced by null: a row without one is skipped,
+ *   and a known game id is kept when the new row does not carry it. A demo
+ *   with no IGDB id is matched to a game by its Steam id
+ *   (`catalog.games.steam_app_id`). Rows are never deleted.
  * - `verifyEmbeds` asks each embed URL whether it still answers. Success makes
  *   a row `active`; a timeout or server error counts as a failure and three
  *   in a row make it `temporarily_unavailable`; two "not found" answers in a
@@ -36,14 +41,51 @@ export type ProviderEmbed = {
   wishlist_url: string | null;
 };
 
-export async function syncEmbeds(db: Pool, games: ProviderEmbed[]) {
-  const valid = games.filter(
-    (game) =>
-      Number.isSafeInteger(game.spawnd_id) &&
-      (game.spawnd_id as number) > 0 &&
-      typeof game.embed_url === "string" &&
-      game.embed_url.startsWith("https://"),
-  );
+export type EmbedSyncMode = "listing" | "seed";
+
+/** Listings in a row that may miss a row before it is removed. */
+export const MISSES_BEFORE_REMOVAL = 2;
+
+/**
+ * Whether a listing can be trusted with the registry: it parsed something,
+ * and at least half of what the registry serves today. Anything less is a
+ * changed page, a challenge or a partial answer, not half the catalogue
+ * leaving overnight.
+ */
+export function listingIsTrustworthy(parsed: number, served: number) {
+  return parsed > 0 && parsed * 2 >= served;
+}
+
+// What a listed row becomes. A verified state stands until verification
+// changes it; the provider can still move a row to or from "coming soon",
+// or bring it back.
+const STATUS = `case
+  when excluded.status='coming_soon' then 'coming_soon'
+  when catalog.game_embeds.status in ('removed','coming_soon','unknown') then 'active'
+  else catalog.game_embeds.status end`;
+const PLAYABLE = `case
+  when excluded.status='coming_soon' then false
+  when catalog.game_embeds.status in ('removed','coming_soon','unknown') then true
+  else catalog.game_embeds.playable end`;
+
+export async function syncEmbeds(
+  db: Pool,
+  games: ProviderEmbed[],
+  { mode = "seed" }: { mode?: EmbedSyncMode } = {},
+) {
+  const valid = [
+    ...new Map(
+      games
+        .filter(
+          (game) =>
+            Number.isSafeInteger(game.spawnd_id) &&
+            (game.spawnd_id as number) > 0 &&
+            typeof game.embed_url === "string" &&
+            game.embed_url.startsWith("https://"),
+        )
+        .map((game) => [String(game.spawnd_id), game]),
+    ).values(),
+  ];
   const rows = valid.map((game) => ({
     external_id: String(game.spawnd_id),
     game_id: Number.isSafeInteger(game.igdb_id) ? game.igdb_id : null,
@@ -69,9 +111,39 @@ export async function syncEmbeds(db: Pool, games: ProviderEmbed[]) {
       provider_status: game.status,
     },
   }));
+  const report = {
+    mode,
+    providerRows: games.length,
+    skippedWithoutId: games.length - valid.length,
+    /** Rows the registry served (anything not removed) before this run. */
+    served: 0,
+    written: 0,
+    missed: 0,
+    removed: 0,
+    matchedBySteam: 0,
+    aborted: null as null | "untrustworthy_listing",
+    /** Whether what the registry serves changed, so its cache must go. */
+    changed: false,
+  };
   const client = await db.connect();
   try {
     await client.query("begin");
+    const {
+      rows: [served],
+    } = await client.query<{ count: number }>(
+      "select count(*)::int as count from catalog.game_embeds where provider='spawnd' and status<>'removed'",
+    );
+    report.served = served.count;
+    if (
+      mode === "listing" &&
+      !listingIsTrustworthy(rows.length, served.count)
+    ) {
+      await client.query("rollback");
+      report.aborted = "untrustworthy_listing";
+      return report;
+    }
+    // Only rows that change are written, so the count says whether the
+    // registry did.
     const { rowCount: written } = await client.query(
       `insert into catalog.game_embeds(provider,external_id,game_id,steam_app_id,embed_url,page_url,status,metadata,playable)
        select 'spawnd',external_id,game_id,steam_app_id,embed_url,page_url,status,metadata,status='active'
@@ -81,32 +153,48 @@ export async function syncEmbeds(db: Pool, games: ProviderEmbed[]) {
          game_id=coalesce(excluded.game_id,catalog.game_embeds.game_id),
          steam_app_id=coalesce(excluded.steam_app_id,catalog.game_embeds.steam_app_id),
          embed_url=excluded.embed_url,page_url=coalesce(excluded.page_url,catalog.game_embeds.page_url),
-         metadata=excluded.metadata,
-         -- A verified state stands until verification changes it; the provider
-         -- can still move a row to or from "coming soon", or bring it back.
-         status=case
-           when excluded.status='coming_soon' then 'coming_soon'
-           when catalog.game_embeds.status in ('removed','coming_soon','unknown') then 'active'
-           else catalog.game_embeds.status end,
-         playable=case
-           when excluded.status='coming_soon' then false
-           when catalog.game_embeds.status in ('removed','coming_soon','unknown') then true
-           else catalog.game_embeds.playable end,
-         updated_at=now()`,
+         metadata=excluded.metadata,status=${STATUS},playable=${PLAYABLE},missed_listings=0,updated_at=now()
+       where (catalog.game_embeds.game_id,catalog.game_embeds.steam_app_id,catalog.game_embeds.embed_url,
+           catalog.game_embeds.page_url,catalog.game_embeds.metadata,catalog.game_embeds.status,
+           catalog.game_embeds.playable,catalog.game_embeds.missed_listings)
+         is distinct from (coalesce(excluded.game_id,catalog.game_embeds.game_id),
+           coalesce(excluded.steam_app_id,catalog.game_embeds.steam_app_id),excluded.embed_url,
+           coalesce(excluded.page_url,catalog.game_embeds.page_url),excluded.metadata,${STATUS},${PLAYABLE},0::smallint)`,
       [JSON.stringify(rows)],
     );
-    const { rowCount: removed } = await client.query(
-      `update catalog.game_embeds set status='removed',playable=false,updated_at=now()
-       where provider='spawnd' and status<>'removed' and not (external_id = any($1::text[]))`,
-      [rows.map((row) => row.external_id)],
+    report.written = written ?? 0;
+    if (mode === "listing") {
+      const { rows: missed } = await client.query<{ removed: boolean }>(
+        `update catalog.game_embeds set missed_listings=missed_listings+1,
+           status=case when missed_listings+1>=$2 then 'removed' else status end,
+           playable=case when missed_listings+1>=$2 then false else playable end,
+           updated_at=now()
+         where provider='spawnd' and status<>'removed' and not (external_id = any($1::text[]))
+         returning status='removed' as removed`,
+        [rows.map((row) => row.external_id), MISSES_BEFORE_REMOVAL],
+      );
+      report.missed = missed.length;
+      report.removed = missed.filter((row) => row.removed).length;
+    }
+    // A demo spawnd gives no IGDB id is matched by Steam id, to the game the
+    // catalogue would show for it: a main game, remake or remaster first,
+    // then the better-described entry.
+    const { rowCount: matched } = await client.query(
+      `update catalog.game_embeds e set game_id=m.game_id,updated_at=now()
+       from (
+         select distinct on (x.id) x.id,g.id as game_id
+         from catalog.game_embeds x
+         join catalog.games g on g.steam_app_id=x.steam_app_id and g.deleted_at is null
+         where x.provider='spawnd' and x.game_id is null and x.steam_app_id is not null
+         order by x.id,(coalesce(g.category,0) in (0,8,9)) desc,g.catalog_relevance_score desc,g.id
+       ) m
+       where e.id=m.id`,
     );
+    report.matchedBySteam = matched ?? 0;
     await client.query("commit");
-    return {
-      providerRows: games.length,
-      skippedWithoutId: games.length - valid.length,
-      written: written ?? 0,
-      removed: removed ?? 0,
-    };
+    report.changed =
+      report.written > 0 || report.removed > 0 || report.matchedBySteam > 0;
+    return report;
   } catch (error) {
     await client.query("rollback").catch(() => {});
     throw error;

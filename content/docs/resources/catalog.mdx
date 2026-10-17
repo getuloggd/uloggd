@@ -5,6 +5,28 @@ description: Jogos, do mesmo catálogo que o site lê.
 full: true
 ---
 
-O único escopo que não toca o dado de ninguém, e o que funciona numa chave que não tem mais nada.
+O único escopo que não toca o dado de ninguém, e o que funciona numa chave que não tem mais nada. Só os filtros sobre os seus próprios jogos, no fim da página, pedem também `library.read`.
 
 <Resource slug="catalog" />
+
+## Filtros sobre os seus jogos
+
+A busca (`GET /api/v1/games`) também filtra pelos jogos de quem pergunta,
+com `1` em cada um:
+
+- `played`: só os que você jogou, a estante "Jogados" da biblioteca (estado
+  `COMPLETED`);
+- `library`: só os que estão na sua biblioteca, em qualquer estado;
+- `unplayed`: o catálogo sem os de `played`;
+- `wishlist`: só os da sua lista de desejos;
+- `hideIgnored`: o catálogo sem os jogos que você ignorou.
+
+Eles leem a biblioteca de quem pergunta, que é o que `library.read` guarda,
+então pedem uma sessão ou uma chave com `library.read` além de
+`catalog.read`. Sem chave nem sessão a resposta é `401 unauthorized`, e não
+uma lista vazia, que pareceria um resultado. Uma chave sem `library.read`
+recebe `403 insufficient_scope` com `scope: "library.read"`.
+
+A resposta que usou um desses filtros vem com
+`Cache-Control: private, no-store`: é sobre uma conta só, e nada no caminho
+deve guardá-la. As outras buscas continuam públicas como antes.

@@ -711,7 +711,6 @@ test("gray draws every accent ring in the bright step, and no other ring", async
     ".username-input:focus-within": "parent",
     ".awards-search:focus-within": "parent",
     ".catalog-search-main-form:has(input:focus-visible)": "label",
-    ".catalog-filter-search:focus-within": "parent",
     ".library-copies-search:has(input:focus-visible)": "parent",
     // The collection's form holds a `.search-field-hit` label; the series
     // workspace's holds the input itself.

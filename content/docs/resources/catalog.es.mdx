@@ -5,6 +5,28 @@ description: Juegos, del mismo catálogo que lee el sitio.
 full: true
 ---
 
-El único permiso que no toca los datos de nadie, y el que funciona en una llave que no tiene nada más.
+El único permiso que no toca los datos de nadie, y el que funciona en una llave que no tiene nada más. Solo los filtros sobre tus propios juegos, al final de la página, piden también `library.read`.
 
 <Resource slug="catalog" />
+
+## Filtros sobre tus juegos
+
+La búsqueda (`GET /api/v1/games`) también filtra por los juegos de quien
+pregunta, con `1` en cada uno:
+
+- `played`: solo los que jugaste, el estante "Jugados" de la biblioteca
+  (estado `COMPLETED`);
+- `library`: solo los que están en tu biblioteca, en cualquier estado;
+- `unplayed`: el catálogo sin los de `played`;
+- `wishlist`: solo los de tu lista de deseos;
+- `hideIgnored`: el catálogo sin los juegos que ignoraste.
+
+Leen la biblioteca de quien pregunta, que es lo que `library.read` protege,
+así que piden una sesión o una llave con `library.read` además de
+`catalog.read`. Sin llave ni sesión la respuesta es `401 unauthorized`, y no
+una lista vacía, que parecería un resultado. Una llave sin `library.read`
+recibe `403 insufficient_scope` con `scope: "library.read"`.
+
+Una respuesta que usó uno de estos filtros viene con
+`Cache-Control: private, no-store`: es sobre una sola cuenta, y nada en el
+camino debe guardarla. Las demás búsquedas siguen públicas como antes.

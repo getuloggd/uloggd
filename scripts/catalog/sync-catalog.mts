@@ -10,7 +10,13 @@
  *   --relevance-rebuild   recompute every game's relevance tier and score from its row
  *   --backfill-local      bring stored documents to the current field policy,
  *                         locally, without asking IGDB
- *   --embeds-sync         load the provider catalogue into the embed registry
+ *   --backfill-columns    fill the filter columns (catalog 0008) from stored
+ *                         documents, without asking IGDB (--restart: from the
+ *                         first game again)
+ *   --embeds-discover     read spawnd's live catalogue into the embed registry
+ *                         (the worker runs it once a day)
+ *   --embeds-sync         load a provider file into the embed registry by
+ *                         hand (--file=; adds and updates, never removes)
  *   --embeds-verify       check each embed still answers
  *   --layout-media        release layout images nobody placed in a week
  *                         (main database; the worker runs it once a day)
@@ -45,6 +51,12 @@ import {
   verifyEmbeds,
   type ProviderEmbed,
 } from "../../src/features/catalog/sync/embeds";
+import { backfillFilterColumns } from "../../src/features/catalog/sync/filter-columns-backfill";
+import {
+  SPAWND_REGISTRY_CACHE_KEY,
+  SpawndDiscoveryError,
+  discoverSpawndCatalogue,
+} from "../../src/integrations/spawnd/spawnd-discovery";
 import {
   fetchCompaniesByIds,
   fetchGamesByIds,
@@ -103,21 +115,35 @@ let renew: NodeJS.Timeout | undefined;
 const report: Record<string, unknown> = {};
 let stage = "connect";
 
-async function due(name: string, everyMs: number) {
-  const { rows } = await database.query<{ completed_at: Date | null }>(
-    "select completed_at from catalog.sync_checkpoints where name=$1",
+/**
+ * Whether a job's turn has come: `everyMs` after its last run, or
+ * `retryMs` after one that did not complete (a job that records another
+ * status, as the embed discovery does when it refuses an answer).
+ */
+async function due(name: string, everyMs: number, retryMs = everyMs) {
+  const { rows } = await database.query<{
+    completed_at: Date | null;
+    status: string;
+  }>(
+    "select completed_at, status from catalog.sync_checkpoints where name=$1",
     [name],
   );
   const last = rows[0]?.completed_at?.getTime() ?? 0;
-  return Date.now() - last >= everyMs;
+  return (
+    Date.now() - last >= (rows[0]?.status === "completed" ? everyMs : retryMs)
+  );
 }
 
-async function markJob(name: string, detail: Record<string, unknown>) {
+async function markJob(
+  name: string,
+  detail: Record<string, unknown>,
+  status = "completed",
+) {
   await database.query(
     `insert into catalog.sync_checkpoints(name,status,completed_at,detail,updated_at)
-     values($1,'completed',now(),$2::jsonb,now())
-     on conflict(name) do update set status='completed',completed_at=now(),detail=$2::jsonb,updated_at=now()`,
-    [name, JSON.stringify(detail)],
+     values($1,$3,now(),$2::jsonb,now())
+     on conflict(name) do update set status=$3,completed_at=now(),detail=$2::jsonb,updated_at=now()`,
+    [name, JSON.stringify(detail), status],
   );
 }
 
@@ -247,6 +273,90 @@ async function runBackfillLocal() {
   report.backfill = { read, written };
 }
 
+async function runBackfillColumns() {
+  stage = "backfill-columns";
+  report.backfillColumns = await backfillFilterColumns(database, {
+    restart: flag("restart"),
+    onBatch: (progress) =>
+      process.stdout.write(
+        `\rfilter columns: up to id ${progress.cursor}, ${progress.read} read, ${progress.changed} changed`,
+      ),
+  });
+  process.stdout.write("\n");
+}
+
+/**
+ * spawnd's live catalogue into the registry, once a day. A refused answer
+ * (a challenge, not JSON, a missing list) or a listing with fewer than half
+ * the rows the registry serves writes nothing and is tried again in six
+ * hours; catalog:status shows why. The sitemap, only a cross-check, is read
+ * at most once a day.
+ *
+ * The attempt is recorded before spawnd is asked, so a run that dies after
+ * asking (the catalogue database gone, say) waits the same six hours rather
+ * than asking again on every five-minute turn.
+ */
+async function runEmbedsDiscover() {
+  stage = "embeds-discover";
+  const { rows } = await database.query<{ detail: Record<string, unknown> }>(
+    "select detail from catalog.sync_checkpoints where name='job:embeds-discover'",
+  );
+  const previous = rows[0]?.detail ?? {};
+  await markJob("job:embeds-discover", previous, "running");
+  const sitemapAt = Date.parse(String(previous.sitemapCheckedAt ?? ""));
+  const sitemap =
+    !Number.isFinite(sitemapAt) || Date.now() - sitemapAt >= 24 * 3600_000;
+  let discovery: Awaited<ReturnType<typeof discoverSpawndCatalogue>>;
+  try {
+    discovery = await discoverSpawndCatalogue({ sitemap });
+  } catch (error) {
+    // Anything else (a bug meeting a page it did not expect) is refused the
+    // same way: nothing written, tried again in six hours.
+    report.embedsDiscover = {
+      aborted:
+        error instanceof SpawndDiscoveryError ? error.reason : "unexpected",
+      at:
+        error instanceof SpawndDiscoveryError
+          ? error.path
+          : error instanceof Error
+            ? error.name
+            : null,
+      unlisted: previous.unlisted ?? null,
+      sitemapCheckedAt: previous.sitemapCheckedAt ?? null,
+    };
+    await markJob(
+      "job:embeds-discover",
+      report.embedsDiscover as Record<string, unknown>,
+      "aborted",
+    );
+    return;
+  }
+  const result = await syncEmbeds(database, discovery.games, {
+    mode: "listing",
+  });
+  if (result.changed) await invalidate([SPAWND_REGISTRY_CACHE_KEY]);
+  report.embedsDiscover = {
+    ...result,
+    requests: discovery.requests,
+    published: discovery.published,
+    comingSoon: discovery.comingSoon,
+    unlisted: discovery.unlisted ?? previous.unlisted ?? null,
+    sitemapCheckedAt: sitemap
+      ? new Date().toISOString()
+      : (previous.sitemapCheckedAt ?? null),
+  };
+  await markJob(
+    "job:embeds-discover",
+    report.embedsDiscover as Record<string, unknown>,
+    result.aborted ? "aborted" : "completed",
+  );
+}
+
+/**
+ * A provider file into the registry, by hand (`embeds:sync --file=`): the
+ * packaged `spawnd-games.json` by default, as a seed. It adds and updates
+ * and never removes; the worker no longer runs it.
+ */
 async function runEmbedsSync() {
   stage = "embeds-sync";
   const file =
@@ -254,16 +364,20 @@ async function runEmbedsSync() {
   const parsed = JSON.parse(await readFile(file, "utf8")) as {
     games: ProviderEmbed[];
   };
-  report.embedsSync = await syncEmbeds(database, parsed.games);
-  await markJob(
-    "job:embeds-sync",
-    report.embedsSync as Record<string, unknown>,
-  );
+  const result = await syncEmbeds(database, parsed.games, { mode: "seed" });
+  if (result.changed) await invalidate([SPAWND_REGISTRY_CACHE_KEY]);
+  report.embedsSync = result;
+  await markJob("job:embeds-sync", result);
 }
 
 async function runEmbedsVerify() {
   stage = "embeds-verify";
-  report.embedsVerify = await verifyEmbeds(database);
+  const verified = await verifyEmbeds(database);
+  report.embedsVerify = verified;
+  // A demo that stopped answering leaves the pages within the cache's five
+  // minutes anyway; this makes it the next read.
+  if (verified.removed + verified.temporarily_unavailable > 0)
+    await invalidate([SPAWND_REGISTRY_CACHE_KEY]);
   await markJob(
     "job:embeds-verify",
     report.embedsVerify as Record<string, unknown>,
@@ -354,11 +468,15 @@ try {
     await runCommunity();
   if (flag("relevance-rebuild")) await runRelevanceRebuild();
   if (flag("backfill-local")) await runBackfillLocal();
+  if (flag("backfill-columns")) await runBackfillColumns();
+  // The registry follows spawnd's own listing once a day; the packaged file
+  // is a seed and a fixture now, loaded only by hand.
   if (
-    flag("embeds-sync") ||
-    (worker && (await due("job:embeds-sync", 6 * 3600_000)))
+    flag("embeds-discover") ||
+    (worker && (await due("job:embeds-discover", 24 * 3600_000, 6 * 3600_000)))
   )
-    await runEmbedsSync();
+    await runEmbedsDiscover();
+  if (flag("embeds-sync")) await runEmbedsSync();
   if (
     flag("embeds-verify") ||
     (worker && (await due("job:embeds-verify", 6 * 3600_000)))

@@ -1,6 +1,7 @@
 import spawndCatalogJson from "@/integrations/spawnd/data/spawnd-games.json";
 import { E2E_ENABLED } from "@/server/testing/e2e";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { SPAWND_REGISTRY_CACHE_KEY } from "./spawnd-discovery";
 
 const SPAWND_ORIGIN = "https://www.spawnd.gg";
 
@@ -132,6 +133,8 @@ type RegistryRow = {
   status: EmbedStatus;
   playable: boolean;
   metadata: Partial<SpawndCatalogGame>;
+  /** The matched game's release date (catalog.games), in seconds. */
+  first_release_date: number | null;
 };
 
 async function registry(): Promise<RegistryRow[]> {
@@ -139,13 +142,15 @@ async function registry(): Promise<RegistryRow[]> {
     import("@/features/catalog/server/catalog-runtime"),
     import("@/server/db/catalog-pool"),
   ]);
-  const key = "embeds:registry:v1";
+  const key = SPAWND_REGISTRY_CACHE_KEY;
   const answer = await publicCatalogue.read<RegistryRow[]>(
     [key],
     async () => {
       const { rows } = await catalogPool().query<RegistryRow>(
-        `select external_id, game_id, steam_app_id, embed_url, page_url, status, playable, metadata
-         from catalog.game_embeds where provider = 'spawnd' and status <> 'removed'`,
+        `select e.external_id, e.game_id, e.steam_app_id, e.embed_url, e.page_url, e.status, e.playable,
+           e.metadata, g.first_release_date
+         from catalog.game_embeds e left join catalog.games g on g.id = e.game_id
+         where e.provider = 'spawnd' and e.status <> 'removed'`,
       );
       return new Map([
         [
@@ -156,6 +161,10 @@ async function registry(): Promise<RegistryRow[]> {
               game_id: row.game_id === null ? null : Number(row.game_id),
               steam_app_id:
                 row.steam_app_id === null ? null : Number(row.steam_app_id),
+              first_release_date:
+                row.first_release_date === null
+                  ? null
+                  : Number(row.first_release_date),
             })),
           ],
         ],
@@ -225,8 +234,15 @@ export async function getSpawndGame(params: GetSpawndGameParams) {
       slug: meta.slug ?? "",
       description: meta.embed_description ?? meta.description ?? null,
       status: row.status,
-      released: meta.released ?? null,
-      releaseDate: meta.release_date ?? null,
+      // Whether the full game is out comes from the catalogue's own release
+      // date for the matched game, not from Steam: the replicas never ask
+      // Steam, and the demo listing does not say. Unknown without a match.
+      // A row cached by the previous build has no date: unknown, not "out".
+      released:
+        typeof row.first_release_date === "number"
+          ? row.first_release_date * 1000 <= Date.now()
+          : null,
+      releaseDate: null,
       gameType: meta.game_type ?? "demo",
       platforms: meta.platforms ?? [],
       stores: meta.stores ?? {},

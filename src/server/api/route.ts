@@ -122,6 +122,15 @@ type RouteOptions = {
    */
   browserCache?: (request: Request) => number | null;
   /**
+   * Whether this request's answer is built from the caller's own private
+   * data, on a route whose other answers may be kept. It then says
+   * `Cache-Control: private, no-store`, whoever asked, so neither the browser
+   * nor anything between keeps a copy: the catalogue search narrowed to the
+   * viewer's own shelves is otherwise the same answer for everybody, and an
+   * anonymous one is kept for half a minute.
+   */
+  personal?: (request: Request) => boolean;
+  /**
    * Refuses a session that did not start in the last few minutes, with
    * `reason: "reauthentication_required"`, as the password route does.
    *
@@ -241,6 +250,11 @@ export function apiRoute(
       read && !cacheable ? (options.browserCache?.(request) ?? 0) : 0;
 
     try {
+      // A personal answer is nobody's to keep, and that wins over both. Asked
+      // inside the try because the route reads the address to know, and an
+      // address it cannot read must still get the error shape below rather
+      // than escape as the framework's bare 500.
+      const personal = read && (options.personal?.(request) ?? false);
       const handle = options.handle as (
         context: PublicContext,
       ) => Promise<unknown>;
@@ -263,18 +277,20 @@ export function apiRoute(
         status: options.status ?? 200,
         // Only the answer, never a failure: a cached error would outlive
         // whatever caused it.
-        headers: cacheable
-          ? {
-              ...headers,
-              "Cache-Control":
-                "private, max-age=30, stale-while-revalidate=120",
-            }
-          : ownCache > 0
+        headers: personal
+          ? { ...headers, "Cache-Control": "private, no-store" }
+          : cacheable
             ? {
                 ...headers,
-                "Cache-Control": `private, max-age=${ownCache}, stale-while-revalidate=${ownCache * 4}`,
+                "Cache-Control":
+                  "private, max-age=30, stale-while-revalidate=120",
               }
-            : headers,
+            : ownCache > 0
+              ? {
+                  ...headers,
+                  "Cache-Control": `private, max-age=${ownCache}, stale-while-revalidate=${ownCache * 4}`,
+                }
+              : headers,
       });
     } catch (error) {
       if (error instanceof ApiFailure)

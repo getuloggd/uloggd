@@ -7,6 +7,7 @@ import {
   createAccount,
   destroyAccount,
   fixtureQuery,
+  giveIgnoredGames,
   giveLibrary,
   giveScreenshot,
   issueApiKey,
@@ -541,6 +542,91 @@ test.describe("api v1", () => {
       expect(body.page.total_items, path).toBe(0);
       expect(body.page.has_more, path).toBe(false);
     }
+  });
+
+  test("the catalog filters by the asker's own games, only with library.read, and nobody keeps the answer", async ({
+    request,
+    context,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await account("apishelf");
+    const stranger = await account("apishelfx");
+    await giveLibrary(owner, [
+      { game: 1, status: "COMPLETED" },
+      { game: 2, status: "PLAYING" },
+      { game: 3, status: "BACKLOG" },
+    ]);
+    await giveIgnoredGames(owner, [4]);
+    await giveLibrary(stranger, [{ game: 5, status: "COMPLETED" }]);
+
+    // Nobody at all is refused, rather than answered with an empty shelf
+    // that would look like a result.
+    const anonymous = await request.get("/api/v1/games?played=1");
+    expect(anonymous.status()).toBe(401);
+    expect((await anonymous.json()).error.code).toBe("unauthorized");
+
+    // A key for the catalogue alone may not read its owner's shelves, and
+    // says which scope it lacked; it still searches the public catalogue.
+    const catalogOnly = await issueApiKey(owner, ["catalog.read"]);
+    const refused = await request.get("/api/v1/games?library=1", {
+      headers: bearer(catalogOnly.token),
+    });
+    expect(refused.status()).toBe(403);
+    const refusal = await refused.json();
+    expect(refusal.error.code).toBe("insufficient_scope");
+    expect(refusal.error.scope).toBe("library.read");
+    expect(
+      (
+        await request.get("/api/v1/games?q=e2e", {
+          headers: bearer(catalogOnly.token),
+        })
+      ).status(),
+    ).toBe(200);
+
+    const key = await issueApiKey(owner, ["catalog.read", "library.read"]);
+    const found = async (path: string, token = key.token) => {
+      const response = await request.get(path, { headers: bearer(token) });
+      expect(response.status(), path).toBe(200);
+      // About one account: neither the browser nor anything between keeps it.
+      expect(response.headers()["cache-control"], path).toBe(
+        "private, no-store",
+      );
+      const body = await response.json();
+      return new Set(body.data.map((game: { id: number }) => game.id));
+    };
+    expect(await found("/api/v1/games?library=1")).toEqual(
+      new Set([900_001, 900_002, 900_003]),
+    );
+    expect(await found("/api/v1/games?played=1")).toEqual(new Set([900_001]));
+    expect(await found("/api/v1/games?library=1&unplayed=1")).toEqual(
+      new Set([900_002, 900_003]),
+    );
+    // Games 01 to 09, less the one played and the one ignored. The stranger's
+    // finished game 5 is still there: nobody else's shelf filters this one.
+    expect(
+      await found("/api/v1/games?q=E2E%20Game%200&unplayed=1&hideIgnored=1"),
+    ).toEqual(
+      new Set([900_002, 900_003, 900_005, 900_006, 900_007, 900_008, 900_009]),
+    );
+    // And the stranger's own key reads the stranger's shelf, not the owner's.
+    const theirs = await issueApiKey(stranger, [
+      "catalog.read",
+      "library.read",
+    ]);
+    expect(await found("/api/v1/games?played=1", theirs.token)).toEqual(
+      new Set([900_005]),
+    );
+
+    // The site's own session, which holds every scope, reads the same.
+    await signIn(context, owner);
+    const session = await context.request.get("/api/v1/games?played=1");
+    expect(session.status()).toBe(200);
+    expect(session.headers()["cache-control"]).toBe("private, no-store");
+    expect(
+      new Set(
+        (await session.json()).data.map((game: { id: number }) => game.id),
+      ),
+    ).toEqual(new Set([900_001]));
   });
 
   test("a profile reads back what was written to it", async ({

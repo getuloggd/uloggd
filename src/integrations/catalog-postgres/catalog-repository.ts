@@ -5,6 +5,7 @@ import {
   IGDB_GAME_TOP_LEVEL_FIELDS,
 } from "../igdb/catalog-field-policy";
 import { websiteRows, type WebsiteRow } from "../igdb/catalog-websites";
+import { FILTER_COLUMNS_RECORD, filterColumnsOf } from "./filter-columns";
 
 type Queryable = Pool | PoolClient;
 
@@ -151,6 +152,12 @@ export class PostgresCatalogRepository implements CatalogRepository {
    * late event cannot resurrect a deleted game. A slug that moved to another
    * id is released first, inside the same statement's transaction.
    *
+   * Each row's filter columns (catalog 0008: Steam id, languages, age
+   * ratings) are derived from its document by `filterColumnsOf`, the
+   * function the backfill uses; a document equal to the stored one is
+   * written again only when the stored columns differ, which is how a row
+   * the backfill has not reached yet converges on the next write.
+   *
    * The websites of every complete document written are brought up to date
    * in the same transaction (`trackWebsites`). Documents go in id order, so
    * two batches that share games lock them in the same order and wait for
@@ -167,6 +174,14 @@ export class PostgresCatalogRepository implements CatalogRepository {
     ].sort((a, b) => a.id - b.id);
     if (!documents.length) return { written: 0, skipped: rows.length };
     const json = JSON.stringify(documents);
+    // The filter columns (catalog 0008), derived beside each document from
+    // the same function the backfill uses.
+    const columns = JSON.stringify(
+      documents.map((document) => ({
+        id: document.id,
+        ...filterColumnsOf(document),
+      })),
+    );
     // A card says too little to tell a removed link from one it left out.
     const tracking = detail && this.fieldPolicy >= WEBSITE_TRACKING_POLICY;
     const { rowCount } = await this.inTransaction(async (client) => {
@@ -199,14 +214,19 @@ export class PostgresCatalogRepository implements CatalogRepository {
           coalesce((d->>'hypes')::integer,0) as hype_hint,
           coalesce((d->>'updated_at')::bigint,0) as igdb_updated_at,
           d->>'checksum' as checksum,
-          d as payload
+          d as payload,
+          f.steam_app_id, coalesce(f.interface_locales,'{}') as interface_locales,
+          coalesce(f.audio_locales,'{}') as audio_locales, coalesce(f.subtitle_locales,'{}') as subtitle_locales,
+          coalesce(f.age_ratings,'{}') as age_ratings
         from jsonb_array_elements($1::jsonb) d
+        left join jsonb_to_recordset($4::jsonb) as f(${FILTER_COLUMNS_RECORD}) on f.id = (d->>'id')::bigint
       )
       insert into catalog.games(id,name,slug,aliases,aliases_folded,summary,storyline,category,status,first_release_date,
         rating,rating_count,total_rating,popularity,cover_image_id,artworks,genre_ids,platform_ids,theme_ids,mode_ids,
         perspective_ids,company_ids,engine_ids,collection_ids,franchise_ids,parent_game_id,version_parent_id,
         igdb_rating_count_hint,igdb_hype_hint,catalog_relevance_tier,catalog_relevance_score,field_policy_version,
-        igdb_updated_at,checksum,payload,detail_complete,search_text,deleted_at)
+        igdb_updated_at,checksum,payload,detail_complete,search_text,deleted_at,
+        steam_app_id,interface_locales,audio_locales,subtitle_locales,age_ratings)
       select i.id,i.name,i.slug,i.aliases,
         array(select distinct catalog.fold(a) from unnest(i.aliases) a),
         i.summary,i.storyline,i.category,i.status,i.first_release_date,
@@ -223,7 +243,8 @@ export class PostgresCatalogRepository implements CatalogRepository {
           length(btrim(i.summary))>0,cardinality(i.franchise_ids)+cardinality(i.collection_ids)>0,i.rating_hint,i.hype_hint),
         $3,i.igdb_updated_at,i.checksum,i.payload,$2,
         catalog.fold(i.name||' '||coalesce(array_to_string(i.aliases,' '),'')),
-        null
+        null,
+        i.steam_app_id,i.interface_locales,i.audio_locales,i.subtitle_locales,i.age_ratings
       from incoming i cross join capacity
       on conflict(id) do update set
         name=excluded.name,slug=excluded.slug,aliases=excluded.aliases,aliases_folded=excluded.aliases_folded,
@@ -239,14 +260,23 @@ export class PostgresCatalogRepository implements CatalogRepository {
         field_policy_version=excluded.field_policy_version,
         igdb_updated_at=excluded.igdb_updated_at,checksum=excluded.checksum,payload=excluded.payload,
         detail_complete=excluded.detail_complete or catalog.games.detail_complete,
-        search_text=excluded.search_text,deleted_at=null,updated_at=now(),refreshed_at=now()
+        search_text=excluded.search_text,deleted_at=null,updated_at=now(),refreshed_at=now(),
+        steam_app_id=excluded.steam_app_id,interface_locales=excluded.interface_locales,
+        audio_locales=excluded.audio_locales,subtitle_locales=excluded.subtitle_locales,
+        age_ratings=excluded.age_ratings
       where (
           excluded.field_policy_version > catalog.games.field_policy_version
           or (excluded.field_policy_version = catalog.games.field_policy_version
               and excluded.igdb_updated_at >= catalog.games.igdb_updated_at
               and (catalog.games.payload is distinct from excluded.payload
                    or catalog.games.deleted_at is not null
-                   or (excluded.detail_complete and not catalog.games.detail_complete)))
+                   or (excluded.detail_complete and not catalog.games.detail_complete)
+                   -- The same document over a row whose filter columns were
+                   -- never derived (before 0008, or before its backfill).
+                   or (catalog.games.steam_app_id,catalog.games.interface_locales,catalog.games.audio_locales,
+                       catalog.games.subtitle_locales,catalog.games.age_ratings)
+                      is distinct from (excluded.steam_app_id,excluded.interface_locales,excluded.audio_locales,
+                       excluded.subtitle_locales,excluded.age_ratings)))
         )
         -- A card (a partial document) never replaces a complete one, however
         -- recent: the next complete fetch carries the change.
@@ -254,7 +284,7 @@ export class PostgresCatalogRepository implements CatalogRepository {
         and (catalog.games.deleted_at is null
              or excluded.igdb_updated_at > extract(epoch from catalog.games.deleted_at))
       returning id`,
-        [json, detail, this.fieldPolicy],
+        [json, detail, this.fieldPolicy, columns],
       );
       if (tracking && result.rows.length)
         await this.trackWebsites(

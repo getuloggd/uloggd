@@ -18,6 +18,13 @@ what they are for: `igdb_rating_count_hint` and `igdb_hype_hint`. They feed
 IGDB's time to beat is shown as IGDB's (it says so on the page); nothing is
 scraped from anywhere else.
 
+Search may filter by IGDB's facts about a game (platforms, genres, languages,
+age ratings, status, IGDB's time to beat), saying "where known" where only
+part of the catalogue carries the fact and "IGDB's estimate" beside the time
+to beat. It never filters or sorts by an IGDB number about people: the
+community filters and sorts (rated, reviewed, in N libraries, trending, most
+rated) read uloggd's own signals.
+
 ## Storage
 
 The catalog lives in its own PostgreSQL database (`CATALOG_DATABASE_URL`,
@@ -100,9 +107,95 @@ idempotent:
 - a tombstone is lifted only by a document IGDB updated after the deletion;
 - a slug that moved to another id is released first (renamed `slug~id`), in the
   same transaction;
-- unchanged payloads are skipped, so a re-run writes nothing;
+- unchanged payloads are skipped, so a re-run writes nothing, unless the
+  row's filter columns differ from what the document gives (a row the 0008
+  backfill has not reached yet);
+- the filter columns are derived from each document it writes (below);
 - the websites of every complete document it writes are brought up to date in
   `catalog.game_websites`, in the same transaction (next section).
+
+## Filter columns
+
+Catalog 0008 keeps the facts the search filters ask about as columns with
+indexes, so a filter reads an index instead of every candidate's payload:
+
+| Column                                                   | From the document                                                                                           | Index         |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------- |
+| `steam_app_id`                                           | the first `external_games` entry with `external_game_source` 1 and a whole number uid, as the page reads it | partial btree |
+| `interface_locales`, `audio_locales`, `subtitle_locales` | `language_supports` by support type: each locale ("pt-BR") and its language alone ("pt")                    | GIN           |
+| `age_ratings`                                            | `age_ratings` as `BOARD:RATING` ("CLASS_IND:12"), on the boards' scales in `features/age/age-ratings.ts`    | GIN           |
+
+0008 also indexes `perspective_ids` and `engine_ids` (GIN); the engine filter
+keeps engine names in links and reads `engine_ids` through
+`catalog.entities`.
+
+`filterColumnsOf` (`src/integrations/catalog-postgres/filter-columns.ts`) is
+the one derivation: the upsert writes its result beside each document, and
+`catalog:backfill-columns` gives rows written before 0008 the same result from
+their stored payload, without IGDB and without touching `updated_at` (Qirvox
+indexes names, not these columns). A pending or refused classification (ESRB
+RP, ACB RC, GRAC testing) is not a rating and is not stored. Each board's
+scale is ordered mildest first, so "up to ClassInd 12" is L, 10 and 12, and
+ACB's advisory M stays below its restricted MA15+.
+
+Time to beat needed no column: IGDB's estimates are already a table,
+`catalog.external_game_durations`, and the filter asks it for the main story
+("hastily", the page's "Campanha").
+
+## Search filters
+
+Every filter is described once, in
+`src/features/catalog/catalog-filter-definitions.ts`: its address parameter,
+kind, bounds, default, labels in three languages, the drawer group it belongs
+to and its API reference note. The URL reader and writer
+(`catalog-filters.ts`), the active count and the API reference rows walk that
+list; the SQL (`catalog-postgres/filter-clauses.ts`) and the end-to-end test
+catalogue (`igdb-e2e.ts`) are tables keyed by the same names, so the compiler
+refuses a filter either of them forgot.
+
+`filterClauses` is shared by the PostgreSQL search and by pages built from
+Qirvox's candidates, so a filter means the same thing on either engine. Every
+value reaches SQL as a parameter.
+
+- **Browse floor.** Without a query, browsing shows normal and established
+  games; "include lesser-known games" (`obscure=1`) adds obscure ones without
+  ever showing a tier. A set somebody chose game by game, spawnd's playable
+  demos (`demo=1`) or the viewer's played, library or wishlist games, is shown
+  whatever its tier.
+- **Chosen sets with a query.** Qirvox ranks the whole catalogue and hands the
+  filters its first 2,400 candidates; a small set and a common word miss each
+  other there (for "the", none of the playable demos is among Qirvox's first
+  2,400, where the catalogue's own search finds ten). A query inside a chosen
+  set is therefore searched by PostgreSQL, which filters before it ranks. Any
+  other filter with a query still sees Qirvox's 2,400 candidates
+  ([Qirvox in production](../qirvox/production.md#limitations)).
+- **The viewer's games.** `played`, `library`, `unplayed`, `wishlist` and
+  `hideIgnored` take id sets the server reads as the viewer, never from the
+  address (`CatalogSearchFilters.viewer`). Without them the filter matches
+  nothing. A search that uses them never enters the shared catalogue cache.
+  `/api/v1/games` answers them only to a session or a key holding
+  `library.read` (401 with no identity, 403 `insufficient_scope` without the
+  scope), as `private, no-store`
+  ([the public API](public-api.md#resources-and-scopes)).
+- **Sorts.** popular (uloggd popularity, then catalogue relevance), trending
+  (uloggd trending), rating and most rated (uloggd ratings), newest, oldest,
+  anticipated and name. None reads an IGDB number.
+- **The search page.** The toolbar over the results has "Filtros" (counting
+  what the drawer set), the toggles of the definitions marked `quick` (Demos
+  with spawnd's mark first, then released and coming soon, then played, in my
+  library and not played for somebody signed in) and the order. The Demos
+  count is the total of the same search with `demo=1`. Played and not played
+  turn each other off, as released and coming soon do. The drawer holds
+  every filter, by group, with "onde informado" beside the partial ones and
+  "estimativa do IGDB" beside the time to beat; "Tem português" is the
+  interface, audio and subtitle filters with `pt`, and the age filter opens on
+  the reader's board. Somebody signed out is never offered the viewer's
+  filters, and a link carrying them searches without them. An answer that
+  used them is never remembered by the page (`useApi`'s memory is the
+  page's, not the account's).
+
+Browse timings for broad filters and each sort are in
+[Qirvox benchmarks](../qirvox/benchmarks.md#catalogue-browse-without-a-query-2026-10-16).
 
 ## Website types and first-seen dates
 
@@ -335,7 +428,8 @@ sequel sinks below the right one without disappearing.
   exact name, alias or compact form. A game without a cover appears only by
   its exact name.
 - an explicit sort (rating, newest, name) orders first and the score breaks
-  its ties. Browsing without a query shows tier 2 and up.
+  its ties. Browsing without a query shows tier 2 and up (see
+  [Search filters](#search-filters) for the exceptions).
 
 Each candidate's forms come from one fold of its name; the expensive alias
 sequence form is computed only for what its index already matched.
@@ -421,15 +515,23 @@ Nothing ever runs `FLUSHDB`.
 
 ## Embeds
 
-`catalog.game_embeds` is the registry of playable demos. `embeds:sync` loads the
-provider catalogue; a provider id is never replaced by null, a known game id is
-kept, and rows the provider stops listing become `removed`. `embeds:verify`
-checks each embed URL: success is `active`; three failures in a row are
-`temporarily_unavailable`; two "not found" answers are `removed`; a failure
-never becomes `coming_soon`, which only the provider can say. The page reads the
-registry, shows the matching copy, and creates the iframe (`loading="lazy"`)
-only when somebody asks to play; the provider origin is preconnected when the
-player scrolls near.
+`catalog.game_embeds` is the registry of playable demos. The worker's
+`embeds-discover` job reads spawnd's own listings once a day and loads them
+([The spawnd catalogue](../operations/spawnd-catalogue.md)); it fails safe: a
+refused answer, or a listing with fewer than half the rows the registry
+serves, writes nothing, and a row leaves only after two successful listings
+in a row missed it (`missed_listings`, catalog 0008). `embeds:sync` loads a
+file by hand and never removes. A provider id is never replaced by null, a
+known game id is kept, and a demo with no IGDB id is matched by its Steam id
+(`catalog.games.steam_app_id`). After a change the job drops the registry's
+cache key. `embeds:verify` checks each embed URL: success is `active`; three
+failures in a row are `temporarily_unavailable`; two "not found" answers are
+`removed`; a failure never becomes `coming_soon`, which only the provider can
+say. Whether the full game is out is read from the catalogue's release date
+for the matched game, never from Steam. The page reads the registry, shows
+the matching copy, and creates the iframe (`loading="lazy"`) only when
+somebody asks to play; the provider origin is preconnected when the player
+scrolls near.
 
 ## Operations
 

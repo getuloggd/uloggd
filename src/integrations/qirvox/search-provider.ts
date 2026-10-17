@@ -1,5 +1,6 @@
 import type { CatalogDocument } from "@/integrations/igdb/catalog-document";
 import type { CatalogSearchFilters } from "@/integrations/igdb/igdb";
+import { keepsToChosenSet } from "@/features/catalog/catalog-filter-definitions";
 import {
   CATALOG_MAX_PAGE,
   CATALOG_PAGE_SIZE,
@@ -16,7 +17,10 @@ import type { QirvoxEngine } from "./native";
  *            (100 pages of 24), filtered and sorted by PostgreSQL over those
  *            ids only, then paginated. The same candidates for every page,
  *            so pages never overlap or skip. Without a query there is
- *            nothing to match, and the catalogue's own browse answers.
+ *            nothing to match, and the catalogue's own browse answers; it
+ *            answers too for a query inside a set chosen game by game
+ *            (spawnd's demos, the viewer's games), which the first 2,400
+ *            candidates of the whole catalogue could miss.
  *   count    the engine's count of matches, capped.
  *
  * Throws `QirvoxUnavailable` when the index is not ready; the caller falls
@@ -84,6 +88,13 @@ export class QirvoxSearchProvider {
   async browse(filters: CatalogSearchFilters) {
     const term = clean(filters.query);
     if (term.length < 2) return this.rows.browse(filters);
+    // A set chosen game by game (spawnd's demos, the viewer's games) is
+    // searched inside, by the catalogue, which filters before it ranks.
+    // Qirvox ranks the whole catalogue and hands over its first 2,400: for
+    // "the", 38,152 matches, and none of the ten demos with "the" in their
+    // name was among them (docs/qirvox/production.md, Limitations).
+    if (keepsToChosenSet(filters))
+      return this.rows.browse({ ...filters, query: term });
     // Every reachable page's ids, decided as one page is (what joins when
     // the complete matches run short), so the first page is the search box's.
     return this.rows.browseCandidates(

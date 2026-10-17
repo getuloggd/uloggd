@@ -108,7 +108,7 @@ test("opens shared menus without composition errors and preserves motion", async
   expect(errors).toEqual([]);
 });
 
-test("keeps the advanced-filter sheet themed and inside the mobile viewport", async ({
+test("keeps the filter sheet themed and inside the mobile viewport", async ({
   page,
 }, testInfo) => {
   test.skip(!testInfo.project.name.startsWith("mobile"));
@@ -118,9 +118,9 @@ test("keeps the advanced-filter sheet themed and inside the mobile viewport", as
     page.locator('.catalog-search-page[data-hydrated="true"]'),
   ).toBeVisible({ timeout: 12_000 });
 
-  await page.getByRole("button", { name: "Filtros avançados" }).click();
-  const dialog = page.locator(".catalog-filter-dialog");
-  const footer = page.locator(".catalog-filter-dialog-actions");
+  await page.getByRole("button", { name: /^Filtros(\s*\d+)?$/ }).click();
+  const dialog = page.locator("[data-catalog-filters]");
+  const footer = page.locator("[data-catalog-filter-actions]");
   await expect(dialog).toBeVisible();
   await expect(footer).toBeVisible();
   await dialog.evaluate(async (element) => {
@@ -131,13 +131,13 @@ test("keeps the advanced-filter sheet themed and inside the mobile viewport", as
 
   const geometry = await page.evaluate(() => {
     const dialog = document.querySelector(
-      ".catalog-filter-dialog",
+      "[data-catalog-filters]",
     ) as HTMLElement;
     const footer = document.querySelector(
-      ".catalog-filter-dialog-actions",
+      "[data-catalog-filter-actions]",
     ) as HTMLElement;
     const overlay = document.querySelector(
-      ".catalog-filter-overlay",
+      "[data-catalog-filter-overlay]",
     ) as HTMLElement;
     const dialogBox = dialog.getBoundingClientRect();
     const footerBox = footer.getBoundingClientRect();
@@ -145,12 +145,17 @@ test("keeps the advanced-filter sheet themed and inside the mobile viewport", as
     return {
       dialogTop: dialogBox.top,
       dialogBottom: dialogBox.bottom,
+      dialogLeft: dialogBox.left,
+      dialogWidth: dialogBox.width,
       footerBottom: footerBox.bottom,
+      viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
       background: styles.backgroundColor,
       foreground: styles.color,
-      dialogAnimationDuration: styles.animationDuration,
-      overlayAnimationDuration: getComputedStyle(overlay).animationDuration,
+      // The sheet and its veil move by transition now (the shared dialog
+      // skin's), at the panel and veil speeds of the motion tokens.
+      dialogTransitionDuration: styles.transitionDuration,
+      overlayTransitionDuration: getComputedStyle(overlay).transitionDuration,
     };
   });
 
@@ -161,10 +166,16 @@ test("keeps the advanced-filter sheet themed and inside the mobile viewport", as
   expect(geometry.footerBottom).toBeLessThanOrEqual(
     geometry.viewportHeight + 2,
   );
+  // A sheet across the phone's whole width, from the bottom edge.
+  expect(geometry.dialogLeft).toBe(0);
+  expect(geometry.dialogWidth).toBe(geometry.viewportWidth);
+  expect(
+    Math.abs(geometry.dialogBottom - geometry.viewportHeight),
+  ).toBeLessThanOrEqual(1);
   expect(geometry.background).toBe("rgb(255, 255, 255)");
   expect(geometry.foreground).toBe("rgb(23, 25, 30)");
-  expect(geometry.dialogAnimationDuration).toBe("0.22s");
-  expect(geometry.overlayAnimationDuration).toBe("0.18s");
+  expect(geometry.dialogTransitionDuration).toBe("0.22s");
+  expect(geometry.overlayTransitionDuration).toBe("0.22s");
 });
 
 test("keeps game sharing visible above the desktop catalog score", async ({

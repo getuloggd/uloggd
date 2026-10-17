@@ -37,3 +37,8 @@ escrito después que se olvide de comprobar.
 Es el único permiso que no toca los datos de nadie, y el que la mayoría de las
 integraciones realmente quiere. Funciona en una llave que no tiene nada más, que
 es la llave correcta para un bot que solo consulta juegos.
+
+La única excepción son los filtros de la búsqueda sobre los juegos del propio
+dueño (`played`, `library`, `unplayed`, `wishlist` y `hideIgnored` en
+`GET /api/v1/games`): leen la biblioteca, así que piden también
+`library.read`. Sin ellos, la búsqueda no toca nada de nadie.

@@ -138,6 +138,68 @@ function ratingSlug(organization: RatingOrganization["slug"], value: string) {
   return AVAILABLE_RATINGS[organization].has(rating) ? rating : null;
 }
 
+/**
+ * Each board's ratings from the mildest up, for "up to" filters. Ordered by
+ * position rather than by minimum age, so ACB's advisory M stays below its
+ * restricted MA15+ although both say 15. Rating pending (ESRB), testing
+ * (GRAC) and refused classification (ACB) are not ratings and have no place.
+ */
+export const AGE_RATING_SCALES: Record<
+  RatingOrganization["slug"],
+  readonly string[]
+> = {
+  esrb: ["ec", "e", "e10", "t", "m", "ao"],
+  pegi: ["3", "7", "12", "16", "18"],
+  cero: ["a", "b", "c", "d", "z"],
+  usk: ["0", "6", "12", "16", "18"],
+  grac: ["all", "12", "15", "19"],
+  class_ind: ["l", "10", "12", "14", "16", "18"],
+  acb: ["g", "pg", "m", "ma_15", "r_18"],
+};
+
+export type AgeRatingBoard = RatingOrganization["slug"];
+export const AGE_RATING_BOARDS = Object.keys(
+  AGE_RATING_SCALES,
+) as AgeRatingBoard[];
+
+/**
+ * A rating as the catalogue stores it (`catalog.games.age_ratings`):
+ * `ORG:RATING` from the slugs above, upper case, such as `CLASS_IND:L`,
+ * `PEGI:12` or `ACB:MA_15`. Null for anything that is not a rating on a
+ * board's scale, so a pending or refused classification never matches an
+ * "up to" filter.
+ */
+export function ageRatingCode(organizationName: string, ratingName: string) {
+  const organization = organizationSlug(organizationName);
+  if (!organization) return null;
+  const rating = ratingSlug(organization, ratingName);
+  if (!rating || !AGE_RATING_SCALES[organization].includes(rating)) return null;
+  return `${organization.toUpperCase()}:${rating.toUpperCase()}`;
+}
+
+/** The stored codes a board's "up to `rating`" filter accepts, or none. */
+export function ageRatingCodesUpTo(board: string, rating: string) {
+  // An own key only, so `__proto__` or `constructor` is no board rather
+  // than an inherited value without `indexOf`.
+  if (!Object.hasOwn(AGE_RATING_SCALES, board)) return [];
+  const scale = AGE_RATING_SCALES[board as AgeRatingBoard];
+  const position = scale.indexOf(rating);
+  if (position < 0) return [];
+  return scale
+    .slice(0, position + 1)
+    .map((step) => `${board.toUpperCase()}:${step.toUpperCase()}`);
+}
+
+/** A board's label, region and badge for a step of its scale. */
+export function ageRatingStep(board: AgeRatingBoard, rating: string) {
+  return {
+    organization: ORGANIZATIONS[board].name,
+    region: ORGANIZATIONS[board].region,
+    minimumAge: MINIMUM_AGES[board][rating] ?? null,
+    imageUrl: `/age-ratings/${board}/${board}_${rating}.png`,
+  };
+}
+
 export function resolveAgeRating(organizationName: string, ratingName: string) {
   const slug = organizationSlug(organizationName);
   if (!slug) return null;

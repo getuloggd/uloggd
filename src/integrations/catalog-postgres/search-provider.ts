@@ -4,8 +4,8 @@ import type { CatalogSearchFilters } from "../igdb/igdb";
 import {
   CATALOG_MAX_PAGE,
   CATALOG_PAGE_SIZE,
-  type CatalogSort,
 } from "@/features/catalog/catalog-policy";
+import { SORTS, filterClauses } from "./filter-clauses";
 
 /**
  * Why one result ranked where it did, for private diagnostics only (never
@@ -71,93 +71,6 @@ const hit = (i: number) =>
 /** A long word misspelt but close to one in the title ("witchr"). */
 const near = (i: number) =>
   `length(q.tokens[${i}])>=4 and q.tokens[${i}] ~ '^[[:alpha:]]+$' and word_similarity(q.tokens[${i}],k.folded)>=0.6`;
-
-/** How each sort orders the catalogue. */
-const SORTS: Record<CatalogSort, string> = {
-  popular:
-    "coalesce(s.popularity_score,0) desc,g.catalog_relevance_score desc,g.first_release_date desc nulls last",
-  rating: "s.weighted_rating desc nulls last,coalesce(s.rating_count,0) desc",
-  newest: "g.first_release_date desc nulls last",
-  oldest: "g.first_release_date asc nulls last",
-  hype: "coalesce(s.wishlist_count,0) desc,coalesce(s.trending_score,0) desc,g.first_release_date asc",
-  name: "g.name asc",
-};
-
-/**
- * The product's filters as SQL, against `g` (catalog.games) and `s`
- * (community_signals): the clauses a filtered catalogue page adds to its
- * text match. Shared by this provider's own search and by pages built from
- * another engine's candidates (`browseCandidates`), so a filter means the
- * same thing whoever found the games.
- */
-function filterClauses(
-  f: CatalogSearchFilters,
-  parameter: (value: unknown) => string,
-  hasQuery: boolean,
-) {
-  const clauses: string[] = [];
-  clauses.push("g.cover_image_id is not null");
-  for (const [column, ids] of [
-    ["genre_ids", f.genres],
-    ["platform_ids", f.platforms],
-    ["theme_ids", f.themes],
-    ["mode_ids", f.modes],
-    ["perspective_ids", f.perspectives],
-    ["company_ids", f.publishers],
-  ] as const) {
-    const safe = [...new Set(ids)]
-      .filter((id) => Number.isSafeInteger(id) && id > 0)
-      .slice(0, 24);
-    if (safe.length)
-      clauses.push(`g.${column} && ${parameter(safe)}::integer[]`);
-  }
-  // A type chosen in the filters always applies. Without one, browsing
-  // shows main games, remakes and remasters; a typed name shows what the
-  // search found, as the search box does. The default was invisible (no type
-  // shows as selected) and hid the very game typed when the catalogue files
-  // it as a port or an expansion: "persona 4 golden" lost Persona 4 Golden.
-  if (f.types.length || !hasQuery)
-    clauses.push(
-      `coalesce(g.category,0)=any(${parameter(f.types.length ? f.types : [0, 8, 9])}::integer[])`,
-    );
-  if (f.engines.length)
-    clauses.push(
-      `exists(select 1 from jsonb_array_elements(coalesce(g.payload->'game_engines','[]')) e where e->>'name'=any(${parameter(f.engines)}::text[]))`,
-    );
-  if (f.publishers.length && f.publisherRole !== "any")
-    clauses.push(
-      `exists(select 1 from jsonb_array_elements(coalesce(g.payload->'involved_companies','[]')) c where (c->'company'->>'id')::integer=any(${parameter(f.publishers)}::integer[]) and c->>'${f.publisherRole === "publisher" ? "publisher" : "developer"}'='true')`,
-    );
-  const today = Math.floor(Date.now() / 86400000) * 86400;
-  if (f.releaseStatus === "released")
-    clauses.push(`g.first_release_date<=${parameter(today)}`);
-  if (f.releaseStatus === "upcoming")
-    clauses.push(`g.first_release_date>${parameter(today)}`);
-  if (f.yearFrom)
-    clauses.push(
-      `g.first_release_date>=${parameter(Date.UTC(f.yearFrom, 0, 1) / 1000)}`,
-    );
-  if (f.yearTo)
-    clauses.push(
-      `g.first_release_date<${parameter(Date.UTC(f.yearTo + 1, 0, 1) / 1000)}`,
-    );
-  // Community filters read uloggd's own signals.
-  if (f.ratedOnly) clauses.push("coalesce(s.rating_count,0)>0");
-  if (f.anticipatedOnly || f.sort === "hype")
-    clauses.push(
-      `g.first_release_date>${parameter(today)} and (coalesce(s.wishlist_count,0)>0 or g.catalog_relevance_tier=3)`,
-    );
-  if (f.ratingMin !== null)
-    clauses.push(`s.weighted_rating>=${parameter(f.ratingMin)}`);
-  if (f.ratingCountMin !== null)
-    clauses.push(`coalesce(s.rating_count,0)>=${parameter(f.ratingCountMin)}`);
-  else if (f.sort === "rating") clauses.push("coalesce(s.rating_count,0)>=3");
-  // Browsing without a query shows normal and established games; obscure
-  // ones stay findable by name.
-  if (!hasQuery) clauses.push("g.catalog_relevance_tier>=2");
-
-  return clauses;
-}
 
 /** Weight of the catalogue relevance score against the text score. */
 export const CATALOG_WEIGHT = 0.9;

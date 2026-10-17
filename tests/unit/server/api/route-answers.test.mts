@@ -27,16 +27,20 @@ type Answer = {
   status: number;
   body: {
     data?: unknown;
-    error?: { code: string; message: string };
+    error?: { code: string; message: string; scope?: string };
     [key: string]: unknown;
   };
   calls: { sql: string; values: unknown[] }[];
+  cacheControl: string | null;
+  /** What the catalogue search was handed, on the routes that search it. */
+  searched: Record<string, unknown> | null;
 };
 
 let probed: Promise<{
   viewer: string;
   owner: string;
   cover: string;
+  shelves: Record<string, number[]>;
   answers: Record<string, Answer>;
 }>;
 function probe() {
@@ -341,4 +345,93 @@ test("a cover the site built goes to the database, through either library route"
   assert.ok(
     !none.calls.some((call) => call.sql.includes("set_game_custom_cover")),
   );
+});
+
+test("the catalogue search stays public, and an anonymous answer may be kept briefly", async () => {
+  const anonymous = await answer("gamesAnonymous");
+  assert.equal(anonymous.status, 200, JSON.stringify(anonymous.body));
+  assert.match(anonymous.cacheControl ?? "", /^private, max-age=30\b/);
+  assert.equal(anonymous.searched?.viewer, undefined);
+  assert.ok(
+    !anonymous.calls.some((call) => call.sql.includes("public.user_games")),
+    "a public search read somebody's shelves",
+  );
+  // A session's answer is not kept, as before, and the new sorts are taken.
+  const session = await answer("gamesSession");
+  assert.equal(session.status, 200, JSON.stringify(session.body));
+  assert.equal(session.cacheControl, null);
+  assert.equal(session.searched?.sort, "votes");
+  assert.equal(session.searched?.viewer, undefined);
+  // Only `1` turns a viewer filter on: anything else is no filter at all,
+  // and the answer is the public one.
+  const off = await answer("gamesViewerOff");
+  assert.equal(off.status, 200, JSON.stringify(off.body));
+  assert.match(off.cacheControl ?? "", /^private, max-age=30\b/);
+  assert.equal(off.searched?.played, false);
+  assert.ok(
+    !off.calls.some((call) => call.sql.includes("public.user_games")),
+    "a search with no viewer filter read the shelves",
+  );
+});
+
+test("the filters on the caller's own games are refused without a session or library.read, before any read", async () => {
+  // Nobody at all: refused rather than answered as an empty shelf, which
+  // would look like a result.
+  const anonymous = await answer("gamesViewerAnonymous");
+  refused(anonymous, 401, "unauthorized");
+  // A key holding the catalogue but not the library.
+  const catalogOnly = await answer("gamesViewerCatalogKey");
+  refused(catalogOnly, 403, "insufficient_scope");
+  assert.equal(catalogOnly.body.error?.scope, "library.read");
+  // And the library but not the catalogue: the route's own scope first.
+  const libraryOnly = await answer("gamesViewerLibraryKey");
+  refused(libraryOnly, 403, "insufficient_scope");
+  assert.equal(libraryOnly.body.error?.scope, "catalog.read");
+  for (const found of [anonymous, catalogOnly, libraryOnly]) {
+    assert.equal(found.calls.length, 0, "a refused request read the shelves");
+    assert.equal(found.searched, null, "a refused request searched");
+    // A refusal is never kept, whatever it was about.
+    assert.equal(found.cacheControl, null);
+  }
+});
+
+test("the caller's own games are read as the caller, handed to the search, and the answer is nobody's to keep", async () => {
+  const { shelves } = await probe();
+  for (const name of ["gamesViewerKey", "gamesViewerSession"]) {
+    const found = await answer(name);
+    assert.equal(found.status, 200, JSON.stringify(found.body));
+    assert.equal(found.cacheControl, "private, no-store", name);
+    // One read of the shelves, before the search, pinned to the transaction's
+    // identity rather than to any id the request could name.
+    const read = found.calls[0];
+    assert.match(read.sql, /from public\.user_games g/);
+    assert.match(
+      read.sql,
+      /where g\.profile_id = \(select private\.current_profile_id\(\)\)$/,
+    );
+    assert.deepEqual(read.values, []);
+    assert.deepEqual(found.searched?.viewer, shelves, name);
+    assert.deepEqual((found.body.data as { id: number }[])[0].id, 900_001);
+  }
+  const key = await answer("gamesViewerKey");
+  assert.equal(key.searched?.inLibrary, true);
+  assert.equal(key.searched?.hideIgnored, true);
+  const session = await answer("gamesViewerSession");
+  assert.equal(session.searched?.unplayed, true);
+  assert.equal(session.searched?.wishlist, true);
+  assert.equal(session.searched?.sort, "trending");
+});
+
+test("an address the filters cannot read is no filter, and a route that cannot tell answers in the error shape", async () => {
+  // `__proto__` fits the age pattern; it once threw before the handler ran,
+  // and Next answered a bare 500.
+  const inherited = await answer("gamesAgeInherited");
+  assert.equal(inherited.status, 200, JSON.stringify(inherited.body));
+  assert.equal(inherited.searched?.ageRating, null);
+  assert.match(inherited.cacheControl ?? "", /^private, max-age=30\b/);
+  // Whatever else `personal` meets, the caller gets the JSON error, and a
+  // failure is never kept.
+  const thrown = await answer("personalThrows");
+  refused(thrown, 500, "internal");
+  assert.equal(thrown.cacheControl, null);
 });

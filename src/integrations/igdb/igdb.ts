@@ -11,8 +11,8 @@ import { resolveAgeRating } from "@/features/age/age-ratings";
 import {
   CATALOG_PAGE_SIZE,
   CATALOG_MAX_PAGE,
-  type CatalogSort,
 } from "@/features/catalog/catalog-policy";
+import type { CatalogSearchFilters } from "@/features/catalog/catalog-filter-definitions";
 import { E2E_ENABLED } from "@/server/testing/e2e";
 import {
   persistentCatalogue,
@@ -202,29 +202,11 @@ export type CatalogOption = {
   generation?: number | null;
 };
 
-export type CatalogSearchFilters = {
-  query: string;
-  genres: number[];
-  platforms: number[];
-  themes: number[];
-  modes: number[];
-  /** Human-readable names keep shared search URLs understandable. */
-  engines: string[];
-  types: number[];
-  perspectives: number[];
-  publishers: number[];
-  /** Narrows a selected company to one role; "any" keeps both. */
-  publisherRole: "any" | "publisher" | "developer";
-  releaseStatus: "all" | "released" | "upcoming";
-  ratedOnly: boolean;
-  anticipatedOnly: boolean;
-  yearFrom: number | null;
-  yearTo: number | null;
-  ratingMin: number | null;
-  ratingCountMin: number | null;
-  sort: CatalogSort;
-  page: number;
-};
+/** Described, read and written in `features/catalog/catalog-filter-definitions.ts`. */
+export type {
+  CatalogSearchFilters,
+  CatalogViewerSets,
+} from "@/features/catalog/catalog-filter-definitions";
 
 export type CatalogGame = Game & {
   themes: string[];
@@ -585,6 +567,56 @@ export async function searchCatalogEngines(query: string) {
   }
   if (!catalogConfigured()) return [];
   return (await localEntities("game_engines", { query: normalized }))
+    .slice(0, 30)
+    .map(({ id, name }) => ({ id, name }));
+}
+
+/**
+ * Franchises and series (IGDB collections) for the search filters: by id,
+ * to name the ones a shared link carries, and by name, for the typeahead.
+ * From `catalog.entities`, like engines; never from IGDB on a request.
+ */
+export type CatalogSeriesKind = "franchises" | "collections";
+
+export async function getCatalogSeriesOptions(
+  kind: CatalogSeriesKind,
+  ids: number[],
+): Promise<CatalogOption[]> {
+  const safeIds = [...new Set(ids)]
+    .filter((id) => Number.isSafeInteger(id) && id > 0)
+    .slice(0, 24);
+  if (!safeIds.length) return [];
+  if (E2E_ENABLED) {
+    const { e2eSeriesOptions } = await import("@/integrations/igdb/igdb-e2e");
+    return e2eSeriesOptions(kind).filter((option) =>
+      safeIds.includes(option.id),
+    );
+  }
+  if (!catalogConfigured()) return [];
+  return (await localEntities(kind, { ids: safeIds })).map(({ id, name }) => ({
+    id,
+    name,
+  }));
+}
+
+export async function searchCatalogSeries(
+  kind: CatalogSeriesKind,
+  query: string,
+): Promise<CatalogOption[]> {
+  const normalized = query
+    .normalize("NFKC")
+    .trim()
+    .replace(/\s+/g, " ")
+    .slice(0, 60);
+  if (normalized.length < 2) return [];
+  if (E2E_ENABLED) {
+    const { e2eSeriesOptions } = await import("@/integrations/igdb/igdb-e2e");
+    return e2eSeriesOptions(kind).filter((option) =>
+      option.name.toLocaleLowerCase().includes(normalized.toLocaleLowerCase()),
+    );
+  }
+  if (!catalogConfigured()) return [];
+  return (await localEntities(kind, { query: normalized }))
     .slice(0, 30)
     .map(({ id, name }) => ({ id, name }));
 }

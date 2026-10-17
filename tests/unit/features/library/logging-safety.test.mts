@@ -157,11 +157,26 @@ test("the cover chip is named as one sentence, in three languages", async () => 
 });
 
 test("the catalogue's year window cannot end before it starts", async () => {
+  // The rule is the search state's (and has its own unit test there); the
+  // drawer holds Apply back while any range is reversed.
+  const state = await source("features/catalog/catalog-search-state.ts");
+  assert.match(state, /\["yearFrom", "yearTo"\]/);
+  assert.match(state, /start !== null && end !== null && start > end/);
   const catalog = await source(
     "features/catalog/components/catalog-search-workspace.tsx",
   );
-  assert.match(catalog, /draft\.yearFrom > draft\.yearTo/);
-  assert.match(catalog, /disabled=\{!canApply\}/);
-  // Enter in the number boxes applies, as in a form.
-  assert.equal(catalog.match(/onKeyDown=\{applyOnEnter\}/g)?.length, 4);
+  assert.match(catalog, /reversedRanges\(draft\)\.length/);
+  assert.match(catalog, /const canApply = draftDirty && draftProblems === 0/);
+  const controls = await source(
+    "features/catalog/components/catalog-filter-controls.tsx",
+  );
+  assert.match(controls, /disabled=\{!canApply\}/);
+  // Enter in a number box applies, as in a form: every box has to say what
+  // Enter does, and the drawer's answer is to apply.
+  assert.match(controls, /onEnter: \(\) => void;/);
+  assert.match(
+    controls,
+    /if \(event\.key !== "Enter"\) return;[\s\S]*?onEnter\(\);/,
+  );
+  assert.match(catalog, /onEnter=\{applyFilters\}/);
 });

@@ -102,11 +102,6 @@ const strings = {
   upcoming: ["Próximos lançamentos", "Upcoming", "Próximos lanzamientos"],
   reception: ["Recepção", "Reception", "Recepción"],
   ratedOnly: ["Somente avaliados", "Rated only", "Solo valorados"],
-  advancedFilters: [
-    "Filtros avançados",
-    "Advanced filters",
-    "Filtros avanzados",
-  ],
   all: ["Todos", "All", "Todos"],
   from: ["De", "From", "Desde"],
   applying: ["Aplicando…", "Applying…", "Aplicando…"],

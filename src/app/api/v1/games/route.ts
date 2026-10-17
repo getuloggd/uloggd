@@ -1,6 +1,9 @@
 import { searchCatalogGames } from "@/integrations/igdb/igdb";
 import { readCatalogFilters } from "@/features/catalog/catalog-filters";
+import { usesViewerFilters } from "@/features/catalog/catalog-filter-definitions";
+import { readViewerGameSets } from "@/features/library/server/api/viewer-game-sets";
 import { spawndAvailability } from "@/integrations/spawnd/spawnd";
+import { holdsScope } from "@/server/auth/identity";
 import { publicGame, type Page } from "@/server/api/shapes";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 import {
@@ -11,6 +14,10 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** Whether the address asks about the caller's own games. */
+const asksAboutViewer = (request: Request) =>
+  usesViewerFilters(readCatalogFilters(new URL(request.url).searchParams));
 
 /**
  * The catalogue, searched and filtered.
@@ -26,12 +33,23 @@ export const dynamic = "force-dynamic";
  * `page` and `sort` still refuse a bad value outright rather than falling back:
  * they are the two an integration is most likely to get wrong, and a silent
  * default would look like a result.
+ *
+ * The filters on the caller's own games (played, library, unplayed, wishlist,
+ * hideIgnored) are the one part that is not public. They read the caller's
+ * shelves, which `library.read` guards everywhere else, so a key needs that
+ * scope as well as `catalog.read`, and a request with no identity is refused
+ * rather than answered as though its shelves were empty: an empty "played"
+ * would look like a result. The shelves are read as the caller, through the
+ * same transaction rules as every other route, and the answer is
+ * `private, no-store`: the catalogue cache never sees it (`localSearch.browse`
+ * skips it), and neither does the browser's.
  */
 export const GET = apiRoute({
   public: true,
   scope: "catalog.read",
   bucket: "catalog",
-  handle: async ({ request, db }) => {
+  personal: asksAboutViewer,
+  handle: async ({ request, identity, db }) => {
     const params = new URL(request.url).searchParams;
 
     const page = Number(params.get("page") ?? "1");
@@ -48,7 +66,23 @@ export const GET = apiRoute({
         `sort must be one of ${CATALOG_SORTS.join(", ")}.`,
       );
 
-    const result = await searchCatalogGames(readCatalogFilters(params));
+    const filters = readCatalogFilters(params);
+    if (usesViewerFilters(filters)) {
+      if (!identity)
+        throw new ApiFailure(
+          "unauthorized",
+          "The filters on your own games need a session, or a key holding library.read.",
+        );
+      if (!holdsScope(identity, "library.read"))
+        throw new ApiFailure(
+          "insufficient_scope",
+          "This key does not hold library.read, which the filters on its owner's games need.",
+          { scope: "library.read" },
+        );
+      filters.viewer = await db((client) => readViewerGameSets(client));
+    }
+
+    const result = await searchCatalogGames(filters);
 
     const meta: Page = {
       number: result.page,

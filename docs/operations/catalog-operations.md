@@ -13,11 +13,13 @@ in [Catalog and community](../architecture/catalog-and-community.md).
 | `npm run catalog:reconcile`                                | incremental games and companies by `updated_at`, then drains the webhook inbox      |
 | `npm run catalog:backfill`                                 | rewrites stored rows from an older field policy, locally, without IGDB              |
 | `npm run catalog:relevance:rebuild`                        | recomputes every relevance tier in batches, then `ANALYZE`                          |
+| `npm run catalog:backfill-columns [-- --restart]`          | fills the filter columns (catalog 0008) from stored documents, without IGDB         |
 | `npm run catalog:status`                                   | sizes, room under the ceiling, tiers, jobs, inbox, community, embeds, websites      |
 | `npm run catalog:benchmark`                                | search relevance corpus (fails on a miss) and p50/p95/p99 of search and page reads  |
 | `npm run community:stats:rebuild`                          | rebuilds uloggd's popularity, trending and ratings and projects them to the catalog |
 | `npm run community:trending:rebuild`                       | the same job (trending is part of it)                                               |
-| `npm run embeds:sync [-- --file=]`                         | loads the spawnd catalogue into the embed registry                                  |
+| `npm run embeds:discover`                                  | reads spawnd's live catalogue into the embed registry (the worker does it daily)    |
+| `npm run embeds:sync [-- --file=]`                         | loads a spawnd file into the registry by hand: adds and updates, never removes      |
 | `npm run embeds:verify`                                    | checks every embed URL and updates its status                                       |
 | `npm run igdb:webhooks:status`                             | what IGDB has registered against what uloggd wants; whether the route answers       |
 | `npm run igdb:webhooks:sync`                               | dry run of the registration; `-- --apply` registers the missing ones                |
@@ -29,7 +31,11 @@ which stops any statement after 3 s; `catalog:status` sets no such limit.
 Under `websites`, `null` means catalog 0007 is not applied and
 `{ "error": "unavailable" }` means its counts failed (the reason is logged as
 `[catalog] website status unavailable`); the rest of the status answers
-either way.
+either way. `filter_columns` follows the same rule for catalog 0008, and
+`embeds_discovery` is the spawnd discovery's last run: `completed`,
+`aborted` with the reason in `detail`, or `running` for one that stopped
+halfway (see
+[The spawnd catalogue](spawnd-catalogue.md)).
 
 In production the worker (`src/server/runtime/catalog-worker.js`) runs
 `catalog-sync.mjs --worker` every five minutes under a Redis lease, so two
@@ -129,6 +135,70 @@ What the re-walk costs:
   lower policy never replaces a higher one, so games already rewritten under
   policy 4 are not updated by that build until policy 4 is deployed again.
 
+### Filter columns (catalog 0008)
+
+The build with the new search filters writes the filter columns in every
+games upsert and reads them in every filtered search
+([Filter columns](../architecture/catalog-and-community.md#filter-columns)), so
+the order is strict:
+
+1. `npm run catalog:migrate` (catalog 0008), in a quiet window. It builds two
+   indexes on existing columns (`perspective_ids`, `engine_ids`) under a SHARE
+   lock, during which pages and search keep reading and catalogue writes (the
+   worker, a webhook) wait; then adds five columns with constant defaults (no
+   rewrite) and builds their indexes while they are still empty, under the
+   ACCESS EXCLUSIVE lock the column change takes, which also holds reads until
+   the commit. Measured on a local copy of the catalogue (379,360 games,
+   2026-10-16): 1.8 s in all, about 1.2 s of it with reads held; production's
+   disk may be slower. The runner wraps the file in one transaction with an 8 s
+   lock timeout, so `CONCURRENTLY` is not available; if the lock cannot be had
+   (a long read in the way), the migration stops and changes nothing, and
+   running it again is safe.
+2. Deploy. The replica health checks `catalog.games_steam_app_id`, so a build
+   that goes out before step 1 stops at its first replica
+   (`checks.catalogSchema: false`). From the deploy on, every game the worker
+   writes carries its filter columns, and the first worker turn runs the
+   spawnd discovery (it has no checkpoint yet), then once a day.
+3. `npm run catalog:backfill-columns`: fills the rows written before 0008 from
+   their stored documents. No IGDB request; `updated_at` is left alone, so
+   Qirvox does not re-read the catalogue; only the parts of each payload the
+   columns need leave the database. It takes the catalogue jobs' Redis lease,
+   so the worker skips its turns until it is done, and resumes from its
+   checkpoint (`backfill:filter-columns`) if stopped; `-- --restart` walks
+   from the first game again. Measured locally: 107 s for 379,360 games,
+   266,085 rows changed, then `VACUUM (ANALYZE) catalog.games`. Each changed
+   row leaves a dead tuple until that vacuum, so check `catalog:status` for
+   room under the ceiling first (about one more copy of the changed rows).
+   Until it has run, the language, age rating and Steam filters see only the
+   games written since the deploy.
+4. `npm run embeds:discover`, once every replica runs the new build and the
+   backfill is done. Not optional, for two reasons. Demos with no IGDB id are
+   matched through the Steam ids the backfill just wrote, which the first
+   discovery (step 2) could not see. And a replica still on the previous
+   build during the rollout may have run its 6-hourly `embeds-sync`, which
+   re-pins the packaged `spawnd-games.json` and marks every demo missing from
+   that file `removed` at once; the new discovery is not due again for 24
+   hours, and a listing that names those demos makes them `active` again.
+5. `npm run catalog:status`: `filter_columns.backfill.status` is `completed`
+   and `games_with_steam_id` is about half the games (175,464 of 379,360 on
+   the local copy); `embeds_discovery` shows the run from step 4.
+
+Rolling back leaves the columns and indexes in place; the previous build
+never reads them, but it keeps writing, and the new build repairs neither of
+these on its own when it comes back:
+
+- its games upsert rewrites documents without the filter columns, so a game
+  IGDB changed meanwhile keeps the language, age rating and Steam values of
+  its older document, and the worker never runs the backfill by itself;
+- its worker re-pins the packaged `spawnd-games.json` every 6 hours, which
+  marks every demo missing from that file `removed` (without counting
+  `missed_listings`), and the new discovery may not be due for a day.
+
+So after redeploying this build over a rollback, run
+`npm run catalog:backfill-columns -- --restart` (every game again, whatever
+the checkpoint says), then `npm run embeds:discover`, then check
+`catalog:status` as in step 5.
+
 ## Rules
 
 - Never `DROP` or `TRUNCATE` `catalog.games`, recreate the schema, or run
@@ -148,4 +218,6 @@ What the re-walk costs:
 | a game page says the game does not exist | a `repair` event was queued; `catalog:reconcile` drains it                                                                  |
 | tiers look wrong after a rule change     | `catalog:relevance:rebuild`                                                                                                 |
 | games writes fail: no `game_websites`    | catalog 0007 is missing under policy 4: `catalog:migrate`, then rerun a failed bootstrap phase and reset any `given_up`     |
+| games writes fail: no `steam_app_id`     | catalog 0008 is missing: `catalog:migrate`, then reset any `given_up` in the inbox                                          |
+| demos stopped updating                   | `embeds_discovery` in `catalog:status`: an `aborted` reason (challenge, not_json, untrustworthy_listing...) and its time    |
 | community numbers stale                  | `community:stats:rebuild`; check the worker's `community` checkpoint                                                        |

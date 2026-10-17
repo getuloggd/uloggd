@@ -82,6 +82,23 @@ something the rest of the schema deliberately does not:
   series' progress and is read and written by its owner alone, in both
   directions.
 
+The catalogue search can be filtered by the reader's own shelves (played, in
+the library, wished for, ignored). The catalogue is a separate database and
+never joins user tables, so the ids are read here first and handed to the
+catalogue query as a list: `readViewerGameSets`
+(`src/features/library/server/api/viewer-game-sets.ts`) reads them in the
+request's own transaction, as `uloggd_authenticated` or `uloggd_anon`, never
+through a definer or the backend role. It takes no profile id: `user_games` is
+readable by anyone when a library is public, so the statement answers for
+`private.current_profile_id()` alone, and an anonymous request gets four
+empty sets. Each set is the library page's shelf of the same name (played is
+the COMPLETED status, wished for is the flag or the WISHLIST status, the
+library is every row). Whether a request may use them at all (a session, or a
+key holding `library.read`) is the route's decision, and an answer built from
+them never enters a shared cache. `tests/db/viewer-game-sets.test.mts` runs the
+reader as the owner, a stranger and a follower who may read the library, a
+moderator, a blocked and a suspended account, and an anonymous reader.
+
 ## Profile layouts
 
 `profile_layouts` holds the Profile Studio arrangement of a public profile, one
@@ -465,6 +482,22 @@ where the anti-join added a few milliseconds.
 The home feed walks `(created_at desc, id desc)` indexes on reviews, sessions
 and screenshots and stops once a page is full; before them every home page
 scanned each table and ran the visibility check on every row.
+
+A library's read policies (`user_games_visible_read`,
+`library_entries_visible_read`) ask whether the row is the reader's own
+before they ask about blocks (0135). The order inside a policy is a cost, not
+a style: PostgreSQL evaluates an AND's clauses in the order written, and ORs
+a table's permissive policies in reverse name order, so `*_visible_read`
+runs before `*_owner_all` and its first clause runs on every row. When the
+block test came first, every read of one's own library made one
+`viewer_blocked_with` call a row; counting a 3,000-game library as its owner
+took 154 ms on the local test database, and 0.9 ms with the own-row test
+first. No answer changed: a row of one's own cannot be behind a block
+(`blocks_no_self_check`), and for anybody else's row the own-row test is
+false, or null without an identity, and adds nothing to the OR.
+`tests/db/own-library-read.test.mts` reads both tables as each kind of
+reader and counts the block test's calls; the owner's read makes none. A
+reader of somebody else's library still makes one call a row.
 
 ## Things that go with what they point at
 
@@ -1190,5 +1223,17 @@ Use:
    `CREATE OR REPLACE TRIGGER` rather than dropping a trigger first, which
    takes ACCESS EXCLUSIVE. `tests/db/custom-covers.test.mts` shows how to
    check what a file locks and that it waits for a deletion holding nothing.
+   `ALTER POLICY` takes ACCESS EXCLUSIVE on its table too, for a catalogue
+   change with no scan, and every reader that arrives while it waits for the
+   statements already running queues behind it. When requests reach the
+   tables a file locks in more than one order, the file takes them together
+   in a loop with a 100 ms `lock_timeout`, releasing all of them and trying
+   again a moment later when one cannot be had, and fails after 50 attempts
+   having changed nothing (0132; 0135 for `user_games` and
+   `library_entries`). No reader then queues behind it for longer than one
+   attempt, and it never holds one table while waiting long for another, so
+   it can be applied at any time; it only fails, to be run again, while a
+   long statement holds one of the tables, such as `npm run db:backup`'s
+   `pg_dump` or the community stats rebuild.
 3. Apply it with `npm run db:apply`; never make untracked production schema changes.
 4. Run `npm run db:check`, lint, TypeScript, and the production build before deployment.

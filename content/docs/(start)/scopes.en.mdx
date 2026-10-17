@@ -35,3 +35,8 @@ that forgets to check.
 It is the only scope that touches nobody's data, and the one most integrations
 actually want. It works on a key that holds nothing else, which is the right
 key for a bot that only looks games up.
+
+The one exception is the search filters on the owner's own games
+(`played`, `library`, `unplayed`, `wishlist` and `hideIgnored` on
+`GET /api/v1/games`): they read the library, so they also need
+`library.read`. Without them, the search touches nothing of anybody's.
