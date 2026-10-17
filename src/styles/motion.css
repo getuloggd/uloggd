@@ -201,7 +201,7 @@ a,
   .game-surface,
   .game-body-layout .game-section {
     padding: 16px;
-    border-radius: 9px;
+    border-radius: 12px;
   }
 
   .game-body-layout .game-context-rail {

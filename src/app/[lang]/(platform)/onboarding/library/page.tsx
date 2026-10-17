@@ -33,7 +33,6 @@ export const metadata = privatePageMetadata;
  *
  * Skippable, and it says so plainly. A first-run screen that cannot be left is
  * worse than the empty home it is trying to prevent.
-
  */
 export default async function Page({
   params,

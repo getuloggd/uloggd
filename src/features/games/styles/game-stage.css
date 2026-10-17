@@ -94,7 +94,7 @@ catalog modules second. */
   margin: 0;
   padding: 12px;
   border: 1px solid var(--surface-border);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--console-panel);
   backdrop-filter: blur(12px);
   text-shadow: none;
@@ -229,7 +229,7 @@ catalog modules second. */
 .game-stage-rail .game-score-line,
 .game-stage-rail .game-time-panel {
   border: 1px solid var(--surface-border);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--console-panel);
   backdrop-filter: blur(12px);
 }
@@ -533,7 +533,7 @@ catalog modules second. */
   margin: 0;
   padding: 20px;
   border: 1px solid var(--surface-border);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--console-panel);
 }
 
