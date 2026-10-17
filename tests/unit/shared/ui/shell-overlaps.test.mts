@@ -57,23 +57,24 @@ test("the footer keeps room for the play bar only while it is on screen", async 
 });
 
 test("a copied link stays green under the pointer that copied it", async () => {
+  // The dialog wears the skin and its answers are utilities in the
+  // component. The hover's edge and fill stand down while the button says it
+  // copied, so they cannot paint over the green, whichever comes later in the
+  // generated sheet.
+  const source = await read("src/components/shared/share-button.tsx");
+  const action = source.match(/const shareActionClass = cn\(([\s\S]*?)\);/);
+  assert.ok(action, "the share actions keep one class list");
+  const classes: string[] = action[1].match(/[^\s"`,]+/g) ?? [];
+  const hovers = classes.filter((one) => one.startsWith("hover:"));
+  assert.ok(hovers.length > 0);
+  for (const hover of hovers)
+    assert.ok(
+      hover.startsWith("hover:not-disabled:not-data-success:"),
+      `${hover} would paint over the copied state`,
+    );
+  assert.ok(classes.includes("data-success:border-success/40"));
+  assert.ok(classes.includes("data-success:bg-success/8"));
+  // No stylesheet rule is left to outrank the utilities.
   const css = await readProjectCss(path.join(ROOT, "src/styles/globals.css"));
-  // The whole cascade in import order: the copied state's colours come after
-  // the hover's, at the same specificity, so they win while both apply.
-  const hover = css.lastIndexOf(".share-dialog-actions > button:hover {");
-  const success = css.lastIndexOf(
-    ".share-dialog-actions > button[data-success] {",
-  );
-  assert.ok(hover > 0 && success > 0);
-  assert.ok(
-    success > hover,
-    "the hover rule comes after the copied state and paints over it",
-  );
-  assert.match(
-    css.slice(success),
-    /^\.share-dialog-actions > button\[data-success\] \{\s*border-color: [^;]+;\s*background: [^;]+;/,
-  );
-  // One home for the dialog's rules.
-  const account = await read("src/features/settings/styles/account.css");
-  assert.doesNotMatch(account, /\.share-dialog/);
+  assert.doesNotMatch(css, /\.share-dialog/);
 });

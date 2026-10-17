@@ -157,3 +157,67 @@ test("the portal and Arcade dialogs wear the skin, a sheet on a phone like the r
   );
   assert.doesNotMatch(ui, /export const dialog(Overlay|Popup)\b/);
 });
+
+test("sharing and the list's members open on the skin, with the old frame gone", async () => {
+  // Both wore `.share-dialog`: a 12px card on the raised surface with its
+  // own sheet, close button and motion.
+  const share = await read("src/components/shared/share-button.tsx");
+  const members = await read(
+    "src/features/lists/components/list-members-dialog.tsx",
+  );
+  for (const [file, source] of [
+    ["share-button", share],
+    ["list-members-dialog", members],
+  ] as const) {
+    assert.match(
+      source,
+      /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\} \/>/,
+      file,
+    );
+    assert.match(
+      source,
+      /<Dialog\.Content className=\{dialogPopupClass\(\{ size: "sm" \}\)\}>/,
+      file,
+    );
+    assert.match(source, /<header className=\{dialogHeaderClass\}>/, file);
+    assert.match(source, /className=\{dialogCloseClass\}/, file);
+    assert.doesNotMatch(source, /share-dialog|drawer-backdrop/, file);
+  }
+  // The members are the shared avatar, a circle with the person's letter
+  // when they have no picture, and the owner's word is the site's pill.
+  assert.match(members, /<Avatar person=\{person\} size="md" \/>/);
+  assert.match(members, /className=\{statusPillClass\(\)\}/);
+  assert.doesNotMatch(members, /list-members|<img\b/);
+
+  const css = await globals();
+  assert.doesNotMatch(css, /\.share-dialog/);
+  assert.doesNotMatch(css, /\.list-members\b/);
+  assert.doesNotMatch(css, /@keyframes share-dialog-(in|out)\b/);
+});
+
+test("a comment wall's notice and block question open on the skin, in all three languages", async () => {
+  // Reporting a comment was already the shared ReportDialog; the two
+  // dialogs left still wore the old report frame and its notice box.
+  const source = await read(
+    "src/features/comments/components/profile-comments.tsx",
+  );
+  assert.doesNotMatch(
+    source,
+    /"report-dialog|profile-comment-(report|removed-notice)/,
+  );
+  assert.equal(
+    source.match(/<Dialog\.Overlay className=\{dialogBackdropClass\(\)\} \/>/g)
+      ?.length,
+    2,
+  );
+  assert.match(source, /dialogPopupClass\(\{ size: "sm" \}\)/);
+  assert.match(source, /dialogPopupClass\(\{ size: "sm", tone: "danger" \}\)/);
+  assert.match(source, /dialogActionClass\(\{ tone: "danger" \}\)/);
+  // The block question switched on `pt ? ... : ...`, so Spanish read English.
+  assert.doesNotMatch(source, /\bpt \?/);
+  assert.match(source, /`¿Bloquear a @\$\{blocking\?\.author\.username/);
+
+  const css = await globals();
+  assert.doesNotMatch(css, /\.report-dialog\b/);
+  assert.doesNotMatch(css, /\.profile-comment-(report|removed-notice)\b/);
+});

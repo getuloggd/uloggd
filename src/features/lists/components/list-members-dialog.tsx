@@ -2,9 +2,18 @@
 
 import Link from "next/link";
 import { X } from "lucide-react";
+import { Avatar } from "@/components/shared/avatar";
 import * as Dialog from "@/components/ui/dialog";
+import {
+  dialogBackdropClass,
+  dialogCloseClass,
+  dialogDescriptionClass,
+  dialogHeaderClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
+import { statusPillClass } from "@/components/ui/status-pill";
 import type { ListCollaborator } from "@/features/activity/content-types";
-import { getMediaUrl } from "@/features/media/media-url";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
@@ -42,11 +51,11 @@ export function ListMembersDialog({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="drawer-backdrop" />
-        <Dialog.Content className="share-dialog list-members-dialog">
-          <header>
-            <div>
-              <Dialog.Title>
+        <Dialog.Overlay className={dialogBackdropClass()} />
+        <Dialog.Content className={dialogPopupClass({ size: "sm" })}>
+          <header className={dialogHeaderClass}>
+            <div className="min-w-0">
+              <Dialog.Title className={dialogTitleClass}>
                 {tri(
                   lang,
                   "Membros da lista",
@@ -54,7 +63,7 @@ export function ListMembersDialog({
                   "Miembros de la lista",
                 )}
               </Dialog.Title>
-              <Dialog.Description>
+              <Dialog.Description className={dialogDescriptionClass}>
                 {tri(
                   lang,
                   `${everyone.length} pessoas montam esta lista.`,
@@ -63,32 +72,40 @@ export function ListMembersDialog({
                 )}
               </Dialog.Description>
             </div>
-            <Dialog.Close aria-label={t.close}>
-              <X size={17} />
+            <Dialog.Close
+              className={dialogCloseClass}
+              aria-label={t.close}
+              data-ui
+            >
+              <X size={18} aria-hidden />
             </Dialog.Close>
           </header>
-          <ul className="list-members">
+          {/* The rows reach the dialog's edges by the inset of their own
+              padding, so the faces line up with the title above. */}
+          <ul className="-mx-2 grid max-h-[min(60dvh,420px)] gap-0.5 overflow-y-auto overscroll-contain">
             {everyone.map((person) => (
-              <li key={person.profile_id}>
-                <Link href={`/${lang}/u/${person.username}`}>
-                  <i aria-hidden>
-                    {person.avatar_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={getMediaUrl(person.avatar_url)}
-                        alt=""
-                        loading="lazy"
-                      />
-                    ) : (
-                      (person.display_name || person.username)
-                        .slice(0, 1)
-                        .toUpperCase()
-                    )}
-                  </i>
-                  <b>{person.display_name || `@${person.username}`}</b>
-                  <small>@{person.username}</small>
+              <li
+                key={person.profile_id}
+                className="flex items-center gap-2 rounded-9 pr-2 transition-colors duration-(--motion-quick) hover:bg-hover"
+              >
+                <Link
+                  href={`/${lang}/u/${person.username}`}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-9 px-2 py-1.75 text-fg no-underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright"
+                  data-ui
+                >
+                  <Avatar person={person} size="md" />
+                  <b className="min-w-0 truncate text-13 font-[620]">
+                    {person.display_name || `@${person.username}`}
+                  </b>
+                  <small className="min-w-0 truncate text-12 text-muted">
+                    @{person.username}
+                  </small>
                 </Link>
-                {person.owner && <em>{tri(lang, "Dono", "Owner", "Dueño")}</em>}
+                {person.owner && (
+                  <em className={statusPillClass()}>
+                    {tri(lang, "Dono", "Owner", "Dueño")}
+                  </em>
+                )}
               </li>
             ))}
           </ul>

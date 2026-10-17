@@ -1338,8 +1338,7 @@ header[data-context-actions] .profile-secondary-actions {
   font-size: 0.6875rem;
   font-weight: 600;
 }
-.profile-comment-composer textarea,
-.profile-comment-report select {
+.profile-comment-composer textarea {
   width: 100%;
   border: 1px solid var(--field-border);
   border-radius: 8px;
@@ -1352,8 +1351,7 @@ header[data-context-actions] .profile-secondary-actions {
   min-height: 52px;
   padding: 11px 12px;
 }
-.profile-comment-composer textarea:focus,
-.profile-comment-report select:focus {
+.profile-comment-composer textarea:focus {
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
@@ -1767,11 +1765,6 @@ header[data-context-actions] .profile-secondary-actions {
   padding: 26px 18px;
   color: var(--screen-muted);
   font-size: 0.6875rem;
-}
-.profile-comment-report select {
-  min-height: 42px;
-  margin-top: 7px;
-  padding: 0 10px;
 }
 .profile-subpage {
   max-width: 100%;

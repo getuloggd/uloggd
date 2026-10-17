@@ -737,12 +737,17 @@ test("the report button sits level with like and share", async () => {
 });
 
 test("a copied link keeps its green edge under the pointer", async () => {
-  const css = await globals();
-  const [copied] = blocks(css, ".share-dialog-actions > button[data-success]");
-  const [hovered] = blocks(
-    css,
-    ".share-dialog-actions > button[data-success]:hover",
-  );
-  const green = /border-color: (rgb\([^)]+\));/.exec(copied)![1];
-  assert.equal(/outline-color: (rgb\([^)]+\));/.exec(hovered)![1], green);
+  // The site's hover outline (controls.css) drew a 1px accent edge over the
+  // green while the pointer stayed on the button. The answers are migrated
+  // controls now: `data-ui` keeps that rule off them, and the green edge is
+  // their own.
+  const source = await read("src/components/shared/share-button.tsx");
+  const buttons = [
+    ...source.matchAll(
+      /<button\s+type="button"\s+className=\{shareActionClass\}[^>]*>/g,
+    ),
+  ];
+  assert.equal(buttons.length, 2);
+  for (const [button] of buttons) assert.match(button, /\bdata-ui\b/);
+  assert.match(source, /data-success:border-success\/40/);
 });

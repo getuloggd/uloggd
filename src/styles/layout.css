@@ -416,44 +416,6 @@ html[data-sidebar-collapsed] {
   font-size: 0.6875rem;
   font-weight: 650;
 }
-.profile-comment-removed-notice {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
-  padding: 18px;
-}
-.profile-comment-removed-notice > svg {
-  color: var(--danger-text);
-}
-.profile-comment-removed-notice p {
-  color: var(--screen-dim);
-  font-size: 0.75rem;
-  line-height: 1.55;
-}
-.profile-comment-removed-notice button {
-  min-height: 38px;
-  padding: 0 15px;
-  border-radius: 8px;
-  background: var(--brand-blurple);
-  color: white;
-  font-size: 0.6875rem;
-  font-weight: 650;
-}
-.profile-comment-removed-notice footer {
-  display: grid;
-  grid-template-columns: 1fr 1.2fr;
-  gap: 8px;
-  width: 100%;
-}
-.profile-comment-removed-notice footer button {
-  width: 100%;
-  background: var(--console-raised);
-  color: var(--screen-dim);
-}
-.profile-comment-removed-notice footer button[data-danger] {
-  background: var(--danger-text);
-  color: var(--overlay-panel);
-}
 @media (max-width: 760px) {
   .notification-dialog {
     top: auto;

@@ -16,80 +16,6 @@
 
 /* Profile header actions keep a reliable touch target without collapsing labels. */
 
-/* Report dialog: Base UI keeps both states mounted so entry and exit stay tactile. */
-.report-dialog-overlay {
-  position: fixed;
-  z-index: 100;
-  inset: 0;
-  background: rgb(4 3 8 / 0.72);
-  backdrop-filter: blur(5px);
-}
-
-.report-dialog-overlay[data-open] {
-  animation: veil-in var(--motion-enter) var(--ease-out) both;
-}
-
-.report-dialog-overlay[data-closed] {
-  animation: veil-out var(--motion-instant) var(--ease-in) both;
-}
-
-.report-dialog[data-open] {
-  animation: dialog-in var(--motion-normal) var(--ease-out) both;
-}
-
-.report-dialog[data-closed] {
-  pointer-events: none;
-  animation: dialog-out var(--motion-quick) var(--ease-in) both;
-}
-
-.report-dialog header button,
-.report-dialog form > button,
-.report-dialog fieldset label {
-  transition:
-    transform var(--motion-instant) var(--ease-out),
-    background-color var(--motion-quick) var(--ease-out),
-    border-color var(--motion-quick) var(--ease-out),
-    color var(--motion-quick) var(--ease-out);
-}
-
-.report-dialog header button:hover,
-.report-dialog fieldset label:hover {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-
-.report-dialog header button:active,
-.report-dialog form > button:active:not(:disabled),
-.report-dialog fieldset label:active {
-  transform: scale(0.96);
-}
-
-.report-dialog form > button:hover:not(:disabled) {
-  background: var(--brand-blurple-bright);
-}
-
-.report-dialog form > button:disabled {
-  opacity: 0.5;
-  cursor: wait;
-}
-
-@media (max-width: 620px) {
-  .report-dialog[data-open] {
-    animation-name: sheet-in;
-  }
-
-  .report-dialog[data-closed] {
-    animation-name: sheet-out;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .report-dialog-overlay[data-state],
-  .report-dialog[data-state] {
-    animation: none;
-  }
-}
-
 /* Verified identity mark and complete TOTP security flow. */
 .verified-mark {
   display: block;
@@ -256,8 +182,6 @@
 :root[data-theme="light"] .create-list-dialog,
 :root[data-theme="light"] .create-list-select-content,
 :root[data-theme="light"] .mobile-search-modal,
-:root[data-theme="light"] .share-dialog,
-:root[data-theme="light"] .report-dialog,
 :root[data-theme="light"] .verified-dialog,
 :root[data-theme="light"] .cookie-modal {
   box-shadow:
