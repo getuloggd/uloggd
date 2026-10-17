@@ -390,6 +390,13 @@ test("game context actions reuse the library write and expose its full actions",
     await page.goto("/pt-BR/search");
     const card = page.locator(".quick-game-card").first();
     const link = card.locator(".quick-game-link");
+    // The menu offers the actions the card draws, and the card draws them
+    // once the viewer's own state for the games on show has landed, a read
+    // asked after the results. Clicked as soon as the first card appeared,
+    // a loaded machine opened the menu in between, without them.
+    await expect(
+      card.locator('[data-context-action="completed"]'),
+    ).toBeAttached();
     await link.click({ button: "right" });
     const written = page.waitForResponse(
       (response) =>

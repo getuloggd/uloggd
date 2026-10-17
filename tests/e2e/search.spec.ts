@@ -243,9 +243,16 @@ test("opens the filters drawer and applies a complete draft once", async ({
     Promise.all(element.getAnimations().map((one) => one.finished)),
   );
   const box = await drawer.boundingBox();
-  // The viewport a fixed panel is placed in, less any scrollbar.
-  const width = await page.evaluate(() => document.documentElement.clientWidth);
-  expect(Math.abs(box!.x + box!.width - width)).toBeLessThanOrEqual(1);
+  // Against the edge every fixed layer reaches, the backdrop's: the window
+  // less the scrollbar gutter `html` keeps. Not the root's clientWidth: a
+  // headless browser draws no scrollbar, so that width counts the empty
+  // gutter as well and lands 15px past the drawer.
+  const backdrop = await page
+    .locator("[data-catalog-filter-overlay]")
+    .boundingBox();
+  expect(
+    Math.abs(box!.x + box!.width - (backdrop!.x + backdrop!.width)),
+  ).toBeLessThanOrEqual(1);
   expect(box!.width).toBeLessThanOrEqual(440);
   expect(box!.y).toBeLessThanOrEqual(1);
 
@@ -703,7 +710,8 @@ test("the viewer's own toggles keep to their games, and only for them", async ({
       timeout: 15_000,
     });
 
-    await toggles.getByRole("button", { name: "Jogados" }).click();
+    // Exact: "Não jogados" holds the word too.
+    await toggles.getByRole("button", { name: "Jogados", exact: true }).click();
     await expect.poll(() => params().get("played")).toBe("1");
     await expect(page.getByText("1 encontrados · 1 nesta página")).toBeVisible({
       timeout: 15_000,
@@ -714,7 +722,7 @@ test("the viewer's own toggles keep to their games, and only for them", async ({
     await expect.poll(() => params().get("unplayed")).toBe("1");
     expect(params().get("played")).toBeNull();
     await expect(
-      toggles.getByRole("button", { name: "Jogados" }),
+      toggles.getByRole("button", { name: "Jogados", exact: true }),
     ).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByText("2 encontrados · 2 nesta página")).toBeVisible({
       timeout: 15_000,
