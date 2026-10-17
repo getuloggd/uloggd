@@ -5,6 +5,14 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Check, Copy, ImageUp, LoaderCircle, Trash2 } from "lucide-react";
 import * as Dialog from "@/components/ui/dialog";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
 import { ApiError, api } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -17,8 +25,6 @@ import {
 import { AppIcon } from "./app-icon";
 import { usePortalData } from "./portal-data";
 import {
-  dialogOverlay,
-  dialogPopup,
   formError,
   portalDanger,
   portalInput,
@@ -538,22 +544,26 @@ export function AppGeneralForm({
             </button>
           </Dialog.Trigger>
           <Dialog.Portal>
-            <Dialog.Overlay className={dialogOverlay} />
-            <Dialog.Content className={dialogPopup}>
-              <Dialog.Title className="text-20 font-[740] tracking-[-0.025em] text-fg">
-                {t(
-                  `Excluir ${app.name}?`,
-                  `Delete ${app.name}?`,
-                  `¿Eliminar ${app.name}?`,
-                )}
-              </Dialog.Title>
-              <Dialog.Description className="text-13 leading-relaxed text-dim">
-                {t(
-                  "As chaves deste aplicativo param de funcionar na hora. Digite o nome do aplicativo para confirmar.",
-                  "This app's keys stop working at once. Type the app's name to confirm.",
-                  "Las llaves de esta aplicación dejan de funcionar al instante. Escribe el nombre de la aplicación para confirmar.",
-                )}
-              </Dialog.Description>
+            <Dialog.Overlay className={dialogBackdropClass()} />
+            <Dialog.Content
+              className={dialogPopupClass({ size: "sm", tone: "danger" })}
+            >
+              <div className="min-w-0">
+                <Dialog.Title className={cn(dialogTitleClass, "wrap-anywhere")}>
+                  {t(
+                    `Excluir ${app.name}?`,
+                    `Delete ${app.name}?`,
+                    `¿Eliminar ${app.name}?`,
+                  )}
+                </Dialog.Title>
+                <Dialog.Description className={dialogDescriptionClass}>
+                  {t(
+                    "As chaves deste aplicativo param de funcionar na hora. Digite o nome do aplicativo para confirmar.",
+                    "This app's keys stop working at once. Type the app's name to confirm.",
+                    "Las llaves de esta aplicación dejan de funcionar al instante. Escribe el nombre de la aplicación para confirmar.",
+                  )}
+                </Dialog.Description>
+              </div>
               <input
                 className={cn(portalInput, "h-11")}
                 value={confirm}
@@ -581,15 +591,15 @@ export function AppGeneralForm({
                   />
                 )
               )}
-              <div className="flex justify-end gap-2">
+              <div className={dialogFooterClass}>
                 <Dialog.Close asChild>
-                  <button type="button" className={portalSecondary} data-ui>
+                  <button type="button" className={dialogActionClass()} data-ui>
                     {t("Cancelar", "Cancel", "Cancelar")}
                   </button>
                 </Dialog.Close>
                 <button
                   type="button"
-                  className={portalDanger}
+                  className={dialogActionClass({ tone: "danger" })}
                   disabled={confirm.trim() !== app.name || deleting || onArcade}
                   onClick={remove}
                   data-ui

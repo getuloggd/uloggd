@@ -3,7 +3,9 @@ import { buttonClass } from "@/components/ui/button";
 /**
  * The portal's controls and surfaces, shared by its pages, forms and dialogs
  * (the Arcade pages included). Utilities on the site's tokens, the same
- * shapes the sign-in page uses.
+ * shapes the sign-in page uses. Its dialogs wear the site's skin
+ * (`components/ui/dialog-skin.ts`), a bottom sheet on a phone like every
+ * other dialog, so nothing here draws one.
  *
  * The portal is one calm surface: the page sits on `bg-panel`, framed by the
  * header and the sidebar on `bg-canvas`. A group on the page (`portalCard`)
@@ -53,12 +55,6 @@ export const portalLead = "text-15 leading-relaxed text-dim";
 /** The title of a titled part of a page ("Continue de onde parou"). */
 export const portalSectionTitle =
   "text-17 font-semibold tracking-[-0.01em] text-fg";
-
-export const dialogOverlay =
-  "fixed inset-0 z-(--layer-dialog-backdrop) bg-black/55 backdrop-blur-[2px] transition-opacity duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
-
-export const dialogPopup =
-  "fixed top-1/2 left-1/2 z-(--layer-dialog) flex w-[min(460px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 rounded-16 border border-line bg-panel p-6 transition-[opacity,transform] duration-150 data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0";
 
 export const formError =
   "rounded-10 border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-13 leading-relaxed text-danger";

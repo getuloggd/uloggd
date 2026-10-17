@@ -111,3 +111,49 @@ test("undoing a recent mutual follow asks on the skin, in all three languages", 
   const css = await globals();
   assert.doesNotMatch(css, /\.recent-unfollow-/);
 });
+
+test("the portal and Arcade dialogs wear the skin, a sheet on a phone like the rest", async () => {
+  // They had their own popup, always centred and with no phone sheet, and
+  // their own title and button sizes.
+  const dialogs = {
+    "src/features/developers/components/portal/new-app-dialog.tsx": "",
+    "src/features/developers/components/portal/app-general-form.tsx": "danger",
+    "src/features/arcade/components/portal/terms-dialog.tsx": "",
+    "src/features/arcade/components/portal/arcade-overview.tsx": "danger",
+  };
+  for (const [file, tone] of Object.entries(dialogs)) {
+    const source = await read(file);
+    assert.match(
+      source,
+      /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\} \/>/,
+      file,
+    );
+    assert.match(
+      source,
+      tone
+        ? /dialogPopupClass\(\{ size: "sm", tone: "danger" \}\)/
+        : /dialogPopupClass\(\{ size: "sm" \}\)/,
+      file,
+    );
+    assert.match(
+      source,
+      /className=\{cn\(dialogTitleClass|className=\{dialogTitleClass\}/,
+      file,
+    );
+    assert.match(source, /className=\{dialogDescriptionClass\}/, file);
+    assert.match(source, /className=\{dialogFooterClass\}/, file);
+    assert.match(
+      source,
+      tone
+        ? /dialogActionClass\(\{ tone: "danger" \}\)/
+        : /dialogActionClass\(\{ tone: "primary" \}\)/,
+      file,
+    );
+    assert.doesNotMatch(source, /\bdialog(Overlay|Popup)\b/, file);
+  }
+  // Nothing is left to draw the old popup with.
+  const ui = await read(
+    "src/features/developers/components/portal/portal-ui.ts",
+  );
+  assert.doesNotMatch(ui, /export const dialog(Overlay|Popup)\b/);
+});
