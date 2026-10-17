@@ -74,9 +74,9 @@ npm run deploy:local -- -ConfirmCommit <first 8 of HEAD>   # without a terminal
 4. The CI checks (`ci.ps1 -Skip build -Linux`): the application checks
    without the build, which the packager does (the Arcade verifier examples
    included), the Qirvox checks, and the Linux module, cross compiled.
-5. `scripts/deploy/package-square.sh`, then
-   `scripts/deploy/verify-deploy-tree.sh` (the workflow's "Verify the deploy
-   tree" step, the same list; keep the two in step).
+5. `scripts/deploy/package-square.sh` (a Turbopack build, see "The bundler"
+   below), then `scripts/deploy/verify-deploy-tree.sh` (the workflow's
+   "Verify the deploy tree" step, the same list; keep the two in step).
 6. One zip archive (Windows' own `tar`, which writes `/` separators), checked
    for the entries the workflow checks and the 100 MiB API limit.
 7. Read-only: `replicas.mjs plan`, `replicas.mjs env-check` across every
@@ -105,6 +105,62 @@ next build drops, so it draws the default layout for a document the new
 build saved, and refuses an autosave the load balancer hands it, until it is
 replaced too (about a minute). `docs/architecture/profile-studio.md` has all
 of it.
+
+### The bundler: Turbopack, and its server externals
+
+Production is built with Turbopack, the default of `next build`, as are the
+CI build, `npm run build` and the end-to-end suite (`playwright.config.ts`).
+Until 2026-10-17 the packager (from 2026-09-06) and the end-to-end suite
+(from 2026-07-16) built with `--webpack` instead, because the first Turbopack deploy failed every
+request that opened the database pool with ERR_MODULE_NOT_FOUND for a
+package named `pg-587764f78a6c7a9c`. The reason given then, a resolution
+hook Next installs in-process, was wrong. What happens, checked on a
+Turbopack build of this tree on 2026-10-17:
+
+- Turbopack does not import a package it keeps external (the
+  `serverExternalPackages` of `next.config.ts`, and sharp, which Next always
+  keeps external) by its name. It imports `<name>-<16 hex digits>`, and writes
+  `.next/node_modules/<name>-<hash>` as a link to the package it resolved:
+  on Windows a junction, whose target is an absolute path into the builder's
+  node_modules. Its runtime does a plain `import()` or `require()` of that
+  name, which Node resolves by walking up from the chunk to
+  `.next/node_modules`.
+- `next build` copies those links into `.next/standalone` as links, with the
+  same targets. The standalone tree loads its externals only where the links
+  survive and point at something: the machine that built it. A copy of it
+  without the links fails every request with "Failed to load external module
+  bcrypt-a3fecf8c027c10c9: Cannot find module" (bcrypt is the first one the
+  boot hook loads; in 2026-09 it was pg).
+- Git Bash's `cp -R`, which the packager uses, turns each link into a copy of
+  the builder's whole package (142 MiB for `@tensorflow/tfjs`). Linux's most
+  likely keeps it as a link, which an upload drops or cannot follow (not
+  checked: no Linux build was made).
+
+What the packager does about it, in `scripts/deploy/turbopack-externals.mjs`:
+
+- `rename`, on `.next/standalone` right after the build: each hashed name in
+  the compiled server becomes the package's own name again, which is what
+  Webpack emits, and the links are removed. Only for a link to the top-level
+  package of that name (`node_modules/<name>` of the tracing root), which the
+  standalone tree carries: the bare name then reaches the same package,
+  through the same `exports`, as the same module. A link to anything else (a
+  nested copy, another version) stops the packaging. Copying each package to
+  its hashed path would also work, but ships every external twice; with the
+  nsfwjs model in both places the archive came to 133 MiB.
+- `*.nft.json` is deleted from the deploy tree, as `*.map` already was: the
+  trace lists are read by `next build` to assemble the standalone tree and by
+  nothing after. Turbopack's come to 17 MiB of the archive. The first
+  Turbopack archive came to 88 MiB, under the last Webpack one (92 MiB).
+- `check`, at the end of `package-square.sh` and in `verify-deploy-tree.sh`
+  and the workflow's verify step: the tree holds no link anywhere, every
+  hashed name still in the server resolves inside the tree to a package
+  directory, and every package of `serverExternalPackages` the server names
+  resolves inside the tree, with Node's own resolvers finding its entry from
+  the chunk that imports it. A tree that would fail on Square Cloud fails
+  here first. A Webpack build passes through both steps unchanged.
+
+`npm run build` alone (the CI build, `npm run e2e:serve`) keeps the links: on
+the machine that built it they resolve, which is what they are for.
 
 ### Migrations come first
 

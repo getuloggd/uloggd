@@ -44,8 +44,10 @@ main session gave you a worktree path, work only there.
   `squarecloud.app` across them (`src/server/runtime/server-memory.js`,
   `worker-guard.js`).
 - Packaging: `scripts/deploy/package-square.sh` builds the standalone tree
-  with Webpack, Linux sharp/argon2 binaries and the cache handler, rewriting
-  Windows paths (a backslash path in `server.js` once took a replica down);
+  with Turbopack (its hashed server externals renamed back to their packages
+  and checked by `scripts/deploy/turbopack-externals.mjs`), Linux sharp/argon2
+  binaries and the cache handler, rewriting Windows paths (a backslash path
+  in `server.js` once took a replica down);
   `scripts/deploy/verify-deploy-tree.sh` must list the same entries as the
   workflow's verify step.
 - Deploying today: GitHub Actions is unavailable, so production is shipped

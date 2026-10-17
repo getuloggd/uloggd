@@ -80,4 +80,5 @@ du -sh square-deploy
 node scripts/deploy/verify-standalone-media.mjs square-deploy/.next/standalone
 node scripts/deploy/verify-standalone-auth.mjs square-deploy/.next/standalone
 node scripts/deploy/verify-standalone-runtime.mjs square-deploy/.next/standalone
+node scripts/deploy/turbopack-externals.mjs check square-deploy/.next/standalone
 echo "verify-deploy-tree: ok"

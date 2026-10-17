@@ -270,7 +270,7 @@ Production runs as identical Node.js replicas on **Square Cloud**, behind **Clou
 npm run package:square
 ```
 
-Run packaging in a Bash environment. [`scripts/deploy/package-square.sh`](scripts/deploy/package-square.sh) builds with Webpack and assembles `square-deploy/` with the standalone server, static assets, public files, runtime helpers, cache handler, and Linux Sharp binaries.
+Run packaging in a Bash environment. [`scripts/deploy/package-square.sh`](scripts/deploy/package-square.sh) builds with Turbopack and assembles `square-deploy/` with the standalone server, static assets, public files, runtime helpers, cache handler, and Linux Sharp binaries, then refuses a tree whose server externals would not load once deployed ([Local CI and deploy](docs/operations/local-ci-and-deploy.md), "The bundler").
 
 The [Deploy workflow](.github/workflows/deploy.yml) validates the application, builds the artifact once, and rolls it out to every replica in turn, waiting for each to report healthy on the new commit before the next. It runs on pushes to `main` and can also be triggered manually. Replicas, configuration drift and rollback are in [Horizontal scaling](docs/operations/horizontal-scaling.md).
 

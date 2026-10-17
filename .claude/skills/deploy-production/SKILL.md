@@ -64,6 +64,14 @@ read-only replica checks, the first replica alone until its search reports
 
 - Before upload (checks, build, packaging): production is untouched. Read the
   failing step's own error, fix the cause, and run again.
+- `turbopack-externals:` in the packaging or the deploy-tree check: the
+  Turbopack build's server externals would not load on Square Cloud (a link
+  left in the tree, a hashed name or an external package that does not
+  resolve inside it, or a link to another copy of a package than its name
+  finds). Read the line it names; `docs/operations/local-ci-and-deploy.md`,
+  "The bundler", has the mechanism. Never ship around it, and never go back
+  to `--webpack` in one script alone: the deploy and the browser suite build
+  with the same bundler (a unit test holds them together).
 - `EPERM ... .napi-rs-filesystem-transaction.swp`: stop leftover local
   servers, inspect then remove the untracked
   `qirvox/node/.napi-rs-filesystem-transaction.swp/` (check `git status`

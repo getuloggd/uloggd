@@ -73,7 +73,7 @@ taskkill answers that the process was not found and the server lives on.
 Build once, serve it, run specs against it as many times as needed:
 
 ```bash
-npm run build                    # after a source change; minutes, gigabytes
+npm run build                    # Turbopack, as the deploy; after a source change; minutes, gigabytes
 npm run e2e:serve                # in the background; guarded, ULOGGD_E2E=1, port 3100
 npx playwright test tests/e2e/<a>.spec.ts tests/e2e/<b>.spec.ts --project=desktop-chromium
 npx playwright test tests/e2e/<a>.spec.ts --project=mobile-chromium
@@ -82,7 +82,7 @@ npx playwright test tests/e2e/<a>.spec.ts --project=mobile-chromium
 Playwright's normal mode reuses the server on 3100. `npm run test:e2e:built`
 also works but rebuilds on every invocation. While writing a spec,
 `npm run test:e2e -- <spec>` starts Playwright's own dev server
-(`next dev --webpack`, when 3100 is free) and picks up edits, but its first
+(`next dev`, when 3100 is free) and picks up edits, but its first
 hit on each route compiles for up to a minute and can fail on time alone.
 Use the built server for anything you report. (Dev mode once failed on
 `Can't resolve 'stream'` because `src/instrumentation.ts` let the Node-only

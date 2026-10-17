@@ -181,6 +181,7 @@ jobs:
           node scripts/deploy/verify-standalone-media.mjs square-deploy/.next/standalone
           node scripts/deploy/verify-standalone-auth.mjs square-deploy/.next/standalone
           node scripts/deploy/verify-standalone-runtime.mjs square-deploy/.next/standalone
+          node scripts/deploy/turbopack-externals.mjs check square-deploy/.next/standalone
 
       - name: Upload the deploy tree as an artifact
         uses: actions/upload-artifact@v4

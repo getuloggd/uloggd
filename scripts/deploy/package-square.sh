@@ -6,32 +6,26 @@ out="${root}/square-deploy"
 
 cd "${root}"
 
-# --webpack, not the default bundler. Turbopack externalises a package like
-# `pg` as `import("pg-<hash>")`, a synthetic specifier that only resolves
-# through a hook Next installs in-process; on Square Cloud that hook did not
-# take, and every request that opened the pool died with
-# ERR_MODULE_NOT_FOUND for a package by that name. Webpack emits
-# `import("pg")`, which is a real specifier Node resolves against the
-# node_modules the standalone output already ships. The end-to-end suite
-# builds this way too, so the deploy is now the artefact the tests ran on.
-npm run build -- --webpack
+# Turbopack, the default bundler, as everywhere else. It imports each server
+# external (pg, redis, sharp, the S3 client...) as `pg-<hash>`, resolved
+# through a link it writes at .next/node_modules/pg-<hash>, and the standalone
+# output keeps that link pointing at this machine's node_modules. A deploy
+# carried the name without its link once, and every request that opened the
+# pool died with ERR_MODULE_NOT_FOUND. So the compiled server gets each
+# package's own name back, which the standalone node_modules answers, and the
+# links go (scripts/deploy/turbopack-externals.mjs); the finished tree is
+# checked below before anything can ship it.
+npm run build
 
 if [ ! -d "${root}/.next/standalone" ]; then
   echo "package-square: .next/standalone is missing; is output: \"standalone\" set in next.config.ts?" >&2
   exit 1
 fi
 
-# A specifier like `pg-587764f78a6c7a9c` is not a package: it is a name the
-# bundler invented, expecting to resolve it itself at runtime. One of those in
-# the output means the deploy will die on whichever request first needs it, and
-# it will say the package is missing when the package is right there. Refusing
-# here costs a build; not refusing cost a production outage.
-synthetic="$(grep -rhoE '"[a-z0-9@/._-]+-[0-9a-f]{16}"' "${root}/.next/standalone/.next/server" 2>/dev/null | sort -u || true)"
-if [ -n "${synthetic}" ]; then
-  echo "package-square: the build carries synthetic module specifiers, which do not resolve outside the builder:" >&2
-  echo "${synthetic}" | head -5 >&2
-  exit 1
-fi
+# Before the copy below: Git Bash's cp turns a link into a copy of the whole
+# package it points at (142 MiB for @tensorflow/tfjs), Linux's cp keeps it as
+# a link, and neither is what the server needs.
+node scripts/deploy/turbopack-externals.mjs rename "${root}/.next/standalone"
 
 rm -rf "${out}"
 mkdir -p "${out}/.next"
@@ -188,5 +182,15 @@ node -e '
 # Source maps are optional debugging metadata and exceed the upload size budget
 # when complete modules are included for independent runtime jobs.
 find "${out}" -type f -name '*.map' -delete
+# So are the trace lists: `next build` reads them to assemble the standalone
+# tree, and nothing reads them after. Turbopack's come to 17 MiB of the
+# archive, which with them no longer fits the 100 MiB the API accepts.
+find "${out}/.next/standalone/.next" -type f -name '*.nft.json' -delete
+
+# No link anywhere in the tree (an archive drops a link, or keeps a path that
+# exists only on the builder), no hashed name the server cannot resolve, and
+# every external package the server names resolves inside the tree. Refusing
+# here costs a build; not refusing cost a production outage.
+node scripts/deploy/turbopack-externals.mjs check "${out}/.next/standalone"
 
 echo "package-square: deploy tree ready at ${out}"

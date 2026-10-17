@@ -79,8 +79,8 @@ export default defineConfig({
   webServer: [
     {
       command: built
-        ? "npm run build -- --webpack && npm run start -- -p 3100"
-        : "npm run dev -- --webpack -p 3100",
+        ? "npm run build && npm run start -- -p 3100"
+        : "npm run dev -- -p 3100",
       url: "http://localhost:3100/pt-BR/search",
       /*
        * A built run never reuses a server it did not start. A dev server left

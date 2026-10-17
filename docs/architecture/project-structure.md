@@ -111,7 +111,7 @@ Avoid merging scattered rules by domain without reviewing the cascade. Global im
 - `server.js` stays at the root as the Square Cloud `MAIN` launcher. Its plain Node worker/gate dependencies now live in semantic `src` folders; packaging explicitly copies that same hierarchy outside the standalone tree.
 - The Next cache handler now lives in `src/server/cache/next-handler.js`. Its absolute build path is configured in Next; packaging copies it and rewrites the standalone path with forward slashes.
 - `src/proxy.ts` sits alongside `src/app`, as required by the installed Next guide.
-- Standalone packaging retains Webpack, external SDK tracing, Linux Sharp binaries, isolated S3 runtime verification and explicit ZIP deployment. Production must not resolve missing packages from the developer's root `node_modules`.
+- Standalone packaging builds with Turbopack and gives its hashed server externals their package names back (`scripts/deploy/turbopack-externals.mjs`, `docs/operations/local-ci-and-deploy.md`, "The bundler"), and retains external SDK tracing, Linux Sharp binaries, isolated S3 runtime verification and explicit ZIP deployment. Production must not resolve missing packages from the developer's root `node_modules`, and the deploy tree holds no links.
 - README, LICENSE, AGENTS and CLAUDE stay as repository entry documents.
 
 ## Validation and formatting
