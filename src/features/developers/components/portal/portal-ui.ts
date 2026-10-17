@@ -1,3 +1,7 @@
+import {
+  pageHeadingClass,
+  pageLeadClass,
+} from "@/components/shared/page-sections";
 import { buttonClass } from "@/components/ui/button";
 
 /**
@@ -44,13 +48,14 @@ export const portalDanger = buttonClass({ tone: "danger" });
 export const portalCard = "rounded-16 border border-line bg-panel";
 
 /**
- * A page's heading: a large title and one line under it saying what the
- * page is for. The Arcade pages' heading (`ArcadeHeading`) is drawn from the
- * same two, and the skeletons are measured against them.
+ * A page's heading: its title and the line under it saying what the page is
+ * for. The site's own (`pageHeadingClass`, `pageLeadClass`), which the
+ * portal's pages draw through `PageHeader`; the Arcade pages' heading
+ * (`ArcadeHeading`) keeps a grid of its own for its guide link and reads
+ * these two names, and the skeletons are measured against them.
  */
-export const portalTitle =
-  "min-w-0 text-[clamp(1.5rem,3vw,2rem)] leading-[1.1] font-[740] tracking-[-0.035em] text-fg";
-export const portalLead = "text-15 leading-relaxed text-dim";
+export const portalTitle = pageHeadingClass;
+export const portalLead = pageLeadClass;
 
 /** The title of a titled part of a page ("Continue de onde parou"). */
 export const portalSectionTitle =

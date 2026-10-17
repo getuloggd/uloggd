@@ -51,9 +51,12 @@ import {
   withoutFilters,
   type QuickFilter,
 } from "@/features/catalog/catalog-search-state";
+import { EmptyState } from "@/components/shared/empty-state";
 import { ShallowLink, shallowNavigate } from "@/components/shared/shallow-link";
+import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/shared/utils/utils";
 import { CatalogResultsGridSkeleton } from "./catalog-results-skeleton";
+import { SearchHero } from "./search-hero";
 import {
   Count,
   FilterDrawerContent,
@@ -547,51 +550,50 @@ export function CatalogSearchWorkspace({
       className="catalog-search-page"
       data-pending={pending || undefined}
     >
-      <header className="catalog-search-hero">
-        <div className="catalog-search-hero-copy">
-          <h1>
-            {createMode
-              ? tri(
-                  lang,
-                  createMode === "review"
-                    ? "Qual jogo você quer avaliar?"
-                    : "De qual jogo é a captura?",
-                  createMode === "review"
-                    ? "Which game do you want to review?"
-                    : "Which game is the screenshot from?",
-                  createMode === "review"
-                    ? "¿Qué juego quieres reseñar?"
-                    : "¿De qué juego es la captura?",
-                )
-              : tri(
-                  lang,
-                  "Encontre exatamente o que jogar",
-                  "Find exactly what to play",
-                  "Encuentra exactamente qué jugar",
-                )}
-          </h1>
-          <p>
-            {createMode
-              ? tri(
-                  lang,
-                  createMode === "review"
-                    ? "Selecione uma capa para abrir o estúdio de avaliação."
-                    : "Selecione uma capa para preparar a publicação.",
-                  createMode === "review"
-                    ? "Select a cover to open the review studio."
-                    : "Select a cover to prepare the post.",
-                  createMode === "review"
-                    ? "Selecciona una portada para abrir el estudio de reseñas."
-                    : "Selecciona una portada para preparar la publicación.",
-                )
-              : tri(
-                  lang,
-                  "Cruze plataformas, gêneros, engines, modos, época e recepção para encontrar o jogo certo.",
-                  "Cross platforms, genres, engines, modes, era, and reception to find the right game.",
-                  "Cruza plataformas, géneros, motores, modos, época y recepción para encontrar el juego adecuado.",
-                )}
-          </p>
-        </div>
+      <SearchHero
+        title={
+          createMode
+            ? tri(
+                lang,
+                createMode === "review"
+                  ? "Qual jogo você quer avaliar?"
+                  : "De qual jogo é a captura?",
+                createMode === "review"
+                  ? "Which game do you want to review?"
+                  : "Which game is the screenshot from?",
+                createMode === "review"
+                  ? "¿Qué juego quieres reseñar?"
+                  : "¿De qué juego es la captura?",
+              )
+            : tri(
+                lang,
+                "Encontre exatamente o que jogar",
+                "Find exactly what to play",
+                "Encuentra exactamente qué jugar",
+              )
+        }
+        lead={
+          createMode
+            ? tri(
+                lang,
+                createMode === "review"
+                  ? "Selecione uma capa para abrir o estúdio de avaliação."
+                  : "Selecione uma capa para preparar a publicação.",
+                createMode === "review"
+                  ? "Select a cover to open the review studio."
+                  : "Select a cover to prepare the post.",
+                createMode === "review"
+                  ? "Selecciona una portada para abrir el estudio de reseñas."
+                  : "Selecciona una portada para preparar la publicación.",
+              )
+            : tri(
+                lang,
+                "Cruze plataformas, gêneros, engines, modos, época e recepção para encontrar o jogo certo.",
+                "Cross platforms, genres, engines, modes, era, and reception to find the right game.",
+                "Cruza plataformas, géneros, motores, modos, época y recepción para encontrar el juego adecuado.",
+              )
+        }
+      >
         <form
           className="catalog-search-main-form"
           onSubmit={(event) => {
@@ -635,7 +637,7 @@ export function CatalogSearchWorkspace({
           </button>
           <SearchSubmit lang={lang} pending={pending} />
         </form>
-      </header>
+      </SearchHero>
 
       {/* Drawn by the server only for games, so every other tab can swap itself
           in the browser from here. */}
@@ -919,30 +921,31 @@ export function CatalogSearchWorkspace({
                 ))}
               </div>
             ) : (
-              <div className="catalog-results-empty">
-                <span aria-hidden>
-                  <SearchX size={22} />
-                </span>
-                <h2>
-                  {tri(
-                    lang,
-                    "Nenhum jogo nesse cruzamento",
-                    "No games in this combination",
-                    "Ningún juego en esta combinación",
-                  )}
-                </h2>
-                <p>
-                  {tri(
-                    lang,
-                    "Remova um filtro ou amplie o período para reencontrar o catálogo.",
-                    "Remove a filter or widen the period to bring the catalog back.",
-                    "Quita un filtro o amplía el periodo para recuperar el catálogo.",
-                  )}
-                </p>
-                <ShallowLink href={clearFiltersHref}>
-                  {t.clearFilters}
-                </ShallowLink>
-              </div>
+              <EmptyState
+                icon={SearchX}
+                title={tri(
+                  lang,
+                  "Nenhum jogo nesse cruzamento",
+                  "No games in this combination",
+                  "Ningún juego en esta combinación",
+                )}
+                lead={tri(
+                  lang,
+                  "Remova um filtro ou amplie o período para reencontrar o catálogo.",
+                  "Remove a filter or widen the period to bring the catalog back.",
+                  "Quita un filtro o amplía el periodo para recuperar el catálogo.",
+                )}
+                action={
+                  <ShallowLink
+                    href={clearFiltersHref}
+                    className={buttonClass()}
+                    data-ui
+                  >
+                    {t.clearFilters}
+                  </ShallowLink>
+                }
+                role="status"
+              />
             )}
 
             <Pagination

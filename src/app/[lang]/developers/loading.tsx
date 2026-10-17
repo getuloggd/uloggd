@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { PageHeaderSkeleton } from "@/components/shared/page-sections";
 import {
   ArcadePageSkeleton,
   arcadePageFromPath,
@@ -139,22 +140,6 @@ function AppSidebarSkeleton({ arcade }: { arcade: boolean }) {
   );
 }
 
-/** A page heading: the title's line box, then the lead's. */
-function Heading({ lead = true }: { lead?: boolean }) {
-  return (
-    <span className="flex max-w-[720px] flex-col gap-2">
-      <span className="flex h-[1.1em] items-center text-[clamp(1.5rem,3vw,2rem)]">
-        <span className="skeleton-block h-[0.9em] w-[min(320px,70%)] rounded-8" />
-      </span>
-      {lead && (
-        <span className="flex h-[1.625em] items-center text-15">
-          <span className="skeleton-block h-4 w-[min(520px,90%)] rounded-6" />
-        </span>
-      )}
-    </span>
-  );
-}
-
 function PageSkeleton({ pathname }: { pathname: string }) {
   const app = /\/developers\/applications\/[^/]+(\/.*)?$/.exec(pathname);
   if (app) {
@@ -168,7 +153,7 @@ function PageSkeleton({ pathname }: { pathname: string }) {
         : "general";
     return (
       <div className="flex flex-col gap-6">
-        <Heading />
+        <PageHeaderSkeleton lead={1} />
         <AppPageSkeleton shape={shape} />
       </div>
     );
@@ -176,10 +161,13 @@ function PageSkeleton({ pathname }: { pathname: string }) {
   if (/\/developers\/applications\/?$/.test(pathname))
     return (
       <div className="flex flex-col gap-8">
-        <span className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <Heading />
-          <span className="skeleton-block h-10 w-full flex-none rounded-10 sm:w-44" />
-        </span>
+        <PageHeaderSkeleton
+          lead={1}
+          actions={
+            <span className="skeleton-block h-10 w-full rounded-8 sm:w-44" />
+          }
+          className="sm:items-start"
+        />
         <AppsGridSkeleton />
       </div>
     );
@@ -190,7 +178,7 @@ function PageSkeleton({ pathname }: { pathname: string }) {
   const lang: UiLang = segment === "en" || segment === "es" ? segment : "pt-BR";
   return (
     <div className="flex flex-col gap-10">
-      <Heading lead={false} />
+      <PageHeaderSkeleton />
       <PortalHomeSkeleton />
       <div inert>
         <PortalGuides lang={lang} />

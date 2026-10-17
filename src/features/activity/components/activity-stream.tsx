@@ -20,6 +20,7 @@ import {
   Trophy,
   X,
 } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 
 import { formatEntryTime } from "@/features/journal/journal-entry";
 import { RelativeTime } from "@/components/shared/relative-time";
@@ -123,27 +124,21 @@ export function ActivityStream({
   const t = uiText(lang);
   if (!entries.length)
     return (
-      <div className="social-empty">
-        <span aria-hidden>
-          <NotebookPen size={22} />
-        </span>
-        <h2>
-          {tri(
-            lang,
-            "Nada registrado ainda",
-            "Nothing logged yet",
-            "Nada registrado todavía",
-          )}
-        </h2>
-        <p>
-          {tri(
-            lang,
-            "Avaliações e sessões públicas aparecerão aqui.",
-            "Public reviews and sessions will appear here.",
-            "Las reseñas y sesiones públicas aparecerán aquí.",
-          )}
-        </p>
-      </div>
+      <EmptyState
+        icon={NotebookPen}
+        title={tri(
+          lang,
+          "Nada registrado ainda",
+          "Nothing logged yet",
+          "Nada registrado todavía",
+        )}
+        lead={tri(
+          lang,
+          "Avaliações e sessões públicas aparecerão aqui.",
+          "Public reviews and sessions will appear here.",
+          "Las reseñas y sesiones públicas aparecerán aquí.",
+        )}
+      />
     );
   const items = entries.map((entry, index) => {
     // Where this post lives on its own, which is where its conversation is.

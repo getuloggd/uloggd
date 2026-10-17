@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useState } from "react";
+import { Avatar } from "@/components/shared/avatar";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { LoadError } from "@/components/ui/load-error";
 import { writtenContext } from "@/features/moderation/accounts";
@@ -58,7 +59,6 @@ import {
 } from "./moderation-dialogs";
 import { moderate } from "./moderation-request";
 import { ModerationTime } from "./moderation-time";
-import { PartyAvatar } from "./party";
 
 /** What each kind of post is, and the icon that says so at a glance. */
 const WRITTEN: Record<
@@ -559,7 +559,7 @@ function AccountCard({
       data-account-card
       data-banned={banned || undefined}
     >
-      <PartyAvatar party={profile} size="lg" />
+      <Avatar person={profile} size="lg" />
 
       <div className="grid min-w-0 content-center gap-0.5">
         <strong className="flex min-w-0 items-center gap-1.5 text-14 font-semibold text-fg">

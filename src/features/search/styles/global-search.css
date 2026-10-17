@@ -1021,8 +1021,7 @@ a.year-genre-name:focus-visible {
 .library-page {
   flex: 1;
 }
-.library-page > header p,
-.library-empty p {
+.library-page > header p {
   margin: 0;
   color: var(--screen-muted);
   font-size: 0.75rem;
@@ -1033,17 +1032,6 @@ a.year-genre-name:focus-visible {
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   gap: 24px 16px;
   margin-top: 28px;
-}
-.library-empty {
-  margin-top: 28px;
-  padding: 40px 24px;
-  border: 1px dashed var(--shell-line-strong);
-  border-radius: 10px;
-  text-align: center;
-}
-.library-empty h2 {
-  margin: 0 0 7px;
-  font-size: 0.9375rem;
 }
 
 .game-page {

@@ -208,7 +208,11 @@ test.describe("list folders", () => {
       name: "Nova pasta ou organizar pastas",
     });
     await expect(manage).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator(".lists-collection .lists-empty")).toBeVisible();
+    await expect(
+      page
+        .locator(".lists-collection")
+        .getByRole("heading", { name: "Nenhuma lista ainda" }),
+    ).toBeVisible();
     // Nothing is filed, so there is nothing for "unfiled" to mean.
     await expect(
       page.locator(".list-folders-chips:visible").getByRole("button"),

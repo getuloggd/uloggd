@@ -11,6 +11,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { useApi } from "@/shared/hooks/use-api";
+import { emptyStateClass } from "@/components/shared/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -127,7 +128,7 @@ export function AwardSourcePicker({
                 </button>
               ))}
               {!answer.payload?.data.length && (
-                <p className="awards-empty">
+                <p className={emptyStateClass({ variant: "inline" })}>
                   {tri(
                     lang,
                     "Nenhuma lista encontrada.",

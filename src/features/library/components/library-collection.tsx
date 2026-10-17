@@ -17,6 +17,7 @@ import {
   Star,
   X,
 } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { Game } from "@/integrations/igdb/igdb";
@@ -269,12 +270,10 @@ export function LibraryCollection({
     return (
       <div className="library-workspace" data-pagination-scope>
         {views("games")}
-        <section className="library-empty" aria-live="polite">
-          <span aria-hidden>
-            <LibraryBig size={22} />
-          </span>
-          <h2>
-            {owner
+        <EmptyState
+          icon={LibraryBig}
+          title={
+            owner
               ? tri(
                   lang,
                   "Sua biblioteca está vazia",
@@ -286,10 +285,10 @@ export function LibraryCollection({
                   "Nenhum jogo nesta biblioteca",
                   "No games in this library",
                   "Ningún juego en esta biblioteca",
-                )}
-          </h2>
-          <p>
-            {owner
+                )
+          }
+          lead={
+            owner
               ? tri(
                   lang,
                   "Adicione jogos pelo catálogo para montar sua primeira prateleira.",
@@ -301,9 +300,10 @@ export function LibraryCollection({
                   "Esta coleção ainda não tem jogos públicos.",
                   "This collection has no public games yet.",
                   "Esta colección todavía no tiene juegos públicos.",
-                )}
-          </p>
-        </section>
+                )
+          }
+          role="status"
+        />
       </div>
     );
 

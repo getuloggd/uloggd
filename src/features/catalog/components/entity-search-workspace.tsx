@@ -12,12 +12,14 @@ import type { CompanySearchResult } from "@/integrations/igdb/igdb";
 import type { ProfileLevel } from "@/features/profile/profile-level";
 import type { ListPreview } from "@/features/lists/lists-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { EmptyState } from "@/components/shared/empty-state";
 import { ShallowLink } from "@/components/shared/shallow-link";
 import { LoadError } from "@/components/ui/load-error";
 import { ArchiveStreamSkeleton } from "@/components/shared/workspace-body-skeletons";
 import { EntityResultsSkeleton } from "./entity-results-skeleton";
 import { EntitySearchControls } from "./entity-search-controls";
 import { EntitySearchForm } from "./entity-search-form";
+import { SearchHero } from "./search-hero";
 import { SearchEntityPagination } from "@/features/search/components/search-entity-pagination";
 import {
   SearchScopeTabs,
@@ -334,18 +336,14 @@ export function EntitySearchWorkspace({
       className="catalog-search-page entity-search-page"
       data-pending={pending || undefined}
     >
-      <header className="catalog-search-hero">
-        <div className="catalog-search-hero-copy">
-          <h1>{title}</h1>
-          <p>{description}</p>
-        </div>
+      <SearchHero title={title} lead={description}>
         <EntitySearchForm
           key={`${scope}:${query}`}
           lang={lang}
           scope={scope}
           query={query}
         />
-      </header>
+      </SearchHero>
 
       <SearchScopeTabs
         lang={lang}
@@ -474,25 +472,22 @@ export function EntitySearchWorkspace({
                 />
               </div>
             ) : (
-              <div className="catalog-results-empty entity-results-empty">
-                <SearchX size={25} />
-                <h2>
-                  {tri(
-                    lang,
-                    "Nenhuma review encontrada",
-                    "No reviews found",
-                    "Ninguna reseña encontrada",
-                  )}
-                </h2>
-                <p>
-                  {tri(
-                    lang,
-                    "Tente outro termo, ou limpe a busca para ver todas.",
-                    "Try another term, or clear the search to see them all.",
-                    "Prueba otro término, o limpia la búsqueda para verlas todas.",
-                  )}
-                </p>
-              </div>
+              <EmptyState
+                icon={SearchX}
+                title={tri(
+                  lang,
+                  "Nenhuma review encontrada",
+                  "No reviews found",
+                  "Ninguna reseña encontrada",
+                )}
+                lead={tri(
+                  lang,
+                  "Tente outro termo, ou limpe a busca para ver todas.",
+                  "Try another term, or clear the search to see them all.",
+                  "Prueba otro término, o limpia la búsqueda para verlas todas.",
+                )}
+                role="status"
+              />
             )
           ) : hasResults ? (
             /* One grid, whatever the scope is showing. The class used to be
@@ -595,25 +590,22 @@ export function EntitySearchWorkspace({
               ))}
             </div>
           ) : (
-            <div className="catalog-results-empty entity-results-empty">
-              <SearchX size={25} />
-              <h2>
-                {tri(
-                  lang,
-                  "Nada encontrado",
-                  "Nothing found",
-                  "No encontramos resultados",
-                )}
-              </h2>
-              <p>
-                {tri(
-                  lang,
-                  "Tente um termo mais curto ou remova um filtro.",
-                  "Try a shorter term or remove a filter.",
-                  "Prueba un término más corto o elimina un filtro.",
-                )}
-              </p>
-            </div>
+            <EmptyState
+              icon={SearchX}
+              title={tri(
+                lang,
+                "Nada encontrado",
+                "Nothing found",
+                "No encontramos resultados",
+              )}
+              lead={tri(
+                lang,
+                "Tente um termo mais curto ou remova um filtro.",
+                "Try a shorter term or remove a filter.",
+                "Prueba un término más corto o elimina un filtro.",
+              )}
+              role="status"
+            />
           )}
           <SearchEntityPagination
             page={page}

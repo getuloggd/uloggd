@@ -51,7 +51,7 @@ import {
 export type StoreApp = AppPage & { app_id?: string };
 
 const cardClass =
-  "flex min-w-0 flex-col gap-3 rounded-14 border border-line bg-panel p-4 sm:p-5";
+  "flex min-w-0 flex-col gap-3 rounded-12 border border-line bg-panel p-4 sm:p-5";
 const cardTitleClass = "m-0 text-15 font-[650] tracking-[-0.01em] text-fg";
 const linkClass =
   "inline-flex min-w-0 items-center gap-1.5 font-semibold text-brand-bright underline decoration-(--underline-quiet) underline-offset-3 hover:decoration-current";

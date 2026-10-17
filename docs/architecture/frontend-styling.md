@@ -490,6 +490,28 @@ components/settings-tab-state.tsx`). Card headings carry ids
 settings-search-index.ts`, which are both the search's targets and links
 (`?tab=security#security-sessions-title`).
 
+Page headers, empty states and avatars (2026-10-16): Settings, Rascunhos,
+Conexões, the developer portal's home, apps and app pages, the Arcade
+directory and the search page open with `PageHeader`, and their
+`loading.tsx` draw `PageHeaderSkeleton` or the same lines (the portal's
+`portalTitle` and `portalLead` are `pageHeadingClass` and `pageLeadClass`,
+so `ArcadeHeading` and its skeleton follow). The moderation console keeps
+its own title row, where the sections sit beside the title from `lg`, and
+its title reads `pageHeadingClass`. The search page's top is `SearchHero`
+(`features/catalog/components/search-hero.tsx`, its placeholder
+`SearchHeroSkeleton`): `PageHeader` over the scope's search box in a panel
+at 12px. `social-empty`, `lists-empty`, `library-empty`,
+`profile-subpage-empty`, `catalog-results-empty`, `entity-results-empty`
+and `awards-empty` are gone: those pages draw `EmptyState` (the page
+variant; the awards pickers' lines take the inline one through
+`emptyStateClass`), and the specs find the state by its heading. An app page
+whose app is not the reader's (the portal's and Arcade's) is `AppNotFound`
+in `app-screen.tsx`, the page variant drawn with its own h1, since its
+title is the page's. `CommentAvatar`, the list collaborators and the
+console's parties draw `Avatar`; `PartyAvatar`, `PersonAvatar`,
+`.profile-comment-avatar` and `.list-person-avatar` are gone. The Arcade
+directory's cards and the store page's panels are at 12px.
+
 Provider marks: Google, Discord, Twitch and Steam are drawn from one module,
 `components/shared/provider-icons.tsx`, by the login page, "Como você entra"
 and Conexões in Settings, the profile's links and its live and Steam cards.
@@ -582,8 +604,9 @@ own colour, never a panel floating on a darker ground; inputs are wells
 (`bg-inset`) and secondary buttons are filled (`bg-raised`). The frame runs
 edge to edge, so it drops the site's scrollbar gutter. The strings live in
 `features/developers/components/portal/portal-ui.ts` (`portalCard`,
-`portalTitle`, `portalLead`, `portalSectionTitle` and the buttons), which the
-Arcade pages of the portal (`ArcadeHeading`) and their skeletons read too.
+`portalTitle` and `portalLead`, which are the site's page title and lead,
+`portalSectionTitle` and the buttons), which the Arcade pages of the portal
+(`ArcadeHeading`) and their skeletons read too.
 Each page and its route's `loading.tsx` share one placeholder
 (`PortalHomeSkeleton`, `AppsGridSkeleton`, `AppPageSkeleton`,
 `ArcadePageSkeleton`), and the route's sidebar placeholder opens the section
@@ -608,8 +631,9 @@ that scroll sideways (the scope tabs, the toolbar's toggles) fade the edge
 with more beyond it through `useScrollFade` (`shared/hooks`). The pieces are
 found by data attributes (`data-catalog-filters`, `data-quick-filters`,
 `data-active-filters`, `data-filter-list`), never by a class a stylesheet
-could still style. The hero, the scope pages' headings, the rail and the
-empty state still wear `catalog.css`.
+could still style. The hero and the empty states are the shared pieces
+(`SearchHero`, `EmptyState`); the hero's search box and the rail still
+wear `catalog.css`.
 
 Captures (2026-10-16): the gallery (`/shots/[username]`), its filters, the
 publish form, the edit dialog (on the dialog skin), the capture's page and

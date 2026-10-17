@@ -15,6 +15,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/shared/empty-state";
 import { ShareButton } from "@/components/shared/share-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
@@ -399,16 +400,15 @@ export default async function ProfileStatsPage({ params }: Props) {
       </header>
 
       {!played && !totals?.library ? (
-        <div className="social-empty profile-subpage-empty">
-          <p>
-            {tri(
-              lang,
-              "Ainda não há nada somado por aqui.",
-              "There is nothing added up here yet.",
-              "Todavía no hay nada sumado por aquí.",
-            )}
-          </p>
-        </div>
+        <EmptyState
+          title={tri(
+            lang,
+            "Ainda não há nada somado por aqui.",
+            "There is nothing added up here yet.",
+            "Todavía no hay nada sumado por aquí.",
+          )}
+          titleAs="p"
+        />
       ) : (
         <>
           <section className="year-hero-card">

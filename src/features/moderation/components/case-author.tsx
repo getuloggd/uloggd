@@ -2,6 +2,7 @@
 
 import { Ban, ExternalLink, TriangleAlert, UserCheck } from "lucide-react";
 import Link from "next/link";
+import { Avatar } from "@/components/shared/avatar";
 import { statusPillClass } from "@/components/ui/status-pill";
 import {
   authorStanding,
@@ -28,7 +29,6 @@ import {
   consoleLinkClass,
 } from "./console-classes";
 import type { ActionTarget } from "./moderation-dialogs";
-import { PartyAvatar } from "./party";
 import { PriorityMark } from "./priority-mark";
 
 /**
@@ -156,7 +156,7 @@ export function CaseAuthor({
 
       {author ? (
         <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5">
-          <PartyAvatar party={author} size="lg" />
+          <Avatar person={author} size="lg" />
           <div className="grid min-w-0">
             <span className="flex min-w-0 items-center gap-1">
               <strong className="min-w-0 truncate text-14 font-semibold text-fg">

@@ -10,6 +10,8 @@ import {
   LayoutGrid,
   Plus,
 } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-sections";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { LoadError } from "@/components/ui/load-error";
 import type { StatusPillTone } from "@/components/ui/status-pill";
@@ -24,12 +26,7 @@ import { cn } from "@/shared/utils/utils";
 import { AppIcon } from "./app-icon";
 import { usePortalData } from "./portal-data";
 import { NewAppDialog } from "./new-app-dialog";
-import {
-  portalLead,
-  portalPrimary,
-  portalSecondary,
-  portalTitle,
-} from "./portal-ui";
+import { portalPrimary, portalSecondary } from "./portal-ui";
 
 type Sort = "updated" | "created" | "name";
 type Size = "small" | "large";
@@ -199,30 +196,29 @@ export function AppsGridView({
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex max-w-[640px] flex-col gap-2">
-          <h1 className={portalTitle}>
-            {t("Aplicativos", "Applications", "Aplicaciones")}
-          </h1>
-          <p className={portalLead}>
-            {t(
-              "Crie aplicativos para levar o uloggd a bots, sites, overlays e ferramentas suas.",
-              "Make apps that take uloggd to your bots, sites, overlays and tools.",
-              "Crea aplicaciones que lleven uloggd a tus bots, sitios, overlays y herramientas.",
-            )}
-          </p>
-        </div>
-        <NewAppDialog lang={lang} appCount={apps.length}>
-          <button
-            type="button"
-            className={cn(portalPrimary, "flex-none")}
-            data-ui
-          >
-            <Plus size={16} aria-hidden />
-            {t("Novo aplicativo", "New application", "Nueva aplicación")}
-          </button>
-        </NewAppDialog>
-      </header>
+      {/* The action at the top of the row, beside the title rather than
+          under the lead's last line; the whole width on a phone. */}
+      <PageHeader
+        title={t("Aplicativos", "Applications", "Aplicaciones")}
+        lead={t(
+          "Crie aplicativos para levar o uloggd a bots, sites, overlays e ferramentas suas.",
+          "Make apps that take uloggd to your bots, sites, overlays and tools.",
+          "Crea aplicaciones que lleven uloggd a tus bots, sitios, overlays y herramientas.",
+        )}
+        actions={
+          <NewAppDialog lang={lang} appCount={apps.length}>
+            <button
+              type="button"
+              className={cn(portalPrimary, "w-full flex-none sm:w-auto")}
+              data-ui
+            >
+              <Plus size={16} aria-hidden />
+              {t("Novo aplicativo", "New application", "Nueva aplicación")}
+            </button>
+          </NewAppDialog>
+        }
+        className="sm:items-start"
+      />
 
       {loaded === null && failed ? (
         <LoadError
@@ -237,37 +233,31 @@ export function AppsGridView({
       ) : loaded === null ? (
         <AppsGridSkeleton />
       ) : apps.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 rounded-16 border border-dashed border-line-strong px-6 py-16 text-center">
-          <span className="grid size-14 place-items-center rounded-16 bg-brand-wash text-brand-bright">
-            <LayoutGrid size={26} aria-hidden />
-          </span>
-          <div className="flex flex-col gap-1.5">
-            <h2 className="text-17 font-semibold text-fg">
-              {t(
-                "Nenhum aplicativo ainda",
-                "No apps yet",
-                "Aún no hay aplicaciones",
-              )}
-            </h2>
-            <p className="max-w-[420px] text-14 leading-relaxed text-dim">
-              {t(
-                "Um aplicativo guarda as chaves e as permissões da sua integração.",
-                "An app holds your integration's keys and permissions.",
-                "Una aplicación guarda las llaves y los permisos de tu integración.",
-              )}
-            </p>
-          </div>
-          <NewAppDialog lang={lang} appCount={0}>
-            <button type="button" className={portalPrimary} data-ui>
-              <Plus size={16} aria-hidden />
-              {t(
-                "Criar o primeiro",
-                "Create the first one",
-                "Crear la primera",
-              )}
-            </button>
-          </NewAppDialog>
-        </div>
+        <EmptyState
+          icon={LayoutGrid}
+          title={t(
+            "Nenhum aplicativo ainda",
+            "No apps yet",
+            "Aún no hay aplicaciones",
+          )}
+          lead={t(
+            "Um aplicativo guarda as chaves e as permissões da sua integração.",
+            "An app holds your integration's keys and permissions.",
+            "Una aplicación guarda las llaves y los permisos de tu integración.",
+          )}
+          action={
+            <NewAppDialog lang={lang} appCount={0}>
+              <button type="button" className={portalPrimary} data-ui>
+                <Plus size={16} aria-hidden />
+                {t(
+                  "Criar o primeiro",
+                  "Create the first one",
+                  "Crear la primera",
+                )}
+              </button>
+            </NewAppDialog>
+          }
+        />
       ) : (
         <section className="flex flex-col gap-5" aria-labelledby="apps-mine">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -365,7 +355,7 @@ export function AppsGridView({
             {ordered.map((app) => (
               <li key={app.id}>
                 <Link
-                  className="group flex h-full flex-col items-center gap-2.5 rounded-14 p-1.5 text-center text-fg no-underline transition-colors duration-(--motion-quick) hover:bg-quiet-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
+                  className="group flex h-full flex-col items-center gap-2.5 rounded-12 p-1.5 text-center text-fg no-underline transition-colors duration-(--motion-quick) hover:bg-quiet-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
                   href={`/${lang}/developers/applications/${app.id}`}
                   data-app-tile={app.id}
                   data-ui

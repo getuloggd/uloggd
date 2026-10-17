@@ -1,29 +1,25 @@
-import { FilePen } from "lucide-react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { PageHeader } from "@/components/shared/page-sections";
 import { TabBarSkeleton } from "@/components/ui/tabs";
 
 /**
- * The top of `/drafts`. Its own component because the route's `loading.tsx`
- * draws it too: it holds nothing that has to be fetched, so the page arrives
- * with its heading already in place instead of swapping one in.
+ * The top of `/drafts`, the site's `PageHeader`. Its own component because
+ * the route's `loading.tsx` draws it too: it holds nothing that has to be
+ * fetched, so the page arrives with its heading already in place instead of
+ * swapping one in.
  */
 export function DraftsHeader({ lang }: { lang: UiLang }) {
   return (
-    <header className="social-page-header">
-      <span>
-        <FilePen size={14} />
-        {tri(lang, "Rascunhos", "Drafts", "Borradores")}
-      </span>
-      <h1>{tri(lang, "Seus rascunhos", "Your drafts", "Tus borradores")}</h1>
-      <p>
-        {tri(
-          lang,
-          "O que você começou e ainda não publicou. Só você vê esta página.",
-          "What you started and have not published yet. Only you can see this page.",
-          "Lo que empezaste y todavía no publicaste. Solo tú ves esta página.",
-        )}
-      </p>
-    </header>
+    <PageHeader
+      title={tri(lang, "Seus rascunhos", "Your drafts", "Tus borradores")}
+      lead={tri(
+        lang,
+        "O que você começou e ainda não publicou. Só você vê esta página.",
+        "What you started and have not published yet. Only you can see this page.",
+        "Lo que empezaste y todavía no publicaste. Solo tú ves esta página.",
+      )}
+      className="mb-7 sm:mb-9"
+    />
   );
 }
 

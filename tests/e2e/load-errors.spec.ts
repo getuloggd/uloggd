@@ -33,7 +33,10 @@ test("the catalogue says its search failed, and retries", async ({ page }) => {
 
   const failure = page.locator(".load-error");
   await expect(failure).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator(".catalog-results-empty")).toHaveCount(0);
+  // Not "no games in this combination": the search failed, it found nothing.
+  await expect(
+    page.getByRole("heading", { name: "Nenhum jogo nesse cruzamento" }),
+  ).toHaveCount(0);
 
   await failure.getByRole("button", { name: "Tentar de novo" }).click();
   await expect(page.locator(".catalog-results-grid")).toBeVisible({
@@ -49,7 +52,9 @@ test("a people search says it failed rather than finding nobody", async ({
   await page.goto("/pt-BR/search?scope=people&q=a");
 
   await expect(page.locator(".load-error")).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator(".entity-results-empty")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Nada encontrado" }),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Tentar de novo" }).click();
   await expect(page.locator(".load-error")).toHaveCount(0, { timeout: 15_000 });
 });
@@ -67,7 +72,11 @@ test("a library that failed to load is not called empty", async ({ page }) => {
       .getByRole("alert")
       .filter({ hasText: "esta biblioteca" });
     await expect(failure).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator(".library-empty")).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", {
+        name: /Sua biblioteca está vazia|Nenhum jogo nesta biblioteca/,
+      }),
+    ).toHaveCount(0);
     await failure.getByRole("button", { name: "Tentar de novo" }).click();
     await expect(page.locator(".load-error")).toHaveCount(0, {
       timeout: 15_000,

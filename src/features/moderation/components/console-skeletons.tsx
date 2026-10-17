@@ -25,12 +25,15 @@ export function consoleFrameClass(view: ModerationView) {
   );
 }
 
-/** The title row and the four sections, as `ConsoleHeader` draws them. */
+/**
+ * The title row and the four sections, as `ConsoleHeader` draws them. The
+ * title's bar is its line, as `PageHeaderSkeleton` draws a page's title.
+ */
 export function ConsoleHeaderSkeleton() {
   return (
     <div className="flex min-w-0 flex-none flex-wrap items-center gap-x-3 border-b border-line">
       <span className="flex min-h-10.5 items-center sm:min-h-12">
-        <span className="skeleton-block h-6 w-36 sm:h-7 sm:w-40" />
+        <span className="skeleton-block h-8 w-36 sm:h-9 sm:w-40" />
       </span>
       <span className="skeleton-block h-5 w-20 rounded-full" />
       <span className="skeleton-block ml-auto size-9 rounded-8 lg:order-last" />

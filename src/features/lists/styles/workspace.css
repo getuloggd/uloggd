@@ -188,25 +188,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.lists-empty {
-  display: grid;
-  justify-items: center;
-  padding: 54px 20px;
-  border: 1px dashed var(--shell-line-strong);
-  border-radius: 13px;
-}
-
-.lists-empty > span {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 14px;
-  border-radius: 11px;
-  background: var(--brand-blurple-wash);
-  color: var(--brand-blurple-bright);
-}
-
 .create-list-overlay {
   position: fixed;
   z-index: 120;

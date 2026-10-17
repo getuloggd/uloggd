@@ -12,6 +12,7 @@ import {
 import { SafeImage } from "@/features/media/components/safe-image";
 import { useApi } from "@/shared/hooks/use-api";
 import { useCatalogSearch } from "@/features/catalog/use-catalog-search";
+import { emptyStateClass } from "@/components/shared/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import type { AwardCategory, AwardGame } from "@/features/awards/awards";
@@ -204,7 +205,12 @@ export function AwardNomineePicker({
             !games.length &&
             !pool.error &&
             !catalog.error && (
-              <p className="awards-empty">
+              <p
+                className={emptyStateClass({
+                  variant: "inline",
+                  className: "mx-5 mt-1 mb-5",
+                })}
+              >
                 {full
                   ? tri(
                       lang,

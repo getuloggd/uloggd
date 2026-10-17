@@ -21,6 +21,7 @@ import {
   X,
   Users,
 } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
@@ -411,12 +412,10 @@ export function ListsCollection({
             onPick={(next) => setFilters((prev) => ({ ...prev, folder: next }))}
           />
         )}
-        <div className="social-empty lists-empty">
-          <span>
-            <Layers3 size={22} />
-          </span>
-          <h2>
-            {owner
+        <EmptyState
+          icon={Layers3}
+          title={
+            owner
               ? tri(
                   lang,
                   "Nenhuma lista ainda",
@@ -428,10 +427,10 @@ export function ListsCollection({
                   "Nenhuma lista pública",
                   "No public lists",
                   "Ninguna lista pública",
-                )}
-          </h2>
-          <p>
-            {owner
+                )
+          }
+          lead={
+            owner
               ? tri(
                   lang,
                   "Crie sua primeira coleção ou ranking para começar.",
@@ -443,9 +442,9 @@ export function ListsCollection({
                   "Esta pessoa ainda não publicou nenhuma lista.",
                   "This person has not published a list yet.",
                   "Esta persona todavía no publicó ninguna lista.",
-                )}
-          </p>
-        </div>
+                )
+          }
+        />
       </section>
     );
 

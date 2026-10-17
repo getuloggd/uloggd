@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { LayoutGrid } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
 import { useApi } from "@/shared/hooks/use-api";
 import { LoadError } from "@/components/ui/load-error";
 import { useListEditing } from "@/features/lists/components/list-mode";
@@ -93,22 +94,16 @@ export function TierlistModes({
   const refreshing = visits.view > 0 && (board.loading || board.stale);
   if (!data.items.length && !refreshing && board.error == null)
     return (
-      <div className="social-empty">
-        <span aria-hidden>
-          <LayoutGrid size={22} />
-        </span>
-        <h2>
-          {tri(lang, "Tierlist vazia", "Empty tierlist", "Tierlist vacía")}
-        </h2>
-        <p>
-          {tri(
-            lang,
-            "Nenhum jogo classificado ainda.",
-            "No games ranked yet.",
-            "Ningún juego clasificado todavía.",
-          )}
-        </p>
-      </div>
+      <EmptyState
+        icon={LayoutGrid}
+        title={tri(lang, "Tierlist vazia", "Empty tierlist", "Tierlist vacía")}
+        lead={tri(
+          lang,
+          "Nenhum jogo classificado ainda.",
+          "No games ranked yet.",
+          "Ningún juego clasificado todavía.",
+        )}
+      />
     );
   return (
     <>

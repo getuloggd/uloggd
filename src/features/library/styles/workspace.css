@@ -467,7 +467,6 @@ focuses the
   font-size: 0.6875rem;
   cursor: pointer;
 }
-.library-empty,
 .library-private {
   display: grid;
   justify-items: center;
@@ -479,14 +478,12 @@ focuses the
   color: var(--screen-muted);
   text-align: center;
 }
-.library-empty h2,
 .library-private h1 {
   margin: 0;
   color: var(--screen-white);
   font-size: 1.125rem;
   letter-spacing: -0.025em;
 }
-.library-empty p,
 .library-private p {
   max-width: 440px;
   margin: 0;
@@ -576,7 +573,6 @@ focuses the
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 22px 12px;
   }
-  .library-empty,
   .library-private {
     margin: 20px 14px;
     padding: 48px 18px;
