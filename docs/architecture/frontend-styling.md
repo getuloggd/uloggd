@@ -213,8 +213,20 @@ of them instead of drawing a sixth look.
   whole spoiler. A fenced block inside a spoiler is covered the same way, one
   line of inline code per line (a code block cannot sit inside a mark), and
   a spoiler that opens inside a quote keeps the quote's markers outside its
-  marks. The editor highlights exactly what the renderer covers
-  (`markdown/spoiler-syntax.ts`).
+  marks. HTML the author types in a spoiler stays HTML only when it is inline
+  (the phrasing the sanitize schemas allow) and closes on its line; anything
+  else (a `<div>`, a table, a closing tag for something opened before the
+  pipes, a raw `<a>`, which inside a link closes it) would end the mark, so it
+  is written as text under it. Markdown links in a spoiler stay links, and a
+  `<!-- comment -->` is dropped as anywhere else. The marks are built before
+  the HTML is parsed: cut where emphasis, a link or a table cell crosses a
+  `||`, and given back by code that took their tags in as text (a block
+  indented by four spaces, a tilde fence), so nothing between the pipes is
+  drawn uncovered. Code spans are read as Markdown reads them, across a line
+  break but not a blank line, so a span that opens before a `||` and closes
+  after it makes those pipes code, in the editor and on the page alike.
+  Comments are plain text: their `||` marks hold words only. The editor
+  highlights exactly what the renderer covers (`markdown/spoiler-syntax.ts`).
 - **The veil** is black and white over artwork (a scrim and a pill), never the
   theme's tokens, whose "white" is near-black in light. On a capture's own
   page (decided 2026-10-16) a spoiler is not a cover row: the picture keeps

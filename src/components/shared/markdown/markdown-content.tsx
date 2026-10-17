@@ -52,7 +52,12 @@ import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
-import { coverSpoilers, restoreCode, shieldCode } from "./spoiler-syntax";
+import {
+  coverSpoilers,
+  rehypeSpoilerMarks,
+  restoreCode,
+  shieldCode,
+} from "./spoiler-syntax";
 
 // Ported from the legacy uloggd markdown editor: shortcut syntax becomes
 // custom elements that survive sanitization and render as rich components.
@@ -225,12 +230,17 @@ const reviewSanitizeSchema = {
 };
 
 const remarkPlugins = [remarkGfm, remarkBreaks, remarkDirective, remarkAlert];
+// Spoiler marks are built from their tags before the HTML is parsed: left to
+// the parser, a mark whose tags Markdown put at different depths was closed
+// early (`rehypeSpoilerMarks`).
 const rehypePlugins = [
+  rehypeSpoilerMarks,
   rehypeRaw,
   [rehypeSanitize, sanitizeSchema],
   rehypeEmoji,
 ] as never[];
 const reviewRehypePlugins = [
+  rehypeSpoilerMarks,
   rehypeRaw,
   [rehypeSanitize, reviewSanitizeSchema],
   rehypeEmoji,

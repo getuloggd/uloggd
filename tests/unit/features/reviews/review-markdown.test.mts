@@ -3,10 +3,12 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
+import { spoilerRanges } from "@/components/shared/markdown/spoiler-syntax";
 import {
   SpoilerGroupContext,
   SpoilerMark,
 } from "@/components/shared/spoiler-mark";
+import { MentionText } from "@/features/comments/components/mention-text";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
 function renderReview(content: string, lang: UiLang = "pt-BR") {
@@ -167,6 +169,184 @@ test("a spoiler inside a quote stays in the quote, with no marker in its words",
   assert.equal(deeper.match(/<blockquote>/g)?.length, 1);
   assert.match(deeper, /data-spoiler="hidden"[^>]*>&gt; deeper secret<\/span>/);
   assert.doesNotMatch(uncovered(deeper), /secret/);
+});
+
+// What a reader can read before revealing anything: every covered mark taken
+// out with all it holds (tags, code, pictures), then the tags themselves.
+function readable(html: string) {
+  let text = html;
+  let start: number;
+  while ((start = text.search(/<span[^>]*data-spoiler="hidden"/)) >= 0) {
+    const spans = /<(\/?)span\b[^>]*>/g;
+    spans.lastIndex = start;
+    let depth = 0;
+    let end = text.length;
+    for (let tag; (tag = spans.exec(text));) {
+      depth += tag[1] ? -1 : 1;
+      if (depth === 0) {
+        end = spans.lastIndex;
+        break;
+      }
+    }
+    text = text.slice(0, start) + text.slice(end);
+  }
+  return text.replace(/<[^>]*>/g, "");
+}
+
+test("HTML inside a spoiler stays under the mark, and outside it renders as before", () => {
+  // A tag that opens a block, a table cell or a list item, or that closes
+  // something opened before the spoiler, ended the mark there: the rest of
+  // the spoiler was drawn after it, in the clear.
+  const samples = [
+    "Antes ||um <div>segredo</div> oculto|| depois.",
+    "Antes ||um <p>segredo</p> oculto|| depois.",
+    "Antes ||<details><summary>segredo</summary>oculto</details>|| depois.",
+    "Antes ||<center>segredo</center> oculto|| depois.",
+    "Antes ||<table><tr><td>segredo</td></tr></table> oculto|| depois.",
+    "Antes ||<ul><li>segredo</li></ul> oculto|| depois.",
+    "Antes ||<h2>segredo</h2> oculto|| depois.",
+    "Antes ||<textarea>segredo</textarea> oculto|| depois.",
+    "Antes ||um <em>segredo\noculto</em>|| depois.",
+    "Antes ||segredo </spoiler> oculto|| depois.",
+    "Antes <em>já ||segredo</em> oculto|| depois.",
+    "Antes *já ||segredo</em> oculto||* depois.",
+    '[Antes ||segredo <a href="https://x.com">oculto</a>||](https://y.com) depois.',
+    '<a href="https://y.com">Antes ||segredo [oculto](https://x.com)||</a> depois.',
+    "<div>\n||segredo <p>oculto</p>||\n</div>\n\nAntes e depois.",
+  ];
+  for (const render of [renderReview, renderShowcase])
+    for (const source of samples) {
+      const html = render(source);
+      assert.match(html, /data-spoiler="hidden"/, source);
+      assert.doesNotMatch(readable(html), /segredo|oculto/, source);
+      assert.match(readable(html), /Antes[\s\S]*depois\./, source);
+    }
+  // A block tag reads as it was typed once revealed; inline HTML that closes
+  // on its line is still HTML under the mark.
+  assert.match(
+    renderReview("Antes ||um <div>segredo</div> oculto|| depois."),
+    /data-spoiler="hidden"[^>]*>um &lt;div&gt;segredo&lt;\/div&gt; oculto<\/span> depois\./,
+  );
+  const inline = renderReview(
+    'Antes ||um <strong>segredo</strong> e <img src="https://e.com/a.png" alt="oculto"> fim|| depois.',
+  );
+  assert.match(
+    inline,
+    /data-spoiler="hidden"[^>]*>um <strong>segredo<\/strong> e <img src="https:\/\/e\.com\/a\.png" alt="oculto"[^>]*\/> fim<\/span> depois\./,
+  );
+  // The rest of the phrasing a showcase allows, void tags included.
+  assert.match(
+    renderShowcase(
+      'Antes ||um <ruby>segredo<rt>oculto</rt></ruby> e <input type="checkbox" disabled> fim|| depois.',
+    ),
+    /data-spoiler="hidden"[^>]*>um <ruby>segredo<rt>oculto<\/rt><\/ruby> e <input type="checkbox" disabled=""\/> fim<\/span> depois\./,
+  );
+  // A comment ends nothing: the page still drops it, under the mark.
+  assert.match(
+    renderReview("Antes ||um <!-- nota --> segredo|| depois."),
+    /data-spoiler="hidden"[^>]*>um {2}segredo<\/span> depois\./,
+  );
+  // The same HTML outside a spoiler is untouched.
+  const outside = renderShowcase(
+    "<details><summary>Título</summary>Corpo</details>\n\nUm <em>dois</em> <div>três</div>",
+  );
+  assert.match(
+    outside,
+    /<details class="md-details"><summary class="md-summary">Título<\/summary>Corpo<\/details>/,
+  );
+  assert.match(outside, /Um <em>dois<\/em>/);
+  assert.match(outside, /<div>três<\/div>/);
+  assert.doesNotMatch(outside, /&lt;|data-spoiler/);
+  // Comments are plain text: HTML and backticks in them are words, under
+  // the mark like any other.
+  const comment = renderToStaticMarkup(
+    createElement(MentionText, {
+      text: "Antes ||um <div>segredo</div> `oculto|| depois.",
+      lang: "pt-BR",
+      spoilers: true,
+    }),
+  );
+  assert.doesNotMatch(readable(comment), /segredo|oculto/);
+  assert.match(readable(comment), /Antes[\s\S]*depois\./);
+});
+
+test("code is read as the page reads it, and a spoiler's tags never show in it", () => {
+  // A code span that opens before a spoiler and closes inside it, over a
+  // line break, is code on the page: its pipes are code, and the editor and
+  // the page agree there is no spoiler.
+  const straddle = "Antes `código\n||segredo` oculto|| depois.";
+  for (const render of [renderReview, renderShowcase]) {
+    const html = render(straddle);
+    assert.doesNotMatch(html, /data-spoiler|&lt;\/?spoiler/);
+    assert.match(html, /<code>código \|\|segredo<\/code> oculto\|\| depois\./);
+  }
+  assert.deepEqual(spoilerRanges(straddle), []);
+  // A span over two lines inside a spoiler is one covered span.
+  assert.match(
+    renderReview("Antes ||um `segredo\noculto` fim|| depois."),
+    /data-spoiler="hidden"[^>]*>um <code>segredo oculto<\/code> fim<\/span> depois\./,
+  );
+  // A mention in code over two lines is code, and an escaped backtick opens
+  // no code, so the spoiler after it is covered.
+  assert.match(renderReview("`a\n@bruna`"), /<code>a @bruna<\/code>/);
+  assert.doesNotMatch(
+    readable(renderReview("Antes \\`||segredo||` depois.")),
+    /segredo/,
+  );
+  // Code the shield does not read as code (a block indented by four spaces,
+  // a tilde fence, backticks that pair otherwise once a list item breaks the
+  // paragraph) gives the tags back: the words are covered inside the code.
+  const unseen = [
+    "Antes\n\n    ||segredo||\n\ndepois.",
+    "Antes\n\n~~~\n||segredo||\n~~~\n\ndepois.",
+    "Antes `p\n- `a ||segredo `c` oculto|| depois.",
+  ];
+  for (const render of [renderReview, renderShowcase])
+    for (const source of unseen) {
+      const html = render(source);
+      assert.doesNotMatch(html, /&lt;\/?spoiler/, source);
+      assert.doesNotMatch(readable(html), /segredo|oculto/, source);
+      assert.match(readable(html), /Antes[\s\S]*depois\./, source);
+    }
+  // Code that only shows a tag keeps it, inside a spoiler and out.
+  const example = renderReview(
+    'Use `</spoiler>` e ||um `<spoiler group="1">` e `</spoiler>` segredo|| depois.',
+  );
+  assert.match(example, /Use <code>&lt;\/spoiler&gt;<\/code> e /);
+  assert.match(
+    example,
+    /data-spoiler="hidden"[^>]*>um <code>&lt;spoiler group=&quot;1&quot;&gt;<\/code> e <code>&lt;\/spoiler&gt;<\/code> segredo<\/span> depois\./,
+  );
+});
+
+test("emphasis, a link or a table cell across a spoiler's edge is covered on both sides", () => {
+  // Markdown put the spoiler's two tags at different depths, and the parser
+  // closed the mark where the emphasis or the link ended.
+  const samples = [
+    "Antes *já ||segredo* oculto|| depois.",
+    "Antes **já ||segredo** oculto|| depois.",
+    "Antes ~~já ||segredo~~ oculto|| depois.",
+    "Antes [já ||segredo](https://x.com) oculto|| depois.",
+    "Antes ||segredo *oculto|| já* depois.",
+  ];
+  for (const render of [renderReview, renderShowcase])
+    for (const source of samples) {
+      const html = render(source);
+      assert.doesNotMatch(readable(html), /segredo|oculto/, source);
+      assert.match(readable(html), /Antes[\s\S]*depois\./, source);
+      // The pieces are one spoiler: revealing one reveals the others.
+      assert.deepEqual(
+        [...new Set(html.match(/data-spoiler-group="\d+"/g))],
+        ['data-spoiler-group="0"'],
+        source,
+      );
+    }
+  assert.match(
+    renderShowcase(
+      "| a | b |\n|---|---|\n| Antes ||segredo | oculto|| depois |",
+    ),
+    /<td>Antes <span[^>]*data-spoiler="hidden"[^>]*>segredo<\/span><\/td><td><span[^>]*data-spoiler="hidden"[^>]*>oculto<\/span> depois<\/td>/,
+  );
 });
 
 test("the marks of one spoiler are revealed together, and no other", () => {
