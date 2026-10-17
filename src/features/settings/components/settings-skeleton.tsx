@@ -61,17 +61,65 @@ function Body({ tab }: { tab: SettingsTab }) {
         </div>
       );
     case "profile":
+      // The tab's five cards, each the SettingsCard every tab draws, in the
+      // panel's grid: the details beside the pictures from 1180px.
       return (
         <div className="grid gap-5">
           {/* The layout card and its "Personalizar" button. */}
           <CardSkeleton block="h-10 w-24 rounded-8" />
-          <div className="grid gap-5 min-[1180px]:grid-cols-2">
-            <CardSkeleton fields={5} />
+          <div className="grid gap-5 min-[1180px]:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] min-[1180px]:items-start">
+            {/* Informações públicas: the name, the pronouns and the thought
+                with its hint, the bio, the social networks' box (a field a
+                row on a phone, two rows of them from 621px) and Salvar. */}
+            <CardSkeleton>
+              <span className="grid gap-4">
+                {Array.from({ length: 3 }, (_, index) => (
+                  <span key={index} className="grid gap-1.75">
+                    <span className="skeleton-block h-3 w-28" />
+                    <span className="skeleton-block h-10.5 w-full rounded-8" />
+                    {index === 2 && (
+                      <span className="skeleton-block h-3 w-52 max-w-full" />
+                    )}
+                  </span>
+                ))}
+                <span className="grid gap-1.75">
+                  <span className="skeleton-block h-3 w-12" />
+                  <span className="skeleton-block h-29 w-full rounded-8" />
+                </span>
+                <span className="skeleton-block h-128 w-full rounded-9 sm:h-62" />
+                <span className="skeleton-block h-9.5 w-32 justify-self-end rounded-8" />
+              </span>
+            </CardSkeleton>
             <div className="grid content-start gap-5">
-              <CardSkeleton block="h-24" />
-              <CardSkeleton block="h-32" />
+              {/* The avatar (72px on a phone, 92px from 621px) beside the
+                  name it goes with and its button, then the sizes line. */}
+              <CardSkeleton>
+                <span className="flex items-center gap-3.5 sm:gap-4.5">
+                  <span className="skeleton-block size-18 flex-none rounded-full sm:size-23" />
+                  <span className="grid min-w-0 flex-1 gap-2">
+                    <span className="skeleton-block h-3.5 w-32 max-w-full" />
+                    <span className="skeleton-block h-3 w-24 max-w-full" />
+                    <span className="mt-1 skeleton-block h-10 w-32 rounded-8" />
+                  </span>
+                </span>
+                <span className="skeleton-block h-3 w-[80%]" />
+              </CardSkeleton>
+              {/* The banner in its 8:3 frame, its button and the sizes
+                  line. */}
+              <CardSkeleton>
+                <span className="skeleton-block aspect-[8/3] max-h-55 w-full rounded-9" />
+                <span className="flex flex-wrap items-center gap-1.75">
+                  <span className="skeleton-block h-10 w-36 rounded-8 max-sm:flex-1" />
+                  <span className="skeleton-block h-3 w-[60%] max-sm:basis-full" />
+                </span>
+              </CardSkeleton>
             </div>
           </div>
+          {/* The showcase: the editor's 336px frame and Salvar vitrine. */}
+          <CardSkeleton>
+            <span className="skeleton-block h-84 w-full rounded-8" />
+            <span className="skeleton-block h-9.5 w-36 justify-self-end rounded-8" />
+          </CardSkeleton>
         </div>
       );
     case "preferences":

@@ -72,17 +72,20 @@ export function shotThumbnail(
 /**
  * A game in the gallery's filter: its catalogue name (from its slug when the
  * catalogue no longer knows it) and how many of the gallery's captures the
- * reader can see of it. The name and the count arrive optional because the
- * gallery asks from the browser, and while the replicas are replaced one at a
- * time an older one answers with the game's id and slug alone: the option is
- * named from the slug, without a count, rather than the gallery failing.
+ * reader can see of it, written in the reader's language for the menu's
+ * count badge (`FilterOption.count`). The count stays out of the name, which
+ * is what the trigger shows once the game is chosen. The name and the count
+ * arrive optional because the gallery asks from the browser, and while the
+ * replicas are replaced one at a time an older one answers with the game's id
+ * and slug alone: the option is named from the slug, without a count, rather
+ * than the gallery failing.
  */
-export function shotGameLabel(
+export function shotGameOption(
   game: { game_slug: string; name?: string | null; count?: number | null },
   lang: string,
-) {
-  const name = game.name ?? slugTitle(game.game_slug);
+): { label: string; count?: string } {
+  const label = game.name ?? slugTitle(game.game_slug);
   return game.count == null
-    ? name
-    : `${name} (${game.count.toLocaleString(lang)})`;
+    ? { label }
+    : { label, count: game.count.toLocaleString(lang) };
 }

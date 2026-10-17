@@ -5,6 +5,8 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FilterSelect } from "@/components/shared/filter-select.tsx";
+import { CommunityScopeSelect } from "@/components/shared/community-scope-select.tsx";
+import { VisibilitySelect } from "@/components/shared/visibility-select.tsx";
 import {
   selectTriggerClass,
   selectTriggerLabelClass,
@@ -89,4 +91,104 @@ test("a filter select is the shared trigger with its name inside", () => {
     markup.includes(`class="${selectTriggerLabelClass}">Jogo:</span>`),
     "the name is drawn inside the trigger",
   );
+});
+
+test("a filter's count is a badge in the menu, and the trigger shows the name alone", async () => {
+  // The captures' game filter wrote "E2E Game 04 (10)" into the option's
+  // name, where tabs and search chips draw the site's count badge.
+  const markup = renderToStaticMarkup(
+    createElement(FilterSelect, {
+      label: "Jogo",
+      value: "ff7",
+      options: [
+        { value: "all", label: "Todos" },
+        { value: "ff7", label: "Final Fantasy VII", count: "1.204" },
+      ],
+      onChange: () => {},
+    }),
+  );
+  assert.match(markup, /<span>Final Fantasy VII<\/span>/);
+  assert.doesNotMatch(markup, /1\.204|Final Fantasy VII \(/);
+  const source = await read("src/components/shared/filter-select.tsx");
+  // The count after the option's text, outside it (the trigger's value is
+  // the text), drawn by the count badge every tab uses.
+  assert.match(
+    source,
+    /<\/Select\.ItemText>\s*\{option\.count != null && \(\s*<span className=\{tabCountClass\(\{ className: "ml-auto" \}\)\}>\s*\{option\.count\}/,
+  );
+  // The tick keeps its place beside a count, so the counts stand in a column.
+  assert.match(source, /keepMounted=\{option\.count != null\}/);
+  assert.match(source, /"invisible data-selected:visible"/);
+});
+
+test("the comments select reads as the visibility select beside it", async () => {
+  // In the review composer's Detalhes tab "Comentários" centred its choice
+  // (its own stylesheet spread an icon, the choice and the chevron across
+  // the width) while "Visibilidade" beside it began at the left.
+  const triggerOf = (markup: string) =>
+    (/<button[^>]*class="([^"]*)"/.exec(markup)?.[1] ?? "")
+      .replaceAll("&gt;", ">")
+      .replaceAll("&amp;", "&")
+      .split(" ");
+  const comments = renderToStaticMarkup(
+    createElement(CommunityScopeSelect, {
+      value: "FOLLOWERS",
+      onChange: () => {},
+      lang: "pt-BR",
+    }),
+  );
+  const visibility = renderToStaticMarkup(
+    createElement(VisibilitySelect, {
+      value: "PUBLIC",
+      onChange: () => {},
+      lang: "pt-BR",
+    }),
+  );
+  const shared = [
+    ...selectTriggerClass().split(" "),
+    "w-full",
+    "justify-between",
+  ];
+  for (const markup of [comments, visibility]) {
+    const trigger = triggerOf(markup);
+    for (const one of shared)
+      assert.ok(trigger.includes(one), `${one} is missing`);
+    assert.match(markup, /\bdata-ui="true"/);
+    // The choice is the trigger's first child, at the start, then the chevron.
+    assert.match(
+      markup,
+      /<button[^>]*><span>[^<]+<\/span><span aria-hidden="true"/,
+    );
+  }
+  assert.doesNotMatch(comments, /create-list-select/);
+  for (const file of await sources(/\.css$/)) {
+    const css = (await read(file)).replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(css, /\.create-list-select(?![\w-])/, file);
+  }
+});
+
+test("a filter select starts at its content's width, so a choice is not cut to share a row", () => {
+  // Two shared a phone's row at a fixed 10rem basis, each cutting its
+  // choice ("Mais rec..."). A trigger now starts at its content's width and
+  // grows, so the next one wraps rather than either being cut.
+  const markup = renderToStaticMarkup(
+    createElement(FilterSelect, {
+      label: "Ordem",
+      value: "new",
+      options: [{ value: "new", label: "Mais recentes" }],
+      onChange: () => {},
+      className: "max-sm:basis-full",
+    }),
+  );
+  const trigger = (/<button[^>]*class="([^"]*)"/.exec(markup)?.[1] ?? "").split(
+    " ",
+  );
+  assert.ok(trigger.includes("flex-auto"));
+  assert.ok(trigger.includes("md:flex-none"));
+  assert.ok(!trigger.some((one) => one.startsWith("flex-[")));
+  // A caller's size for its row lands on the trigger.
+  assert.ok(trigger.includes("max-sm:basis-full"));
+  // From 621px a long choice stops at 190px, so the row's selects still fit
+  // side by side.
+  assert.match(markup, /class="min-w-0 truncate sm:max-w-47\.5"/);
 });

@@ -178,26 +178,12 @@
 
 :root[data-theme="light"] .cover-modal,
 :root[data-theme="light"] .catalog-filter-dialog,
-:root[data-theme="light"] .create-list-select-content,
 :root[data-theme="light"] .mobile-search-modal,
 :root[data-theme="light"] .verified-dialog,
 :root[data-theme="light"] .cookie-modal {
   box-shadow:
     0 0 0 1px rgb(24 27 35 / 4%),
     0 18px 48px rgb(40 44 54 / 14%);
-}
-
-:root[data-theme="light"] .game-surface,
-:root[data-theme="light"] .game-body-layout .game-section,
-:root[data-theme="light"] .activity-entry[data-kind="review"],
-:root[data-theme="light"] .profile-image-setting,
-:root[data-theme="light"] .profile-details-form,
-:root[data-theme="light"] .profile-birth-date-setting,
-:root[data-theme="light"] .profile-connection-card > a {
-}
-
-:root[data-theme="light"] .profile-thought-bubble,
-:root[data-theme="light"] .profile-connection-card > a:hover {
 }
 
 :root[data-theme="light"] .catalog-active-filters button,

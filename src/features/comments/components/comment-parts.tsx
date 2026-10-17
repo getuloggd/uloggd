@@ -2,8 +2,9 @@
 
 import { Heart } from "lucide-react";
 import Link from "next/link";
-import { useId, type ReactNode } from "react";
+import { useId, type ReactElement, type ReactNode } from "react";
 import { Avatar } from "@/components/shared/avatar";
+import { Tooltip } from "@/components/ui/tooltip";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
@@ -565,6 +566,41 @@ export function CommentLike({
     </button>
   );
 }
+
+/**
+ * The row of actions under a comment holds on one line on a phone. Under a
+ * comment the reader wrote it was like, Responder, a divider, Editar,
+ * Excluir and the more menu, and at 390px the words wrapped it onto three
+ * rows, the more menu alone on the last. Below 700px an action named by a
+ * word shows its icon alone: the word stays for screen readers and for the
+ * context menu, which names the action from the button's text, and a
+ * pointer reads it as a tooltip. From 700px the word is on screen, and a
+ * tooltip repeating it would be noise.
+ */
+export const commentActionWordClass = "max-[700px]:sr-only";
+
+/** The tooltip of an action whose word `commentActionWordClass` hides. */
+export function CommentActionTip({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactElement;
+}) {
+  return (
+    <Tooltip label={label} className="min-[700px]:hidden">
+      {children}
+    </Tooltip>
+  );
+}
+
+/**
+ * The author's and staff's controls, after a divider on the same row as
+ * everyone's, at every width. Nothing at all when the reader has none of
+ * them, rather than a divider with nothing after it.
+ */
+export const commentToolsClass =
+  "inline-flex flex-wrap items-center gap-2 border-l border-line pl-2.5 [&:not(:has(button,a))]:hidden";
 
 export function PendingComment({ lang }: { lang: UiLang }) {
   return (

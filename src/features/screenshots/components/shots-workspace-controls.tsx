@@ -119,9 +119,14 @@ export function ShotsWorkspaceControls({
         <SearchSubmit lang={lang} className="self-stretch" />
       </form>
 
+      {/* On a phone the game takes a row of its own, where a game's name
+          has the room, and the order follows on the next row whole ("Mais
+          recentes" was cut when the two shared one). From 621px they share
+          a row (ShotsBodySkeleton waits in the same rows). */}
       <div className="flex flex-wrap items-center gap-1.75">
         {games.length > 1 && (
           <FilterSelect
+            className="max-sm:basis-full"
             icon={<Gamepad2 size={14} aria-hidden />}
             label={tri(lang, "Jogo", "Game", "Juego")}
             value={state.game}

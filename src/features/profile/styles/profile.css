@@ -17,13 +17,9 @@
     align-items: start;
   }
 }
-.profile-image-setting,
-.profile-details-form {
-  overflow: hidden;
-  border: 1px solid var(--surface-border);
-  border-radius: 11px;
-  background: var(--console-panel);
-}
+/* The profile tab's cards (the details, the avatar, the banner and the
+   showcase) are SettingsCard, drawn by utilities; only the fields inside the
+   details form keep rules here. */
 .profile-birth-date-setting {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
@@ -64,48 +60,6 @@
   font-size: 0.6875rem;
   line-height: 1.5;
 }
-.profile-image-setting > header {
-  padding: 20px 20px 0;
-}
-.profile-image-setting h2 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-}
-.profile-image-setting header p {
-  margin: 5px 0 0;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.55;
-}
-.profile-banner-preview {
-  position: relative;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  width: calc(100% - 40px);
-  aspect-ratio: 8 / 3;
-  max-height: 220px;
-  margin: 18px 20px 0;
-  border: 1px solid var(--surface-border);
-  border-radius: 9px;
-  background: var(--console-inset);
-  color: var(--screen-muted);
-}
-.profile-banner-preview > img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.profile-image-setting-body {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 18px 20px 12px;
-}
-.profile-image-setting-body > div:last-child {
-  min-width: 0;
-}
 .profile-avatar-preview {
   display: grid;
   place-items: center;
@@ -125,37 +79,11 @@
   height: 100%;
   object-fit: cover;
 }
-.profile-image-setting-body strong {
-  display: block;
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
 .profile-settings-handle {
   display: block;
   margin-top: 3px;
   color: var(--screen-muted);
   font: 500 0.6875rem var(--interface-font-family);
-}
-.profile-image-setting > small {
-  display: block;
-  padding: 0 20px 18px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.5;
-}
-.profile-details-form {
-  display: grid;
-  gap: 16px;
-  padding: 20px;
-}
-.profile-details-form header {
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.profile-details-form h2 {
-  margin: 0 0 5px;
-  font-size: 1rem;
-  font-weight: 600;
 }
 .profile-details-form label {
   display: grid;
@@ -278,27 +206,9 @@
   cursor: wait;
 }
 @media (max-width: 620px) {
-  .profile-banner-preview {
-    aspect-ratio: 8 / 3;
-    width: calc(100% - 28px);
-    margin-inline: 14px;
-  }
-  .profile-image-setting > header {
-    padding: 16px 16px 0;
-  }
-  .profile-image-setting-body {
-    gap: 14px;
-    padding: 16px 16px 10px;
-  }
   .profile-avatar-preview {
     width: 72px;
     height: 72px;
-  }
-  .profile-details-form {
-    padding: 16px;
-  }
-  .profile-image-setting > small {
-    padding: 0 16px 16px;
   }
 }
 .profile-social-links a svg {
@@ -323,27 +233,6 @@
 }
 .profile-social-locked input:disabled::placeholder {
   color: var(--screen-muted);
-}
-/* Beside the picture it belongs to. This used to render down in the details
-   form, in the other column, where a cooldown looked like the profile failing
-   to save. */
-.profile-image-error {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  margin: 12px 0 0;
-  padding: 12px;
-  border: 1px solid
-    color-mix(in srgb, var(--danger-text) 28%, var(--shell-line));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--danger-text) 7%, var(--console-panel));
-  color: var(--danger-text);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-}
-.profile-image-error svg {
-  flex: none;
-  margin-top: 2px;
 }
 /* In rem, like the rest of a block's type, so a canvas that sets its
    blocks at a reference width in rem (and scales them as a picture) keeps
@@ -1627,29 +1516,6 @@ header[data-context-actions] .profile-secondary-actions {
   background: color-mix(in srgb, var(--danger-text) 18%, transparent);
   color: var(--danger-text);
 }
-.profile-comment-actions .activity-entry-tools {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-left: 10px;
-  border-left: 1px solid var(--shell-line);
-}
-.profile-comment-actions .activity-entry-tools:not(:has(button, a)) {
-  display: none;
-}
-/* A row of its own under a line on a phone, as on the cards
-   (content-actions.css), rather than a divider stranded on a wrapped row. */
-@media (max-width: 699px) {
-  .profile-comment-actions .activity-entry-tools {
-    flex-basis: 100%;
-    margin-top: 2px;
-    padding-top: 10px;
-    padding-left: 0;
-    border-left: 0;
-    border-top: 1px solid var(--shell-line);
-  }
-}
 .profile-comment-actions .profile-comment-more {
   justify-content: center;
   min-width: 32px;
@@ -2404,37 +2270,11 @@ a.year-top-game:hover .year-top-copy strong {
     gap: 12px 10px;
   }
 }
-.profile-drawer-setting {
-  overflow: hidden;
-  border: 1px solid var(--surface-border);
-  border-radius: 11px;
-  background: var(--console-panel);
-}
-@media (min-width: 1180px) {
-  .profile-drawer-setting {
-    grid-column: 1 / -1;
-  }
-}
-.profile-drawer-setting > header {
-  padding: 20px 20px 16px;
-}
-.profile-drawer-setting h2 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-}
-.profile-drawer-setting header p {
-  margin: 5px 0 0;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.55;
-}
+/* The showcase is a SettingsCard (profile-settings-panel.tsx), drawn by
+   utilities. Its editor takes a control's radius here because the editor's
+   own frame is unlayered (`.md-editor`), which a utility could not beat. */
 .profile-drawer-setting .md-editor {
-  margin: 0 20px;
   border-radius: 8px;
-}
-.profile-drawer-setting > .profile-form-footer {
-  padding: 14px 20px 18px;
 }
 /* The live card. Purple is Twitch's, and it is the one thing on the profile
    that is allowed to borrow another site's colour: the card is a claim about
@@ -2628,14 +2468,6 @@ a.year-top-game:hover .year-top-copy strong {
   background: var(--console-panel);
 }
 @media (max-width: 620px) {
-  .profile-drawer-setting > header,
-  .profile-drawer-setting > .profile-form-footer {
-    padding-right: 14px;
-    padding-left: 14px;
-  }
-  .profile-drawer-setting .md-editor {
-    margin: 0 14px;
-  }
   .profile-drawer-body {
     padding: 15px 14px;
   }

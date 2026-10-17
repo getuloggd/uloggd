@@ -17,11 +17,14 @@ import { useApi } from "@/shared/hooks/use-api";
 import {
   AlertTriangle,
   CheckCircle2,
+  CircleUserRound,
   ImageIcon,
   LoaderCircle,
   Save,
+  Sparkles,
   Trash2,
   Upload,
+  UserRound,
 } from "lucide-react";
 import { FaInstagram, FaXTwitter, FaYoutube } from "react-icons/fa6";
 import { SteamIcon, TwitchIcon } from "@/components/shared/provider-icons";
@@ -39,7 +42,9 @@ import {
 } from "./profile-image-history";
 import {
   SettingsCard,
+  SettingsResult,
   settingsButtonClass,
+  settingsErrorClass,
   settingsQuietButtonClass,
 } from "./settings-card";
 import { useSettingsTabDirty } from "./settings-tab-state";
@@ -77,7 +82,8 @@ function socialHandle(raw: string): string {
  *
  * Its own component because the avatar and the banner sit in different places
  * in the markup, and the whole point of the fix is that the message appears
- * beside the control that produced it.
+ * beside the control that produced it. Drawn as every settings card draws a
+ * failure (`settingsErrorClass`).
  */
 function ImageError({
   error,
@@ -88,8 +94,8 @@ function ImageError({
 }) {
   if (!error || error.kind !== kind) return null;
   return (
-    <p className="profile-image-error" role="alert">
-      <AlertTriangle size={18} aria-hidden />
+    <p className={settingsErrorClass} role="alert">
+      <AlertTriangle className="mt-px flex-none" size={14} aria-hidden />
       {error.text}
     </p>
   );
@@ -98,7 +104,8 @@ function ImageError({
 /**
  * What just happened to a picture, in its card: the crop dialog closes on
  * success, and a picture that changed with nothing said about it read as
- * maybe having changed.
+ * maybe having changed. The card's result line, as every settings card
+ * says one.
  */
 function ImageNotice({
   notice,
@@ -108,20 +115,7 @@ function ImageNotice({
   kind: ImageKind;
 }) {
   return (
-    <p
-      className={cn(
-        "m-0 flex items-center gap-2 px-4 text-11 text-success sm:px-5",
-        notice?.kind === kind ? "pb-4" : "sr-only",
-      )}
-      role="status"
-    >
-      {notice?.kind === kind && (
-        <>
-          <CheckCircle2 className="flex-none" size={14} aria-hidden />
-          {notice.text}
-        </>
-      )}
-    </p>
+    <SettingsResult>{notice?.kind === kind && notice.text}</SettingsResult>
   );
 }
 
@@ -617,374 +611,377 @@ export function ProfileSettingsPanel({
           {tri(lang, "Personalizar", "Customize", "Personalizar")}
         </Link>
       </SettingsCard>
-      <form
-        className="profile-details-form max-sm:overflow-visible!"
-        aria-labelledby="profile-details-title"
-        ref={detailsRef}
-        onSubmit={saveDetails}
-        onInput={() => {
-          // Typing after a save is a new change: the "saved" line goes, or it
-          // would keep saying so over edits that are not.
-          setDetailsDirty(true);
-          setMessage(null);
-          setError(null);
-        }}
+      {/* The tab's cards are the card every tab draws: an icon tile, the
+          title and its line over a divider, the controls in the body. The
+          form, the pictures and the showcase kept a box of their own (11px
+          corners, a 16px title, no icon) beside the layout card's. On a phone
+          the card lets its save row stick to the bottom of the screen, which
+          a clipping card would hold in place. */}
+      <SettingsCard
+        id="profile-details-title"
+        icon={UserRound}
+        title={tri(
+          lang,
+          "Informações públicas",
+          "Public information",
+          "Información pública",
+        )}
+        description={tri(
+          lang,
+          "Nome de exibição, pronomes e bio aparecem no seu perfil. Todos são opcionais.",
+          "Display name, pronouns, and bio appear on your profile. All are optional.",
+          "El nombre visible, los pronombres y la bio aparecen en tu perfil. Todos son opcionales.",
+        )}
+        className="max-sm:overflow-visible"
       >
-        <header>
-          <h2 id="profile-details-title">
-            {tri(
-              lang,
-              "Informações públicas",
-              "Public information",
-              "Información pública",
-            )}
-          </h2>
-          <p>
-            {tri(
-              lang,
-              "Nome de exibição, pronomes e bio aparecem no seu perfil. Todos são opcionais.",
-              "Display name, pronouns, and bio appear on your profile. All are optional.",
-              "El nombre visible, los pronombres y la bio aparecen en tu perfil. Todos son opcionales.",
-            )}
-          </p>
-        </header>
-        <label>
-          <span className="profile-field-label">
-            <span>
-              {tri(lang, "Nome de exibição", "Display name", "Nombre visible")}
+        <form
+          className="profile-details-form grid min-w-0 gap-4"
+          aria-labelledby="profile-details-title"
+          ref={detailsRef}
+          onSubmit={saveDetails}
+          onInput={() => {
+            // Typing after a save is a new change: the "saved" line goes, or it
+            // would keep saying so over edits that are not.
+            setDetailsDirty(true);
+            setMessage(null);
+            setError(null);
+          }}
+        >
+          <label>
+            <span className="profile-field-label">
+              <span>
+                {tri(
+                  lang,
+                  "Nome de exibição",
+                  "Display name",
+                  "Nombre visible",
+                )}
+              </span>
+              <FieldCounter
+                id="profile-display-name-count"
+                value={draft.displayName.length}
+                max={L.display_name}
+              />
             </span>
-            <FieldCounter
-              id="profile-display-name-count"
-              value={draft.displayName.length}
-              max={L.display_name}
+            <input
+              name="displayName"
+              defaultValue={profile.display_name ?? ""}
+              maxLength={L.display_name}
+              aria-describedby="profile-display-name-count"
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  displayName: event.target.value,
+                }))
+              }
+              placeholder={tri(
+                lang,
+                "Como você quer ser chamado",
+                "How you want to be known",
+                "Cómo quieres que te llamen",
+              )}
             />
-          </span>
-          <input
-            name="displayName"
-            defaultValue={profile.display_name ?? ""}
-            maxLength={L.display_name}
-            aria-describedby="profile-display-name-count"
-            onChange={(event) =>
-              setDraft((current) => ({
-                ...current,
-                displayName: event.target.value,
-              }))
-            }
-            placeholder={tri(
-              lang,
-              "Como você quer ser chamado",
-              "How you want to be known",
-              "Cómo quieres que te llamen",
-            )}
-          />
-        </label>
-        <label>
-          <span className="profile-field-label">
-            <span>{tri(lang, "Pronomes", "Pronouns", "Pronombres")}</span>
-            <FieldCounter
-              id="profile-pronouns-count"
-              value={draft.pronouns.length}
-              max={L.pronouns}
+          </label>
+          <label>
+            <span className="profile-field-label">
+              <span>{tri(lang, "Pronomes", "Pronouns", "Pronombres")}</span>
+              <FieldCounter
+                id="profile-pronouns-count"
+                value={draft.pronouns.length}
+                max={L.pronouns}
+              />
+            </span>
+            <input
+              name="pronouns"
+              defaultValue={profile.pronouns ?? ""}
+              maxLength={L.pronouns}
+              aria-describedby="profile-pronouns-count"
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  pronouns: event.target.value,
+                }))
+              }
+              placeholder={tri(
+                lang,
+                "Ex.: ele/dele, ela/dela, elu/delu",
+                "E.g. he/him, she/her, they/them",
+                "Ej.: él, ella, elle",
+              )}
             />
-          </span>
-          <input
-            name="pronouns"
-            defaultValue={profile.pronouns ?? ""}
-            maxLength={L.pronouns}
-            aria-describedby="profile-pronouns-count"
-            onChange={(event) =>
-              setDraft((current) => ({
-                ...current,
-                pronouns: event.target.value,
-              }))
-            }
-            placeholder={tri(
-              lang,
-              "Ex.: ele/dele, ela/dela, elu/delu",
-              "E.g. he/him, she/her, they/them",
-              "Ej.: él, ella, elle",
-            )}
-          />
-        </label>
-        <label className="profile-thought-field">
-          <span className="profile-field-label">
-            <span>
+          </label>
+          <label className="profile-thought-field">
+            <span className="profile-field-label">
+              <span>
+                {tri(
+                  lang,
+                  "Pensamento atual",
+                  "Current thought",
+                  "Pensamiento actual",
+                )}
+              </span>
+              <FieldCounter
+                id="profile-thought-count"
+                value={thought.length}
+                max={L.thought}
+              />
+            </span>
+            <input
+              name="thought"
+              value={thought}
+              onChange={(event) => setThought(event.target.value)}
+              maxLength={L.thought}
+              aria-describedby="profile-thought-count profile-thought-hint"
+              placeholder={tri(
+                lang,
+                "O que está passando pela sua cabeça?",
+                "What's on your mind?",
+                "¿Qué estás pensando?",
+              )}
+            />
+            <small id="profile-thought-hint" aria-hidden>
               {tri(
                 lang,
-                "Pensamento atual",
-                "Current thought",
-                "Pensamiento actual",
+                "Aparece em um balão sobre seu avatar.",
+                "Appears in a bubble above your avatar.",
+                "Aparece en un globo sobre tu avatar.",
               )}
+            </small>
+          </label>
+          <label>
+            <span className="profile-field-label">
+              <span>Bio</span>
+              <FieldCounter
+                id="profile-bio-count"
+                value={draft.bio.length}
+                max={L.bio}
+              />
             </span>
-            <FieldCounter
-              id="profile-thought-count"
-              value={thought.length}
-              max={L.thought}
+            <textarea
+              name="bio"
+              defaultValue={profile.bio ?? ""}
+              maxLength={L.bio}
+              rows={5}
+              aria-describedby="profile-bio-count"
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, bio: event.target.value }))
+              }
+              placeholder={tri(
+                lang,
+                "Conte um pouco sobre você e os jogos que gosta.",
+                "Share a little about yourself and the games you enjoy.",
+                "Cuenta un poco sobre ti y los juegos que te gustan.",
+              )}
             />
-          </span>
-          <input
-            name="thought"
-            value={thought}
-            onChange={(event) => setThought(event.target.value)}
-            maxLength={L.thought}
-            aria-describedby="profile-thought-count profile-thought-hint"
-            placeholder={tri(
-              lang,
-              "O que está passando pela sua cabeça?",
-              "What's on your mind?",
-              "¿Qué estás pensando?",
-            )}
-          />
-          <small id="profile-thought-hint" aria-hidden>
-            {tri(
-              lang,
-              "Aparece em um balão sobre seu avatar.",
-              "Appears in a bubble above your avatar.",
-              "Aparece en un globo sobre tu avatar.",
-            )}
-          </small>
-        </label>
-        <label>
-          <span className="profile-field-label">
-            <span>Bio</span>
-            <FieldCounter
-              id="profile-bio-count"
-              value={draft.bio.length}
-              max={L.bio}
-            />
-          </span>
-          <textarea
-            name="bio"
-            defaultValue={profile.bio ?? ""}
-            maxLength={L.bio}
-            rows={5}
-            aria-describedby="profile-bio-count"
-            onChange={(event) =>
-              setDraft((current) => ({ ...current, bio: event.target.value }))
-            }
-            placeholder={tri(
-              lang,
-              "Conte um pouco sobre você e os jogos que gosta.",
-              "Share a little about yourself and the games you enjoy.",
-              "Cuenta un poco sobre ti y los juegos que te gustan.",
-            )}
-          />
-        </label>
-        {/* Flush with the fields above it: the box used to sit 20px further
+          </label>
+          {/* Flush with the fields above it: the box used to sit 20px further
             in than every other field of the form. Six tracks so five fields
             make two full rows: the three you type into span two each, the
             two filled in from Conexões span three each. */}
-        <fieldset className="m-0 mt-1 grid min-w-0 grid-cols-1 gap-2.5 rounded-9 border border-edge p-4 sm:grid-cols-6">
-          <legend className="px-1.5 text-11 font-[620] text-fg">
-            {tri(lang, "Redes sociais", "Social networks", "Redes sociales")}
-          </legend>
-          <p className="col-span-full m-0 mb-1 text-11 text-muted">
-            {tri(
-              lang,
-              "Informe apenas o nome de usuário. Os links são montados automaticamente.",
-              "Enter only the username. Links are built automatically.",
-              "Escribe solo el nombre de usuario. Los enlaces se construyen automáticamente.",
-            )}
-          </p>
-          {/* Present but not typeable. A handle written by hand is a claim
+          <fieldset className="m-0 mt-1 grid min-w-0 grid-cols-1 gap-2.5 rounded-9 border border-edge p-4 sm:grid-cols-6">
+            <legend className="px-1.5 text-11 font-[620] text-fg">
+              {tri(lang, "Redes sociais", "Social networks", "Redes sociales")}
+            </legend>
+            <p className="col-span-full m-0 mb-1 text-11 text-muted">
+              {tri(
+                lang,
+                "Informe apenas o nome de usuário. Os links são montados automaticamente.",
+                "Enter only the username. Links are built automatically.",
+                "Escribe solo el nombre de usuario. Los enlaces se construyen automáticamente.",
+              )}
+            </p>
+            {/* Present but not typeable. A handle written by hand is a claim
               about yourself, and these two have to come from the service;
               leaving the rows out entirely made it look like they were not
               supported, while a locked field says plainly that it is filled
               in elsewhere and shows the account once it is. */}
-          <label className="profile-social-locked grid-cols-[16px_1fr] items-center sm:col-span-3">
-            <TwitchIcon className="flex-none" size={14} aria-hidden /> Twitch
-            <input
-              className="col-span-full"
-              name="twitch"
-              value={profile.twitch_username ?? ""}
-              disabled
-              readOnly
-              placeholder={tri(
-                lang,
-                "Conecte sua conta",
-                "Connect your account",
-                "Conecta tu cuenta",
-              )}
-            />
-          </label>
-          <label className="profile-social-locked grid-cols-[16px_1fr] items-center sm:col-span-3">
-            <SteamIcon className="flex-none" size={14} aria-hidden /> Steam
-            <input
-              className="col-span-full"
-              name="steam"
-              // The display name when there is one, the numeric id otherwise:
-              // without a Steam API key there is no nickname to show, and an
-              // empty box would read as "not connected" when it is.
-              value={profile.steam_username ?? profile.steam_id ?? ""}
-              disabled
-              readOnly
-              placeholder={tri(
-                lang,
-                "Conecte sua conta",
-                "Connect your account",
-                "Conecta tu cuenta",
-              )}
-            />
-          </label>
-          <p className="profile-social-elsewhere col-span-full m-0 text-11">
-            <ShallowLink href={`/${lang}/settings?tab=connections`}>
+            <label className="profile-social-locked grid-cols-[16px_1fr] items-center sm:col-span-3">
+              <TwitchIcon className="flex-none" size={14} aria-hidden /> Twitch
+              <input
+                className="col-span-full"
+                name="twitch"
+                value={profile.twitch_username ?? ""}
+                disabled
+                readOnly
+                placeholder={tri(
+                  lang,
+                  "Conecte sua conta",
+                  "Connect your account",
+                  "Conecta tu cuenta",
+                )}
+              />
+            </label>
+            <label className="profile-social-locked grid-cols-[16px_1fr] items-center sm:col-span-3">
+              <SteamIcon className="flex-none" size={14} aria-hidden /> Steam
+              <input
+                className="col-span-full"
+                name="steam"
+                // The display name when there is one, the numeric id otherwise:
+                // without a Steam API key there is no nickname to show, and an
+                // empty box would read as "not connected" when it is.
+                value={profile.steam_username ?? profile.steam_id ?? ""}
+                disabled
+                readOnly
+                placeholder={tri(
+                  lang,
+                  "Conecte sua conta",
+                  "Connect your account",
+                  "Conecta tu cuenta",
+                )}
+              />
+            </label>
+            <p className="profile-social-elsewhere col-span-full m-0 text-11">
+              <ShallowLink href={`/${lang}/settings?tab=connections`}>
+                {tri(
+                  lang,
+                  "Gerenciar em Conexões",
+                  "Manage in Connections",
+                  "Gestionar en Conexiones",
+                )}
+              </ShallowLink>
+              {" · "}
               {tri(
                 lang,
-                "Gerenciar em Conexões",
-                "Manage in Connections",
-                "Gestionar en Conexiones",
+                "Twitch e Steam são verificadas por elas mesmas, por isso não se escreve aqui.",
+                "Twitch and Steam are verified by those services, which is why they are not typed here.",
+                "Twitch y Steam las verifican esos servicios, por eso no se escriben aquí.",
               )}
-            </ShallowLink>
-            {" · "}
-            {tri(
-              lang,
-              "Twitch e Steam são verificadas por elas mesmas, por isso não se escreve aqui.",
-              "Twitch and Steam are verified by those services, which is why they are not typed here.",
-              "Twitch y Steam las verifican esos servicios, por eso no se escriben aquí.",
-            )}
-          </p>
-          <label className="grid-cols-[16px_1fr] items-center sm:col-span-2">
-            <FaYoutube className="flex-none" size={15} aria-hidden /> YouTube
-            <input
-              className="col-span-full"
-              name="youtube"
-              defaultValue={profile.youtube_username ?? ""}
-              maxLength={L.youtube_username}
-              placeholder={tri(lang, "seucanal", "yourchannel", "tucanal")}
-            />
-          </label>
-          <label className="grid-cols-[16px_1fr] items-center sm:col-span-2">
-            <FaInstagram className="flex-none" size={15} aria-hidden />{" "}
-            Instagram
-            <input
-              className="col-span-full"
-              name="instagram"
-              defaultValue={profile.instagram_username ?? ""}
-              maxLength={L.instagram_username}
-              placeholder={tri(lang, "seuusuario", "yourhandle", "tuusuario")}
-            />
-          </label>
-          <label className="grid-cols-[16px_1fr] items-center sm:col-span-2">
-            <FaXTwitter className="flex-none" size={14} aria-hidden /> Twitter /
-            X
-            <input
-              className="col-span-full"
-              name="twitter"
-              defaultValue={profile.twitter_username ?? ""}
-              maxLength={L.twitter_username}
-              placeholder={tri(lang, "seuusuario", "yourhandle", "tuusuario")}
-            />
-          </label>
-        </fieldset>
-        {/* On a phone the form runs several screens long, so once there is
+            </p>
+            <label className="grid-cols-[16px_1fr] items-center sm:col-span-2">
+              <FaYoutube className="flex-none" size={15} aria-hidden /> YouTube
+              <input
+                className="col-span-full"
+                name="youtube"
+                defaultValue={profile.youtube_username ?? ""}
+                maxLength={L.youtube_username}
+                placeholder={tri(lang, "seucanal", "yourchannel", "tucanal")}
+              />
+            </label>
+            <label className="grid-cols-[16px_1fr] items-center sm:col-span-2">
+              <FaInstagram className="flex-none" size={15} aria-hidden />{" "}
+              Instagram
+              <input
+                className="col-span-full"
+                name="instagram"
+                defaultValue={profile.instagram_username ?? ""}
+                maxLength={L.instagram_username}
+                placeholder={tri(lang, "seuusuario", "yourhandle", "tuusuario")}
+              />
+            </label>
+            <label className="grid-cols-[16px_1fr] items-center sm:col-span-2">
+              <FaXTwitter className="flex-none" size={14} aria-hidden /> Twitter
+              / X
+              <input
+                className="col-span-full"
+                name="twitter"
+                defaultValue={profile.twitter_username ?? ""}
+                maxLength={L.twitter_username}
+                placeholder={tri(lang, "seuusuario", "yourhandle", "tuusuario")}
+              />
+            </label>
+          </fieldset>
+          {/* On a phone the form runs several screens long, so once there is
             something to save its row stays at the bottom of the screen
             rather than waiting below the last field. */}
-        <div
-          className={cn(
-            "profile-form-footer",
-            (detailsDirty || pending === "details" || error) &&
-              "max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-4 max-sm:border-t max-sm:border-line max-sm:bg-panel max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(12px,env(safe-area-inset-bottom))]",
-          )}
-        >
-          {/* Beside the button that caused it. The save error used to render
+          <div
+            className={cn(
+              "profile-form-footer",
+              (detailsDirty || pending === "details" || error) &&
+                "max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-4 max-sm:border-t max-sm:border-line max-sm:bg-panel max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(12px,env(safe-area-inset-bottom))]",
+            )}
+          >
+            {/* Beside the button that caused it. The save error used to render
               down in the image section, so pressing Save at the top of the
               form put the reason for the failure off screen. */}
-          <span
-            className="settings-save-status"
-            data-state={
-              pending === "details"
-                ? "saving"
-                : error
-                  ? "error"
-                  : message
-                    ? "saved"
-                    : detailsDirty
-                      ? "dirty"
-                      : undefined
-            }
-            role={error ? "alert" : "status"}
-          >
-            {pending === "details" ? (
-              <>
-                <LoaderCircle className="spin" size={13} aria-hidden />
-                {t.saving}
-              </>
-            ) : error ? (
-              <>
-                <AlertTriangle size={18} aria-hidden />
-                {error}
-              </>
-            ) : message ? (
-              <>
-                <CheckCircle2 size={13} aria-hidden />
-                {message}
-              </>
-            ) : detailsDirty ? (
-              t.unsavedChanges
-            ) : null}
-          </span>
-          <div className="profile-form-actions">
-            {detailsDirty && (
-              <button
-                type="button"
-                className="settings-revert"
-                onClick={() => {
-                  // Native reset restores every field to the value the server
-                  // rendered, which is exactly "how it was".
-                  detailsRef.current?.reset();
-                  setThought(profile.thought ?? "");
-                  setDraft({
-                    displayName: profile.display_name ?? "",
-                    pronouns: profile.pronouns ?? "",
-                    bio: profile.bio ?? "",
-                  });
-                  setDetailsDirty(false);
-                  setMessage(null);
-                  setError(null);
-                }}
-              >
-                <RotateCcw size={14} />
-                {t.revert}
-              </button>
-            )}
-            <button type="submit" disabled={Boolean(pending)}>
-              {pending === "details" && (
-                <LoaderCircle className="spin" size={15} />
+            <span
+              className="settings-save-status"
+              data-state={
+                pending === "details"
+                  ? "saving"
+                  : error
+                    ? "error"
+                    : message
+                      ? "saved"
+                      : detailsDirty
+                        ? "dirty"
+                        : undefined
+              }
+              role={error ? "alert" : "status"}
+            >
+              {pending === "details" ? (
+                <>
+                  <LoaderCircle className="spin" size={13} aria-hidden />
+                  {t.saving}
+                </>
+              ) : error ? (
+                <>
+                  <AlertTriangle size={18} aria-hidden />
+                  {error}
+                </>
+              ) : message ? (
+                <>
+                  <CheckCircle2 size={13} aria-hidden />
+                  {message}
+                </>
+              ) : detailsDirty ? (
+                t.unsavedChanges
+              ) : null}
+            </span>
+            <div className="profile-form-actions">
+              {detailsDirty && (
+                <button
+                  type="button"
+                  className="settings-revert"
+                  onClick={() => {
+                    // Native reset restores every field to the value the server
+                    // rendered, which is exactly "how it was".
+                    detailsRef.current?.reset();
+                    setThought(profile.thought ?? "");
+                    setDraft({
+                      displayName: profile.display_name ?? "",
+                      pronouns: profile.pronouns ?? "",
+                      bio: profile.bio ?? "",
+                    });
+                    setDetailsDirty(false);
+                    setMessage(null);
+                    setError(null);
+                  }}
+                >
+                  <RotateCcw size={14} />
+                  {t.revert}
+                </button>
               )}
-              {pending !== "details" && <Save size={14} />}
-              {tri(lang, "Salvar perfil", "Save profile", "Guardar perfil")}
-            </button>
+              <button type="submit" disabled={Boolean(pending)}>
+                {pending === "details" && (
+                  <LoaderCircle className="spin" size={15} />
+                )}
+                {pending !== "details" && <Save size={14} />}
+                {tri(lang, "Salvar perfil", "Save profile", "Guardar perfil")}
+              </button>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      </SettingsCard>
 
       <div className="profile-settings-side">
-        <section
-          className="profile-image-setting avatar-setting"
-          aria-labelledby="profile-avatar-title"
+        <SettingsCard
+          id="profile-avatar-title"
+          icon={CircleUserRound}
+          title={tri(
+            lang,
+            "Avatar do perfil",
+            "Profile avatar",
+            "Avatar del perfil",
+          )}
+          description={tri(
+            lang,
+            "A imagem que identifica você em todo o uloggd.",
+            "The image that identifies you across uloggd.",
+            "La imagen que te identifica en todo uloggd.",
+          )}
         >
-          <header>
-            <div>
-              <h2 id="profile-avatar-title">
-                {tri(
-                  lang,
-                  "Avatar do perfil",
-                  "Profile avatar",
-                  "Avatar del perfil",
-                )}
-              </h2>
-              <p>
-                {tri(
-                  lang,
-                  "A imagem que identifica você em todo o uloggd.",
-                  "The image that identifies you across uloggd.",
-                  "La imagen que te identifica en todo uloggd.",
-                )}
-              </p>
-            </div>
-          </header>
-          <div className="profile-image-setting-body">
-            <div className="profile-avatar-preview">
+          <div className="flex min-w-0 items-center gap-3.5 sm:gap-4.5">
+            <div className="profile-avatar-preview flex-none">
               {profile.avatar_url ? (
                 <img src={getMediaUrl(profile.avatar_url)} alt="" />
               ) : (
@@ -999,7 +996,9 @@ export function ProfileSettingsPanel({
                   {tri(lang, "Prévia", "Preview", "Vista previa")}
                 </span>
               )}
-              <strong className="truncate">{previewName}</strong>
+              <strong className="block truncate text-13 font-semibold">
+                {previewName}
+              </strong>
               <span className="profile-settings-handle truncate">
                 @{profile.username}
                 {previewPronouns && ` · ${previewPronouns}`}
@@ -1056,10 +1055,10 @@ export function ProfileSettingsPanel({
               </div>
             </div>
           </div>
-          {/* Below the row rather than inside it: the section is a flex row of
-              preview and details, so a strip of thumbnails placed in the right
-              column gets squeezed beside the avatar instead of running the
-              width of the card. */}
+          {/* Below the row rather than inside it: the preview and the
+              details are a flex row, so a strip of thumbnails placed in the
+              right column gets squeezed beside the avatar instead of running
+              the width of the card. */}
           <ProfileImageHistory
             kind="AVATAR"
             read={avatarHistory}
@@ -1067,7 +1066,7 @@ export function ProfileSettingsPanel({
             onSelect={(url) => reuseImage("avatar", url)}
             lang={lang}
           />
-          <small>
+          <small className="block text-11 leading-normal text-muted">
             {tri(
               lang,
               "Recomendado: 512×512px · Máx. 15 MB · JPG, PNG, WebP, GIF ou AVIF",
@@ -1077,37 +1076,35 @@ export function ProfileSettingsPanel({
           </small>
           <ImageNotice notice={imageNotice} kind="avatar" />
           <ImageError error={imageError} kind="avatar" />
-        </section>
+        </SettingsCard>
 
-        <section
-          className="profile-image-setting banner-setting"
-          aria-labelledby="profile-banner-title"
+        <SettingsCard
+          id="profile-banner-title"
+          icon={ImageIcon}
+          title={tri(
+            lang,
+            "Banner do perfil",
+            "Profile banner",
+            "Banner del perfil",
+          )}
+          description={tri(
+            lang,
+            "Uma imagem panorâmica para o cabeçalho do seu perfil.",
+            "A wide image for your profile header.",
+            "Una imagen panorámica para la cabecera de tu perfil.",
+          )}
         >
-          <header>
-            <div>
-              <h2 id="profile-banner-title">
-                {tri(
-                  lang,
-                  "Banner do perfil",
-                  "Profile banner",
-                  "Banner del perfil",
-                )}
-              </h2>
-              <p>
-                {tri(
-                  lang,
-                  "Uma imagem panorâmica para o cabeçalho do seu perfil.",
-                  "A wide image for your profile header.",
-                  "Una imagen panorámica para la cabecera de tu perfil.",
-                )}
-              </p>
-            </div>
-          </header>
-          <div className="profile-banner-preview">
+          {/* The profile's header in its own proportion, at most 220px
+              tall, the picture cropped to it. */}
+          <div className="relative grid aspect-[8/3] max-h-55 w-full place-items-center overflow-hidden rounded-9 border border-edge bg-inset text-muted">
             {profile.banner_url ? (
-              <img src={getMediaUrl(profile.banner_url)} alt="" />
+              <img
+                className="size-full object-cover"
+                src={getMediaUrl(profile.banner_url)}
+                alt=""
+              />
             ) : (
-              <ImageIcon size={28} />
+              <ImageIcon size={28} aria-hidden />
             )}
           </div>
           <ProfileImageHistory
@@ -1117,7 +1114,7 @@ export function ProfileSettingsPanel({
             onSelect={(url) => reuseImage("banner", url)}
             lang={lang}
           />
-          <div className="flex flex-wrap items-center gap-1.75 px-3.5 pt-3 pb-4 max-sm:items-stretch sm:px-5 sm:pt-3.5 sm:pb-5">
+          <div className="flex flex-wrap items-center gap-1.75 max-sm:items-stretch">
             <button
               type="button"
               className={cn(imageButtonClass, "max-sm:flex-1")}
@@ -1171,27 +1168,22 @@ export function ProfileSettingsPanel({
             accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
             onChange={(event) => onFile(event, "banner")}
           />
-        </section>
+        </SettingsCard>
       </div>
-      <section
-        className="profile-drawer-setting"
-        aria-labelledby="profile-showcase-title"
+      {/* `profile-drawer-setting` is the hook profile.css gives the editor's
+          control radius by. The icon is the showcase block's in the Studio. */}
+      <SettingsCard
+        id="profile-showcase-title"
+        icon={Sparkles}
+        title={tri(lang, "Vitrine", "Showcase", "Vitrina")}
+        description={tri(
+          lang,
+          "Um espaço livre em Markdown no seu perfil: destaque jogos, listas, spoilers e o que mais quiser.",
+          "A free-form Markdown space on your profile: showcase games, lists, spoilers, and anything else.",
+          "Un espacio libre en Markdown en tu perfil: destaca juegos, listas, spoilers y lo que quieras.",
+        )}
+        className="profile-drawer-setting col-span-full"
       >
-        <header>
-          <div>
-            <h2 id="profile-showcase-title">
-              {tri(lang, "Vitrine", "Showcase", "Vitrina")}
-            </h2>
-            <p>
-              {tri(
-                lang,
-                "Um espaço livre em Markdown no seu perfil: destaque jogos, listas, spoilers e o que mais quiser.",
-                "A free-form Markdown space on your profile: showcase games, lists, spoilers, and anything else.",
-                "Un espacio libre en Markdown en tu perfil: destaca juegos, listas, spoilers y lo que quieras.",
-              )}
-            </p>
-          </div>
-        </header>
         {/* One line of placeholder. The editor draws a placeholder inline on
             the first line, and the two-paragraph one it had wrapped onto a
             line of its own, set off to the right of where the cursor waits. */}
@@ -1287,7 +1279,7 @@ export function ProfileSettingsPanel({
             </button>
           </div>
         </footer>
-      </section>
+      </SettingsCard>
       {crop && (
         <ImageCropDialog
           source={crop.source}

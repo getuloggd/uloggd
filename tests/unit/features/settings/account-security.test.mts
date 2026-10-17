@@ -351,6 +351,50 @@ test("the Profile tab's layout card is the card every other tab draws", async ()
   assert.doesNotMatch(profile, /rounded-11/);
 });
 
+test("every card on the Profile tab is the card every other tab draws", async () => {
+  // Informações públicas, Avatar do perfil, Banner do perfil and Vitrine
+  // kept a box of their own (11px corners, a 16px title, no icon tile)
+  // beside the layout card's SettingsCard.
+  const panel = await component("profile-settings-panel");
+  for (const id of [
+    "profile-layout-title",
+    "profile-details-title",
+    "profile-avatar-title",
+    "profile-banner-title",
+    "profile-showcase-title",
+  ])
+    assert.match(panel, new RegExp(`<SettingsCard\\s+id="${id}"`), id);
+  assert.doesNotMatch(panel, /<section\b|profile-image-setting/);
+  // A picture's failure and its result are every card's lines.
+  assert.match(panel, /<p className=\{settingsErrorClass\} role="alert">/);
+  assert.match(
+    panel,
+    /<SettingsResult>\{notice\?\.kind === kind && notice\.text\}/,
+  );
+  // On a phone the details card lets the save row stick to the screen's
+  // foot; a clipping card would hold it in place.
+  assert.match(
+    panel,
+    /id="profile-details-title"[\s\S]{0,700}?className="max-sm:overflow-visible"/,
+  );
+  // The frames and headers they wore are gone from the sheet: it is
+  // unlayered, so any one left would beat the card's utilities.
+  const css = (await read("src/features/profile/styles/profile.css")).replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+  assert.doesNotMatch(
+    css,
+    /\.profile-image-setting|\.profile-banner-preview|\.profile-image-error|\.profile-details-form (?:\{|header|h2)|\.profile-drawer-setting(?! \.md-editor \{)/,
+  );
+  // The skeleton waits in the same five cards.
+  const profile = renderToStaticMarkup(
+    createElement(SettingsSkeleton, { tab: "profile" }),
+  );
+  assert.equal(profile.match(/rounded-12 border border-edge/g)?.length, 5);
+  assert.match(profile, /skeleton-block h-84 w-full rounded-8/);
+});
+
 test("signing in comes back to the tab that was asked for", async () => {
   // The page builds the return address with the tab, but a signed-out
   // request never reaches it: the proxy sends it to the login first, and it

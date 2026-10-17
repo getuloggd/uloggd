@@ -5,6 +5,7 @@ import { api, settle } from "@/shared/api/api-client";
 import type { CommentScope } from "@/features/privacy/comment-scope";
 
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
+import { Tooltip } from "@/components/ui/tooltip";
 import {
   Check,
   CornerDownRight,
@@ -35,10 +36,13 @@ import {
   commentErrorMessage,
   reasonOf,
   buildCommentTree,
+  CommentActionTip,
+  commentActionWordClass,
   CommentArticle,
   CommentInlineForm,
   CommentLike,
   commentSubmitClass,
+  commentToolsClass,
   CommunityTextArea,
   PendingComment,
 } from "./comment-parts";
@@ -336,6 +340,18 @@ export function ContentComments({
       liked: comment.liked_by_viewer,
       pending: false,
     };
+    const deleteArmed = armedDelete === comment.id;
+    const deleteWord =
+      pending === `delete-${comment.id}`
+        ? t.deleting
+        : deleteArmed
+          ? tri(
+              lang,
+              "Excluir mesmo?",
+              "Really delete?",
+              "¿Eliminar de verdad?",
+            )
+          : t.delete;
 
     return (
       <div
@@ -417,42 +433,47 @@ export function ContentComments({
                   onToggle={() => void toggleLike(comment)}
                 />
                 {viewerId && depth < 2 && (
-                  <button
-                    className="profile-comment-reply-action"
-                    data-context-action="reply"
-                    type="button"
-                    onClick={() => {
-                      setError(null);
-                      setErrorTarget(null);
-                      setReplyBody("");
-                      setReplySpoilers(false);
-                      setReplyTo(replyTo === comment.id ? null : comment.id);
-                    }}
-                  >
-                    <CornerDownRight size={13} />
-                    {t.reply}
-                  </button>
-                )}
-                {/* Under 700px the author's and staff's controls take a
-                    row of their own under a line (profile.css); the more
-                    menu stays on the first row, at its end, rather than
-                    falling to a third row alone. */}
-                <span className="activity-entry-tools max-[700px]:order-1">
-                  {isAuthor && (
+                  <CommentActionTip label={t.reply}>
                     <button
+                      className="profile-comment-reply-action"
+                      data-context-action="reply"
                       type="button"
-                      data-context-action="edit"
                       onClick={() => {
-                        setReplyTo(null);
                         setError(null);
                         setErrorTarget(null);
-                        setEditBody(comment.body);
-                        setEditSpoilers(editSpoilerMark(comment));
-                        setEditing(comment.id);
+                        setReplyBody("");
+                        setReplySpoilers(false);
+                        setReplyTo(replyTo === comment.id ? null : comment.id);
                       }}
                     >
-                      <Pencil size={13} /> {t.edit}
+                      <CornerDownRight size={13} aria-hidden />
+                      <span className={commentActionWordClass}>{t.reply}</span>
                     </button>
+                  </CommentActionTip>
+                )}
+                {/* One row at every width: on a phone the words give way to
+                    their icons (commentActionWordClass), so the author's
+                    and staff's controls stay after the divider instead of
+                    wrapping onto rows of their own. */}
+                <span className={commentToolsClass}>
+                  {isAuthor && (
+                    <CommentActionTip label={t.edit}>
+                      <button
+                        type="button"
+                        data-context-action="edit"
+                        onClick={() => {
+                          setReplyTo(null);
+                          setError(null);
+                          setErrorTarget(null);
+                          setEditBody(comment.body);
+                          setEditSpoilers(editSpoilerMark(comment));
+                          setEditing(comment.id);
+                        }}
+                      >
+                        <Pencil size={13} aria-hidden />
+                        <span className={commentActionWordClass}>{t.edit}</span>
+                      </button>
+                    </CommentActionTip>
                   )}
                   <StaffRemove
                     kind="CONTENT_COMMENT"
@@ -465,47 +486,62 @@ export function ContentComments({
                     compact
                   />
                   {canDelete && (
-                    <button
-                      type="button"
-                      disabled={Boolean(pending)}
-                      data-armed={armedDelete === comment.id || undefined}
-                      data-context-action="delete"
-                      onClick={() => void remove(comment.id)}
-                    >
-                      {pending === `delete-${comment.id}` ? (
-                        <LoaderCircle className="spin" size={13} aria-hidden />
-                      ) : (
-                        <Trash2 size={13} />
-                      )}
-                      {pending === `delete-${comment.id}`
-                        ? t.deleting
-                        : armedDelete === comment.id
-                          ? tri(
-                              lang,
-                              "Excluir mesmo?",
-                              "Really delete?",
-                              "¿Eliminar de verdad?",
-                            )
-                          : t.delete}
-                    </button>
+                    <CommentActionTip label={deleteWord}>
+                      <button
+                        type="button"
+                        disabled={Boolean(pending)}
+                        data-armed={deleteArmed || undefined}
+                        data-context-action="delete"
+                        onClick={() => void remove(comment.id)}
+                      >
+                        {pending === `delete-${comment.id}` ? (
+                          <LoaderCircle
+                            className="spin"
+                            size={13}
+                            aria-hidden
+                          />
+                        ) : (
+                          <Trash2 size={13} aria-hidden />
+                        )}
+                        {/* Armed, the question is on screen at every width:
+                            a red bin alone would not say that a second
+                            press deletes. */}
+                        <span
+                          className={
+                            deleteArmed ? undefined : commentActionWordClass
+                          }
+                        >
+                          {deleteWord}
+                        </span>
+                      </button>
+                    </CommentActionTip>
                   )}
                 </span>
                 <DropdownMenu.Root>
-                  <DropdownMenu.Trigger asChild>
-                    <button
-                      className="profile-comment-more max-[700px]:ml-auto"
-                      data-context-action="more"
-                      type="button"
-                      aria-label={tri(
-                        lang,
-                        "Mais ações do comentário",
-                        "More comment actions",
-                        "Más acciones del comentario",
-                      )}
-                    >
-                      <MoreHorizontal size={15} />
-                    </button>
-                  </DropdownMenu.Trigger>
+                  <Tooltip
+                    label={tri(
+                      lang,
+                      "Mais ações do comentário",
+                      "More comment actions",
+                      "Más acciones del comentario",
+                    )}
+                  >
+                    <DropdownMenu.Trigger asChild>
+                      <button
+                        className="profile-comment-more"
+                        data-context-action="more"
+                        type="button"
+                        aria-label={tri(
+                          lang,
+                          "Mais ações do comentário",
+                          "More comment actions",
+                          "Más acciones del comentario",
+                        )}
+                      >
+                        <MoreHorizontal size={15} aria-hidden />
+                      </button>
+                    </DropdownMenu.Trigger>
+                  </Tooltip>
                   <DropdownMenu.Portal>
                     <DropdownMenu.Content sideOffset={6} align="end">
                       <DropdownMenu.Item

@@ -2,6 +2,7 @@
 
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import type { ReactElement, ReactNode } from "react";
+import { cn } from "@/shared/utils/utils";
 
 /**
  * Hover/focus hint for icon-only controls, replacing the native `title`
@@ -11,17 +12,23 @@ import type { ReactElement, ReactNode } from "react";
  * The trigger keeps an `aria-label` of its own for assistive tech, so the
  * tooltip itself is purely visual (`aria-hidden` content) and never becomes
  * the only way to know what a control does.
+ *
+ * `className` goes on the positioner, for a control that is icon-only at
+ * some widths alone: a comment's "Responder" shows its word from 700px, and
+ * a hint repeating a word on screen is noise (`min-[700px]:hidden`).
  */
 export function Tooltip({
   label,
   children,
   side = "top",
   sideOffset = 6,
+  className,
 }: {
   label: ReactNode;
   children: ReactElement;
   side?: "top" | "right" | "bottom" | "left";
   sideOffset?: number;
+  className?: string;
 }) {
   if (!label) return children;
   return (
@@ -29,7 +36,7 @@ export function Tooltip({
       <BaseTooltip.Trigger render={children} />
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner
-          className="app-tooltip-positioner"
+          className={cn("app-tooltip-positioner", className)}
           side={side}
           sideOffset={sideOffset}
           collisionPadding={8}

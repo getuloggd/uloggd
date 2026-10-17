@@ -6,6 +6,8 @@ import {
   selectTriggerClass,
   selectTriggerLabelClass,
 } from "@/components/ui/field";
+import { tabCountClass } from "@/components/ui/tabs";
+import { cn } from "@/shared/utils/utils";
 import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -18,6 +20,14 @@ export type FilterOption = {
    * which looks like a mistake even when each is individually fine.
    */
   icon?: ReactNode;
+  /**
+   * How many there are of it, already written in the reader's language
+   * ("1.204"). The menu draws it as the site's count badge at the row's end,
+   * outside the option's text, so the trigger shows the chosen name alone and
+   * the number reads as a tab's or a search chip's does, not as "(10)" in the
+   * name.
+   */
+  count?: string;
 };
 
 /**
@@ -26,8 +36,15 @@ export type FilterOption = {
  * the site.
  *
  * The name stays on a phone. It used to be hidden there to save room, which
- * left "Todos" and "Mais recentes" told apart by their icons alone; two to a
- * row, the current choice is cut with an ellipsis before the name goes.
+ * left "Todos" and "Mais recentes" told apart by their icons alone.
+ *
+ * In a wrapping row each trigger starts at its own content's width and grows
+ * into what is left, so a row holds the selects that fit whole and the next
+ * one wraps. Two used to share a phone's row at a fixed basis, each cutting
+ * its choice ("Mais rec..."). Only a choice wider than a whole row (a long
+ * game's name) is cut, and from 621px a choice stops at 190px, so a row's
+ * selects still sit side by side. `className` sizes one for its row, such as
+ * a row of its own on a phone.
  *
  * The trigger is the shared select trigger at the toolbar's height
  * (`selectTriggerClass`), the name inside it, as every filter row draws it.
@@ -38,12 +55,14 @@ export function FilterSelect({
   value,
   options,
   onChange,
+  className,
 }: {
   icon?: ReactNode;
   label: string;
   value: string;
   options: FilterOption[];
   onChange: (value: string) => void;
+  className?: string;
 }) {
   return (
     <Select.Root value={value} onValueChange={onChange}>
@@ -51,12 +70,12 @@ export function FilterSelect({
         aria-label={label}
         data-ui
         className={selectTriggerClass({
-          className: "flex-[1_1_10rem] md:flex-none [&>svg]:text-muted",
+          className: cn("flex-auto md:flex-none [&>svg]:text-muted", className),
         })}
       >
         {icon}
         <span className={selectTriggerLabelClass}>{label}:</span>
-        <span className="min-w-0 truncate md:max-w-47.5">
+        <span className="min-w-0 truncate sm:max-w-47.5">
           <Select.Value />
         </span>
         <Select.Icon className="ml-auto flex-none text-muted md:ml-0.5">
@@ -85,7 +104,23 @@ export function FilterSelect({
                 <Select.ItemText className="min-w-0 truncate">
                   {option.label}
                 </Select.ItemText>
-                <Select.ItemIndicator className="ml-auto text-brand-bright">
+                {option.count != null && (
+                  <span className={tabCountClass({ className: "ml-auto" })}>
+                    {option.count}
+                  </span>
+                )}
+                {/* Beside a count the tick keeps its place on every row,
+                    shown on the chosen one alone, so the counts stand in one
+                    column instead of the chosen row's moving left for it. */}
+                <Select.ItemIndicator
+                  keepMounted={option.count != null}
+                  className={cn(
+                    "text-brand-bright",
+                    option.count == null
+                      ? "ml-auto"
+                      : "invisible data-selected:visible",
+                  )}
+                >
                   <Check size={13} aria-hidden />
                 </Select.ItemIndicator>
               </Select.Item>

@@ -43,7 +43,7 @@ import type {
 } from "@/features/screenshots/screenshot-types";
 import {
   shotFrameClass,
-  shotGameLabel,
+  shotGameOption,
   shotGridClass,
   shotThumbnail,
   shotTileClass,
@@ -412,11 +412,12 @@ export function ShotsGallery({
         games={[
           { value: "all", label: t.all, icon: <Layers3 size={14} /> },
           // Every game in the gallery, by name, with how many captures of it
-          // the reader can see; a game the catalogue no longer knows is named
-          // from its slug rather than shown as one.
+          // the reader can see as the menu's count badge; a game the
+          // catalogue no longer knows is named from its slug rather than
+          // shown as one.
           ...(gallery.payload?.games ?? []).map((game) => ({
             value: game.game_slug,
-            label: shotGameLabel(game, lang),
+            ...shotGameOption(game, lang),
             icon: <Images size={14} />,
           })),
         ]}

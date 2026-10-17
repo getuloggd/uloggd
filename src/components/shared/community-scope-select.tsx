@@ -1,6 +1,7 @@
 "use client";
 
 import * as Select from "@/components/ui/select";
+import { selectTriggerClass } from "@/components/ui/field";
 import type { CommentScope } from "@/features/privacy/comment-scope";
 import { Check, ChevronDown, Globe2, Lock, Users } from "lucide-react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -45,25 +46,31 @@ export function CommunityScopeSelect({
       icon: Lock,
     },
   ];
-  const current = options.find((option) => option.value === value)!;
+  // The same trigger as the visibility select it sits beside in every
+  // composer: the choice at the start, the chevron at the end. Its own
+  // stylesheet spread an icon, the choice and the chevron across the width,
+  // so the choice stood in the middle while the visibility's began at the
+  // left.
   return (
     <Select.Root
       value={value}
       onValueChange={(next) => onChange(next as CommunityScope)}
     >
       <Select.Trigger
-        className="create-list-select"
+        className={selectTriggerClass({
+          className: "w-full justify-between",
+        })}
         aria-label={tri(
           lang,
           "Privacidade dos comentários",
           "Comment privacy",
           "Privacidad de comentarios",
         )}
+        data-ui
       >
-        <current.icon size={15} />
-        <Select.Value>{current.label}</Select.Value>
+        <Select.Value />
         <Select.Icon>
-          <ChevronDown size={15} />
+          <ChevronDown size={14} />
         </Select.Icon>
       </Select.Trigger>
       <Select.Portal>
@@ -79,10 +86,10 @@ export function CommunityScopeSelect({
                 value={option.value}
                 key={option.value}
               >
-                <option.icon size={15} />
+                <option.icon size={14} />
                 <Select.ItemText>{option.label}</Select.ItemText>
                 <Select.ItemIndicator>
-                  <Check size={14} />
+                  <Check size={13} />
                 </Select.ItemIndicator>
               </Select.Item>
             ))}
