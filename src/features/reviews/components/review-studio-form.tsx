@@ -13,6 +13,7 @@ import { Toggle } from "@/components/ui/toggle";
 
 import * as Dialog from "@/components/ui/dialog";
 import * as Select from "@/components/ui/select";
+import { selectTriggerClass } from "@/components/ui/field";
 import {
   BookOpen,
   Check,
@@ -788,7 +789,13 @@ function PlatformSelect({
   const options = Array.from(new Set(platforms.filter(Boolean)));
   return (
     <Select.Root value={value || undefined} onValueChange={onChange}>
-      <Select.Trigger className="editor-select-trigger review-platform-trigger">
+      <Select.Trigger
+        className={selectTriggerClass({
+          className:
+            "editor-select-trigger review-platform-trigger w-full justify-between",
+        })}
+        data-ui
+      >
         <Select.Value
           placeholder={tri(
             lang,
@@ -845,7 +852,13 @@ function JourneySelect({
       value={value ?? "none"}
       onValueChange={(next) => onChange(next === "none" ? null : next)}
     >
-      <Select.Trigger className="editor-select-trigger review-journey-trigger">
+      <Select.Trigger
+        className={selectTriggerClass({
+          className:
+            "editor-select-trigger review-journey-trigger w-full justify-between",
+        })}
+        data-ui
+      >
         <Select.Value />
         <Select.Icon>
           <ChevronDown size={14} />

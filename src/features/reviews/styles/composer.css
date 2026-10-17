@@ -663,27 +663,6 @@ never the tracking violet. */
 .review-studio-dialog .social-form-success {
   margin: 0 20px 12px;
 }
-.editor-select-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  min-height: 42px;
-  padding: 0 11px;
-  border: 1px solid var(--field-border);
-  border-radius: 8px;
-  background: var(--console-inset);
-  color: var(--screen-white);
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-.editor-select-trigger[data-popup-open] svg {
-  transform: rotate(180deg);
-}
-.editor-select-trigger svg {
-  transition: transform var(--motion-quick) var(--ease-out);
-}
 .editor-select-menu {
   min-width: var(--anchor-width);
   padding: 5px;

@@ -6,6 +6,7 @@ import { ChevronDown, Disc3, LoaderCircle, Search, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Select from "@/components/ui/select";
+import { selectTriggerClass } from "@/components/ui/field";
 import { api, isReadAccessFailure } from "@/shared/api/api-client";
 import { LoadError } from "@/components/ui/load-error";
 import {
@@ -654,7 +655,13 @@ function Picker({
   const chosen = options.find((option) => option.value === value);
   return (
     <Select.Root value={value} onValueChange={onChange}>
-      <Select.Trigger className="editor-select-trigger" aria-label={label}>
+      <Select.Trigger
+        className={selectTriggerClass({
+          className: "editor-select-trigger w-full justify-between",
+        })}
+        aria-label={label}
+        data-ui
+      >
         <Select.Value>{chosen?.label ?? label}</Select.Value>
         <Select.Icon>
           <ChevronDown size={15} />

@@ -2,6 +2,7 @@
 
 import { Check, ChevronDown, Globe2, Lock, Users } from "lucide-react";
 import * as Select from "@/components/ui/select";
+import { selectTriggerClass } from "@/components/ui/field";
 import {
   VISIBILITIES,
   visibilityLabel,
@@ -47,7 +48,13 @@ export function VisibilitySelect({
       value={value}
       onValueChange={(next) => onChange?.(next as Visibility)}
     >
-      <Select.Trigger className="editor-select-trigger" aria-label={label}>
+      <Select.Trigger
+        className={selectTriggerClass({
+          className: "editor-select-trigger w-full justify-between",
+        })}
+        aria-label={label}
+        data-ui
+      >
         <Select.Value />
         <Select.Icon>
           <ChevronDown size={14} />

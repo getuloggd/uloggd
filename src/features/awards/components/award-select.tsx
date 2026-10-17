@@ -1,5 +1,6 @@
 "use client";
 import * as Select from "@/components/ui/select";
+import { selectTriggerClass } from "@/components/ui/field";
 import { Check, ChevronDown } from "lucide-react";
 
 export function AwardSelect({
@@ -16,8 +17,12 @@ export function AwardSelect({
   return (
     <Select.Root value={value} onValueChange={onChange}>
       <Select.Trigger
-        className="editor-select-trigger awards-select-trigger"
+        className={selectTriggerClass({
+          className:
+            "editor-select-trigger awards-select-trigger w-full justify-between",
+        })}
         aria-label={label}
+        data-ui
       >
         <Select.Value />
         <Select.Icon>

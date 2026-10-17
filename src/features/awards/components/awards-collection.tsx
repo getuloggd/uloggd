@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import * as Select from "@/components/ui/select";
+import { selectTriggerClass } from "@/components/ui/field";
 import { LoadError } from "@/components/ui/load-error";
 import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -176,7 +177,12 @@ export function AwardsCollection({
       <label className="lists-toolbar-select">
         <span>{label}</span>
         <Select.Root value={value} onValueChange={(next) => onPick(next as T)}>
-          <Select.Trigger className="editor-select-trigger">
+          <Select.Trigger
+            className={selectTriggerClass({
+              className: "editor-select-trigger w-full justify-between",
+            })}
+            data-ui
+          >
             <Select.Value>
               {options.find((option) => option.value === value)?.label}
             </Select.Value>

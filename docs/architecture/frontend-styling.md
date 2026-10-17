@@ -228,7 +228,14 @@ minimum, so a textarea still grows from the base style. `fieldLabelClass` is
 the label around a field. `selectTriggerClass({ size })` draws a select's
 trigger as a field (`md`, a toolbar's, by default), with what it chooses
 named inside it before the value (`selectTriggerLabelClass`), so a row of
-them reads on a phone without a label over each.
+them reads on a phone without a label over each. `FilterSelect`
+(`components/shared/filter-select.tsx`) is that trigger in a workspace's
+filter row, and every `.editor-select-trigger` (the composers', the dialogs'
+and `VisibilitySelect`) is it at `md`, full width, with `data-ui`; the class
+stays only as the specs' hook, and no stylesheet may draw it on its own
+(`select-triggers.test.mts`). A row may still size the select it holds
+(`.library-copies-toolbar`, `.list-draft-bar`, `.awards-field`), until that
+row moves to utilities.
 
 **Choice controls** (`components/ui/switch.tsx`, `checkbox.tsx`,
 `radio-group.tsx`, `toggle.tsx`). Their look is utilities in the component,

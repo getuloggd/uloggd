@@ -2,6 +2,7 @@
 
 import * as Dialog from "@/components/ui/dialog";
 import * as Select from "@/components/ui/select";
+import { selectTriggerClass } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Check,
@@ -87,7 +88,12 @@ function Picker({
   const chosen = options.find((option) => option.value === value);
   return (
     <Select.Root value={value} onValueChange={onChange}>
-      <Select.Trigger className="editor-select-trigger">
+      <Select.Trigger
+        className={selectTriggerClass({
+          className: "editor-select-trigger w-full justify-between",
+        })}
+        data-ui
+      >
         <Select.Value>{chosen?.label ?? placeholder}</Select.Value>
         <Select.Icon>
           <ChevronDown size={15} />
