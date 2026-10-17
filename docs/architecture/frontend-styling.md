@@ -244,7 +244,10 @@ exported as class strings (`switchClass`, `checkboxClass`, `radioItemClass`,
 `ui-radio-item`, `ui-toggle` and their parts are hooks for the specs only: no
 stylesheet may name them (`choice-controls.test.mts`), since an unlayered
 rule would take the look back from the component and from its caller's
-classes. Every state holds 3:1 against what it sits on, in all four themes
+classes. The one exception left is the create-list dialog's format cards
+(`.create-list-mode > .ui-radio-item` in `lists/styles/formats.css`), which
+go when that dialog moves onto the skin, and the test's exception with them.
+Every state holds 3:1 against what it sits on, in all four themes
 (the owner's rule of 2026-10-16, after the light theme's switch off showed a
 white thumb on a pale track):
 
