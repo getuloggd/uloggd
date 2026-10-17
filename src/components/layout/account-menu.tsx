@@ -41,6 +41,7 @@ import {
   SwitchAccountEntry,
   useAccountSwitcher,
 } from "./account-switcher";
+import { listReadsSettled } from "@/features/auth/device-accounts-client";
 
 export type NavigationAccount = {
   id: string;
@@ -82,7 +83,10 @@ const ACCOUNT_INITIAL =
  *
  * Every account in the browser signs out ("Sair de todas as contas"), and
  * this browser's push endpoint goes along so none of them keeps being
- * pushed to here. Answers whether the page is on its way to the login page.
+ * pushed to here. A list read still on its way is waited for first, since
+ * its answer would write a device cookie back after the sign-out
+ * (`listReadsSettled`). Answers whether the page is on its way to the login
+ * page.
  */
 export function useSignOut(lang: UiLang) {
   const [signingOut, setSigningOut] = useState(false);
@@ -90,7 +94,10 @@ export function useSignOut(lang: UiLang) {
     if (signingOut) return false;
     setSigningOut(true);
     try {
-      const pushEndpoint = await browserPushEndpoint();
+      const [pushEndpoint] = await Promise.all([
+        browserPushEndpoint(),
+        listReadsSettled(),
+      ]);
       const response = await fetch(`/${lang}/auth/signout`, {
         method: "POST",
         credentials: "same-origin",

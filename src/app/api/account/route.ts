@@ -11,6 +11,7 @@ import { sameOrigin } from "@/server/api/same-origin";
 import { staleViewer } from "@/server/api/stale-viewer";
 import { provePresence } from "@/server/api/presence";
 import { readPresenceProof } from "@/server/api/presence-rules";
+import { expiredCookie } from "@/server/auth/route-cookies";
 
 export const runtime = "nodejs";
 
@@ -83,9 +84,6 @@ export async function DELETE(request: Request) {
   for (const cookie of left?.cookies ?? [])
     response.headers.append("set-cookie", cookie);
   for (const name of ["uloggd-active", "uloggd-onboarded"])
-    response.headers.append(
-      "set-cookie",
-      `${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`,
-    );
+    response.headers.append("set-cookie", expiredCookie(name));
   return response;
 }

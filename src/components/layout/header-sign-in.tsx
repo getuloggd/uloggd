@@ -10,6 +10,12 @@ const SIGN_UP =
  * Signed out, the header's right side: signing in, outlined, and creating an
  * account, the one filled control. They used to sit at the foot of the
  * sidebar; they are here instead, not as well.
+ *
+ * "Entrar" keeps the sidebar link's `data-account`: it is the account's
+ * place for somebody signed out, as the account menu's trigger is for
+ * somebody signed in, and that mark is how the browser specs tell the two
+ * states apart. Outside `.sidebar`, so the skeletons' own reading of the
+ * sidebar (`useSignedInSkeleton`) still finds nothing there.
  */
 export function HeaderSignIn({
   lang,
@@ -20,7 +26,7 @@ export function HeaderSignIn({
 }) {
   return (
     <>
-      <Link className={SIGN_IN} href={`/${lang}/login`} data-ui>
+      <Link className={SIGN_IN} href={`/${lang}/login`} data-ui data-account>
         {signInLabel}
       </Link>
       <Link className={SIGN_UP} href={`/${lang}/login?mode=signup`} data-ui>

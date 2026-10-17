@@ -20,6 +20,7 @@ import {
   DeviceAccountsError,
   leaveDeviceAccount,
   listDeviceAccounts,
+  listReadsSettled,
   refusalOf,
 } from "@/features/auth/device-accounts-client.ts";
 import { MfaChallenge } from "@/features/auth/components/mfa-challenge.tsx";
@@ -480,6 +481,59 @@ test("a server without the accounts routes is told apart from a failure", async 
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test("a way out waits for a list read on its way, whose answer writes a device cookie", async () => {
+  // Opening the menu reads the list, and the read writes the active
+  // account's device cookie again: answered after "Sair", it put a cookie
+  // back for the session "Sair" had just deleted.
+  const original = globalThis.fetch;
+  const asked: string[] = [];
+  const held: (() => void)[] = [];
+  try {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      asked.push(url);
+      if (url === "/api/account/accounts")
+        await new Promise<void>((resolve) => held.push(resolve));
+      return Response.json(
+        url.endsWith("/leave")
+          ? { left: null, active: null }
+          : { accounts: [], active: null, pending: false, limit: 4 },
+      );
+    }) as typeof fetch;
+    const listed = listDeviceAccounts();
+    const left = leaveDeviceAccount({ then: "next" });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.deepEqual(asked, ["/api/account/accounts"]);
+    held.shift()!();
+    await listed;
+    await left;
+    assert.deepEqual(asked, [
+      "/api/account/accounts",
+      "/api/account/accounts/leave",
+    ]);
+
+    // With nothing on its way there is nothing to wait for, and a read that
+    // never answers holds a way out back only for a moment.
+    const before = Date.now();
+    await listReadsSettled(5_000);
+    assert.ok(Date.now() - before < 1_000);
+    const stuck = listDeviceAccounts();
+    await listReadsSettled(50);
+    assert.ok(Date.now() - before < 1_000);
+    held.shift()!();
+    await stuck;
+  } finally {
+    for (const release of held) release();
+    globalThis.fetch = original;
+  }
+  // "Sair de todas as contas" waits the same way before its sign-out.
+  const menu = await read("src/components/layout/account-menu.tsx");
+  assert.match(
+    menu,
+    /await Promise\.all\(\[\s*browserPushEndpoint\(\),\s*listReadsSettled\(\),\s*\]\);\s*const response = await fetch\(`\/\$\{lang\}\/auth\/signout`/,
+  );
 });
 
 test("'Sair' signs every account out instead only when the list proves there is no other", async () => {

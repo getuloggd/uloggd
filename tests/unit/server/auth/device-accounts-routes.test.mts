@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
+import { expires, throughNextMerge } from "./fixtures/next-cookie-merge.mts";
 
 /**
  * The site's routes for the accounts in a browser (/api/account/accounts),
@@ -145,6 +146,22 @@ test("only same-origin browser requests are answered, and never a key", async ()
   assert.equal(results.invalid.body?.error, "invalid_request");
   for (const name of ["crossSite", "crossOrigin", "keyed", "invalid"])
     assert.deepEqual(results[name].setCookies, [], name);
+});
+
+test("every cookie the routes expire is still expired when Next has sent it", async () => {
+  // Next rewrites a route's own lines when Better Auth wrote into its cookie
+  // store too, and a bare Max-Age=0 came out as an empty cookie the browser
+  // kept (`src/server/auth/route-cookies.ts`).
+  const { results } = await probe();
+  let expiries = 0;
+  for (const [name, answer] of Object.entries(results))
+    for (const line of throughNextMerge(answer.setCookies)) {
+      if (!/^[^=]+=(?:;|$)/.test(line)) continue;
+      expiries += 1;
+      assert.equal(expires(line), true, `${name}: ${line}`);
+    }
+  // Leaving one account, switching and the dead cookies among them.
+  assert.ok(expiries >= 4, String(expiries));
 });
 
 test("a handle from another browser is refused, and switching never forgets the code", async () => {

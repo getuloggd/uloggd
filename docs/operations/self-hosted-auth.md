@@ -259,6 +259,17 @@ own cookies.
   - the suspension page and the onboarding form (`LeaveAccountForm` in
     `src/features/auth/components/leave-account-form.tsx`):
     `/[lang]/auth/signout?scope=current`, the current account, then `next`.
+- **Expiries through Next.** A route that sends Better Auth's cookies on in
+  its own answer passes them through `lastingSetCookies`, and expires its
+  own with `expiredCookie` (`src/server/auth/route-cookies.ts`).
+  `nextCookies` writes the same cookies into Next's store, and Next's merge
+  of that store rewrites the answer's lines without `Max-Age=0`: the expiry
+  arrived as an empty cookie the browser kept, so "Sair" left an empty
+  session cookie, device cookie and the proxy's two behind. A past `Expires`
+  survives the merge. The ways out
+  (`leaveDeviceAccount`, `useSignOut`) also wait for a list read still on its
+  way (`listReadsSettled`), whose answer writes the active account's device
+  cookie again and would otherwise land after the sign-out.
 - **Adding an account.** `/<lang>/login?add=1` (`addAccountPath` in
   `src/features/auth/add-account.ts`) is the one way a signed-in visitor
   reaches the sign-in form: the proxy lets it through while the request

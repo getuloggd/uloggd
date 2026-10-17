@@ -23,6 +23,7 @@ import {
   DEVICE_ACCOUNT_PROFILE_SQL,
   type DeviceAccountProfileRow,
 } from "./device-account-query";
+import { expiredCookie, lastingSetCookies } from "./route-cookies";
 
 /**
  * The accounts in this browser, for the site's routes under
@@ -59,8 +60,12 @@ type Outcome<T> =
       cookies: string[];
     };
 
+/**
+ * The cookies a Better Auth call set, as they must be sent on: its expiries
+ * would otherwise reach the browser as empty cookies (`route-cookies.ts`).
+ */
 const cookiesOf = (headers: Headers | null | undefined) =>
-  headers?.getSetCookie() ?? [];
+  lastingSetCookies(headers?.getSetCookie() ?? []);
 
 function activated(account: ActivatedDeviceAccount): ActivatedAccount {
   return {
@@ -269,10 +274,7 @@ export function deviceAccountsAnswer(
   for (const cookie of cookies) response.headers.append("set-cookie", cookie);
   if (activeChanged)
     for (const name of PROXY_COOKIES)
-      response.headers.append(
-        "set-cookie",
-        `${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`,
-      );
+      response.headers.append("set-cookie", expiredCookie(name));
   return response;
 }
 

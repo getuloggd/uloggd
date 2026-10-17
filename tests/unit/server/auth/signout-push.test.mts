@@ -3,6 +3,10 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
+import {
+  browserKeeps,
+  throughNextMerge,
+} from "./fixtures/next-cookie-merge.mts";
 
 /**
  * Signing out stops this browser's pushes for the accounts that leave it,
@@ -21,6 +25,7 @@ const PROBE = path.join(
 type Answer = {
   status: number;
   location: string | null;
+  setCookies: string[];
   reached: string[];
   deletes: { role: string; profileId: string; values: unknown[] }[];
 };
@@ -84,4 +89,23 @@ test("without a push endpoint, signing out is what it was", async () => {
     assert.equal(answers[name].status, 303, name);
     assert.deepEqual(answers[name].deletes, [], name);
   }
+});
+
+test("signing out leaves no cookie behind, once Next has sent the answer", async () => {
+  // Better Auth's bare Max-Age=0 came out of Next's merge as an empty
+  // cookie the browser kept (`src/server/auth/route-cookies.ts`).
+  const { answers } = await probe();
+  const sent = throughNextMerge(answers.everyWithout.setCookies);
+  assert.deepEqual(
+    browserKeeps(
+      [
+        "uloggd.session_token",
+        "uloggd.session_token_multi-abc",
+        "uloggd-active",
+        "uloggd-onboarded",
+      ],
+      sent,
+    ),
+    [],
+  );
 });

@@ -33,7 +33,20 @@ mock.module("@/server/auth/auth", {
         },
         signOut: async () => {
           reached.push("signOut");
-          return new Response(null, { status: 200 });
+          // Expired as Better Auth's `expireCookie` expires them.
+          return new Response(null, {
+            status: 200,
+            headers: [
+              [
+                "set-cookie",
+                "uloggd.session_token=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax",
+              ],
+              [
+                "set-cookie",
+                "uloggd.session_token_multi-abc=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax",
+              ],
+            ],
+          });
         },
       },
     }),
@@ -107,6 +120,7 @@ async function ask(
   answers[name] = {
     status: response.status,
     location: response.headers.get("location"),
+    setCookies: response.headers.getSetCookie(),
     reached: [...reached],
     deletes: [...deletes],
   };

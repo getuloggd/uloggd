@@ -2,6 +2,7 @@ import { getAuth } from "@/server/auth/auth";
 import { sameOrigin } from "@/server/api/same-origin";
 import { publicUrl } from "@/server/auth/public-url";
 import { leaveDeviceAccount } from "@/server/auth/device-accounts";
+import { expiredCookie, lastingSetCookies } from "@/server/auth/route-cookies";
 import {
   forgetBrowserPush,
   pushEndpointOf,
@@ -73,7 +74,9 @@ export async function POST(
       headers: request.headers,
       asResponse: true,
     });
-    cookies = signedOut.headers.getSetCookie();
+    // Made to survive Next's merge (`route-cookies.ts`), as the one-account
+    // branch above already is.
+    cookies = lastingSetCookies(signedOut.headers.getSetCookie());
     if (pushEndpoint && leaving.length && signedOut.ok)
       await forgetBrowserPush(leaving, pushEndpoint);
   }
@@ -83,12 +86,10 @@ export async function POST(
   // finished onboarding" and are keyed to the id that is leaving. They outlive
   // the session by design, and the active one is how the proxy skips asking
   // whether somebody is suspended: left behind, a suspended account could sign
-  // out, sign back in and pass that check for the next minute.
+  // out, sign back in and pass that check for the next minute. Appended, not
+  // `response.cookies.set`, which rewrites the answer's Set-Cookie lines from
+  // its own list and so dropped every line above.
   for (const name of ["uloggd-active", "uloggd-onboarded"])
-    response.cookies.set(name, "", {
-      path: "/",
-      maxAge: 0,
-      expires: new Date(0),
-    });
+    response.headers.append("set-cookie", expiredCookie(name));
   return response;
 }
