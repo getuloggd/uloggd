@@ -1,0 +1,406 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { LayoutGrid } from "lucide-react";
+import {
+  buttonClass,
+  iconButtonClass,
+  type ButtonSize,
+  type ButtonTone,
+} from "@/components/ui/button.ts";
+import {
+  fieldClass,
+  fieldLabelClass,
+  selectTriggerClass,
+} from "@/components/ui/field.ts";
+import { eyebrowClass } from "@/components/ui/eyebrow.ts";
+import {
+  dialogActionClass,
+  dialogCloseClass,
+} from "@/components/ui/dialog-skin.ts";
+import {
+  PageHeader,
+  PageHeaderSkeleton,
+  pageHeadingClass,
+  primaryActionClass,
+  secondaryActionClass,
+  sectionLinkClass,
+  sectionRowClass,
+  sectionTitleClass,
+} from "@/components/shared/page-sections.tsx";
+import {
+  EmptyState,
+  emptyStateClass,
+} from "@/components/shared/empty-state.tsx";
+import { Avatar } from "@/components/shared/avatar.tsx";
+import {
+  settingsButtonClass,
+  settingsDangerButtonClass,
+  settingsPrimaryButtonClass,
+  settingsQuietButtonClass,
+} from "@/features/settings/components/settings-card.tsx";
+import {
+  SettingsFactCard,
+  settingsIconButtonClass,
+} from "@/features/settings/components/settings-parts.tsx";
+import {
+  consoleButtonClass,
+  consoleEmptyClass,
+} from "@/features/moderation/components/console-classes.ts";
+import {
+  portalDanger,
+  portalPrimary,
+  portalSecondary,
+} from "@/features/developers/components/portal/portal-ui.ts";
+
+/**
+ * The shared primitives of the one standard (2026-10-16): the buttons,
+ * fields, page and section titles, empty states and avatars, and the areas'
+ * own names for them, which are calls into them now rather than copies that
+ * drift (nine button sets had grown three heights, three radii, four type
+ * sizes and two neutral hovers).
+ */
+
+const ROOT = process.cwd();
+const classes = (value: string) => value.split(/\s+/).filter(Boolean);
+const has = (value: string, ...wanted: string[]) => {
+  const all = classes(value);
+  for (const one of wanted)
+    assert.ok(all.includes(one), `${one} is missing from "${value}"`);
+};
+const lacks = (value: string, ...unwanted: string[]) => {
+  const all = classes(value);
+  for (const one of unwanted)
+    assert.ok(!all.includes(one), `${one} should not be in "${value}"`);
+};
+
+const TONES: ButtonTone[] = ["primary", "neutral", "quiet", "danger"];
+const SIZES: ButtonSize[] = ["sm", "md", "lg"];
+
+test("a button is 32px small (40px under a finger), 40px by default and 44px large", () => {
+  has(buttonClass({ size: "sm" }), "min-h-8", "pointer-coarse:min-h-10");
+  has(buttonClass(), "min-h-10", "rounded-8", "text-12");
+  lacks(buttonClass(), "pointer-coarse:min-h-10");
+  has(buttonClass({ size: "lg" }), "min-h-11", "rounded-10", "text-13");
+  // The radius stays on the control tier at every size.
+  for (const size of SIZES)
+    for (const tone of TONES) {
+      const value = buttonClass({ tone, size });
+      assert.match(value, /\brounded-(8|10)\b/, `${tone} ${size}`);
+      // A ring with its style, so outline-none cannot hide it.
+      has(value, "focus-visible:outline-solid", "focus-visible:outline-2");
+    }
+});
+
+test("one neutral hover and one danger, a tinted fill", () => {
+  for (const size of SIZES) {
+    const neutral = buttonClass({ tone: "neutral", size });
+    has(
+      neutral,
+      "border-control",
+      "bg-raised",
+      "text-fg",
+      "hover:not-disabled:border-line-strong",
+      "hover:not-disabled:bg-hover",
+    );
+    assert.doesNotMatch(neutral, /hover:(not-disabled:)?border-brand\b/);
+    const danger = buttonClass({ tone: "danger", size });
+    has(
+      danger,
+      "border-danger/40",
+      "bg-danger/10",
+      "text-danger",
+      "hover:not-disabled:bg-danger/20",
+      "focus-visible:outline-danger",
+    );
+  }
+  has(buttonClass({ tone: "primary" }), "bg-brand", "text-white");
+  has(buttonClass({ tone: "quiet" }), "border-transparent", "bg-transparent");
+  // A caller's class replaces the default it conflicts with.
+  const wide = buttonClass({ className: "w-full min-h-12" });
+  has(wide, "w-full", "min-h-12");
+  lacks(wide, "min-h-10");
+});
+
+test("an icon button is square at the same heights, a finger's size under a finger", () => {
+  has(iconButtonClass({ size: "sm" }), "size-8", "pointer-coarse:size-10");
+  has(iconButtonClass(), "size-10", "pointer-coarse:size-11", "rounded-8");
+  has(iconButtonClass({ size: "lg" }), "size-11", "rounded-10");
+  has(
+    iconButtonClass({ tone: "danger" }),
+    "text-danger",
+    "focus-visible:outline-danger",
+  );
+});
+
+test("each area's buttons are calls into the shared one", () => {
+  // Settings' card buttons, at the middle size.
+  assert.equal(settingsButtonClass, buttonClass({ tone: "neutral" }));
+  assert.equal(settingsQuietButtonClass, buttonClass({ tone: "quiet" }));
+  assert.equal(settingsDangerButtonClass, buttonClass({ tone: "danger" }));
+  assert.equal(settingsPrimaryButtonClass, buttonClass({ tone: "primary" }));
+  assert.equal(settingsIconButtonClass(), iconButtonClass({ size: "md" }));
+  assert.equal(
+    settingsIconButtonClass({ tone: "danger" }),
+    iconButtonClass({ tone: "danger", size: "md" }),
+  );
+  // The portal's, at the middle size.
+  assert.equal(portalPrimary, buttonClass({ tone: "primary" }));
+  assert.equal(portalSecondary, buttonClass({ tone: "neutral" }));
+  assert.equal(portalDanger, buttonClass({ tone: "danger" }));
+  // A dialog's answers and a page's call to action, at the large size.
+  for (const tone of ["primary", "neutral", "danger"] as const)
+    assert.equal(
+      dialogActionClass({ tone }),
+      buttonClass({ tone, size: "lg" }),
+    );
+  assert.equal(dialogActionClass(), buttonClass({ size: "lg" }));
+  assert.equal(
+    primaryActionClass,
+    buttonClass({ tone: "primary", size: "lg" }),
+  );
+  assert.equal(
+    secondaryActionClass,
+    buttonClass({ tone: "neutral", size: "lg" }),
+  );
+  // The dialog's X is the icon button, pulled into the corner.
+  assert.equal(
+    dialogCloseClass,
+    iconButtonClass({ size: "md", className: "-mt-1.5 -mr-1.5" }),
+  );
+});
+
+test("the console's buttons are the site's, with its own outline danger and tinted step", () => {
+  for (const size of ["sm", "md"] as const) {
+    assert.equal(
+      consoleButtonClass({ size }),
+      buttonClass({ size, className: "min-w-0" }),
+    );
+    assert.equal(
+      consoleButtonClass({ tone: "solid", size }),
+      buttonClass({ tone: "primary", size, className: "min-w-0" }),
+    );
+    assert.equal(
+      consoleButtonClass({ tone: "quiet", size }),
+      buttonClass({ tone: "quiet", size, className: "min-w-0" }),
+    );
+  }
+  // Destructive, and never the loudest thing on screen: an outline.
+  const danger = consoleButtonClass({ tone: "danger" });
+  has(danger, "border-danger/35", "bg-transparent", "text-danger", "min-h-10");
+  lacks(danger, "bg-danger/10");
+  const tinted = consoleButtonClass({ tone: "primary", size: "sm" });
+  has(tinted, "bg-brand-wash", "text-brand-tonal", "min-h-8");
+  lacks(tinted, "bg-raised", "text-fg");
+});
+
+test("a field is a well with the 3:1 outline and one bright ring, 40px in a toolbar and 44px in a form", () => {
+  for (const make of [fieldClass, selectTriggerClass])
+    for (const size of ["md", "lg"] as const) {
+      const value = make({ size });
+      has(
+        value,
+        "border-field",
+        "bg-inset",
+        "hover:border-field-hover",
+        "focus-visible:outline-solid",
+        "focus-visible:outline-2",
+        "focus-visible:outline-brand-bright",
+      );
+      lacks(value, "border-control", "focus-visible:outline-brand");
+      // A minimum, never a fixed height: a textarea grows with its text.
+      assert.doesNotMatch(value, /(^|\s)h-\d/, value);
+      assert.doesNotMatch(value, /resize-/, value);
+      has(value, size === "md" ? "min-h-10" : "min-h-11");
+    }
+  // A form's field by default, a toolbar's select by default.
+  assert.equal(fieldClass(), fieldClass({ size: "lg" }));
+  assert.equal(selectTriggerClass(), selectTriggerClass({ size: "md" }));
+  has(fieldLabelClass, "text-12", "font-semibold", "text-dim");
+});
+
+test("the eyebrow is Settings' fact-card label", () => {
+  const html = renderToStaticMarkup(
+    createElement(
+      SettingsFactCard,
+      {
+        id: "fact",
+        icon: LayoutGrid,
+        label: "Como você entra",
+      } as Parameters<typeof SettingsFactCard>[0],
+      "e-mail",
+    ),
+  );
+  assert.ok(
+    html.includes(`<h2 id="fact" class="${eyebrowClass} m-0">`),
+    "the fact card no longer draws its label with eyebrowClass",
+  );
+  has(eyebrowClass, "text-10", "uppercase", "text-muted");
+});
+
+test("an in-app page opens with one title: 28px, 30px from 621px, at 660", () => {
+  has(
+    pageHeadingClass,
+    "text-28",
+    "sm:text-30",
+    "font-[660]",
+    "leading-8",
+    "sm:leading-9",
+    "min-w-0",
+  );
+  const html = renderToStaticMarkup(
+    createElement(PageHeader, {
+      id: "settings-title",
+      title: "Configurações",
+      lead: "Sua conta e suas preferências.",
+      actions: createElement("button", { type: "button" }, "Buscar"),
+    }),
+  );
+  assert.ok(
+    html.includes(
+      `<h1 id="settings-title" class="${pageHeadingClass}">Configurações</h1>`,
+    ),
+    html,
+  );
+  assert.match(
+    html,
+    /<p class="[^"]*text-dim">Sua conta e suas preferências\.<\/p>/,
+  );
+  assert.match(html, /<button type="button">Buscar<\/button>/);
+  // Without a lead or actions, nothing empty is drawn for them.
+  const bare = renderToStaticMarkup(
+    createElement(PageHeader, { title: "Rascunhos" }),
+  );
+  assert.doesNotMatch(bare, /<p|flex-wrap/);
+});
+
+test("the header's skeleton draws the title's and the lead's lines at their own heights", () => {
+  // The title's line is 32px (h-8), then 36px (h-9) from 621px; the lead's
+  // is 24px (h-6). The skeleton's blocks are those lines.
+  has(pageHeadingClass, "leading-8", "sm:leading-9");
+  const html = renderToStaticMarkup(
+    createElement(PageHeaderSkeleton, { lead: 2 }),
+  );
+  assert.match(html, /skeleton-block h-8 [^"]*sm:h-9/);
+  assert.equal(html.match(/skeleton-block h-6 /g)?.length, 2);
+  assert.match(html, /aria-hidden="true"/);
+  assert.equal(
+    renderToStaticMarkup(createElement(PageHeaderSkeleton)).match(
+      /skeleton-block/g,
+    )?.length,
+    1,
+  );
+});
+
+test("a section title is 17px, 18px from 621px, in a row with its link", () => {
+  has(sectionTitleClass, "text-17", "sm:text-18", "font-[630]", "min-w-0");
+  has(sectionRowClass, "flex", "justify-between", "min-w-0");
+  has(
+    sectionLinkClass,
+    "flex-none",
+    "whitespace-nowrap",
+    "pointer-coarse:min-h-10",
+    "focus-visible:outline-solid",
+    "focus-visible:outline-2",
+  );
+});
+
+test("an empty page is a dashed 16px frame with the large tile; an empty card, a dashed 12px box", () => {
+  const page = renderToStaticMarkup(
+    createElement(EmptyState, {
+      icon: LayoutGrid,
+      title: "Nenhum aplicativo ainda",
+      lead: "Um aplicativo guarda as chaves da sua integração.",
+      action: createElement("button", { type: "button" }, "Criar o primeiro"),
+    }),
+  );
+  has(emptyStateClass(), "border-dashed", "border-line-strong", "rounded-16");
+  // IconTile's large square, on the standalone tier too.
+  assert.match(page, /size-14 rounded-16/);
+  assert.match(page, /<h2 class="[^"]*text-17[^"]*">Nenhum aplicativo ainda/);
+  assert.match(page, /<p class="[^"]*text-14[^"]*">Um aplicativo/);
+  assert.match(page, /<button type="button">Criar o primeiro<\/button>/);
+
+  has(
+    emptyStateClass({ variant: "inline" }),
+    "border-dashed",
+    "border-line-strong",
+    "rounded-12",
+    "text-muted",
+  );
+  // The console's empty paragraphs are the inline state.
+  assert.equal(consoleEmptyClass, emptyStateClass({ variant: "inline" }));
+  const inline = renderToStaticMarkup(
+    createElement(EmptyState, {
+      variant: "inline",
+      title: "Nenhuma denúncia aberta.",
+      role: "status",
+    }),
+  );
+  assert.match(inline, /^<div class="[^"]*rounded-12[^"]*" role="status">/);
+  assert.match(inline, /<p class="[^"]*">Nenhuma denúncia aberta\.<\/p>/);
+});
+
+test("an avatar is a circle at an explicit size, the picture cropped to it", () => {
+  const photo = renderToStaticMarkup(
+    createElement(Avatar, {
+      person: {
+        username: "ana",
+        avatar_url:
+          "avatars/12345678-1234-1234-1234-123456789012/12345678-1234-1234-1234-123456789012.webp",
+      },
+      size: "xl",
+    }),
+  );
+  assert.match(photo, /^<span class="[^"]*rounded-full[^"]*size-16[^"]*"/);
+  assert.match(photo, /aria-hidden="true"/);
+  // next/image, drawn at the box's size whatever the photo's proportions.
+  assert.match(photo, /<img [^>]*class="size-full object-cover"/);
+  assert.match(photo, /width="64" height="64"/);
+  assert.match(
+    photo,
+    /src="https:\/\/[^"]+\/avatars\/12345678-1234-1234-1234-123456789012\//,
+  );
+  // No picture: the username's letter, the same everywhere.
+  const letter = renderToStaticMarkup(
+    createElement(Avatar, {
+      person: { username: "ébano", display_name: "Zé" },
+      size: "sm",
+      label: "Zé",
+    }),
+  );
+  assert.match(
+    letter,
+    /^<span class="[^"]*size-6[^"]*" role="img" aria-label="Zé"/,
+  );
+  assert.match(letter, />É<\/span>$/);
+  const sizes = { xs: "size-4.5", sm: "size-6", md: "size-8", lg: "size-10" };
+  for (const [size, box] of Object.entries(sizes))
+    assert.match(
+      renderToStaticMarkup(
+        createElement(Avatar, {
+          person: { username: "a" },
+          size: size as keyof typeof sizes,
+        }),
+      ),
+      new RegExp(`rounded-full[^"]*${box.replace(".", "\\.")}`),
+    );
+});
+
+test("the primitives sit on the radius tiers, never a retired one", async () => {
+  // 11, 13 and 14 are retired (2026-10-16): 12 for cards, 16 for frames, 9
+  // for rows, 8 and 10 for controls.
+  for (const file of [
+    "src/components/ui/button.ts",
+    "src/components/ui/field.ts",
+    "src/components/shared/page-sections.tsx",
+    "src/components/shared/empty-state.tsx",
+    "src/components/shared/avatar.tsx",
+  ]) {
+    const source = await readFile(path.join(ROOT, file), "utf8");
+    assert.doesNotMatch(source, /\brounded-(?:[a-z]+-)?(?:11|13|14)\b/, file);
+  }
+});

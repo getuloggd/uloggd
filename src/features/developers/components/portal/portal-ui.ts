@@ -1,3 +1,5 @@
+import { buttonClass } from "@/components/ui/button";
+
 /**
  * The portal's controls and surfaces, shared by its pages, forms and dialogs
  * (the Arcade pages included). Utilities on the site's tokens, the same
@@ -29,14 +31,12 @@ export const portalInput =
 
 export const portalLabel = "flex flex-col gap-2 text-12 font-semibold text-dim";
 
-export const portalPrimary =
-  "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-10 bg-brand px-4 text-13 font-semibold text-white transition-[background-color,transform] duration-(--motion-quick) hover:bg-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+/** The portal's buttons: the site's (`buttonClass`) at its middle size, 40px. */
+export const portalPrimary = buttonClass({ tone: "primary" });
 
-export const portalSecondary =
-  "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-10 border border-line bg-raised px-4 text-13 font-semibold text-fg no-underline transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-line-strong hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+export const portalSecondary = buttonClass({ tone: "neutral" });
 
-export const portalDanger =
-  "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-10 border border-danger/40 bg-danger/10 px-4 text-13 font-semibold text-danger transition-[background-color,transform] duration-(--motion-quick) hover:bg-danger/20 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+export const portalDanger = buttonClass({ tone: "danger" });
 
 /** A group on the page: an outline on the page's own surface. */
 export const portalCard = "rounded-16 border border-line bg-panel";

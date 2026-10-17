@@ -505,6 +505,10 @@ test("the shared fields draw the field outline, not the quieter edge", async () 
     return source.slice(start, source.indexOf(";", start));
   };
   const fields: [string, string][] = [
+    // The shared field and select trigger (`fieldClass`,
+    // `selectTriggerClass`), which the areas' own fields move onto.
+    ["src/components/ui/field.ts", "fieldVariants"],
+    ["src/components/ui/field.ts", "selectTriggerVariants"],
     ["src/components/ui/otp-input.tsx", "cellClass"],
     ["src/features/developers/components/portal/portal-ui.ts", "portalInput"],
     [

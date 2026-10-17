@@ -1,6 +1,7 @@
 import { Children, type ComponentType, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { IconTile, type TileIcon } from "@/components/shared/page-sections";
+import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/shared/utils/utils";
 
 /**
@@ -123,35 +124,21 @@ export function SettingsSwitchRow({
 export const settingsRowClass =
   "flex min-h-14 min-w-0 items-center justify-between gap-3 rounded-9 border border-edge bg-raised px-3.5 py-2.5";
 
-const buttonBase =
-  "inline-flex min-h-10 flex-none items-center justify-center gap-1.5 rounded-8 border px-3.5 text-11 font-semibold whitespace-nowrap no-underline transition-[background-color,border-color,color] duration-(--motion-quick) disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
-
 /**
  * An administrative action: the same neutral button as "Salvar perfil".
  * Solid accent is kept for the few actions that are the point of a row.
+ * A card's buttons are the site's (`buttonClass`) at its middle size, 40px.
  */
-export const settingsButtonClass = cn(
-  buttonBase,
-  "border-control bg-raised text-fg hover:not-disabled:border-brand hover:not-disabled:bg-hover hover:text-fg",
-);
+export const settingsButtonClass = buttonClass({ tone: "neutral" });
 
 /** The quieter partner of a pair: Cancelar beside Confirmar. */
-export const settingsQuietButtonClass = cn(
-  buttonBase,
-  "border-control bg-transparent text-dim hover:not-disabled:bg-hover hover:not-disabled:text-fg",
-);
+export const settingsQuietButtonClass = buttonClass({ tone: "quiet" });
 
 /** The one action in a row that takes something away for good. */
-export const settingsDangerButtonClass = cn(
-  buttonBase,
-  "border-danger/40 bg-danger/10 text-danger hover:not-disabled:border-danger hover:not-disabled:bg-danger/15 hover:text-danger",
-);
+export const settingsDangerButtonClass = buttonClass({ tone: "danger" });
 
 /** The action a row exists for, when there is one: Aceitar a request. */
-export const settingsPrimaryButtonClass = cn(
-  buttonBase,
-  "border-brand bg-brand text-white hover:not-disabled:bg-brand-bright hover:text-white",
-);
+export const settingsPrimaryButtonClass = buttonClass({ tone: "primary" });
 
 /** A failure, drawn inside the card whose control produced it. */
 export const settingsErrorClass =

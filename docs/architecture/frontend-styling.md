@@ -162,6 +162,94 @@ Componentise by meaning and behaviour (a tab, a menu, a dialog), not to save
 characters: two elements that happen to share four classes are not a
 component.
 
+## One standard: the shared pieces
+
+The owner's decisions of 2026-10-16, and the primitives that carry them.
+Reach for these before writing a button, a field, a title or an empty
+state; an area's own name for one (`settingsButtonClass`, `portalPrimary`)
+is a call into the shared one, never a copy.
+
+**Radius tiers.** Two for surfaces, two for what sits in them:
+
+| Radius                    | For                                                                                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `rounded-16`              | standalone frames: the sign-in card, the portal's groups, dialogs, a page-level empty state, `IconTile`'s large square                  |
+| `rounded-12`              | cards and panels inside the app: Settings, the console, profile blocks, game sections, list and library cards, an empty state in a page |
+| `rounded-9`               | a row inside a card (`settingsRowClass`)                                                                                                |
+| `rounded-8`, `rounded-10` | controls: 8 at the small and middle sizes, 10 at the large one                                                                          |
+
+11, 13 and 14 are retired: a box being touched moves to its tier.
+
+**Titles.** An in-app page without a banner (Settings, Moderação, Rascunhos,
+Conexões, the search page, the developer portal, Arcade, the library and
+list workspaces) opens with `PageHeader` (`components/shared/
+page-sections.tsx`): its title in `pageHeadingClass`, 28px on a phone and
+30px from 621px at weight 660, an optional lead (`pageLeadClass`), and
+optional actions at the end of the row from 621px. Its loading state draws
+`PageHeaderSkeleton`, whose lines are the title's (32px, then 36px) and the
+lead's (24px). Banner heroes (`WorkspaceHero`, the profile) keep their larger
+clamp, and the long-form editorial pages (Sobre, Segurança, Marca,
+Desenvolvedores, Verificação, Qirvox) keep the display title,
+`pageTitleClass`. A section inside a page is titled with `sectionTitleClass`
+(17px, 18px from 621px, weight 630, an icon before it muted), in a
+`sectionRowClass` row whose other end is the "Ver tudo" link
+(`sectionLinkClass`).
+
+**Buttons** (`components/ui/button.ts`). `buttonClass({ tone, size })` and
+`iconButtonClass({ tone, size })`, plain functions a Server Component can
+call too:
+
+| Size | Height                    | Radius, type | For                                                   |
+| ---- | ------------------------- | ------------ | ----------------------------------------------------- |
+| `sm` | 32px, 40px under a finger | 8px, 11px    | dense rows (the console's)                            |
+| `md` | 40px                      | 8px, 12px    | a card's, a panel's or a toolbar's controls (default) |
+| `lg` | 44px                      | 10px, 13px   | a dialog's answers, a form's submit, a page's action  |
+
+An icon button is square at the same heights, and grows under a finger (`sm`
+to 40px, `md` to 44px). Tones: `primary` (the accent fill, for the one
+action a view exists for), `neutral` (raised, the control edge, hovering to
+`border-line-strong` and the hover fill; one neutral hover everywhere, where
+Settings used to hover to the accent), `quiet` (no edge or fill until
+hovered: the partner of a pair, what only adjusts the view) and `danger` (a
+tinted fill, `bg-danger/10` hovering to `/20`, its ring in the danger
+colour). The moderation console keeps two tones of its own over these
+(`consoleButtonClass`): a tinted accent step, and its danger as an outline,
+since there a removal is one decision among several and never the loudest.
+`settings*ButtonClass`, `consoleButtonClass`, `dialogActionClass`,
+`dialogCloseClass`, the portal's `portalPrimary`, `portalSecondary` and
+`portalDanger`, and the long-form pages' `primaryActionClass` and
+`secondaryActionClass` are thin calls into these.
+
+**Fields** (`components/ui/field.ts`). `fieldClass({ size })` for a text
+field or a textarea, `md` 40px in a toolbar or filter row and `lg` 44px in
+a form (the default), on `bg-inset` with the 3:1 `border-field`, focus drawn
+by one ring, `outline-brand-bright` with `outline-solid`. The height is a
+minimum, so a textarea still grows from the base style. `fieldLabelClass` is
+the label around a field. `selectTriggerClass({ size })` draws a select's
+trigger as a field (`md`, a toolbar's, by default), with what it chooses
+named inside it before the value (`selectTriggerLabelClass`), so a row of
+them reads on a phone without a label over each.
+
+**Small labels.** `eyebrowClass` (`components/ui/eyebrow.ts`) is the small
+heading in capitals over a value, Settings' fact-card label; a short state
+beside a name is `statusPillClass`.
+
+**Empty states** (`components/shared/empty-state.tsx`). `EmptyState` with
+`variant="page"` when the empty thing is the page's whole content: a dashed
+`border-line-strong` frame at 16px, `IconTile` large, a 17px title, a 14px
+sentence and at most one action. `variant="inline"` inside a card or panel:
+a dashed box at 12px with a line or two of muted text, which the console
+also uses as a class on its own paragraphs (`consoleEmptyClass` is
+`emptyStateClass({ variant: "inline" })`).
+
+**Avatars** (`components/shared/avatar.tsx`). `Avatar` is always a circle,
+the workspace heroes included, at one of five sizes (`xs` 18, `sm` 24, `md`
+32, `lg` 40, `xl` 64px; `className` for a size between them). The picture is
+`next/image` at an explicit CSS size, cropped to the circle, so a photo in
+any proportion fills it; with no picture it shows `avatarInitial`. It is
+hidden from screen readers beside the name it belongs to, and named by
+`label` where it stands alone.
+
 ## When a stylesheet is still right
 
 Keep CSS for what CSS does better, and say why in a comment:

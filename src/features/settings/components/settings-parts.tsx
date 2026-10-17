@@ -2,6 +2,8 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { IconTile } from "@/components/shared/page-sections";
+import { iconButtonClass, type IconButtonTone } from "@/components/ui/button";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
@@ -72,10 +74,7 @@ export function SettingsFactCard({
       <div className="flex min-w-0 flex-1 items-start gap-3.5">
         <IconTile icon={icon} className={factToneTile[tone]} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2
-            id={id}
-            className="m-0 text-10 font-[650] tracking-[0.07em] text-muted uppercase"
-          >
+          <h2 id={id} className={cn(eyebrowClass, "m-0")}>
             {label}
           </h2>
           {children}
@@ -139,31 +138,15 @@ export function settingsNoticeClass({
   return cn(noticeVariants({ tone }), className);
 }
 
-const iconButtonVariants = cva(
-  [
-    "grid size-10 flex-none place-items-center rounded-8 border border-transparent pointer-coarse:size-11",
-    "transition-[background-color,border-color,color] duration-(--motion-quick)",
-    "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-    "disabled:cursor-not-allowed disabled:opacity-45",
-  ],
-  {
-    variants: {
-      tone: {
-        neutral:
-          "text-muted hover:not-disabled:bg-hover hover:not-disabled:text-fg",
-        danger: "text-danger hover:not-disabled:bg-danger/10",
-      },
-    },
-    defaultVariants: { tone: "neutral" },
-  },
-);
-
-/** A square button holding only an icon: 40px, 44px on a touch screen. */
+/**
+ * A square button holding only an icon: the site's (`iconButtonClass`),
+ * 40px, 44px on a touch screen.
+ */
 export function settingsIconButtonClass({
   tone,
   className,
-}: VariantProps<typeof iconButtonVariants> & { className?: string } = {}) {
-  return cn(iconButtonVariants({ tone }), className);
+}: { tone?: IconButtonTone; className?: string } = {}) {
+  return iconButtonClass({ tone, size: "md", className });
 }
 
 /**
