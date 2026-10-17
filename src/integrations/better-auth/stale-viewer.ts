@@ -34,6 +34,19 @@ export const changingAccountPaths = new Set([
 ]);
 export const changingAccountPrefixes = ["/sign-in/", "/sign-up/", "/callback/"];
 
+/**
+ * The reads that start a ceremony on the active account, checked as writes.
+ * The passkey registration's options open the device's passkey dialog for
+ * whichever account is active: from a tab left on another account, the
+ * device kept a passkey for the active account that the server then refused
+ * to store (its verification is a write), and the person was left with a key
+ * that signs in to nothing. The auth client names the page's account on this
+ * read too.
+ */
+export const ceremonyStartPaths = new Set([
+  "/passkey/generate-register-options",
+]);
+
 /** Whether a Better Auth write is refused when it names another account. */
 export function checksViewer(path: string) {
   return (
@@ -60,12 +73,13 @@ export const ACCOUNT_CHANGED_MESSAGE =
  *
  * Every write is checked except those of signing in or changing accounts
  * (`checksViewer`), so an endpoint a plugin adds later is covered without
- * being listed. No header is no check (no script, the previous build, a
- * provider's callback), nor is no session (the endpoint decides). Only over
- * HTTP: the server's own `auth.api` calls come from site routes that make the
- * check themselves. It runs before the assurance plugin's gates, so a tab
- * left on another account is told to reload, not to give a code or sign in
- * again.
+ * being listed, and so are the reads that start a ceremony
+ * (`ceremonyStartPaths`). No header is no check (no script, the previous
+ * build, a provider's callback), nor is no session (the endpoint decides).
+ * Only over HTTP: the server's own `auth.api` calls come from site routes
+ * that make the check themselves. It runs before the assurance plugin's
+ * gates, so a tab left on another account is told to reload, not to give a
+ * code or sign in again.
  */
 export function staleViewerPlugin(): BetterAuthPlugin {
   return {
@@ -77,7 +91,11 @@ export function staleViewerPlugin(): BetterAuthPlugin {
           handler: createAuthMiddleware(async (context) => {
             const request = context.request;
             if (!request) return;
-            if (request.method === "GET" || request.method === "HEAD") return;
+            if (
+              (request.method === "GET" || request.method === "HEAD") &&
+              !ceremonyStartPaths.has(context.path ?? "")
+            )
+              return;
             const viewer = request.headers.get(VIEWER_HEADER);
             if (!viewer) return;
             const current = await getSessionFromCtx(context);

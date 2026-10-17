@@ -662,14 +662,20 @@ export function createUloggdAuth(
     fetch: scopedHandler,
     api: {
       ...auth.api,
-      signInEmail: ((...args: Parameters<typeof signIn>) =>
-        verifiedHashes.run(new Set(), async () => {
-          try {
-            return await signIn(...args);
-          } finally {
-            verifiedHashes.getStore()?.clear();
-          }
-        })) as typeof signIn,
+      // With the endpoint's path and options, as every other member of `api`
+      // has them: a test reads the endpoints production serves from here
+      // (stale-viewer.test.mts), and would otherwise not see this one.
+      signInEmail: Object.assign(
+        (...args: Parameters<typeof signIn>) =>
+          verifiedHashes.run(new Set(), async () => {
+            try {
+              return await signIn(...args);
+            } finally {
+              verifiedHashes.getStore()?.clear();
+            }
+          }),
+        { path: signIn.path, options: signIn.options },
+      ) as typeof signIn,
     },
   };
 }

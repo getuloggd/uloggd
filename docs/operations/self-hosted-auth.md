@@ -276,15 +276,18 @@ own cookies.
   console, the account's own routes, the Backloggd import, view history, the
   Arcade player); and Better Auth's client
   (`src/integrations/better-auth/client.ts`, its `fetchOptions.onRequest`)
-  on every call to `/api/auth` that is not a GET. A switch reloads the tab
-  it happens in, so the meta always names the account the page shows. No
-  header is no check (the previous build, the sign-out forms, a provider's
-  callback), nor is no session (the endpoint decides); reads are never
-  checked, and API keys never are. The browser reads every refusal as the
-  reload prompt (`viewerFetch`, the API client, and the auth client's
-  `onError`). Unit tests read every such route, every browser `fetch` write
-  and every `authClient` call, and run the auth client's calls and Better
-  Auth's endpoints for real. A session write whose header names another
+  on every call to `/api/auth` that is not a GET, and on the GET that starts
+  adding a passkey. A switch reloads the tab it happens in, so the meta
+  always names the account the page shows. No header is no check (the
+  previous build, the sign-out forms, a provider's callback), nor is no
+  session (the endpoint decides); reads are not checked, save that one, and
+  API keys never are. The browser reads every refusal as the reload prompt
+  (`viewerFetch`, the API client, and the auth client's `onError`). Unit
+  tests read every such route, every browser `fetch` write and every
+  `authClient` call, and run the auth client's calls and Better Auth's
+  endpoints for real; the list of Better Auth's endpoints left unchecked is
+  compared against production's own auth (`createUloggdAuth`, every plugin
+  it installs). A session write whose header names another
   account than the active session's is refused before anything runs, in
   three places:
   - `apiRoute` (v1): 409 `conflict`, `reason: "account_changed"`
@@ -311,9 +314,12 @@ own cookies.
     `/send-verification-email`, `/request-password-reset`,
     `/reset-password`, and `/get-session` taken as POST. Only over HTTP:
     the server's own `auth.api` calls come from site routes that make the
-    check first. A passkey's registration options are a GET, so a stale tab
-    still opens the authenticator; it is the verification that is refused,
-    and nothing reaches the account.
+    check first. The passkey registration's options
+    (`/passkey/generate-register-options`) are a GET but are checked as a
+    write (`ceremonyStartPaths`): they open the device's passkey dialog for
+    whichever account is active, and a stale tab that got that far left a
+    passkey on the device that the server then refused to store. Refused
+    there, no challenge is made and the dialog never opens.
 - **The menus.** "Mudar de conta" sits in every account menu (the sidebar's,
   the phone drawer's and the developer portal's;
   `src/components/layout/account-switcher.tsx`): a submenu where there is

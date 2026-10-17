@@ -8,14 +8,18 @@ import { passkey } from "@better-auth/passkey";
 import { createOTP } from "@better-auth/utils/otp";
 import { base32 } from "@better-auth/utils/base32";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { assurancePlugin } from "@/integrations/better-auth/config";
+import {
+  assurancePlugin,
+  createUloggdAuth,
+} from "@/integrations/better-auth/config";
 import {
   ACCOUNT_CHANGED_MESSAGE,
+  ceremonyStartPaths,
   changingAccountPaths,
   checksViewer,
   staleViewerPlugin,
 } from "@/integrations/better-auth/stale-viewer";
-import type * as schema from "@/server/db/schema/auth";
+import * as schema from "@/server/db/schema/auth";
 import { VIEWER_HEADER } from "@/shared/api/viewer-header";
 import { noticeStaleAccount } from "@/shared/api/viewer-fetch";
 
@@ -87,6 +91,30 @@ function makeAuth() {
   });
 }
 type Auth = ReturnType<typeof makeAuth>;
+
+/**
+ * Production's own auth (createUloggdAuth), for the endpoints it serves with
+ * every plugin config.ts installs, which makeAuth does not have to repeat.
+ * Building it opens no connection: the database it is given is only
+ * Drizzle's schema, which Better Auth's startup check compares.
+ */
+function productionAuth() {
+  return createUloggdAuth(
+    { _: { fullSchema: schema } } as never,
+    { async send() {} },
+    {
+      BETTER_AUTH_URL: ORIGIN,
+      BETTER_AUTH_SECRET: "stale-viewer-test-secret-0123456789abcdef",
+      GOOGLE_CLIENT_ID: "test",
+      GOOGLE_CLIENT_SECRET: "test",
+      DISCORD_CLIENT_ID: "test",
+      DISCORD_CLIENT_SECRET: "test",
+      TWITCH_CLIENT_ID: "test",
+      TWITCH_CLIENT_SECRET: "test",
+      TURNSTILE_SECRET_KEY: "test",
+    },
+  );
+}
 
 /** An account, and a session for it in this browser. */
 async function account(
@@ -252,14 +280,36 @@ test("adding a passkey from a tab showing another account is refused before it r
   const context = await auth.$context;
   const shown = await account(auth);
   const active = await account(auth);
-  // The ceremony's first half is a read and goes through; the write that
-  // would register the authenticator on the active account does not.
-  const options = await call(auth, "/passkey/generate-register-options", {
+  const challenges = async () =>
+    (await context.adapter.findMany({ model: "verification" })).length;
+  const before = await challenges();
+  // The ceremony's first half is a read, but it opens the device's passkey
+  // dialog for the active account: refused like a write, before a challenge
+  // is made, so the device is never asked to make a key.
+  const stale = await call(auth, "/passkey/generate-register-options", {
     cookie: active.cookie,
     viewer: shown.user.id,
     method: "GET",
   });
+  assertStale(stale, "/passkey/generate-register-options");
+  assert.equal(noticeStaleAccount(stale.status, stale.body), true);
+  assert.deepEqual(stale.setCookie, []);
+  assert.equal(await challenges(), before);
+  // No header (the previous build, which sent none on a read) is no check.
+  const unnamed = await call(auth, "/passkey/generate-register-options", {
+    cookie: active.cookie,
+    method: "GET",
+  });
+  assert.equal(unnamed.status, 200, JSON.stringify(unnamed.body));
+  // The page's own account starts the ceremony.
+  const options = await call(auth, "/passkey/generate-register-options", {
+    cookie: active.cookie,
+    viewer: active.user.id,
+    method: "GET",
+  });
   assert.equal(options.status, 200, JSON.stringify(options.body));
+  // The write that would register the authenticator on the active account
+  // is refused the same way, whatever challenge the browser holds.
   const challenge = options.setCookie
     .map((line) => line.split(";")[0])
     .join("; ");
@@ -487,16 +537,35 @@ test("the code step is never refused, whatever account the page names", async ()
   assert.equal(verified.status, 200, JSON.stringify(verified.body));
 });
 
+type Endpoint = {
+  path?: string;
+  options?: {
+    method?: string | string[];
+    metadata?: { SERVER_ONLY?: boolean };
+  };
+};
+
 test("only the writes of signing in or changing accounts go unchecked", async () => {
-  // Every write the installed Better Auth serves over HTTP is checked except
-  // these. A new one (an upgrade, another plugin) is checked until it is
-  // added here on purpose; a path renamed away fails here rather than
-  // leaving a dead name in the list.
-  const served = Object.values(makeAuth().api)
-    .map(
-      (endpoint) =>
-        endpoint as { path?: string; options?: { method?: string | string[] } },
-    )
+  // Every write production's auth serves over HTTP is checked except these,
+  // with every plugin config.ts installs. A new one (an upgrade, another
+  // plugin, a sign-in added only there) is checked until it is added here on
+  // purpose; a path renamed away fails here rather than leaving a dead name
+  // in the list.
+  const endpoints = Object.entries(productionAuth().api).map(
+    ([name, endpoint]) => ({ name, ...(endpoint as Endpoint) }),
+  );
+  // Each member is an endpoint with its path, or one only the server can
+  // call: anything else would be left out of the comparison below.
+  assert.deepEqual(
+    endpoints
+      .filter(
+        (endpoint) =>
+          !endpoint.path && endpoint.options?.metadata?.SERVER_ONLY !== true,
+      )
+      .map((endpoint) => endpoint.name),
+    [],
+  );
+  const served = endpoints
     .filter(
       (endpoint) =>
         endpoint.path &&
@@ -521,14 +590,17 @@ test("only the writes of signing in or changing accounts go unchecked", async ()
     "/two-factor/verify-otp",
     "/two-factor/verify-totp",
   ]);
-  const all = new Set(
-    Object.values(makeAuth().api).map(
-      (endpoint) => (endpoint as { path?: string }).path,
-    ),
-  );
+  const all = new Set(endpoints.map((endpoint) => endpoint.path));
   for (const path of changingAccountPaths) assert.ok(all.has(path), path);
-  for (const path of GUARDED_WRITES)
+  // The reads checked as writes are production's, and are checked.
+  for (const path of ceremonyStartPaths) {
+    assert.ok(all.has(path), path);
     assert.equal(checksViewer(path), true, path);
+  }
+  for (const path of GUARDED_WRITES) {
+    assert.ok(all.has(path), path);
+    assert.equal(checksViewer(path), true, path);
+  }
 });
 
 test("production installs the check before the assurance gates", async () => {

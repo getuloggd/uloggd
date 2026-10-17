@@ -363,13 +363,18 @@ async function authPage() {
   Object.assign(globalThis, {
     PublicKeyCredential: function PublicKeyCredential() {},
   });
+  // How many times the device's dialog to make a passkey was opened.
+  const dialogs = { create: 0 };
   Object.defineProperty(globalThis.navigator, "credentials", {
     configurable: true,
     value: {
-      create: async () => ({
-        ...credential,
-        response: { attestationObject: buffer, clientDataJSON: buffer },
-      }),
+      create: async () => {
+        dialogs.create += 1;
+        return {
+          ...credential,
+          response: { attestationObject: buffer, clientDataJSON: buffer },
+        };
+      },
       get: async () => ({
         ...credential,
         response: {
@@ -382,7 +387,7 @@ async function authPage() {
     },
   });
   const { authClient } = await import("@/integrations/better-auth/client");
-  return { authClient, sent, fired, state };
+  return { authClient, sent, fired, state, dialogs };
 }
 
 function leaveAuthPage(fetchBefore: typeof fetch) {
@@ -391,6 +396,12 @@ function leaveAuthPage(fetchBefore: typeof fetch) {
   delete (globalThis as { PublicKeyCredential?: unknown }).PublicKeyCredential;
   delete (globalThis.navigator as { credentials?: unknown }).credentials;
 }
+
+/**
+ * The read that starts adding a passkey, which the server checks as a write
+ * (`ceremonyStartPaths`): it opens the device's passkey dialog.
+ */
+const REGISTER_OPTIONS = "/api/auth/passkey/generate-register-options";
 
 /** Every `authClient.<call>(` in the site's code, by its dotted name. */
 async function authClientCalls() {
@@ -438,7 +449,9 @@ test("every call the site makes through Better Auth's client names the page's ac
       for (const request of sent)
         assert.equal(
           request.viewer,
-          request.method === "GET" ? null : A,
+          request.method === "GET" && request.path !== REGISTER_OPTIONS
+            ? null
+            : A,
           `${name}: ${request.method} ${request.path}`,
         );
     }
@@ -458,7 +471,7 @@ test("every call the site makes through Better Auth's client names the page's ac
       `POST /api/auth/change-email ${A}`,
     ]);
     assert.deepEqual(await exchanged(AUTH_CALLS["passkey.addPasskey"]), [
-      "GET /api/auth/passkey/generate-register-options null",
+      `GET ${REGISTER_OPTIONS} ${A}`,
       `POST /api/auth/passkey/verify-registration ${A}`,
     ]);
     assert.deepEqual(await exchanged(AUTH_CALLS["passkey.deletePasskey"]), [
@@ -495,6 +508,37 @@ test("a write Better Auth refuses as stale asks the page for a reload, and the c
         { status: 403 },
       );
     await authClient.revokeOtherSessions();
+    assert.deepEqual(fired, [ACCOUNT_STALE_EVENT]);
+  } finally {
+    leaveAuthPage(fetchBefore);
+  }
+});
+
+test("adding a passkey from a stale tab stops at the options, before the device's dialog opens", async () => {
+  const fetchBefore = globalThis.fetch;
+  try {
+    const { authClient, sent, fired, state, dialogs } = await authPage();
+    state.answer = () =>
+      Response.json(
+        {
+          error: "account_changed",
+          code: "ACCOUNT_CHANGED",
+          message: "This page was opened for another account.",
+        },
+        { status: 409 },
+      );
+    const { error } = await authClient.passkey.addPasskey({ name: "Key" });
+    assert.equal(error?.status, 409);
+    // The options named the page's account and were refused: the device
+    // never made a key, nothing was sent to store one, and the page offers
+    // the reload.
+    assert.deepEqual(
+      sent.map(
+        (request) => `${request.method} ${request.path} ${request.viewer}`,
+      ),
+      [`GET ${REGISTER_OPTIONS} ${A}`],
+    );
+    assert.equal(dialogs.create, 0);
     assert.deepEqual(fired, [ACCOUNT_STALE_EVENT]);
   } finally {
     leaveAuthPage(fetchBefore);
