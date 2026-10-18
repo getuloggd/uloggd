@@ -59,13 +59,21 @@ export function LibraryCollectionSkeleton({
           className="mb-4 gap-1 max-sm:-mx-0.5 max-sm:px-0.5 [&>span]:min-h-9.5"
         />
       )}
-      <div className="library-toolbar library-loading-controls">
-        <span className="skeleton-block" />
-        <span className="skeleton-block" />
-        <span className="skeleton-block" />
+      {/* The toolbar's own frame, with each control at its height: the
+          search field 44px (its submit button and the 4px around it), the
+          sort (FilterSelect, the select trigger's 40px) and the view switch
+          40px. On a phone those two share the second row, which bars of 44px
+          made 4px taller than the page's. */}
+      <div className="library-toolbar">
+        <span className="skeleton-block h-11 rounded-8 max-sm:col-span-full" />
+        <span className="skeleton-block h-10 w-68.75 rounded-8 max-sm:w-full" />
+        <span className="skeleton-block h-10 w-21 rounded-8" />
       </div>
+      {/* The count, in a box of its line (11px on 1.5). */}
       <div className="library-results-meta">
-        <span className="skeleton-block" />
+        <span className="flex h-[1.5em] items-center">
+          <span className="skeleton-block h-3 w-35 rounded-4" />
+        </span>
       </div>
       {/* The cover (`.library-loading-card > i`, which the list view
           shrinks to its thumbnail) and the card's own caption, so a row of

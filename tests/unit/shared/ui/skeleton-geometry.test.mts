@@ -87,6 +87,48 @@ test("a visitor's library waits without the owner's view tabs", async () => {
   assert.match(route, /<LibraryCollectionSkeleton[^>]*views=\{owner\}/);
 });
 
+test("the library's toolbar waits at its controls' heights", async () => {
+  // On a phone the sort and the view switch share the toolbar's second row.
+  // Since the sort became FilterSelect (40px, where the old box was 42px),
+  // placeholders of 44px for all three controls left that row, and the
+  // covers under it, 4px low, and a count bar 17px tall on a 16.5px line
+  // added half a pixel at every width.
+  const html = renderToStaticMarkup(createElement(LibraryCollectionSkeleton));
+  const toolbar = /<div class="library-toolbar">(.*?)<\/div>/.exec(html);
+  assert.ok(toolbar, "the bars sit in the page's own toolbar frame");
+  const bars = [
+    ...toolbar[1].matchAll(/<span class="skeleton-block ([^"]*)"><\/span>/g),
+  ].map(([, classes]) => classes.split(" "));
+  assert.equal(bars.length, 3);
+  const [search, sort, view] = bars;
+  const css = await globals();
+  // The search field: its submit button and 4px of padding and 1px of
+  // border around it.
+  const field = blocks(css, ".library-search")[0];
+  assert.match(field, /padding: 4px 4px 4px 12px;/);
+  assert.match(field, /border: 1px solid /);
+  assert.equal(px(blocks(css, ".search-submit")[0], "min-height"), 34);
+  assert.ok(search.includes("h-11"), "the search field's 44px");
+  assert.ok(search.includes("max-sm:col-span-full"), "a row of its own");
+  // The sort: FilterSelect is the select trigger at its default size.
+  const trigger = await read("src/components/ui/field.ts");
+  assert.match(trigger, /md: "min-h-10 /);
+  const filter = await read("src/components/shared/filter-select.tsx");
+  assert.match(filter, /className=\{selectTriggerClass\(\{\s+className:/);
+  assert.ok(sort.includes("h-10"), "the sort's 40px");
+  // The view switch.
+  assert.equal(px(blocks(css, ".view-switch")[0], "min-height"), 40);
+  assert.ok(view.includes("h-10"), "the view switch's 40px");
+  // Nothing unlayered sizes the bars over those utilities any more.
+  assert.doesNotMatch(css, /\.library-toolbar\.library-loading-controls/);
+  assert.doesNotMatch(css, /\.library-results-meta > span/);
+  // The count: a box of the meta's line, the bar inside it.
+  assert.match(
+    html,
+    /<div class="library-results-meta"><span class="flex h-\[1\.5em\] items-center"><span class="skeleton-block [^"]*"><\/span><\/span><\/div>/,
+  );
+});
+
 test("home's band waits in the spotlight's own lines and the links' height", async () => {
   const html = renderToStaticMarkup(createElement(HomePageSkeleton));
   const band = html.slice(0, html.indexOf("home-community-highlights"));

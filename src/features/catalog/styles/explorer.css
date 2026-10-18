@@ -78,27 +78,10 @@ shareable IGDB search workspace. */
 .library-loading-controls > .skeleton-block:nth-child(2) {
   width: 150px;
 }
-.library-toolbar.library-loading-controls > .skeleton-block:nth-child(2) {
-  width: 275px;
-}
-.library-toolbar.library-loading-controls > .skeleton-block:last-child {
-  width: 84px;
-}
 @media (max-width: 620px) {
-  .library-toolbar.library-loading-controls > .skeleton-block:first-child {
-    grid-column: 1 / -1;
-  }
-  .library-loading-controls > .skeleton-block:nth-child(2),
-  .library-toolbar.library-loading-controls > .skeleton-block:nth-child(2) {
+  .library-loading-controls > .skeleton-block:nth-child(2) {
     width: 100%;
   }
-  .library-toolbar.library-loading-controls > .skeleton-block:last-child {
-    justify-self: end;
-  }
-}
-.library-loading-layout .library-results-meta > span {
-  width: 140px;
-  height: 17px;
 }
 .library-loading-card {
   min-width: 0;
