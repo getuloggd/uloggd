@@ -388,7 +388,9 @@ export function LibraryCollection({
             }
           >
             <span>{labels[item]}</span>
-            <strong className={tabCountClass()}>{counts[item]}</strong>
+            <strong className={tabCountClass({ count: counts[item] })}>
+              {counts[item]}
+            </strong>
           </button>
         ))}
       </nav>

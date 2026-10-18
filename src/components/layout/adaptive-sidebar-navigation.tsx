@@ -8,11 +8,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LockKeyhole } from "lucide-react";
 import { Tooltip } from "@/components/ui/tooltip";
+import { sidebarDirectItemCapacity } from "@/shared/navigation/navigation";
 import {
-  navigationPathIsActive,
-  sidebarDirectItemCapacity,
-} from "@/shared/navigation/navigation";
-import { NavMoreMenu, type MoreItem } from "./nav-more-menu";
+  NavMoreMenu,
+  navigationItemIsActive,
+  type MoreItem,
+} from "./nav-more-menu";
 import { NAVIGATION_ICONS, NAVIGATION_ICON_FALLBACK } from "./navigation-icons";
 
 export type SidebarNavigationItem = MoreItem & {
@@ -156,7 +157,7 @@ export function AdaptiveSidebarNavigation({
             </Tooltip>
           );
 
-        const active = navigationPathIsActive(pathname, item.href);
+        const active = navigationItemIsActive(pathname, item);
         return (
           <Tooltip key={item.key} label={item.label} side="right">
             <Link

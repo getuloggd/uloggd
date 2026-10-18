@@ -15,6 +15,8 @@ import {
 import { SpawndLogo } from "@/features/games/components/spawnd-logo";
 import { shallowNavigate } from "@/components/shared/shallow-link";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
+import { gameGutterClass } from "./game-ui";
 
 const TAB_IDS = [
   "overview",
@@ -164,7 +166,7 @@ export function GamePageTabs({
   }
 
   return (
-    <section className="game-tabs" ref={tabsRef}>
+    <section className={cn("game-tabs", gameGutterClass)} ref={tabsRef}>
       <div
         className={tabBarClass({ className: "mt-3.5 max-sm:-mx-0.5" })}
         role="tablist"

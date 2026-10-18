@@ -77,7 +77,7 @@
   border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: none;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-white);
   font: 400 0.8125rem var(--interface-font-family);
 }
@@ -193,7 +193,7 @@
   padding: 0 6px 0 12px;
   border: 1px solid var(--field-border);
   border-radius: 8px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-muted) !important;
 }
 .game-list-picker-search:focus-within {
@@ -397,7 +397,7 @@
   border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: none;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-white);
   font: 400 0.8125rem var(--interface-font-family);
 }
@@ -513,7 +513,7 @@
   padding: 0 6px 0 12px;
   border: 1px solid var(--field-border);
   border-radius: 8px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-muted) !important;
 }
 .game-list-picker-search:focus-within {
@@ -956,7 +956,7 @@
   padding: 0 12px;
   border: 1px solid var(--field-border);
   border-radius: 8px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-muted);
 }
 .list-add-game > label:focus-within {
@@ -1112,13 +1112,6 @@
   .profile-page {
     padding: 22px 12px 48px;
   }
-  .social-page-header {
-    margin-bottom: 28px;
-  }
-  .social-page-header-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
   .activity-entry {
     grid-template-columns: 56px minmax(0, 1fr);
     gap: 12px;
@@ -1219,12 +1212,6 @@
   .game-hero {
     height: 180px;
   }
-  .game-layout {
-    grid-template-columns: 120px minmax(0, 1fr);
-    gap: 16px;
-    margin-top: -56px;
-    padding: 0 14px;
-  }
   .game-page-content {
     padding-top: 60px;
   }
@@ -1262,7 +1249,11 @@
   }
 }
 
-@media (hover: none) {
+/* Where a pointer cannot reveal the quick actions, or the window is a
+   phone's, the bar stays shown along the cover's foot, and the rank moves to
+   the top out of its way. The rank moved for a touch screen alone, so on a
+   narrow window with a mouse "01" sat under the bar's first button. */
+@media (hover: none), (max-width: 620px) {
   .quick-action-bar {
     opacity: 1;
     pointer-events: auto;
@@ -1274,10 +1265,6 @@
 }
 
 @media (min-width: 621px) and (max-width: 960px) {
-  .game-layout {
-    grid-template-columns: 180px minmax(0, 1fr);
-    gap: 22px;
-  }
   .game-page-content {
     max-width: none;
   }
@@ -1315,15 +1302,6 @@
   }
   .game-hero {
     height: 168px;
-  }
-  .game-layout {
-    display: flex;
-    flex-direction: column;
-    margin-top: -72px;
-    padding: 0 16px;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
   }
   .game-cover-picker {
     width: 132px;
@@ -1447,7 +1425,7 @@
     left: 0;
     width: 100%;
     max-height: calc(100dvh - 28px);
-    border-radius: 14px 14px 0 0;
+    border-radius: 16px 16px 0 0;
     transform: none;
     animation-name: modal-sheet-in;
   }
@@ -1470,9 +1448,6 @@
 }
 
 @media (max-width: 370px) {
-  .game-layout {
-    padding-inline: 12px;
-  }
   .game-cover-picker {
     width: 116px;
   }
@@ -1633,13 +1608,20 @@ html
   padding: 0 12px;
   border: 1px solid var(--field-border);
   border-radius: 10px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-muted);
 }
 .list-collab-search:focus-within {
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
+}
+/* A full list of people turns the search off: the box goes back to the well,
+   as a disabled field does (`fieldClass`), and fades. */
+.list-collab-search:has(input:disabled) {
+  cursor: not-allowed;
+  background: var(--console-inset);
+  opacity: 0.6;
 }
 .list-collab-search input {
   flex: 1;

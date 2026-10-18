@@ -54,21 +54,19 @@ export function PlatformNavigation({
   const t = uiText(lang);
   const isAuthenticated = Boolean(account);
 
-  const profileHref = account?.username
-    ? `/${lang}/u/${account.username}`
-    : `/${lang}/onboarding/username`;
-  const libraryHref = account?.username
-    ? `/${lang}/library/${account.username}`
-    : `/${lang}/onboarding/username`;
-  const reviewsHref = account?.username
-    ? `/${lang}/reviews/${account.username}`
-    : `/${lang}/onboarding/username`;
-  const listsHref = account?.username
-    ? `/${lang}/lists/${account.username}`
-    : `/${lang}/onboarding/username`;
-  const shotsHref = account?.username
-    ? `/${lang}/shots/${account.username}`
-    : `/${lang}/onboarding/username`;
+  // An account without a username has none of these pages yet, so each one
+  // leads to choosing it instead. None of them is that page, though:
+  // `opensOnboarding` keeps all six from lighting up on it at once.
+  const awaitsUsername = !account?.username;
+  const ownPage = (path: string) =>
+    account?.username
+      ? `/${lang}/${path}/${account.username}`
+      : `/${lang}/onboarding/username`;
+  const profileHref = ownPage("u");
+  const libraryHref = ownPage("library");
+  const reviewsHref = ownPage("reviews");
+  const listsHref = ownPage("lists");
+  const shotsHref = ownPage("shots");
   const nav: SidebarNavigationItem[] = [
     {
       key: "home",
@@ -99,6 +97,7 @@ export function PlatformNavigation({
       label: d.nav.library,
       href: libraryHref,
       requiresAuth: true,
+      opensOnboarding: awaitsUsername,
     },
     // The wallet is a header button and only a header button. It was in the
     // sidebar and in the account menu as well, and three doors to one room
@@ -109,6 +108,7 @@ export function PlatformNavigation({
       label: d.nav.reviews,
       href: reviewsHref,
       requiresAuth: true,
+      opensOnboarding: awaitsUsername,
     },
     {
       key: "list",
@@ -116,6 +116,7 @@ export function PlatformNavigation({
       label: d.nav.lists,
       href: listsHref,
       requiresAuth: true,
+      opensOnboarding: awaitsUsername,
     },
     {
       key: "shots",
@@ -123,6 +124,7 @@ export function PlatformNavigation({
       label: t.screenshots,
       href: shotsHref,
       requiresAuth: true,
+      opensOnboarding: awaitsUsername,
     },
     {
       key: "awards",
@@ -130,10 +132,9 @@ export function PlatformNavigation({
       label: awardsLabel(lang),
       // Like reviews, lists and screenshots: your own shelf, locked until
       // you sign in. Published editions are found through the catalogue.
-      href: account?.username
-        ? `/${lang}/awards/${account.username}`
-        : `/${lang}/onboarding/username`,
+      href: ownPage("awards"),
       requiresAuth: true,
+      opensOnboarding: awaitsUsername,
     },
     {
       key: "user",
@@ -141,6 +142,7 @@ export function PlatformNavigation({
       label: d.nav.profile,
       href: profileHref,
       requiresAuth: true,
+      opensOnboarding: awaitsUsername,
       // Profile closes the primary navigation on every viewport and remains
       // visible when a short desktop sidebar moves other rows into "More".
       pinned: true,

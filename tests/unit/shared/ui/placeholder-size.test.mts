@@ -80,16 +80,16 @@ test("the game skeleton is as tall as a game page", async () => {
   // .game-tabs block whose first child is the tab row, with the row's 14px
   // margin passing through it as the page's does, then the panel's 16px
   // above the overview's columns. As a grid it held the margin inside and
-  // started 14px above the page's section.
+  // started 14px above the page's section. Both sit at the page's gutters.
   assert.match(
     loading,
-    /<section className="game-tabs" aria-hidden="true">\s*<TabBarSkeleton count=\{5\} className="mt-3\.5 max-sm:-mx-0\.5" \/>\s*<div className="game-route-skeleton-panels pt-4">/,
+    /<section className=\{cn\("game-tabs", gameGutterClass\)\} aria-hidden="true">\s*<TabBarSkeleton count=\{5\} className="mt-3\.5 max-sm:-mx-0\.5" \/>\s*<div className="game-route-skeleton-panels pt-4">/,
   );
   assert.doesNotMatch(loading, /game-route-skeleton-body/);
   const tabs = await read("src/features/games/components/game-page-tabs.tsx");
   assert.match(
     tabs,
-    /<section className="game-tabs" ref=\{tabsRef\}>\s*<div\s+className=\{tabBarClass\(\{ className: "mt-3\.5 max-sm:-mx-0\.5" \}\)\}/,
+    /<section className=\{cn\("game-tabs", gameGutterClass\)\} ref=\{tabsRef\}>\s*<div\s+className=\{tabBarClass\(\{ className: "mt-3\.5 max-sm:-mx-0\.5" \}\)\}/,
   );
   const stage = await read("src/features/games/styles/game-stage.css");
   assert.match(stage, /\.game-tab-panel \{[^}]*padding-top: 16px;/);

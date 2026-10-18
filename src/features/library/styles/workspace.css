@@ -21,7 +21,7 @@
   min-height: 42px;
   border: 1px solid var(--field-border);
   border-radius: 8px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-muted);
   gap: 8px;
   padding: 4px 4px 4px 12px;

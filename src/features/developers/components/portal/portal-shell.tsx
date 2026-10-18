@@ -90,7 +90,12 @@ export function PortalShell({
               uloggd
             </span>
             <span className="truncate text-11 font-[650] tracking-[0.08em] text-muted uppercase max-sm:hidden">
-              Developer Portal
+              {tri(
+                lang,
+                "Portal do desenvolvedor",
+                "Developer portal",
+                "Portal de desarrolladores",
+              )}
             </span>
           </Link>
           <div className="flex items-center gap-2">

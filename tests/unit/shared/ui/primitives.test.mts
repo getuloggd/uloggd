@@ -197,14 +197,18 @@ test("the console's buttons are the site's, with its own outline danger and tint
   lacks(tinted, "bg-raised", "text-fg");
 });
 
-test("a field is a well with the 3:1 outline and one bright ring, 40px in a toolbar and 44px in a form", () => {
+test("a field is filled with the field fill, with the 3:1 outline and one bright ring, 40px in a toolbar and 44px in a form", () => {
+  // The fill is the inset well in the dark themes and white in light, where
+  // the grey well looked disabled (2026-10-18); a disabled field takes the
+  // well back.
   for (const make of [fieldClass, selectTriggerClass])
     for (const size of ["md", "lg"] as const) {
       const value = make({ size });
       has(
         value,
         "border-field",
-        "bg-inset",
+        "bg-(--field-fill)",
+        "disabled:bg-inset",
         "hover:border-field-hover",
         "focus-visible:outline-solid",
         "focus-visible:outline-2",
@@ -308,12 +312,13 @@ test("an in-app page opens with one title: 28px, 30px from 621px, at 660", () =>
   assert.doesNotMatch(bare, /<p|flex-wrap/);
 });
 
-test("the title scale's notes name only the pages that open with PageHeader, not a banner hero's", async () => {
-  // The owner's decision (2026-10-16) was about the pages without a banner;
-  // the library and the lists open with `WorkspaceHero`, the person's banner
-  // under a scrim, and keep its clamp. The doc and the primitive's comment
-  // once listed them among the 28/30px pages, which the next session would
-  // have "fixed" one way or the other.
+test("the workspaces' heroes take the page title scale, and the notes say so", async () => {
+  // The owner's decision of 2026-10-16 was about the pages without a banner,
+  // and the workspaces' heroes kept a clamp of their own up to 42px beside
+  // Settings' and Arcade's 30px. On 2026-10-18 the owner had them take the
+  // same title ("resolver tudo que tá errado e inconsistente"). They still
+  // open with `WorkspaceHero` (the banner, the avatar, the counters), not
+  // with `PageHeader`; the title is the same class.
   for (const file of [
     "src/features/library/components/library-screen.tsx",
     "src/features/lists/components/lists-owner-workspace.tsx",
@@ -321,30 +326,35 @@ test("the title scale's notes name only the pages that open with PageHeader, not
   ]) {
     const source = await readFile(path.join(ROOT, file), "utf8");
     assert.match(source, /<WorkspaceHero\b/, file);
-    assert.doesNotMatch(source, /\bpageHeadingClass\b|<PageHeader\b/, file);
+    assert.doesNotMatch(source, /<PageHeader\b/, file);
   }
+  const hero = await readFile(
+    path.join(ROOT, "src/components/shared/workspace-hero.tsx"),
+    "utf8",
+  );
+  assert.match(hero, /export const heroTitleClass = pageHeadingClass;/);
   const doc = await readFile(
     path.join(ROOT, "docs/architecture/frontend-styling.md"),
     "utf8",
   );
+  assert.match(
+    doc,
+    /\*\*Titles\.\*\* Every in-app page title is `pageHeadingClass`/,
+  );
   const pages = doc.match(
-    /\*\*Titles\.\*\* An in-app page without a banner \(([^)]*)\)/,
+    /A page without a banner\s+\(([^)]*)\)\s+opens with\s+`PageHeader`/,
   );
   assert.ok(pages, "the Titles paragraph no longer lists its pages");
+  assert.doesNotMatch(pages[1], /librar|\blists?\b|workspace/i, pages[1]);
+  assert.match(doc, /`heroTitleClass` being `pageHeadingClass`/);
+  assert.doesNotMatch(doc, /keep their larger\s+clamp/);
   const sections = await readFile(
     path.join(ROOT, "src/components/shared/page-sections.tsx"),
     "utf8",
   );
-  const comment = sections.match(
-    /when it has no banner:([^]*?)\.\s+(?:\*\s+)?28px/,
-  );
-  assert.ok(comment, "pageHeadingClass's comment no longer lists its pages");
-  for (const list of [pages[1], comment[1]])
-    assert.doesNotMatch(list, /librar|\blists?\b|workspace/i, list);
-  // And the doc says where those pages' titles come from instead.
   assert.match(
-    doc,
-    /Banner heroes \(`WorkspaceHero`[^)]*\) keep their larger\s+clamp/,
+    sections,
+    /The title every in-app page opens with:[^]*?workspaces' heroes\s+(?:\*\s+)?\(`WorkspaceHero`/,
   );
 });
 
@@ -474,6 +484,31 @@ test("the primitives sit on the radius tiers, never a retired one", async () => 
     const source = await readFile(path.join(ROOT, file), "utf8");
     assert.doesNotMatch(source, /\brounded-(?:[a-z]+-)?(?:11|13|14)\b/, file);
   }
+});
+
+test("no box anywhere is drawn at a retired radius", async () => {
+  // The sweep of 2026-10-18 moved the last ones (the long-form pages' cards,
+  // the legacy dialogs, the journey dialog's blocks, the search page's box)
+  // and took 11 and 14 out of the theme, where a `rounded-14` would now draw
+  // a square corner: this names the file instead.
+  const failures: string[] = [];
+  const entries = await readdir(path.join(ROOT, "src"), { recursive: true });
+  for (const entry of entries) {
+    const file = path.join("src", entry);
+    if (/\.tsx?$/.test(file)) {
+      const source = await readFile(path.join(ROOT, file), "utf8");
+      if (
+        /\brounded-(?:[a-z]+-)?(?:11|13|14|\[(?:11|13|14)px\])(?![\w-])/.test(
+          source,
+        )
+      )
+        failures.push(file);
+    } else if (file.endsWith(".css")) {
+      const source = await readFile(path.join(ROOT, file), "utf8");
+      if (/radius\s*:[^;]*\b(?:11|13|14)px/.test(source)) failures.push(file);
+    }
+  }
+  assert.deepEqual(failures, []);
 });
 
 test("a control drawn by the shared button carries data-ui, so controls.css leaves it alone", async () => {

@@ -89,7 +89,10 @@ export function ConnectionsList({
           className={tabClass()}
           data-ui
         >
-          {t.followers} <span className={tabCountClass()}>{followers}</span>
+          {t.followers}{" "}
+          <span className={tabCountClass({ count: followers })}>
+            {followers}
+          </span>
         </ShallowLink>
         <ShallowLink
           href={hrefFor("following")}
@@ -97,7 +100,10 @@ export function ConnectionsList({
           className={tabClass()}
           data-ui
         >
-          {t.following} <span className={tabCountClass()}>{following}</span>
+          {t.following}{" "}
+          <span className={tabCountClass({ count: following })}>
+            {following}
+          </span>
         </ShallowLink>
       </nav>
       <form

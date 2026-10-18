@@ -14,8 +14,9 @@ import { buttonClass } from "@/components/ui/button";
  * The portal is one calm surface: the page sits on `bg-panel`, framed by the
  * header and the sidebar on `bg-canvas`. A group on the page (`portalCard`)
  * is therefore an outline on the page's own colour, never a panel floating
- * on a darker ground; inputs sit in it as wells (`bg-inset`), and secondary
- * buttons are filled, so they read as buttons without a box around them.
+ * on a darker ground; inputs sit in it in the field fill (`--field-fill`, a
+ * well in the dark themes, white in light), and secondary buttons are
+ * filled, so they read as buttons without a box around them.
  */
 
 /**
@@ -33,7 +34,7 @@ export function announceAppsChanged() {
 }
 
 export const portalInput =
-  "w-full rounded-10 border border-field bg-inset px-3.5 text-14 font-normal text-fg outline-none transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-invalid:border-danger";
+  "w-full rounded-10 border border-field bg-(--field-fill) px-3.5 text-14 font-normal text-fg outline-none transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger";
 
 export const portalLabel = "flex flex-col gap-2 text-12 font-semibold text-dim";
 

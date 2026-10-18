@@ -114,7 +114,7 @@ test("a filter's count is a badge in the menu, and the trigger shows the name al
   // the text), drawn by the count badge every tab uses.
   assert.match(
     source,
-    /<\/Select\.ItemText>\s*\{option\.count != null && \(\s*<span className=\{tabCountClass\(\{ className: "ml-auto" \}\)\}>\s*\{option\.count\}/,
+    /<\/Select\.ItemText>\s*\{option\.count != null && \(\s*<span\s+className=\{tabCountClass\(\{\s*count: option\.count,\s*className: "ml-auto",\s*\}\)\}\s*>\s*\{option\.count\}/,
   );
   // The tick keeps its place beside a count, so the counts stand in a column.
   assert.match(source, /keepMounted=\{option\.count != null\}/);

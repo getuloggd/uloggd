@@ -105,7 +105,12 @@ export function FilterSelect({
                   {option.label}
                 </Select.ItemText>
                 {option.count != null && (
-                  <span className={tabCountClass({ className: "ml-auto" })}>
+                  <span
+                    className={tabCountClass({
+                      count: option.count,
+                      className: "ml-auto",
+                    })}
+                  >
                     {option.count}
                   </span>
                 )}

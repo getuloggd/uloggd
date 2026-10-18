@@ -157,7 +157,8 @@ export function DraftsWorkspace({
           data-ui
         >
           <FilePen size={14} />
-          {t.all} <span className={tabCountClass()}>{total}</span>
+          {t.all}{" "}
+          <span className={tabCountClass({ count: total })}>{total}</span>
         </button>
         {DRAFT_KINDS.map((one) => {
           const Icon = ICONS[one];
@@ -172,7 +173,9 @@ export function DraftsWorkspace({
             >
               <Icon size={14} />
               {draftKindLabel(one, lang, true)}{" "}
-              <span className={tabCountClass()}>{page.counts[one] ?? 0}</span>
+              <span className={tabCountClass({ count: page.counts[one] ?? 0 })}>
+                {page.counts[one] ?? 0}
+              </span>
             </button>
           );
         })}

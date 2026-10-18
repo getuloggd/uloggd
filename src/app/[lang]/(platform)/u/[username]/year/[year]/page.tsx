@@ -22,6 +22,10 @@ import {
   UserPlus,
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
+import {
+  PageHeader,
+  sectionTitleClass,
+} from "@/components/shared/page-sections";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ShareButton } from "@/components/shared/share-button";
@@ -29,6 +33,8 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { getPublicProfile } from "@/features/profile/server/profiles";
+import { recapFiguresClass } from "@/features/profile/recap-classes";
+import { formatRating } from "@/features/reviews/review-rating";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import type { ProfileYear } from "@/features/profile/profile-types";
 import {
@@ -143,7 +149,9 @@ export default async function YearWrappedPage({ params }: Props) {
   const addedCount = library.filter((row) => row.added).length;
   const likedCount = library.filter((row) => row.liked).length;
 
-  // Both kinds of score, on the 0-100 scale every rating is stored in.
+  // Both kinds of score, on the 0-100 scale every rating is stored in, and
+  // their average written as the library's stars are, out of five, as the
+  // stats page and a list's average write it too.
   const scores = [
     ...reviews
       .map((review) => review.rating)
@@ -153,7 +161,7 @@ export default async function YearWrappedPage({ params }: Props) {
       .filter((rating): rating is number => typeof rating === "number"),
   ];
   const average = scores.length
-    ? scores.reduce((sum, score) => sum + score, 0) / scores.length / 20
+    ? scores.reduce((sum, score) => sum + score, 0) / scores.length
     : null;
 
   // One bar per month over everything that happened in it rather than over the
@@ -301,7 +309,7 @@ export default async function YearWrappedPage({ params }: Props) {
         ? {
             icon: <Star size={13} />,
             label: tri(lang, "Nota média", "Average", "Nota media"),
-            value: `${(average ?? 0).toLocaleString(lang, { maximumFractionDigits: 1 })}/5`,
+            value: formatRating(average ?? 0, "stars_5", lang),
           }
         : null,
       likedCount > 0
@@ -395,9 +403,7 @@ export default async function YearWrappedPage({ params }: Props) {
 
   return (
     <main className="social-page profile-subpage year-wrapped">
-      <header className="profile-subpage-header">
-        <h1>{shareTitle}</h1>
-      </header>
+      <PageHeader title={shareTitle} className="mb-6" />
       <div className="year-toolbar">
         {year > MIN_WRAPPED_YEAR ? (
           <Link
@@ -494,7 +500,7 @@ export default async function YearWrappedPage({ params }: Props) {
                   )}
             </p>
           </section>
-          <div className="year-stat-grid">
+          <div className={recapFiguresClass}>
             {shownStats.map((stat) => (
               <div className="year-stat" key={stat.label}>
                 <small>
@@ -505,7 +511,7 @@ export default async function YearWrappedPage({ params }: Props) {
             ))}
           </div>
           <section className="year-panel">
-            <h2>
+            <h2 className={sectionTitleClass}>
               {tri(
                 lang,
                 "Atividade por mês",
@@ -559,7 +565,7 @@ export default async function YearWrappedPage({ params }: Props) {
           </section>
           {finishedGames.length > 0 && (
             <section className="year-panel">
-              <h2>
+              <h2 className={sectionTitleClass}>
                 {tri(
                   lang,
                   `Finalizados em ${year}`,
@@ -602,7 +608,7 @@ export default async function YearWrappedPage({ params }: Props) {
           <div className="year-columns">
             {topGame && (
               <section className="year-panel">
-                <h2>
+                <h2 className={sectionTitleClass}>
                   {tri(
                     lang,
                     "Jogo do ano",
@@ -668,7 +674,7 @@ export default async function YearWrappedPage({ params }: Props) {
             )}
             {topGenres.length > 0 && (
               <section className="year-panel">
-                <h2>
+                <h2 className={sectionTitleClass}>
                   {tri(
                     lang,
                     "Gêneros do ano",
@@ -706,7 +712,7 @@ export default async function YearWrappedPage({ params }: Props) {
             <div className="year-columns">
               {lists.length > 0 && (
                 <section className="year-panel">
-                  <h2>
+                  <h2 className={sectionTitleClass}>
                     {tri(
                       lang,
                       "Listas criadas",
@@ -753,7 +759,7 @@ export default async function YearWrappedPage({ params }: Props) {
               )}
               {journeys.length > 0 && (
                 <section className="year-panel">
-                  <h2>
+                  <h2 className={sectionTitleClass}>
                     {tri(
                       lang,
                       "Jornadas abertas",

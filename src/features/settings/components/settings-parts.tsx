@@ -100,10 +100,10 @@ export const factNoteClass =
  * hard to tell from rest.
  */
 export const settingsInputClass = cn(
-  "h-11 w-full min-w-0 rounded-8 border border-field bg-inset px-3 text-13 text-fg outline-none",
+  "h-11 w-full min-w-0 rounded-8 border border-field bg-(--field-fill) px-3 text-13 text-fg outline-none",
   "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover",
   "focus:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-  "disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger",
+  "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger",
 );
 
 /** A code typed digit by digit: centred, spaced, in figures of one width. */

@@ -18,25 +18,19 @@ import { ListCardsSkeleton } from "@/features/lists/components/list-cards-skelet
 import { AwardDetailSkeleton } from "@/features/awards/components/award-skeleton";
 
 /**
- * A filter in the lists toolbar (`FilterSelect`): one 40px trigger with its
- * name inside, a cell of the phone's two columns.
+ * A filter in a shelf's toolbar (`FilterSelect`): one 40px trigger with its
+ * name inside, at about the width its words take (`className`), growing
+ * into the row below 768px as the trigger does, so the placeholders wrap
+ * where the selects will.
  */
-function FilterSkeleton() {
+function FilterSkeleton({ className }: { className: string }) {
   return (
-    <span className="skeleton-block h-10 w-36 flex-none rounded-8 max-sm:w-auto" />
-  );
-}
-
-/**
- * A labelled picker in the awards toolbar: its small caps label, then the
- * field.
- */
-function PickerSkeleton() {
-  return (
-    <span className="grid min-w-35.5 gap-1.25 max-sm:min-w-0">
-      <span className="skeleton-block h-2.5 w-14 rounded-4" />
-      <span className="skeleton-block h-10.5 rounded-8" />
-    </span>
+    <span
+      className={cn(
+        "skeleton-block h-10 flex-auto rounded-8 md:flex-none",
+        className,
+      )}
+    />
   );
 }
 
@@ -64,10 +58,12 @@ export function ListsIndexSkeleton({ owner = false }: { owner?: boolean }) {
         <section className="lists-collection" aria-hidden="true">
           <div className="lists-toolbar">
             <div className="lists-toolbar-controls">
-              <span className="skeleton-block min-h-11 min-w-60 flex-[1_1_260px] rounded-9 max-sm:col-span-full max-sm:min-w-0" />
-              <FilterSkeleton />
-              {owner && <FilterSkeleton />}
-              <FilterSkeleton />
+              <span className="skeleton-block min-h-11 min-w-60 flex-[1_1_260px] rounded-9 max-sm:basis-full max-sm:min-w-0" />
+              {/* "Tipo: Todos", "Visibilidade: Todos", "Ordenar:
+                  Atualizadas recentes". */}
+              <FilterSkeleton className="w-36" />
+              {owner && <FilterSkeleton className="w-44" />}
+              <FilterSkeleton className="w-62" />
             </div>
           </div>
           <TabBarSkeleton count={2} className="mt-4.5 mb-4" />
@@ -86,7 +82,7 @@ export function ListsIndexSkeleton({ owner = false }: { owner?: boolean }) {
 
 /**
  * An awards shelf, waiting: the same page frame, with the collection's heading
- * and its pickers (status for the owner, then order) over the cards.
+ * and its filters (status for the owner, then order) over the cards.
  */
 function AwardsShelfSkeleton({ owner }: { owner: boolean }) {
   return (
@@ -101,8 +97,9 @@ function AwardsShelfSkeleton({ owner }: { owner: boolean }) {
               <span className="skeleton-block h-3 w-16 rounded-4" />
             </div>
             <div className="lists-toolbar-controls">
-              {owner && <PickerSkeleton />}
-              <PickerSkeleton />
+              {/* "Status: Todos", "Ordenar: Atualizadas recentes". */}
+              {owner && <FilterSkeleton className="w-37" />}
+              <FilterSkeleton className="w-62" />
             </div>
           </div>
           <div className="mt-4.5">

@@ -77,14 +77,14 @@ export function UsernamePanel({ lang }: { lang: UiLang }) {
             : available === false
               ? tri(
                   lang,
-                  "Esse username já está em uso.",
+                  "Esse nome de usuário já está em uso.",
                   "That username is taken.",
                   "Ese nombre de usuario ya está en uso.",
                 )
               : available === true
                 ? tri(
                     lang,
-                    "Username disponível.",
+                    "Nome de usuário disponível.",
                     "Username available.",
                     "Nombre de usuario disponible.",
                   )
@@ -135,20 +135,20 @@ export function UsernamePanel({ lang }: { lang: UiLang }) {
         occupied
           ? tri(
               lang,
-              "Esse username acabou de ser escolhido. Tente outro.",
+              "Esse nome de usuário acabou de ser escolhido. Tente outro.",
               "That username was just claimed. Try another.",
               "Ese nombre de usuario acaba de ser tomado. Prueba otro.",
             )
           : unavailableRpc
             ? tri(
                 lang,
-                "A escolha de username ainda não está disponível. A configuração do banco precisa ser aplicada.",
+                "A escolha de nome de usuário ainda não está disponível. A configuração do banco precisa ser aplicada.",
                 "Username selection is not available yet. The database configuration must be applied.",
                 "La elección de nombre de usuario todavía no está disponible. Falta aplicar la configuración de la base de datos.",
               )
             : tri(
                 lang,
-                "Não foi possível salvar o username. Tente novamente.",
+                "Não foi possível salvar o nome de usuário. Tente novamente.",
                 "Could not save the username. Try again.",
                 "No se pudo guardar el nombre de usuario. Inténtalo de nuevo.",
               ),
@@ -167,7 +167,7 @@ export function UsernamePanel({ lang }: { lang: UiLang }) {
         <h1 id="username-title" className={authTitleClass}>
           {tri(
             lang,
-            "Escolha seu username",
+            "Escolha seu nome de usuário",
             "Choose your username",
             "Elige tu nombre de usuario",
           )}
@@ -184,7 +184,7 @@ export function UsernamePanel({ lang }: { lang: UiLang }) {
       <form className={authFormClass} onSubmit={submit}>
         <div className="flex flex-col gap-2">
           <label className={authLabelClass}>
-            {tri(lang, "Username", "Username", "Nombre de usuario")}
+            {tri(lang, "Nome de usuário", "Username", "Nombre de usuario")}
             <span className="relative">
               <span className={authAffixClass} aria-hidden>
                 @

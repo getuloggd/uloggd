@@ -108,6 +108,16 @@
      danger colour. `control-border-contrast.test.mts` holds the numbers. */
   --field-border: rgb(255 255 255 / 41%);
   --field-border-hover: rgb(255 255 255 / 55%);
+  /* The fill of a field someone can type in or pick from: the inset well in
+     the dark themes. Light declares its own (white), since its well is the
+     grey a disabled control has. */
+  --field-fill: var(--console-inset);
+  /* The edge of a choice card, a box holding one of a radio's options
+     (`settingsChoiceClass`). Filled with --field-fill, which is darker than
+     the card around it here, so the fill draws the box and the edge stays
+     the quiet card edge. Light declares its own. */
+  --choice-border: var(--surface-border);
+  --choice-border-hover: var(--shell-line-strong);
   --brand-blurple: #5865f2;
   --brand-blurple-bright: #7983f5;
   --brand-blurple-wash: rgb(88 101 242 / 13%);
@@ -281,9 +291,9 @@
   --radius-8: 8px;
   --radius-9: 9px;
   --radius-10: 10px;
-  --radius-11: 11px;
+  /* No 11, 13 or 14: retired for the tiers (cards 12, frames 16, controls 8
+     and 10, rows 9), the last uses moved on 2026-10-18. */
   --radius-12: 12px;
-  --radius-14: 14px;
   --radius-16: 16px;
 
   --font-interface: var(--interface-font-family);
@@ -347,8 +357,19 @@
   --shell-line-strong: rgb(24 27 35 / 14%);
   --surface-border: var(--shell-line);
   --control-border: var(--shell-line-strong);
-  --field-border: rgb(24 27 35 / 55%);
+  /* 58%, from 55%: over a white field (below) the line is lighter than
+     over the grey well, and 55% fell to 2.98:1 on a hovered row. */
+  --field-border: rgb(24 27 35 / 58%);
   --field-border-hover: rgb(24 27 35 / 70%);
+  /* White, the panel's colour: the inset grey under a text box or a select
+     read as disabled here (the light theme's disabled controls are greyed),
+     where the dark themes' darker well reads as a place to type. A disabled
+     field takes the inset back (field.ts). */
+  --field-fill: var(--console-panel);
+  /* A white choice card on a white card: the quiet edge (1.2:1 there) is
+     all that would show the box, so it takes the field's outline. */
+  --choice-border: var(--field-border);
+  --choice-border-hover: var(--field-border-hover);
   --brand-blurple-bright: #4855d6;
   --brand-blurple-wash: rgb(88 101 242 / 11%);
   --control-hover-border: var(--brand-blurple-bright);

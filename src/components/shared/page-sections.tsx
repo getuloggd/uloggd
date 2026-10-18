@@ -95,15 +95,15 @@ export const secondaryActionClass = buttonClass({
 });
 
 /**
- * The title an in-app page opens with when it has no banner: Settings,
- * Moderação, Rascunhos, Conexões, the search page, the developer portal,
- * Arcade. 28px on a phone, 30px from 621px, at the weight of the workspace
- * heroes (decided 2026-10-16); the pages had used about ten sizes and six
- * weights between them. The workspaces themselves open on a banner
- * (`WorkspaceHero`) and keep its larger clamp, `heroTitleClass`. The line
- * height is a measure rather than a ratio (32px, then 36px) so a skeleton
- * can draw the line exactly (`PageHeaderSkeleton`), and a long name breaks
- * instead of pushing the page sideways.
+ * The title every in-app page opens with: Settings, Moderação, Rascunhos,
+ * Conexões, the search page, the developer portal, Arcade, and the
+ * workspaces' heroes (`WorkspaceHero`, whose `heroTitleClass` is this one
+ * since 2026-10-18; it had a clamp up to 42px). 28px on a phone, 30px from
+ * 621px, at weight 660 (decided 2026-10-16); the pages had used about ten
+ * sizes and six weights between them. The line height is a measure rather
+ * than a ratio (32px, then 36px) so a skeleton can draw the line exactly
+ * (`PageHeaderSkeleton`), and a long name breaks instead of pushing the page
+ * sideways.
  */
 export const pageHeadingClass =
   "m-0 min-w-0 text-28 leading-8 font-[660] tracking-[-0.045em] text-balance wrap-break-word text-fg sm:text-30 sm:leading-9";

@@ -69,7 +69,7 @@ function Pillar({
         {items.map((item) => (
           <li
             key={item.title}
-            className="flex flex-col gap-4 rounded-14 border border-line bg-panel p-5"
+            className="flex flex-col gap-4 rounded-12 border border-line bg-panel p-5"
           >
             <IconTile icon={item.icon} />
             <div className="flex flex-col gap-1.5">
@@ -518,7 +518,7 @@ export function SafetyPage({
           {policies.map((policy) => (
             <li key={policy.href}>
               <Link
-                className="flex items-center justify-between gap-3 rounded-14 border border-line bg-panel px-5 py-4 text-14 font-semibold text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
+                className="flex items-center justify-between gap-3 rounded-12 border border-line bg-panel px-5 py-4 text-14 font-semibold text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
                 href={policy.href}
                 data-ui
               >
@@ -700,7 +700,7 @@ function Guidelines({
             <li
               key={rule.reason}
               id={guidelineAnchor(rule.reason)}
-              className="flex flex-col gap-3 rounded-14 border border-line bg-panel p-5 target:border-brand/60"
+              className="flex flex-col gap-3 rounded-12 border border-line bg-panel p-5 target:border-brand/60"
             >
               <span className="flex items-center gap-3">
                 <span

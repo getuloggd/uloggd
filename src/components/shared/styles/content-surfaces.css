@@ -47,7 +47,7 @@ and lists */
   gap: 10px;
   padding: 48px 24px;
   border: 1px solid var(--surface-border);
-  border-radius: 11px;
+  border-radius: 12px;
   color: var(--screen-muted);
   text-align: center;
 }
@@ -526,14 +526,9 @@ and lists */
 .game-community-section {
   margin-bottom: 36px;
 }
-.social-page-header {
-  max-width: 760px;
-  margin-bottom: 36px;
-}
 /* The eyebrow over the title, and only that. The author line is a span and a
    direct child too, so it was being tracked out like a label: "por UesleiDev"
    with a tenth of an em between every letter. */
-.social-page-header > span:not(.list-detail-author),
 .list-detail-header > span:not(.list-detail-author) {
   display: flex;
   align-items: center;
@@ -542,15 +537,8 @@ and lists */
   font: 600 0.6875rem var(--interface-font-family);
   letter-spacing: 0.09em;
 }
-.social-page-header h1,
-.list-detail-header h1 {
-  margin-top: 9px;
-  color: var(--screen-white);
-  font-size: 1.75rem;
-  font-weight: 650;
-  letter-spacing: -0.045em;
-  text-wrap: balance;
-}
+/* The title is `pageHeadingClass` on the h1 itself (a list's, an edition's
+   and their skeletons'), the scale every in-app page title has. */
 .list-detail-author {
   display: inline-flex;
   align-items: center;
@@ -591,7 +579,6 @@ and lists */
 .list-detail-author > a:hover {
   color: var(--brand-blurple-bright);
 }
-.social-page-header p,
 .list-detail-header p {
   max-width: 620px;
   margin-top: 8px;
@@ -602,13 +589,6 @@ and lists */
      keeps their line breaks and still collapses the runs of spaces that a
      paste brings with it. */
   white-space: pre-line;
-}
-.social-page-header-actions {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  max-width: none;
-  gap: 24px;
 }
 .explore-layout {
   display: grid;

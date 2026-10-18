@@ -20,46 +20,6 @@
 /* The profile tab's cards (the details, the avatar, the banner and the
    showcase) are SettingsCard, drawn by utilities; only the fields inside the
    details form keep rules here. */
-.profile-birth-date-setting {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: 14px;
-  padding: 20px;
-  border: 1px solid var(--surface-border);
-  border-radius: 11px;
-  background: var(--console-panel);
-}
-.profile-birth-date-setting > span {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--control-border);
-  border-radius: 9px;
-  background: var(--console-inset);
-  color: var(--screen-dim);
-}
-.profile-birth-date-setting h2 {
-  margin: 0 0 7px;
-  font-size: 1rem;
-  font-weight: 600;
-}
-.profile-birth-date-setting strong {
-  display: block;
-  color: var(--screen-white);
-  font-size: 0.75rem;
-  font-weight: 560;
-  text-transform: capitalize;
-}
-.profile-birth-date-setting p {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 7px 0 0;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.5;
-}
 .profile-avatar-preview {
   display: grid;
   place-items: center;
@@ -113,7 +73,7 @@
   border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: 0;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-white);
   font-size: 0.75rem;
 }
@@ -619,7 +579,7 @@ header[data-context-actions] .profile-secondary-actions {
   );
   padding: 11px 14px;
   border: 1px solid var(--thought-line);
-  border-radius: 13px 13px 13px 4px;
+  border-radius: 12px 12px 12px 4px;
   background: var(--console-raised);
   color: var(--screen-white);
   transform-origin: left bottom;
@@ -809,7 +769,7 @@ header[data-context-actions] .profile-secondary-actions {
     align-items: start;
     gap: 13px;
     margin-top: -32px;
-    padding: 0 8px;
+    padding: 0;
   }
   .profile-identity {
     display: contents;
@@ -916,7 +876,7 @@ header[data-context-actions] .profile-secondary-actions {
     align-items: start;
     gap: 13px;
     margin-top: -32px;
-    padding: 0 8px;
+    padding: 0;
   }
   .profile-identity {
     display: contents;
@@ -1239,7 +1199,7 @@ header[data-context-actions] .profile-secondary-actions {
   border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: 0;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-white);
   font: 0.75rem/1.55 var(--interface-font-family);
 }
@@ -1588,7 +1548,7 @@ header[data-context-actions] .profile-secondary-actions {
   border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: 0;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-white);
   font: 0.75rem/1.5 var(--interface-font-family);
 }
@@ -1622,56 +1582,6 @@ header[data-context-actions] .profile-secondary-actions {
 .profile-subpage {
   max-width: 100%;
 }
-.profile-subpage-header {
-  max-width: 720px;
-  margin-bottom: 24px;
-}
-.profile-subpage-header > span {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--brand-blurple-bright);
-  font-size: 0.6875rem;
-  font-weight: 650;
-  letter-spacing: 0.09em;
-}
-.profile-subpage-header h1 {
-  margin-top: 8px;
-  color: var(--screen-white);
-  font-size: clamp(1.75rem, 4vw, 2.375rem);
-  font-weight: 660;
-  letter-spacing: -0.045em;
-  line-height: 1.08;
-  text-wrap: balance;
-}
-.profile-subpage-header p {
-  max-width: 600px;
-  margin-top: 9px;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  line-height: 1.6;
-}
-.profile-subpage-summary {
-  display: flex;
-  gap: 8px;
-  margin: -8px 0 26px;
-}
-.profile-subpage-summary > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 0 11px;
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  background: var(--console-inset);
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
-.profile-subpage-summary strong {
-  color: var(--screen-white);
-  font-size: 0.75rem;
-}
 .profile-connections-grid {
   display: grid;
   /* `min()` so a phone narrower than the minimum gets one column instead of
@@ -1697,7 +1607,7 @@ header[data-context-actions] .profile-secondary-actions {
   padding: 0 6px 0 12px;
   border: 1px solid var(--field-border);
   border-radius: 9px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-muted);
 }
 .profile-connections-search input[type="search"] {
@@ -1726,7 +1636,7 @@ header[data-context-actions] .profile-secondary-actions {
   min-height: 84px;
   padding: 14px;
   border: 1px solid var(--surface-border);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--console-panel);
   transition:
     transform var(--motion-quick) var(--ease-out),
@@ -1844,7 +1754,7 @@ header[data-context-actions] .profile-secondary-actions {
   }
   .profile-stats {
     display: flex;
-    margin: 0 0.25rem;
+    margin: 0;
     padding: 0.625rem 0;
   }
 
@@ -1860,11 +1770,6 @@ header[data-context-actions] .profile-secondary-actions {
 
   .profile-connections-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .profile-subpage-summary {
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 
   .profile-connection-card > a {
@@ -1884,7 +1789,7 @@ header[data-context-actions] .profile-secondary-actions {
   }
   .profile-stats {
     display: flex;
-    margin: 0 0.25rem;
+    margin: 0;
     padding: 0.625rem 0;
   }
   .profile-stats > a {
@@ -1954,7 +1859,7 @@ a.year-step:hover {
 .year-hero-card,
 .year-panel {
   border: 1px solid var(--surface-border);
-  border-radius: 13px;
+  border-radius: 12px;
   background: var(--console-panel);
 }
 .year-hero-card {
@@ -1976,25 +1881,12 @@ a.year-step:hover {
   color: var(--screen-muted);
   font-size: 0.75rem;
 }
-/* Three fixed columns held six cards. The grid says what it counts now, and
-   how many cards there are depends on what somebody's year had in it. */
-.year-stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
-  gap: 11px;
-  /* Wider than the gap above it: the headline and its numbers are one block,
-     and what follows them is another. */
-  margin-bottom: 24px;
-}
 /* A recap, waiting (ProfileSubpageSkeleton). The cards keep their own
    margins, so the spacing is the page's; the fill is every placeholder's. */
 .year-loading-body .year-hero-card,
 .year-loading-body .year-stat,
 .year-loading-body .year-panel {
   background: var(--skeleton-fill);
-}
-.year-loading-body .year-hero-card {
-  min-height: 200px;
 }
 .year-loading-body .year-stat {
   min-height: 88px;
@@ -2007,7 +1899,7 @@ a.year-step:hover {
   gap: 5px;
   padding: 15px 17px;
   border: 1px solid var(--surface-border);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--console-panel);
 }
 .year-stat small {
@@ -2024,10 +1916,6 @@ a.year-step:hover {
 .year-panel {
   margin-bottom: var(--year-gap);
   padding: var(--year-panel-pad);
-}
-.year-panel h2 {
-  color: var(--screen-white);
-  font-size: 0.875rem;
 }
 .year-panel > p {
   margin-top: 2px;
@@ -2257,9 +2145,6 @@ a.year-top-game:hover .year-top-copy strong {
     flex: 1 0 100%;
     margin-left: 0;
   }
-  .year-stat-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .year-columns {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2291,7 +2176,7 @@ a.year-top-game:hover .year-top-copy strong {
   align-items: center;
   padding: 12px;
   border: 1px solid color-mix(in srgb, #9146ff 42%, var(--shell-line));
-  border-radius: 14px;
+  border-radius: 12px;
   background:
     linear-gradient(
       100deg,
@@ -2501,7 +2386,7 @@ a.year-top-game:hover .year-top-copy strong {
   margin: 0;
   padding: 34px 26px;
   border: 1px solid var(--surface-border);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--console-panel);
   text-align: center;
 }
@@ -3004,7 +2889,7 @@ a.year-top-game:hover .year-top-copy strong {
   margin: 0;
   padding: 0;
   border: 1px solid var(--surface-border);
-  border-radius: 11px;
+  border-radius: 12px;
   list-style: none;
   overflow: hidden;
 }
@@ -3047,7 +2932,7 @@ a.year-top-game:hover .year-top-copy strong {
   padding: 2px;
   border: 1px solid var(--field-border);
   border-radius: 8px;
-  background: var(--console-inset);
+  background: var(--field-fill);
 }
 .send-minerals-stepper button {
   display: grid;

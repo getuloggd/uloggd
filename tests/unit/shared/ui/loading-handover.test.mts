@@ -335,8 +335,8 @@ test("loading files that can never render are gone", async () => {
 test("no wait state is named in English on every locale", async () => {
   for (const file of [
     "src/components/shared/content-detail-skeleton.tsx",
-    "src/features/activity/components/social-page-skeleton.tsx",
     "src/features/profile/components/profile-subpage-skeleton.tsx",
+    "src/app/[lang]/(platform)/game/[slug]/logs/loading.tsx",
   ])
     assert.doesNotMatch(await read(file), /aria-label="Loading/, file);
   const editor = await read(

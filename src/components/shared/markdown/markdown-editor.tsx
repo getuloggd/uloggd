@@ -845,12 +845,26 @@ export function MarkdownEditor({
             </button>
           ))}
         </div>
-        <span data-warning={lengthPercent > 90 || undefined}>
+        {/* Centred on the row, level with the fullscreen icon: stretched
+            like its neighbours, its text sat against the frame's top edge. */}
+        <span
+          className="ml-auto self-center text-10 text-muted tabular-nums data-warning:text-danger max-sm:hidden"
+          data-warning={lengthPercent > 90 || undefined}
+        >
           {value.length.toLocaleString(lang)}/{maxLength.toLocaleString(lang)}
         </span>
         <button
           type="button"
-          aria-label={fullscreen ? "Sair da tela cheia" : "Tela cheia"}
+          aria-label={
+            fullscreen
+              ? tri(
+                  lang,
+                  "Sair da tela cheia",
+                  "Exit fullscreen",
+                  "Salir de pantalla completa",
+                )
+              : tri(lang, "Tela cheia", "Fullscreen", "Pantalla completa")
+          }
           onClick={() => setFullscreen((current) => !current)}
           className="relative inline-flex min-w-8.5 items-center justify-center gap-1.5 px-2.25 text-[0.71875rem] font-[560] text-muted hover:text-dim max-sm:px-2"
         >
@@ -889,7 +903,8 @@ export function MarkdownEditor({
                   >
                     <strong className="min-w-5.5 text-12">H{level}</strong>
                     <span className="text-10 text-muted">
-                      {"#".repeat(level)} Título
+                      {"#".repeat(level)}{" "}
+                      {tri(lang, "Título", "Heading", "Encabezado")}
                     </span>
                   </DropdownMenu.Item>
                 ))}

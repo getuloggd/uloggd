@@ -14,7 +14,13 @@
     min-height: 100%;
     margin: 0;
     padding: 0;
-    background: var(--console-black);
+    /* The page's canvas, the colour the app's shell paints, so a page drawn
+       without the shell (the docs, the 404 for an address no route has)
+       and the strip the scrollbar's room leaves on a short page are the
+       site's own colour. It was --console-black, which in light (#e3e5e9)
+       is a step darker than the canvas (#f5f6f8): those pages looked dim
+       beside the rest of the site. */
+    background: var(--console-canvas);
     -webkit-font-smoothing: antialiased;
     scrollbar-gutter: stable;
     /* Anchor jumps and programmatic scrolls glide; route changes opt out with

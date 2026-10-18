@@ -85,15 +85,15 @@ export const consolePanelClass =
   "min-w-0 overflow-hidden rounded-12 border border-edge bg-panel";
 
 /**
- * A text field or note, the settings field's look: inset, the control
- * border, the accent on focus. Textareas grow with their text from the base
+ * A text field or note, the settings field's look: the field fill, the field
+ * outline, the accent on focus. Textareas grow with their text from the base
  * style, so nothing here fixes a height.
  */
 export const consoleFieldClass = cn(
-  "w-full min-w-0 rounded-8 border border-field bg-inset px-3 py-2.5 text-13 leading-normal text-fg outline-none",
+  "w-full min-w-0 rounded-8 border border-field bg-(--field-fill) px-3 py-2.5 text-13 leading-normal text-fg outline-none",
   "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover",
   "focus:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-  "disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger",
+  "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger",
 );
 
 /** A label over its field. */

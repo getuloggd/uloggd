@@ -2335,7 +2335,7 @@ export function StudioWorkspace({
                   <div
                     ref={canvasRef}
                     className={cn(
-                      "min-h-full bg-canvas lg:mx-auto lg:overflow-clip lg:rounded-14 lg:border lg:border-line lg:shadow-[0_10px_40px_var(--shadow-soft)]",
+                      "min-h-full bg-canvas lg:mx-auto lg:overflow-clip lg:rounded-16 lg:border lg:border-line lg:shadow-[0_10px_40px_var(--shadow-soft)]",
                       !measured && "invisible",
                     )}
                     style={

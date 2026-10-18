@@ -16,6 +16,10 @@ import {
 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { EmptyState } from "@/components/shared/empty-state";
+import {
+  PageHeader,
+  sectionTitleClass,
+} from "@/components/shared/page-sections";
 import { ShareButton } from "@/components/shared/share-button";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
@@ -25,6 +29,11 @@ import {
 import { readTaste, tasteIsWorthDrawing } from "@/features/stats/stats-taste";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { getPublicProfile } from "@/features/profile/server/profiles";
+import {
+  recapEightFiguresClass,
+  recapPanelFiguresClass,
+} from "@/features/profile/recap-classes";
+import { formatRating } from "@/features/reviews/review-rating";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
 import "@/features/profile/styles/profile.css";
@@ -364,10 +373,11 @@ export default async function ProfileStatsPage({ params }: Props) {
         {
           icon: <Star size={13} />,
           label: tri(lang, "Nota média", "Average rating", "Nota media"),
+          // The library's stars, out of five as they are given, the way a
+          // year's recap and a list's average write them. Written out of
+          // ten here, it put 8/10 beside a year's 3,9/5 for the same person.
           value: totals.rating_average
-            ? `${(totals.rating_average / 10).toLocaleString(lang, {
-                maximumFractionDigits: 1,
-              })}/10`
+            ? formatRating(totals.rating_average, "stars_5", lang)
             : "-",
         },
         {
@@ -385,21 +395,42 @@ export default async function ProfileStatsPage({ params }: Props) {
       ]
     : [];
 
+  const empty = !played && !totals?.library;
+
   return (
     <main className="social-page profile-subpage year-wrapped">
-      <header className="profile-subpage-header">
-        <h1>{tri(lang, "Os números", "The numbers", "Los números")}</h1>
-        <p>
-          {tri(
-            lang,
-            "Tudo que já passou por aqui, somado. Só o que você pode ver entra na conta.",
-            "Everything that has been through here, added up. Only what you can see is counted.",
-            "Todo lo que pasó por aquí, sumado. Solo lo que puedes ver entra en la cuenta.",
-          )}
-        </p>
-      </header>
+      {/* Sharing sits where a year's recap has it, at the end of the row
+          over the figures (the whole width on a phone), rather than across
+          the headline card. */}
+      <PageHeader
+        title={tri(lang, "Os números", "The numbers", "Los números")}
+        lead={tri(
+          lang,
+          "Tudo que já passou por aqui, somado. Só o que você pode ver entra na conta.",
+          "Everything that has been through here, added up. Only what you can see is counted.",
+          "Todo lo que pasó por aquí, sumado. Solo lo que puedes ver entra en la cuenta.",
+        )}
+        actions={
+          empty ? undefined : (
+            <ShareButton
+              className="max-sm:flex-1"
+              title={`@${profile.username} · uloggd`}
+              text={tri(
+                lang,
+                `Os números de @${profile.username} no uloggd`,
+                `@${profile.username}'s numbers on uloggd`,
+                `Los números de @${profile.username} en uloggd`,
+              )}
+              label={t.share}
+              copiedLabel={t.linkCopied}
+              lang={lang}
+            />
+          )
+        }
+        className="mb-6"
+      />
 
-      {!played && !totals?.library ? (
+      {empty ? (
         <EmptyState
           title={tri(
             lang,
@@ -412,7 +443,7 @@ export default async function ProfileStatsPage({ params }: Props) {
       ) : (
         <>
           <section className="year-hero-card">
-            <h2>
+            <h2 className={sectionTitleClass}>
               {totals?.first_played
                 ? tri(
                     lang,
@@ -430,22 +461,9 @@ export default async function ProfileStatsPage({ params }: Props) {
                 `${totals?.library.toLocaleString(lang)} juegos en la biblioteca, ${totals?.rated.toLocaleString(lang)} con nota, ${totals?.reviews.toLocaleString(lang)} ${totals?.reviews === 1 ? "reseña escrita" : "reseñas escritas"}.`,
               )}
             </p>
-            <ShareButton
-              className="content-share-action"
-              title={`@${profile.username} · uloggd`}
-              text={tri(
-                lang,
-                `Os números de @${profile.username} no uloggd`,
-                `@${profile.username}'s numbers on uloggd`,
-                `Los números de @${profile.username} en uloggd`,
-              )}
-              label={t.share}
-              copiedLabel={t.linkCopied}
-              lang={lang}
-            />
           </section>
 
-          <div className="year-stat-grid">
+          <div className={recapEightFiguresClass}>
             {cards.map((card) => (
               <div className="year-stat" key={card.label}>
                 <small>
@@ -458,7 +476,9 @@ export default async function ProfileStatsPage({ params }: Props) {
 
           {years.length > 0 && (
             <section className="year-panel">
-              <h2>{tri(lang, "Ano a ano", "Year by year", "Año a año")}</h2>
+              <h2 className={sectionTitleClass}>
+                {tri(lang, "Ano a ano", "Year by year", "Año a año")}
+              </h2>
               <p>
                 {tri(
                   lang,
@@ -501,7 +521,7 @@ export default async function ProfileStatsPage({ params }: Props) {
 
           {peakWeekday > 0 && (
             <section className="year-panel">
-              <h2>
+              <h2 className={sectionTitleClass}>
                 {tri(
                   lang,
                   "Os dias da semana",
@@ -544,7 +564,7 @@ export default async function ProfileStatsPage({ params }: Props) {
           <div className="year-columns">
             {topGames.length > 0 && (
               <section className="year-panel">
-                <h2>
+                <h2 className={sectionTitleClass}>
                   {tri(
                     lang,
                     "Onde o tempo foi",
@@ -601,8 +621,8 @@ export default async function ProfileStatsPage({ params }: Props) {
 
             {(stats?.platforms.length ?? 0) > 0 && (
               <section className="year-panel">
-                <h2>
-                  <Monitor size={14} aria-hidden />{" "}
+                <h2 className={sectionTitleClass}>
+                  <Monitor size={16} aria-hidden />
                   {tri(lang, "Onde jogou", "Played on", "Dónde jugó")}
                 </h2>
                 <p>
@@ -643,7 +663,7 @@ export default async function ProfileStatsPage({ params }: Props) {
             <div className="year-columns">
               {shelves.map((shelf) => (
                 <section className="year-panel" key={shelf.title}>
-                  <h2>{shelf.title}</h2>
+                  <h2 className={sectionTitleClass}>{shelf.title}</h2>
                   <p>{shelf.blurb}</p>
                   <ol className="year-genres">
                     {shelf.rows.map((row) => (
@@ -674,8 +694,9 @@ export default async function ProfileStatsPage({ params }: Props) {
             <div className="year-columns">
               {tastePanels.map((panel) => (
                 <section className="year-panel" key={panel.key}>
-                  <h2>
-                    <Tags size={14} aria-hidden /> {panel.title}
+                  <h2 className={sectionTitleClass}>
+                    <Tags size={16} aria-hidden />
+                    {panel.title}
                   </h2>
                   <p>
                     {tri(
@@ -726,7 +747,9 @@ export default async function ProfileStatsPage({ params }: Props) {
               Only once there are a few: two runs is not a pattern. */}
           {(stats?.runs.total ?? 0) >= 3 && (
             <section className="year-panel">
-              <h2>{tri(lang, "As jornadas", "The runs", "Los recorridos")}</h2>
+              <h2 className={sectionTitleClass}>
+                {tri(lang, "As jornadas", "The runs", "Los recorridos")}
+              </h2>
               <p>
                 {tri(
                   lang,
@@ -735,7 +758,7 @@ export default async function ProfileStatsPage({ params }: Props) {
                   "Cada recorrido es un paso por un juego, no un juego.",
                 )}
               </p>
-              <div className="year-stat-grid">
+              <div className={recapPanelFiguresClass}>
                 {runCards.map((card) => (
                   <div className="year-stat" key={card.label}>
                     <small>
@@ -750,7 +773,7 @@ export default async function ProfileStatsPage({ params }: Props) {
 
           {peakRating > 0 && (
             <section className="year-panel">
-              <h2>
+              <h2 className={sectionTitleClass}>
                 {tri(
                   lang,
                   "Como as notas caem",
@@ -766,6 +789,9 @@ export default async function ProfileStatsPage({ params }: Props) {
                   "Dos personas con la misma media no puntúan igual.",
                 )}
               </p>
+              {/* A bucket is a tenth of the 0-100 a rating is stored in, so
+                  one per half star the library's stars can give: drawn as
+                  the stars, 0,5 to 5, as the average above is. */}
               <div className="year-month-chart" data-span>
                 {Array.from({ length: 10 }, (_, index) => {
                   const bucket = index + 1;
@@ -776,7 +802,7 @@ export default async function ProfileStatsPage({ params }: Props) {
                   return (
                     <div className="year-month-col" key={bucket}>
                       <Tooltip
-                        label={`${bucket}/10: ${games.toLocaleString(lang)} ${
+                        label={`${formatRating(bucket * 10, "stars_5", lang)}: ${games.toLocaleString(lang)} ${
                           games === 1 ? t.gameLower : t.gamesLower
                         }`}
                       >
@@ -791,7 +817,7 @@ export default async function ProfileStatsPage({ params }: Props) {
                           />
                         </div>
                       </Tooltip>
-                      <small>{bucket}</small>
+                      <small>{(bucket / 2).toLocaleString(lang)}</small>
                     </div>
                   );
                 })}

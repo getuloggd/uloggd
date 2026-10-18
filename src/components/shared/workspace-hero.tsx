@@ -2,6 +2,7 @@ import { getMediaUrl } from "@/features/media/media-url";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/shared/avatar";
+import { pageHeadingClass } from "@/components/shared/page-sections";
 import { cn } from "@/shared/utils/utils";
 
 export type WorkspaceProfile = {
@@ -47,16 +48,19 @@ export const heroFrameClass =
   "relative overflow-hidden border-b border-line bg-panel";
 
 /**
- * What the hero holds, at the body's gutters. On a phone it is as tall as
- * that, with the same room above it on every page (the title 92px from the
- * top, under the header, where the archive's always was): the lists opened
- * right under the header and the library a hundred pixels lower, because
- * one had outgrown a fixed 348px and the other had not. From 621px it is at
- * least 344px with what it holds at the bottom, and from 1024px the counters
- * sit to the right of the words.
+ * What the hero holds, at the body's gutters, and as tall as that at every
+ * width, banner or not. It opens where a `PageHeader` page opens, 20px under
+ * the header (`pageColumnClass`'s top): the frame is pulled up behind the
+ * header (64px on a phone, 76px from 621px, `workspacePageClass`), so the
+ * top padding is that and the 20px. From 621px it was at least 344px with
+ * what it holds at the bottom, which without a banner left a 150px empty
+ * band over the title (owner's decision of 2026-10-18); a banner now fills
+ * the hero it has, and the page's loading state, which cannot know whether
+ * there is one, lands at the same height either way. From 1024px the
+ * counters sit to the right of the words, both from the top.
  */
 export const heroContentClass =
-  "relative z-1 grid min-w-0 content-end items-end gap-4 px-3 pt-23 pb-5 sm:min-h-86 sm:px-6 sm:pt-30 sm:pb-8.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6 lg:px-8";
+  "relative z-1 grid min-w-0 items-start gap-4 px-3 pt-21 pb-5 sm:px-6 sm:pt-24 sm:pb-8.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6 lg:px-8";
 
 /**
  * The avatar beside the words and centred on them, and the owner's action
@@ -72,12 +76,12 @@ export const heroAvatarClass =
   "border border-control bg-raised text-20 text-fg max-sm:size-12 max-sm:text-17";
 
 /**
- * The title. A banner hero keeps its larger clamp (30px on a phone, up to
- * 42px) at the weight of every in-app title; its line is as tall as its
- * type, which the loading state draws exactly.
+ * The title: every in-app page's (`pageHeadingClass`), 28px on a phone and
+ * 30px from 621px at weight 660, on lines of 32px and then 36px, which the
+ * loading state draws exactly. The workspaces kept a clamp of their own up
+ * to 42px until 2026-10-18, beside 30px titles on Settings and Arcade.
  */
-export const heroTitleClass =
-  "m-0 min-w-0 text-[clamp(1.875rem,4vw,2.625rem)] leading-none font-[660] tracking-[-0.05em] text-balance text-fg";
+export const heroTitleClass = pageHeadingClass;
 
 /** The sentence under the title: 10px below it, 12px type on 1.65 lines. */
 export const heroLeadClass =
@@ -116,11 +120,11 @@ export const heroStatValueClass =
 
 /**
  * One line of a named title on a phone. A single line cut with an ellipsis
- * can take room above and below inside its box (the title's lines are as
- * tall as its type, so accents and the tails of g, p and q reach past them)
- * with no next line for that room to uncover, which a clamp to two lines
- * could not: its padding showed the top of the third. The margins take the
- * room back, so each line is still 30px.
+ * can take room above and below inside its box (accents and the tails of g,
+ * p and q reach past a line only 4px taller than the type) with no next line
+ * for that room to uncover, which a clamp to two lines could not: its
+ * padding showed the top of the third. The margins take the room back, so
+ * each line is still 32px.
  */
 const NAMED_LINE = "-my-[0.15em] truncate py-[0.15em]";
 
@@ -175,12 +179,13 @@ export function WorkspaceHero({
    * draws on two lines on a phone (`WorkspaceHeroSkeleton named`). There it
    * is always those two lines: the title's own words on one, the name on the
    * other, cut with an ellipsis when it is long (a display name can be 80
-   * characters, three or four lines at 30px) and on its own line when it is
+   * characters, three or four lines at 28px) and on its own line when it is
    * short, so the archive under the hero lands where it waited either way.
    * The h1 still holds the whole title, which is what a screen reader reads,
-   * and the whole name is on the profile. From 621px it is one title again
-   * and nothing is cut: there the hero's minimum height (344px) holds the
-   * extra lines.
+   * and the whole name is on the profile. From 621px it is the whole title
+   * on one line, cut the same way when the row is too short for it: the
+   * hero is as tall as what it holds, so a title that broke onto a second
+   * line there would push the archive down from where it waited.
    *
    * The owner's own page says so in one line ("Sua biblioteca", "Suas
    * listas"); anybody else's names its owner.
@@ -244,8 +249,9 @@ export function WorkspaceHero({
 }
 
 /**
- * A named title: the whole title as one line of text from 621px; on a phone,
- * a grid of its two lines in the order its language puts them. Grid items
+ * A named title: the whole title as one line of text from 621px, cut with an
+ * ellipsis when it is longer than the row; on a phone, a grid of its two
+ * lines in the order its language puts them. Grid items
  * keep their own margins (two blocks would merge the lines' negative ones).
  * The lines are hidden from screen readers, which read the whole title from
  * the text beside them as one sentence, whatever boxes the lines are drawn
@@ -269,7 +275,9 @@ function NamedHeading({ title }: { title: NamedTitle }) {
   );
   return (
     <h1 className={heroTitleClass}>
-      <span className="max-sm:sr-only">{`${before}${title.name}${after}`}</span>
+      <span className={cn(NAMED_LINE, "block max-sm:sr-only")}>
+        {`${before}${title.name}${after}`}
+      </span>
       <span className="hidden grid-cols-1 max-sm:grid" aria-hidden="true">
         {wordsFirst ? words : name}
         {wordsFirst ? name : words}

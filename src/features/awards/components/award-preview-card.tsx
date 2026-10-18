@@ -15,6 +15,7 @@ import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { visibilityLabel } from "@/features/privacy/visibility";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import type { AwardPreview } from "@/features/awards/awards";
+import { ListPreviewBoard } from "@/features/lists/components/list-preview-card";
 import "@/features/awards/styles/award-preview.css";
 
 /**
@@ -34,8 +35,9 @@ const ROW_COLORS = ["#f5c84b", "#5b8def", "#e46a8a", "#45c08a"];
  * categories, 2 winners". Every other thing somebody makes on this site is
  * previewed by what is in it, and a tierlist's board is the shape closest to
  * an award's: rows of covers, each row a category, the winner first. It wears
- * the same classes as a list card, so it sits in the same grid and is the same
- * size as one, with the same byline and the same likes and comments under it.
+ * the same classes as a list card and draws the same board
+ * (`ListPreviewBoard`), so it sits in the same grid and is the same size as
+ * one, with the same byline and the same likes and comments under it.
  */
 export function AwardPreviewCard({
   award,
@@ -68,32 +70,19 @@ export function AwardPreviewCard({
         data-context-link
         href={`/${lang}/awards/${award.public_id}`}
       >
-        <span className="list-preview-tiers" aria-hidden>
-          {award.rows.length ? (
-            award.rows.map((row, index) => (
-              <span className="list-preview-tier" key={`${row.name}-${index}`}>
-                <span
-                  className="list-preview-tier-swatch"
-                  style={{ background: ROW_COLORS[index % ROW_COLORS.length] }}
-                />
-                <span className="list-preview-tier-covers">
-                  {row.covers.map((cover) => (
-                    <span
-                      key={cover.id}
-                      data-winner={cover.id === row.winner || undefined}
-                    >
-                      <SafeImage src={cover.url} alt="" fill sizes="40px" />
-                    </span>
-                  ))}
-                </span>
-              </span>
-            ))
-          ) : (
-            <span className="list-preview-blank">
-              <Trophy size={22} />
-            </span>
-          )}
-        </span>
+        <ListPreviewBoard
+          rows={award.rows.map((row, index) => ({
+            key: `${row.name}-${index}`,
+            color: ROW_COLORS[index % ROW_COLORS.length],
+            covers: row.covers.map((cover) => ({
+              key: String(cover.id),
+              url: cover.url,
+              winner: cover.id === row.winner,
+            })),
+          }))}
+          empty={<Trophy size={22} />}
+          draft={draft}
+        />
         <span className="list-preview-name">{withEmoji(award.name)}</span>
       </Link>
       {showAuthor && (

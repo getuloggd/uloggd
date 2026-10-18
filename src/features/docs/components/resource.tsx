@@ -14,8 +14,11 @@ export function Resource({ slug, lang }: { slug: string; lang: UiLang }) {
   if (!resource)
     throw new Error(`the documentation asks for a resource named ${slug}`);
 
+  // One column that is never wider than the page (grid-cols-1 is
+  // minmax(0, 1fr)): a card holds the page's width, and a wide table or
+  // example scrolls inside its own box instead of pushing the card out.
   return (
-    <div className="docs-endpoints">
+    <div className="mt-2 grid grid-cols-1 gap-4.5">
       {resource.endpoints.map((endpoint) => (
         <EndpointCard
           key={endpoint.method + endpoint.path}

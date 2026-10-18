@@ -367,7 +367,7 @@ export function QirvoxExplainer({ lang }: { lang: UiLang }) {
           {examples.map((example) => (
             <li key={example.query}>
               <Link
-                className="flex h-full flex-col gap-3 rounded-14 border border-line bg-panel p-4 text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
+                className="flex h-full flex-col gap-3 rounded-12 border border-line bg-panel p-4 text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
                 href={`/${lang}/search?q=${encodeURIComponent(example.query)}`}
                 data-ui
               >
@@ -410,7 +410,7 @@ export function QirvoxExplainer({ lang }: { lang: UiLang }) {
             "Cinco etapas, en milisegundos",
           )}
         />
-        <ol className="grid gap-px overflow-hidden rounded-14 border border-line bg-line md:grid-cols-5">
+        <ol className="grid gap-px overflow-hidden rounded-12 border border-line bg-line md:grid-cols-5">
           {pipeline.map((stage, index) => (
             <li key={stage.title} className="flex flex-col gap-4 bg-panel p-5">
               <div className="flex items-center justify-between">
@@ -449,7 +449,7 @@ export function QirvoxExplainer({ lang }: { lang: UiLang }) {
           {metrics.map((metric) => (
             <div
               key={metric.value}
-              className="flex flex-col gap-2 rounded-14 border border-line bg-panel p-5"
+              className="flex flex-col gap-2 rounded-12 border border-line bg-panel p-5"
             >
               <dd className="order-first text-[clamp(1.875rem,4vw,2.5rem)] leading-none font-[760] tracking-[-0.04em] text-brand-bright">
                 {metric.value}
@@ -491,7 +491,7 @@ export function QirvoxExplainer({ lang }: { lang: UiLang }) {
           {production.map((part) => (
             <li
               key={part.title}
-              className="flex gap-4 rounded-14 border border-line bg-panel p-5"
+              className="flex gap-4 rounded-12 border border-line bg-panel p-5"
             >
               <IconTile icon={part.icon} />
               <div className="flex min-w-0 flex-col gap-1.5">

@@ -342,7 +342,7 @@ html[data-sidebar-collapsed] {
   width: min(420px, calc(100vw - 28px));
   padding: 22px;
   border: 1px solid var(--control-border);
-  border-radius: 14px;
+  border-radius: 16px;
   outline: 0;
   background: var(--overlay-panel);
   box-shadow: 0 24px 70px var(--overlay-shadow);
@@ -427,7 +427,7 @@ html[data-sidebar-collapsed] {
     border-right: 0;
     border-bottom: 0;
     border-left: 0;
-    border-radius: 14px 14px 0 0;
+    border-radius: 16px 16px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
     transform-origin: center bottom;
   }

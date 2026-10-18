@@ -35,3 +35,12 @@ export const gameSectionCountClass =
  * row stays its title's line, which is what the route's placeholder draws.
  */
 export const gameSectionLinkClass = cn(sectionLinkClass, "-my-2");
+
+/**
+ * The page's sides, every page's gutters (`pageColumnClass`): 12px on a
+ * phone, 24px from 621px, 32px from 1024px, on the stage and on the tabs
+ * under it, so the cover and the panels start on one line. The stage had
+ * 24px (20px under 1101px, 14px on a phone) and the tabs 16px (10px on a
+ * phone).
+ */
+export const gameGutterClass = "px-3 sm:px-6 lg:px-8";

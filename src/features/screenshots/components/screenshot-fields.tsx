@@ -15,14 +15,15 @@ export const SHOT_DESCRIPTION_MAX = 2200;
 export const shotFieldLabelClass = "text-11 font-semibold text-dim";
 
 /**
- * A text field: inset, the 3:1 field outline, the accent ring on focus. The
- * base style grows a textarea with its text, so nothing here fixes a height.
+ * A text field: the field fill, the 3:1 field outline, the accent ring on
+ * focus. The base style grows a textarea with its text, so nothing here
+ * fixes a height.
  */
 export const shotTextFieldClass = cn(
-  "w-full min-w-0 rounded-8 border border-field bg-inset px-3 py-2.5 text-13 leading-[1.55] text-fg outline-none",
+  "w-full min-w-0 rounded-8 border border-field bg-(--field-fill) px-3 py-2.5 text-13 leading-[1.55] text-fg outline-none",
   "transition-colors duration-(--motion-quick) placeholder:text-muted hover:not-focus:border-field-hover",
   "focus:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-  "disabled:cursor-not-allowed disabled:opacity-60",
+  "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60",
 );
 
 export function ShotDescriptionField({

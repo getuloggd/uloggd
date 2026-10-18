@@ -43,7 +43,7 @@
     margin: 0;
     padding: 0;
     overflow-x: clip;
-    background: var(--console-black);
+    background: var(--console-canvas);
     color: var(--screen-white);
     font-family: var(--interface-font-family);
     /* Contextual alternates off. Inter's turn an x between two digits into a

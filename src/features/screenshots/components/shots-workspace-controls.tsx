@@ -84,7 +84,7 @@ export function ShotsWorkspaceControls({
       <form
         role="search"
         className={cn(
-          "flex min-h-11 min-w-0 items-center gap-2 rounded-9 border border-field bg-inset py-0.75 pr-0.75 pl-3 text-muted",
+          "flex min-h-11 min-w-0 items-center gap-2 rounded-9 border border-field bg-(--field-fill) py-0.75 pr-0.75 pl-3 text-muted",
           "transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand",
           "has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
         )}

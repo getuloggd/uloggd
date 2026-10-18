@@ -11,6 +11,7 @@ import { Suspense } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import { FolderClosed, LayoutGrid, Layers3, ListOrdered } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
+import { pageHeadingClass } from "@/components/shared/page-sections";
 import { LikeButton } from "@/components/shared/like-button";
 import { RecordView } from "@/features/games/components/record-view";
 import { ShareButton } from "@/components/shared/share-button";
@@ -46,6 +47,7 @@ import { hasLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { contentKey } from "@/shared/utils/public-id";
 import { slugTitle } from "@/shared/utils/slug-title";
+import { cn } from "@/shared/utils/utils";
 
 type Props = PageProps<"/[lang]/lists/[id]">;
 
@@ -391,7 +393,7 @@ export default async function ListPage({ params, searchParams }: Props) {
       <main className="social-page">
         {user && <RecordView type="list" listId={list.id} />}
         <header className="list-detail-header">
-          <h1>{list.name}</h1>
+          <h1 className={cn(pageHeadingClass, "mt-2.25")}>{list.name}</h1>
           <ListAuthor
             owner={owner}
             lang={lang}
@@ -529,7 +531,7 @@ export default async function ListPage({ params, searchParams }: Props) {
     <main className="social-page">
       {user && <RecordView type="list" listId={list.id} />}
       <header className="list-detail-header">
-        <h1>{list.name}</h1>
+        <h1 className={cn(pageHeadingClass, "mt-2.25")}>{list.name}</h1>
         <ListAuthor
           owner={owner}
           lang={lang}

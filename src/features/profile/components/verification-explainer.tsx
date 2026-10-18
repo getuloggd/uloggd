@@ -181,7 +181,7 @@ export function VerificationExplainer({ lang }: { lang: UiLang }) {
           {principles.map((principle) => (
             <li
               key={principle.title}
-              className="flex flex-col gap-4 rounded-14 border border-line bg-panel p-5"
+              className="flex flex-col gap-4 rounded-12 border border-line bg-panel p-5"
             >
               <IconTile icon={principle.icon} />
               <div className="flex flex-col gap-1.5">
@@ -227,7 +227,7 @@ export function VerificationExplainer({ lang }: { lang: UiLang }) {
             </li>
           ))}
         </ol>
-        <div className="flex flex-col items-start gap-4 rounded-14 border border-line bg-panel p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col items-start gap-4 rounded-12 border border-line bg-panel p-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex max-w-[620px] gap-3 text-13 leading-relaxed text-dim">
             <ShieldAlert
               className="mt-0.5 flex-none text-warning"

@@ -188,29 +188,33 @@ is a call into the shared one, never a copy.
 
 **Radius tiers.** Two for surfaces, two for what sits in them:
 
-| Radius                    | For                                                                                                                                     |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `rounded-16`              | standalone frames: the sign-in card, the portal's groups, dialogs, a page-level empty state, `IconTile`'s large square                  |
-| `rounded-12`              | cards and panels inside the app: Settings, the console, profile blocks, game sections, list and library cards, an empty state in a page |
-| `rounded-9`               | a row inside a card (`settingsRowClass`)                                                                                                |
-| `rounded-8`, `rounded-10` | controls: 8 at the small and middle sizes, 10 at the large one                                                                          |
+| Radius                    | For                                                                                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `rounded-16`              | standalone frames: the sign-in card, the portal's groups, dialogs, a page-level empty state, `IconTile`'s large square                                                                                                         |
+| `rounded-12`              | cards and panels inside the app: Settings, the console, profile blocks, game sections, list and library cards, an empty state in a page, the long-form pages' cards, a floating notice (the cookie banner, the install prompt) |
+| `rounded-9`               | a row inside a card (`settingsRowClass`)                                                                                                                                                                                       |
+| `rounded-8`, `rounded-10` | controls: 8 at the small and middle sizes, 10 at the large one                                                                                                                                                                 |
 
-11, 13 and 14 are retired: a box being touched moves to its tier.
+11, 13 and 14 are retired, and since 2026-10-18 none is left: a card went to
+12, a dialog or a standalone frame (the age gate's card, Studio's canvas,
+the legacy dialogs and their phone sheets) to 16, and a field to its
+control's 10 (the search page's box, the Markdown editor's frame).
 
-**Titles.** An in-app page without a banner (Settings, Moderação, Rascunhos,
-Conexões, the search page, the developer portal, Arcade) opens with
-`PageHeader` (`components/shared/page-sections.tsx`): its title in
-`pageHeadingClass`, 28px on a phone and 30px from 621px at weight 660, an
-optional lead (`pageLeadClass`), and optional actions at the end of the row
-from 621px. Its loading state draws `PageHeaderSkeleton`, whose lines are the
-title's (32px, then 36px) and the lead's (24px). Banner heroes (`WorkspaceHero`
-on the library, lists, reviews, captures, wallet and awards, and the
-profile's) keep their larger clamp: the owner's decision covered the pages
-without a banner, and these open on the person's banner under a scrim.
-`WorkspaceHero`'s is `heroTitleClass`, 30px on a phone up to 42px at the
-same weight. The long-form editorial pages (Sobre, Segurança, Marca,
-Desenvolvedores, Verificação, Qirvox) keep the display title,
-`pageTitleClass`. A section inside a page is titled with `sectionTitleClass`
+**Titles.** Every in-app page title is `pageHeadingClass`
+(`components/shared/page-sections.tsx`), 28px on a phone and 30px from 621px
+at weight 660, on lines of 32px and then 36px. A page without a banner
+(Settings, Moderação, Rascunhos, Conexões, the search page, the developer
+portal, Arcade) opens with `PageHeader`: that title, an optional lead
+(`pageLeadClass`), and optional actions at the end of the row from 621px.
+Its loading state draws `PageHeaderSkeleton`, whose lines are the title's
+and the lead's (24px). The workspaces' hero (`WorkspaceHero` on the
+library, lists, reviews, captures, wallet and awards) takes the same title,
+`heroTitleClass` being `pageHeadingClass` (the owner's decision of
+2026-10-18, "resolver tudo que tá errado e inconsistente"; it had a clamp of
+its own up to 42px, beside 30px titles on Settings and Arcade). The
+profile's own hero keeps its larger name. The long-form editorial pages
+(Sobre, Segurança, Marca, Desenvolvedores, Verificação, Qirvox) keep the
+display title, `pageTitleClass`. A section inside a page is titled with `sectionTitleClass`
 (17px, 18px from 621px, weight 630, an icon before it muted), in a
 `sectionRowClass` row whose other end is the "Ver tudo" link
 (`sectionLinkClass`).
@@ -242,8 +246,20 @@ since there a removal is one decision among several and never the loudest.
 
 **Fields** (`components/ui/field.ts`). `fieldClass({ size })` for a text
 field or a textarea, `md` 40px in a toolbar or filter row and `lg` 44px in
-a form (the default), on `bg-inset` with the 3:1 `border-field`, focus drawn
-by one ring, `outline-brand-bright` with `outline-solid`. The height is a
+a form (the default), filled with `--field-fill` (`bg-(--field-fill)`) with
+the 3:1 `border-field`, focus drawn by one ring, `outline-brand-bright` with
+`outline-solid`. The fill is the inset well in the dark themes and white in
+light (2026-10-18): light's grey well was the look of its disabled
+controls, so a text box, a select and the code cells read as switched off.
+A disabled field takes the well back as well as fading, and light's outline
+went from 55% to 58% to hold 3:1 over white on a hovered row. A field
+written in an area's own classes moves onto the token when it is touched,
+as do the choice cards that draw a radio's options; such a field that can
+be disabled takes `disabled:bg-inset` with it (a legacy rule, its own
+`:disabled` rule). A choice card (`settingsChoiceClass`) is edged in
+`--choice-border`: the quiet card edge in the dark themes, where its fill is
+darker than the card around it, and the field's outline in light, where a
+white box on a white card has nothing else to show it. The height is a
 minimum, so a textarea still grows from the base style. `fieldLabelClass` is
 the label around a field, semibold; the field states its own weight (400),
 as does each size of the select trigger, because base.css gives inputs and
@@ -286,7 +302,10 @@ itself or on a box inside it, and a caller's utilities reach the item.
 
 **Small labels.** `eyebrowClass` (`components/ui/eyebrow.ts`) is the small
 heading in capitals over a value, Settings' fact-card label; a short state
-beside a name is `statusPillClass`.
+beside a name is `statusPillClass`. A count beside a tab's or an option's
+label is `tabCountClass`, the accent's fill; given `count` and it is 0, the
+badge is quiet (the muted text on the hover grey) and stays, since an empty
+tab is worth knowing about but not as loud as a full one.
 
 **Empty states** (`components/shared/empty-state.tsx`). `EmptyState` with
 `variant="page"` when the empty thing is the page's whole content: a dashed
@@ -312,13 +331,22 @@ waiting as `WorkspaceHeroSkeleton` in the same classes) and one body
 scrim, the round `Avatar` beside the title and its sentence, the owner's
 action under them, and the frosted counters (`WorkspaceHeroStats`), with the
 library's "who can see it" above them through `side`. On a phone it is as
-tall as what it holds, with the same room above it on every page; from
-621px it is at least 344px. The title says whose the page is the same way
+tall as what it holds at every width, banner or not, and opens 20px under
+the header, where a `PageHeader` page's title is; from 1024px the counters
+sit beside the words, both from the top. It had a 344px minimum from 621px,
+which without a banner left a 150px empty band over the title; the page's
+loading state cannot know whether there is a banner, so the hero has one
+height either way. The title says whose the page is the same way
 everywhere: "Sua biblioteca", "Suas listas", "Suas avaliações" (one line) to
-the owner, "Biblioteca de {name}" (a `NamedTitle`, two lines on a phone) to
-anybody else, and the page's loading state draws the same for each
-(`useOwnPageSkeleton`). A filter row on these pages is `FilterSelect`, what
-it filters named inside the trigger and kept on a phone.
+the owner, "Biblioteca de {name}" (a `NamedTitle`, two lines on a phone, one
+from 621px, cut with an ellipsis when the name is long) to anybody else, and
+the page's loading state draws the same for each (`useOwnPageSkeleton`). A
+filter row on these pages, the awards' included, is `FilterSelect`, what it
+filters named inside the trigger and kept on a phone. A list card's picture
+is one frame whatever the list is (`listPreviewFrameClass`, the card's width
+at 5:2 and 7px under it, in `list-preview-card.tsx`): a collection's fan,
+and a tierlist's or an edition's board (`ListPreviewBoard`), so cards side
+by side keep their titles on one line.
 
 **Gutters.** Every page's side margin is `pageColumnClass`'s: 12px on a
 phone, 24px from 621px, 32px from 1024px. The workspace body, the hero's
@@ -477,6 +505,14 @@ carry their own `.grid` or `.px-3`, and whichever sheet loads later wins over
 the other's variants, in both directions: layering one under the other only
 moves the breakage. Don't add a second precompiled Tailwind sheet.
 
+The root, the body and fumadocs's background (`--color-fd-background`) are
+the canvas the app's shell paints (`--console-canvas`), so a page drawn
+without the shell, the docs and the 404 for an address no route has, is
+the site's colour (2026-10-18; they were `--console-black`, in light a grey
+step darker than every other page). `bg-page` keeps that darker tone for
+what is drawn over the whole screen on purpose: the editors' and the
+player's frames, the splash, the picture viewer.
+
 `globals.css` and `profile.css` (imported right after it by the locale
 layout) reach the browser as two files, and the bundlers link them in
 opposite orders: webpack put `profile.css` first, Turbopack puts it last. A
@@ -613,7 +649,10 @@ in `app-screen.tsx`, the page variant drawn with its own h1, since its
 title is the page's. `CommentAvatar`, the list collaborators and the
 console's parties draw `Avatar`; `PartyAvatar`, `PersonAvatar`,
 `.profile-comment-avatar` and `.list-person-avatar` are gone. The Arcade
-directory's cards and the store page's panels are at 12px.
+directory's cards and the store page's panels are at 12px, the store page's
+card titles are `sectionTitleClass`, and the directory's search is the
+shared search box (44px, the field outline, the clear link and
+`SearchSubmit` inside it), as on Captures and the lists.
 
 Provider marks: Google, Discord, Twitch and Steam are drawn from one module,
 `components/shared/provider-icons.tsx`, by the login page, "Como você entra"
@@ -622,7 +661,9 @@ Google is the four-colour mark; the others are the Simple Icons paths. They
 take `size` like a Lucide icon, so `IconTile` and `SettingsCard` hold them,
 and their colours come from the module's `providerMarkClass` (the mark over
 a neutral surface) and `providerTileClass` (a brand fill under a white mark).
-No file draws these four from react-icons; a unit test in
+Steam's navy fill keeps a 1px edge inside it in the `control` colour
+(`inset-ring`, so its button stays Twitch's size): on the dark themes' cards
+the navy alone was about 1.3:1. No file draws these four from react-icons; a unit test in
 `tests/unit/features/settings/account-security.test.mts` holds that.
 
 Moderation: the console, its dialogs (on the dialog skin), the suspension
@@ -634,13 +675,14 @@ away, never the loudest control; `consolePanelClass`,
 `consoleIconButtonClass`). The console is split by view under
 `moderation-console.tsx` (`queue-view.tsx`, `account-panel.tsx`,
 `audit-log.tsx`), and its placeholders are shared with the route's
-`loading.tsx` (`console-skeletons.tsx`, `consoleFrameClass`), so the two
+`loading.tsx` (`console-skeletons.tsx`, `consolePageClass`,
+`consoleFrameClass`), so the two
 cannot drift. The fourth view, `arcade` (the review queue, the published
 games and, for admins, who may publish and review), lives with its feature in
 `src/features/arcade/components/moderation/`, its controls on the same
 console classes; `console-skeletons.tsx` draws its placeholder from that
 folder's `arcade-skeletons.tsx`. From `lg` the queue is two panes as tall as the window
-(`lg:h-[calc(100dvh-8rem)]`) that scroll on their own, the list of cases
+(`lg:h-[calc(100dvh-6.75rem)]`) that scroll on their own, the list of cases
 beside the open case, with the filter bar across both; below `lg` the case
 opens in a sheet (`case-sheet.tsx`: the whole screen on a phone, a panel from
 the right on a tablet, closed with its X, never a back button), and on a phone

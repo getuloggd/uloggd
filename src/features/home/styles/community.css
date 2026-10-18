@@ -1,4 +1,27 @@
 /* Community-first Home: social context leads, catalogue shelves support it. */
+
+/* The page's gutters are every page's (pageColumnClass): 12px on a phone,
+   24px from 621px, 32px from 1024px. Home's band and sections had 32px at
+   every width above a phone and 18px on one. The catalogue shelves and the
+   discoveries take theirs from here too, over the rules they share with
+   nothing else (.library-section, .discoveries-section). */
+.home-community-shell {
+  --home-gutter: 32px;
+}
+@media (max-width: 1023px) {
+  .home-community-shell {
+    --home-gutter: 24px;
+  }
+}
+@media (max-width: 620px) {
+  .home-community-shell {
+    --home-gutter: 12px;
+  }
+}
+.home-catalog-shelf,
+.home-discoveries-section {
+  padding-inline: var(--home-gutter);
+}
 .home-community-main {
   overflow: hidden;
 }
@@ -12,7 +35,7 @@
      the picture was a strip behind two buttons, which is the shape that made
      the band look like it was holding the page open rather than using it. */
   min-height: 268px;
-  padding: 28px 32px 26px;
+  padding: 28px var(--home-gutter) 26px;
   overflow: hidden;
   isolation: isolate;
   border-bottom: 1px solid var(--shell-line);
@@ -107,16 +130,6 @@
   font-weight: 680;
   letter-spacing: 0.1em;
 }
-.home-community-intro h1 {
-  max-width: 640px;
-  margin: 9px 0 0;
-  color: var(--screen-white);
-  font-size: clamp(1.6875rem, 3vw, 2.375rem);
-  font-weight: 660;
-  letter-spacing: -0.052em;
-  line-height: 1.04;
-  text-wrap: balance;
-}
 .home-community-intro p {
   max-width: 580px;
   margin: 10px 0 0;
@@ -125,54 +138,12 @@
   line-height: 1.6;
   text-wrap: pretty;
 }
-/* Side by side, each as wide as its label: stacked in a 174px column the
-   second one ("Montar minha biblioteca") broke onto two lines. */
-.home-community-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  flex: 0 1 auto;
-  gap: 8px;
-}
-.home-community-actions a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 14px;
-  white-space: nowrap;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  background: var(--console-raised);
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 620;
-  transition:
-    transform var(--motion-instant) var(--ease-out),
-    border-color var(--motion-quick) var(--ease-out),
-    background-color var(--motion-quick) var(--ease-out);
-}
-.home-community-actions a:first-child {
-  border-color: rgb(88 101 242 / 50%);
-  background: var(--brand-blurple);
-  color: white;
-}
-.home-community-actions a:hover {
-  border-color: rgb(88 101 242 / 52%);
-  background: var(--console-hover);
-}
-.home-community-actions a:first-child:hover {
-  background: var(--brand-blurple-bright);
-}
-.home-community-actions a:active {
-  transform: scale(0.98);
-}
+/* The band's links are the site's buttons (homeIntroActionsClass), and its
+   h1 is for screen readers only (sr-only), so neither has rules here. */
 .home-playing-section,
 .home-reviews-section,
 .home-activity-section {
-  padding: 30px 32px 34px;
+  padding: 30px var(--home-gutter) 34px;
   border-bottom: 1px solid var(--shell-line);
 }
 .home-community-highlights {
@@ -186,7 +157,7 @@
 .home-highlight-lists,
 .home-highlight-shots {
   min-width: 0;
-  padding: 26px 32px 30px;
+  padding: 26px var(--home-gutter) 30px;
 }
 .home-highlight-lists {
   border-right: 1px solid var(--shell-line);
@@ -314,7 +285,7 @@
 @media (max-width: 620px) {
   .home-highlight-lists,
   .home-highlight-shots {
-    padding: 24px 18px 26px;
+    padding-block: 24px 26px;
   }
   .home-highlight-list-grid {
     grid-auto-flow: column;
@@ -496,4 +467,33 @@
 
 .game-route-skeleton-stage .game-stage-inner {
   position: relative;
+}
+
+/* Home on a phone. One block, here after the rules it adjusts: it was written
+   twice, in play-next.css (where these rules lost to the ones above and did
+   nothing) and in age/styles/access.css (where they won, from a sheet that is
+   not Home's). The gutters are --home-gutter's. */
+@media (max-width: 620px) {
+  .home-community-intro {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 20px;
+    min-height: 0;
+    padding-block: 88px 22px;
+  }
+  .home-community-intro p {
+    font-size: 0.6875rem;
+  }
+  .home-playing-section,
+  .home-reviews-section,
+  .home-activity-section {
+    padding-block: 26px 30px;
+  }
+  .home-activity-section .activity-entry {
+    grid-template-columns: 58px minmax(0, 1fr);
+    padding: 12px;
+  }
+  .home-activity-section .activity-cover {
+    width: 58px;
+  }
 }

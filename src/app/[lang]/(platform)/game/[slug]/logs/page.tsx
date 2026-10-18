@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { playtime } from "@/features/play/playtime";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { NotebookPen } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-sections";
 import { ActivityStream } from "@/features/activity/components/activity-stream";
 import { LoadMoreActivity } from "@/features/activity/components/load-more-activity";
 import { getGameBySlug } from "@/integrations/igdb/igdb";
@@ -49,20 +52,44 @@ export default async function GameLogsPage({ params }: Props) {
     totalDays = result.days;
   return (
     <main className="social-page game-logs-page">
-      <header className="social-page-header">
-        {/* The game's name is the way to its page; no "back" link. */}
-        <h1>
-          <Link href={`/${lang}/game/${slug}`}>{game.name}</Link>
-        </h1>
-        <p>
-          {result.sessions} {tri(lang, "registros", "logs", "registros")}
-          {totalDays > 0
-            ? ` · ${totalDays} ${tri(lang, totalDays === 1 ? "dia" : "dias", totalDays === 1 ? "day" : "days", totalDays === 1 ? "día" : "días")}`
-            : ""}
-          {totalMinutes > 0 ? ` · ${playtime(totalMinutes)}` : ""}
-        </p>
-      </header>
-      <ActivityStream entries={stream} lang={lang} viewerId={user.id} />
+      {/* The title every in-app page opens with, 9px down as a list's is on
+          the same frame. The game's name is the way to its page; no "back"
+          link. */}
+      <PageHeader
+        className="mt-2.25 mb-7 sm:mb-9"
+        title={<Link href={`/${lang}/game/${slug}`}>{game.name}</Link>}
+        lead={
+          <>
+            {result.sessions} {tri(lang, "registros", "logs", "registros")}
+            {totalDays > 0
+              ? ` · ${totalDays} ${tri(lang, totalDays === 1 ? "dia" : "dias", totalDays === 1 ? "day" : "days", totalDays === 1 ? "día" : "días")}`
+              : ""}
+            {totalMinutes > 0 ? ` · ${playtime(totalMinutes)}` : ""}
+          </>
+        }
+      />
+      {/* What the page lists: the reader's own sessions of this game (the
+          read asks for diary entries of their profile alone), never anybody
+          else's or a review, which the stream's own empty state promised. */}
+      {stream.length ? (
+        <ActivityStream entries={stream} lang={lang} viewerId={user.id} />
+      ) : (
+        <EmptyState
+          icon={NotebookPen}
+          title={tri(
+            lang,
+            "Nenhuma sessão registrada",
+            "No sessions logged",
+            "Ninguna sesión registrada",
+          )}
+          lead={tri(
+            lang,
+            "As sessões que você registrar deste jogo aparecem aqui.",
+            "The sessions you log for this game show up here.",
+            "Las sesiones que registres de este juego aparecen aquí.",
+          )}
+        />
+      )}
       <LoadMoreActivity
         lang={lang}
         viewerId={user.id}

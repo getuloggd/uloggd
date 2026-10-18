@@ -76,9 +76,4 @@
   .library-results-meta {
     margin-top: 12px;
   }
-
-  .quick-action-bar {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }

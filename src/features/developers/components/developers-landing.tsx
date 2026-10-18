@@ -129,7 +129,7 @@ export const ARCADE_DOCS_TILES: {
 
 /** The tiles that open a docs page: a card, its icon, its name and the way in. */
 const docsTileClass =
-  "flex h-full items-center gap-3 rounded-14 border border-line bg-panel p-4 text-14 font-semibold text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright";
+  "flex h-full items-center gap-3 rounded-12 border border-line bg-panel p-4 text-14 font-semibold text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright";
 
 /**
  * Code as it is written, in a window with a caption. The code scrolls
@@ -179,7 +179,7 @@ export function DevelopersLanding({ lang }: { lang: UiLang }) {
       icon: Braces,
       title: t("API pública", "Public API", "API pública"),
       body: t(
-        "Leia e escreva bibliotecas, reviews, listas, jornadas e o catálogo, com uma chave que nunca pode mais do que a sua conta.",
+        "Leia e escreva bibliotecas, avaliações, listas, jornadas e o catálogo, com uma chave que nunca pode mais do que a sua conta.",
         "Read and write libraries, reviews, lists, journeys and the catalogue, with a key that can never do more than your account.",
         "Lee y escribe bibliotecas, reseñas, listas, recorridos y el catálogo, con una clave que nunca puede más que tu cuenta.",
       ),
@@ -209,7 +209,7 @@ export function DevelopersLanding({ lang }: { lang: UiLang }) {
         "Bots para tu comunidad",
       ),
       body: t(
-        "Mostre no Discord, no Twitch ou onde for o que alguém está jogando, a última review ou a biblioteca, pelo nome de usuário.",
+        "Mostre no Discord, no Twitch ou onde for o que alguém está jogando, a última avaliação ou a biblioteca, pelo nome de usuário.",
         "Show on Discord, Twitch or anywhere what someone is playing, their latest review or their library, by username.",
         "Muestra en Discord, Twitch o donde sea lo que alguien está jugando, su última reseña o su biblioteca, por nombre de usuario.",
       ),
@@ -273,7 +273,7 @@ export function DevelopersLanding({ lang }: { lang: UiLang }) {
         "Elige sus permisos",
       ),
       body: t(
-        "Só o que o app precisa: ler a biblioteca, escrever reviews, ler o catálogo.",
+        "Só o que o app precisa: ler a biblioteca, escrever avaliações, ler o catálogo.",
         "Only what the app needs: read the library, write reviews, read the catalogue.",
         "Solo lo que la app necesita: leer la biblioteca, escribir reseñas, leer el catálogo.",
       ),
@@ -306,7 +306,7 @@ export function DevelopersLanding({ lang }: { lang: UiLang }) {
     },
     {
       icon: PenLine,
-      label: t("Reviews", "Reviews", "Reseñas"),
+      label: t("Avaliações", "Reviews", "Reseñas"),
       slug: "reviews",
     },
     {
@@ -479,7 +479,7 @@ export function DevelopersLanding({ lang }: { lang: UiLang }) {
           </h1>
           <p className="max-w-[600px] text-16 leading-relaxed text-dim">
             {t(
-              "A API pública lê e escreve bibliotecas, reviews, listas, jornadas e o catálogo de jogos. O Arcade leva aos jogadores do uloggd o jogo de navegador que você hospeda.",
+              "A API pública lê e escreve bibliotecas, avaliações, listas, jornadas e o catálogo de jogos. O Arcade leva aos jogadores do uloggd o jogo de navegador que você hospeda.",
               "The public API reads and writes libraries, reviews, lists, journeys and the game catalogue. Arcade brings the browser game you host to uloggd's players.",
               "La API pública lee y escribe bibliotecas, reseñas, listas, recorridos y el catálogo de juegos. Arcade lleva a los jugadores de uloggd el juego de navegador que alojas tú.",
             )}
@@ -539,7 +539,7 @@ export function DevelopersLanding({ lang }: { lang: UiLang }) {
           {products.map((product) => (
             <li key={product.href}>
               <a
-                className="flex h-full flex-col gap-4 rounded-14 border border-line bg-panel p-5 text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
+                className="flex h-full flex-col gap-4 rounded-12 border border-line bg-panel p-5 text-fg no-underline transition-colors duration-(--motion-quick) hover:border-brand/40 hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
                 href={product.href}
                 data-ui
               >
@@ -591,7 +591,7 @@ export function DevelopersLanding({ lang }: { lang: UiLang }) {
           {ideas.map((idea) => (
             <li
               key={idea.title}
-              className="flex gap-4 rounded-14 border border-line bg-panel p-5"
+              className="flex gap-4 rounded-12 border border-line bg-panel p-5"
             >
               <IconTile icon={idea.icon} size="lg" />
               <div className="flex min-w-0 flex-col gap-1.5">
@@ -794,7 +794,7 @@ export function DevelopersLanding({ lang }: { lang: UiLang }) {
           {arcadeFeatures.map((feature) => (
             <li
               key={feature.title}
-              className="flex gap-4 rounded-14 border border-line bg-panel p-5"
+              className="flex gap-4 rounded-12 border border-line bg-panel p-5"
             >
               <IconTile icon={feature.icon} size="lg" />
               <div className="flex min-w-0 flex-col gap-1.5">

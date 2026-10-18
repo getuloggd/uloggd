@@ -30,13 +30,13 @@ const rowClass =
   "flex w-full min-w-0 items-center justify-center-safe gap-1.5 sm:gap-3";
 
 const cellClass = cn(
-  "h-13 w-0 min-w-6 max-w-14 flex-1 rounded-10 border border-field bg-inset p-0 sm:h-14",
+  "h-13 w-0 min-w-6 max-w-14 flex-1 rounded-10 border border-field bg-(--field-fill) p-0 sm:h-14",
   "text-center text-24 font-semibold text-fg tabular-nums caret-brand-bright outline-none",
   "transition-[border-color,background-color] duration-(--motion-quick)",
   "hover:not-disabled:not-focus:not-aria-invalid:border-field-hover data-filled:not-focus:not-aria-invalid:border-field-hover",
   "focus:border-brand focus:bg-panel focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
   "aria-invalid:border-danger aria-invalid:bg-danger/5",
-  "disabled:cursor-not-allowed disabled:opacity-60",
+  "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60",
 );
 
 /**

@@ -42,13 +42,27 @@ export const shotFrameClass =
 export const shotLayoutClass =
   "grid max-w-220 min-[1100px]:max-w-360 min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] min-[1100px]:items-start min-[1100px]:gap-5";
 
-/** The picture's frame. Below 1100px its bottom edge is the card's top. */
+/**
+ * The picture's frame, on the card surface a review's, a session's and an
+ * award's pages use: the panel at 12px with the surface's edge. Below 1100px
+ * its bottom edge is the card's top.
+ */
 export const shotPostClass =
-  "min-w-0 overflow-hidden rounded-t-14 border border-b-0 border-control bg-raised min-[1100px]:rounded-14 min-[1100px]:border-b";
+  "min-w-0 overflow-hidden rounded-t-12 border border-b-0 border-edge bg-panel min-[1100px]:rounded-12 min-[1100px]:border-b";
 
 /** The card: who posted it, the game, the words, the reactions. */
 export const shotBodyClass =
-  "grid min-w-0 content-start gap-3.5 rounded-b-14 border border-t-0 border-control bg-raised p-3.5 sm:p-4.5 min-[1100px]:rounded-14 min-[1100px]:border-t";
+  "grid min-w-0 content-start gap-3.5 rounded-b-12 border border-t-0 border-edge bg-panel p-3.5 sm:p-4.5 min-[1100px]:rounded-12 min-[1100px]:border-t";
+
+/**
+ * The game in the card: its cover beside its name, a row inside the card
+ * (raised, at 9px, as Settings' rows are), and the cover at a control's 8px.
+ */
+export const shotGameClass =
+  "grid grid-cols-[52px_minmax(0,1fr)] items-center gap-3 rounded-9 border border-edge bg-raised p-2.25";
+
+export const shotGameCoverClass =
+  "relative grid aspect-3/4 place-items-center overflow-hidden rounded-8 bg-page text-muted";
 
 /**
  * The picture a grid or a card draws: the capture's small WebP when it has

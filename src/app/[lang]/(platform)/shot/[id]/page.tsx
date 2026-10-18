@@ -24,6 +24,8 @@ import {
 } from "@/features/screenshots/components/shot-reveal";
 import {
   shotBodyClass,
+  shotGameClass,
+  shotGameCoverClass,
   shotLayoutClass,
   shotPostClass,
 } from "@/features/screenshots/screenshot-classes";
@@ -274,9 +276,17 @@ export default async function ScreenshotPage({ params }: Props) {
               picture of until they recognise the title; a cover answers that
               before the name is read. `screenshot-game`, its cover and its
               title stay as the specs' hooks. */}
-            <div className="screenshot-game group/game grid grid-cols-[52px_minmax(0,1fr)] items-center gap-3 rounded-11 border border-edge bg-inset p-2.25 transition-colors duration-(--motion-quick) hover:border-brand">
+            <div
+              className={cn(
+                "screenshot-game group/game transition-colors duration-(--motion-quick) hover:border-brand",
+                shotGameClass,
+              )}
+            >
               <Link
-                className="screenshot-game-cover relative grid aspect-3/4 place-items-center overflow-hidden rounded-7 bg-page text-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
+                className={cn(
+                  "screenshot-game-cover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+                  shotGameCoverClass,
+                )}
                 data-ui
                 href={`/${lang}/game/${shot.game_slug}`}
                 aria-label={tri(

@@ -66,18 +66,20 @@ const leadLine = "flex h-[1.625em] items-center text-14";
 /**
  * Where the Portuguese text of each step takes one line fewer, measured with
  * Inter at the width of the card's inside (a container query, so a larger
- * reading size moves them with the text): the username's title fits one line
- * from 16.125rem and its help two from 16.75rem; the new password's title
- * one line from 17.125rem and its help one from 21.875rem. On a 320px phone
- * the first three wrap; the last wraps on every phone.
+ * reading size moves them with the text): the username's title ("Escolha
+ * seu nome de usuário") fits one line from 24.75rem, wider than the card
+ * ever is, so it takes two everywhere, and its help two from 20rem (three on
+ * a 375px phone, two from a 390px one); the new password's title one line
+ * from 17.125rem and its help one from 21.875rem. On a 320px phone the
+ * first three wrap; the last wraps on every phone.
  */
 const lines: Record<
   "username" | "password",
   { title: string; lead: readonly string[] }
 > = {
   username: {
-    title: "@min-[16.125rem]/auth:hidden",
-    lead: ["", "@min-[16.75rem]/auth:hidden", ""],
+    title: "@min-[24.75rem]/auth:hidden",
+    lead: ["", "@min-[20rem]/auth:hidden", ""],
   },
   password: {
     title: "@min-[17.125rem]/auth:hidden",

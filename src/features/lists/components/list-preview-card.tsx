@@ -10,10 +10,12 @@ import {
   Lock,
   Users,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { withEmoji } from "@/shared/text/emoji";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { SafeImage } from "@/features/media/components/safe-image";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
+import { cn } from "@/shared/utils/utils";
 
 /**
  * The single way a list is previewed anywhere on the platform: a fanned stack
@@ -50,6 +52,95 @@ export function listPreviewSlots(
   return Array.from(
     { length: LIST_PREVIEW_SLOTS },
     (_, index) => covers[index] ?? null,
+  );
+}
+
+/**
+ * The picture's frame, the same on every card whatever it previews: the
+ * card's width at 5:2, the height a collection's fan has always had (five
+ * covers, each 30% of the width at 3:4), with 7px under it. Cards side by
+ * side in a grid put their names on one line. A tierlist's board used to be
+ * as tall as its rows, 34px each: in a 266px card its name sat 14px under a
+ * fan's with three tiers and 52px with four, and two boards of different
+ * lengths disagreed too.
+ */
+export const listPreviewFrameClass = "mb-1.75 aspect-5/2 w-full min-w-0";
+
+/** A row of a board, as a card draws it: its colour and its first covers. */
+export type ListPreviewBoardRow = {
+  key: string;
+  color: string;
+  covers: {
+    key: string;
+    url: string;
+    fallbackUrl?: string;
+    /** An edition's winner, ringed in the accent. */
+    winner?: boolean;
+  }[];
+};
+
+/**
+ * A board in miniature, in the card's frame: a tierlist's tiers, or an
+ * edition of awards, whose categories are drawn the same way. The rows
+ * share the frame's height, three of them, or four when the board has four
+ * (the most a preview reads, `getTierlistPreviews`), so a short board keeps
+ * the rows a full one has and leaves the room under them, as a short
+ * collection keeps its fan's blank slots. With no rows it shows `empty`, the
+ * kind's mark, across the frame.
+ */
+export function ListPreviewBoard({
+  rows,
+  empty,
+  draft = false,
+}: {
+  rows: ListPreviewBoardRow[];
+  empty: ReactNode;
+  /** Being made: dimmed, as a draft collection's fan is (drafts.css). */
+  draft?: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        listPreviewFrameClass,
+        "grid auto-rows-fr grid-rows-3 gap-1 overflow-hidden rounded-9 border border-edge bg-inset p-1.25",
+        draft && "opacity-72",
+      )}
+      aria-hidden
+    >
+      {rows.length ? (
+        rows.map((row) => (
+          <span
+            className="grid min-h-0 grid-cols-[4px_minmax(0,1fr)] gap-1.25"
+            key={row.key}
+          >
+            <span className="rounded-2" style={{ background: row.color }} />
+            <span className="flex min-w-0 gap-0.75 overflow-hidden">
+              {row.covers.map((cover) => (
+                <span
+                  className={cn(
+                    "relative aspect-3/4 h-full flex-none overflow-hidden rounded-2 bg-raised",
+                    cover.winner && "shadow-[0_0_0_2px_var(--color-brand)]",
+                  )}
+                  key={cover.key}
+                >
+                  <SafeImage
+                    src={cover.url}
+                    fallbackSrc={cover.fallbackUrl}
+                    alt=""
+                    fill
+                    sizes="40px"
+                  />
+                </span>
+              ))}
+            </span>
+          </span>
+        ))
+      ) : (
+        <span className="list-preview-blank row-span-full grid place-items-center rounded-6 text-muted">
+          {empty}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -134,37 +225,24 @@ export function ListPreviewCard({
           href={`/${lang}/lists/${list.publicId ?? list.id}`}
         >
           {tierlist ? (
-            <span className="list-preview-tiers" aria-hidden>
-              {tierRows && tierRows.length ? (
-                tierRows.map((row, rowIndex) => (
-                  <span className="list-preview-tier" key={rowIndex}>
-                    <span
-                      className="list-preview-tier-swatch"
-                      style={{ background: row.color }}
-                    />
-                    <span className="list-preview-tier-covers">
-                      {row.covers.map((cover, index) => (
-                        <span key={`${cover.url}-${index}`}>
-                          <SafeImage
-                            src={cover.url}
-                            fallbackSrc={cover.fallbackUrl}
-                            alt=""
-                            fill
-                            sizes="40px"
-                          />
-                        </span>
-                      ))}
-                    </span>
-                  </span>
-                ))
-              ) : (
-                <span className="list-preview-blank">
-                  <LayoutGrid size={22} />
-                </span>
-              )}
-            </span>
+            <ListPreviewBoard
+              rows={(tierRows ?? []).map((row, rowIndex) => ({
+                key: String(rowIndex),
+                color: row.color,
+                covers: row.covers.map((cover, index) => ({
+                  key: `${cover.url}-${index}`,
+                  url: cover.url,
+                  fallbackUrl: cover.fallbackUrl,
+                })),
+              }))}
+              empty={<LayoutGrid size={22} />}
+              draft={list.draft}
+            />
           ) : (
-            <span className="list-preview-stack" aria-hidden>
+            <span
+              className={cn("list-preview-stack", listPreviewFrameClass)}
+              aria-hidden
+            >
               {slots.map((cover, index) =>
                 cover ? (
                   <span key={`${cover.url}-${index}`}>

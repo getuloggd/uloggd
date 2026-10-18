@@ -2,7 +2,7 @@ import { sectionTitleClass } from "@/components/shared/page-sections";
 import { cn } from "@/shared/utils/utils";
 import { HighlightListsSkeleton } from "./highlight-lists-skeleton";
 import { HighlightShotsSkeleton } from "./highlight-shots-skeleton";
-import { homeSectionRowClass } from "./home-ui";
+import { homeIntroActionsClass, homeSectionRowClass } from "./home-ui";
 import { ShelfSkeleton } from "./shelf-skeleton";
 
 /**
@@ -66,9 +66,9 @@ export function HomePageSkeleton() {
               </span>
             </p>
           </div>
-          <div className="home-community-actions">
-            <span className="skeleton-block h-10 w-40 rounded-8 max-sm:w-full" />
-            <span className="skeleton-block h-10 w-44 rounded-8 max-sm:w-full" />
+          <div className={homeIntroActionsClass}>
+            <span className="skeleton-block h-10 rounded-8 sm:w-40" />
+            <span className="skeleton-block h-10 rounded-8 sm:w-44" />
           </div>
         </header>
         {/* The rows' links reach past their row (homeSectionLinkClass), so a

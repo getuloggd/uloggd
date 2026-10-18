@@ -16,10 +16,6 @@ catalog modules second. */
   isolation: isolate;
 }
 
-.game-page > .game-tabs {
-  padding-inline: 16px;
-}
-
 .game-stage .game-hero {
   position: absolute;
   z-index: -1;
@@ -53,7 +49,9 @@ catalog modules second. */
   align-items: end;
   gap: 24px;
   min-height: 522px;
-  padding: 144px 24px 24px;
+  /* The sides are the page's gutters, utilities on the element
+     (gameGutterClass), as on the tabs under it. */
+  padding-block: 144px 24px;
 }
 
 .game-stage .game-cover-picker,
@@ -212,9 +210,17 @@ catalog modules second. */
   align-content: end;
 }
 
+/* At most three to a row, each at least 138px: the five actions (six with
+   "Ver registros") read three over two, where four columns left "Adicionar
+   à lista" alone under the other four on a desktop. The 24px is two of the
+   row's 7px gaps (reviews/styles/detail.css) with room to spare, so rounding
+   never drops it to two columns. */
 .game-stage .game-log-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(138px, calc((100% - 24px) / 3)), 1fr)
+  );
   width: min(100%, 650px);
 }
 
@@ -226,8 +232,7 @@ catalog modules second. */
   backdrop-filter: blur(10px);
 }
 
-.game-stage-rail .game-score-line,
-.game-stage-rail .game-time-panel {
+.game-stage-rail .game-score-line {
   border: 1px solid var(--surface-border);
   border-radius: 12px;
   background: var(--console-panel);
@@ -297,16 +302,6 @@ catalog modules second. */
   white-space: nowrap;
 }
 
-.game-stage-rail .game-time-panel {
-  padding: 15px;
-}
-
-.game-stage-rail .game-time-panel > p {
-  margin-top: 9px;
-  font-size: 0.625rem;
-  text-align: left;
-}
-
 .game-tabs {
   min-width: 0;
 }
@@ -353,6 +348,18 @@ catalog modules second. */
 
 .game-wide-content .game-details > div:nth-child(-n + 2) {
   border-top: 1px solid var(--shell-line);
+}
+
+/* One column on a phone, so only the first row has the rule above it. (These
+   were in the home and age sheets' phone blocks.) */
+@media (max-width: 620px) {
+  .game-wide-content .game-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-wide-content .game-details > div:nth-child(2) {
+    border-top: 0;
+  }
 }
 
 .game-language-table-wrap {

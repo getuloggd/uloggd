@@ -4,7 +4,10 @@ import type { ReactNode } from "react";
 import { TabBarSkeleton } from "@/components/ui/tabs";
 import { sectionTitleClass } from "@/components/shared/page-sections";
 import { useSignedInSkeleton } from "@/components/shared/skeleton-viewer";
-import { gamePanelRowClass } from "@/features/games/components/game-ui";
+import {
+  gameGutterClass,
+  gamePanelRowClass,
+} from "@/features/games/components/game-ui";
 import { cn } from "@/shared/utils/utils";
 
 /**
@@ -75,7 +78,7 @@ export function GameRouteSkeleton({ signedIn }: { signedIn: boolean }) {
           where it is a row of its own under the title. */}
       <section className="game-stage game-route-skeleton-stage">
         <div className="game-route-skeleton-hero skeleton-block" />
-        <div className="game-stage-inner">
+        <div className={cn("game-stage-inner", gameGutterClass)}>
           <div className="game-cover-picker">
             <div className="game-route-skeleton-cover skeleton-block" />
           </div>
@@ -93,7 +96,7 @@ export function GameRouteSkeleton({ signedIn }: { signedIn: boolean }) {
           <aside className="game-stage-rail" aria-hidden>
             {signedIn ? (
               <>
-                <span className="skeleton-block h-51.5 rounded-11 max-[960px]:row-span-2 max-sm:row-auto" />
+                <span className="skeleton-block h-51.5 rounded-12 max-[960px]:row-span-2 max-sm:row-auto" />
                 <span className="skeleton-block h-20.5 rounded-12" />
               </>
             ) : (
@@ -104,7 +107,7 @@ export function GameRouteSkeleton({ signedIn }: { signedIn: boolean }) {
               </span>
             )}
             <span className="skeleton-block h-9.5 w-29 justify-self-end rounded-8 max-[960px]:col-start-2 max-sm:col-start-1 max-sm:h-10" />
-            <span className="skeleton-block h-36.25 rounded-11 max-[960px]:col-start-2 max-sm:col-start-1 max-sm:h-25" />
+            <span className="skeleton-block h-36.25 rounded-12 max-[960px]:col-start-2 max-sm:col-start-1 max-sm:h-25" />
           </aside>
         </div>
       </section>
@@ -117,7 +120,7 @@ export function GameRouteSkeleton({ signedIn }: { signedIn: boolean }) {
           grid it kept that margin inside, so the section started 14px above
           the page's and everything in it was measured against a different
           top. */}
-      <section className="game-tabs" aria-hidden="true">
+      <section className={cn("game-tabs", gameGutterClass)} aria-hidden="true">
         <TabBarSkeleton count={5} className="mt-3.5 max-sm:-mx-0.5" />
         <div className="game-route-skeleton-panels pt-4">
           {/* The overview's column, panel by panel in the page's own frames

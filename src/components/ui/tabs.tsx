@@ -48,15 +48,29 @@ const tabVariants = cva(
 );
 
 /**
- * The count beside a tab's label; it takes the accent with its tab. A class,
- * like the others, because callers render it as a span, a strong or a small.
+ * The count beside a tab's label. A class, like the others, because callers
+ * render it as a span, a strong or a small.
  */
 // Every count badge on the site, in a tab or not, selected or not: lilac and
-// bold, so a number reads the same wherever it sits.
-const tabCountVariants = cva([
-  "inline-grid h-5 min-w-5 flex-none place-items-center rounded-6 bg-brand px-1.5 py-0.5",
-  "font-interface text-10 leading-[normal] font-[650] text-white tabular-nums",
-]);
+// bold, so a number reads the same wherever it sits. A count of nothing stays,
+// since a tab that says 0 tells the reader not to open it, but quiet: the
+// muted text on the hover grey. In the accent's fill, the search's empty
+// scopes and the library's empty shelves were as loud as the full ones.
+const tabCountVariants = cva(
+  [
+    "inline-grid h-5 min-w-5 flex-none place-items-center rounded-6 px-1.5 py-0.5",
+    "font-interface text-10 leading-[normal] font-[650] tabular-nums",
+  ],
+  {
+    variants: {
+      zero: {
+        false: "bg-brand text-white",
+        true: "bg-hover text-muted",
+      },
+    },
+    defaultVariants: { zero: false },
+  },
+);
 
 type Extra = { className?: string };
 
@@ -76,8 +90,18 @@ export function tabClass({
   return cn(tabVariants(props), className);
 }
 
-export function tabCountClass({ className }: Extra = {}) {
-  return cn(tabCountVariants(), className);
+/**
+ * `count` is what the badge shows, as a number or as it is written ("1.204",
+ * the select menus' counts); 0 draws the quiet badge.
+ */
+export function tabCountClass({
+  count,
+  className,
+}: Extra & { count?: number | string } = {}) {
+  return cn(
+    tabCountVariants({ zero: count === 0 || count === "0" }),
+    className,
+  );
 }
 
 /**

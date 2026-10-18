@@ -20,8 +20,15 @@ codex exec --model gpt-5.5 --sandbox read-only -C "<repo path>" \
 ```
 
 Models change with the owner's ChatGPT account. On 2026-10-08 only `gpt-5.5`
-was accepted. If a model is refused, probe with a one-word prompt
+was accepted; on 2026-10-18 `gpt-5.5` and the default were refused and
+`gpt-6-luna` worked. If a model is refused, probe with a one-word prompt
 (`"Reply with ok"`) and try the next.
+
+On the owner's workstation (2026-10-18) Codex's own shell sandbox failed
+(`helper_sandbox_lock_failed`, `SetNamedSecurityInfoW ... 5`), so it could
+not read files itself. Pipe it what it needs instead of `< /dev/null`, for
+example a narrowed `git diff` on stdin, and say in the prompt that it has no
+shell.
 
 Good questions are narrow and checkable: "review `git diff HEAD~1` for
 authorisation done in handlers instead of the database", "why could

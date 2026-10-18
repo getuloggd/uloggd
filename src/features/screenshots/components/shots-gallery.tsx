@@ -400,7 +400,14 @@ export function ShotsGallery({
             data-ui
           >
             {scope.icon}
-            {scope.label} <span className={tabCountClass()}>{scope.count}</span>
+            {scope.label}{" "}
+            <span
+              className={tabCountClass({
+                count: gallery.payload ? scope.count : undefined,
+              })}
+            >
+              {scope.count}
+            </span>
           </ShallowLink>
         ))}
       </nav>

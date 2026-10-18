@@ -56,7 +56,10 @@ import { getActivity } from "@/features/activity/server/activity";
 import { getSpawndGame } from "@/integrations/spawnd/spawnd";
 import { getCommunityGameStats } from "@/features/games/server/community-stats";
 import { SpawndLogo } from "@/features/games/components/spawnd-logo";
-import { gamePanelRowClass } from "@/features/games/components/game-ui";
+import {
+  gameGutterClass,
+  gamePanelRowClass,
+} from "@/features/games/components/game-ui";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { sectionTitleClass } from "@/components/shared/page-sections";
 import { ShareButton } from "@/components/shared/share-button";
@@ -64,6 +67,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { getCommunityGameRatings } from "@/features/games/server/community-ratings";
 import type { Copy } from "@/features/library/library-copies";
 import { E2E_ENABLED } from "@/server/testing/e2e";
+import { cn } from "@/shared/utils/utils";
 
 type Props = PageProps<"/[lang]/game/[slug]">;
 
@@ -395,7 +399,7 @@ export default async function GamePage({ params, searchParams }: Props) {
             <div />
           </div>
         )}
-        <div className="game-stage-inner">
+        <div className={cn("game-stage-inner", gameGutterClass)}>
           <CoverSelector
             game={{
               id: game.id,
@@ -1041,7 +1045,7 @@ export default async function GamePage({ params, searchParams }: Props) {
                   {Array.from({ length: 4 }, (_, index) => (
                     <div
                       key={index}
-                      className="grid grid-cols-[72px_minmax(0,1fr)] gap-4 rounded-11 border border-edge bg-panel p-4.5"
+                      className="grid grid-cols-[72px_minmax(0,1fr)] gap-4 rounded-12 border border-edge bg-panel p-4.5"
                     >
                       <span className="skeleton-block aspect-3/4 w-18" />
                       <div className="grid content-start gap-3">

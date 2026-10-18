@@ -2,7 +2,24 @@ import {
   sectionLinkClass,
   sectionRowClass,
 } from "@/components/shared/page-sections";
+import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/shared/utils/utils";
+
+/**
+ * The band's two links ("Encontrar um jogo" and the library) and the row
+ * they sit in, which the route's placeholder draws too. They are the site's
+ * buttons at a toolbar's size (`buttonClass`, 40px), the search in the
+ * accent. From 621px they sit at the band's end, each as wide as its label,
+ * and wrap before a label would; on a phone each takes the band's width, one
+ * under the other, as a page's actions do there ("Publicar captura"), so
+ * the band is as tall in every language. They had rules of their own: two
+ * equal columns on a phone, where "Montar minha biblioteca" broke onto two
+ * left-aligned lines beside a one-line "Encontrar um jogo".
+ */
+export const homeIntroActionsClass =
+  "grid min-w-0 gap-2 sm:flex sm:flex-initial sm:flex-wrap sm:items-center sm:justify-end";
+export const homeIntroPrimaryClass = buttonClass({ tone: "primary" });
+export const homeIntroSecondaryClass = buttonClass();
 
 /**
  * Home's sections are titled the way every page's are (`sectionTitleClass`

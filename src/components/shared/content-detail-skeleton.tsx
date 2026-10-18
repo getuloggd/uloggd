@@ -1,5 +1,6 @@
 import {
   shotBodyClass,
+  shotGameClass,
   shotLayoutClass,
   shotPostClass,
 } from "@/features/screenshots/screenshot-classes";
@@ -175,8 +176,8 @@ export function ContentDetailSkeleton({
             <span className="skeleton-block h-2.5 w-16 flex-none rounded-4" />
             <span className="skeleton-block size-10 flex-none rounded-8" />
           </div>
-          <div className="flex items-center gap-3 rounded-11 border border-edge p-2.25">
-            <span className="skeleton-block aspect-3/4 w-13 flex-none rounded-7" />
+          <div className={shotGameClass}>
+            <span className="skeleton-block aspect-3/4 w-13 rounded-8" />
             <span className="grid flex-1 gap-1.5">
               <span className="skeleton-block h-2.5 w-20 rounded-4" />
               <span className="skeleton-block h-3.5 w-40 max-w-full rounded-4" />

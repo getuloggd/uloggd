@@ -61,7 +61,7 @@
   padding: 0 13px;
   border: 1px solid var(--field-border);
   border-radius: 10px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-muted);
   transition: border-color var(--motion-quick) var(--ease-out);
 }

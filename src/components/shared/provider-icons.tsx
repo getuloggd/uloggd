@@ -101,8 +101,14 @@ export const providerMarkClass = {
   twitch: "text-[#9146ff]",
 } as const;
 
-/** A connected service's colour as a fill, with its mark in white over it. */
+/**
+ * A connected service's colour as a fill, with its mark in white over it.
+ * Steam's navy is about 1.3:1 against the dark themes' cards, so the tile and
+ * the Conectar button lost their edges there: it keeps the edge a neutral
+ * button has (the `control` colour, as an inset ring so the two services'
+ * buttons stay one size), which in light sinks into the navy unseen.
+ */
 export const providerTileClass = {
   twitch: "bg-[#9146ff]",
-  steam: "bg-[#1b2838]",
+  steam: "bg-[#1b2838] inset-ring inset-ring-control",
 } as const;

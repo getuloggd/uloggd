@@ -1585,7 +1585,7 @@ function PrivacyListSearch({
 }) {
   return (
     <form
-      className="flex min-h-11 min-w-0 items-center gap-2 rounded-9 border border-field bg-inset py-1 pr-1 pl-3 text-muted focus-within:border-brand focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand"
+      className="flex min-h-11 min-w-0 items-center gap-2 rounded-9 border border-field bg-(--field-fill) py-1 pr-1 pl-3 text-muted focus-within:border-brand focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand"
       role="search"
       onSubmit={(event) => {
         event.preventDefault();

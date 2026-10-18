@@ -46,8 +46,43 @@ import {
   PublisherSectionHeading,
   publisherSeeAllClass,
 } from "@/features/catalog/components/publisher-section-heading";
+import { EmptyState } from "@/components/shared/empty-state";
+import {
+  heroStatClass,
+  heroStatLabelClass,
+  heroStatsClass,
+  heroStatValueClass,
+} from "@/components/shared/workspace-hero";
+import { buttonClass } from "@/components/ui/button";
+import { cn } from "@/shared/utils/utils";
 
 type Props = PageProps<"/[lang]/company/[slug]">;
+
+/**
+ * The hero's counters, the workspace heroes' strip. Across the hero, so it
+ * ends on the rail's line, its counters at the start of it from 621px; on a
+ * phone they share the row, each as wide as its words allow. `publisher-stats`
+ * stays for the phone header's grid, which gives the strip a row of its own.
+ */
+const publisherStatsClass = cn(
+  "publisher-stats",
+  heroStatsClass,
+  "mt-4.5 sm:justify-start max-sm:auto-cols-auto",
+);
+/** A counter, its number on one line with the others when a label wraps. */
+const publisherStatClass = cn(heroStatClass, "flex flex-col justify-between");
+/**
+ * A counter's label. Its icon never shrinks (the strip squeezed "Na sua
+ * biblioteca"'s star to nothing on a phone), and the words wrap there rather
+ * than run past the strip's edge, which cut them off.
+ */
+const publisherStatLabelClass = cn(
+  heroStatLabelClass,
+  "max-sm:items-start max-sm:whitespace-normal",
+);
+/** A count that opens the search for those games. */
+const publisherStatLinkClass =
+  "text-inherit no-underline transition-colors duration-(--motion-quick) hover:text-brand-bright focus-visible:text-brand-bright";
 
 function websiteLabel(url: string) {
   try {
@@ -733,6 +768,7 @@ export default async function CompanyPage({ params }: Props) {
     company.developed.find((game) => game.heroUrl)?.heroUrl,
   );
   const searchHref = `/${lang}/search?publishers=${company.id}`;
+  const credited = company.publishedCount + company.developedCount > 0;
   // IGDB's own vocabulary, translated where it has an obvious equivalent and
   // passed through capitalised where it does not.
   const status =
@@ -852,31 +888,41 @@ export default async function CompanyPage({ params }: Props) {
           </div>
           {summary && <p className="publisher-description">{summary}</p>}
           {/* A count of a company's games is a search for those games, so
-              each one opens it rather than only stating a number. */}
-          <dl className="publisher-stats">
-            <div>
-              <dt>
+              each one opens it rather than only stating a number. The strip
+              is the workspace heroes' (`heroStatsClass`), across the hero
+              so it ends where the rail under it does. */}
+          <dl className={publisherStatsClass}>
+            <div className={publisherStatClass}>
+              <dt className={publisherStatLabelClass}>
                 <Library size={13} aria-hidden /> {t.published}
               </dt>
-              <dd>
-                <Link href={`${searchHref}&role=publisher`}>
+              <dd className={heroStatValueClass}>
+                <Link
+                  className={publisherStatLinkClass}
+                  href={`${searchHref}&role=publisher`}
+                  data-ui
+                >
                   {company.publishedCount}
                 </Link>
               </dd>
             </div>
-            <div>
-              <dt>
+            <div className={publisherStatClass}>
+              <dt className={publisherStatLabelClass}>
                 <Gamepad2 size={13} aria-hidden /> {t.developed}
               </dt>
-              <dd>
-                <Link href={`${searchHref}&role=developer`}>
+              <dd className={heroStatValueClass}>
+                <Link
+                  className={publisherStatLinkClass}
+                  href={`${searchHref}&role=developer`}
+                  data-ui
+                >
                   {company.developedCount}
                 </Link>
               </dd>
             </div>
             {user && (
-              <div>
-                <dt>
+              <div className={publisherStatClass}>
+                <dt className={publisherStatLabelClass}>
                   <Star size={13} aria-hidden />{" "}
                   {tri(
                     lang,
@@ -885,9 +931,11 @@ export default async function CompanyPage({ params }: Props) {
                     "En tu biblioteca",
                   )}
                 </dt>
-                <dd>
+                <dd className={heroStatValueClass}>
                   {saved.size}
-                  <small>/{uniqueHighlights.length}</small>
+                  <small className="text-12 font-[550] text-muted">
+                    /{uniqueHighlights.length}
+                  </small>
                 </dd>
               </div>
             )}
@@ -939,6 +987,58 @@ export default async function CompanyPage({ params }: Props) {
             saved={saved}
             signedIn={Boolean(user)}
           />
+          {/* Where the shelves would be, so the column does not open on a
+              void beside the rail. A shelf holds only games with a cover and
+              some weight in the catalogue, so a company can have games and
+              still no shelf: then the way to them is the search. */}
+          {!company.published.length && !company.developed.length && (
+            <EmptyState
+              className="mt-7.5 first:mt-0"
+              icon={Gamepad2}
+              title={
+                credited
+                  ? tri(
+                      lang,
+                      "Nenhum jogo para mostrar aqui",
+                      "No games to show here",
+                      "Ningún juego para mostrar aquí",
+                    )
+                  : tri(
+                      lang,
+                      "Nenhum jogo no catálogo",
+                      "No games in the catalogue",
+                      "Ningún juego en el catálogo",
+                    )
+              }
+              lead={
+                credited
+                  ? tri(
+                      lang,
+                      `Os jogos de ${company.name} estão na busca do catálogo.`,
+                      `${company.name}'s games are in the catalogue search.`,
+                      `Los juegos de ${company.name} están en la búsqueda del catálogo.`,
+                    )
+                  : tri(
+                      lang,
+                      `Ainda não temos jogos publicados ou desenvolvidos por ${company.name}.`,
+                      `We have no games published or developed by ${company.name} yet.`,
+                      `Todavía no tenemos juegos publicados ni desarrollados por ${company.name}.`,
+                    )
+              }
+              action={
+                credited ? (
+                  <Link className={buttonClass()} href={searchHref} data-ui>
+                    {tri(
+                      lang,
+                      "Ver no catálogo",
+                      "See in the catalogue",
+                      "Ver en el catálogo",
+                    )}
+                  </Link>
+                ) : undefined
+              }
+            />
+          )}
 
           <Suspense
             fallback={

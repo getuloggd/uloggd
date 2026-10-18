@@ -1,3 +1,6 @@
+import { pageHeadingClass } from "@/components/shared/page-sections";
+import { cn } from "@/shared/utils/utils";
+
 /** The categories of an edition, waiting: a heading and a row of covers each. */
 export function AwardCategoriesSkeleton() {
   return (
@@ -46,7 +49,7 @@ export function AwardDetailSkeleton() {
           <span className="skeleton-block size-3.5 rounded-4" />
           <span className="skeleton-block h-2.75 w-24 rounded-4" />
         </span>
-        <h1>
+        <h1 className={cn(pageHeadingClass, "mt-2.25")}>
           <span className="skeleton-block inline-block h-[0.9em] w-[min(420px,72%)] rounded-8 align-[-0.1em]" />
         </h1>
         <span className="list-detail-author">

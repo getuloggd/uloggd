@@ -202,6 +202,11 @@ const FILLS: {
   // The primitives (checkbox, switch, code cells), the settings, console,
   // portal and sign-in fields, and nearly every sheet.
   { fill: "console-inset" },
+  // The shared field and select trigger (`fieldClass`,
+  // `selectTriggerClass`) and the code cells: the inset in the dark themes,
+  // white in light, where the grey well read as disabled. Anywhere a field
+  // goes, so light's outline is set for white over its darkest surfaces.
+  { fill: "field-fill" },
   // The age gate's date and a member's handle. Darker than the shared fill
   // in every theme, so in the dark ones it is the floor.
   { fill: "console-black" },
@@ -560,6 +565,37 @@ test("the shared fields draw the field outline, not the quieter edge", async () 
     assert.match(classes, /[\s"]bg-inset[\s"]/, `${name} in ${file}`);
     assert.match(classes, /\bhover:[\w:-]*:border-field-hover\b/, name);
     assert.doesNotMatch(classes, /\bborder-control\b/, `${name} in ${file}`);
+  }
+});
+
+test("light's choice cards are drawn by their edge, at the field's 3:1", async () => {
+  // Settings' choice cards (`settingsChoiceClass`) are filled as a field is.
+  // In the dark themes that fill is darker than the card around them and the
+  // quiet card edge is enough; in light it is the card's own white, where the
+  // card edge is 1.2:1, so the box has only its edge to show it, at rest and
+  // hovered.
+  const source = await read(
+    "src/features/settings/components/settings-card.tsx",
+  );
+  const start = source.search(/const settingsChoiceClass\b/);
+  assert.ok(start >= 0, "settingsChoiceClass is gone");
+  const classes = source.slice(start, source.indexOf(";", start));
+  for (const utility of [
+    "bg-(--field-fill)",
+    "border-(--choice-border)",
+    "group-hover:border-(--choice-border-hover)",
+  ])
+    assert.ok(classes.includes(utility), `settingsChoiceClass lost ${utility}`);
+
+  const light = (await themes()).find(({ name }) => name === "light")!;
+  const card = opaque(light.tokens, "console-panel");
+  const fill = opaque(light.tokens, "field-fill");
+  for (const edge of ["choice-border", "choice-border-hover"]) {
+    const ratio = contrast(over(colour(light.tokens, edge), fill), card);
+    assert.ok(
+      ratio >= NEEDED,
+      `light: --${edge} is ${ratio.toFixed(2)}:1 on the card, needs ${NEEDED}:1`,
+    );
   }
 });
 

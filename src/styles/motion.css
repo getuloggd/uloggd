@@ -16,10 +16,11 @@ a,
 }
 
 @media (max-width: 1100px) {
+  /* The sides are the page's gutters, utilities on the element
+     (gameGutterClass): none here, which would beat them. */
   .game-stage-inner {
     grid-template-columns: 170px minmax(0, 1fr) 280px;
     gap: 18px;
-    padding-inline: 20px;
   }
 
   .game-stage-description {
@@ -45,17 +46,6 @@ a,
   .game-stage-share,
   .game-stage-rail .game-score-line {
     grid-column: 2;
-  }
-
-  .game-stage-rail .game-time-panel dl {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .game-stage-rail .game-time-panel dl > div {
-    align-items: flex-start;
-    flex-direction: column;
   }
 
   .game-body-layout {
@@ -124,11 +114,7 @@ a,
     align-items: end;
     gap: 14px;
     min-height: 0;
-    padding: 192px 14px 14px;
-  }
-
-  .game-page > .game-tabs {
-    padding-inline: 10px;
+    padding-block: 192px 14px;
   }
 
   .game-stage .game-cover-picker {
@@ -190,10 +176,6 @@ a,
     font-size: 1.3125rem;
   }
 
-  .game-stage-rail .game-time-panel dl {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .game-body-layout {
     padding-top: 12px;
   }
@@ -217,7 +199,6 @@ a,
   .game-stage-inner {
     grid-template-columns: 108px minmax(0, 1fr);
     gap: 12px;
-    padding-inline: 12px;
   }
 
   .game-stage .game-cover-picker {

@@ -46,7 +46,7 @@ and route recovery. */
   width: min(100%, 620px);
   padding: 40px;
   border: 1px solid var(--control-border);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--console-panel);
   text-align: center;
 }
@@ -311,83 +311,5 @@ and route recovery. */
     grid-auto-columns: clamp(112px, 28vw, 132px);
     gap: 12px;
     padding-right: 0;
-  }
-}
-
-@media (max-width: 620px) {
-  .platform-content > .home-community-shell {
-    margin-top: 0;
-  }
-  .home-community-intro {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 20px;
-    min-height: 0;
-    padding: 88px 18px 22px;
-  }
-  .home-community-intro h1 {
-    font-size: 1.8125rem;
-  }
-  .home-community-intro p {
-    font-size: 0.6875rem;
-  }
-  .home-community-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    flex-basis: auto;
-  }
-  .home-community-actions a {
-    min-width: 0;
-    white-space: normal;
-  }
-  .home-community-actions a:first-child:last-child {
-    grid-column: 1 / -1;
-  }
-  .home-playing-section,
-  .home-reviews-section,
-  .home-activity-section {
-    padding: 26px 18px 30px;
-  }
-  .home-activity-section .activity-entry {
-    grid-template-columns: 58px minmax(0, 1fr);
-    padding: 12px;
-  }
-  .home-activity-section .activity-cover {
-    width: 58px;
-  }
-  .home-catalog-shelf {
-    padding-inline: 18px;
-  }
-  .home-loading-covers {
-    grid-auto-columns: 132px;
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    overflow: hidden;
-  }
-
-  .home-loading-reviews {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .game-stage .game-page-content {
-    width: 100%;
-  }
-
-  .game-stage-description,
-  .game-stage .game-action-panel,
-  .game-stage .game-log-actions {
-    grid-column: auto;
-  }
-
-  .game-route-skeleton-stage .game-route-skeleton-cover {
-    width: 100%;
-  }
-
-  .game-wide-content .game-details {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .game-wide-content .game-details > div:nth-child(2) {
-    border-top: 0;
   }
 }

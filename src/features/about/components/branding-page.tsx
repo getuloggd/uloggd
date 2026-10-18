@@ -235,7 +235,7 @@ export function BrandingPage({
           {(["dark", "light"] as const).map((tone) => (
             <figure
               key={tone}
-              className="flex flex-col overflow-hidden rounded-14 border border-line"
+              className="flex flex-col overflow-hidden rounded-12 border border-line"
             >
               <div
                 className={cn(
@@ -278,7 +278,7 @@ export function BrandingPage({
           ].map((asset) => (
             <li
               key={asset.file}
-              className="flex items-center gap-4 rounded-14 border border-line bg-panel p-4"
+              className="flex items-center gap-4 rounded-12 border border-line bg-panel p-4"
             >
               <Image
                 className="flex-none rounded-10 object-cover"
@@ -338,7 +338,7 @@ export function BrandingPage({
           {donts.map((dont) => (
             <li
               key={dont.label}
-              className="flex flex-col overflow-hidden rounded-14 border border-line bg-panel"
+              className="flex flex-col overflow-hidden rounded-12 border border-line bg-panel"
             >
               <div
                 className="grid h-40 place-items-center overflow-hidden bg-inset"
@@ -378,7 +378,7 @@ export function BrandingPage({
             <li
               key={spelling.text}
               className={cn(
-                "flex items-center justify-between gap-3 rounded-14 border bg-panel px-5 py-5",
+                "flex items-center justify-between gap-3 rounded-12 border bg-panel px-5 py-5",
                 spelling.ok ? "border-success/40" : "border-line",
               )}
             >
@@ -439,7 +439,7 @@ export function BrandingPage({
           {colors.map((color) => (
             <li
               key={color.hex}
-              className="flex flex-col overflow-hidden rounded-14 border border-line bg-panel"
+              className="flex flex-col overflow-hidden rounded-12 border border-line bg-panel"
             >
               <div
                 className={cn(
@@ -476,7 +476,7 @@ export function BrandingPage({
           )}
         />
         <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <div className="flex flex-col justify-between gap-6 rounded-14 border border-line bg-panel p-6">
+          <div className="flex flex-col justify-between gap-6 rounded-12 border border-line bg-panel p-6">
             <IconTile icon={Type} />
             <span className="text-[6rem] leading-none font-[760] tracking-[-0.06em] text-fg">
               Aa
@@ -491,7 +491,7 @@ export function BrandingPage({
               Google Fonts
             </a>
           </div>
-          <ul className="flex flex-col divide-y divide-line rounded-14 border border-line bg-panel">
+          <ul className="flex flex-col divide-y divide-line rounded-12 border border-line bg-panel">
             {[
               {
                 weight: "font-[780]",

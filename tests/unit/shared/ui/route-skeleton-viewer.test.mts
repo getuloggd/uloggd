@@ -58,12 +58,25 @@ test("a list waits in its header's own rows, with the reader's progress for some
       html,
       /<header class="list-detail-header" aria-hidden="true">/,
     );
-    assert.match(html, /<h1>/);
+    // The title at the scale every in-app page title has (pageHeadingClass).
+    assert.match(html, /<h1 class="[^"]*\btext-28\b[^"]*\bsm:text-30\b[^"]*">/);
     assert.match(html, /class="list-detail-author"/);
     assert.match(html, /class="list-detail-meta"/);
     assert.match(html, /class="list-detail-social"/);
     assert.match(html, /class="list-detail-loading-body"/);
   }
+  // The same title the page draws for both kinds of list, line for line.
+  const title = '<h1 className={cn(pageHeadingClass, "mt-2.25")}>';
+  assert.ok(
+    (
+      await read("src/features/lists/components/list-detail-skeleton.tsx")
+    ).split(title).length === 2,
+  );
+  assert.equal(
+    (await read("src/app/[lang]/(platform)/lists/[id]/page.tsx")).split(title)
+      .length - 1,
+    2,
+  );
   // The progress panel in ListPlayedStats' own frame, only when signed in.
   const stats = await read(
     "src/features/lists/components/list-played-stats.tsx",

@@ -511,7 +511,7 @@ export function AboutPage({
           {features.map((feature) => (
             <li
               key={feature.title}
-              className="flex flex-col gap-4 rounded-14 border border-line bg-panel p-5"
+              className="flex flex-col gap-4 rounded-12 border border-line bg-panel p-5"
             >
               <IconTile icon={feature.icon} />
               <div className="flex flex-col gap-1.5">
@@ -574,7 +574,7 @@ export function AboutPage({
           )}
         />
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <ul className="grid gap-px overflow-hidden rounded-14 border border-line bg-line sm:grid-cols-2 sm:[&>li:last-child:nth-child(odd)]:col-span-2">
+          <ul className="grid gap-px overflow-hidden rounded-12 border border-line bg-line sm:grid-cols-2 sm:[&>li:last-child:nth-child(odd)]:col-span-2">
             {engine.map((part) => (
               <li key={part.title} className="flex gap-4 bg-panel p-5">
                 <part.icon
@@ -603,7 +603,7 @@ export function AboutPage({
               </li>
             ))}
           </ul>
-          <aside className="flex flex-col justify-between gap-6 rounded-14 border border-brand/25 bg-brand-wash p-6">
+          <aside className="flex flex-col justify-between gap-6 rounded-12 border border-brand/25 bg-brand-wash p-6">
             <div className="flex flex-col gap-3">
               <IconTile icon={Cloud} size="lg" className="bg-panel" />
               <h3 className="text-18 font-[700] tracking-[-0.02em] text-fg">

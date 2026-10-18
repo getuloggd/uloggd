@@ -17,12 +17,14 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
  *
  * Bordered (dashed) rather than filled, so it reads as a prompt in the gap
  * rather than as one more panel competing with the community sections
- * around it.
+ * around it. It sits straight in the page's column, so it takes the page's
+ * gutters (`--home-gutter`, community.css) and the sections' room above and
+ * below; it ran from edge to edge of the column.
  */
 export function EmptyLibraryCallout({ lang }: { lang: UiLang }) {
   return (
     <section
-      className="grid grid-cols-1 items-start gap-x-3.5 gap-y-1.5 rounded-12 border border-dashed border-line-strong bg-panel p-4.5 sm:grid-cols-[auto_minmax(0,1fr)]"
+      className="mx-(--home-gutter) my-7.5 grid grid-cols-1 items-start gap-x-3.5 gap-y-1.5 rounded-12 border border-dashed border-line-strong bg-panel p-4.5 max-sm:my-6.5 sm:grid-cols-[auto_minmax(0,1fr)]"
       aria-labelledby="empty-library"
     >
       <Library size={20} aria-hidden className="mt-0.5 text-muted" />

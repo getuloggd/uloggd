@@ -11,20 +11,11 @@
 
 /* Only what the generated reference needs. Everything around it - the shell,
    the sidebar, the table of contents, the search - belongs to fumadocs, and
-   restyling those here would be two systems arguing over one page. */
+   restyling those here would be two systems arguing over one page. The
+   column and the card's box are utilities in resource.tsx and endpoint.tsx;
+   what is left reaches inside the card, where it has to outrank the prose
+   styles fumadocs gives every paragraph and code span. */
 
-.docs-endpoints {
-  display: grid;
-  gap: 18px;
-  margin-top: 8px;
-}
-
-.docs-endpoint {
-  padding: 18px 20px;
-  border: 1px solid var(--shell-line, #e4e4e7);
-  border-radius: 11px;
-  background: var(--console-panel, #fff);
-}
 .docs-endpoint > header {
   display: flex;
   flex-wrap: wrap;

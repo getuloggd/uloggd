@@ -230,8 +230,10 @@ export function PlatformFooter({
     // every width (54px tall, 18px up, sessions.css), so the footer keeps
     // that much room and a 12px gap, and the copyright row and the status
     // link can still be scrolled clear of it. Only then: without the bar
-    // the room would be an empty strip.
-    <footer className="platform-footer @container mt-auto overflow-hidden border-t border-line px-4 pt-10 pb-[calc(24px+env(safe-area-inset-bottom))] text-11 leading-normal text-muted sm:px-6 sm:pb-6 md:px-8 md:pt-12 [body:has(.play-bar)_&]:pb-[calc(84px+env(safe-area-inset-bottom))]">
+    // the room would be an empty strip. Its sides are the page column's
+    // (12px, 24px from 621px, 32px from 1024px), so the footer starts where
+    // the page above it does.
+    <footer className="platform-footer @container mt-auto overflow-hidden border-t border-line px-3 pt-10 pb-[calc(24px+env(safe-area-inset-bottom))] text-11 leading-normal text-muted sm:px-6 sm:pb-6 md:pt-12 lg:px-8 [body:has(.play-bar)_&]:pb-[calc(84px+env(safe-area-inset-bottom))]">
       <div className="grid gap-10 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] lg:gap-16">
         <div className="flex max-w-[340px] flex-col gap-7">
           <div className="flex flex-col gap-3 text-fg">

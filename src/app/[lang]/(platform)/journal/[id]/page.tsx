@@ -1,6 +1,5 @@
 import { getMediaUrl } from "@/features/media/media-url";
 import { getJourney } from "@/features/activity/server/content";
-import { avatarInitial } from "@/features/profile/avatar";
 import { calendarFormatter } from "@/shared/utils/dates";
 import { formatVerdict } from "@/features/reviews/review-rating";
 import { playtime } from "@/features/play/playtime";
@@ -28,6 +27,7 @@ import { ActivityEntryActions } from "@/features/activity/components/activity-en
 import type { SocialEntry } from "@/features/activity/types";
 import { JournalGallery } from "@/features/journal/components/journal-gallery";
 import { SpoilerCover } from "@/components/shared/spoiler-cover";
+import { Avatar } from "@/components/shared/avatar";
 import {
   SpoilerVeil,
   veiledPictureClass,
@@ -390,21 +390,23 @@ export default async function JournalPage({ params, searchParams }: Props) {
               <ArrowRight size={13} />
             </Link>
             <div className="review-page-byline">
+              {/* On the panel colour with the line around it: the hero is
+                  the raised colour the avatar's own fill had, so without a
+                  picture the circle was gone and the letter floated. The
+                  name beside it is the same link, for the keyboard and
+                  screen readers. */}
               <Link
-                className="review-page-avatar"
+                className="flex-none rounded-full"
                 href={`/${lang}/u/${profile.username}`}
+                tabIndex={-1}
+                aria-hidden
               >
-                {profile.avatar_url ? (
-                  <Image
-                    src={getMediaUrl(profile.avatar_url)}
-                    alt=""
-                    fill
-                    sizes="28px"
-                    unoptimized
-                  />
-                ) : (
-                  avatarInitial(profile)
-                )}
+                <Avatar
+                  person={profile}
+                  size="sm"
+                  eager
+                  className="size-7 border border-line bg-panel text-11"
+                />
               </Link>
               <Link href={`/${lang}/u/${profile.username}`}>
                 <strong>

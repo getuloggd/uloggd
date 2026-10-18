@@ -19,10 +19,9 @@ import {
  * line under it, the owner's action when the page has one, what the page
  * puts above the counters, and the counters in the same frosted block.
  *
- * Every line is drawn in a box of the line's own height (the title's 1, the
- * description's 1.65, the counters' 1.5, at their font sizes), with the bar
- * inside it, because on a phone those lines are what make the hero as tall
- * as it is. Bars as tall as their padding guessed it left the archive's hero
+ * Every line is drawn at the line's own height (the title's 32px and then
+ * 36px, the description's 1.65, the counters' 1.5, at their font sizes),
+ * because those lines are what make the hero as tall as it is. Bars as tall as their padding guessed it left the archive's hero
  * 38px short: one title line where a named one takes two, a description
  * 5px short and counters 9px short.
  */
@@ -57,18 +56,19 @@ export function WorkspaceHeroSkeleton({
         <div className={heroIdentityClass}>
           <span className="skeleton-block size-16 rounded-full max-sm:size-12" />
           <div className="min-w-0">
-            {/* The h1: a line as tall as its font (line-height 1), 30px on a
-                phone and up to 42px wide. Two lines on a phone are two 27px
-                bars 6px apart, the 60px the title takes. */}
+            {/* The h1, the page title's lines (`pageHeadingClass`): 32px on
+                a phone and 36px from 621px, as `PageHeaderSkeleton` draws
+                them. Two lines on a phone are two 29px bars 6px apart, the
+                64px the title takes. */}
             <div className="grid gap-1.5">
               <div
                 className={cn(
-                  "skeleton-block h-[clamp(1.875rem,4vw,2.625rem)] w-[min(14rem,80%)] rounded-8",
-                  named && "max-sm:h-6.75",
+                  "skeleton-block h-8 w-[min(14rem,80%)] rounded-8 sm:h-9",
+                  named && "max-sm:h-7.25",
                 )}
               />
               {named && (
-                <div className="skeleton-block h-6.75 w-[min(10rem,60%)] rounded-8 sm:hidden" />
+                <div className="skeleton-block h-7.25 w-[min(10rem,60%)] rounded-8 sm:hidden" />
               )}
             </div>
             {/* The description: 10px above it, 12px type on 1.65 lines, and

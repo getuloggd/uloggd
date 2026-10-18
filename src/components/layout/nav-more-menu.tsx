@@ -22,7 +22,17 @@ export type MoreItem = {
   requiresAuth?: boolean;
   /** Icon name from the shared map. Falls back to the key for older callers. */
   icon?: string;
+  /**
+   * The href is the onboarding page standing in for one the account does not
+   * have yet, so the item is never the current page, even on that page.
+   */
+  opensOnboarding?: boolean;
 };
+
+/** Whether an item is the page being shown. */
+export function navigationItemIsActive(pathname: string, item: MoreItem) {
+  return !item.opensOnboarding && navigationPathIsActive(pathname, item.href);
+}
 
 // Destinations, so the size of the sidebar's rows rather than a menu's: the
 // current one bold with its icon in the accent, a locked one dimmed with
@@ -48,7 +58,7 @@ export function NavMoreMenu({
   if (!items.length) return null;
 
   const holdsCurrent = items.some((item) =>
-    navigationPathIsActive(pathname, item.href),
+    navigationItemIsActive(pathname, item),
   );
 
   return (
@@ -105,7 +115,7 @@ export function NavMoreMenu({
                 <Link
                   href={item.href}
                   data-active={
-                    navigationPathIsActive(pathname, item.href) || undefined
+                    navigationItemIsActive(pathname, item) || undefined
                   }
                 >
                   <Icon size={17} />

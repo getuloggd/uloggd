@@ -165,9 +165,11 @@ test("the username step waits as its card: steps, field, hint, button, way out",
   assert.match(username, /skeleton-block h-6 w-23 rounded-full/);
   // A second title line and a third help line only where the Portuguese
   // text wraps to them (measured with Inter at the card's inner width).
+  // "Escolha seu nome de usuário" needs 396px on one line, more than the
+  // card's 394px inside, so its second line stays at every width.
   assert.match(username, /@container\/auth/);
-  assert.match(username, /@min-\[16\.125rem\]\/auth:hidden/);
-  assert.match(username, /@min-\[16\.75rem\]\/auth:hidden/);
+  assert.match(username, /@min-\[24\.75rem\]\/auth:hidden/);
+  assert.match(username, /@min-\[20rem\]\/auth:hidden/);
   assert.match(password, /@min-\[17\.125rem\]\/auth:hidden/);
   assert.match(password, /@min-\[21\.875rem\]\/auth:hidden/);
   // Two fields and the button; no steps, no way out.

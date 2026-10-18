@@ -296,7 +296,7 @@ never the tracking violet. */
      around it. The gold edge it had was 1.4:1, too faint to find. */
   border: 1px solid var(--field-border);
   border-radius: 8px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-white);
   font-size: 0.6875rem;
 }

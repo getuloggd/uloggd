@@ -1,3 +1,6 @@
+import { pageHeadingClass } from "@/components/shared/page-sections";
+import { cn } from "@/shared/utils/utils";
+
 /**
  * A list page, waiting: the header every list and tier list share, and the
  * body left to the page's own skeleton (the route cannot tell the two kinds
@@ -28,7 +31,7 @@ export function ListDetailSkeleton({
       aria-busy="true"
     >
       <header className="list-detail-header" aria-hidden="true">
-        <h1>
+        <h1 className={cn(pageHeadingClass, "mt-2.25")}>
           <span className="skeleton-block inline-block h-[0.9em] w-[min(420px,72%)] rounded-8 align-[-0.1em]" />
         </h1>
         <span className="list-detail-author">

@@ -6,6 +6,7 @@ import {
   ConsoleHeaderSkeleton,
   ViewSkeleton,
   consoleFrameClass,
+  consolePageClass,
 } from "@/features/moderation/components/console-skeletons";
 import { cn } from "@/shared/utils/utils";
 
@@ -18,18 +19,15 @@ import { cn } from "@/shared/utils/utils";
  * pane, or the accounts search, or the audit log. The old one drew report
  * cards whose header was wider than a phone's panel.
  *
- * At least a window tall, as the console is: then the footer is below the
- * fold under the placeholder and under the page, whether the queue has five
- * cases or none, and the hand-over moves nothing in view.
+ * On the console's own page (`consolePageClass`), at least a window tall:
+ * then the footer is below the fold under the placeholder and under the
+ * page, whether the queue has five cases or none, and the hand-over moves
+ * nothing in view.
  */
 export default function Loading() {
   const { view, arcade } = parseQueueState(useSearchParams());
   return (
-    <main
-      className="min-h-lvh w-full min-w-0 flex-1 px-3.5 pt-7 pb-12 sm:px-8 sm:pt-10 sm:pb-18"
-      aria-busy="true"
-      data-moderation
-    >
+    <main className={consolePageClass} aria-busy="true" data-moderation>
       <div className={consoleFrameClass(view)} aria-hidden>
         <ConsoleHeaderSkeleton />
         <section

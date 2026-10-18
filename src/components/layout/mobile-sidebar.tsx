@@ -28,6 +28,7 @@ import { Brand } from "./brand";
 import { AccountMenu, type NavigationAccount } from "./account-menu";
 import type { UiLang } from "@/shared/i18n/ui-text";
 import { awardsLabel } from "@/features/awards/awards";
+import { navigationPathIsActive } from "@/shared/navigation/navigation";
 
 type MobileSidebarProps = {
   lang: UiLang;
@@ -62,53 +63,23 @@ export function MobileSidebar({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const username = account?.username;
+  // Without a username, the personal pages all lead to choosing one, and the
+  // link standing in for them is never the current page (even on that page,
+  // or all six light up at once).
+  const onboardingHref = `/${lang}/onboarding/username`;
+  const ownPage = (path: string) =>
+    username ? `/${lang}/${path}/${username}` : onboardingHref;
   const links = [
     [HomeIcon, labels.home, `/${lang}`, false],
     // The header holds search on a phone; Arcade, its neighbour in the
     // sidebar, is here, open to visitors like Home.
     [Gamepad2, labels.arcade, `/${lang}/arcade`, false],
-    [
-      LibraryBig,
-      labels.library,
-      username
-        ? `/${lang}/library/${username}`
-        : `/${lang}/onboarding/username`,
-      true,
-    ],
-    [
-      Star,
-      labels.reviews,
-      username
-        ? `/${lang}/reviews/${username}`
-        : `/${lang}/onboarding/username`,
-      true,
-    ],
-    [
-      ListTree,
-      labels.lists,
-      username ? `/${lang}/lists/${username}` : `/${lang}/onboarding/username`,
-      true,
-    ],
-    [
-      Images,
-      labels.screenshots,
-      username ? `/${lang}/shots/${username}` : `/${lang}/onboarding/username`,
-      true,
-    ],
-    [
-      Trophy,
-      awardsLabel(lang),
-      username ? `/${lang}/awards/${username}` : `/${lang}/onboarding/username`,
-      true,
-    ],
-    [
-      UserRound,
-      labels.profile,
-      account?.username
-        ? `/${lang}/u/${account.username}`
-        : `/${lang}/onboarding/username`,
-      true,
-    ],
+    [LibraryBig, labels.library, ownPage("library"), true],
+    [Star, labels.reviews, ownPage("reviews"), true],
+    [ListTree, labels.lists, ownPage("lists"), true],
+    [Images, labels.screenshots, ownPage("shots"), true],
+    [Trophy, awardsLabel(lang), ownPage("awards"), true],
+    [UserRound, labels.profile, ownPage("u"), true],
   ] as const;
 
   return (
@@ -158,7 +129,7 @@ export function MobileSidebar({
           </div>
           <div className="-mx-2 mt-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4 [scrollbar-color:var(--shell-line-strong)_transparent] [scrollbar-width:thin]">
             <nav className="mt-1 grid gap-0.75">
-              {links.map(([Icon, label, href, requiresAuth], index) =>
+              {links.map(([Icon, label, href, requiresAuth]) =>
                 requiresAuth && !isAuthenticated ? (
                   <span
                     className={cn(
@@ -180,9 +151,8 @@ export function MobileSidebar({
                       className={DRAWER_ROW}
                       data-ui
                       data-active={
-                        (index === 0
-                          ? pathname === href
-                          : href !== `/${lang}` && pathname.startsWith(href)) ||
+                        (href !== onboardingHref &&
+                          navigationPathIsActive(pathname, href)) ||
                         undefined
                       }
                     >

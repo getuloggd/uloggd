@@ -14,8 +14,8 @@
   margin: 0;
   padding: 5px 6px 5px 14px;
   border: 1px solid var(--field-border);
-  border-radius: 11px;
-  background: var(--console-inset);
+  border-radius: 10px;
+  background: var(--field-fill);
 }
 /* The ring follows the text box only: the clear and search buttons inside
    the frame draw their own. */
@@ -126,7 +126,7 @@
 .catalog-context-rail > section {
   padding: 16px;
   border: 1px solid var(--surface-border);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--console-panel);
 }
 .catalog-context-card > header,
@@ -269,12 +269,15 @@
 .catalog-result-entry {
   min-width: 0;
 }
+/* The box itself while the page loads: its fill and its outline, since in
+   light the fill is the white of the card it sits on. */
 .catalog-search-form-loading {
   width: 100%;
   height: 48px;
   margin: 0;
-  border-radius: 11px;
-  background: var(--console-inset);
+  border: 1px solid var(--field-border);
+  border-radius: 10px;
+  background: var(--field-fill);
 }
 .catalog-results-loading > header {
   display: flex;

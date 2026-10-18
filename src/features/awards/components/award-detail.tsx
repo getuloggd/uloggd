@@ -21,6 +21,7 @@ import {
 import { getMediaUrl } from "@/features/media/media-url";
 import { avatarInitial } from "@/features/profile/avatar";
 import { LikeButton } from "@/components/shared/like-button";
+import { pageHeadingClass } from "@/components/shared/page-sections";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { ShareButton } from "@/components/shared/share-button";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
@@ -42,6 +43,7 @@ import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
 import { SafeImage } from "@/features/media/components/safe-image";
 import { api, ApiError } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 import {
   awardModeLabel,
   newAwardCategory,
@@ -204,7 +206,7 @@ export function AwardDetail({
           <Trophy size={14} />
           {doc.year} · {awardModeLabel(doc.mode, lang)}
         </span>
-        <h1>{doc.name}</h1>
+        <h1 className={cn(pageHeadingClass, "mt-2.25")}>{doc.name}</h1>
         <span className="list-detail-author">
           <Link href={`/${lang}/u/${initial.author.username}`}>
             <span>

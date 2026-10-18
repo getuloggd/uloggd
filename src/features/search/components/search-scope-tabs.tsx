@@ -145,7 +145,9 @@ export function SearchScopeTabs({
             <Icon size={15} />
             {tab.label}
             {typeof counts?.counts[tab.id] === "number" && (
-              <span className={tabCountClass()}>
+              <span
+                className={tabCountClass({ count: counts.counts[tab.id]! })}
+              >
                 {tabCount(counts.counts[tab.id]!, counts.cap, lang)}
               </span>
             )}

@@ -18,7 +18,7 @@
   padding: 10px 12px;
   border: 1px solid var(--field-border);
   border-radius: 8px;
-  background: var(--console-inset);
+  background: var(--field-fill);
 }
 .series-workspace-controls
   .library-sort-trigger:is(:hover, :focus-visible, [data-popup-open]) {

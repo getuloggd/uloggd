@@ -6,8 +6,8 @@ adapted to the current uloggd surface system. */
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--field-border);
-  border-radius: 11px;
-  background: var(--console-inset);
+  border-radius: 10px;
+  background: var(--field-fill);
   transition: border-color var(--motion-quick) var(--ease-out);
 }
 /* The frame is the field: CodeMirror turns its own outline off, so with the
@@ -38,15 +38,6 @@ adapted to the current uloggd surface system. */
 .md-editor-tabs > div {
   display: flex;
   align-self: stretch;
-}
-.md-editor-tabs > span {
-  margin-left: auto;
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-variant-numeric: tabular-nums;
-}
-.md-editor-tabs > span[data-warning] {
-  color: var(--danger-text);
 }
 .md-editor-progress {
   flex: none;
@@ -723,9 +714,6 @@ adapted to the current uloggd surface system. */
   }
 }
 @media (max-width: 620px) {
-  .md-editor-tabs > span {
-    display: none;
-  }
   .md-editor-fullscreen {
     padding: 0;
   }

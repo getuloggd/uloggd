@@ -325,7 +325,7 @@
   padding: 4px 4px 4px 12px;
   border: 1px solid var(--field-border);
   border-radius: 9px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-muted);
   transition: border-color var(--motion-quick) var(--ease-out);
 }
@@ -364,18 +364,6 @@
   opacity: 0;
   pointer-events: none;
 }
-.lists-toolbar-select {
-  display: grid;
-  gap: 5px;
-  /* Three of these share the row with the search now that the kind is a
-     filter rather than a row of tabs, so each one asks for less. */
-  min-width: 142px;
-  color: var(--screen-dim);
-  font-size: 0.65625rem;
-  font-weight: 550;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
 .lists-clear-filters {
   display: inline-flex;
   align-items: center;
@@ -394,41 +382,19 @@
   color: var(--screen-white);
 }
 
+/* On a phone the search takes a row of its own, and the selects under it
+   wrap as every workspace's filter row does (FilterSelect): each starts at
+   its own width and grows into what is left, so a choice is never cut. Two
+   fixed columns here cut "Visibilidade: To..." and "Ordenar: Atuali...". */
 @media (max-width: 620px) {
-  .lists-toolbar-controls {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: end;
-  }
-
   .lists-toolbar-controls .lists-search {
-    grid-column: 1 / -1;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .lists-toolbar-select {
+    flex-basis: 100%;
     min-width: 0;
   }
 
   .lists-clear-filters {
-    width: 100%;
-  }
-
-  .lists-clear-filters {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
     justify-content: center;
-  }
-}
-
-@media (max-width: 370px) {
-  .lists-toolbar-controls {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .lists-toolbar-controls .lists-search,
-  .lists-clear-filters {
-    grid-column: auto;
   }
 }
 
@@ -605,7 +571,7 @@ article[id^="comment-"][data-highlight]:focus-visible {
   border: 1px solid var(--field-border);
   border-radius: 8px;
   outline: 0;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-white);
   font: 560 0.6875rem var(--interface-font-family);
   font-variant-numeric: tabular-nums;

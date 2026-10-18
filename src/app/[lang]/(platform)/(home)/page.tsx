@@ -11,7 +11,12 @@ import {
   sectionTitleClass,
 } from "@/components/shared/page-sections";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
-import { homeSectionLeadClass } from "@/features/home/components/home-ui";
+import {
+  homeIntroActionsClass,
+  homeIntroPrimaryClass,
+  homeIntroSecondaryClass,
+  homeSectionLeadClass,
+} from "@/features/home/components/home-ui";
 import {
   ViewerShelves,
   ViewerDiscoveryShelves,
@@ -101,9 +106,13 @@ async function HomeContent({ lang }: { lang: UiLang }) {
               <SpotlightBand lang={lang} catalogue={catalogue} />
             </Suspense>
           </div>
-          <div className="home-community-actions">
-            <Link href={`/${lang}/search`}>
-              <Compass size={16} />
+          <div className={homeIntroActionsClass}>
+            <Link
+              href={`/${lang}/search`}
+              className={homeIntroPrimaryClass}
+              data-ui
+            >
+              <Compass size={16} aria-hidden />
               {tri(lang, "Encontrar um jogo", "Find a game", "Buscar un juego")}
             </Link>
             {/* What the right-hand column used to say, where the eye already
@@ -111,14 +120,22 @@ async function HomeContent({ lang }: { lang: UiLang }) {
                 trending list repeated the "most logged" shelf further down,
                 and its library pitch is this link. */}
             {user ? (
-              <Link href={libraryHref}>
+              <Link
+                href={libraryHref}
+                className={homeIntroSecondaryClass}
+                data-ui
+              >
                 {tri(lang, "Minha biblioteca", "My library", "Mi biblioteca")}
-                <ArrowRight size={15} />
+                <ArrowRight size={15} aria-hidden />
               </Link>
             ) : (
-              <Link href={`/${lang}/login?next=/${lang}`}>
+              <Link
+                href={`/${lang}/login?next=/${lang}`}
+                className={homeIntroSecondaryClass}
+                data-ui
+              >
                 {d.actions.buildLibrary}
-                <ArrowRight size={15} />
+                <ArrowRight size={15} aria-hidden />
               </Link>
             )}
           </div>

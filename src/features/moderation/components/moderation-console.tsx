@@ -28,7 +28,11 @@ import { ArcadeView } from "@/features/arcade/components/moderation/arcade-view"
 import { AccountsView } from "./account-panel";
 import { AuditLog } from "./audit-log";
 import { consoleIconButtonClass } from "./console-classes";
-import { ViewSkeleton, consoleFrameClass } from "./console-skeletons";
+import {
+  ViewSkeleton,
+  consoleFrameClass,
+  consolePageClass,
+} from "./console-skeletons";
 import { seedOpenReportCount, useOpenReportCount } from "./open-reports";
 import { QueueView } from "./queue-view";
 import { TriageHelp } from "./triage-help";
@@ -318,13 +322,8 @@ export function ModerationConsole({
   ];
 
   return (
-    // At least a window tall, as its loading state is (moderation/loading.tsx),
-    // so the footer stays below the fold whatever the queue holds.
-    <main
-      ref={mainRef}
-      className="min-h-lvh w-full min-w-0 flex-1 px-3.5 pt-7 pb-12 sm:px-8 sm:pt-10 sm:pb-18"
-      data-moderation
-    >
+    // The same page as its loading state (moderation/loading.tsx).
+    <main ref={mainRef} className={consolePageClass} data-moderation>
       <div className={consoleFrameClass(view)}>
         <header className="flex min-w-0 flex-none flex-wrap items-center gap-x-3 border-b border-line">
           {/* The title every in-app page opens with, in the console's own

@@ -1,7 +1,13 @@
 /* The hero follows the profile page: the art bleeds past the page gutters and
-   the identity block sits on it, instead of both living inside a card. */
+   the identity block sits on it, instead of both living inside a card.
+
+   The gutter is every page's (pageColumnClass): 12px on a phone, 24px from
+   621px, 32px from 1024px, and the hero's logo, name and counters sit on it
+   like the body under them. It was 36px here (24px under 961px, 16px under
+   701px), with the hero 28px further in (8px on a phone), so the counters
+   ended 28px short of the rail beside them. */
 .publisher-page {
-  --publisher-gutter: 36px;
+  --publisher-gutter: 32px;
   position: relative;
   isolation: isolate;
   width: 100%;
@@ -64,7 +70,7 @@
   gap: 12px;
   padding: 10px;
   border: 1px solid var(--surface-border);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--console-panel);
 }
 .publisher-loading-upcoming > i {
@@ -163,7 +169,6 @@
   align-items: flex-start;
   gap: 20px;
   margin-top: -128px;
-  padding: 0 28px;
 }
 .publisher-logo-anchor {
   flex: 0 0 112px;
@@ -299,58 +304,7 @@
   color: var(--screen-white);
 }
 
-/* ── Stats ───────────────────────────────────────────────────────────────
-   One segmented strip, same as the lists workspace hero. Four bordered cards
-   with an icon plate each was chrome the rest of the app does not use. */
-.publisher-stats {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(96px, auto);
-  justify-content: start;
-  margin: 18px 0 0;
-  overflow: hidden;
-  border: 1px solid var(--control-border);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--console-panel) 82%, transparent);
-  backdrop-filter: blur(12px);
-}
-.publisher-stats > div {
-  padding: 12px 15px;
-  border-left: 1px solid var(--shell-line);
-}
-.publisher-stats > div:first-child {
-  border-left: 0;
-}
-.publisher-stats dt {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  white-space: nowrap;
-}
-.publisher-stats dt svg {
-  color: var(--brand-blurple-bright);
-}
-.publisher-stats dd a {
-  color: inherit;
-}
-.publisher-stats dd a:hover,
-.publisher-stats dd a:focus-visible {
-  color: var(--brand-blurple-bright);
-}
-.publisher-stats dd {
-  margin: 6px 0 0;
-  color: var(--screen-white);
-  font-size: 1.1875rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-.publisher-stats dd small {
-  color: var(--screen-muted);
-  font-size: 0.75rem;
-  font-weight: 550;
-}
+/* The counters are the workspace heroes' strip, as utilities in the page. */
 
 /* ── Sections ─────────────────────────────────────────────────────────── */
 /* Each section's heading is PublisherSectionHeading's utilities. */
@@ -384,7 +338,7 @@
   gap: 12px;
   padding: 10px;
   border: 1px solid var(--surface-border);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--console-panel);
   transition:
     border-color var(--motion-quick) var(--ease-out),
@@ -435,7 +389,7 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border: 1px solid var(--surface-border);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--console-inset);
 }
 .publisher-trailers iframe {
@@ -789,7 +743,7 @@
 .publisher-rhythm-facts > div {
   padding: 11px 13px;
   border: 1px solid var(--surface-border);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--console-panel);
 }
 .publisher-rhythm-facts dt {
@@ -942,15 +896,17 @@
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1023px) {
   .publisher-page {
     --publisher-gutter: 24px;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 620px) {
   .publisher-page {
-    --publisher-gutter: 16px;
+    --publisher-gutter: 12px;
   }
+}
+@media (max-width: 700px) {
   .publisher-banner {
     height: 300px;
     border-radius: 0;
@@ -963,7 +919,6 @@
     align-items: start;
     gap: 13px;
     margin-top: -104px;
-    padding: 0 8px;
   }
   .publisher-logo-anchor {
     width: 82px;
@@ -973,7 +928,7 @@
     width: 82px;
     height: 82px;
     padding: 9px;
-    border-radius: 13px;
+    border-radius: 12px;
   }
   .publisher-identity {
     display: contents;

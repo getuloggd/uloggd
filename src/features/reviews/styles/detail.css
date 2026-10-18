@@ -2,7 +2,7 @@
 .review-page-card {
   padding: 24px;
   border: 1px solid var(--surface-border);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--console-panel);
 }
 .review-page-header {
@@ -379,7 +379,7 @@ details.review-page-content > .markdown-body {
   width: 48px;
   height: 48px;
   margin: 0 auto 14px;
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--brand-blurple-wash);
   color: var(--brand-blurple-bright);
 }

@@ -108,7 +108,7 @@ export function StudioSkeleton() {
           {/* The desktop frame always fills the canvas's width (zoomed out
               when the room is narrower than the device); the page inside it
               keeps its own measure. */}
-          <div className="lg:h-full lg:rounded-14 lg:border lg:border-line lg:bg-canvas lg:px-9 lg:pt-10 lg:pb-16">
+          <div className="lg:h-full lg:rounded-16 lg:border lg:border-line lg:bg-canvas lg:px-9 lg:pt-10 lg:pb-16">
             <div className="mx-auto flex max-w-[1120px] flex-col gap-10">
               <span className="skeleton-block h-40 w-full rounded-12 sm:h-52" />
               <span className="skeleton-block h-12 w-full rounded-10" />

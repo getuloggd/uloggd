@@ -233,7 +233,7 @@
   padding: 0 12px;
   border: 1px solid var(--field-border);
   border-radius: 9px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-muted);
   cursor: text;
   transition: border-color var(--motion-quick) var(--ease-out);
@@ -363,7 +363,7 @@
   padding: 18px;
   transform: translate(-50%, -50%);
   border: 1px solid var(--control-border);
-  border-radius: 13px;
+  border-radius: 16px;
   background: var(--console-panel);
   box-shadow: 0 28px 80px var(--overlay-shadow);
   animation: modal-center-in var(--motion-normal) var(--ease-out);
@@ -398,7 +398,7 @@
   padding: 0 11px;
   border: 1px solid var(--field-border);
   border-radius: 8px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-white);
   font: 600 0.9375rem var(--interface-font-family);
 }
@@ -460,54 +460,6 @@
   .tierlist-edit-tools {
     flex-direction: column;
   }
-}
-
-/* Tierlist card preview: a miniature of the board, coloured tier rows with a
-   few covers each, in place of the fanned cover stack collections use. */
-.list-preview-tiers {
-  display: grid;
-  gap: 4px;
-  margin-bottom: 7px;
-  padding: 5px;
-  border-radius: 9px;
-  overflow: hidden;
-  background: var(--console-inset);
-  outline: 1px solid rgb(255 255 255 / 8%);
-  outline-offset: -1px;
-}
-.list-preview-tier {
-  display: grid;
-  grid-template-columns: 4px minmax(0, 1fr);
-  gap: 5px;
-  align-items: center;
-}
-.list-preview-tier-swatch {
-  align-self: stretch;
-  min-height: 34px;
-  border-radius: 2px;
-}
-.list-preview-tier-covers {
-  display: flex;
-  gap: 3px;
-  min-width: 0;
-  height: 34px;
-  overflow: hidden;
-}
-.list-preview-tier-covers > span {
-  position: relative;
-  flex: none;
-  height: 100%;
-  aspect-ratio: 3 / 4;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--console-raised);
-}
-.list-preview-tiers .list-preview-blank {
-  display: grid;
-  place-items: center;
-  min-height: 96px;
-  border-radius: 6px;
-  color: var(--screen-muted);
 }
 
 /* "Add a game" beside the pool's count: the search below it already reaches

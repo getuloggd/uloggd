@@ -31,7 +31,13 @@ export default function GlobalNotFound() {
         />
       </head>
       <body>
-        <NotFoundView />
+        {/* No sidebar here to sit beside, so the screen takes a column of its
+            own in the middle of the window (its words and the search, 560px,
+            with the screen's 24px either side); left in the window's whole
+            width it was pinned to the left edge with the rest empty. */}
+        <div className="mx-auto w-full max-w-152">
+          <NotFoundView />
+        </div>
       </body>
     </html>
   );

@@ -4,8 +4,9 @@ import { Gamepad2, Search, X } from "lucide-react";
 import { arcadeDirectoryHref } from "@/features/arcade/arcade-links";
 import type { DirectoryResponse } from "@/features/arcade/contracts";
 import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-sections";
+import { PageHeader, pageColumnClass } from "@/components/shared/page-sections";
 import { ServerReadError } from "@/components/ui/server-read-error";
+import { SearchSubmit } from "@/features/search/components/search-submit";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import {
@@ -16,14 +17,24 @@ import {
 import { DirectoryMore } from "./directory-more";
 import { ARCADE_NAME } from "./store-words";
 
-/** The directory's column, with the catalogue's gutters. */
-export const arcadeColumnClass =
-  "flex w-full min-w-0 flex-col gap-6 px-3 pt-5 pb-12 sm:px-6 sm:pb-16 lg:px-8";
+/**
+ * The directory's and the store page's column: the page column every in-app
+ * page opens in (`pageColumnClass`, its gutters and its top), with the room
+ * between its parts that a page of cards needs at every width, where the
+ * long-form pages open up between their sections.
+ */
+export const arcadeColumnClass = cn(pageColumnClass, "min-w-0 gap-6 md:gap-6");
 
+/**
+ * The search box, as every other search on the site draws it (the captures',
+ * the lists', the blocked accounts'): the field's well and outline around
+ * the magnifier, the words and the one search button (`SearchSubmit`)
+ * inside it, ringed while anything in it has the keyboard.
+ */
 const searchFieldClass = cn(
-  "min-h-11 w-full min-w-0 rounded-10 border border-field bg-inset py-0 pr-10 pl-9.5 text-13 text-fg outline-none",
-  "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover focus:border-brand",
-  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-search-cancel-button]:hidden",
+  "flex min-h-11 w-full max-w-[560px] min-w-0 items-center gap-2 rounded-9 border border-field bg-(--field-fill) py-1 pr-1 pl-3 text-muted",
+  "transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand",
+  "has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
 );
 
 function Intro({ lang }: { lang: UiLang }) {
@@ -56,14 +67,11 @@ function SearchForm({ lang, query }: { lang: UiLang; query: string }) {
     <Form
       action={arcadeDirectoryHref(lang)}
       role="search"
-      className="flex w-full max-w-[560px] min-w-0 items-center gap-2"
+      className={searchFieldClass}
     >
-      <label className="relative flex min-w-0 flex-1 items-center">
-        <Search
-          size={16}
-          aria-hidden
-          className="pointer-events-none absolute left-3.5 text-muted"
-        />
+      {/* The whole box up to the buttons focuses the field. */}
+      <label className="flex min-w-0 flex-1 cursor-text items-center gap-2 self-stretch">
+        <Search size={15} aria-hidden className="flex-none" />
         <input
           type="search"
           name="q"
@@ -76,32 +84,26 @@ function SearchForm({ lang, query }: { lang: UiLang; query: string }) {
             "Nombre del juego",
           )}
           aria-label={label}
-          className={searchFieldClass}
+          className="min-w-0 flex-1 self-stretch border-0 bg-transparent text-13 text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
           data-ui
         />
-        {query && (
-          <Link
-            href={arcadeDirectoryHref(lang)}
-            className="absolute right-1 grid size-9 place-items-center rounded-8 text-muted transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg"
-            aria-label={tri(
-              lang,
-              "Limpar a busca",
-              "Clear the search",
-              "Borrar la búsqueda",
-            )}
-            data-ui
-          >
-            <X size={15} aria-hidden />
-          </Link>
-        )}
       </label>
-      <button
-        type="submit"
-        className="inline-flex min-h-11 flex-none items-center justify-center rounded-10 border border-control bg-raised px-4 text-13 font-semibold text-fg transition-[background-color,border-color] duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
-        data-ui
-      >
-        {uiText(lang).search}
-      </button>
+      {query && (
+        <Link
+          href={arcadeDirectoryHref(lang)}
+          className="grid size-7 flex-none place-items-center rounded-6 text-muted transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:size-8.5"
+          aria-label={tri(
+            lang,
+            "Limpar a busca",
+            "Clear the search",
+            "Borrar la búsqueda",
+          )}
+          data-ui
+        >
+          <X size={14} aria-hidden />
+        </Link>
+      )}
+      <SearchSubmit lang={lang} className="self-stretch" />
     </Form>
   );
 }
@@ -222,10 +224,7 @@ export function ArcadeDirectorySkeleton() {
           </span>
         </span>
       </span>
-      <span className="flex w-full max-w-[560px] items-center gap-2">
-        <span className="skeleton-block h-11 flex-1 rounded-10" />
-        <span className="skeleton-block h-11 w-22 flex-none rounded-10" />
-      </span>
+      <span className="skeleton-block h-11 w-full max-w-[560px] rounded-9" />
       <ul className={directoryGridClass}>
         {Array.from({ length: 8 }, (_, index) => (
           <DirectoryCardSkeleton key={index} />

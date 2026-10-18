@@ -76,7 +76,11 @@ export const quickChipClass = cn(
 
 /** The count beside a label, drawn like every count badge on the site. */
 export function Count({ value, lang }: { value: number; lang: UiLang }) {
-  return <span className={tabCountClass()}>{value.toLocaleString(lang)}</span>;
+  return (
+    <span className={tabCountClass({ count: value })}>
+      {value.toLocaleString(lang)}
+    </span>
+  );
 }
 
 /** "Filtros" with how many are on; opens the drawer of its Dialog.Root. */
@@ -467,7 +471,7 @@ export function CheckRow({
 
 /** A text box for a whole number, the field look of the rest of the site. */
 export const numberFieldClass = cn(
-  "h-10 w-full min-w-0 rounded-8 border border-field bg-inset px-3 text-13 text-fg outline-none",
+  "h-10 w-full min-w-0 rounded-8 border border-field bg-(--field-fill) px-3 text-13 text-fg outline-none",
   "transition-colors duration-(--motion-quick) placeholder:text-muted hover:not-focus:border-field-hover focus:border-brand",
   "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
   "aria-invalid:border-danger",
@@ -671,7 +675,7 @@ export function OptionList<V extends number | string>({
       <div className="grid min-w-0 gap-1.5 px-2 pt-1 pb-2 animate-[catalog-filter-content-in_var(--motion-quick)_var(--ease-out)_both]">
         <label
           className={cn(
-            "flex h-9.5 min-w-0 items-center gap-2 rounded-8 border border-field bg-inset px-2.5 text-muted transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover",
+            "flex h-9.5 min-w-0 items-center gap-2 rounded-8 border border-field bg-(--field-fill) px-2.5 text-muted transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover",
             "has-[:focus-visible]:border-brand has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-bright",
           )}
           data-filter-search

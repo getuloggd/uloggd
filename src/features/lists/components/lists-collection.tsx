@@ -617,7 +617,7 @@ export function ListsCollection({
               <Users size={14} aria-hidden />
             )}
             {label}
-            <span className={tabCountClass()}>{count}</span>
+            <span className={tabCountClass({ count })}>{count}</span>
           </button>
         ))}
       </div>

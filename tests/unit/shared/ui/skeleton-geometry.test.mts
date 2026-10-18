@@ -7,6 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LibraryCollectionSkeleton } from "@/features/library/components/library-skeleton.tsx";
 import { HomePageSkeleton } from "@/features/home/components/home-page-skeleton.tsx";
+import { homeIntroActionsClass } from "@/features/home/components/home-ui.ts";
 import { HighlightShotsSkeleton } from "@/features/home/components/highlight-shots-skeleton.tsx";
 import {
   HIGHLIGHT_LIST_ROW,
@@ -21,6 +22,7 @@ import {
   heroStatValueClass,
   heroTitleClass,
 } from "@/components/shared/workspace-hero.tsx";
+import { pageHeadingClass } from "@/components/shared/page-sections.tsx";
 import { cn } from "@/shared/utils/utils.ts";
 import { CoverCaptionSkeleton } from "@/components/shared/cover-card-skeleton.tsx";
 
@@ -139,9 +141,32 @@ test("home's band waits in the spotlight's own lines and the links' height", asy
   // The name's bar is its line: the spotlight sets line-height 1.1.
   const css = await readProjectCss(path.join(ROOT, "src/styles/globals.css"));
   assert.match(css, /\.home-spotlight-name \{[^}]*line-height: 1\.1;/);
-  // Two links at their 40px, not 48px blocks.
-  assert.match(css, /\.home-community-actions a \{[^}]*min-height: 40px;/);
-  const actions = band.slice(band.indexOf('class="home-community-actions"'));
+  // Two links at their 40px, not 48px blocks: the site's buttons at their
+  // middle size, in the row the page draws them in, one under the other on
+  // a phone whatever the language, so the bars hold the band's height.
+  const ui = await read("src/features/home/components/home-ui.ts");
+  assert.match(
+    ui,
+    /homeIntroPrimaryClass = buttonClass\(\{ tone: "primary" \}\);/,
+  );
+  assert.match(ui, /homeIntroSecondaryClass = buttonClass\(\);/);
+  assert.match(await read("src/components/ui/button.ts"), /md: "min-h-10 /);
+  assert.match(homeIntroActionsClass, /^grid min-w-0 gap-2 sm:flex /);
+  // The page draws its links in that row, as the buttons they are.
+  const page = await read("src/app/[lang]/(platform)/(home)/page.tsx");
+  assert.match(page, /className=\{homeIntroActionsClass\}/);
+  assert.equal(
+    page.match(/className=\{homeIntro(?:Primary|Secondary)Class\}/g)?.length,
+    3,
+  );
+  for (const sheet of [
+    "src/features/home/styles/community.css",
+    "src/features/home/styles/play-next.css",
+    "src/features/age/styles/access.css",
+    "src/styles/controls.css",
+  ])
+    assert.doesNotMatch(await read(sheet), /home-community-actions/, sheet);
+  const actions = band.slice(band.indexOf(`class="${homeIntroActionsClass}"`));
   assert.equal((actions.match(/skeleton-block h-10 /g) ?? []).length, 2);
   assert.doesNotMatch(html, /home-route-skeleton-intro/);
 });
@@ -210,14 +235,14 @@ const tokens = (value: string) => value.split(/\s+/);
 
 test("a named workspace title waits on two lines on a phone, every hero line at its own height", async () => {
   // The hero's lines, from its own classes (workspace-hero.tsx), which its
-  // loading state draws with: the title on a line as tall as its type, 30px
-  // on a phone; the description 10px under it, 12px type on 1.65 lines; the
-  // counters' label at 10px and number at 19px, 7px apart, on the page's 1.5.
-  assert.ok(tokens(heroTitleClass).includes("leading-none"), heroTitleClass);
-  assert.ok(
-    tokens(heroTitleClass).includes("text-[clamp(1.875rem,4vw,2.625rem)]"),
-    heroTitleClass,
-  );
+  // loading state draws with: the title is every in-app page's (decided
+  // 2026-10-18, where it had a clamp up to 42px), 28px on 32px lines on a
+  // phone and 30px on 36px lines from 621px; the description 10px under it,
+  // 12px type on 1.65 lines; the counters' label at 10px and number at 19px,
+  // 7px apart, on the page's 1.5.
+  assert.equal(heroTitleClass, pageHeadingClass);
+  for (const token of ["text-28", "leading-8", "sm:text-30", "sm:leading-9"])
+    assert.ok(tokens(heroTitleClass).includes(token), token);
   for (const token of ["mt-2.5", "text-12", "leading-[1.65]"])
     assert.ok(tokens(heroLeadClass).includes(token), token);
   assert.ok(tokens(heroStatLabelClass).includes("text-10"));
@@ -242,14 +267,19 @@ test("a named workspace title waits on two lines on a phone, every hero line at 
     // The avatar is round, as on the page (`Avatar`).
     assert.match(html, /<span class="skeleton-block size-16 rounded-full/);
   }
-  // One line of 30px for a title of one word; for a named one, two 27px
-  // bars 6px apart on a phone, the 60px its two lines take.
-  assert.doesNotMatch(plain, /h-6\.75/);
+  // One line for a title of one word, 32px and then 36px, as
+  // `PageHeaderSkeleton` draws it; for a named one, two 29px bars 6px apart
+  // on a phone, the 64px its two lines take.
+  assert.doesNotMatch(plain, /h-7\.25/);
+  assert.match(
+    plain,
+    /<div class="grid gap-1\.5"><div class="skeleton-block h-8 w-\[min\(14rem,80%\)\] rounded-8 sm:h-9"><\/div><\/div>/,
+  );
   assert.match(
     named,
-    /<div class="grid gap-1\.5"><div class="skeleton-block h-\[clamp\(1\.875rem,4vw,2\.625rem\)\] w-\[min\(14rem,80%\)\] rounded-8 max-sm:h-6\.75"><\/div><div class="skeleton-block h-6\.75 [^"]*sm:hidden"><\/div><\/div>/,
+    /<div class="grid gap-1\.5"><div class="skeleton-block h-8 w-\[min\(14rem,80%\)\] rounded-8 sm:h-9 max-sm:h-7\.25"><\/div><div class="skeleton-block h-7\.25 [^"]*sm:hidden"><\/div><\/div>/,
   );
-  assert.equal(27 * 2 + 6, 2 * 30);
+  assert.equal(29 * 2 + 6, 2 * 32);
   // Who has a named title: anybody else's workspace. The owner's own says so
   // on one line ("Suas avaliações"), so each workspace's loading state draws
   // the named title for a visitor only.
@@ -308,9 +338,9 @@ const LINE = 'class="-my-\\[0\\.15em\\] truncate py-\\[0\\.15em\\]';
 const unescape = (html: string) => html.replace(/&#x27;/g, "'");
 
 test("a named workspace title is the two lines it waited in, whatever the name", async () => {
-  // A display name can be 80 characters: three or four lines at 30px on a
+  // A display name can be 80 characters: three or four lines at 28px on a
   // phone, where the skeleton holds two; a short one fit beside the words
-  // on one line and landed 30px higher. On a phone the title is a grid of
+  // on one line and landed a line higher. On a phone the title is a grid of
   // exactly two rows, the words and the name, each one line cut with an
   // ellipsis. A clamp to two lines could not keep the accents and tails
   // inside its box without its padding showing the top of the third line.
@@ -324,9 +354,11 @@ test("a named workspace title is the two lines it waited in, whatever the name",
   ]) {
     const h1 = namedHeading(template, long);
     // The whole title, in its language's order, as one text: what 621px and
-    // up draws, and on a phone what a screen reader reads, the lines beside
-    // it hidden from it. The h1 is in the title's classes.
-    const open = `<h1 class="${attr(heroTitleClass)}"><span class="max-sm:sr-only">`;
+    // up draws, on one line cut like the phone's (the hero has no minimum
+    // height to take a second line any more), and on a phone what a screen
+    // reader reads, the lines beside it hidden from it. The h1 is in the
+    // title's classes.
+    const open = `<h1 class="${attr(heroTitleClass)}"><span class="-my-[0.15em] truncate py-[0.15em] block max-sm:sr-only">`;
     assert.ok(h1.startsWith(open), h1.slice(0, 160));
     const whole = h1.slice(open.length, h1.indexOf("</span>"));
     assert.equal(unescape(whole), template.replace("{name}", long));
@@ -360,11 +392,11 @@ test("a named workspace title is the two lines it waited in, whatever the name",
     }),
   );
   assert.ok(plain.includes(`<h1 class="${attr(heroTitleClass)}">Listas</h1>`));
-  // Lines as tall as the type (line-height 1) would have the ellipsis's
-  // overflow cut accents and descenders; the padding gives them room and the
-  // margins of the same size take it back, so each line stays 30px. The h1
-  // keeps its own display, so the phone's grid of lines is inside it.
-  assert.ok(tokens(heroTitleClass).includes("leading-none"));
+  // Lines only 4px taller than the type would have the ellipsis's overflow
+  // cut accents and descenders; the padding gives them room and the margins
+  // of the same size take it back, so each line stays 32px. The h1 keeps its
+  // own display, so the phone's grid of lines is inside it.
+  assert.ok(tokens(heroTitleClass).includes("leading-8"));
   assert.ok(
     !tokens(heroTitleClass).some((token) =>
       /^(?:[a-z-]+:)*(?:block|flex|grid|inline|inline-block|hidden|contents)$/.test(
@@ -438,15 +470,26 @@ test("an empty archive keeps the room of the stream its placeholder drew", async
 });
 
 test("the moderation console is a window tall in its placeholder and its page", async () => {
+  // One page class for both, so the hand-over moves nothing.
   for (const file of [
     `${APP}/moderation/loading.tsx`,
     "src/features/moderation/components/moderation-console.tsx",
   ])
     assert.match(
       await read(file),
-      /className="min-h-lvh w-full min-w-0 flex-1 px-3\.5 pt-7 pb-12 sm:px-8 sm:pt-10 sm:pb-18"/,
+      /<main[^>]*className=\{consolePageClass\}/,
       file,
     );
+  const skeletons = await read(
+    "src/features/moderation/components/console-skeletons.tsx",
+  );
+  const start = skeletons.indexOf("export const consolePageClass");
+  assert.ok(start >= 0, "consolePageClass is gone");
+  const page = skeletons.slice(start, skeletons.indexOf(");", start));
+  // The page column's gutters and top, as Settings and Arcade open.
+  assert.match(page, /\bpageColumnClass\b/);
+  // A window tall at every width, so the footer never comes into view.
+  assert.match(page, /"[^"]*(?<![\w:-])min-h-lvh\b[^"]*"/);
 });
 
 test("home's screenshot tiles wait with the name, the byline and the counts", async () => {
@@ -503,25 +546,34 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
     assert.ok(value, `${property} in ${block}`);
     return Number(value[1]);
   };
-  // The tallest picture a card draws is a tierlist's board of four tiers
-  // (getTierlistPreviews' default), 34px rows 4px apart in 5px of padding,
-  // with 7px under it. A collection's fan is 40% of the card's width, under
-  // 158px in every card this row has below 1101px.
-  assert.match(
-    await read("src/features/tierlists/server/api/tierlist-read.ts"),
-    /\{ maxTiers = 4, maxCoversPerTier = 6 \} = \{\}/,
+  // A card's picture is one frame whatever it previews
+  // (listPreviewFrameClass): the card's width at 5:2, with 7px under it, for
+  // a collection's fan and a tierlist's or an edition's board alike, so a
+  // tierlist no longer stands taller than a collection beside it. The
+  // tallest is in the widest card, under 395px in this row below a window
+  // about 2300px wide.
+  const preview = await read(
+    "src/features/lists/components/list-preview-card.tsx",
   );
-  const tiers = rule(".list-preview-tiers");
-  const board =
-    2 * px(tiers, "padding") +
-    4 * px(rule(".list-preview-tier-covers"), "height") +
-    3 * px(tiers, "gap");
-  assert.equal(board, 158);
+  const frame = /export const listPreviewFrameClass =\s*"([^"]+)";/.exec(
+    preview,
+  )?.[1];
+  assert.ok(frame, "listPreviewFrameClass");
+  assert.deepEqual(
+    tokens(frame).filter((name) => /^(?:aspect|mb)-/.test(name)),
+    ["mb-1.75", "aspect-5/2"],
+  );
+  assert.match(preview, /cn\("list-preview-stack", listPreviewFrameClass\)/);
+  assert.match(preview, /cn\(\s*listPreviewFrameClass,\s*"grid /);
+  // Assumed, not measured here: the widest card in this row is under 395px,
+  // so its 5:2 board is under 158px.
+  const widestCard = 395;
+  const board = (widestCard * 2) / 5;
   // The gaps of the card and of its link, the byline pulled 2px up, the
   // description 2px down.
   const fixed =
     board +
-    px(tiers, "margin-bottom") +
+    7 +
     px(rule(".list-preview-link"), "gap") +
     3 * px(rule(".list-preview"), "gap") +
     px(rule(".list-preview-owner"), "margin-top") +
@@ -549,8 +601,9 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
     HIGHLIGHT_LIST_ROW,
     `auto-rows-[minmax(calc(${fixed}px_+_${lines}rem),auto)]`,
   );
-  // The placeholder sits in that row: the board, one line of the name, the
-  // byline, the facts and two lines of the description, each at its height.
+  // The placeholder sits in that row: the picture's own frame, one line of
+  // the name, the byline, the facts and two lines of the description, each
+  // at its height.
   const html = renderToStaticMarkup(createElement(HighlightListsSkeleton));
   assert.ok(
     html.startsWith(
@@ -562,11 +615,12 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
   for (const card of cards.slice(1))
     assert.match(
       card,
-      /^<span class="skeleton-block mb-1\.75 h-\[158px\] rounded-9"><\/span><span class="flex h-\[1\.25em\] items-center text-\[0\.84375rem\]">.*<span class="-mt-0\.5 flex h-4\.5 [^"]*">.*<span class="flex h-\[1\.5em\] items-center gap-2\.5 text-\[0\.65625rem\]">.*<span class="mt-0\.5 block text-\[0\.71875rem\]"><span class="flex h-\[1\.5em\] items-center">.*<span class="flex h-\[1\.5em\] items-center">/,
+      /^<span class="skeleton-block mb-1\.75 aspect-5\/2 w-full min-w-0 rounded-9"><\/span><span class="flex h-\[1\.25em\] items-center text-\[0\.84375rem\]">.*<span class="-mt-0\.5 flex h-4\.5 [^"]*">.*<span class="flex h-\[1\.5em\] items-center gap-2\.5 text-\[0\.65625rem\]">.*<span class="mt-0\.5 block text-\[0\.71875rem\]"><span class="flex h-\[1\.5em\] items-center">.*<span class="flex h-\[1\.5em\] items-center">/,
     );
   // In rem where Tailwind's spacing is: 7px, the four 4px gaps and the 2px
   // either way are 1.4375rem. Never taller than the row, at any reading
-  // size, so the row's height is the one both sides have.
+  // size, so the row's height is the one both sides have; the frame is at
+  // most the widest card's 158px.
   const placeholder = (root: number) =>
     board + (1.4375 + lines - 1.25 * 0.84375) * root;
   assert.equal(placeholder(16), 266.125);
@@ -747,7 +801,9 @@ test("'Alterar capa' cannot make a game's stage taller", async () => {
   const css = await globals();
   const [stage] = blocks(css, ".game-stage-inner");
   assert.match(stage, /min-height: 522px;/);
-  assert.match(stage, /padding: 144px 24px 24px;/);
+  // Its sides are the page's gutters, utilities on the stage
+  // (gameGutterClass); the sheet keeps the top and the bottom.
+  assert.match(stage, /padding-block: 144px 24px;/);
   // 144 + the tallest cover column from 961px (200px wide at 3:4, then the
   // button's 12px and 36px) + 24 stays under 522.
   assert.ok(144 + (200 * 4) / 3 + 12 + 36 + 24 < 522);
@@ -769,7 +825,7 @@ test("an award edition waits in its page's header rows", async () => {
   for (const row of [
     'className="list-detail-header',
     "<span>",
-    "<h1>",
+    '<h1 className={cn(pageHeadingClass, "mt-2.25")}>',
     'className="list-detail-author"',
     'className="list-detail-meta"',
     'className="list-detail-social"',

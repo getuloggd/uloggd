@@ -1,7 +1,9 @@
+/* The padding is `.social-page`'s, the page column's gutters (12px on a
+   phone, 24px from 621px, 32px from 1024px), as a list's page has. Its own
+   24px and 16px moved an edition's left edge off every other page's. */
 .awards-page {
   width: min(var(--page-max), 100%);
   margin: auto;
-  padding: 28px 24px 48px;
   min-width: 0;
   color: var(--screen-white);
 }
@@ -292,7 +294,7 @@
   min-width: 0;
   border: 1px solid var(--field-border);
   border-radius: 8px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-white);
   padding: 10px 12px;
   font-size: 0.875rem;
@@ -313,6 +315,16 @@
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
 }
+/* While a save is pending, as the shared field (`fieldClass`): back in the
+   well, which in light is the grey of a disabled control, and faded. */
+.awards-settings input:disabled,
+.awards-settings textarea:disabled,
+.awards-category input:disabled,
+.awards-category textarea:disabled {
+  cursor: not-allowed;
+  background: var(--console-inset);
+  opacity: 0.6;
+}
 .awards-search {
   display: flex;
   align-items: center;
@@ -322,7 +334,7 @@
   min-height: 42px;
   border: 1px solid var(--field-border);
   border-radius: 8px;
-  background: var(--console-inset);
+  background: var(--field-fill);
   color: var(--screen-muted);
 }
 .awards-search input {
@@ -471,9 +483,6 @@
   margin-top: 18px;
 }
 @media (max-width: 600px) {
-  .awards-page {
-    padding: 20px 16px 36px;
-  }
   .awards-category {
     padding: 16px;
   }

@@ -413,7 +413,9 @@ export function WalletWorkspace({
                     data-ui
                   >
                     {label}
-                    <span className={tabCountClass()}>{counts[value]}</span>
+                    <span className={tabCountClass({ count: counts[value] })}>
+                      {counts[value]}
+                    </span>
                   </button>
                 ))}
               </div>

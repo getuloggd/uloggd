@@ -122,7 +122,9 @@ export function ProfileArchive({
           >
             {item.icon}
             {item.label}
-            <b className={tabCountClass()}>{count(item.total)}</b>
+            <b className={tabCountClass({ count: count(item.total) })}>
+              {count(item.total)}
+            </b>
           </ShallowLink>
         ))}
       </nav>

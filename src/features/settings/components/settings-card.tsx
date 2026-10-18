@@ -177,17 +177,21 @@ export function SettingsResult({ children }: { children?: ReactNode }) {
  * item class serves every choice in Settings while each draws its own box
  * (this row, the appearance tab's cards). The item carries `group`, so this
  * reads its checked state; its rounded corners keep the focus ring on the
- * box's shape.
+ * box's shape. It is filled as a field is (`--field-fill`), so in light it
+ * is white, where the grey well read as a disabled control; its edge
+ * (`--choice-border`) is the quiet card edge in the dark themes and the
+ * field's outline in light, where a white box on a white card has nothing
+ * else to show it.
  */
 export const settingsChoiceClass =
-  "flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-9 border border-edge bg-inset px-3.5 py-2.5 text-left text-12 font-[580] text-dim transition-[background-color,border-color,color] duration-(--motion-quick) group-hover:border-line-strong group-hover:text-fg group-data-checked:border-brand/45 group-data-checked:bg-brand-wash group-data-checked:text-fg";
+  "flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-9 border border-(--choice-border) bg-(--field-fill) px-3.5 py-2.5 text-left text-12 font-[580] text-dim transition-[background-color,border-color,color] duration-(--motion-quick) group-hover:border-(--choice-border-hover) group-hover:text-fg group-data-checked:border-brand/45 group-data-checked:bg-brand-wash group-data-checked:text-fg";
 
 /** Classes for the radio item itself, which only lays out its box. */
 export const settingsChoiceItemClass = "group block min-w-0 rounded-9";
 
 /**
  * The round mark of a single choice. Its empty ring uses the muted text
- * colour, which is visible on the inset surface in every theme; the control
+ * colour, which is visible on the field fill in every theme; the control
  * border it used before was nearly the colour of the row behind it.
  */
 export function ChoiceDot() {

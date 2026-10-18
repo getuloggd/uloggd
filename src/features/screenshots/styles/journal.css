@@ -45,7 +45,7 @@
      card. */
   overflow: clip;
   border: 1px solid var(--surface-border);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--console-panel);
 }
 .journal-page-hero {

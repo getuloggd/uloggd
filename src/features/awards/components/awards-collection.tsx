@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowDownAZ,
-  Check,
-  ChevronDown,
   Clock3,
   FilePen,
   Heart,
@@ -14,9 +12,12 @@ import {
   Plus,
   Trophy,
   X,
+  type LucideIcon,
 } from "lucide-react";
-import * as Select from "@/components/ui/select";
-import { selectTriggerClass } from "@/components/ui/field";
+import {
+  FilterSelect,
+  type FilterOption,
+} from "@/components/shared/filter-select";
 import { LoadError } from "@/components/ui/load-error";
 import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -167,55 +168,34 @@ export function AwardsCollection({
     },
   ];
 
-  function picker<T extends string>(
+  /**
+   * The filter row every shelf draws (the lists', the library's, the
+   * captures'): what each select chooses named inside it, before the value,
+   * and the mark of the choice in force. It had a small caps label over
+   * each select, and "Atualizadas recentes" broke onto two lines on a
+   * phone.
+   */
+  function filter<T extends string>(
     label: string,
     value: T,
-    options: { value: T; label: string; icon: typeof Layers3 }[],
+    options: { value: T; label: string; icon: LucideIcon }[],
     onPick: (value: T) => void,
   ) {
+    const Chosen = options.find((option) => option.value === value)?.icon;
     return (
-      <label className="lists-toolbar-select">
-        <span>{label}</span>
-        <Select.Root value={value} onValueChange={(next) => onPick(next as T)}>
-          <Select.Trigger
-            className={selectTriggerClass({
-              className: "editor-select-trigger w-full justify-between",
-            })}
-            data-ui
-          >
-            <Select.Value>
-              {options.find((option) => option.value === value)?.label}
-            </Select.Value>
-            <Select.Icon>
-              <ChevronDown size={14} />
-            </Select.Icon>
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Content
-              className="editor-select-menu"
-              position="popper"
-              sideOffset={6}
-              collisionPadding={12}
-            >
-              <Select.Viewport>
-                {options.map(({ value: option, label: name, icon: Icon }) => (
-                  <Select.Item
-                    key={option}
-                    value={option}
-                    className="editor-select-option"
-                  >
-                    <Icon size={14} />
-                    <Select.ItemText>{name}</Select.ItemText>
-                    <Select.ItemIndicator>
-                      <Check size={13} />
-                    </Select.ItemIndicator>
-                  </Select.Item>
-                ))}
-              </Select.Viewport>
-            </Select.Content>
-          </Select.Portal>
-        </Select.Root>
-      </label>
+      <FilterSelect
+        icon={Chosen ? <Chosen size={14} aria-hidden /> : null}
+        label={label}
+        value={value}
+        options={options.map(
+          ({ value: option, label: name, icon: Icon }): FilterOption => ({
+            value: option,
+            label: name,
+            icon: <Icon size={14} aria-hidden />,
+          }),
+        )}
+        onChange={(next) => onPick(next as T)}
+      />
     );
   }
 
@@ -242,13 +222,13 @@ export function AwardsCollection({
         </div>
         <div className="lists-toolbar-controls">
           {owner &&
-            picker(
+            filter(
               tri(lang, "Status", "Status", "Estado"),
               filters.status,
               statusOptions,
               (status) => setFilters((prev) => ({ ...prev, status })),
             )}
-          {picker(t.sort, filters.sort, sortOptions, (sort) =>
+          {filter(t.sort, filters.sort, sortOptions, (sort) =>
             setFilters((prev) => ({ ...prev, sort })),
           )}
           {filtersActive && (

@@ -82,10 +82,10 @@ const footerButtonClass =
   "inline-flex min-h-10 max-w-full min-w-0 items-center gap-1.5 rounded-8 px-3 text-12 font-medium text-muted transition-colors duration-(--motion-quick) hover:not-disabled:bg-hover hover:not-disabled:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11";
 
 const recoveryFieldClass = cn(
-  "h-13 w-full min-w-0 rounded-10 border border-field bg-inset px-3 text-center font-mono text-20 tracking-[0.12em] text-fg outline-none sm:h-14",
+  "h-13 w-full min-w-0 rounded-10 border border-field bg-(--field-fill) px-3 text-center font-mono text-20 tracking-[0.12em] text-fg outline-none sm:h-14",
   "transition-[border-color,background-color] duration-(--motion-quick) placeholder:text-muted hover:not-disabled:not-focus:not-aria-invalid:border-field-hover",
   "focus:border-brand focus:bg-panel focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-  "disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger/5",
+  "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger/5",
 );
 
 /**

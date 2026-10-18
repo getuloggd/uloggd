@@ -22,7 +22,7 @@ function ExpandMark() {
   return (
     <span
       aria-hidden
-      className="absolute top-2 right-2 grid size-7.5 place-items-center rounded-7 bg-(--image-control) text-white transition-[opacity,translate] duration-(--motion-quick) sm:translate-y-0.5 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 sm:group-focus-visible:translate-y-0 sm:group-focus-visible:opacity-100"
+      className="absolute top-2 right-2 grid size-7.5 place-items-center rounded-8 bg-(--image-control) text-white transition-[opacity,translate] duration-(--motion-quick) sm:translate-y-0.5 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 sm:group-focus-visible:translate-y-0 sm:group-focus-visible:opacity-100"
     >
       <Expand size={15} />
     </span>

@@ -12,9 +12,11 @@ import { cn } from "@/shared/utils/utils";
  * - `md`, 40px, in a toolbar or a filter row;
  * - `lg`, 44px, in a form.
  *
- * The well is `bg-inset` and the outline `border-field`, the 3:1 boundary
- * every field holds in every theme (`control-border-contrast.test.mts`
- * computes it over this fill). Focus is the site's 2px ring in the bright
+ * The fill is `--field-fill`, the inset well in the dark themes and white in
+ * light, where the grey well was the look of a disabled control (a disabled
+ * field takes the well back, as well as fading). The outline is
+ * `border-field`, the 3:1 boundary every field holds in every theme
+ * (`control-border-contrast.test.mts` computes it over this fill). Focus is the site's 2px ring in the bright
  * step, 3:1 in every theme as it is, and a text field keeps it after a click
  * (base.css). A textarea grows with its text from the base style, so the
  * height here is a minimum, one line tall, never a fixed box.
@@ -25,10 +27,10 @@ import { cn } from "@/shared/utils/utils";
  */
 const fieldVariants = cva(
   [
-    "w-full min-w-0 border border-field bg-inset font-normal text-fg outline-none",
+    "w-full min-w-0 border border-field bg-(--field-fill) font-normal text-fg outline-none",
     "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover",
     "focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-    "disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger",
+    "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger",
   ],
   {
     variants: {
@@ -56,7 +58,7 @@ export const fieldLabelClass =
 
 /**
  * The trigger of a select (Base UI's `Select.Trigger`), drawn as a field:
- * the same well, outline and ring, at the same two heights. What it chooses
+ * the same fill, outline and ring, at the same two heights. What it chooses
  * is named inside it, before the value (`selectTriggerLabelClass`), so a row
  * of them reads on a phone without a label above each. Each size states its
  * weight for the same reason as the field: a trigger is a button, which
@@ -65,11 +67,11 @@ export const fieldLabelClass =
  */
 const selectTriggerVariants = cva(
   [
-    "inline-flex min-w-0 cursor-pointer items-center gap-2 border border-field bg-inset text-fg [&>svg]:flex-none",
+    "inline-flex min-w-0 cursor-pointer items-center gap-2 border border-field bg-(--field-fill) text-fg [&>svg]:flex-none",
     "transition-[background-color,border-color,color] duration-(--motion-quick)",
     "hover:border-field-hover hover:bg-hover data-popup-open:border-brand-bright",
     "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-    "disabled:cursor-not-allowed disabled:opacity-60",
+    "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60",
   ],
   {
     variants: {

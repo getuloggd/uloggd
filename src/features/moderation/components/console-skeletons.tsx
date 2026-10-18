@@ -1,3 +1,4 @@
+import { pageColumnClass } from "@/components/shared/page-sections";
 import { TabBarSkeleton } from "@/components/ui/tabs";
 import { ArcadeViewSkeleton } from "@/features/arcade/components/moderation/arcade-skeletons";
 import type {
@@ -15,13 +16,26 @@ import { consolePanelClass } from "./console-classes";
  * cards wider than a phone's panel.
  */
 
+/**
+ * The console's page, drawn by the console and by the route's loading state:
+ * the page column every in-app page opens in (`pageColumnClass`, its gutters
+ * and its top), without the room the long-form pages leave between their
+ * sections. At least a window tall: the placeholder's reports and the queue
+ * that arrives cannot be the same height, so the footer stays below the fold
+ * under both and the hand-over moves nothing in view.
+ */
+export const consolePageClass = cn(
+  pageColumnClass,
+  "min-h-lvh min-w-0 flex-1 gap-0 md:gap-0",
+);
+
 /** The frame every view sits in; the queue fills the window on a desktop. */
 export function consoleFrameClass(view: ModerationView) {
   return cn(
     "mx-auto flex w-full max-w-(--page-max) min-w-0 flex-col gap-4",
-    // The header (64px), the page's top padding (40px) and 24px of air: the
+    // The header (64px), the page's top padding (20px) and 24px of air: the
     // queue's two panes end above the window's edge and scroll inside.
-    view === "reports" && "lg:h-[calc(100dvh-8rem)] lg:min-h-[560px]",
+    view === "reports" && "lg:h-[calc(100dvh-6.75rem)] lg:min-h-[560px]",
   );
 }
 

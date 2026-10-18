@@ -483,12 +483,10 @@ export function ActivityStream({
                 className="activity-read-more"
                 href={`/${lang}/review/${entry.publicId ?? entry.id}`}
               >
-                {tri(
-                  lang,
-                  "Ver avaliação completa",
-                  "View full review",
-                  "Ver reseña completa",
-                )}
+                {/* Named like its neighbours ("Ver sessão", "Ver captura").
+                    "completa" cost the width a phone needed for the report
+                    flag, which then wrapped onto a row of its own. */}
+                {tri(lang, "Ver avaliação", "View review", "Ver reseña")}
               </Link>
             )}
             {entry.kind === "screenshot" && (

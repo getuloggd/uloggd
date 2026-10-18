@@ -641,7 +641,7 @@ export function ColorField({
         <div className="flex min-w-0 items-center gap-2">
           <span
             className={cn(
-              "relative grid size-9.5 flex-none place-items-center overflow-hidden rounded-8 border border-field bg-inset text-muted transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand-bright focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-bright pointer-coarse:size-11",
+              "relative grid size-9.5 flex-none place-items-center overflow-hidden rounded-8 border border-field bg-(--field-fill) text-muted transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand-bright focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-bright pointer-coarse:size-11",
               // A checkerboard says "none", whatever the theme behind it.
               value === null &&
                 "bg-[repeating-conic-gradient(var(--color-raised)_0_25%,transparent_0_50%)] bg-size-[10px_10px]",

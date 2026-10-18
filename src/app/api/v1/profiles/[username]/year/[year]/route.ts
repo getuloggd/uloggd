@@ -77,11 +77,18 @@ export const GET = apiRoute({
         // in it (`played`): wishlisting or rating again moves a row without
         // playing anything. The statement and its reasons are in year-library.
         () => client.query(YEAR_LIBRARY, yearLibraryParameters(id, year)),
+        // A tier list keeps its games in tierlist_items, not
+        // game_list_items, so it counted 0 games: it counts what its board
+        // draws (tierlist_live_ids), as its card on the lists page does.
         () =>
           client.query(
             `select l.public_id,l.name,l.kind,l.created_at,
-                    (select count(*) from public.game_list_items i
-                      where i.list_id = l.id)::int as items
+                    (case when l.kind = 'TIERLIST'
+                       then (select count(*)
+                               from public.tierlist_live_ids(target_list => l.id))
+                       else (select count(*) from public.game_list_items i
+                              where i.list_id = l.id)
+                     end)::int as items
                from public.game_lists l
               where l.profile_id = $1
                 and l.created_at >= $2::timestamptz and l.created_at < $3::timestamptz

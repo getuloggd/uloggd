@@ -6,7 +6,8 @@ import "@/features/profile/styles/profile.css";
 import { privatePageMetadata } from "@/server/seo/seo";
 import { settingsTitle } from "@/features/settings/settings-tabs";
 import { SettingsSearch } from "@/features/settings/components/settings-search";
-import { PageHeader } from "@/components/shared/page-sections";
+import { PageHeader, pageColumnClass } from "@/components/shared/page-sections";
+import { cn } from "@/shared/utils/utils";
 
 export async function generateMetadata({
   params,
@@ -30,10 +31,14 @@ export default async function SettingsLayout({
 }) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  // Centred and held to the form measure, like the other workspaces: against
-  // the left edge, a 1920 screen left a third of the window empty on one side.
+  // The page column every in-app page opens in (`pageColumnClass`): its
+  // gutters and its top, so the title sits where Arcade's and Moderação's do,
+  // without the room the long-form pages leave between their sections.
+  // Inside it, centred and held to the form measure, like the other
+  // workspaces: against the left edge, a 1920 screen left a third of the
+  // window empty on one side.
   return (
-    <main className="w-full min-w-0 flex-1 px-3.5 pt-7 pb-12 sm:px-8 sm:pt-10 sm:pb-18">
+    <main className={cn(pageColumnClass, "min-w-0 flex-1 gap-0 md:gap-0")}>
       <div className="mx-auto w-full max-w-(--form-max) min-w-0">
         <PageHeader
           title={settingsTitle(lang)}

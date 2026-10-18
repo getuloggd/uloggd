@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import {
   primaryActionClass,
   secondaryActionClass,
+  sectionTitleClass,
 } from "@/components/shared/page-sections";
 import {
   arcadePlayHref,
@@ -52,7 +53,12 @@ export type StoreApp = AppPage & { app_id?: string };
 
 const cardClass =
   "flex min-w-0 flex-col gap-3 rounded-12 border border-line bg-panel p-4 sm:p-5";
-const cardTitleClass = "m-0 text-15 font-[650] tracking-[-0.01em] text-fg";
+/**
+ * A card's title is the site's section title (`sectionTitleClass`, 17px and
+ * 18px from 621px), as the game page titles its own "Sobre o jogo"; this is
+ * its line's size while the page loads.
+ */
+const cardTitleLine = "text-17 sm:text-18";
 const linkClass =
   "inline-flex min-w-0 items-center gap-1.5 font-semibold text-brand-bright underline decoration-(--underline-quiet) underline-offset-3 hover:decoration-current";
 
@@ -247,7 +253,7 @@ export function ArcadeStorePage({
               className="flex min-w-0 flex-col gap-3"
               aria-labelledby="arcade-shots-title"
             >
-              <h2 id="arcade-shots-title" className={cardTitleClass}>
+              <h2 id="arcade-shots-title" className={sectionTitleClass}>
                 {tri(lang, "Imagens", "Screenshots", "Imágenes")}
               </h2>
               <ul className="m-0 flex min-w-0 list-none snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain p-0 pb-1 [scrollbar-width:thin]">
@@ -275,7 +281,7 @@ export function ArcadeStorePage({
           )}
 
           <section className={cardClass} aria-labelledby="arcade-about-title">
-            <h2 id="arcade-about-title" className={cardTitleClass}>
+            <h2 id="arcade-about-title" className={sectionTitleClass}>
               {tri(lang, "Sobre o jogo", "About the game", "Sobre el juego")}
             </h2>
             {description && (
@@ -325,7 +331,7 @@ export function ArcadeStorePage({
 
         <aside className="flex min-w-0 flex-col gap-4">
           <section className={cardClass} aria-labelledby="arcade-who-title">
-            <h2 id="arcade-who-title" className={cardTitleClass}>
+            <h2 id="arcade-who-title" className={sectionTitleClass}>
               {tri(
                 lang,
                 "Quem é responsável",
@@ -416,7 +422,7 @@ export function ArcadeStorePage({
           </section>
 
           <section className={cardClass} aria-labelledby="arcade-asks-title">
-            <h2 id="arcade-asks-title" className={cardTitleClass}>
+            <h2 id="arcade-asks-title" className={sectionTitleClass}>
               {tri(
                 lang,
                 "O que este jogo pode pedir",
@@ -439,7 +445,7 @@ export function ArcadeStorePage({
           </section>
 
           <section className={cardClass} aria-labelledby="arcade-report-title">
-            <h2 id="arcade-report-title" className={cardTitleClass}>
+            <h2 id="arcade-report-title" className={sectionTitleClass}>
               {tri(
                 lang,
                 "Algo errado com este jogo?",
@@ -556,7 +562,7 @@ export function ArcadeStoreSkeleton() {
       </span>
       <span className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] lg:items-start">
         <span className={cardClass}>
-          <LineSkeleton text="text-15" bar="h-4 w-32" />
+          <LineSkeleton text={cardTitleLine} bar="h-4 w-32" />
           <span className="block">
             <LineSkeleton
               text="text-14"
@@ -582,7 +588,7 @@ export function ArcadeStoreSkeleton() {
         </span>
         <span className="flex flex-col gap-4">
           <span className={cardClass}>
-            <LineSkeleton text="text-15" bar="h-4 w-40" />
+            <LineSkeleton text={cardTitleLine} bar="h-4 w-40" />
             <span className="grid gap-0.5">
               <LineSkeleton text="text-13" bar="h-3.5 w-32" />
               <LineSkeleton text="text-13" bar="h-3 w-16" />
@@ -598,7 +604,7 @@ export function ArcadeStoreSkeleton() {
             <span className="skeleton-block h-20 w-full rounded-10" />
           </span>
           <span className={cardClass}>
-            <LineSkeleton text="text-15" bar="h-4 w-48" />
+            <LineSkeleton text={cardTitleLine} bar="h-4 w-48" />
             <span className="block">
               <LineSkeleton
                 text="text-13"
@@ -614,7 +620,7 @@ export function ArcadeStoreSkeleton() {
             <LineSkeleton text="text-11" bar="h-2.5 w-52" />
           </span>
           <span className={cardClass}>
-            <LineSkeleton text="text-15" bar="h-4 w-44" />
+            <LineSkeleton text={cardTitleLine} bar="h-4 w-44" />
             <span className="block">
               <LineSkeleton
                 text="text-12"
