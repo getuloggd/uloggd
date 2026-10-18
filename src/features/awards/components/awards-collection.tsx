@@ -11,7 +11,6 @@ import {
   LoaderCircle,
   Plus,
   Trophy,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -19,27 +18,38 @@ import {
   type FilterOption,
 } from "@/components/shared/filter-select";
 import { LoadError } from "@/components/ui/load-error";
+import {
+  sectionRowClass,
+  sectionTitleClass,
+} from "@/components/shared/page-sections";
 import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import type { AwardPreview } from "@/features/awards/awards";
 import { AwardPreviewCard } from "./award-preview-card";
 import { ListCardsSkeleton } from "@/features/lists/components/list-cards-skeleton";
+import {
+  ClearFilters,
+  CollectionSearch,
+  collectionFiltersClass,
+  collectionToolbarClass,
+} from "@/features/lists/components/collection-toolbar";
 
 type Status = "ALL" | "PUBLISHED" | "DRAFT";
 type Sort = "recent" | "oldest" | "name" | "likes";
-type Filters = { status: Status; sort: Sort };
+type Filters = { status: Status; sort: Sort; q: string };
 type Page = { data: AwardPreview[]; has_more: boolean; matching: number };
 
-const DEFAULTS: Filters = { status: "ALL", sort: "recent" };
+const DEFAULTS: Filters = { status: "ALL", sort: "recent", q: "" };
 
 /**
  * A shelf of award editions, with the same toolbar a shelf of lists has.
  *
- * The heading and the count, the selects, and a grid of cards the
- * same size as list cards. `username` is whose shelf; without it this is the
- * community's published editions. The status select is the owner's alone:
- * nobody else can see a draft, so offering them the choice would be offering
- * an empty page.
+ * The panel with the search and the selects, the heading and the count, and
+ * a grid of cards the same size as list cards. `username` is whose shelf;
+ * without it this is the community's published editions. The status select
+ * is the owner's alone: nobody else can see a draft, so offering them the
+ * choice would be offering an empty page. The search reads the editions'
+ * names, as the read always could (`q`); the shelf had no field for it.
  */
 export function AwardsCollection({
   lang,
@@ -58,6 +68,7 @@ export function AwardsCollection({
 }) {
   const t = uiText(lang);
   const [filters, setFilters] = useState<Filters>(DEFAULTS);
+  const [query, setQuery] = useState("");
   const [rows, setRows] = useState(initial.data);
   const [matching, setMatching] = useState(initial.matching);
   const [hasMore, setHasMore] = useState(initial.has_more);
@@ -71,11 +82,22 @@ export function AwardsCollection({
   const shown = useRef(JSON.stringify(DEFAULTS));
   const [retry, setRetry] = useState(0);
 
+  // Types into the search freely and asks once the typing pauses, as the
+  // lists' search does; the selects ask at once.
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      if (query.trim() !== filters.q)
+        setFilters((prev) => ({ ...prev, q: query.trim() }));
+    }, 280);
+    return () => window.clearTimeout(handle);
+  }, [query, filters.q]);
+
   function path(next: Filters, at: number) {
     const params = new URLSearchParams({
       page: String(at),
       sort: next.sort,
       ...(next.status !== "ALL" ? { status: next.status } : {}),
+      ...(next.q ? { q: next.q } : {}),
     });
     if (username) params.set("username", username);
     else params.set("view", "community");
@@ -129,7 +151,9 @@ export function AwardsCollection({
   }
 
   const filtersActive =
-    filters.status !== DEFAULTS.status || filters.sort !== DEFAULTS.sort;
+    filters.status !== DEFAULTS.status ||
+    filters.sort !== DEFAULTS.sort ||
+    Boolean(filters.q);
 
   const statusOptions = [
     { value: "ALL" as const, label: t.all, icon: Layers3 },
@@ -184,6 +208,7 @@ export function AwardsCollection({
     const Chosen = options.find((option) => option.value === value)?.icon;
     return (
       <FilterSelect
+        className="max-sm:basis-full"
         icon={Chosen ? <Chosen size={14} aria-hidden /> : null}
         label={label}
         value={value}
@@ -200,27 +225,42 @@ export function AwardsCollection({
   }
 
   return (
-    <section className="lists-collection awards-collection">
-      <header className="lists-toolbar">
-        <div className="lists-toolbar-heading">
-          <h2>{heading}</h2>
-          <p>
-            {filtersActive
-              ? tri(
-                  lang,
-                  `${matching} de ${grandTotal}`,
-                  `${matching} of ${grandTotal}`,
-                  `${matching} de ${grandTotal}`,
-                )
-              : tri(
-                  lang,
-                  `${grandTotal} no total`,
-                  `${grandTotal} total`,
-                  `${grandTotal} en total`,
-                )}
-          </p>
-        </div>
-        <div className="lists-toolbar-controls">
+    <section className="lists-collection awards-collection grid gap-5.5">
+      {/* The panel every shelf draws (the library's, the captures', the
+          lists'), then the heading over what it found. */}
+      <section
+        className={collectionToolbarClass}
+        aria-label={tri(
+          lang,
+          "Filtros das premiações",
+          "Award filters",
+          "Filtros de los premios",
+        )}
+      >
+        <CollectionSearch
+          lang={lang}
+          value={query}
+          onChange={setQuery}
+          onSubmit={() => setFilters((prev) => ({ ...prev, q: query.trim() }))}
+          onClear={() => {
+            setQuery("");
+            setFilters((prev) => ({ ...prev, q: "" }));
+          }}
+          pending={loading}
+          label={tri(
+            lang,
+            "Buscar nas premiações",
+            "Search the awards",
+            "Buscar en los premios",
+          )}
+          placeholder={tri(
+            lang,
+            "Buscar premiação",
+            "Search awards",
+            "Buscar premio",
+          )}
+        />
+        <div className={collectionFiltersClass}>
           {owner &&
             filter(
               tri(lang, "Status", "Status", "Estado"),
@@ -232,18 +272,34 @@ export function AwardsCollection({
             setFilters((prev) => ({ ...prev, sort })),
           )}
           {filtersActive && (
-            <button
-              type="button"
-              className="lists-clear-filters"
-              onClick={() => {
+            <ClearFilters
+              lang={lang}
+              onClear={() => {
+                setQuery("");
                 setFilters(DEFAULTS);
               }}
-            >
-              <X size={13} />
-              {t.clearFilters}
-            </button>
+            />
           )}
         </div>
+      </section>
+
+      <header className={sectionRowClass}>
+        <h2 className={sectionTitleClass}>{heading}</h2>
+        <p className="m-0 flex-none text-11 font-[550] text-muted tabular-nums">
+          {filtersActive
+            ? tri(
+                lang,
+                `${matching} de ${grandTotal}`,
+                `${matching} of ${grandTotal}`,
+                `${matching} de ${grandTotal}`,
+              )
+            : tri(
+                lang,
+                `${grandTotal} no total`,
+                `${grandTotal} total`,
+                `${grandTotal} en total`,
+              )}
+        </p>
       </header>
 
       {error && (

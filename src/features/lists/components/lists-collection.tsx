@@ -18,8 +18,6 @@ import {
   ListOrdered,
   LoaderCircle,
   Plus,
-  Search,
-  X,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -35,8 +33,13 @@ import type {
 import { VISIBILITIES, visibilityLabel } from "@/features/privacy/visibility";
 import { VISIBILITY_MARKS } from "@/components/shared/visibility-select";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { SearchSubmit } from "@/features/search/components/search-submit";
 import { ListPreviewCard } from "./list-preview-card";
+import {
+  ClearFilters,
+  CollectionSearch,
+  collectionFiltersClass,
+  collectionToolbarClass,
+} from "./collection-toolbar";
 import { ListFoldersBar } from "./list-folders-bar";
 import { ListCardsSkeleton } from "./list-cards-skeleton";
 import { LoadError } from "@/components/ui/load-error";
@@ -418,7 +421,7 @@ export function ListsCollection({
 
   if (!grandTotal && !sharedTotal)
     return (
-      <section className="lists-collection">
+      <section className="lists-collection grid gap-5.5">
         {/* The folders come first even here: a shelf with nothing on it is
             still a shelf somebody may want to label. */}
         {owner && (
@@ -468,158 +471,139 @@ export function ListsCollection({
     );
 
   return (
-    <section className="lists-collection">
-      <header className="lists-toolbar">
-        <div className="lists-toolbar-controls">
-          <form
-            className="lists-search"
-            role="search"
-            onSubmit={(event) => {
-              // The field already searches while typing; submitting only skips
-              // the debounce so the button is never a dead control.
-              event.preventDefault();
-              setFilters((prev) => ({ ...prev, q: query }));
-            }}
-          >
-            <label className="search-field-hit">
-              {loading ? (
-                <LoaderCircle className="spin" size={15} aria-hidden />
-              ) : (
-                <Search size={15} aria-hidden />
-              )}
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                maxLength={60}
-                aria-label={tri(
+    <section className="lists-collection grid gap-5.5">
+      {/* Whose lists, the account's own or the shared ones it helps build,
+          then the panel that searches and filters whichever tab is open:
+          the library's and the captures' order. */}
+      <div className="grid gap-3.5">
+        <div className={tabBarClass()} role="tablist" aria-label={t.lists}>
+          {(
+            [
+              ["own", ownLabel, grandTotal],
+              [
+                "shared",
+                tri(
                   lang,
-                  "Buscar nas suas listas",
-                  "Search your lists",
-                  "Buscar en tus listas",
-                )}
-                placeholder={tri(
-                  lang,
-                  "Buscar lista",
-                  "Search list",
-                  "Buscar lista",
-                )}
-              />
-            </label>
+                  "Listas colaborativas",
+                  "Shared lists",
+                  "Listas colaborativas",
+                ),
+                sharedTotal,
+              ],
+            ] as const
+          ).map(([scope, label, count]) => (
             <button
+              key={scope}
               type="button"
-              className="lists-search-clear"
-              data-hidden={!query ? true : undefined}
-              aria-label={t.clearSearch}
-              onClick={() => {
-                setQuery("");
-                setFilters((prev) => ({ ...prev, q: "" }));
-              }}
+              role="tab"
+              aria-selected={filters.scope === scope}
+              className={tabClass()}
+              data-ui
+              onClick={() =>
+                setFilters((prev) =>
+                  prev.scope === scope
+                    ? prev
+                    : { ...prev, scope, folder: "", visibility: "ALL" },
+                )
+              }
             >
-              <X size={14} />
+              {scope === "own" ? (
+                <Layers3 size={14} aria-hidden />
+              ) : (
+                <Users size={14} aria-hidden />
+              )}
+              {label}
+              <span className={tabCountClass({ count })}>{count}</span>
             </button>
-            <SearchSubmit lang={lang} pending={loading} />
-          </form>
+          ))}
+        </div>
+
+        <section
+          className={collectionToolbarClass}
+          aria-label={tri(
+            lang,
+            "Filtros das listas",
+            "List filters",
+            "Filtros de las listas",
+          )}
+        >
+          <CollectionSearch
+            lang={lang}
+            value={query}
+            onChange={setQuery}
+            onSubmit={() => setFilters((prev) => ({ ...prev, q: query }))}
+            onClear={() => {
+              setQuery("");
+              setFilters((prev) => ({ ...prev, q: "" }));
+            }}
+            pending={loading}
+            label={tri(
+              lang,
+              "Buscar nas suas listas",
+              "Search your lists",
+              "Buscar en tus listas",
+            )}
+            placeholder={tri(
+              lang,
+              "Buscar lista",
+              "Search list",
+              "Buscar lista",
+            )}
+          />
           {/* The filter row every workspace draws (the captures', the
               library's): what each select chooses named inside it, before
               the value, so the row reads on a phone without a label over
               each, and the current choice's mark beside it. */}
-          <FilterSelect
-            icon={chosenMark(modeOptions, filters.mode)}
-            label={tri(lang, "Tipo", "Kind", "Tipo")}
-            value={filters.mode}
-            options={filterOptions(modeOptions)}
-            onChange={(value) =>
-              setFilters((prev) => ({ ...prev, mode: value as Mode }))
-            }
-          />
-          {/* The owner's alone: a visitor has nothing to filter, since
-                the policies answer with the public ones whatever is asked
-                for. */}
-          {owner && !shared && (
+          <div className={collectionFiltersClass}>
             <FilterSelect
-              icon={chosenMark(visibilityOptions, filters.visibility)}
-              label={t.visibility}
-              value={filters.visibility}
-              options={filterOptions(visibilityOptions)}
+              className="max-sm:basis-full"
+              icon={chosenMark(modeOptions, filters.mode)}
+              label={tri(lang, "Tipo", "Kind", "Tipo")}
+              value={filters.mode}
+              options={filterOptions(modeOptions)}
               onChange={(value) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  visibility: value as Visibility,
-                }))
+                setFilters((prev) => ({ ...prev, mode: value as Mode }))
               }
             />
-          )}
-          <FilterSelect
-            icon={chosenMark(sortOptions, filters.sort)}
-            label={t.sort}
-            value={filters.sort}
-            options={filterOptions(sortOptions)}
-            onChange={(value) =>
-              setFilters((prev) => ({ ...prev, sort: value as ListSort }))
-            }
-          />
-          {filtersActive && (
-            <button
-              type="button"
-              className="lists-clear-filters"
-              onClick={() => {
-                setQuery("");
-                setFilters((prev) => ({ ...DEFAULTS, scope: prev.scope }));
-              }}
-            >
-              <X size={13} />
-              {t.clearFilters}
-            </button>
-          )}
-        </div>
-      </header>
-
-      {/* Whose lists: the account's own, or the shared ones it helps build.
-          Below the search, which searches whichever tab is open. */}
-      <div
-        className={tabBarClass({ className: "mt-4.5 mb-4" })}
-        role="tablist"
-        aria-label={t.lists}
-      >
-        {(
-          [
-            ["own", ownLabel, grandTotal],
-            [
-              "shared",
-              tri(
-                lang,
-                "Listas colaborativas",
-                "Shared lists",
-                "Listas colaborativas",
-              ),
-              sharedTotal,
-            ],
-          ] as const
-        ).map(([scope, label, count]) => (
-          <button
-            key={scope}
-            type="button"
-            role="tab"
-            aria-selected={filters.scope === scope}
-            className={tabClass()}
-            data-ui
-            onClick={() =>
-              setFilters((prev) =>
-                prev.scope === scope
-                  ? prev
-                  : { ...prev, scope, folder: "", visibility: "ALL" },
-              )
-            }
-          >
-            {scope === "own" ? (
-              <Layers3 size={14} aria-hidden />
-            ) : (
-              <Users size={14} aria-hidden />
+            {/* The owner's alone: a visitor has nothing to filter, since
+                the policies answer with the public ones whatever is asked
+                for. */}
+            {owner && !shared && (
+              <FilterSelect
+                className="max-sm:basis-full"
+                icon={chosenMark(visibilityOptions, filters.visibility)}
+                label={t.visibility}
+                value={filters.visibility}
+                options={filterOptions(visibilityOptions)}
+                onChange={(value) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    visibility: value as Visibility,
+                  }))
+                }
+              />
             )}
-            {label}
-            <span className={tabCountClass({ count })}>{count}</span>
-          </button>
-        ))}
+            <FilterSelect
+              className="max-sm:basis-full"
+              icon={chosenMark(sortOptions, filters.sort)}
+              label={t.sort}
+              value={filters.sort}
+              options={filterOptions(sortOptions)}
+              onChange={(value) =>
+                setFilters((prev) => ({ ...prev, sort: value as ListSort }))
+              }
+            />
+            {filtersActive && (
+              <ClearFilters
+                lang={lang}
+                onClear={() => {
+                  setQuery("");
+                  setFilters((prev) => ({ ...DEFAULTS, scope: prev.scope }));
+                }}
+              />
+            )}
+          </div>
+        </section>
       </div>
 
       {!shared && (owner || folders.length > 0) && (

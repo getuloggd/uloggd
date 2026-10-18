@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { edgeScrollDelta } from "@/shared/utils/edge-scroll";
 import { createPortal } from "react-dom";
 import * as Dialog from "@/components/ui/dialog";
+import { rootVeilClass } from "@/components/ui/dialog-skin";
+import { cn } from "@/shared/utils/utils";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import {
   ArrowDownAZ,
@@ -1000,7 +1002,9 @@ function TierEditDialog({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="tierlist-dialog-overlay" />
+        <Dialog.Overlay
+          className={cn("tierlist-dialog-overlay", rootVeilClass("frame"))}
+        />
         {tier && (
           <TierEditPanel
             key={tier.id}

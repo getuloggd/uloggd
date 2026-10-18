@@ -6,13 +6,17 @@ import type { ComponentProps } from "react";
 import { cn } from "@/shared/utils/utils";
 
 /**
- * The box. Empty, it is a field: the inset well inside the 3:1 outline.
- * Ticked, it is the accent edged in the bright step, which holds 3:1 where
- * the accent alone does not (gray's lighter surfaces), with a white tick
+ * The box. Empty, it is a field: the field's fill (`--field-fill`, the inset
+ * well in the dark themes and white in light) inside the 3:1 outline. In
+ * light the grey well is the look of a disabled control, and an enabled box
+ * beside the white text fields (the search filters') read as switched off;
+ * a disabled one takes the well back, as a disabled field does. Ticked, it
+ * is the accent edged in the bright step, which holds 3:1 where the accent
+ * alone does not (gray's lighter surfaces), with a white tick
  * (`choice-controls.test.mts`).
  */
 export const checkboxClass =
-  "grid size-4.5 flex-none cursor-pointer place-items-center rounded-5 border border-field bg-inset p-0 text-transparent transition-[background-color,border-color,color] duration-(--motion-quick) ease-(--ease-out) hover:not-data-checked:not-data-disabled:border-field-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-checked:border-brand-bright data-checked:bg-brand data-checked:text-white data-disabled:cursor-not-allowed data-disabled:opacity-50";
+  "grid size-4.5 flex-none cursor-pointer place-items-center rounded-5 border border-field bg-(--field-fill) p-0 text-transparent transition-[background-color,border-color,color] duration-(--motion-quick) ease-(--ease-out) hover:not-data-checked:not-data-disabled:border-field-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright data-checked:border-brand-bright data-checked:bg-brand data-checked:text-white data-disabled:cursor-not-allowed data-disabled:opacity-50 data-disabled:not-data-checked:bg-inset";
 
 /** The tick, which grows in when the box is ticked. */
 export const checkboxIndicatorClass =

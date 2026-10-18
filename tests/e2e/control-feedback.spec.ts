@@ -99,10 +99,7 @@ test("password fields explain their input and profile text grows without manual 
     await page.waitForLoadState("networkidle");
     await expect(
       page.locator('input[name="password"]:visible'),
-    ).toHaveAttribute(
-      "placeholder",
-      "Pelo menos 8 caracteres, uma letra e um número",
-    );
+    ).toHaveAttribute("placeholder", "Mín. 8 caracteres, letra e número");
     await expect(
       page.locator('input[name="confirm"][type="password"]:visible'),
     ).toHaveAttribute("placeholder", "Digite a senha novamente");

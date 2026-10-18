@@ -1,6 +1,8 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
+import { rootVeilClass } from "@/components/ui/dialog-skin";
+import { cn } from "@/shared/utils/utils";
 import Image from "next/image";
 import { motion } from "motion/react";
 import { X } from "lucide-react";
@@ -59,7 +61,12 @@ export function LevelUpDialog({
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="verified-dialog-overlay z-(--layer-dialog-backdrop)" />
+        <Dialog.Overlay
+          className={cn(
+            "verified-dialog-overlay z-(--layer-dialog-backdrop)",
+            rootVeilClass("frame"),
+          )}
+        />
         <Dialog.Content className="verified-dialog level-dialog level-up-dialog z-(--layer-dialog)">
           <Dialog.Close className="verified-dialog-close" aria-label={t.close}>
             <X size={18} />

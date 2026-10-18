@@ -8,4 +8,13 @@
 :root {
   --color-fd-foreground: var(--screen-white);
   --color-fd-background: var(--console-canvas);
+  /* Its surfaces are the app's panel: a code block, a callout, a table or
+     the search button sits on the canvas as the app's cards do, white in
+     light and a step up from the page in the dark themes. fumadocs' own
+     neutral greys were #f1f1f1 and #ededed in light, a shade darker than the
+     canvas, so a code block read as a dull well. */
+  --color-fd-card: var(--console-panel);
+  --color-fd-card-foreground: var(--screen-white);
+  --color-fd-secondary: var(--console-panel);
+  --color-fd-secondary-foreground: var(--screen-white);
 }

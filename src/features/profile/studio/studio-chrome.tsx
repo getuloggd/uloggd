@@ -58,10 +58,16 @@ export function MobileToolbar({
   className?: string;
 }) {
   return (
+    // Each column as wide as its label while the row has room, the room
+    // left shared out evenly: in six equal columns "Propriedades" was cut
+    // to "Proprieda..." on a 390px phone, where the shorter labels beside it
+    // had room to give. The columns may still shrink below their labels
+    // (`minmax(0,...)`), so a 320px phone, the largest reading size or the
+    // Spanish labels cut a label rather than push the row off the screen.
     <nav
       aria-label={tri(lang, "Ferramentas", "Tools", "Herramientas")}
       className={cn(
-        "grid flex-none grid-cols-6 border-t border-line bg-panel px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))]",
+        "grid flex-none grid-cols-[repeat(6,minmax(0,auto))] border-t border-line bg-panel px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))]",
         className,
       )}
     >

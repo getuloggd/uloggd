@@ -207,7 +207,19 @@ at weight 660, on lines of 32px and then 36px. A page without a banner
 portal, Arcade) opens with `PageHeader`: that title, an optional lead
 (`pageLeadClass`), and optional actions at the end of the row from 621px.
 Its loading state draws `PageHeaderSkeleton`, whose lines are the title's
-and the lead's (24px). The workspaces' hero (`WorkspaceHero` on the
+and the lead's (24px). Every one of them opens at the same top, the page
+column's 20px (`pageColumnClass`), with the title's line first in its row
+(2026-10-18; at 1440px they ranged from 91 to 102px): the pages under a
+profile (Conexões, Os números, a year) take `profileSubpageClass` and
+Rascunhos `draftsPageClass` (the same utilities) rather than
+`.social-page`, whose 32px top an unlayered rule holds, and the game's
+logs the page column itself; Settings top-aligns its title with the
+search box beside it, which had pushed the title 4px down; and the
+moderation console's row, as tall as its section tabs, starts above the
+column's top by what centring the title in it adds, its placeholder in
+the same class (`consoleHeaderClass`), so the title does not jump when the
+page arrives.
+The workspaces' hero (`WorkspaceHero` on the
 library, lists, reviews, captures, wallet and awards) takes the same title,
 `heroTitleClass` being `pageHeadingClass` (the owner's decision of
 2026-10-18, "resolver tudo que tá errado e inconsistente"; it had a clamp of
@@ -259,7 +271,20 @@ be disabled takes `disabled:bg-inset` with it (a legacy rule, its own
 `:disabled` rule). A choice card (`settingsChoiceClass`) is edged in
 `--choice-border`: the quiet card edge in the dark themes, where its fill is
 darker than the card around it, and the field's outline in light, where a
-white box on a white card has nothing else to show it. The height is a
+white box on a white card has nothing else to show it. The chosen card's
+edge is `--choice-border-checked`, the strongest edge in its row in every
+theme: the accent at 45% in the dark themes, and in light the bright step,
+solid, since the accent at 45% was fainter than the outline of the cards
+not chosen. The appearance tab's tiles (a theme's miniature, a font's
+sample) are choice cards with these edges, filled with
+`--choice-tile-fill`: raised over the card in the dark themes, white in
+light as the rows are (they had stayed the grey well there). The library's
+view switch (grid or list) draws its chosen segment on that fill too, over
+its inset track, with the accent icon and a soft shadow, never an accent
+ring, which reads as focus (2026-10-18): on the panel colour the segment
+had been fainter against the track in the dark themes than before, and the
+fill holds each theme's earlier contrast (dark 1.14:1, gray 1.36:1, onyx
+1.11:1) while light goes from 1.06:1 to 1.23:1. The height is a
 minimum, so a textarea still grows from the base style. `fieldLabelClass` is
 the label around a field, semibold; the field states its own weight (400),
 as does each size of the select trigger, because base.css gives inputs and
@@ -289,9 +314,13 @@ Every state holds 3:1 against what it sits on, in all four themes
 (the owner's rule of 2026-10-16, after the light theme's switch off showed a
 white thumb on a pale track):
 
-- off or empty, a switch's track and a checkbox are fields, the inset well
-  inside `border-field`, and the switch's thumb is the muted text colour,
-  never white;
+- off or empty, a switch's track and a checkbox are fields inside
+  `border-field`. The empty checkbox is filled as a text field is
+  (`--field-fill`: the inset well in the dark themes, white in light, and
+  the well again when disabled), since in light the well beside the white
+  fields read as switched off (2026-10-18). The switch's track off keeps
+  the inset well in every theme, the grey an off switch has everywhere,
+  and its thumb is the muted text colour, never white;
 - on or ticked, the accent fill edged in `border-brand-bright` (the accent
   alone is under 3:1 on gray's lighter surfaces), with a white thumb or tick;
 - a toggle at rest is a quiet outline, as a button with a label may be, and
@@ -330,10 +359,13 @@ waiting as `WorkspaceHeroSkeleton` in the same classes) and one body
 (`workspaceBodyClass`). The hero is a banner hero: the owner's banner under a
 scrim, the round `Avatar` beside the title and its sentence, the owner's
 action under them, and the frosted counters (`WorkspaceHeroStats`), with the
-library's "who can see it" above them through `side`. On a phone it is as
+library's "who can see it" with them through `side`. On a phone it is as
 tall as what it holds at every width, banner or not, and opens 20px under
 the header, where a `PageHeader` page's title is; from 1024px the counters
-sit beside the words, both from the top. It had a 344px minimum from 621px,
+sit beside the words, both from the top, and the library's "who can see
+it" beside its counters rather than over them (2026-10-18; stacked, the
+column left a 110px blank under the words at 1440px), in the hero and its
+placeholder alike (`heroAsideClass`). It had a 344px minimum from 621px,
 which without a banner left a 150px empty band over the title; the page's
 loading state cannot know whether there is a banner, so the hero has one
 height either way. The title says whose the page is the same way
@@ -342,17 +374,32 @@ the owner, "Biblioteca de {name}" (a `NamedTitle`, two lines on a phone, one
 from 621px, cut with an ellipsis when the name is long) to anybody else, and
 the page's loading state draws the same for each (`useOwnPageSkeleton`). A
 filter row on these pages, the awards' included, is `FilterSelect`, what it
-filters named inside the trigger and kept on a phone. A list card's picture
-is one frame whatever the list is (`listPreviewFrameClass`, the card's width
-at 5:2 and 7px under it, in `list-preview-card.tsx`): a collection's fan,
-and a tierlist's or an edition's board (`ListPreviewBoard`), so cards side
-by side keep their titles on one line.
+filters named inside the trigger and kept on a phone. A shelf's search and
+filters sit in one bordered panel under its tabs (2026-10-18): the
+captures' and the library's, and the lists' and the awards' through
+`collectionToolbarClass` (`lists/components/collection-toolbar.tsx`), the
+search taking a row on a phone and each select a row under it, and from
+621px the selects on the search's row, centred on it, while they fit. A
+list card's picture is one frame whatever the list is
+(`listPreviewFrameClass`, in `list-preview-card.tsx`): a bordered panel the
+card's width at 5:2, never under 104px, with 7px under it, which a
+collection's fan (five covers as tall as the panel, spread across its
+width) and a tierlist's or an edition's board (`ListPreviewBoard`) both
+fill, so cards side by side keep one frame and their titles on one line.
+The 104px is a phone's: at 5:2 a card two to a row had a 67px board with
+covers of 12 by 16px.
 
 **Gutters.** Every page's side margin is `pageColumnClass`'s: 12px on a
 phone, 24px from 621px, 32px from 1024px. The workspace body, the hero's
 content, and the legacy `.social-page` and `.profile-page` (with
 `--profile-page-gutter`, which the Studio's frame reads through
 `pageGutter`) use the same steps, so the left edge stays put between pages.
+Every tab bar sits on that gutter too (2026-10-18): the game's, Conexões'
+and Rascunhos', and their placeholders, hung 2px past it on a phone
+(`max-sm:-mx-0.5`). A row that scrolls sideways and needs room for its
+first tab's focus ring pads inside by as much as it reaches out (the
+library's shelves, `max-sm:-mx-0.5 max-sm:px-0.5`), so its tabs still start
+on the gutter.
 
 ## When a stylesheet is still right
 
@@ -513,6 +560,18 @@ step darker than every other page). `bg-page` keeps that darker tone for
 what is drawn over the whole screen on purpose: the editors' and the
 player's frames, the splash, the picture viewer.
 
+fumadocs's surfaces, `--color-fd-card` and `--color-fd-secondary` (a code
+block, a callout, a prose table, the search button), are the panel and
+their text the site's (2026-10-18), so a code block sits on the page as the
+app's cards do; fumadocs' neutral greys were a shade darker than the light
+canvas. A block inside a card (an endpoint's example) takes the inset well,
+as Markdown's code does. The reference's tables are utilities
+(`tables.tsx`), and an endpoint's parameters stack per parameter below a
+480px frame, each part naming its table role (`table`, `row`,
+`columnheader`, `cell`), since WebKit drops a table's semantics once CSS
+draws it as a block or a flex row. `theme-bridge.tsx` gives fumadocs its
+`dark` class in every dark-toned theme, gray included.
+
 `globals.css` and `profile.css` (imported right after it by the locale
 layout) reach the browser as two files, and the bundlers link them in
 opposite orders: webpack put `profile.css` first, Turbopack puts it last. A
@@ -570,7 +629,21 @@ padding for an editor whose parts carry their own inset, between
 as bars with a divider; the footer bar keeps the home indicator's inset on a
 phone). A dialog's width is a utility on the popup (`sm:w-[...]`), never a
 stylesheet rule: an unlayered width beats the sheet's and pins it to the
-left edge, which happened three times.
+left edge, which happened three times. The root keeps a classic
+scrollbar's room (`scrollbar-gutter: stable`), so a modal that hides the
+bar does not shift the page; a fixed backdrop stops where that strip
+starts, so while `dialogBackdropClass()` is in the page it tints the root
+too (`[html:has(&)]:`), to the canvas under its own veil, and the strip
+no longer stays bright at the window's right edge (2026-10-18). Every
+other modal backdrop does the same through `rootVeilClass(veil)`, in the
+same module, beside its own class: the picture viewer's (black at 90%),
+the phone's drawer and the notifications' (`--overlay-scrim`, whose canvas
+under it is the token `--overlay-scrim-root`, theme by theme), the cookie
+and cover dialogs', the phone's search, and the verified badge's frame
+and the tier list's dialogs, each tinting the root to the canvas under its
+own darkness. Only the root's colour changes, so the page does not move. A
+backdrop in a new colour adds its veil there. The editors' and the
+player's frames drop the gutter, so their own backdrops need none.
 
 On the skin (2026-10-16): Settings', the moderation console's, the portal's
 and Arcade's dialogs, sharing and a list's members, the comment wall's
@@ -652,7 +725,10 @@ console's parties draw `Avatar`; `PartyAvatar`, `PersonAvatar`,
 directory's cards and the store page's panels are at 12px, the store page's
 card titles are `sectionTitleClass`, and the directory's search is the
 shared search box (44px, the field outline, the clear link and
-`SearchSubmit` inside it), as on Captures and the lists.
+`SearchSubmit` inside it), as on Captures and the lists. So is the search
+on the 404 for an address no route has (2026-10-18), whose own
+`.status-screen-search` rules, a field and a separate button that stacked
+on a phone, are gone.
 
 Provider marks: Google, Discord, Twitch and Steam are drawn from one module,
 `components/shared/provider-icons.tsx`, by the login page, "Como você entra"

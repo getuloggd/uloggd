@@ -121,7 +121,7 @@ export function GameRouteSkeleton({ signedIn }: { signedIn: boolean }) {
           the page's and everything in it was measured against a different
           top. */}
       <section className={cn("game-tabs", gameGutterClass)} aria-hidden="true">
-        <TabBarSkeleton count={5} className="mt-3.5 max-sm:-mx-0.5" />
+        <TabBarSkeleton count={5} className="mt-3.5" />
         <div className="game-route-skeleton-panels pt-4">
           {/* The overview's column, panel by panel in the page's own frames
               (game-surface, and game-summary for its phone padding): about

@@ -12,9 +12,10 @@
 /* Only what the generated reference needs. Everything around it - the shell,
    the sidebar, the table of contents, the search - belongs to fumadocs, and
    restyling those here would be two systems arguing over one page. The
-   column and the card's box are utilities in resource.tsx and endpoint.tsx;
-   what is left reaches inside the card, where it has to outrank the prose
-   styles fumadocs gives every paragraph and code span. */
+   column, the card's box and the tables are utilities in resource.tsx,
+   endpoint.tsx and tables.tsx; what is left reaches inside the card, where
+   it has to outrank the prose styles fumadocs gives every paragraph and
+   code span. */
 
 .docs-endpoint > header {
   display: flex;
@@ -64,45 +65,6 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
   opacity: 0.7;
-}
-
-.docs-table-wrap {
-  overflow-x: auto;
-  margin: 12px 0;
-  border: 1px solid var(--shell-line, #e4e4e7);
-  border-radius: 9px;
-}
-.docs-table-wrap table {
-  width: 100%;
-  margin: 0;
-  border-collapse: collapse;
-  font-size: 0.8125rem;
-}
-.docs-table-wrap th,
-.docs-table-wrap td {
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--shell-line, #e4e4e7);
-  text-align: left;
-  vertical-align: top;
-}
-.docs-table-wrap th {
-  font-size: 0.6875rem;
-  font-weight: 650;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  opacity: 0.7;
-}
-.docs-table-wrap tr:last-child td {
-  border-bottom: 0;
-}
-
-.docs-required {
-  margin-left: 6px;
-  color: #5865f2;
-  font-size: 0.5625rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 /* The reference sits inside the site's own content column, so it starts where

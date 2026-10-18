@@ -40,10 +40,13 @@ export default async function SettingsLayout({
   return (
     <main className={cn(pageColumnClass, "min-w-0 flex-1 gap-0 md:gap-0")}>
       <div className="mx-auto w-full max-w-(--form-max) min-w-0">
+        {/* The title from the row's top, as on a page whose title has a
+            lead under it: aligned to the foot of the 40px search box, its
+            36px line opened 4px under Arcade's. */}
         <PageHeader
           title={settingsTitle(lang)}
           actions={<SettingsSearch lang={lang} />}
-          className="border-b border-line pb-5 sm:pb-6"
+          className="border-b border-line pb-5 sm:items-start sm:pb-6"
         />
         <div className="mt-5 min-w-0 sm:mt-7">{children}</div>
       </div>

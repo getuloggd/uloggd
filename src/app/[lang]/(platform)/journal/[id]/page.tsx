@@ -276,15 +276,20 @@ export default async function JournalPage({ params, searchParams }: Props) {
    *
    * Both ends carried the year, so a range was always wider than its tile and
    * always ended in an ellipsis. A journey that starts and ends in the same
-   * year says the year once.
+   * year says the year once. Where the range is still wider than its tile (a
+   * phone's half row), it wraps rather than being cut, and only after the
+   * dash: each date's spaces are no-break spaces, so a date stays whole.
    */
   function periodLabel(from: string, to: string) {
     const start = new Date(`${from}T00:00:00Z`);
     const end = new Date(`${to}T00:00:00Z`);
-    if (from === to) return date.format(start);
-    return start.getUTCFullYear() === end.getUTCFullYear()
-      ? `${dayMonth.format(start)} – ${date.format(end)}`
-      : `${date.format(start)} – ${date.format(end)}`;
+    const whole = (text: string) => text.replace(/ /g, "\u00a0");
+    if (from === to) return whole(date.format(start));
+    const first =
+      start.getUTCFullYear() === end.getUTCFullYear()
+        ? dayMonth.format(start)
+        : date.format(start);
+    return `${whole(first)}\u00a0– ${whole(date.format(end))}`;
   }
   const gameName = game?.name ?? slugTitle(journey.game_slug);
   const canonicalUrl = `${SITE_URL}/${lang}/journal/${journey.public_id}`;

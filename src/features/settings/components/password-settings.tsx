@@ -328,11 +328,15 @@ export function PasswordSettings({
                 ? tri(lang, "Nova senha", "New password", "Nueva contraseña")
                 : t.password
             }
+            // Short enough to end before the eye button on a phone: the
+            // whole sentence was cut at "uma letra e um" at 390px. It keeps
+            // the unit ("caracteres"); the refusal spells the rule out in
+            // full.
             placeholder={tri(
               lang,
-              "Pelo menos 8 caracteres, uma letra e um número",
-              "At least 8 characters, a letter and a number",
-              "Al menos 8 caracteres, una letra y un número",
+              "Mín. 8 caracteres, letra e número",
+              "Min. 8 characters, letter and number",
+              "Mín. 8 caracteres, letra y número",
             )}
             autoComplete="new-password"
             disabled={pending}

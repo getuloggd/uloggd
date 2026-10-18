@@ -105,9 +105,11 @@ export function VerificationExplainer({ lang }: { lang: UiLang }) {
 
   return (
     <main className={pageColumnClass}>
-      {/* Hero */}
+      {/* Hero. From the top, not centred: the card beside the words is
+          taller than they are, and centring them against it put the title
+          below where Sobre's, Marca's and Desenvolvedores' start. */}
       <section
-        className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16"
+        className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16"
         aria-labelledby="verification-title"
       >
         <div className="flex flex-col gap-5">

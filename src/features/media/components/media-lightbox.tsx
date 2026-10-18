@@ -1,6 +1,7 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
+import { rootVeilClass } from "@/components/ui/dialog-skin";
 import Image from "next/image";
 import {
   ChevronLeft,
@@ -330,6 +331,7 @@ export function MediaLightbox({
           className={cn(
             "fixed inset-0 z-(--layer-dialog-backdrop) bg-black/90 backdrop-blur-[10px]",
             "transition-opacity duration-(--motion-normal) ease-(--ease-out) data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
+            rootVeilClass("viewer"),
           )}
         />
         <Dialog.Content

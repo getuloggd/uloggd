@@ -3,8 +3,10 @@ import { TabBarSkeleton } from "@/components/ui/tabs";
 import { ConnectionsBodySkeleton } from "@/components/shared/workspace-body-skeletons";
 import {
   recapEightFiguresClass,
+  recapFigureClass,
   recapFiguresClass,
 } from "@/features/profile/recap-classes";
+import { profileSubpageClass } from "@/features/profile/subpage-classes";
 import { cn } from "@/shared/utils/utils";
 
 /**
@@ -27,12 +29,16 @@ export function ProfileSubpageSkeleton({
   variant: "connections" | "numbers" | "year";
 }) {
   const recap = variant === "numbers" || variant === "year";
+  // A year's figures change with what it had; six is a common count. The
+  // stats page always has eight.
+  const figures = variant === "year" ? 6 : 8;
   return (
     // No name: a landmark named in English was read to every locale, and the
     // page names itself when it arrives.
     <main
       className={cn(
-        "social-page profile-subpage social-skeleton",
+        profileSubpageClass,
+        "social-skeleton",
         recap && "year-wrapped",
       )}
       aria-busy="true"
@@ -40,7 +46,7 @@ export function ProfileSubpageSkeleton({
       {variant === "connections" ? (
         <>
           <PageHeaderSkeleton className="mb-6" />
-          <TabBarSkeleton count={2} className="mt-3.5 max-sm:-mx-0.5" />
+          <TabBarSkeleton count={2} className="mt-3.5" />
           <div
             className="skeleton-block mt-4 mb-4.5 h-11 max-w-155 rounded-10"
             aria-hidden
@@ -75,12 +81,15 @@ export function ProfileSubpageSkeleton({
                 variant === "year" ? recapFiguresClass : recapEightFiguresClass
               }
             >
-              {Array.from(
-                { length: variant === "year" ? 6 : 8 },
-                (_, index) => (
-                  <span className="year-stat skeleton-block" key={index} />
-                ),
-              )}
+              {Array.from({ length: figures }, (_, index) => (
+                <span
+                  className={cn(
+                    recapFigureClass(index, figures),
+                    "skeleton-block",
+                  )}
+                  key={index}
+                />
+              ))}
             </div>
             {Array.from({ length: variant === "year" ? 3 : 2 }, (_, index) => (
               <div className="year-panel skeleton-block" key={index} />

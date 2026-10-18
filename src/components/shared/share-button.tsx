@@ -19,17 +19,21 @@ const subscribe = () => () => undefined;
 
 /**
  * The dialog's two answers, a tile each: the icon over the words from 621px,
- * beside them in a row on a phone. "Link copiado" stays green under the
- * pointer that copied it: the hover's edge and fill stand down while the
- * button carries `data-success`, rather than painting over it.
+ * beside them in a row on a phone. They are buttons, so they wear the
+ * neutral button's surface and edge (`buttonClass`): on the inset well, the
+ * look of a disabled control in light, "Copiar link" read as switched off,
+ * and paler than the "Enviar para alguém" a browser without sharing really
+ * switches off. "Link copiado" stays green under the pointer that copied
+ * it: the hover's edge and fill stand down while the button carries
+ * `data-success`, rather than painting over it.
  */
 const shareActionClass = cn(
   "group grid min-h-18 w-full min-w-0 cursor-pointer grid-cols-[34px_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5",
-  "rounded-10 border border-edge bg-inset p-3.5 text-left text-muted",
+  "rounded-10 border border-control bg-raised p-3.5 text-left text-muted",
   "sm:flex sm:min-h-31.5 sm:flex-col sm:items-start sm:gap-1",
   "transition-[background-color,border-color,scale] duration-(--motion-quick) ease-(--ease-out)",
   "hover:not-disabled:not-data-success:border-line-strong hover:not-disabled:not-data-success:bg-hover",
-  "active:not-disabled:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40",
+  "active:not-disabled:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50",
   "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
   "data-success:animate-[mfa-copy-confirm_320ms_var(--ease-out)] data-success:border-success/40 data-success:bg-success/8",
 );

@@ -247,7 +247,7 @@ export function SafetyPage({
       icon: Download,
       title: t("Leve seus dados", "Take your data", "Llévate tus datos"),
       body: t(
-        "Baixe tudo o que você registrou: biblioteca, reviews, diário e listas.",
+        "Baixe tudo o que você registrou: biblioteca, avaliações, diário e listas.",
         "Download everything you logged: library, reviews, journal and lists.",
         "Descarga todo lo que registraste: biblioteca, reseñas, diario y listas.",
       ),
@@ -321,9 +321,11 @@ export function SafetyPage({
     // the same room the paginated lists leave, instead of flush against the
     // top of the window.
     <main className={cn(pageColumnClass, "[&_[id]]:scroll-mt-24")}>
-      {/* Hero */}
+      {/* Hero. From the top, not centred: the tiles are taller than the
+          words, and centring them against the tiles put the title about 60px
+          below where Sobre's and Desenvolvedores' start. */}
       <section
-        className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16"
+        className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16"
         aria-labelledby="safety-title"
       >
         <div className="flex flex-col gap-5">

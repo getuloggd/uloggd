@@ -275,7 +275,15 @@ test.describe("moderation", () => {
     await dismissCookies(page);
     const view = await openCase(page, offender.username);
     await view.getByRole("button", { name: /^descartar$/i }).click();
+    // The undo is a request of its own: leaving the page before it answers
+    // cancels it, and the case stayed dismissed on a loaded machine.
+    const undone = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/moderation") &&
+        response.request().method() !== "GET",
+    );
     await page.getByRole("button", { name: /^desfazer$/i }).click();
+    expect((await undone).ok()).toBe(true);
 
     await page.goto(
       `/pt-BR/moderation?status=REVIEWING&find=${offender.username}`,
@@ -726,6 +734,9 @@ test.describe("moderation", () => {
         staffPage.locator(".staff-remove-action").first(),
         `no removal on ${place}`,
       ).toBeAttached({ timeout: 20_000 });
+      // A page still settling (its own refresh after hydration) aborted the
+      // next goto with net::ERR_ABORTED on a loaded machine.
+      await staffPage.waitForLoadState("networkidle").catch(() => {});
     }
     await staffContext.close();
 

@@ -95,13 +95,15 @@ export const heroActionRowClass =
   "col-span-full mt-5 flex min-w-0 flex-wrap items-center gap-2 sm:col-start-2";
 
 /**
- * The column of the library's "who can see it" over the counters: on the
- * right from 1024px, a row under the words below that, and the whole width
- * on a phone. It takes no room when there is nothing in it (a visitor's
- * library whose numbers could not be read).
+ * The library's "who can see it" and the counters: on the right from
+ * 1024px, side by side and both from the top, so the column is no taller
+ * than the words beside it (stacked, it left a 110px blank under them at
+ * 1440px); below that, a row under the words with the control over the
+ * counters, the whole width on a phone. It takes no room when there is
+ * nothing in it (a visitor's library whose numbers could not be read).
  */
 export const heroAsideClass =
-  "grid min-w-0 gap-2.5 justify-items-stretch empty:hidden sm:justify-items-start lg:justify-items-end";
+  "grid min-w-0 gap-2.5 justify-items-stretch empty:hidden sm:justify-items-start lg:grid-flow-col lg:items-start lg:justify-items-end";
 
 /**
  * The counters, in one frosted block. On a phone they share the row in equal

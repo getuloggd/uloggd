@@ -7,6 +7,7 @@ import { getMediaUrl } from "@/features/media/media-url";
 /* eslint-disable @next/next/no-img-element */
 
 import * as Dialog from "@/components/ui/dialog";
+import { rootVeilClass } from "@/components/ui/dialog-skin";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -110,7 +111,9 @@ export function MobileSidebar({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="drawer-backdrop" />
+        <Dialog.Overlay
+          className={cn("drawer-backdrop", rootVeilClass("scrim"))}
+        />
         <Dialog.Content
           // `mobile-drawer` is kept as a hook for tests.
           className="mobile-drawer fixed inset-y-0 left-0 z-61 flex max-h-dvh w-[min(82vw,296px)] flex-col overflow-hidden border-0 border-r border-line-strong bg-panel px-4 pt-5 pb-[calc(16px+env(safe-area-inset-bottom))] shadow-[24px_0_60px_var(--shadow-modal)] outline-0 data-open:animate-drawer-in data-closed:animate-drawer-out"

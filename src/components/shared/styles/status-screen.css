@@ -45,46 +45,6 @@
   text-wrap: pretty;
 }
 
-.status-screen-search {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-  margin-top: 28px;
-}
-.status-screen-search label {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  height: 44px;
-  padding: 0 13px;
-  border: 1px solid var(--field-border);
-  border-radius: 10px;
-  background: var(--field-fill);
-  color: var(--screen-muted);
-  transition: border-color var(--motion-quick) var(--ease-out);
-}
-.status-screen-search label:focus-within {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
-}
-.status-screen-search input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--screen-white);
-  font-size: 0.875rem;
-}
-.status-screen-search input::placeholder {
-  color: var(--screen-muted);
-  opacity: 0.75;
-}
-.status-screen-search button,
 .status-screen-primary {
   display: inline-flex;
   flex: none;
@@ -102,7 +62,6 @@
   cursor: pointer;
   transition: filter var(--motion-quick) var(--ease-out);
 }
-.status-screen-search button:hover,
 .status-screen-primary:hover {
   filter: brightness(1.08);
 }
@@ -112,9 +71,6 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
-}
-.status-screen-search + .status-screen-actions {
-  margin-top: 10px;
 }
 .status-screen-copy + .status-screen-actions {
   margin-top: 28px;
@@ -144,12 +100,14 @@
   background: var(--console-hover);
   color: var(--screen-white);
 }
-.status-screen-search button:active,
 .status-screen-primary:active,
 .status-screen-secondary:active {
   transform: scale(0.97);
 }
-.status-screen :is(button, a, input):focus-visible {
+/* Not the 404's search: its frame rings while anything in it has focus
+   (the input's own ring drew a second one inside it), and its button is the
+   shared search button with the shared ring. */
+.status-screen :is(button, a):not(.search-submit):focus-visible {
   outline: 2px solid rgb(121 131 245 / 82%);
   outline-offset: 3px;
 }
@@ -195,20 +153,12 @@
   color: var(--screen-dim);
 }
 
-@media (max-width: 600px) {
+/* The site's phone: up to 620px, with the page column's 12px sides
+   (pageColumnClass), so the search starts where every page's content does. */
+@media (max-width: 620px) {
   .status-screen {
     align-items: flex-start;
     min-height: 0;
-    padding: 40px 16px 48px;
-  }
-  .status-screen-search {
-    flex-direction: column;
-  }
-  /* In a column, flex: 1 is a zero height basis and the field collapses. */
-  .status-screen-search label {
-    flex: none;
-  }
-  .status-screen-search button {
-    width: 100%;
+    padding: 40px 12px 48px;
   }
 }

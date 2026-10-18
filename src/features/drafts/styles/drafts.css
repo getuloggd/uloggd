@@ -25,9 +25,6 @@
   color: var(--screen-muted);
   font-weight: 600;
 }
-.list-preview[data-draft] .list-preview-stack {
-  opacity: 0.72;
-}
 .list-draft-bar {
   display: flex;
   flex-wrap: wrap;

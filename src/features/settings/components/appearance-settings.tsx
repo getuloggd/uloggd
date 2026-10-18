@@ -121,10 +121,15 @@ function Miniature() {
 
 /**
  * The box drawn inside each choice on this tab. Inside the radio item rather
- * than on it, for the reason given at `settingsChoiceClass`.
+ * than on it, for the reason given at `settingsChoiceClass`, and edged as
+ * that box is: the quiet edge in the dark themes, where the tile is raised
+ * over the card, and in light white inside the field's outline, as
+ * Privacidade's and Preferências' cards are (it stayed the grey well there,
+ * the look of a disabled control). The chosen tile's edge is the strongest
+ * in its row in every theme.
  */
 const optionBoxClass =
-  "relative rounded-10 border border-edge bg-raised text-left transition-[background-color,border-color,scale] duration-(--motion-quick) group-hover:border-line-strong group-hover:bg-hover group-active:scale-[0.985] group-data-checked:border-brand/50 group-data-checked:bg-brand-wash";
+  "relative rounded-10 border border-(--choice-border) bg-(--choice-tile-fill) text-left transition-[background-color,border-color,scale] duration-(--motion-quick) group-hover:border-(--choice-border-hover) group-hover:bg-(--choice-tile-fill-hover) group-active:scale-[0.985] group-data-checked:border-(--choice-border-checked) group-data-checked:bg-brand-wash";
 
 export function AppearanceSettings({ lang }: { lang: UiLang }) {
   const selected = useSyncExternalStore(

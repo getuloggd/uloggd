@@ -181,7 +181,7 @@ export function EntitySearchWorkspace({
     : reviews
       ? tri(
           lang,
-          "Todas as reviews públicas do site. Busque por jogo, plataforma ou pelo texto.",
+          "Todas as avaliações públicas do site. Busque por jogo, plataforma ou pelo texto.",
           "Every public review on the site. Search by game, platform, or the text itself.",
           "Todas las reseñas públicas del sitio. Busca por juego, plataforma o por el texto.",
         )
@@ -476,7 +476,7 @@ export function EntitySearchWorkspace({
                 icon={SearchX}
                 title={tri(
                   lang,
-                  "Nenhuma review encontrada",
+                  "Nenhuma avaliação encontrada",
                   "No reviews found",
                   "Ninguna reseña encontrada",
                 )}

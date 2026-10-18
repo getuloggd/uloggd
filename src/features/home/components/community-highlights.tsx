@@ -104,28 +104,32 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
             <LoadError lang={lang} onRetry={popular.reload} />
           ) : (
             // As tall as the tallest card whatever the lists are, so the
-            // screenshots and the reviews under it land where they waited.
-            // Each card is as tall as its own content, at the top of the row:
-            // stretched to the row, the room under a short card was part of
-            // its link (the link's layer covers the whole card).
-            <div
-              className={cn(
-                "home-highlight-list-grid *:self-start",
-                HIGHLIGHT_LIST_ROW,
-              )}
-            >
-              {lists.map((list) => (
-                <ListPreviewCard
-                  key={list.id}
-                  list={list}
-                  covers={list.covers}
-                  tierRows={list.tierRows}
-                  lang={lang}
-                  likes={list.likes}
-                  likedByViewer={list.likedByViewer}
-                  comments={list.comments}
-                />
-              ))}
+            // screenshots and the reviews under it land where they waited;
+            // the box around the row is what its minimum measures the
+            // cards' width by. Each card is as tall as its own content, at
+            // the top of the row: stretched to the row, the room under a
+            // short card was part of its link (the link's layer covers the
+            // whole card).
+            <div className="@container">
+              <div
+                className={cn(
+                  "home-highlight-list-grid *:self-start",
+                  HIGHLIGHT_LIST_ROW,
+                )}
+              >
+                {lists.map((list) => (
+                  <ListPreviewCard
+                    key={list.id}
+                    list={list}
+                    covers={list.covers}
+                    tierRows={list.tierRows}
+                    lang={lang}
+                    likes={list.likes}
+                    likedByViewer={list.likedByViewer}
+                    comments={list.comments}
+                  />
+                ))}
+              </div>
             </div>
           )}
         </section>

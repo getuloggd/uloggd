@@ -16,7 +16,7 @@ import {
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useRef, useState, type ComponentProps } from "react";
 import {
   VerifiedBadge,
   VerifiedNameMark,
@@ -69,6 +69,43 @@ export type NavigationAccount = {
  */
 const ACCOUNT_INITIAL =
   "grid size-9 flex-none place-items-center overflow-hidden rounded-full border border-control bg-inset font-interface text-12 leading-[normal] font-bold text-fg [&>img]:block [&>img]:size-full [&>img]:object-cover";
+
+/** The room between the account row and the menu over it. */
+const MENU_GAP = 8;
+
+type MenuOffset = Extract<
+  NonNullable<ComponentProps<typeof DropdownMenu.Content>["sideOffset"]>,
+  (...args: never[]) => unknown
+>;
+
+/**
+ * Where the sidebar's menu opens: above the account row, over the
+ * sidebar's own rows. Its top edge fell wherever its height put it, and a
+ * few pixels into a row it left a strip of that row above the menu: the
+ * page's own row is highlighted, so a grey band sat on the menu's edge. A
+ * row the menu would cut with less than half of it showing is covered whole
+ * instead (the menu rises by what showed and the 3px between rows); a row
+ * mostly showing stays, plainly a row behind the menu. The drawer's menu
+ * has no sidebar around it and keeps the plain gap.
+ */
+function clearRowsOffset(
+  anchor: HTMLElement | null,
+  side: string,
+  height: number,
+) {
+  const rows = anchor
+    ?.closest(".sidebar")
+    ?.querySelectorAll("nav a, nav button");
+  if (side !== "top" || !anchor || !rows) return MENU_GAP;
+  const top = anchor.getBoundingClientRect().top - MENU_GAP - height;
+  for (const row of rows) {
+    const box = row.getBoundingClientRect();
+    const showing = top - box.top;
+    if (showing > 0 && box.bottom > top && showing < box.height / 2)
+      return MENU_GAP + showing + 3;
+  }
+  return MENU_GAP;
+}
 
 /**
  * Revoke the native session, then navigate after the server clears its
@@ -143,6 +180,12 @@ export function AccountMenu({
   const openReports = useOpenReportCount(staff);
 
   const switcher = useAccountSwitcher(lang, useSignOut(lang));
+  const trigger = useRef<HTMLButtonElement>(null);
+  const sideOffset = useCallback<MenuOffset>(
+    ({ side, positioner }) =>
+      clearRowsOffset(trigger.current, side, positioner.height),
+    [],
+  );
 
   return (
     <>
@@ -152,6 +195,7 @@ export function AccountMenu({
         }}
       >
         <DropdownMenu.Trigger
+          ref={trigger}
           className={accountButtonClass(variant)}
           data-ui
           data-account
@@ -200,7 +244,7 @@ export function AccountMenu({
             className="isolate w-(--anchor-width) min-w-52"
             align="start"
             side="top"
-            sideOffset={8}
+            sideOffset={sideOffset}
             collisionPadding={12}
           >
             <div className="p-2.25 [&>*]:block [&>*]:truncate">

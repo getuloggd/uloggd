@@ -141,7 +141,7 @@ export function DraftsWorkspace({
   return (
     <section className="drafts-workspace">
       <nav
-        className={tabBarClass({ className: "mt-3.5 mb-5 max-sm:-mx-0.5" })}
+        className={tabBarClass({ className: "mt-3.5 mb-5" })}
         aria-label={tri(
           lang,
           "Tipos de rascunho",

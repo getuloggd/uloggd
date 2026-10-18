@@ -7,6 +7,7 @@ import {
   DraftsHeader,
   DraftsListSkeleton,
   DraftsTabsSkeleton,
+  draftsPageClass,
 } from "@/features/drafts/components/drafts-skeleton";
 
 export default function Loading() {
@@ -14,7 +15,7 @@ export default function Loading() {
   // The dictionaries are server-only; the three tags are all this needs.
   const ui: UiLang = lang === "en" || lang === "es" ? lang : "pt-BR";
   return (
-    <main className="social-page drafts-page" aria-busy="true">
+    <main className={draftsPageClass} aria-busy="true">
       <DraftsHeader lang={ui} />
       <section className="drafts-workspace">
         <DraftsTabsSkeleton count={DRAFT_KINDS.length + 1} />

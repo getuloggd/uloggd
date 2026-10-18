@@ -182,14 +182,20 @@ export function LoginMethods({ lang }: { lang: UiLang }) {
           )}
         </p>
       )}
-      <p className={factNoteClass}>
-        {tri(
-          lang,
-          "Qualquer um deles entra nesta mesma conta.",
-          "Any of them signs in to this same account.",
-          "Cualquiera de ellos entra en esta misma cuenta.",
-        )}
-      </p>
+      {/* Only over methods to speak of: under "Nenhum método encontrado"
+          or a list that failed to load it said the opposite of the line
+          above it. While the list loads it stays, as it does in most
+          accounts, so the card does not grow when the rows arrive. */}
+      {(identities === null ? answer.error == null : identities.length > 0) && (
+        <p className={factNoteClass}>
+          {tri(
+            lang,
+            "Qualquer um deles entra nesta mesma conta.",
+            "Any of them signs in to this same account.",
+            "Cualquiera de ellos entra en esta misma cuenta.",
+          )}
+        </p>
+      )}
     </SettingsFactCard>
   );
 }

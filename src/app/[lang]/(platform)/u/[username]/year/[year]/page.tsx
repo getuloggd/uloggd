@@ -30,11 +30,22 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ShareButton } from "@/components/shared/share-button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { getGamesByIds } from "@/integrations/igdb/igdb";
+import {
+  getCatalogSearchOptions,
+  getGamesByIds,
+} from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { getPublicProfile } from "@/features/profile/server/profiles";
-import { recapFiguresClass } from "@/features/profile/recap-classes";
-import { formatRating } from "@/features/reviews/review-rating";
+import {
+  recapFigureClass,
+  recapFiguresClass,
+} from "@/features/profile/recap-classes";
+import {
+  averageRatingLabel,
+  yearRatingAverage,
+} from "@/features/profile/recap-rating";
+import { profileSubpageClass } from "@/features/profile/subpage-classes";
+import { cn } from "@/shared/utils/utils";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import type { ProfileYear } from "@/features/profile/profile-types";
 import {
@@ -53,13 +64,18 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang: rawLang, username, year } = await params;
   const lang = resolveLocale(rawLang);
-  const pt = lang === "pt-BR";
-  const title = pt
-    ? `${year} em jogos de @${username}`
-    : `@${username}'s ${year} in games`;
-  const description = pt
-    ? `Veja a retrospectiva de jogos de @${username} em ${year} no uloggd.`
-    : `See @${username}'s ${year} year in games on uloggd.`;
+  const title = tri(
+    lang,
+    `${year} em jogos de @${username}`,
+    `@${username}'s ${year} in games`,
+    `${year} en juegos de @${username}`,
+  );
+  const description = tri(
+    lang,
+    `Veja a retrospectiva de jogos de @${username} em ${year} no uloggd.`,
+    `See @${username}'s ${year} year in games on uloggd.`,
+    `Mira el resumen de juegos de @${username} en ${year} en uloggd.`,
+  );
   return {
     title,
     description,
@@ -111,7 +127,6 @@ export default async function YearWrappedPage({ params }: Props) {
   if (result.error || !result.data) throw result.error ?? new Error("no year");
   const { sessions, reviews, library, lists, screenshots, journeys, totals } =
     result.data.data;
-  const pt = lang === "pt-BR";
   const t = uiText(lang);
   const name = profile.display_name || `@${profile.username}`;
   const currentYear = new Date().getUTCFullYear();
@@ -149,20 +164,10 @@ export default async function YearWrappedPage({ params }: Props) {
   const addedCount = library.filter((row) => row.added).length;
   const likedCount = library.filter((row) => row.liked).length;
 
-  // Both kinds of score, on the 0-100 scale every rating is stored in, and
-  // their average written as the library's stars are, out of five, as the
-  // stats page and a list's average write it too.
-  const scores = [
-    ...reviews
-      .map((review) => review.rating)
-      .filter((rating): rating is number => typeof rating === "number"),
-    ...library
-      .map((row) => row.quick_rating)
-      .filter((rating): rating is number => typeof rating === "number"),
-  ];
-  const average = scores.length
-    ? scores.reduce((sum, score) => sum + score, 0) / scores.length
-    : null;
+  // One score per game, the year's review where it has one and the
+  // library's rating otherwise (`yearRatingAverage` says why), written as
+  // the stats page writes its own (`averageRatingLabel`).
+  const average = yearRatingAverage(reviews, library);
 
   // One bar per month over everything that happened in it rather than over the
   // diary alone: a month spent finishing games and writing about them was
@@ -215,6 +220,16 @@ export default async function YearWrappedPage({ params }: Props) {
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 5);
   const maxGenreCount = topGenres[0]?.[1] ?? 0;
+  // A genre leads where it does on the stats page: to the catalogue filtered
+  // by it, which needs the id the filter list carries. A name the list does
+  // not know stays a word.
+  const genreIds = new Map(
+    topGenres.length
+      ? ((await getCatalogSearchOptions().catch(() => null))?.genres.map(
+          (one) => [one.name, one.id] as const,
+        ) ?? [])
+      : [],
+  );
   const topGame = byId.get(topGameId) ?? null;
 
   // Newest completion first, so the shelf reads as the year running backwards
@@ -305,11 +320,11 @@ export default async function YearWrappedPage({ params }: Props) {
             value: reviews.length.toLocaleString(lang),
           }
         : null,
-      scores.length > 0
+      average !== null
         ? {
             icon: <Star size={13} />,
-            label: tri(lang, "Nota média", "Average", "Nota media"),
-            value: formatRating(average ?? 0, "stars_5", lang),
+            label: tri(lang, "Nota média", "Average rating", "Nota media"),
+            value: averageRatingLabel(average, lang),
           }
         : null,
       likedCount > 0
@@ -402,7 +417,7 @@ export default async function YearWrappedPage({ params }: Props) {
   );
 
   return (
-    <main className="social-page profile-subpage year-wrapped">
+    <main className={cn(profileSubpageClass, "year-wrapped")}>
       <PageHeader title={shareTitle} className="mb-6" />
       <div className="year-toolbar">
         {year > MIN_WRAPPED_YEAR ? (
@@ -501,8 +516,11 @@ export default async function YearWrappedPage({ params }: Props) {
             </p>
           </section>
           <div className={recapFiguresClass}>
-            {shownStats.map((stat) => (
-              <div className="year-stat" key={stat.label}>
+            {shownStats.map((stat, index) => (
+              <div
+                className={recapFigureClass(index, shownStats.length)}
+                key={stat.label}
+              >
                 <small>
                   {stat.icon} {stat.label}
                 </small>
@@ -533,8 +551,8 @@ export default async function YearWrappedPage({ params }: Props) {
                   <Tooltip
                     label={`${monthLabels[index]}: ${plural(
                       count,
-                      pt ? "registro" : "entry",
-                      pt ? "registros" : "entries",
+                      tri(lang, "registro", "entry", "registro"),
+                      tri(lang, "registros", "entries", "registros"),
                       lang,
                     )}`}
                   >
@@ -656,8 +674,8 @@ export default async function YearWrappedPage({ params }: Props) {
                         (sessionsByGame.get(topGame.id) ?? 0) > 0
                           ? plural(
                               sessionsByGame.get(topGame.id) ?? 0,
-                              pt ? "sessão" : "session",
-                              pt ? "sessões" : "sessions",
+                              tri(lang, "sessão", "session", "sesión"),
+                              tri(lang, "sessões", "sessions", "sesiones"),
                               lang,
                             )
                           : null,
@@ -693,7 +711,16 @@ export default async function YearWrappedPage({ params }: Props) {
                 <ol className="year-genres">
                   {topGenres.map(([genre, count]) => (
                     <li key={genre}>
-                      <span className="year-genre-name">{genre}</span>
+                      {genreIds.has(genre) ? (
+                        <Link
+                          className="year-genre-name"
+                          href={`/${lang}/search?genres=${genreIds.get(genre)}`}
+                        >
+                          {genre}
+                        </Link>
+                      ) : (
+                        <span className="year-genre-name">{genre}</span>
+                      )}
                       <span className="year-genre-track">
                         <i
                           style={{
@@ -745,8 +772,8 @@ export default async function YearWrappedPage({ params }: Props) {
                                   ),
                               plural(
                                 list.items,
-                                pt ? "jogo" : "game",
-                                pt ? "jogos" : "games",
+                                t.gameLower,
+                                t.gamesLower,
                                 lang,
                               ),
                             ].join(" · ")}

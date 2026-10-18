@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = tri(lang, "Desenvolvedores", "Developers", "Desarrolladores");
   const description = tri(
     lang,
-    "A API pública do uloggd e o Arcade: leia e escreva bibliotecas, reviews, listas e o catálogo, ou publique um jogo de navegador que você hospeda.",
+    "A API pública do uloggd e o Arcade: leia e escreva bibliotecas, avaliações, listas e o catálogo, ou publique um jogo de navegador que você hospeda.",
     "uloggd's public API and Arcade: read and write libraries, reviews, lists and the catalogue, or publish a browser game you host.",
     "La API pública de uloggd y Arcade: lee y escribe bibliotecas, reseñas, listas y el catálogo, o publica un juego de navegador que alojas tú.",
   );

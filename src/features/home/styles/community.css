@@ -174,9 +174,6 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
-.home-highlight-list-grid .list-preview-stack > span {
-  border-radius: 6px;
-}
 /* Two lines at most, and as few as the title needs. It used to reserve both
    whatever the name was, which left a card called "all game come" with an
    empty line between it and its author: the name and who made it read as one

@@ -168,7 +168,7 @@ export function GamePageTabs({
   return (
     <section className={cn("game-tabs", gameGutterClass)} ref={tabsRef}>
       <div
-        className={tabBarClass({ className: "mt-3.5 max-sm:-mx-0.5" })}
+        className={tabBarClass({ className: "mt-3.5" })}
         role="tablist"
         aria-label={tri(
           lang,

@@ -141,15 +141,17 @@
   font-size: 0.59375rem;
   font-weight: 580;
 }
+/* A value wraps rather than ending in an ellipsis: the period's range is
+   wider than a phone's half row, and its dates are kept whole in the markup,
+   so it breaks after the dash; anything still wider breaks anywhere rather
+   than widening the tile. */
 .journal-page-stats dd {
-  overflow: hidden;
   margin: 7px 0 0;
   color: var(--screen-white);
   font-size: 0.8125rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .journal-page-timeline {
   padding: 24px;

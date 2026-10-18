@@ -1,6 +1,8 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
+import { rootVeilClass } from "@/components/ui/dialog-skin";
+import { cn } from "@/shared/utils/utils";
 import { Check, Cookie, LockKeyhole, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -199,7 +201,9 @@ export function CookieConsent({ lang }: { lang: UiLang }) {
 
       <Dialog.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="cookie-modal-backdrop" />
+          <Dialog.Overlay
+            className={cn("cookie-modal-backdrop", rootVeilClass("deep"))}
+          />
           <Dialog.Content className="cookie-modal">
             <header>
               <div>

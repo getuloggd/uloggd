@@ -25,6 +25,10 @@ import {
 import { pageHeadingClass } from "@/components/shared/page-sections.tsx";
 import { cn } from "@/shared/utils/utils.ts";
 import { CoverCaptionSkeleton } from "@/components/shared/cover-card-skeleton.tsx";
+import {
+  ConsoleHeaderSkeleton,
+  consoleHeaderClass,
+} from "@/features/moderation/components/console-skeletons.tsx";
 
 /**
  * Skeletons that landed a few pixels off their page, found by measuring the
@@ -492,6 +496,24 @@ test("the moderation console is a window tall in its placeholder and its page", 
   assert.match(page, /"[^"]*(?<![\w:-])min-h-lvh\b[^"]*"/);
 });
 
+test("the moderation console's title waits at the height it lands", async () => {
+  // The row is pulled up by what centring the title in the sections'
+  // height adds (5px, 6px from 621px). The loaded header and its
+  // placeholder take one class, or the title jumped when the page arrived.
+  const console = await read(
+    "src/features/moderation/components/moderation-console.tsx",
+  );
+  assert.match(console, /<header className=\{consoleHeaderClass\}>/);
+  const classes = consoleHeaderClass.split(/\s+/);
+  assert.ok(classes.includes("-mt-1.25"), consoleHeaderClass);
+  assert.ok(classes.includes("sm:-mt-1.5"), consoleHeaderClass);
+  const html = renderToStaticMarkup(createElement(ConsoleHeaderSkeleton));
+  assert.ok(
+    html.startsWith(`<div class="${consoleHeaderClass}">`),
+    html.slice(0, 160),
+  );
+});
+
 test("home's screenshot tiles wait with the name, the byline and the counts", async () => {
   const css = await globals();
   assert.match(blocks(css, ".home-highlight-shot")[0], /gap: 5px;/);
@@ -547,11 +569,10 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
     return Number(value[1]);
   };
   // A card's picture is one frame whatever it previews
-  // (listPreviewFrameClass): the card's width at 5:2, with 7px under it, for
-  // a collection's fan and a tierlist's or an edition's board alike, so a
-  // tierlist no longer stands taller than a collection beside it. The
-  // tallest is in the widest card, under 395px in this row below a window
-  // about 2300px wide.
+  // (listPreviewFrameClass): a panel the card's width at 5:2 and never under
+  // 104px, with 7px (mb-1.75, in rem) under it, for a collection's fan and a
+  // tierlist's or an edition's board alike, so cards side by side keep one
+  // frame and a phone's board is not 67px tall.
   const preview = await read(
     "src/features/lists/components/list-preview-card.tsx",
   );
@@ -560,20 +581,23 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
   )?.[1];
   assert.ok(frame, "listPreviewFrameClass");
   assert.deepEqual(
-    tokens(frame).filter((name) => /^(?:aspect|mb)-/.test(name)),
-    ["mb-1.75", "aspect-5/2"],
+    tokens(frame).filter((name) => /^(?:aspect|mb|min-h)-/.test(name)),
+    ["mb-1.75", "aspect-5/2", "min-h-[104px]"],
   );
-  assert.match(preview, /cn\("list-preview-stack", listPreviewFrameClass\)/);
+  assert.match(preview, /cn\(\s*listPreviewFrameClass,\s*"list-preview-stack /);
   assert.match(preview, /cn\(\s*listPreviewFrameClass,\s*"grid /);
-  // Assumed, not measured here: the widest card in this row is under 395px,
-  // so its 5:2 board is under 158px.
-  const widestCard = 395;
-  const board = (widestCard * 2) / 5;
+  const frameFor = (card: number) => Math.max((card * 2) / 5, 104);
+  // A card is a third of the row less its two gaps; on a phone the row
+  // scrolls, a card at most 220px, so its frame is the 104px.
+  const [wide, phone] = blocks(css, ".home-highlight-list-grid");
+  assert.match(wide, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
+  const gap = px(wide, "gap");
+  assert.equal(gap, 16);
+  assert.match(phone, /grid-auto-columns: min\(64vw, 220px\);/);
+  assert.equal(frameFor(220), 104);
   // The gaps of the card and of its link, the byline pulled 2px up, the
-  // description 2px down.
+  // description 2px down, in px; the frame's 7px in rem.
   const fixed =
-    board +
-    7 +
     px(rule(".list-preview-link"), "gap") +
     3 * px(rule(".list-preview"), "gap") +
     px(rule(".list-preview-owner"), "margin-top") +
@@ -594,40 +618,58 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
     1.125 +
     1.5 * rem(rule(".list-preview-facts"), "font-size") +
     2 * 1.5 * rem(note, "font-size");
-  assert.equal(fixed, 181);
+  assert.equal(fixed, 16);
   assert.equal(lines, 6.375);
-  assert.equal(fixed + lines * 16, 283);
+  // The row reads its width from the box around it (100cqw), so the
+  // minimum is the tallest card at the width its cards have: the frame at a
+  // third of the row less its gaps, 2/5 of that being (row - 32px) * 2/15.
   assert.equal(
     HIGHLIGHT_LIST_ROW,
-    `auto-rows-[minmax(calc(${fixed}px_+_${lines}rem),auto)]`,
+    `auto-rows-[minmax(calc(max((100cqw_-_${2 * gap}px)*2/15,104px)_+_${fixed}px_+_${0.4375 + lines}rem),auto)]`,
   );
+  const tallest = (row: number, root = 16) =>
+    frameFor((row - 2 * gap) / 3) + fixed + (0.4375 + lines) * root;
+  // A phone's row (229px; the minimum for a 395px card, 283px, left about
+  // 70px of empty room under a 220px card) and the widest row, below a
+  // window about 2300px wide.
+  assert.equal(tallest(366), 229);
+  assert.equal(tallest(1217), 283);
   // The placeholder sits in that row: the picture's own frame, one line of
   // the name, the byline, the facts and two lines of the description, each
   // at its height.
   const html = renderToStaticMarkup(createElement(HighlightListsSkeleton));
   assert.ok(
     html.startsWith(
-      `<div class="home-highlight-list-grid *:self-start ${HIGHLIGHT_LIST_ROW}" aria-hidden="true">`,
+      `<div class="@container" aria-hidden="true"><div class="home-highlight-list-grid *:self-start ${HIGHLIGHT_LIST_ROW}">`,
     ),
   );
   const cards = html.split('<div class="grid min-w-0 content-start gap-1">');
   assert.equal(cards.length - 1, 3);
+  const placeholderFrame = attr(cn("skeleton-block", frame)).replace(
+    /[.*+?^${}()|[\]\\/]/g,
+    "\\$&",
+  );
   for (const card of cards.slice(1))
     assert.match(
       card,
-      /^<span class="skeleton-block mb-1\.75 aspect-5\/2 w-full min-w-0 rounded-9"><\/span><span class="flex h-\[1\.25em\] items-center text-\[0\.84375rem\]">.*<span class="-mt-0\.5 flex h-4\.5 [^"]*">.*<span class="flex h-\[1\.5em\] items-center gap-2\.5 text-\[0\.65625rem\]">.*<span class="mt-0\.5 block text-\[0\.71875rem\]"><span class="flex h-\[1\.5em\] items-center">.*<span class="flex h-\[1\.5em\] items-center">/,
+      new RegExp(
+        `^<span class="${placeholderFrame}"><\\/span><span class="flex h-\\[1\\.25em\\] items-center text-\\[0\\.84375rem\\]">.*<span class="-mt-0\\.5 flex h-4\\.5 [^"]*">.*<span class="flex h-\\[1\\.5em\\] items-center gap-2\\.5 text-\\[0\\.65625rem\\]">.*<span class="mt-0\\.5 block text-\\[0\\.71875rem\\]"><span class="flex h-\\[1\\.5em\\] items-center">.*<span class="flex h-\\[1\\.5em\\] items-center">`,
+      ),
     );
   // In rem where Tailwind's spacing is: 7px, the four 4px gaps and the 2px
-  // either way are 1.4375rem. Never taller than the row, at any reading
-  // size, so the row's height is the one both sides have; the frame is at
-  // most the widest card's 158px.
+  // either way are 1.4375rem. The frame is the card's on both sides, at any
+  // width; the rest is never taller than the row's, at any reading size, so
+  // the row's height is the one both sides have.
   const placeholder = (root: number) =>
-    board + (1.4375 + lines - 1.25 * 0.84375) * root;
-  assert.equal(placeholder(16), 266.125);
+    (1.4375 + lines - 1.25 * 0.84375) * root;
+  assert.equal(placeholder(16), 108.125);
   for (const root of [16, 16 * 1.12, 16 * 1.24])
-    assert.ok(placeholder(root) <= fixed + lines * root, `${root}px`);
+    assert.ok(
+      placeholder(root) <= fixed + (0.4375 + lines) * root,
+      `${root}px`,
+    );
   // The route draws it, and the section's own first read, and the real row
-  // takes the same height.
+  // takes the same height in the same box.
   assert.match(
     await read("src/features/home/components/home-page-skeleton.tsx"),
     /<HighlightListsSkeleton \/>/,
@@ -641,7 +683,7 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
   // link (`.list-preview-link::after` covers the card, inset 0).
   assert.match(
     section,
-    /className=\{cn\(\s*"home-highlight-list-grid \*:self-start",\s*HIGHLIGHT_LIST_ROW,?\s*\)\}/,
+    /<div className="@container">\s*<div\s*className=\{cn\(\s*"home-highlight-list-grid \*:self-start",\s*HIGHLIGHT_LIST_ROW,?\s*\)\}/,
   );
   assert.match(
     css,

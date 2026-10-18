@@ -10,6 +10,8 @@ import {
 import { avatarInitial } from "@/features/profile/avatar";
 
 import * as Dialog from "@/components/ui/dialog";
+import { rootVeilClass } from "@/components/ui/dialog-skin";
+import { cn } from "@/shared/utils/utils";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -924,7 +926,9 @@ export function MobileGameSearch({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="search-modal-backdrop" />
+        <Dialog.Overlay
+          className={cn("search-modal-backdrop", rootVeilClass("search"))}
+        />
         <Dialog.Content className="mobile-search-modal">
           <header className="mobile-search-heading">
             <div>

@@ -84,10 +84,7 @@ test("every tab row waits as the shared placeholder, at the tab's height", async
       `${APP}/search/loading.tsx`,
       /<TabBarSkeleton\s+count=\{SEARCH_SCOPES\.length\}/,
     ],
-    [
-      `${APP}/lists/loading.tsx`,
-      /<TabBarSkeleton count=\{2\} className="mt-4\.5 mb-4"/,
-    ],
+    [`${APP}/lists/loading.tsx`, /<TabBarSkeleton count=\{2\} \/>/],
     [`${APP}/game/[slug]/loading.tsx`, /<TabBarSkeleton count=\{5\}/],
     [
       "src/components/shared/workspace-body-skeletons.tsx",
@@ -95,7 +92,7 @@ test("every tab row waits as the shared placeholder, at the tab's height", async
     ],
     [
       "src/features/drafts/components/drafts-skeleton.tsx",
-      /className="mt-3\.5 mb-5 max-sm:-mx-0\.5"/,
+      /className="mt-3\.5 mb-5"/,
     ],
     [
       "src/features/profile/components/profile-subpage-skeleton.tsx",
@@ -164,12 +161,27 @@ test("skeletons draw only what their page draws", async () => {
     assert.ok(page.includes(`className={${frame}}`), `page: ${frame}`);
   }
   assert.doesNotMatch(detail, /skeleton-review-card/);
-  // The lists collection: the controls, then the tabs, no heading.
+  // The lists collection: the tabs, then the panel of controls under them,
+  // as the library and the captures draw theirs; no heading.
   const lists = await read(`${APP}/lists/loading.tsx`);
   assert.doesNotMatch(lists, /lists-loading-heading/);
+  const listsIndex = lists.slice(
+    lists.indexOf("export function ListsIndexSkeleton"),
+  );
   assert.ok(
-    lists.indexOf("lists-toolbar-controls") < lists.indexOf("<TabBarSkeleton"),
-    "the lists controls come before the tabs",
+    listsIndex.indexOf("<TabBarSkeleton") > 0 &&
+      listsIndex.indexOf("<TabBarSkeleton") <
+        listsIndex.indexOf("<ToolbarSkeleton>"),
+    "the lists tabs come before the controls",
+  );
+  assert.match(lists, /<div className=\{collectionToolbarClass\}>/);
+  const collection = await read(
+    "src/features/lists/components/lists-collection.tsx",
+  );
+  assert.ok(
+    collection.indexOf('role="tablist"') <
+      collection.indexOf("className={collectionToolbarClass}"),
+    "the page draws them in that order",
   );
   // The game stage has its rail, as the page does at every width.
   const game = await read(`${APP}/game/[slug]/loading.tsx`);

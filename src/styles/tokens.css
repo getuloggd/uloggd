@@ -118,6 +118,15 @@
      the quiet card edge. Light declares its own. */
   --choice-border: var(--surface-border);
   --choice-border-hover: var(--shell-line-strong);
+  /* The chosen card's edge, which has to read as the strongest in its row:
+     the accent at 45% here, well over the quiet edge of the others. Light
+     declares its own, since its unchosen cards carry the field's outline. */
+  --choice-border-checked: rgb(88 101 242 / 45%);
+  /* The appearance tab's tiles (a theme's miniature, a font's sample) are
+     choice cards too, raised over the card in the dark themes and a step
+     lighter under the pointer. Light fills them as it fills the others. */
+  --choice-tile-fill: var(--console-raised);
+  --choice-tile-fill-hover: var(--console-hover);
   --brand-blurple: #5865f2;
   --brand-blurple-bright: #7983f5;
   --brand-blurple-wash: rgb(88 101 242 / 13%);
@@ -141,6 +150,9 @@
   --shadow-raised: rgb(0 0 0 / 38%);
   --shadow-modal: rgb(0 0 0 / 52%);
   --overlay-scrim: rgb(0 0 0 / 58%);
+  /* The canvas under the scrim, opaque: the root's colour while a scrim is
+     open, for the scrollbar's strip it does not reach (rootVeilClass). */
+  --overlay-scrim-root: color-mix(in srgb, var(--console-canvas) 42%, black);
   --tonal-brand-text: #cfd2ff;
   --quiet-hover: rgb(255 255 255 / 3%);
   --skeleton-fill: rgb(255 255 255 / 7%);
@@ -370,6 +382,13 @@
      all that would show the box, so it takes the field's outline. */
   --choice-border: var(--field-border);
   --choice-border-hover: var(--field-border-hover);
+  /* The accent at 45% (#aab1f8 over the wash) was fainter than that
+     outline, so the cards not chosen carried the strongest edge in the row.
+     The bright step, solid, is stronger than the outline on white. */
+  --choice-border-checked: var(--brand-blurple-bright);
+  /* White, as every choice card here: the grey well read as disabled. */
+  --choice-tile-fill: var(--field-fill);
+  --choice-tile-fill-hover: var(--field-fill);
   --brand-blurple-bright: #4855d6;
   --brand-blurple-wash: rgb(88 101 242 / 11%);
   --control-hover-border: var(--brand-blurple-bright);
@@ -390,6 +409,11 @@
   --shadow-raised: rgb(40 44 54 / 14%);
   --shadow-modal: rgb(40 44 54 / 22%);
   --overlay-scrim: rgb(24 27 35 / 38%);
+  --overlay-scrim-root: color-mix(
+    in srgb,
+    var(--console-canvas) 62%,
+    rgb(24 27 35)
+  );
   --tonal-brand-text: #3f4cc8;
   --quiet-hover: rgb(24 27 35 / 7%);
   --skeleton-fill: rgb(24 27 35 / 7%);

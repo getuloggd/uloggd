@@ -75,7 +75,7 @@ export function ConnectionsList({
   return (
     <>
       <nav
-        className={tabBarClass({ className: "mt-3.5 max-sm:-mx-0.5" })}
+        className={tabBarClass({ className: "mt-3.5" })}
         aria-label={tri(
           lang,
           "Filtrar conexões",

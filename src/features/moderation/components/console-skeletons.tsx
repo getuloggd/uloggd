@@ -40,12 +40,23 @@ export function consoleFrameClass(view: ModerationView) {
 }
 
 /**
+ * The console's title row, drawn by the console and by its placeholder. The
+ * row is the sections' height (42px, 48px from 621px) and centres the
+ * title's line (32px, 36px) in it, so it starts 5px (6px) above the
+ * column's top: the title's line then opens where a `PageHeader`'s does, as
+ * on Settings and Arcade, where it sat 5 to 6px lower. One class for both,
+ * so the title does not jump when the page arrives.
+ */
+export const consoleHeaderClass =
+  "-mt-1.25 flex min-w-0 flex-none flex-wrap items-center gap-x-3 border-b border-line sm:-mt-1.5";
+
+/**
  * The title row and the four sections, as `ConsoleHeader` draws them. The
  * title's bar is its line, as `PageHeaderSkeleton` draws a page's title.
  */
 export function ConsoleHeaderSkeleton() {
   return (
-    <div className="flex min-w-0 flex-none flex-wrap items-center gap-x-3 border-b border-line">
+    <div className={consoleHeaderClass}>
       <span className="flex min-h-10.5 items-center sm:min-h-12">
         <span className="skeleton-block h-8 w-36 sm:h-9 sm:w-40" />
       </span>

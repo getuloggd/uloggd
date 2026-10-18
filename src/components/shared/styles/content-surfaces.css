@@ -629,10 +629,6 @@ and lists */
   border-color: var(--brand-blurple);
   color: var(--screen-white);
 }
-.lists-loading-preview {
-  height: 168px;
-  border-radius: 12px;
-}
 .social-section-title {
   display: flex;
   align-items: flex-end;

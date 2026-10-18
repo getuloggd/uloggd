@@ -3,6 +3,7 @@
 import { api, settle } from "@/shared/api/api-client";
 
 import * as Dialog from "@/components/ui/dialog";
+import { rootVeilClass } from "@/components/ui/dialog-skin";
 import { Check, Images, LoaderCircle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -186,7 +187,9 @@ export function CoverSelector({
         onOpenChange={(next) => (next ? setOpen(true) : close())}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="cover-modal-backdrop" />
+          <Dialog.Overlay
+            className={cn("cover-modal-backdrop", rootVeilClass("deep"))}
+          />
           <Dialog.Content className="cover-modal">
             <header>
               <div>

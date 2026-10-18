@@ -19,6 +19,7 @@ import {
 import { eyebrowClass } from "@/components/ui/eyebrow.ts";
 import {
   dialogActionClass,
+  dialogBackdropClass,
   dialogCloseClass,
 } from "@/components/ui/dialog-skin.ts";
 import {
@@ -170,6 +171,29 @@ test("each area's buttons are calls into the shared one", () => {
   assert.equal(
     dialogCloseClass,
     iconButtonClass({ size: "md", className: "-mt-1.5 -mr-1.5" }),
+  );
+});
+
+test("a modal's veil reaches the scrollbar's strip too", async () => {
+  // The root keeps a classic scrollbar's room (reset.css), which a fixed
+  // backdrop does not cover: with the bar hidden by the modal, the 15px
+  // strip at the right edge stayed the page's colour beside the veil. While
+  // a backdrop is there the root takes the canvas under black at 55%, the
+  // backdrop's own veil, and fades with it.
+  const reset = await readFile(path.join(ROOT, "src/styles/reset.css"), "utf8");
+  assert.match(reset, /scrollbar-gutter: stable;/);
+  const veil = dialogBackdropClass();
+  has(
+    veil,
+    "bg-black/55",
+    "[html:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,var(--console-canvas)_45%,black)]",
+    "[html:has(&)]:transition-[background-color]",
+    "[html:has(&)]:duration-(--motion-normal)",
+  );
+  // A caller's classes keep it.
+  has(
+    dialogBackdropClass("lg:hidden"),
+    "[html:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,var(--console-canvas)_45%,black)]",
   );
 });
 

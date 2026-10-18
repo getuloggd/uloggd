@@ -509,12 +509,8 @@
   align-content: start;
   min-width: 0;
 }
-/* The fanned strip of covers, which is three quarters as tall as it is wide
-   once the tucking is accounted for. */
-.entity-result-loading[data-shape="list"] > i {
-  aspect-ratio: 16 / 11;
-  border-radius: 10px;
-}
+/* The picture's frame is the card's own, as utilities in the markup
+   (listPreviewFrameClass). */
 .entity-result-loading[data-shape="list"] > span:nth-of-type(1) {
   width: 38%;
   height: 14px;

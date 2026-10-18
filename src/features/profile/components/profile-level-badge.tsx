@@ -1,6 +1,8 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
+import { rootVeilClass } from "@/components/ui/dialog-skin";
+import { cn } from "@/shared/utils/utils";
 import { motion } from "motion/react";
 import { useStill } from "@/shared/hooks/use-still";
 import {
@@ -204,7 +206,12 @@ export function ProfileLevelBadge({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="verified-dialog-overlay z-(--layer-dialog-backdrop)" />
+        <Dialog.Overlay
+          className={cn(
+            "verified-dialog-overlay z-(--layer-dialog-backdrop)",
+            rootVeilClass("frame"),
+          )}
+        />
         <Dialog.Content className="verified-dialog level-dialog z-(--layer-dialog)">
           <Dialog.Close className="verified-dialog-close" aria-label={t.close}>
             <X size={18} />

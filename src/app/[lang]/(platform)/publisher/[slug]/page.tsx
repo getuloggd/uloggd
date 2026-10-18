@@ -769,6 +769,9 @@ export default async function CompanyPage({ params }: Props) {
   );
   const searchHref = `/${lang}/search?publishers=${company.id}`;
   const credited = company.publishedCount + company.developedCount > 0;
+  // No shelf to show: the column holds the empty state instead, whose one
+  // action is the way to the catalogue.
+  const shelvesEmpty = !company.published.length && !company.developed.length;
   // IGDB's own vocabulary, translated where it has an obvious equivalent and
   // passed through capitalised where it does not.
   const status =
@@ -991,7 +994,7 @@ export default async function CompanyPage({ params }: Props) {
               void beside the rail. A shelf holds only games with a cover and
               some weight in the catalogue, so a company can have games and
               still no shelf: then the way to them is the search. */}
-          {!company.published.length && !company.developed.length && (
+          {shelvesEmpty && (
             <EmptyState
               className="mt-7.5 first:mt-0"
               icon={Gamepad2}
@@ -1125,8 +1128,13 @@ export default async function CompanyPage({ params }: Props) {
               )}
               <div>
                 <dt>{tri(lang, "Catálogo", "Catalogue", "Catálogo")}</dt>
+                {/* Each count holds its word: the line breaks between the
+                    two, never between "47" and "desenvolvidos". */}
                 <dd>
-                  <Link href={`${searchHref}&role=publisher`}>
+                  <Link
+                    className="whitespace-nowrap"
+                    href={`${searchHref}&role=publisher`}
+                  >
                     {tri(
                       lang,
                       `${company.publishedCount} publicados`,
@@ -1135,7 +1143,10 @@ export default async function CompanyPage({ params }: Props) {
                     )}
                   </Link>
                   {" · "}
-                  <Link href={`${searchHref}&role=developer`}>
+                  <Link
+                    className="whitespace-nowrap"
+                    href={`${searchHref}&role=developer`}
+                  >
                     {tri(
                       lang,
                       `${company.developedCount} desenvolvidos`,
@@ -1181,15 +1192,20 @@ export default async function CompanyPage({ params }: Props) {
             <CatalogueMix companyId={company.id} lang={lang} />
           </Suspense>
 
-          <Link className="publisher-rail-action" href={searchHref}>
-            <TrendingUp size={14} aria-hidden />
-            {tri(
-              lang,
-              "Ver tudo no catálogo",
-              "See everything in the catalogue",
-              "Ver todo en el catálogo",
-            )}
-          </Link>
+          {/* Beside the shelves only. Without them the empty state already
+              leads to the same search, and two buttons to one place, side
+              by side, read as two different places. */}
+          {!shelvesEmpty && (
+            <Link className="publisher-rail-action" href={searchHref}>
+              <TrendingUp size={14} aria-hidden />
+              {tri(
+                lang,
+                "Ver tudo no catálogo",
+                "See everything in the catalogue",
+                "Ver todo en el catálogo",
+              )}
+            </Link>
+          )}
         </aside>
       </div>
     </main>

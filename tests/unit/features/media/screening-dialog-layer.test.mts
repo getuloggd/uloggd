@@ -24,12 +24,17 @@ const DIALOGS = [
   "src/features/profile/components/verified-badge.tsx",
 ];
 
+// The classes a part names itself: a plain string, or the first string of a
+// `cn(...)` that adds a shared class to them (the overlays' root veil).
 const classesOf = (source: string, part: "Overlay" | "Content") =>
   [
     ...source.matchAll(
-      new RegExp(`<Dialog\\.${part}\\s+className="([^"]*)"`, "g"),
+      new RegExp(
+        `<Dialog\\.${part}\\s+className=(?:"([^"]*)"|\\{cn\\(\\s*"([^"]*)")`,
+        "g",
+      ),
     ),
-  ].map((match) => match[1].split(" "));
+  ].map((match) => (match[1] ?? match[2]).split(" "));
 
 test("the screening dialog sits on the layer of the editors it opens from", async () => {
   const { editorDialogClass } =
@@ -61,6 +66,12 @@ test("the verified frame's dialogs take their stacking from the layer tokens", a
     assert.ok(overlays.length > 0 && popups.length > 0, file);
     for (const classes of overlays)
       assert.ok(classes.includes("z-(--layer-dialog-backdrop)"), file);
+    // The frame's veil reaches the scrollbar's strip, as the skin's does.
+    assert.match(
+      source,
+      /className=\{cn\(\s*"verified-dialog-overlay [^"]*",\s*rootVeilClass\("frame"\),?\s*\)\}/,
+      file,
+    );
     for (const classes of popups)
       assert.ok(classes.includes("z-(--layer-dialog)"), file);
   }

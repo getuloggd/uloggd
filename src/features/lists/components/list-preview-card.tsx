@@ -19,9 +19,9 @@ import { cn } from "@/shared/utils/utils";
 
 /**
  * The single way a list is previewed anywhere on the platform: a fanned stack
- * of covers over the page background, with the name and meta underneath.
- * Sizing is percentage-based so the same markup works in the lists index, the
- * profile subpage and the narrow profile aside without per-page overrides.
+ * of covers on a panel, with the name and meta underneath. The picture is
+ * sized by the card's width, so the same markup works in the lists index,
+ * the profile, search and home without per-page overrides.
  *
  * `ranked` numbers the covers and `kind` draws a board instead of a stack, so
  * the card says what kind of list it is by looking like one rather than by
@@ -56,15 +56,27 @@ export function listPreviewSlots(
 }
 
 /**
- * The picture's frame, the same on every card whatever it previews: the
- * card's width at 5:2, the height a collection's fan has always had (five
- * covers, each 30% of the width at 3:4), with 7px under it. Cards side by
- * side in a grid put their names on one line. A tierlist's board used to be
- * as tall as its rows, 34px each: in a 266px card its name sat 14px under a
- * fan's with three tiers and 52px with four, and two boards of different
- * lengths disagreed too.
+ * The picture's frame, the same on every card whatever it previews: a
+ * bordered panel the card's width at 5:2, and never under 104px, with 7px
+ * under it. Cards side by side in a grid are one width, so their frames are
+ * one size and their names sit on one line. The 104px is for a phone, where
+ * a card two to a row is about 168px wide: at 5:2 its frame was 67px and a
+ * board's three rows held covers of 12 by 16px; at 104px they are 21 by
+ * 28px, about what a 266px card shows on a desktop. A collection's fan and
+ * a board both fill the panel, so the kinds agree in width and framing (the
+ * fan used to be 86% of the card and bare, beside a board that filled it on
+ * a panel). A tierlist's board used to be as tall as its rows, 34px each:
+ * in a 266px card its name sat 14px under a fan's with three tiers and 52px
+ * with four.
  */
-export const listPreviewFrameClass = "mb-1.75 aspect-5/2 w-full min-w-0";
+export const listPreviewFrameClass =
+  "mb-1.75 aspect-5/2 min-h-[104px] w-full min-w-0 overflow-hidden rounded-9 border border-edge p-1.25";
+
+/**
+ * Where each of the fan's five covers sits in the stack: the first on top,
+ * each next one tucked under it.
+ */
+const FAN_LAYERS = ["z-5", "z-4", "z-3", "z-2", "z-1"];
 
 /** A row of a board, as a card draws it: its colour and its first covers. */
 export type ListPreviewBoardRow = {
@@ -87,6 +99,10 @@ export type ListPreviewBoardRow = {
  * the rows a full one has and leaves the room under them, as a short
  * collection keeps its fan's blank slots. With no rows it shows `empty`, the
  * kind's mark, across the frame.
+ *
+ * An edition's winner is ringed inside its cover, over the picture: a ring
+ * outside it was cut by the row, which clips the covers that do not fit,
+ * and showed as a 2px line beside the winner.
  */
 export function ListPreviewBoard({
   rows,
@@ -95,14 +111,14 @@ export function ListPreviewBoard({
 }: {
   rows: ListPreviewBoardRow[];
   empty: ReactNode;
-  /** Being made: dimmed, as a draft collection's fan is (drafts.css). */
+  /** Being made: dimmed, as a draft collection's fan is. */
   draft?: boolean;
 }) {
   return (
     <span
       className={cn(
         listPreviewFrameClass,
-        "grid auto-rows-fr grid-rows-3 gap-1 overflow-hidden rounded-9 border border-edge bg-inset p-1.25",
+        "grid auto-rows-fr grid-rows-3 gap-1 bg-inset",
         draft && "opacity-72",
       )}
       aria-hidden
@@ -117,10 +133,7 @@ export function ListPreviewBoard({
             <span className="flex min-w-0 gap-0.75 overflow-hidden">
               {row.covers.map((cover) => (
                 <span
-                  className={cn(
-                    "relative aspect-3/4 h-full flex-none overflow-hidden rounded-2 bg-raised",
-                    cover.winner && "shadow-[0_0_0_2px_var(--color-brand)]",
-                  )}
+                  className="relative aspect-3/4 h-full flex-none overflow-hidden rounded-2 bg-raised"
                   key={cover.key}
                 >
                   <SafeImage
@@ -130,13 +143,16 @@ export function ListPreviewBoard({
                     fill
                     sizes="40px"
                   />
+                  {cover.winner && (
+                    <span className="absolute inset-0 rounded-2 ring-2 ring-brand ring-inset" />
+                  )}
                 </span>
               ))}
             </span>
           </span>
         ))
       ) : (
-        <span className="list-preview-blank row-span-full grid place-items-center rounded-6 text-muted">
+        <span className="list-preview-blank row-span-full grid place-items-center rounded-6 bg-raised text-muted">
           {empty}
         </span>
       )}
@@ -239,25 +255,41 @@ export function ListPreviewCard({
               draft={list.draft}
             />
           ) : (
+            // The fan in the frame's panel: five covers as tall as the
+            // panel, 3:4, the four steps between them sharing what the
+            // first leaves of its width, so the last ends at the panel's
+            // edge whatever the card's width. The frame is a size
+            // container: 100cqh and 100cqw are the panel's inside.
             <span
-              className={cn("list-preview-stack", listPreviewFrameClass)}
+              className={cn(
+                listPreviewFrameClass,
+                "list-preview-stack flex bg-inset [container-type:size]",
+                list.draft && "opacity-72",
+              )}
               aria-hidden
             >
-              {slots.map((cover, index) =>
-                cover ? (
-                  <span key={`${cover.url}-${index}`}>
+              {slots.map((cover, index) => (
+                <span
+                  className={cn(
+                    "relative h-[100cqh] w-[75cqh] flex-none overflow-hidden rounded-6 bg-raised",
+                    index > 0 && "ml-[calc(25cqw_-_93.75cqh)]",
+                    FAN_LAYERS[index],
+                    !cover && "list-preview-blank border border-edge",
+                  )}
+                  key={cover ? `${cover.url}-${index}` : `blank-${index}`}
+                >
+                  {cover && (
                     <SafeImage
                       src={cover.url}
                       fallbackSrc={cover.fallbackUrl}
                       alt=""
                       fill
                       sizes="120px"
+                      className="object-cover"
                     />
-                  </span>
-                ) : (
-                  <span className="list-preview-blank" key={`blank-${index}`} />
-                ),
-              )}
+                  )}
+                </span>
+              ))}
             </span>
           )}
           {/* No chip saying what kind of list this is. "Collection" over a

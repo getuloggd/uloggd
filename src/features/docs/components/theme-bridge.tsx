@@ -2,7 +2,10 @@
 
 import { useEffect } from "react";
 
-const DARK = new Set(["dark", "onyx"]);
+// Every theme with a dark tone (`color-scheme: dark` in tokens.css). Gray was
+// missing, so its docs drew fumadocs' light borders, menus and code colours
+// on a dark page.
+const DARK = new Set(["gray", "dark", "onyx"]);
 
 /**
  * Tells fumadocs which theme the site is in.

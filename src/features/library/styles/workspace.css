@@ -151,11 +151,16 @@ focuses the
 .view-switch button:hover {
   color: var(--screen-white);
 }
+/* The chosen segment is a tile raised out of the track, the appearance
+   tab's choice fill (`--choice-tile-fill`): the raised step in the dark
+   themes, as before, and white in light, where the raised grey was all but
+   the track's own (1.06:1, now 1.23:1). Its icon keeps the accent, so the
+   choice reads by its shape and its colour; the accent ring it had went,
+   since a ring here reads as focus. */
 .view-switch button[data-active] {
-  background: var(--console-raised);
+  background: var(--choice-tile-fill);
+  box-shadow: 0 1px 2px var(--shadow-soft);
   color: var(--brand-blurple-bright);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
 }
 .library-results-meta {
   display: flex;

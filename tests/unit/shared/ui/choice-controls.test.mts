@@ -167,7 +167,9 @@ async function themeColours() {
 /**
  * The colour a class string gives one property in one state: `bg` with no
  * state (`bg-inset`), or with one (`data-checked:bg-brand`). Exactly one,
- * so a state that loses its colour, or gains a second, fails here.
+ * so a state that loses its colour, or gains a second, fails here. A
+ * variable named in the class (`bg-(--field-fill)`) comes back as that
+ * variable's name, `--field-fill`.
  */
 function utilityColour(
   classes: string,
@@ -185,24 +187,28 @@ function utilityColour(
     )
     .map((parts) => parts.at(-1)!)
     .map((utility) =>
-      new RegExp(`^${property}-([a-z-]+)(?:/(\\d+))?$`).exec(utility),
+      new RegExp(
+        `^${property}-(?:([a-z-]+)|\\((--[\\w-]+)\\))(?:/(\\d+))?$`,
+      ).exec(utility),
     )
     .filter((match): match is RegExpExecArray => match !== null)
+    .map((match) => ({ name: match[1] ?? match[2], alpha: match[3] }))
     // `border-0` and the like are widths, `text-12` a size.
-    .filter((match) => !/^\d/.test(match[1]) && match[1] !== "solid");
+    .filter(({ name }) => !/^\d/.test(name) && name !== "solid");
   assert.equal(
     found.length,
     1,
     `${state ?? "rest"}: expected one ${property} colour in "${classes}"`,
   );
-  return { name: found[0][1], alpha: found[0][2] };
+  return found[0];
 }
 
 async function resolver() {
   const names = await themeColours();
   return (tokens: Tokens, colour: { name: string; alpha?: string }) => {
-    const value =
-      colour.name === "white"
+    const value = colour.name.startsWith("--")
+      ? `var(${colour.name})`
+      : colour.name === "white"
         ? "#ffffff"
         : colour.name === "black"
           ? "#000000"

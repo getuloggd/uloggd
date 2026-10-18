@@ -1,59 +1,8 @@
-/* Fanned stack: first cover on top, each next one tucked halfway under it. */
-.list-preview-stack {
-  display: flex;
-  align-items: flex-start;
-  min-width: 0;
-  margin-bottom: 7px;
-  padding-right: 2px;
-}
-.list-preview-stack > span {
-  position: relative;
-  flex: none;
-  width: 30%;
-  aspect-ratio: 3 / 4;
-  overflow: hidden;
-  border-radius: 9px;
-  background: var(--console-inset);
-  transition: transform var(--motion-normal) var(--ease-out);
-}
-.list-preview-stack > span + span {
-  margin-left: -16%;
-}
-.list-preview-stack > span:nth-child(1) {
-  z-index: 5;
-}
-.list-preview-stack > span:nth-child(2) {
-  z-index: 4;
-}
-.list-preview-stack > span:nth-child(3) {
-  z-index: 3;
-}
-.list-preview-stack > span:nth-child(4) {
-  z-index: 2;
-}
-.list-preview-stack > span:nth-child(5) {
-  z-index: 1;
-}
-.list-preview-stack img {
-  object-fit: cover;
-}
-.list-preview-blank {
-  background: linear-gradient(
-    135deg,
-    var(--console-inset),
-    var(--console-raised)
-  );
-}
-/* An empty slot in the stack reads as a slot, not as a cover that failed to
-   load: no drop shadow faking depth it does not have, but enough of an
-   outline that five of them overlapping still read as five rather than as one
-   grey blob. */
-.list-preview-stack > .list-preview-blank {
-  background: var(--console-inset);
-}
-/* The stack no longer fans out under the pointer. A card that rearranges
-   itself on hover is movement for its own sake, and the name changing colour
-   already says the whole card is a link. */
+/* The fan, the board and the frame they share are utilities in
+   list-preview-card.tsx (listPreviewFrameClass). The stack no longer fans
+   out under the pointer: a card that rearranges itself on hover is movement
+   for its own sake, and the name changing colour already says the whole card
+   is a link. */
 .list-preview-name {
   overflow: hidden;
   color: var(--screen-white);
@@ -95,14 +44,6 @@
     gap: 24px 16px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .list-preview-stack > span {
-    transform: none;
-    transition: none;
-  }
-}
-:root[data-theme="light"] .list-preview-stack > span {
-}
 
 .md-gc-tile-missing .md-gc-tile-cover {
   display: grid;
@@ -116,9 +57,6 @@
   font-weight: 550;
 }
 
-.lists-search .spin {
-  color: var(--brand-blurple-bright);
-}
 /* While a search is in flight the current results dim instead of disappearing,
    so the grid does not collapse and reflow on every keystroke. */
 .lists-row[aria-busy="true"] {

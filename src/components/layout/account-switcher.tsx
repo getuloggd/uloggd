@@ -750,7 +750,6 @@ export function AccountsDialog({
                   switcher={switcher}
                   lang={lang}
                   onNavigate={onNavigate}
-                  tone="neutral"
                 />
                 {switcher.several && (
                   <button
@@ -785,7 +784,6 @@ export function AccountsDialog({
                   switcher={switcher}
                   lang={lang}
                   onNavigate={onNavigate}
-                  tone="primary"
                 />
               </>
             )}
@@ -796,16 +794,20 @@ export function AccountsDialog({
   );
 }
 
+/**
+ * "Adicionar conta" in either dialog: the accent's button in both, as the
+ * way to more accounts. It was the accent in "Mudar de conta" and neutral
+ * in "Gerenciar contas", so the same action changed weight between two
+ * views of the same list.
+ */
 function AddAccountAction({
   switcher,
   lang,
   onNavigate,
-  tone,
 }: {
   switcher: AccountSwitcher;
   lang: UiLang;
   onNavigate?: () => void;
-  tone: "neutral" | "primary";
 }) {
   const text = accountSwitchText(lang);
   const content = (
@@ -819,7 +821,7 @@ function AddAccountAction({
     return (
       <button
         type="button"
-        className={dialogActionClass({ tone })}
+        className={dialogActionClass({ tone: "primary" })}
         disabled
         data-ui
       >
@@ -829,7 +831,7 @@ function AddAccountAction({
   return (
     <Link
       href={switcher.addHref}
-      className={dialogActionClass({ tone })}
+      className={dialogActionClass({ tone: "primary" })}
       onClick={() => {
         switcher.addingAccount();
         switcher.closeDialog();

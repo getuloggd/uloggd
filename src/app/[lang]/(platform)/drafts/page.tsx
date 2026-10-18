@@ -5,7 +5,10 @@ import { getAuthUser } from "@/server/auth/session";
 import { privatePageMetadata } from "@/server/seo/seo";
 import { ReloadError } from "@/components/ui/reload-error";
 import { DraftsWorkspace } from "@/features/drafts/components/drafts-workspace";
-import { DraftsHeader } from "@/features/drafts/components/drafts-skeleton";
+import {
+  DraftsHeader,
+  draftsPageClass,
+} from "@/features/drafts/components/drafts-skeleton";
 import type { DraftKind, DraftSummary } from "@/features/drafts/drafts";
 
 export const metadata = privatePageMetadata;
@@ -34,7 +37,7 @@ export default async function DraftsPage({
   if (!user) redirect(`/${lang}/login?next=/${lang}/drafts`);
   const { data } = await settleServer(serverApi.get<Page>("/drafts"));
   return (
-    <main className="social-page drafts-page">
+    <main className={draftsPageClass}>
       <DraftsHeader lang={lang} />
       {data ? (
         <DraftsWorkspace lang={lang} initial={data} />

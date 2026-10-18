@@ -181,10 +181,12 @@ export function SettingsResult({ children }: { children?: ReactNode }) {
  * is white, where the grey well read as a disabled control; its edge
  * (`--choice-border`) is the quiet card edge in the dark themes and the
  * field's outline in light, where a white box on a white card has nothing
- * else to show it.
+ * else to show it. The chosen box's edge (`--choice-border-checked`) is the
+ * strongest in the row in every theme: in light the accent at 45% was
+ * fainter than that outline, so it is the bright step there.
  */
 export const settingsChoiceClass =
-  "flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-9 border border-(--choice-border) bg-(--field-fill) px-3.5 py-2.5 text-left text-12 font-[580] text-dim transition-[background-color,border-color,color] duration-(--motion-quick) group-hover:border-(--choice-border-hover) group-hover:text-fg group-data-checked:border-brand/45 group-data-checked:bg-brand-wash group-data-checked:text-fg";
+  "flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-9 border border-(--choice-border) bg-(--field-fill) px-3.5 py-2.5 text-left text-12 font-[580] text-dim transition-[background-color,border-color,color] duration-(--motion-quick) group-hover:border-(--choice-border-hover) group-hover:text-fg group-data-checked:border-(--choice-border-checked) group-data-checked:bg-brand-wash group-data-checked:text-fg";
 
 /** Classes for the radio item itself, which only lays out its box. */
 export const settingsChoiceItemClass = "group block min-w-0 rounded-9";

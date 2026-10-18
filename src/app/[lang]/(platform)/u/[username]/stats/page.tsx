@@ -31,8 +31,12 @@ import { resolveGameCover } from "@/features/games/game-cover";
 import { getPublicProfile } from "@/features/profile/server/profiles";
 import {
   recapEightFiguresClass,
+  recapFigureClass,
   recapPanelFiguresClass,
 } from "@/features/profile/recap-classes";
+import { averageRatingLabel } from "@/features/profile/recap-rating";
+import { profileSubpageClass } from "@/features/profile/subpage-classes";
+import { cn } from "@/shared/utils/utils";
 import { formatRating } from "@/features/reviews/review-rating";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import { hasLocale, resolveLocale } from "@/shared/i18n/dictionaries";
@@ -105,11 +109,18 @@ type Stats = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang: rawLang, username } = await params;
   const lang = resolveLocale(rawLang);
-  const pt = lang === "pt-BR";
-  const title = pt ? `Os números de @${username}` : `@${username}'s numbers`;
-  const description = pt
-    ? `Tudo que @${username} já jogou no uloggd, somado.`
-    : `Everything @${username} has played on uloggd, added up.`;
+  const title = tri(
+    lang,
+    `Os números de @${username}`,
+    `@${username}'s numbers`,
+    `Los números de @${username}`,
+  );
+  const description = tri(
+    lang,
+    `Tudo que @${username} já jogou no uloggd, somado.`,
+    `Everything @${username} has played on uloggd, added up.`,
+    `Todo lo que @${username} jugó en uloggd, sumado.`,
+  );
   return {
     title,
     description,
@@ -134,6 +145,7 @@ export default async function ProfileStatsPage({ params }: Props) {
   const response = await getPublicProfile(username);
   const profile = response?.data;
   if (!profile?.username) notFound();
+  const name = profile.display_name || `@${profile.username}`;
 
   const { data: answer } = await settleServer(
     serverApi.get<{ data: Stats }>(
@@ -373,12 +385,13 @@ export default async function ProfileStatsPage({ params }: Props) {
         {
           icon: <Star size={13} />,
           label: tri(lang, "Nota média", "Average rating", "Nota media"),
-          // The library's stars, out of five as they are given, the way a
-          // year's recap and a list's average write them. Written out of
-          // ten here, it put 8/10 beside a year's 3,9/5 for the same person.
-          value: totals.rating_average
-            ? formatRating(totals.rating_average, "stars_5", lang)
-            : "-",
+          // The library's ratings averaged over all time, out of five with
+          // one decimal, the precision a year's recap writes its own in
+          // (`averageRatingLabel`): this said 4/5 beside a year's 3,9/5.
+          value:
+            totals.rating_average != null
+              ? averageRatingLabel(totals.rating_average, lang)
+              : "-",
         },
         {
           icon: <Clock3 size={13} />,
@@ -398,7 +411,7 @@ export default async function ProfileStatsPage({ params }: Props) {
   const empty = !played && !totals?.library;
 
   return (
-    <main className="social-page profile-subpage year-wrapped">
+    <main className={cn(profileSubpageClass, "year-wrapped")}>
       {/* Sharing sits where a year's recap has it, at the end of the row
           over the figures (the whole width on a phone), rather than across
           the headline card. */}
@@ -412,14 +425,22 @@ export default async function ProfileStatsPage({ params }: Props) {
         )}
         actions={
           empty ? undefined : (
+            // The page's own title, whose numbers they are, as a year's
+            // recap shares its own: the profile's "@name · uloggd" said
+            // nothing about what the link opens.
             <ShareButton
               className="max-sm:flex-1"
-              title={`@${profile.username} · uloggd`}
+              title={tri(
+                lang,
+                `Os números de ${name}`,
+                `${name}'s numbers`,
+                `Los números de ${name}`,
+              )}
               text={tri(
                 lang,
-                `Os números de @${profile.username} no uloggd`,
-                `@${profile.username}'s numbers on uloggd`,
-                `Los números de @${profile.username} en uloggd`,
+                `Tudo que ${name} já jogou no uloggd, somado.`,
+                `Everything ${name} has played on uloggd, added up.`,
+                `Todo lo que ${name} jugó en uloggd, sumado.`,
               )}
               label={t.share}
               copiedLabel={t.linkCopied}
@@ -464,8 +485,11 @@ export default async function ProfileStatsPage({ params }: Props) {
           </section>
 
           <div className={recapEightFiguresClass}>
-            {cards.map((card) => (
-              <div className="year-stat" key={card.label}>
+            {cards.map((card, index) => (
+              <div
+                className={recapFigureClass(index, cards.length)}
+                key={card.label}
+              >
                 <small>
                   {card.icon} {card.label}
                 </small>
@@ -491,7 +515,7 @@ export default async function ProfileStatsPage({ params }: Props) {
                 {years.map((row) => (
                   <div className="year-month-col" key={row.year}>
                     <Tooltip
-                      label={`${row.year}: ${playtimeHours(row.minutes, lang)} · ${row.sessions.toLocaleString(lang)} ${pt ? "sessões" : "sessions"}`}
+                      label={`${row.year}: ${playtimeHours(row.minutes, lang)} · ${row.sessions.toLocaleString(lang)} ${row.sessions === 1 ? tri(lang, "sessão", "session", "sesión") : tri(lang, "sessões", "sessions", "sesiones")}`}
                     >
                       <div className="year-month-slot">
                         <span
@@ -541,7 +565,7 @@ export default async function ProfileStatsPage({ params }: Props) {
                 {weekdays.map((day) => (
                   <div className="year-month-col" key={day.name}>
                     <Tooltip
-                      label={`${day.name}: ${playtimeHours(day.minutes, lang)} · ${day.sessions.toLocaleString(lang)} ${pt ? "sessões" : "sessions"}`}
+                      label={`${day.name}: ${playtimeHours(day.minutes, lang)} · ${day.sessions.toLocaleString(lang)} ${day.sessions === 1 ? tri(lang, "sessão", "session", "sesión") : tri(lang, "sessões", "sessions", "sesiones")}`}
                     >
                       <div className="year-month-slot">
                         <span
@@ -759,8 +783,11 @@ export default async function ProfileStatsPage({ params }: Props) {
                 )}
               </p>
               <div className={recapPanelFiguresClass}>
-                {runCards.map((card) => (
-                  <div className="year-stat" key={card.label}>
+                {runCards.map((card, index) => (
+                  <div
+                    className={recapFigureClass(index, runCards.length)}
+                    key={card.label}
+                  >
                     <small>
                       {card.icon} {card.label}
                     </small>

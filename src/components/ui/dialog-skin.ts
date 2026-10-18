@@ -21,13 +21,63 @@ import { cn } from "@/shared/utils/utils";
  * dialog, so anything its account menu opens) gives its overlay
  * `forceRender`: Base UI skips a nested dialog's backdrop otherwise, and the
  * dialog underneath stays bright around the sheet.
+ *
+ * The veil reaches the scrollbar's strip too (`rootVeilClass`).
  */
 export function dialogBackdropClass(className?: string) {
   return cn(
     "fixed inset-0 z-(--layer-dialog-backdrop) bg-black/55 backdrop-blur-[2px]",
     "transition-opacity duration-(--motion-normal) ease-(--ease-out)",
     "data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
+    rootVeilClass("skin"),
     className,
+  );
+}
+
+/**
+ * The root's colour under each veil the site draws: the canvas under that
+ * veil, the colour a part of the page shows through it.
+ */
+const rootVeils = {
+  /** The skin's veil (`dialogBackdropClass`), black at 55%. */
+  skin: "[html:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,var(--console-canvas)_45%,black)]",
+  /**
+   * `--overlay-scrim`, a theme's own (the phone's drawer, the
+   * notifications): its canvas under it is a token beside it,
+   * `--overlay-scrim-root`.
+   */
+  scrim: "[html:has(&:not([data-ending-style]))]:bg-(--overlay-scrim-root)",
+  /** The cookie and cover dialogs', rgb(5 4 7) at 76%. */
+  deep: "[html:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,var(--console-canvas)_24%,rgb(5_4_7))]",
+  /** The phone's search, rgb(6 5 8) at 78%. */
+  search:
+    "[html:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,var(--console-canvas)_22%,rgb(6_5_8))]",
+  /** The badge dialogs' frame and the tier list's, rgb(4 3 8) at 72%. */
+  frame:
+    "[html:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,var(--console-canvas)_28%,rgb(4_3_8))]",
+  /** The picture viewer's, black at 90%. */
+  viewer:
+    "[html:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,var(--console-canvas)_10%,black)]",
+} as const;
+
+export type RootVeil = keyof typeof rootVeils;
+
+/**
+ * On a modal's backdrop, whatever draws it (the skin, a legacy sheet's own
+ * class, the picture viewer): the page keeps room for a classic scrollbar
+ * (`scrollbar-gutter: stable` on the root, reset.css), so it does not shift
+ * when a modal hides the bar, and a fixed backdrop covers the viewport,
+ * which ends before that strip. The strip showed the root's own colour,
+ * bright beside the veil (15px at the right edge on Windows). While the
+ * backdrop is in the page and not leaving, the root takes the canvas under
+ * the same veil (the canvas at 45% is the canvas under black at 55%),
+ * fading with it; only its colour changes, so nothing moves. A backdrop in a
+ * new colour adds its veil above.
+ */
+export function rootVeilClass(veil: RootVeil) {
+  return cn(
+    rootVeils[veil],
+    "[html:has(&)]:transition-[background-color] [html:has(&)]:duration-(--motion-normal) [html:has(&)]:ease-(--ease-out)",
   );
 }
 

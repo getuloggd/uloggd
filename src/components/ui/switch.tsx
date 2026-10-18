@@ -12,8 +12,10 @@ type SwitchProps = Omit<
 };
 
 /**
- * The track. Off, it is a field: the inset well inside the 3:1 outline every
- * field draws. On, it is the accent edged in the bright step: the accent
+ * The track. Off, it is the inset well inside the 3:1 outline every field
+ * draws, in light too, where a checkbox and a text field are white: a grey
+ * track is what an off switch looks like everywhere, and the muted thumb
+ * holds 3:1 on it. On, it is the accent edged in the bright step: the accent
  * alone is under 3:1 on gray's lighter surfaces, and the edge holds it on
  * every surface in every theme (`choice-controls.test.mts`).
  */

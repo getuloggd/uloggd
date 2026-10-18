@@ -92,8 +92,9 @@ export function LibraryScreen({
                   `Explora los juegos que forman parte del viaje de @${profile.username}.`,
                 )
           }
-          // Who can see the library sits above its numbers, beside the name
-          // it belongs to, rather than in a bar of its own below.
+          // Who can see the library sits with its numbers (above them, and
+          // beside them from 1024px), by the name it belongs to, rather than
+          // in a bar of its own below.
           side={
             owner && (
               <LibraryPrivacyControl

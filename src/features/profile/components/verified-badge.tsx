@@ -5,6 +5,8 @@ import { api, settle } from "@/shared/api/api-client";
 import { localDate } from "@/shared/utils/dates";
 
 import * as Dialog from "@/components/ui/dialog";
+import { rootVeilClass } from "@/components/ui/dialog-skin";
+import { cn } from "@/shared/utils/utils";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, X } from "lucide-react";
@@ -115,7 +117,12 @@ export function VerifiedBadge({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="verified-dialog-overlay z-(--layer-dialog-backdrop)" />
+        <Dialog.Overlay
+          className={cn(
+            "verified-dialog-overlay z-(--layer-dialog-backdrop)",
+            rootVeilClass("frame"),
+          )}
+        />
         <Dialog.Content className="verified-dialog z-(--layer-dialog)">
           <Dialog.Close className="verified-dialog-close" aria-label={t.close}>
             <X size={18} />

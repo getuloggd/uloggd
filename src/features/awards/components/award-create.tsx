@@ -21,6 +21,7 @@ import {
 } from "@/features/awards/awards";
 import { AwardSettings } from "./award-settings";
 import { AwardSelect } from "./award-select";
+import { primaryActionClass } from "@/components/shared/page-sections";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
@@ -90,10 +91,13 @@ export function AwardCreate({ lang, year }: { lang: UiLang; year: number }) {
         if (!pending) setOpen(next);
       }}
     >
+      {/* The hero's call to action, as the lists' "Nova lista" and the
+          gallery's "Publicar captura": the page's large primary button, the
+          whole row on a phone. */}
       <button
-        className="awards-button"
-        data-primary
+        className={cn(primaryActionClass, "max-sm:w-full")}
         type="button"
+        data-ui
         onClick={start}
       >
         <Plus size={16} />

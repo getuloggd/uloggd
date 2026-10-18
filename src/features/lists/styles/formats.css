@@ -1,13 +1,6 @@
-/* ── Lists workspace: toolbar, filters, mode chip ────────────────────── */
-.lists-collection {
-  display: grid;
-  gap: 22px;
-}
-.lists-toolbar {
-  display: grid;
-  gap: 14px;
-}
-/* Own lists or shared ones, under the search that serves both. */
+/* ── Lists workspace: folders, mode chip ─────────────────────────────── */
+/* The collection, its tabs and the panel of filters under them are
+   utilities (lists-collection.tsx, collection-toolbar.tsx). */
 /* Folders: a row of headings over somebody's own lists, and the one control
    that opens the place they are made. Chips rather than a menu, because the
    point of filing is seeing the shelves you made without opening anything. */
@@ -289,115 +282,6 @@
     margin-left: 0;
   }
 }
-.lists-toolbar-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.lists-toolbar-heading h2 {
-  color: var(--screen-white);
-  font-size: 1.0625rem;
-  font-weight: 620;
-  letter-spacing: -0.01em;
-}
-.lists-toolbar-heading p {
-  color: var(--screen-muted);
-  font-size: 0.71875rem;
-  font-weight: 550;
-}
-.lists-toolbar-controls {
-  display: flex;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-/* Same shape as every other search field: one bordered box on the form, an
-   icon + input hit area inside it, then the clear slot and the submit action. */
-.lists-toolbar-controls .lists-search {
-  display: flex;
-  align-items: center;
-  flex: 1 1 260px;
-  gap: 8px;
-  min-width: 240px;
-  min-height: 44px;
-  padding: 4px 4px 4px 12px;
-  border: 1px solid var(--field-border);
-  border-radius: 9px;
-  background: var(--field-fill);
-  color: var(--screen-muted);
-  transition: border-color var(--motion-quick) var(--ease-out);
-}
-.lists-toolbar-controls .lists-search:focus-within {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
-}
-.lists-toolbar-controls .lists-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--screen-white);
-  font: 400 0.8125rem var(--interface-font-family);
-}
-/* Keeps its slot when empty so the submit button never shifts sideways. */
-.lists-search-clear {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--screen-muted);
-  transition: opacity var(--motion-instant) var(--ease-out);
-}
-.lists-search-clear:hover {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.lists-search-clear[data-hidden] {
-  opacity: 0;
-  pointer-events: none;
-}
-.lists-clear-filters {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--surface-border);
-  border-radius: 9px;
-  background: transparent;
-  color: var(--screen-muted);
-  font-size: 0.71875rem;
-  font-weight: 550;
-}
-.lists-clear-filters:hover {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-
-/* On a phone the search takes a row of its own, and the selects under it
-   wrap as every workspace's filter row does (FilterSelect): each starts at
-   its own width and grows into what is left, so a choice is never cut. Two
-   fixed columns here cut "Visibilidade: To..." and "Ordenar: Atuali...". */
-@media (max-width: 620px) {
-  .lists-toolbar-controls .lists-search {
-    flex-basis: 100%;
-    min-width: 0;
-  }
-
-  .lists-clear-filters {
-    flex-basis: 100%;
-    justify-content: center;
-  }
-}
-
 .lists-search-empty {
   padding: 22px 18px;
   border: 1px dashed var(--shell-line-strong);

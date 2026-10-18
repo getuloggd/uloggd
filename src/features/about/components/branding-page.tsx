@@ -169,9 +169,11 @@ export function BrandingPage({
 
   return (
     <main className={pageColumnClass}>
-      {/* Hero */}
+      {/* Hero. From the top, not centred: the mark's square is taller than
+          the words, and centring them against it put the title about 60px
+          below where Sobre's and Desenvolvedores' start. */}
       <section
-        className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-16"
+        className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-16"
         aria-labelledby="branding-title"
       >
         <div className="flex flex-col gap-5">

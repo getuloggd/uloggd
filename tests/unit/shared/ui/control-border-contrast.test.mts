@@ -199,13 +199,14 @@ const FILLS: {
   on?: string[];
   themes?: string[];
 }[] = [
-  // The primitives (checkbox, switch, code cells), the settings, console,
-  // portal and sign-in fields, and nearly every sheet.
+  // The switch's track off, a disabled field or checkbox, the settings,
+  // console, portal and sign-in fields, and nearly every sheet.
   { fill: "console-inset" },
   // The shared field and select trigger (`fieldClass`,
-  // `selectTriggerClass`) and the code cells: the inset in the dark themes,
-  // white in light, where the grey well read as disabled. Anywhere a field
-  // goes, so light's outline is set for white over its darkest surfaces.
+  // `selectTriggerClass`), the checkbox and the code cells: the inset in the
+  // dark themes, white in light, where the grey well read as disabled.
+  // Anywhere a field goes, so light's outline is set for white over its
+  // darkest surfaces.
   { fill: "field-fill" },
   // The age gate's date and a member's handle. Darker than the shared fill
   // in every theme, so in the dark ones it is the floor.
@@ -553,19 +554,31 @@ test("the shared fields draw the field outline, not the quieter edge", async () 
   }
 
   // The checkbox and the switch's track, utilities in their components since
-  // the unlayered sheet they came from went: at rest the field outline over
-  // the inset well, hovering stronger (`choice-controls.test.mts` holds
-  // their other states).
+  // the unlayered sheet they came from went: at rest the field outline,
+  // hovering stronger (`choice-controls.test.mts` holds their other states).
+  // The empty checkbox is filled as a field is, white in light beside the
+  // white text fields (2026-10-18: the well there read as disabled), and
+  // takes the well back when it is disabled; the switch's track off keeps
+  // the well in every theme, the grey an off switch has everywhere.
+  const fills = {
+    checkboxClass: /[\s"]bg-\(--field-fill\)[\s"]/,
+    switchClass: /[\s"]bg-inset[\s"]/,
+  } as const;
   for (const [file, name] of [
     ["src/components/ui/checkbox.tsx", "checkboxClass"],
     ["src/components/ui/switch.tsx", "switchClass"],
   ] as const) {
     const classes = constant(await read(file), name);
     assert.match(classes, /[\s"]border-field[\s"]/, `${name} in ${file}`);
-    assert.match(classes, /[\s"]bg-inset[\s"]/, `${name} in ${file}`);
+    assert.match(classes, fills[name], `${name} in ${file}`);
     assert.match(classes, /\bhover:[\w:-]*:border-field-hover\b/, name);
     assert.doesNotMatch(classes, /\bborder-control\b/, `${name} in ${file}`);
   }
+  assert.match(
+    constant(await read("src/components/ui/checkbox.tsx"), "checkboxClass"),
+    /[\s"]data-disabled:not-data-checked:bg-inset[\s"]/,
+    "a disabled empty checkbox takes the well back",
+  );
 });
 
 test("light's choice cards are drawn by their edge, at the field's 3:1", async () => {
@@ -574,29 +587,77 @@ test("light's choice cards are drawn by their edge, at the field's 3:1", async (
   // quiet card edge is enough; in light it is the card's own white, where the
   // card edge is 1.2:1, so the box has only its edge to show it, at rest and
   // hovered.
-  const source = await read(
-    "src/features/settings/components/settings-card.tsx",
-  );
-  const start = source.search(/const settingsChoiceClass\b/);
-  assert.ok(start >= 0, "settingsChoiceClass is gone");
-  const classes = source.slice(start, source.indexOf(";", start));
-  for (const utility of [
-    "bg-(--field-fill)",
-    "border-(--choice-border)",
-    "group-hover:border-(--choice-border-hover)",
-  ])
-    assert.ok(classes.includes(utility), `settingsChoiceClass lost ${utility}`);
+  // The appearance tab's tiles are choice cards too: they stayed the grey
+  // well in light after the rows went white (2026-10-18), so the two tabs
+  // disagreed. Their fill is their own token (raised in the dark themes,
+  // the field's white in light) and their edges are the rows'.
+  const cards = [
+    {
+      file: "src/features/settings/components/settings-card.tsx",
+      name: "settingsChoiceClass",
+      fill: "field-fill",
+    },
+    {
+      file: "src/features/settings/components/appearance-settings.tsx",
+      name: "optionBoxClass",
+      fill: "choice-tile-fill",
+    },
+  ];
+  for (const { file, name, fill } of cards) {
+    const source = await read(file);
+    const start = source.search(new RegExp(`const ${name}\\b`));
+    assert.ok(start >= 0, `${name} is gone`);
+    const classes = source.slice(start, source.indexOf(";", start));
+    for (const utility of [
+      `bg-(--${fill})`,
+      "border-(--choice-border)",
+      "group-hover:border-(--choice-border-hover)",
+      "group-data-checked:border-(--choice-border-checked)",
+    ])
+      assert.ok(classes.includes(utility), `${name} lost ${utility}`);
+  }
 
   const light = (await themes()).find(({ name }) => name === "light")!;
   const card = opaque(light.tokens, "console-panel");
-  const fill = opaque(light.tokens, "field-fill");
-  for (const edge of ["choice-border", "choice-border-hover"]) {
-    const ratio = contrast(over(colour(light.tokens, edge), fill), card);
-    assert.ok(
-      ratio >= NEEDED,
-      `light: --${edge} is ${ratio.toFixed(2)}:1 on the card, needs ${NEEDED}:1`,
-    );
+  for (const fillName of ["field-fill", "choice-tile-fill"]) {
+    const fill = opaque(light.tokens, fillName);
+    for (const edge of ["choice-border", "choice-border-hover"]) {
+      const ratio = contrast(over(colour(light.tokens, edge), fill), card);
+      assert.ok(
+        ratio >= NEEDED,
+        `light: --${edge} over --${fillName} is ${ratio.toFixed(2)}:1 on the card, needs ${NEEDED}:1`,
+      );
+    }
   }
+});
+
+test("the chosen choice card carries the strongest edge in its row, in every theme", async () => {
+  // In light the chosen card's edge was the accent at 45% over its wash,
+  // #aab1f8, under the unchosen cards' field outline (#797b7f): the options
+  // not picked read as the marked ones. The chosen edge, over the wash on
+  // the card's fill, has to stand out from the card more than the resting
+  // edge over the bare fill does.
+  const failures: string[] = [];
+  for (const theme of await themes()) {
+    const card = opaque(theme.tokens, "console-panel");
+    for (const fillName of ["field-fill", "choice-tile-fill"]) {
+      const fill = opaque(theme.tokens, fillName);
+      const rest = contrast(
+        over(colour(theme.tokens, "choice-border"), fill),
+        card,
+      );
+      const washed = over(colour(theme.tokens, "brand-blurple-wash"), fill);
+      const chosen = contrast(
+        over(colour(theme.tokens, "choice-border-checked"), washed),
+        card,
+      );
+      if (chosen <= rest)
+        failures.push(
+          `${theme.name}: over --${fillName} the chosen edge is ${chosen.toFixed(2)}:1 on the card, the resting one ${rest.toFixed(2)}:1`,
+        );
+    }
+  }
+  assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
 });
 
 /*
@@ -758,7 +819,6 @@ test("gray draws every accent ring in the bright step, and no other ring", async
   // later fails here until someone checks it the same way; the catalogue's
   // main search was missed by a rule that named `.search-field-hit` alone.
   const LEGACY_FRAMES: Record<string, "parent" | "label"> = {
-    ".status-screen-search label:focus-within": "parent",
     ".anonymous-age-form label > span:focus-within": "parent",
     ".awards-search:focus-within": "parent",
     ".catalog-search-main-form:has(input:focus-visible)": "label",
@@ -766,12 +826,9 @@ test("gray draws every accent ring in the bright step, and no other ring", async
     // The collection's form holds a `.search-field-hit` label; the series
     // workspace's holds the input itself.
     ".library-search:focus-within": "label",
-    // Base UI's select trigger, a direct child, has the combobox role.
-    ".library-sort:focus-within": "parent",
     ".game-list-picker-search:focus-within": "parent",
     ".list-add-game > label:focus-within": "parent",
     ".list-collab-search:focus-within": "parent",
-    ".lists-toolbar-controls .lists-search:focus-within": "label",
     ".profile-connections-search:focus-within": "label",
     ".catalog-search-field:focus-within": "parent",
     ".tierlist-pool-search:focus-within": "parent",

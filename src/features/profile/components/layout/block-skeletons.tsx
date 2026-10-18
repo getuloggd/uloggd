@@ -9,6 +9,7 @@ import { activityTitle, reviewsTitle } from "./blocks/feed-blocks";
 import { GAMES_GRID, SHELF_FIT, gamesTitle } from "./blocks/games-block";
 import { cn } from "@/shared/utils/utils";
 import { CoverCardSkeleton } from "@/components/shared/cover-card-skeleton";
+import { ListCardSkeleton } from "@/features/lists/components/list-cards-skeleton";
 
 /**
  * What a block that reads data shows while it does, in the shape it will
@@ -137,11 +138,11 @@ export function BlockSkeleton({
             aria-busy="true"
             aria-hidden
           >
+            {/* The card the block draws, its frame and its lines, as the
+                lists page waits (`ListCardSkeleton`); it was one 168px
+                block, whatever the card's width. */}
             {Array.from({ length: block.config.count }, (_, index) => (
-              <span
-                className="skeleton-block lists-loading-preview"
-                key={index}
-              />
+              <ListCardSkeleton key={index} />
             ))}
           </div>
         </section>

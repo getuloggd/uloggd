@@ -8,6 +8,8 @@ import { avatarInitial } from "@/features/profile/avatar";
 /* eslint-disable @next/next/no-img-element */
 
 import * as Dialog from "@/components/ui/dialog";
+import { rootVeilClass } from "@/components/ui/dialog-skin";
+import { cn } from "@/shared/utils/utils";
 import {
   ArrowLeft,
   Bell,
@@ -458,7 +460,9 @@ export function NotificationCenter({
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="notification-backdrop" />
+        <Dialog.Overlay
+          className={cn("notification-backdrop", rootVeilClass("scrim"))}
+        />
         <Dialog.Content
           className="notification-dialog"
           aria-describedby="notification-dialog-description"
@@ -763,7 +767,12 @@ export function NotificationCenter({
         onOpenChange={(open) => !open && setDetail(null)}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="notification-detail-backdrop" />
+          <Dialog.Overlay
+            className={cn(
+              "notification-detail-backdrop",
+              rootVeilClass("scrim"),
+            )}
+          />
           <Dialog.Content className="notification-detail-dialog">
             <Dialog.Close aria-label={labels.back}>
               <X size={18} />

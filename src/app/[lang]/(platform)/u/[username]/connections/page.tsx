@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/shared/page-sections";
 import { ConnectionsList } from "@/features/connections/components/connections-list";
 import { getPublicProfile } from "@/features/profile/server/profiles";
+import { profileSubpageClass } from "@/features/profile/subpage-classes";
 import { serverApi } from "@/server/api/api-server";
 import type { ProfileSummary } from "@/features/profile/profile-types";
 import { getAuthUser } from "@/server/auth/session";
@@ -68,7 +69,7 @@ export default async function ProfileConnectionsPage({ params }: Props) {
   const name = profile.display_name || `@${profile.username}`;
 
   return (
-    <main className="social-page profile-subpage">
+    <main className={profileSubpageClass}>
       <PageHeader
         title={tri(
           lang,

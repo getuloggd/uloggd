@@ -203,7 +203,7 @@ export function AboutPage({
     },
     {
       icon: PenLine,
-      title: t("Reviews", "Reviews", "Reseñas"),
+      title: t("Avaliações", "Reviews", "Reseñas"),
       body: t(
         "Escreva o que achou, com nota, spoilers escondidos e formatação.",
         "Write what you thought, with a rating, hidden spoilers and formatting.",

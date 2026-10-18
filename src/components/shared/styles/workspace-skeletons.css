@@ -1,40 +1,4 @@
-/* The list and award placeholders: a shelf of cards, and a list's body and covers. */
-.lists-loading-card {
-  min-width: 0;
-}
-.lists-loading-stack {
-  display: flex;
-  align-items: flex-start;
-  min-width: 0;
-  margin-bottom: 11px;
-  padding-right: 2px;
-}
-.lists-loading-stack > span {
-  position: relative;
-  flex: none;
-  width: 30%;
-  aspect-ratio: 3 / 4;
-  border-radius: 9px;
-}
-.lists-loading-stack > span + span {
-  margin-left: -16%;
-}
-.lists-loading-copy {
-  display: grid;
-  gap: 7px;
-}
-.lists-loading-copy > span:first-child {
-  width: 68%;
-  height: 14px;
-}
-.lists-loading-copy > span:nth-child(2) {
-  width: 42%;
-  height: 10px;
-}
-.lists-loading-copy > span:last-child {
-  width: 86%;
-  height: 10px;
-}
+/* The list placeholders: a list's body and covers. */
 .list-detail-loading-body {
   min-height: 60vh;
 }

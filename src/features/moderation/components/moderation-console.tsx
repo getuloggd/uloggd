@@ -31,6 +31,7 @@ import { consoleIconButtonClass } from "./console-classes";
 import {
   ViewSkeleton,
   consoleFrameClass,
+  consoleHeaderClass,
   consolePageClass,
 } from "./console-skeletons";
 import { seedOpenReportCount, useOpenReportCount } from "./open-reports";
@@ -325,7 +326,9 @@ export function ModerationConsole({
     // The same page as its loading state (moderation/loading.tsx).
     <main ref={mainRef} className={consolePageClass} data-moderation>
       <div className={consoleFrameClass(view)}>
-        <header className="flex min-w-0 flex-none flex-wrap items-center gap-x-3 border-b border-line">
+        {/* Pulled up by what centring the title in the sections' height
+            adds, as its placeholder is (`consoleHeaderClass`). */}
+        <header className={consoleHeaderClass}>
           {/* The title every in-app page opens with, in the console's own
               row, which the sections share from `lg`: the row keeps its
               height, so the queue below does not move. */}

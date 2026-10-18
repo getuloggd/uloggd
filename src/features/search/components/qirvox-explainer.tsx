@@ -264,9 +264,11 @@ export function QirvoxExplainer({ lang }: { lang: UiLang }) {
 
   return (
     <main className={pageColumnClass}>
-      {/* Hero */}
+      {/* Hero. From the top, not centred: the panel beside the words is
+          taller than they are, and centring them against it put the title
+          below where Sobre's, Marca's and Desenvolvedores' start. */}
       <section
-        className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-14"
+        className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-14"
         aria-labelledby="qirvox-title"
       >
         <div className="flex flex-col gap-5">
@@ -521,7 +523,7 @@ export function QirvoxExplainer({ lang }: { lang: UiLang }) {
           </h2>
           <p className="text-14 leading-relaxed text-dim">
             {t(
-              "O Qirvox foi pensado para buscar mais do que jogos: usuários, listas e reviews podem entrar como novos tipos de documento. Achou uma busca que deveria funcionar e não funciona? Conta pra gente.",
+              "O Qirvox foi pensado para buscar mais do que jogos: usuários, listas e avaliações podem entrar como novos tipos de documento. Achou uma busca que deveria funcionar e não funciona? Conta pra gente.",
               "Qirvox was designed to search more than games: users, lists and reviews can join as new kinds of document. Found a search that should work and does not? Tell us.",
               "Qirvox se pensó para buscar más que juegos: usuarios, listas y reseñas pueden sumarse como nuevos tipos de documento. ¿Encontraste una búsqueda que debería funcionar y no lo hace? Cuéntanos.",
             )}

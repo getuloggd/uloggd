@@ -2,6 +2,8 @@
 
 import { useCallback, useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
+import { rootVeilClass } from "@/components/ui/dialog-skin";
+import { cn } from "@/shared/utils/utils";
 import { CheckCircle2, EyeOff, Info, LoaderCircle, X } from "lucide-react";
 import { detectSensitiveImage } from "@/server/media/nsfw-detection";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -100,7 +102,12 @@ export function ScreeningDialog({
         {/* On the dialog layer: it opens from inside the editors (a journey
             day, a capture), which sit there too, and the later one is drawn
             on top. */}
-        <Dialog.Overlay className="verified-dialog-overlay z-(--layer-dialog-backdrop)" />
+        <Dialog.Overlay
+          className={cn(
+            "verified-dialog-overlay z-(--layer-dialog-backdrop)",
+            rootVeilClass("frame"),
+          )}
+        />
         <Dialog.Content className="verified-dialog screening-dialog z-(--layer-dialog)">
           {done && (
             <Dialog.Close

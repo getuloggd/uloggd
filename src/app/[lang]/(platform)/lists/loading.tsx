@@ -13,21 +13,27 @@ import {
   workspaceBodyClass,
   workspacePageClass,
 } from "@/components/shared/workspace-hero";
+import type { ReactNode } from "react";
+import { sectionRowClass } from "@/components/shared/page-sections";
 import { cn } from "@/shared/utils/utils";
 import { ListCardsSkeleton } from "@/features/lists/components/list-cards-skeleton";
+import {
+  collectionFiltersClass,
+  collectionToolbarClass,
+} from "@/features/lists/components/collection-toolbar";
 import { AwardDetailSkeleton } from "@/features/awards/components/award-skeleton";
 
 /**
  * A filter in a shelf's toolbar (`FilterSelect`): one 40px trigger with its
  * name inside, at about the width its words take (`className`), growing
- * into the row below 768px as the trigger does, so the placeholders wrap
- * where the selects will.
+ * into the row below 768px as the trigger does and a row of its own on a
+ * phone, so the placeholders wrap where the selects will.
  */
 function FilterSkeleton({ className }: { className: string }) {
   return (
     <span
       className={cn(
-        "skeleton-block h-10 flex-auto rounded-8 md:flex-none",
+        "skeleton-block h-10 flex-auto rounded-8 max-sm:basis-full md:flex-none",
         className,
       )}
     />
@@ -35,11 +41,25 @@ function FilterSkeleton({ className }: { className: string }) {
 }
 
 /**
+ * A shelf's panel of filters (`collectionToolbarClass`), waiting: the panel
+ * itself, the 44px search and the selects after it, in the rows the page
+ * puts them in.
+ */
+function ToolbarSkeleton({ children }: { children: ReactNode }) {
+  return (
+    <div className={collectionToolbarClass}>
+      <span className="skeleton-block h-11 min-w-0 rounded-9 sm:min-w-60 sm:flex-[1_1_260px]" />
+      <div className={collectionFiltersClass}>{children}</div>
+    </div>
+  );
+}
+
+/**
  * The lists workspace, waiting, in the order `ListsCollection` draws it: the
- * search with its pickers (kind, then visibility for the owner, then order),
- * the own and shared tabs, the owner's folder chips, then the cards. It drew a
- * heading the collection does not have, then three tabs above the controls,
- * so the rows swapped places when the page arrived.
+ * own and shared tabs, the panel with the search and its pickers (kind, then
+ * visibility for the owner, then order), the owner's folder chips, then the
+ * cards. It drew a heading the collection does not have, then three tabs
+ * above the controls, so the rows swapped places when the page arrived.
  */
 export function ListsIndexSkeleton({ owner = false }: { owner?: boolean }) {
   return (
@@ -55,20 +75,19 @@ export function ListsIndexSkeleton({ owner = false }: { owner?: boolean }) {
         named={!owner}
       />
       <div className={cn(workspaceBodyClass, "workspace-page-body")}>
-        <section className="lists-collection" aria-hidden="true">
-          <div className="lists-toolbar">
-            <div className="lists-toolbar-controls">
-              <span className="skeleton-block min-h-11 min-w-60 flex-[1_1_260px] rounded-9 max-sm:basis-full max-sm:min-w-0" />
+        <section className="lists-collection grid gap-5.5" aria-hidden="true">
+          <div className="grid gap-3.5">
+            <TabBarSkeleton count={2} />
+            <ToolbarSkeleton>
               {/* "Tipo: Todos", "Visibilidade: Todos", "Ordenar:
                   Atualizadas recentes". */}
               <FilterSkeleton className="w-36" />
               {owner && <FilterSkeleton className="w-44" />}
               <FilterSkeleton className="w-62" />
-            </div>
+            </ToolbarSkeleton>
           </div>
-          <TabBarSkeleton count={2} className="mt-4.5 mb-4" />
           {owner && (
-            <div className="mb-5 flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5">
               <span className="skeleton-block h-7.5 w-16 rounded-full" />
               <span className="skeleton-block size-7.5 rounded-full" />
             </div>
@@ -81,8 +100,9 @@ export function ListsIndexSkeleton({ owner = false }: { owner?: boolean }) {
 }
 
 /**
- * An awards shelf, waiting: the same page frame, with the collection's heading
- * and its filters (status for the owner, then order) over the cards.
+ * An awards shelf, waiting: the same page frame, with the collection's panel
+ * (the search, then status for the owner, then order) and its heading over
+ * the cards.
  */
 function AwardsShelfSkeleton({ owner }: { owner: boolean }) {
   return (
@@ -90,21 +110,21 @@ function AwardsShelfSkeleton({ owner }: { owner: boolean }) {
       {/* "Suas premiações" for the owner; anybody else's names its owner. */}
       <WorkspaceHeroSkeleton action={owner} named={!owner} />
       <div className={cn(workspaceBodyClass, "workspace-page-body")}>
-        <section className="lists-collection" aria-hidden="true">
-          <div className="lists-toolbar">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <span className="skeleton-block h-5 w-40 rounded-6" />
-              <span className="skeleton-block h-3 w-16 rounded-4" />
-            </div>
-            <div className="lists-toolbar-controls">
-              {/* "Status: Todos", "Ordenar: Atualizadas recentes". */}
-              {owner && <FilterSkeleton className="w-37" />}
-              <FilterSkeleton className="w-62" />
-            </div>
+        <section className="lists-collection grid gap-5.5" aria-hidden="true">
+          <ToolbarSkeleton>
+            {/* "Status: Todos", "Ordenar: Atualizadas recentes". */}
+            {owner && <FilterSkeleton className="w-37" />}
+            <FilterSkeleton className="w-62" />
+          </ToolbarSkeleton>
+          {/* "Premiações" on its line (sectionTitleClass), and "1 no
+              total". */}
+          <div className={sectionRowClass}>
+            <span className="flex h-[1.5em] items-center text-17 sm:text-18">
+              <span className="skeleton-block h-4 w-28 rounded-6" />
+            </span>
+            <span className="skeleton-block h-3 w-16 rounded-4" />
           </div>
-          <div className="mt-4.5">
-            <ListCardsSkeleton count={4} />
-          </div>
+          <ListCardsSkeleton count={4} />
         </section>
       </div>
     </main>
