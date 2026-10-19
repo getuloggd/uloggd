@@ -93,6 +93,12 @@ read-only replica checks, the first replica alone until its search reports
 - After the first replica: the script stops before touching the next one and
   says which replicas run which build. Report that exactly; rolling back is
   redeploying the previous commit, and it is the user's decision.
+- Rolling back past the Galeria clips build leaves the files of every clip
+  deleted meanwhile in Blob (the older build's cleanup drops `clips/` keys
+  from the queue without deleting them). Say so to the user before rolling
+  back, and once every replica is back on a build that knows `clips/`, run
+  the sweep in `docs/operations/square-blob-media.md` ("Builds before
+  clips").
 
 ## After
 
