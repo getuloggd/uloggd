@@ -1,12 +1,31 @@
 ---
-title: Capturas
-icon: Image
-description: Las capturas del dueño.
+title: Galería
+icon: Images
+description: Los shots y clips del dueño.
 full: true
 ---
 
-Publicar una es el único lugar donde esta API recibe un formulario en vez de JSON, porque una imagen son bytes.
+La Galería tiene dos tipos de elemento: **shots**, que son imágenes, y **clips**, que son videos cortos. Los dos están en `/api/v1/screenshots` y en los permisos `screenshots.*`, y toda lectura dice cuál es en `kind`: `"shot"` o `"clip"`. Publicar uno es el único lugar donde esta API recibe un formulario en vez de JSON, porque una imagen o un video son bytes.
 
-Cada captura tiene dos imágenes: `image_url`, la entera, para quien abre la captura, y `thumbnail_url`, un WebP de hasta 640 píxeles de ancho con `thumbnail_width` y `thumbnail_height`, para cuadrículas y tarjetas. Una captura publicada antes de las miniaturas, o cuya miniatura no se pudo hacer, tiene esos tres campos en null: muestra `image_url`.
+Cada elemento tiene dos imágenes: `image_url`, la entera, para quien abre el elemento, y `thumbnail_url`, un WebP de hasta 640 píxeles de ancho con `thumbnail_width` y `thumbnail_height`, para cuadrículas y tarjetas. Un shot publicado antes de las miniaturas, o cuya miniatura no se pudo hacer, tiene esos tres campos en null: muestra `image_url`. En un clip las dos imágenes son su **póster**, un fotograma que el servidor decodificó del propio video, y la miniatura siempre existe.
+
+Un clip trae también su video, y un shot no trae ninguno de estos campos:
+
+- `video_url`: el archivo, en el origen de medios, que atiende peticiones por rangos, para que un reproductor pueda avanzar en el video.
+- `video_container` y `video_codec`: `webm` con `vp9`, o `mp4` con `h264`.
+- `audio_codec`: `opus` en WebM, `aac` en MP4, o `null` en un clip sin sonido.
+- `duration_ms`, `frame_rate` (un número, hasta 60) y `video_bytes`.
+
+`width` y `height` son el tamaño del clip tal como se muestra.
 
 <Resource slug="screenshots" />
+
+## Publicar un clip
+
+Envía el video en `video` en lugar de `image`, ya codificado: el servidor nunca recodifica. Comprueba el archivo, hace una copia sin ningún metadato (no sobrevive ningún nombre de dispositivo, lugar ni codificador), pasa fotogramas clave repartidos por él por la misma verificación de contenido que una imagen y hace el póster con el fotograma clave de `poster_ms`. Un clip que la verificación considera sensible se publica marcado como `sensitive`, nunca se rechaza.
+
+Un clip es VP9 con Opus en WebM, o H.264 con AAC en MP4, con como máximo 7 MB (`7340032` bytes), 60 segundos, 1920 píxeles en el lado mayor y 60 fotogramas por segundo, y un fotograma clave al menos cada 2,5 segundos. El sonido es opcional. Cualquier otra cosa se rechaza con el reason que nombra la regla incumplida (`clip_codec`, `clip_duration` y los demás de la lista del `POST` de arriba).
+
+Una cuenta publica como máximo 20 shots y clips por hora, sumados, como máximo 10 clips cada 24 horas (`rate_limited`, reason `clip_quota_daily`, con `retry_after` en segundos), y guarda como máximo 300 clips y 1 GiB de video (`conflict`, reason `clip_quota_total`, con `limit` `clips` o `bytes`). Borrar un clip libera su lugar en el total, no en el día.
+
+`GET /api/v1/profiles/{username}/screenshots` lee la Galería de alguien una pestaña a la vez: `kind=shots` o `kind=clips` (sin él, los dos), con `shot_count` y `clip_count` para las propias pestañas.
