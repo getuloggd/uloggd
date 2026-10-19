@@ -7,6 +7,7 @@ import type { ActivityOptions } from "@/features/activity/activity-types";
 import { profileOf } from "@/features/profile/profile-join";
 import type { SocialEntry } from "@/features/activity/types";
 import { activityRows, type ActivityRow } from "./activity-query";
+import { clipVideo, screenshotKind } from "./screenshot-kind";
 import { series } from "@/features/series/server/api/series";
 
 export async function readActivity(
@@ -174,6 +175,9 @@ export async function readActivity(
     const review = kind === "review";
     const journey = row.journeys as
       { title?: string; public_id?: string } | undefined;
+    // A clip is a screenshot whose image is its poster; its video address is
+    // answered absolute, whichever route hands the entry out.
+    const clip = screenshot ? clipVideo(row) : null;
     const originalGame = baseGamesById.get(row.igdb_id);
     const coverOwner =
       viewerPreference?.custom_cover_scope === "EVERYONE"
@@ -233,6 +237,9 @@ export async function readActivity(
         thumbnailHeight: screenshot
           ? ((row.thumbnail_height as number | null) ?? null)
           : undefined,
+        mediaKind: screenshot ? screenshotKind(row.media_kind) : undefined,
+        videoUrl: clip?.video_url,
+        durationMs: clip?.duration_ms,
         images: kind === "diary" ? journalImages.get(row.id) : undefined,
         playedOn: kind === "diary" ? String(row.played_on) : undefined,
         startedAt:

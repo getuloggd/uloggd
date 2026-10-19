@@ -1,4 +1,8 @@
 import { readContent } from "@/features/activity/server/api/content-read";
+import {
+  screenshotKindColumns,
+  withScreenshotKind,
+} from "@/features/activity/server/api/screenshot-kind";
 import type { JourneyRecord } from "@/features/activity/content-types";
 import {
   jsonBody,
@@ -176,10 +180,11 @@ export const GET = apiRoute({
       // The pictures of this run, and only the ones it actually claims: a
       // SHOT event on one of its sessions. Nothing is associated by falling
       // between two dates, which is how a screenshot of another game ends up
-      // in somebody's playthrough.
+      // in somebody's playthrough. A moment may be a clip: its kind, its
+      // poster in image_url and its video.
       const shots = await client.query(
         `select distinct shot.public_id, shot.image_url, shot.contains_spoilers,
-                shot.sensitive, event.at
+                shot.sensitive, event.at, ${screenshotKindColumns("shot")}
            from public.diary_entry_events event
            join public.diary_entries entry on entry.id = event.entry_id
            join public.screenshots shot on shot.id = event.screenshot_id
@@ -190,6 +195,10 @@ export const GET = apiRoute({
           limit 24`,
         [data.id],
       );
-      return { data, ...rows[0], shots: shots.rows };
+      return {
+        data,
+        ...rows[0],
+        shots: shots.rows.map(withScreenshotKind),
+      };
     }),
 });

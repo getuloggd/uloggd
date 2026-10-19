@@ -4,6 +4,10 @@ import {
 } from "@/features/activity/server/api/content-read";
 import type { ScreenshotRecord } from "@/features/activity/content-types";
 import {
+  screenshotKindColumns,
+  withScreenshotKind,
+} from "@/features/activity/server/api/screenshot-kind";
+import {
   jsonBody,
   optionalBool,
   optionalOneOf,
@@ -80,10 +84,10 @@ export const PATCH = apiRoute({
         returning id, public_id, igdb_id, game_slug, description, image_url,
                   thumbnail_url, thumbnail_width, thumbnail_height,
                   width, height, contains_spoilers, sensitive, visibility,
-                  comments_scope, updated_at`,
+                  comments_scope, updated_at, ${screenshotKindColumns()}`,
         [id, description, spoilers, sensitive, visibility],
       );
-      return rows[0] ?? null;
+      return rows[0] ? withScreenshotKind(rows[0]) : null;
     });
 
     if (!saved)
@@ -101,10 +105,10 @@ export const GET = apiRoute({
       const id = decodeURIComponent(
         new URL(request.url).pathname.split("/").pop() ?? "",
       );
-      const data = await readContent<ScreenshotRecord>(
-        client,
-        "screenshot",
-        id,
+      // A shot or a clip: the row's media kind becomes `kind`, and a clip
+      // carries its video beside the poster in image_url.
+      const data: ScreenshotRecord = withScreenshotKind(
+        await readContent<ScreenshotRecord>(client, "screenshot", id),
       );
       const context = await readContentContext(
         client,

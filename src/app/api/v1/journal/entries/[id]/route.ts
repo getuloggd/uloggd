@@ -145,10 +145,16 @@ export const GET = apiRoute({
       // What happened while it was running, in order. Readable exactly as far
       // as the entry is: the row policy on the events reads the entry, and a
       // screenshot that the reader may not see comes back without its link
-      // rather than being left out of the sequence.
+      // rather than being left out of the sequence. A moment that is a clip
+      // says so, with its video and length beside the poster in image_url.
       const events = await client.query(
         `select event.id, event.kind, event.body, event.marker, event.at,
-                shot.public_id as screenshot_public_id, shot.image_url
+                shot.public_id as screenshot_public_id, shot.image_url,
+                case when shot.id is null then null
+                     when shot.media_kind = 'video' then 'clip'
+                     else 'shot' end as screenshot_kind,
+                case when shot.media_kind = 'video' then shot.video_url end as video_url,
+                case when shot.media_kind = 'video' then shot.duration_ms end as duration_ms
            from public.diary_entry_events event
            left join public.screenshots shot on shot.id = event.screenshot_id
           where event.entry_id = $1

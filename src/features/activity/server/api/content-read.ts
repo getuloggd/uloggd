@@ -6,6 +6,7 @@ import type {
 } from "@/features/activity/content-types";
 import { ApiFailure } from "@/server/api/route";
 import { contentKey } from "@/shared/utils/public-id";
+import { screenshotKindColumns } from "./screenshot-kind";
 
 const SELECTS = {
   review: {
@@ -20,8 +21,8 @@ const SELECTS = {
   },
   screenshot: {
     table: "screenshots",
-    columns:
-      "image_url,thumbnail_url,thumbnail_width,thumbnail_height,description,contains_spoilers,sensitive,visibility,comments_scope,width,height,deleted_at",
+    // With what makes it a shot or a clip, for `withScreenshotKind`.
+    columns: `image_url,thumbnail_url,thumbnail_width,thumbnail_height,description,contains_spoilers,sensitive,visibility,comments_scope,width,height,deleted_at,${screenshotKindColumns()}`,
   },
   journey: { table: "journeys", columns: "title" },
 } as const;

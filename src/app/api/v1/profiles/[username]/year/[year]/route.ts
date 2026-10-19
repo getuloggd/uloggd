@@ -7,6 +7,10 @@ import {
   YEAR_LIBRARY,
   yearLibraryParameters,
 } from "@/features/stats/server/api/year-library";
+import {
+  screenshotKindColumns,
+  withScreenshotKind,
+} from "@/features/activity/server/api/screenshot-kind";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -99,7 +103,7 @@ export const GET = apiRoute({
         () =>
           client.query(
             `select public_id,igdb_id,image_url,width,height,
-                    contains_spoilers,sensitive,created_at
+                    contains_spoilers,sensitive,created_at,${screenshotKindColumns()}
                from public.screenshots
               where profile_id = $1
                 and created_at >= $2::timestamptz and created_at < $3::timestamptz
@@ -165,7 +169,8 @@ export const GET = apiRoute({
           reviews,
           library,
           lists,
-          screenshots,
+          // Shots and clips; a clip's image_url is its poster.
+          screenshots: screenshots.map(withScreenshotKind),
           journeys,
           totals: totals[0] ?? null,
         },
