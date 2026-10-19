@@ -22,6 +22,47 @@ const FRAME_RATE_ROUNDING: f64 = 0.5;
 /// moment asked for and the work a decode can cost.
 pub const MAX_KEYFRAME_INTERVAL_NS: i64 = 2_500_000_000;
 const KEYFRAME_ROUNDING_NS: i64 = 1_000_000;
+/// The most video frames a clip within the rules can have: 60.5 frames a
+/// second (60 and the rounding let through) for 60.1 s. Any more and the
+/// clip is too long or too fast, whatever its timestamps say.
+pub(crate) const MAX_VIDEO_FRAMES: u64 = 3636;
+/// The most audio packets: 61.1 s (the clip, and a second of encoder
+/// priming before it) of the shortest packets either codec makes, Opus's
+/// 2.5 ms; AAC's last at least 10.7 ms.
+pub(crate) const MAX_AUDIO_PACKETS: u64 = 24_440;
+/// The longest a track may wait for the other at the start of an MP4 (an
+/// empty edit): what an encoder's start offsets and AAC priming add up to.
+pub(crate) const MAX_START_DELAY_NS: i64 = 250_000_000;
+
+/// Refuses a track that declares more packets than a clip within the rules
+/// can have, before anything is kept for each of them: as too long when
+/// its own timeline already runs past 60 s, otherwise as too many frames a
+/// second (video) or as corrupt (audio, whose packets are never that
+/// short).
+pub(crate) fn check_packet_count(video: bool, count: u64, span_ns: i64) -> Result<()> {
+    let most = if video {
+        MAX_VIDEO_FRAMES
+    } else {
+        MAX_AUDIO_PACKETS
+    };
+    if count <= most {
+        return Ok(());
+    }
+    if span_ns > MAX_DURATION_NS + DURATION_ROUNDING_NS {
+        refuse!(
+            Duration,
+            "a track of {count} packets over {} ms, past 60 s",
+            span_ns / 1_000_000
+        );
+    }
+    if video {
+        refuse!(
+            Dimensions,
+            "{count} video frames, more than 60 s at 60 frames a second"
+        );
+    }
+    refuse!(Corrupt, "{count} audio packets, more than 60 s can hold")
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Container {
@@ -291,4 +332,30 @@ pub(crate) fn aspect_display(width: u32, ratio_x: u64, ratio_y: u64) -> u32 {
         return width;
     }
     ((u64::from(width) * ratio_x + ratio_y / 2) / ratio_y).max(1) as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_packet_ceilings_refuse_no_clip_the_rules_accept() {
+        let longest = (MAX_DURATION_NS + DURATION_ROUNDING_NS) as f64 / 1e9;
+        let frames = ((MAX_FRAME_RATE + FRAME_RATE_ROUNDING) * longest).floor() as u64;
+        assert_eq!(MAX_VIDEO_FRAMES, frames);
+        let packets = (MAX_DURATION_NS + DURATION_ROUNDING_NS + 1_000_000_000) / 2_500_000;
+        assert_eq!(MAX_AUDIO_PACKETS, packets as u64);
+        assert!(check_packet_count(true, MAX_VIDEO_FRAMES, MAX_DURATION_NS).is_ok());
+        assert!(check_packet_count(false, MAX_AUDIO_PACKETS, MAX_DURATION_NS).is_ok());
+    }
+
+    #[test]
+    fn too_many_packets_say_why() {
+        let code = |video, count, span| check_packet_count(video, count, span).unwrap_err().code;
+        use crate::error::ClipErrorCode::*;
+        assert_eq!(code(true, MAX_VIDEO_FRAMES + 1, 1_000_000_000), Dimensions);
+        assert_eq!(code(true, MAX_VIDEO_FRAMES + 1, 70_000_000_000), Duration);
+        assert_eq!(code(false, MAX_AUDIO_PACKETS + 1, 1_000_000_000), Corrupt);
+        assert_eq!(code(false, u64::from(u32::MAX), i64::MAX), Duration);
+    }
 }

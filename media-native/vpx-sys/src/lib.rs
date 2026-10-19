@@ -59,8 +59,11 @@ pub enum DecodeError {
     Open,
     /// libvpx refused the packet; the number is its `vpx_codec_err_t`.
     Packet(i32),
-    /// A format other than 8-bit I420, which a profile 0 stream never has.
+    /// A format other than 8-bit I420, which a profile 0 stream never has,
+    /// or planes that cannot hold the picture.
     Format,
+    /// A picture of another size than the caller expects (none is read).
+    Size { width: u32, height: u32 },
 }
 
 pub struct Decoder {
@@ -81,8 +84,15 @@ impl Decoder {
     }
 
     /// Decodes one packet (a frame or a superframe) and returns the last
-    /// image it shows, if any.
-    pub fn decode(&mut self, packet: &[u8]) -> Result<Option<Image<'_>>, DecodeError> {
+    /// image it shows, if any, which must be `width` × `height` (the size
+    /// the caller checked): its planes are only read once that and the
+    /// strides libvpx reports agree.
+    pub fn decode(
+        &mut self,
+        packet: &[u8],
+        width: u32,
+        height: u32,
+    ) -> Result<Option<Image<'_>>, DecodeError> {
         // SAFETY: the decoder is live, and libvpx reads `packet` only during
         // the call.
         let status = unsafe { uloggd_vp9_decode(self.raw.as_ptr(), packet.as_ptr(), packet.len()) };
@@ -108,27 +118,50 @@ impl Decoder {
             last = Some(image);
         }
         let Some(image) = last else { return Ok(None) };
+        if (image.width, image.height) != (width, height) {
+            return Err(DecodeError::Size {
+                width: image.width,
+                height: image.height,
+            });
+        }
         // SAFETY: a constant.
         if image.format != unsafe { uloggd_vp9_i420() } || image.bit_depth != 8 {
             return Err(DecodeError::Format);
         }
-        if image.strides.iter().any(|&stride| stride <= 0)
+        if width == 0
+            || height == 0
+            || image.strides.iter().any(|&stride| stride <= 0)
             || image.planes.iter().any(|plane| plane.is_null())
         {
             return Err(DecodeError::Format);
         }
-        let (width, height) = (image.width as usize, image.height as usize);
+        let (width, height) = (width as usize, height as usize);
         let (chroma_width, chroma_height) = (width.div_ceil(2), height.div_ceil(2));
         let y_stride = image.strides[0] as usize;
         let uv_stride = image.strides[1] as usize;
         if image.strides[2] as usize != uv_stride || y_stride < width || uv_stride < chroma_width {
             return Err(DecodeError::Format);
         }
-        let plane = |index: usize, stride: usize, rows: usize, row: usize| {
-            let length = stride * (rows - 1) + row;
-            // SAFETY: libvpx allocated `rows` rows of `stride` bytes for this
-            // plane (the last one at least `row` bytes long), and they stay
-            // valid while the decoder is borrowed.
+        // How far each plane reaches: every row but the last a full stride,
+        // the last one the picture's width. Rows are at least one (a size of
+        // zero is refused above) and the sum must be a length a slice can
+        // have.
+        let reach = |stride: usize, rows: usize, row: usize| {
+            rows.checked_sub(1)
+                .and_then(|rows| stride.checked_mul(rows))
+                .and_then(|start| start.checked_add(row))
+                .filter(|&length| length <= isize::MAX as usize)
+                .ok_or(DecodeError::Format)
+        };
+        let (luma, chroma) = (
+            reach(y_stride, height, width)?,
+            reach(uv_stride, chroma_height, chroma_width)?,
+        );
+        let plane = |index: usize, length: usize| {
+            // SAFETY: libvpx allocated the plane for a picture of this size:
+            // `rows` rows of `stride` bytes (the last one at least as long as
+            // the picture is wide), which stay valid while the decoder is
+            // borrowed. The size and strides were checked above.
             unsafe { std::slice::from_raw_parts(image.planes[index], length) }
         };
         Ok(Some(Image {
@@ -144,9 +177,9 @@ impl Decoder {
                 _ => ColorSpace::Unknown,
             },
             full_range: image.full_range != 0,
-            y: plane(0, y_stride, height, width),
-            u: plane(1, uv_stride, chroma_height, chroma_width),
-            v: plane(2, uv_stride, chroma_height, chroma_width),
+            y: plane(0, luma),
+            u: plane(1, chroma),
+            v: plane(2, chroma),
             y_stride,
             uv_stride,
             _decoder: PhantomData,

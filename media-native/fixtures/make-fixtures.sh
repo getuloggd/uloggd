@@ -32,6 +32,15 @@ ff -f lavfi -i "${picture}:duration=3" -f lavfi -i "${tone}:duration=3" \
   -movflags +faststart h264-gps.mp4
 # Held sideways: a 90 degree display matrix in tkhd.
 ff -display_rotation 90 -i h264-aac.mp4 -c copy -movflags +faststart h264-rotated.mp4
+# One track starting after the other: an empty edit in front of it (the
+# audio's, 100 ms less the AAC priming, as Mediabunny writes when audio
+# starts late; the video's, 200 ms).
+ff -f lavfi -i "${picture}:duration=3" -itsoffset 0.1 -f lavfi -i "${tone}:duration=2.9" \
+  -c:v libx264 -profile:v high -preset veryfast -crf 40 -g 10 -bf 2 -pix_fmt yuv420p \
+  -c:a aac -b:a 16k -ac 1 -movflags +faststart h264-late-audio.mp4
+ff -itsoffset 0.2 -f lavfi -i "${picture}:duration=2.8" -f lavfi -i "${tone}:duration=3" \
+  -c:v libx264 -profile:v high -preset veryfast -crf 40 -g 10 -bf 2 -pix_fmt yuv420p \
+  -c:a aac -b:a 16k -ac 1 -movflags +faststart h264-late-video.mp4
 
 # Refused.
 ff -f lavfi -i "${picture}:duration=3" -f lavfi -i "testsrc=size=96x54:rate=10:duration=3" \

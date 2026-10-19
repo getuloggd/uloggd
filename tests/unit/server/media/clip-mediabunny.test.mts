@@ -59,6 +59,9 @@ test(
       ["vp9-opus.webm", "webm", "opus"],
       ["vp9-silent.webm", "webm", null],
       ["h264-aac.mp4", "mp4", "aac"],
+      // Audio starting after the video: Mediabunny writes an empty edit in
+      // front of it, which the module keeps.
+      ["h264-late-audio.mp4", "mp4", "aac"],
     ] as const) {
       const written = await remux(fixture(name), format);
       const probe = native!.probeClip(written);

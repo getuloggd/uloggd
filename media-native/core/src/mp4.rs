@@ -4,8 +4,8 @@
 //! software), uuid boxes, free space and anything unknown are never copied.
 
 use crate::clip::{
-    aspect_display, AudioCodec, AudioTrack, ColorInfo, Container, Demuxed, H264Config, Packet,
-    VideoCodec, VideoTrack,
+    aspect_display, check_packet_count, AudioCodec, AudioTrack, ColorInfo, Container, Demuxed,
+    H264Config, Packet, VideoCodec, VideoTrack, MAX_START_DELAY_NS,
 };
 use crate::error::{err, refuse, ClipErrorCode, Result};
 use crate::h264;
@@ -45,6 +45,9 @@ struct Sample {
 #[derive(Clone, Debug)]
 pub(crate) struct Track {
     timescale: NonZeroU32,
+    /// How long the track waits before it starts (a leading empty edit),
+    /// in the movie's timescale.
+    delay: u64,
     /// Where presentation starts in the media (an edit list's media_time).
     media_time: i64,
     matrix: [i32; 9],
@@ -55,6 +58,8 @@ pub(crate) struct Track {
 }
 
 pub(crate) struct Mp4 {
+    /// The input's movie timescale, which the track delays are counted in.
+    timescale: NonZeroU32,
     video: Track,
     audio: Option<Track>,
 }
@@ -126,7 +131,47 @@ fn rotation(matrix: &[i32; 9]) -> Result<u32> {
     }
 }
 
-fn track(trak: &TrakBox, mdats: &[(usize, usize)]) -> Result<Track> {
+/// A track's edit list: none; one plain edit, whose media time is where
+/// presentation starts in the media (past an encoder's priming); or the
+/// same after one empty edit of at most 250 ms, a track that starts that
+/// much after the other (Mediabunny writes one when audio starts late).
+/// Answers the delay, in the movie's timescale, and the media time.
+fn edits(trak: &TrakBox, movie_timescale: NonZeroU32) -> Result<(u64, i64)> {
+    let entries = trak
+        .edts_box
+        .as_ref()
+        .and_then(|edts| edts.elst_box.as_ref())
+        .map_or(&[][..], |elst| elst.entries.as_slice());
+    let plain = |edit: &ElstEntry| {
+        edit.media_time >= 0 && edit.media_rate.integer == 1 && edit.media_rate.fraction == 0
+    };
+    match entries {
+        [] => Ok((0, 0)),
+        [edit] if plain(edit) => Ok((0, edit.media_time)),
+        [empty, edit] if empty.media_time == -1 && plain(edit) => {
+            let delay_ns = movie_ns(empty.edit_duration, movie_timescale);
+            if delay_ns > MAX_START_DELAY_NS {
+                refuse!(
+                    Container,
+                    "a track that starts {} ms after the other, over 250",
+                    delay_ns / 1_000_000
+                );
+            }
+            Ok((empty.edit_duration, edit.media_time))
+        }
+        _ => refuse!(
+            Container,
+            "an edit list other than one plain edit after at most one empty edit"
+        ),
+    }
+}
+
+fn track(
+    trak: &TrakBox,
+    mdats: &[(usize, usize)],
+    movie_timescale: NonZeroU32,
+    video: bool,
+) -> Result<Track> {
     let mdia = &trak.mdia_box;
     let stbl = &mdia.minf_box.stbl_box;
     if stbl.stsd_box.entries.len() != 1 {
@@ -136,35 +181,50 @@ fn track(trak: &TrakBox, mdats: &[(usize, usize)]) -> Result<Track> {
             stbl.stsd_box.entries.len()
         );
     }
-    let media_time = match trak
-        .edts_box
-        .as_ref()
-        .and_then(|edts| edts.elst_box.as_ref())
-    {
-        None => 0,
-        Some(elst) => match elst.entries.as_slice() {
-            [] => 0,
-            [entry]
-                if entry.media_time >= 0
-                    && entry.media_rate.integer == 1
-                    && entry.media_rate.fraction == 0 =>
-            {
-                entry.media_time
-            }
-            _ => refuse!(Container, "an edit list other than one plain edit"),
-        },
-    };
+    let (delay, media_time) = edits(trak, movie_timescale)?;
     let table = SampleTableAccessor::new(stbl)
         .map_err(|_| err(ClipErrorCode::Corrupt, "the sample table does not add up"))?;
-    let mut samples = Vec::with_capacity(table.sample_count() as usize);
+    // The sample count is the file's word, up to four billion from a few
+    // bytes of stts and stsz. Before anything is kept for each sample it is
+    // held to what the file's bytes can carry (every sample is at least a
+    // byte of media data, and all of them fit in it) and to what a clip
+    // within the rules can have.
+    let count = u64::from(table.sample_count());
+    let media_bytes: u64 = mdats.iter().map(|&(start, end)| (end - start) as u64).sum();
+    let sample_bytes: u64 = match &stbl.stsz_box {
+        StszBox::Fixed { sample_size, .. } => u64::from(sample_size.get()) * count,
+        StszBox::Variable { entry_sizes } => entry_sizes.iter().map(|&size| u64::from(size)).sum(),
+    };
+    if count > media_bytes || sample_bytes > media_bytes {
+        refuse!(
+            Corrupt,
+            "{count} samples of {sample_bytes} bytes in {media_bytes} bytes of media data"
+        );
+    }
+    let ticks: u128 = stbl
+        .stts_box
+        .entries
+        .iter()
+        .map(|entry| u128::from(entry.sample_count) * u128::from(entry.sample_delta))
+        .sum();
+    let span_ns = (ticks * 1_000_000_000 / u128::from(mdia.mdhd_box.timescale.get()))
+        .min(i64::MAX as u128) as i64;
+    check_packet_count(video, count, span_ns)?;
+    // The media data boxes are in file order: a sample can only lie in the
+    // last one starting at or before it (found by halving, as a file may
+    // hold a great many empty ones).
+    let inside = |offset: usize, size: usize| {
+        let after = mdats.partition_point(|&(start, _)| start <= offset);
+        after > 0 && {
+            let end = mdats[after - 1].1;
+            offset <= end && size <= end - offset
+        }
+    };
+    let mut samples = Vec::new();
     for sample in table.samples() {
         let offset = usize::try_from(sample.data_offset()).unwrap_or(usize::MAX);
         let size = sample.data_size() as usize;
-        if size == 0
-            || !mdats
-                .iter()
-                .any(|&(start, end)| offset >= start && offset <= end && size <= end - offset)
-        {
+        if size == 0 || !inside(offset, size) {
             refuse!(Corrupt, "a sample lies outside the media data");
         }
         samples.push(Sample {
@@ -181,6 +241,7 @@ fn track(trak: &TrakBox, mdats: &[(usize, usize)]) -> Result<Track> {
     }
     Ok(Track {
         timescale: mdia.mdhd_box.timescale,
+        delay,
         media_time,
         matrix: trak.tkhd_box.matrix,
         tkhd_width: trak.tkhd_box.width,
@@ -195,6 +256,20 @@ fn ns(ticks: i64, timescale: NonZeroU32) -> i64 {
         .clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64
 }
 
+/// A duration in the movie's timescale (an edit's), in nanoseconds.
+fn movie_ns(ticks: u64, timescale: NonZeroU32) -> i64 {
+    (i128::from(ticks) * 1_000_000_000 / i128::from(timescale.get())).min(i128::from(i64::MAX))
+        as i64
+}
+
+/// When a sample is presented, in nanoseconds from the start of the clip:
+/// its time in the media, less where the edit starts presenting it, after
+/// the track's delay.
+fn presented_ns(track: &Track, movie_timescale: NonZeroU32, ticks: i64) -> i64 {
+    ns(ticks.saturating_sub(track.media_time), track.timescale)
+        .saturating_add(movie_ns(track.delay, movie_timescale))
+}
+
 /// Only what describes the picture: the pixel aspect ratio and an nclx
 /// colour description. Bit rates, ICC profiles and vendor boxes go.
 fn keep_visual_box(unknown: &UnknownBox) -> bool {
@@ -205,7 +280,12 @@ fn keep_visual_box(unknown: &UnknownBox) -> bool {
     }
 }
 
-fn video_track(bytes: &[u8], track: &mut Track) -> Result<VideoTrack> {
+/// How much larger than the picture shown its coded picture may be: the
+/// padding to whole macroblocks, or to a hardware encoder's 64-pixel
+/// alignment. More is memory the decoder would spend on pixels nobody sees.
+const MAX_CROP: u32 = 64;
+
+fn video_track(bytes: &[u8], track: &mut Track, movie_timescale: NonZeroU32) -> Result<VideoTrack> {
     let avc1 = match &track.entry {
         SampleEntry::Avc1(avc1) => avc1.clone(),
         SampleEntry::Hev1(_) | SampleEntry::Hvc1(_) => refuse!(Codec, "HEVC video"),
@@ -238,6 +318,16 @@ fn video_track(bytes: &[u8], track: &mut Track) -> Result<VideoTrack> {
     if !sps.frame_mbs_only {
         refuse!(Codec, "interlaced H.264");
     }
+    if sps.coded_width - sps.width >= MAX_CROP || sps.coded_height - sps.height >= MAX_CROP {
+        refuse!(
+            Dimensions,
+            "a {}x{} picture coded as {}x{}",
+            sps.width,
+            sps.height,
+            sps.coded_width,
+            sps.coded_height
+        );
+    }
 
     for sample in &track.samples {
         let units = h264::nal_units(
@@ -252,6 +342,15 @@ fn video_track(bytes: &[u8], track: &mut Track) -> Result<VideoTrack> {
                 Codec,
                 "the sequence parameter set changes inside the stream"
             );
+        }
+        // Scalable and multiview extensions (a subset SPS, prefix and
+        // extension slices) would let the decoder build another picture
+        // than the one checked above.
+        if units
+            .iter()
+            .any(|unit| matches!(h264::nal_type(unit), 14 | 15 | 20 | 21))
+        {
+            refuse!(Codec, "scalable or multiview H.264");
         }
         if sample.sync && !units.iter().any(|unit| h264::nal_type(unit) == 5) {
             refuse!(Keyframes, "a sync sample that is not an IDR picture");
@@ -327,12 +426,16 @@ fn video_track(bytes: &[u8], track: &mut Track) -> Result<VideoTrack> {
         .samples
         .iter()
         .map(|sample| {
-            let pts = sample.dts + sample.composition_offset - track.media_time;
+            let pts = sample.dts + sample.composition_offset;
             Packet {
                 offset: sample.offset,
                 size: sample.size,
-                pts_ns: ns(pts, track.timescale),
-                end_ns: Some(ns(pts + i64::from(sample.duration), track.timescale)),
+                pts_ns: presented_ns(track, movie_timescale, pts),
+                end_ns: Some(presented_ns(
+                    track,
+                    movie_timescale,
+                    pts + i64::from(sample.duration),
+                )),
                 keyframe: sample.sync,
             }
         })
@@ -354,7 +457,7 @@ fn video_track(bytes: &[u8], track: &mut Track) -> Result<VideoTrack> {
     })
 }
 
-fn audio_track(track: &mut Track) -> Result<AudioTrack> {
+fn audio_track(track: &mut Track, movie_timescale: NonZeroU32) -> Result<AudioTrack> {
     let mp4a = match &track.entry {
         SampleEntry::Mp4a(mp4a) => mp4a.clone(),
         SampleEntry::Opus(_) => refuse!(Codec, "Opus in MP4"),
@@ -428,15 +531,16 @@ fn audio_track(track: &mut Track) -> Result<AudioTrack> {
     let packets = track
         .samples
         .iter()
-        .map(|sample| {
-            let pts = sample.dts - track.media_time;
-            Packet {
-                offset: sample.offset,
-                size: sample.size,
-                pts_ns: ns(pts, track.timescale),
-                end_ns: Some(ns(pts + i64::from(sample.duration), track.timescale)),
-                keyframe: true,
-            }
+        .map(|sample| Packet {
+            offset: sample.offset,
+            size: sample.size,
+            pts_ns: presented_ns(track, movie_timescale, sample.dts),
+            end_ns: Some(presented_ns(
+                track,
+                movie_timescale,
+                sample.dts + i64::from(sample.duration),
+            )),
+            keyframe: true,
         })
         .collect();
     Ok(AudioTrack {
@@ -492,11 +596,16 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<(Mp4, Demuxed)> {
         refuse!(Container, "fragmented MP4");
     }
 
+    let timescale = movie.mvhd_box.timescale;
     let (mut video, mut audio) = (None, None);
     for trak in &movie.trak_boxes {
         match trak.mdia_box.hdlr_box.handler_type {
-            HdlrBox::HANDLER_TYPE_VIDE if video.is_none() => video = Some(track(trak, &mdats)?),
-            HdlrBox::HANDLER_TYPE_SOUN if audio.is_none() => audio = Some(track(trak, &mdats)?),
+            HdlrBox::HANDLER_TYPE_VIDE if video.is_none() => {
+                video = Some(track(trak, &mdats, timescale, true)?)
+            }
+            HdlrBox::HANDLER_TYPE_SOUN if audio.is_none() => {
+                audio = Some(track(trak, &mdats, timescale, false)?)
+            }
             HdlrBox::HANDLER_TYPE_VIDE => refuse!(Tracks, "more than one video track"),
             HdlrBox::HANDLER_TYPE_SOUN => refuse!(Tracks, "more than one audio track"),
             other => refuse!(Tracks, "a {:?} track", String::from_utf8_lossy(&other)),
@@ -505,17 +614,21 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<(Mp4, Demuxed)> {
     let Some(mut video) = video else {
         refuse!(Tracks, "no video track");
     };
-    let video_track = video_track(bytes, &mut video)?;
+    let video_track = video_track(bytes, &mut video, timescale)?;
     let audio_track = match audio.as_mut() {
-        Some(audio) => Some(audio_track(audio)?),
+        Some(audio) => Some(audio_track(audio, timescale)?),
         None => None,
     };
     let declared = ns(
         i64::try_from(movie.mvhd_box.duration).unwrap_or(i64::MAX / 2),
-        movie.mvhd_box.timescale,
+        timescale,
     );
     Ok((
-        Mp4 { video, audio },
+        Mp4 {
+            timescale,
+            video,
+            audio,
+        },
         Demuxed {
             container: Container::Mp4,
             video: video_track,
@@ -527,7 +640,18 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<(Mp4, Demuxed)> {
 
 // Writing.
 
-const MOVIE_TIMESCALE: u32 = 1000;
+/// The copy's movie timescale: the input's, multiplied up to at least a
+/// millisecond's precision, and the factor. A track's delay is copied
+/// exactly (its ticks times the factor), so the copy starts each track
+/// when the input did; the durations, computed, round down by less than a
+/// millisecond.
+fn movie_timescale(input: NonZeroU32) -> (NonZeroU32, u64) {
+    let factor = 1000u32.div_ceil(input.get());
+    (
+        NonZeroU32::new(input.get() * factor).expect("a positive timescale"),
+        u64::from(factor),
+    )
+}
 
 fn presentation_ticks(track: &Track) -> i64 {
     track
@@ -539,8 +663,8 @@ fn presentation_ticks(track: &Track) -> i64 {
         - track.media_time
 }
 
-fn to_movie(ticks: i64, timescale: NonZeroU32) -> u64 {
-    (i128::from(ticks.max(0)) * i128::from(MOVIE_TIMESCALE) / i128::from(timescale.get())) as u64
+fn to_movie(ticks: i64, timescale: NonZeroU32, movie: NonZeroU32) -> u64 {
+    (i128::from(ticks.max(0)) * i128::from(movie.get()) / i128::from(timescale.get())) as u64
 }
 
 fn stbl(track: &Track, chunks: &[(usize, usize)], offsets: &[u32]) -> Result<StblBox> {
@@ -613,15 +737,40 @@ fn stbl(track: &Track, chunks: &[(usize, usize)], offsets: &[u32]) -> Result<Stb
     })
 }
 
+/// A track's delay and how long it is shown after it, in the copy's movie
+/// timescale.
+fn movie_span(track: &Track, movie: (NonZeroU32, u64)) -> (u64, u64) {
+    (
+        track.delay.saturating_mul(movie.1),
+        to_movie(presentation_ticks(track), track.timescale, movie.0),
+    )
+}
+
 fn trak(
     track: &Track,
     id: u32,
     video: bool,
+    movie: (NonZeroU32, u64),
     chunks: &[(usize, usize)],
     offsets: &[u32],
 ) -> Result<TrakBox> {
     let zero = Mp4FileTime::from_secs(0);
-    let shown = to_movie(presentation_ticks(track), track.timescale);
+    let (delay, shown) = movie_span(track, movie);
+    let mut edits = Vec::new();
+    if delay != 0 {
+        edits.push(ElstEntry {
+            edit_duration: delay,
+            media_time: -1,
+            media_rate: FixedPointNumber::new(1, 0),
+        });
+    }
+    if delay != 0 || track.media_time != 0 {
+        edits.push(ElstEntry {
+            edit_duration: shown,
+            media_time: track.media_time,
+            media_rate: FixedPointNumber::new(1, 0),
+        });
+    }
     let media: u64 = track
         .samples
         .iter()
@@ -636,7 +785,7 @@ fn trak(
             creation_time: zero,
             modification_time: zero,
             track_id: id,
-            duration: shown,
+            duration: delay + shown,
             layer: TkhdBox::DEFAULT_LAYER,
             alternate_group: TkhdBox::DEFAULT_ALTERNATE_GROUP,
             volume: if video {
@@ -660,14 +809,8 @@ fn trak(
                 FixedPointNumber::new(0, 0)
             },
         },
-        edts_box: (track.media_time != 0).then(|| EdtsBox {
-            elst_box: Some(ElstBox {
-                entries: vec![ElstEntry {
-                    edit_duration: shown,
-                    media_time: track.media_time,
-                    media_rate: FixedPointNumber::new(1, 0),
-                }],
-            }),
+        edts_box: (!edits.is_empty()).then(|| EdtsBox {
+            elst_box: Some(ElstBox { entries: edits }),
             unknown_boxes: Vec::new(),
         }),
         mdia_box: MdiaBox {
@@ -702,27 +845,33 @@ fn trak(
     })
 }
 
-/// Samples gathered in chunks of about half a second, video then audio, so
-/// a player reading from the start finds both close together.
+/// Samples gathered in chunks of about half a second of the clip, video
+/// then audio, so a player reading from the start finds both close
+/// together. Each turn takes the window holding the earliest sample still
+/// to place, so a stretch of the timeline without samples costs nothing,
+/// however far apart the file's timestamps are.
 fn chunks(mp4: &Mp4) -> Vec<(usize, usize, usize)> {
-    const WINDOW_NS: i64 = 500_000_000;
+    const WINDOW_NS: i128 = 500_000_000;
     let tracks: Vec<&Track> = std::iter::once(&mp4.video)
         .chain(mp4.audio.as_ref())
         .collect();
+    let at = |track: &Track, index: usize| {
+        i128::from(presented_ns(track, mp4.timescale, track.samples[index].dts))
+    };
     let mut next = vec![0usize; tracks.len()];
     let mut out = Vec::new();
-    let mut window = 1;
-    while tracks
+    while let Some(earliest) = tracks
         .iter()
         .zip(&next)
-        .any(|(track, &index)| index < track.samples.len())
+        .filter(|(track, &index)| index < track.samples.len())
+        .map(|(track, &index)| at(track, index))
+        .min()
     {
+        let window_end = earliest - earliest.rem_euclid(WINDOW_NS) + WINDOW_NS;
         for (number, track) in tracks.iter().enumerate() {
             let start = next[number];
             let mut end = start;
-            while end < track.samples.len()
-                && ns(track.samples[end].dts, track.timescale) < window * WINDOW_NS
-            {
+            while end < track.samples.len() && at(track, end) < window_end {
                 end += 1;
             }
             if end > start {
@@ -730,7 +879,6 @@ fn chunks(mp4: &Mp4) -> Vec<(usize, usize, usize)> {
                 next[number] = end;
             }
         }
-        window += 1;
     }
     out
 }
@@ -749,9 +897,13 @@ pub(crate) fn write(bytes: &[u8], mp4: &Mp4) -> Result<Vec<u8>> {
     };
     let track_chunks: Vec<Vec<(usize, usize)>> = (0..tracks.len()).map(per_track).collect();
 
+    let movie = movie_timescale(mp4.timescale);
     let movie_ticks = tracks
         .iter()
-        .map(|track| to_movie(presentation_ticks(track), track.timescale))
+        .map(|track| {
+            let (delay, shown) = movie_span(track, movie);
+            delay + shown
+        })
         .max()
         .unwrap_or(0);
     let moov = |offsets: &[Vec<u32>]| -> Result<Vec<u8>> {
@@ -762,6 +914,7 @@ pub(crate) fn write(bytes: &[u8], mp4: &Mp4) -> Result<Vec<u8>> {
                 track,
                 number as u32 + 1,
                 number == 0,
+                movie,
                 &track_chunks[number],
                 &offsets[number],
             )?);
@@ -770,7 +923,7 @@ pub(crate) fn write(bytes: &[u8], mp4: &Mp4) -> Result<Vec<u8>> {
             mvhd_box: MvhdBox {
                 creation_time: zero,
                 modification_time: zero,
-                timescale: NonZeroU32::new(MOVIE_TIMESCALE).expect("non-zero"),
+                timescale: movie.0,
                 duration: movie_ticks,
                 rate: MvhdBox::DEFAULT_RATE,
                 volume: MvhdBox::DEFAULT_VOLUME,

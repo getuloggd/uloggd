@@ -3,6 +3,8 @@
 //! what is refused and why, what a sanitized copy keeps and drops, and the
 //! frames decoded from it.
 
+use shiguredo_mp4::boxes::MoovBox;
+use shiguredo_mp4::Decode;
 use uloggd_media_core::{
     frames, probe, sanitize, AudioCodec, ClipErrorCode, Container, VideoCodec,
 };
@@ -23,6 +25,54 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     haystack
         .windows(needle.len())
         .any(|window| window == needle)
+}
+
+/// Each track's edit list, in its order: how long each edit lasts (in
+/// nanoseconds) and its media time (-1 for an empty edit).
+fn edit_lists(bytes: &[u8]) -> Vec<Vec<(i64, i64)>> {
+    let at = bytes
+        .windows(4)
+        .position(|window| window == b"moov")
+        .unwrap()
+        - 4;
+    let size = u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+    let (movie, _) = MoovBox::decode(&bytes[at..at + size]).unwrap();
+    let scale = i128::from(movie.mvhd_box.timescale.get());
+    movie
+        .trak_boxes
+        .iter()
+        .map(|trak| {
+            trak.edts_box
+                .as_ref()
+                .and_then(|edts| edts.elst_box.as_ref())
+                .map_or(Vec::new(), |elst| {
+                    elst.entries
+                        .iter()
+                        .map(|edit| {
+                            let ns = i128::from(edit.edit_duration) * 1_000_000_000 / scale;
+                            (ns as i64, edit.media_time)
+                        })
+                        .collect()
+                })
+        })
+        .collect()
+}
+
+/// Where the entries of the `nth` elst box start (version 0: 12 bytes
+/// each, duration, media time, rate).
+fn elst_entries(bytes: &[u8], nth: usize) -> usize {
+    let mut found = bytes
+        .windows(4)
+        .enumerate()
+        .filter(|(_, window)| *window == b"elst")
+        .map(|(at, _)| at);
+    let at = found.nth(nth).expect("an edit list");
+    assert_eq!(bytes[at + 4], 0, "a version 0 edit list");
+    at + 12
+}
+
+fn put(bytes: &mut [u8], at: usize, value: u32) {
+    bytes[at..at + 4].copy_from_slice(&value.to_be_bytes());
 }
 
 #[test]
@@ -161,6 +211,8 @@ fn the_copy_is_the_same_clip_laid_out_for_playback() {
         "h264-aac.mp4",
         "h264-gps.mp4",
         "h264-rotated.mp4",
+        "h264-late-audio.mp4",
+        "h264-late-video.mp4",
     ] {
         let original = fixture(name);
         let copy = sanitize(&original).unwrap();
@@ -238,4 +290,65 @@ fn a_refused_clip_is_never_decoded() {
             .code,
         ClipErrorCode::Keyframes
     );
+}
+
+#[test]
+fn a_track_that_starts_late_keeps_its_wait() {
+    // An empty edit, then the media: ffmpeg folds the AAC priming into the
+    // audio's (100 ms late, less 21.3 ms); the video's is the whole 200 ms.
+    for (name, track, wait_ns) in [
+        ("h264-late-audio.mp4", 1, 78_666_666),
+        ("h264-late-video.mp4", 0, 200_000_000),
+    ] {
+        let original = fixture(name);
+        let before = edit_lists(&original);
+        assert_eq!(before[track].len(), 2, "{name}");
+        assert_eq!(before[track][0], (wait_ns, -1), "{name}");
+        let clip = probe(&original).unwrap();
+        assert_eq!(clip.audio_codec, Some(AudioCodec::Aac));
+        assert!(
+            (2950..=3100).contains(&clip.duration_ms),
+            "{name}: {}",
+            clip.duration_ms
+        );
+        // The copy waits as long, in front of the same media time.
+        let after = edit_lists(&sanitize(&original).unwrap());
+        assert_eq!(after[track][0], (wait_ns, -1), "{name}");
+        assert_eq!(after[track][1].1, before[track][1].1, "{name}");
+    }
+    // The late video's first keyframe is shown at 200 ms, and is the frame
+    // for any moment before the next one.
+    let late = frames(&fixture("h264-late-video.mp4"), &[0.0, 250.0], 48).unwrap();
+    assert_eq!((late[0].pts_ms, late[1].pts_ms), (200.0, 200.0));
+}
+
+#[test]
+fn a_wait_of_more_than_250_ms_or_another_edit_list_is_refused() {
+    let original = fixture("h264-late-audio.mp4");
+    // The audio's edit list (the second): an empty edit of 3776 ticks of
+    // 48 kHz, then the media from 0.
+    let at = elst_entries(&original, 1);
+    let edited = |changes: &[(usize, u32)]| {
+        let mut bytes = original.clone();
+        for &(field, value) in changes {
+            put(&mut bytes, at + field, value);
+        }
+        bytes
+    };
+    // 250 ms exactly is a wait; the clip then ends 171 ms past the 3 s it
+    // declares, within the tolerance.
+    let longest = probe(&edited(&[(0, 12_000)])).unwrap();
+    assert!(longest.duration_ms > 3150, "{}", longest.duration_ms);
+    for (changes, what) in [
+        (&[(0, 12_001)][..], "a wait over 250 ms"),
+        (&[(16, u32::MAX)][..], "two empty edits"),
+        (&[(4, 0)][..], "two plain edits"),
+        (&[(20, 0x0002_0000)][..], "the media at twice its speed"),
+    ] {
+        assert_eq!(
+            refused(&edited(changes)),
+            ClipErrorCode::Container,
+            "{what}"
+        );
+    }
 }

@@ -48,3 +48,55 @@ test("frames come back as RGBA buffers, and refusals as rejections", async () =>
   );
   await assert.rejects(native.clipFrames(copy, [], 64));
 });
+
+/**
+ * h264-aac.mp4 rewritten in place (no box changes size, so no offset
+ * moves) into the review's clip: the video's stts and a fixed-form stsz
+ * each declaring 0xFFFFFFFE one-byte samples, in one chunk. Its ctts and
+ * stss, and what the shorter boxes leave, become free space.
+ */
+function fourBillionSamples() {
+  const bytes = Buffer.from(fixture("h264-aac.mp4"));
+  const box = (type) => bytes.indexOf(type, 0, "latin1") - 4;
+  const free = (at, size) => {
+    bytes.writeUInt32BE(size, at);
+    bytes.write("free", at + 4, "latin1");
+  };
+  const replace = (type, fields) => {
+    const at = box(type);
+    const size = bytes.readUInt32BE(at);
+    const length = 12 + fields.length * 4;
+    bytes.writeUInt32BE(length, at);
+    bytes.writeUInt32BE(0, at + 8);
+    fields.forEach((value, index) =>
+      bytes.writeUInt32BE(value, at + 12 + index * 4),
+    );
+    if (size > length) free(at + length, size - length);
+  };
+  const count = 0xfffffffe;
+  const firstChunk = bytes.readUInt32BE(box("stco") + 16);
+  for (const type of ["ctts", "stss"])
+    free(box(type), bytes.readUInt32BE(box(type)));
+  replace("stts", [1, count, 1024]);
+  replace("stsz", [1, count]);
+  replace("stsc", [1, 1, count, 1]);
+  replace("stco", [1, firstChunk]);
+  return bytes;
+}
+
+test("a sample table claiming four billion samples is refused, and the process lives", () => {
+  const crafted = fourBillionSamples();
+  assert.throws(
+    () => native.probeClip(crafted),
+    (error) =>
+      error.code === "clip_corrupt" &&
+      /^clip_corrupt: 4294967294 samples of 4294967294 bytes/.test(
+        error.message,
+      ),
+  );
+  assert.throws(
+    () => native.sanitizeClip(crafted),
+    (error) => error.code === "clip_corrupt",
+  );
+  assert.equal(native.probeClip(fixture("h264-aac.mp4")).videoCodec, "h264");
+});

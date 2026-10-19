@@ -30,6 +30,26 @@ struct Yuv<'a> {
     uv_stride: usize,
 }
 
+impl Yuv<'_> {
+    /// Whether the planes hold every sample the conversion reads: what a
+    /// decoder hands back is checked, not trusted.
+    fn complete(&self) -> bool {
+        let reach = |stride: usize, rows: usize, row: usize| {
+            rows.checked_sub(1)
+                .and_then(|rows| stride.checked_mul(rows))
+                .and_then(|start| start.checked_add(row))
+        };
+        let (chroma_width, chroma_height) = (self.width.div_ceil(2), self.height.div_ceil(2));
+        self.width > 0
+            && self.height > 0
+            && self.y_stride >= self.width
+            && self.uv_stride >= chroma_width
+            && reach(self.y_stride, self.height, self.width).is_some_and(|end| end <= self.y.len())
+            && reach(self.uv_stride, chroma_height, chroma_width)
+                .is_some_and(|end| end <= self.u.len() && end <= self.v.len())
+    }
+}
+
 /// Y'CbCr to R'G'B' weights (ITU-T H.273 matrix coefficients): Kr and Kb.
 fn weights(matrix: Option<u8>, height: usize) -> (f32, f32) {
     match matrix {
@@ -194,14 +214,24 @@ fn decode_vp9(bytes: &[u8], clip: &Demuxed, keyframes: &[usize]) -> Result<Vec<(
     for &index in keyframes {
         let packet = &video.packets[index];
         let image = decoder
-            .decode(&bytes[packet.offset..packet.offset + packet.size])
-            .map_err(|_| err(ClipErrorCode::Corrupt, "a VP9 keyframe does not decode"))?;
+            .decode(
+                &bytes[packet.offset..packet.offset + packet.size],
+                video.width,
+                video.height,
+            )
+            .map_err(|error| match error {
+                uloggd_vpx_sys::DecodeError::Size { width, height } => err(
+                    ClipErrorCode::Corrupt,
+                    format!(
+                        "a VP9 keyframe of {width}x{height}, not the track's {}x{}",
+                        video.width, video.height
+                    ),
+                ),
+                _ => err(ClipErrorCode::Corrupt, "a VP9 keyframe does not decode"),
+            })?;
         let Some(image) = image else {
             refuse!(Corrupt, "a VP9 keyframe shows no picture");
         };
-        if (image.width, image.height) != (video.width, video.height) {
-            refuse!(Corrupt, "a VP9 keyframe of another size than the track");
-        }
         use uloggd_vpx_sys::ColorSpace;
         let matrix = match image.color_space {
             ColorSpace::Bt601 | ColorSpace::Smpte170 => Some(6),
@@ -214,19 +244,19 @@ fn decode_vp9(bytes: &[u8], clip: &Demuxed, keyframes: &[usize]) -> Result<Vec<(
             matrix,
             full_range: Some(image.full_range),
         };
-        let rgba = to_rgba(
-            &Yuv {
-                width: image.width as usize,
-                height: image.height as usize,
-                y: image.y,
-                u: image.u,
-                v: image.v,
-                y_stride: image.y_stride,
-                uv_stride: image.uv_stride,
-            },
-            color,
-        );
-        out.push((index, rgba));
+        let picture = Yuv {
+            width: image.width as usize,
+            height: image.height as usize,
+            y: image.y,
+            u: image.u,
+            v: image.v,
+            y_stride: image.y_stride,
+            uv_stride: image.uv_stride,
+        };
+        if !picture.complete() {
+            refuse!(Corrupt, "a VP9 picture smaller than its size");
+        }
+        out.push((index, to_rgba(&picture, color)));
     }
     Ok(out)
 }
@@ -271,19 +301,19 @@ fn decode_h264(bytes: &[u8], clip: &Demuxed, keyframes: &[usize]) -> Result<Vec<
         if uv_stride != v_stride {
             refuse!(Corrupt, "an H.264 picture with unequal chroma planes");
         }
-        let rgba = to_rgba(
-            &Yuv {
-                width,
-                height,
-                y: picture.y(),
-                u: picture.u(),
-                v: picture.v(),
-                y_stride,
-                uv_stride,
-            },
-            video.color,
-        );
-        out.push((index, rgba));
+        let picture = Yuv {
+            width,
+            height,
+            y: picture.y(),
+            u: picture.u(),
+            v: picture.v(),
+            y_stride,
+            uv_stride,
+        };
+        if !picture.complete() {
+            refuse!(Corrupt, "an H.264 picture smaller than its size");
+        }
+        out.push((index, to_rgba(&picture, video.color)));
     }
     Ok(out)
 }
@@ -405,7 +435,31 @@ mod tests {
             y_stride: 2,
             uv_stride: 1,
         };
+        assert!(picture.complete());
         let out = to_rgba(&picture, ColorInfo::default());
         assert_eq!(out, vec![255, 255, 255, 255, 0, 0, 0, 255]);
+    }
+
+    #[test]
+    fn a_picture_short_of_its_planes_is_not_converted() {
+        let (y, chroma) = ([16u8; 8], [128u8; 2]);
+        let picture = |width, height, y_stride, uv_stride| Yuv {
+            width,
+            height,
+            y: &y,
+            u: &chroma,
+            v: &chroma,
+            y_stride,
+            uv_stride,
+        };
+        assert!(picture(4, 2, 4, 2).complete());
+        assert!(!picture(4, 3, 4, 2).complete(), "a row too many");
+        assert!(!picture(4, 2, 3, 2).complete(), "a stride under the width");
+        assert!(!picture(0, 2, 4, 2).complete(), "no width");
+        assert!(!picture(4, 0, 4, 2).complete(), "no height");
+        assert!(
+            !picture(4, 2, usize::MAX, 2).complete(),
+            "a stride past memory"
+        );
     }
 }

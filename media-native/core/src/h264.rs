@@ -12,8 +12,12 @@ pub struct Sps {
     pub bit_depth_luma: u32,
     pub bit_depth_chroma: u32,
     pub frame_mbs_only: bool,
+    /// The picture shown, after cropping.
     pub width: u32,
     pub height: u32,
+    /// The picture the decoder builds: whole macroblocks.
+    pub coded_width: u32,
+    pub coded_height: u32,
     /// The sample aspect ratio, (1, 1) when unspecified.
     pub sar: (u32, u32),
     pub full_range: Option<bool>,
@@ -252,6 +256,8 @@ pub fn parse_sps(nal: &[u8]) -> Result<Sps> {
         frame_mbs_only,
         width: (coded_width - crop_x) as u32,
         height: (coded_height - crop_y) as u32,
+        coded_width: coded_width as u32,
+        coded_height: coded_height as u32,
         sar,
         full_range,
         matrix,
@@ -315,6 +321,7 @@ mod tests {
         assert_eq!(parsed.bit_depth_luma, 8);
         assert!(parsed.frame_mbs_only);
         assert_eq!((parsed.width, parsed.height), (96, 54));
+        assert_eq!((parsed.coded_width, parsed.coded_height), (96, 64));
     }
 
     #[test]

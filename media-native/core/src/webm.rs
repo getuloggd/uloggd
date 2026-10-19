@@ -3,8 +3,8 @@
 //! names, attachments and anything this does not know are never copied.
 
 use crate::clip::{
-    aspect_display, AudioCodec, AudioTrack, ColorInfo, Container, Demuxed, Packet, VideoCodec,
-    VideoTrack,
+    aspect_display, check_packet_count, AudioCodec, AudioTrack, ColorInfo, Container, Demuxed,
+    Packet, VideoCodec, VideoTrack,
 };
 use crate::ebml::{self, Element};
 use crate::error::{refuse, Result};
@@ -358,6 +358,8 @@ fn opus_samples(packet: &[u8]) -> Result<u64> {
 
 struct Clusters<'a> {
     bytes: &'a [u8],
+    /// Nanoseconds a timestamp tick lasts.
+    scale: u64,
     video: &'a mut Track,
     audio: Option<&'a mut Track>,
 }
@@ -403,17 +405,29 @@ impl Clusters<'_> {
             duration_ticks,
             discard_padding_ns,
         };
-        if number == self.video.number {
-            self.video.blocks.push(block);
+        let (track, video) = if number == self.video.number {
+            (&mut *self.video, true)
         } else if let Some(audio) = self
             .audio
             .as_deref_mut()
             .filter(|audio| audio.number == number)
         {
-            audio.blocks.push(block);
+            (audio, false)
         } else {
             refuse!(Tracks, "a block for track {number}, which is not declared");
-        }
+        };
+        // A block can be a dozen bytes: a file of nothing else would keep a
+        // track of hundreds of thousands, more than any clip can have.
+        let first = track
+            .blocks
+            .first()
+            .map_or(block.ticks, |first| first.ticks);
+        check_packet_count(
+            video,
+            track.blocks.len() as u64 + 1,
+            ns(block.ticks.saturating_sub(first), self.scale),
+        )?;
+        track.blocks.push(block);
         Ok(())
     }
 
@@ -556,6 +570,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<(Webm, Demuxed)> {
     {
         let mut reader = Clusters {
             bytes,
+            scale: timestamp_scale,
             video: &mut video,
             audio: audio.as_mut(),
         };
