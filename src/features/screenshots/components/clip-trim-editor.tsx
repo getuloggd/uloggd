@@ -462,7 +462,6 @@ export function ClipTrimEditor({
                 type="button"
                 data-ui
                 aria-label={playLabel}
-                disabled={!known}
                 onClick={toggle}
                 className="pointer-events-auto grid size-10 cursor-pointer place-items-center rounded-full border border-white/20 bg-black/60 text-white transition-colors duration-(--motion-quick) hover:bg-black/80 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-60"
               >
@@ -483,7 +482,10 @@ export function ClipTrimEditor({
           </div>
         )}
         {!known && !clip.unplayable && (
-          <span className="absolute inset-0 grid place-items-center text-white/80">
+          // A phone's browser may read nothing of a video until it is
+          // played: the play button stays usable under this, and playing
+          // brings the length and the timeline.
+          <span className="pointer-events-none absolute inset-0 grid place-items-center text-white/80">
             <LoaderCircle className="spin" size={22} aria-hidden />
             <span className="sr-only">
               {clipEncodeStateText(lang, "reading")}
