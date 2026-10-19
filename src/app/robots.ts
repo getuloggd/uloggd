@@ -10,11 +10,11 @@ const PRIVATE_TREES = ["auth", "moderation", "onboarding", "settings"];
 // Private landing pages whose children are public: the flat paths resolve the
 // signed-in owner, while /<workspace>/<username> and list detail URLs are public.
 const PRIVATE_INDEXES = [
+  "gallery",
   "library",
   "lists",
   "login",
   "reviews",
-  "shots",
   "suspended",
   "wallet",
 ];

@@ -26,6 +26,8 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { ActivityEntryActions } from "@/features/activity/components/activity-entry-actions";
 import type { SocialEntry } from "@/features/activity/types";
 import { JournalGallery } from "@/features/journal/components/journal-gallery";
+import { ClipPlayMark } from "@/features/screenshots/components/clip-marks";
+import { isClip, screenshotPath } from "@/features/screenshots/screenshot-kind";
 import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import { Avatar } from "@/components/shared/avatar";
 import {
@@ -809,17 +811,30 @@ export default async function JournalPage({ params, searchParams }: Props) {
                       // cover one: a run's strip is not a way around
                       // somebody's own spoiler mark.
                       const veiled = shot.contains_spoilers || shot.sensitive;
+                      // A clip is its poster with the play mark, and opens
+                      // its own page. An answer that does not name the kind
+                      // yet is a shot, and `/shot/` sends a clip on.
+                      const clip = isClip(shot);
                       return (
                         <li key={shot.public_id}>
                           <Link
-                            href={`/${lang}/shot/${shot.public_id}`}
+                            href={screenshotPath(lang, shot)}
                             data-ui
-                            aria-label={tri(
-                              lang,
-                              "Abrir captura",
-                              "Open screenshot",
-                              "Abrir captura",
-                            )}
+                            aria-label={
+                              clip
+                                ? tri(
+                                    lang,
+                                    "Abrir clip",
+                                    "Open clip",
+                                    "Abrir clip",
+                                  )
+                                : tri(
+                                    lang,
+                                    "Abrir shot",
+                                    "Open shot",
+                                    "Abrir shot",
+                                  )
+                            }
                             className="relative block aspect-[168/94] overflow-hidden rounded-9 border border-edge transition-colors duration-(--motion-quick) hover:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright"
                           >
                             <Image
@@ -832,12 +847,14 @@ export default async function JournalPage({ params, searchParams }: Props) {
                                 veiled && veiledPictureClass,
                               )}
                             />
-                            {veiled && (
+                            {veiled ? (
                               <SpoilerVeil
                                 lang={lang}
                                 sensitive={shot.sensitive}
                                 compact
                               />
+                            ) : (
+                              clip && <ClipPlayMark size="sm" />
                             )}
                           </Link>
                         </li>

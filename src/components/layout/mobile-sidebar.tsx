@@ -43,7 +43,7 @@ type MobileSidebarProps = {
     library: string;
     reviews: string;
     lists: string;
-    screenshots: string;
+    gallery: string;
     profile: string;
     signIn: string;
     syncJourney: string;
@@ -78,7 +78,7 @@ export function MobileSidebar({
     [LibraryBig, labels.library, ownPage("library"), true],
     [Star, labels.reviews, ownPage("reviews"), true],
     [ListTree, labels.lists, ownPage("lists"), true],
-    [Images, labels.screenshots, ownPage("shots"), true],
+    [Images, labels.gallery, ownPage("gallery"), true],
     [Trophy, awardsLabel(lang), ownPage("awards"), true],
     [UserRound, labels.profile, ownPage("u"), true],
   ] as const;

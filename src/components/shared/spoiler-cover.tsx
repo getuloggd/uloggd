@@ -3,8 +3,12 @@ import type { ReactEventHandler, ReactNode } from "react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { CoverDisclosure } from "./cover-disclosure";
 
+/**
+ * What is covered. `screenshot` is a shot (the Galeria's picture, the name
+ * the row has kept); `clip` is its video.
+ */
 export type SpoilerCoverKind =
-  "review" | "session" | "comment" | "images" | "screenshot";
+  "review" | "session" | "comment" | "images" | "screenshot" | "clip";
 
 function coverTitle(kind: SpoilerCoverKind, lang: UiLang) {
   switch (kind) {
@@ -39,9 +43,16 @@ function coverTitle(kind: SpoilerCoverKind, lang: UiLang) {
     case "screenshot":
       return tri(
         lang,
-        "Esta captura contém spoilers",
-        "This screenshot contains spoilers",
-        "Esta captura contiene spoilers",
+        "Este shot contém spoilers",
+        "This shot contains spoilers",
+        "Este shot contiene spoilers",
+      );
+    case "clip":
+      return tri(
+        lang,
+        "Este clip contém spoilers",
+        "This clip contains spoilers",
+        "Este clip contiene spoilers",
       );
   }
 }

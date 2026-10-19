@@ -3,7 +3,10 @@
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
+  Eye,
+  EyeOff,
   Gamepad2,
+  Layers3,
   RotateCcw,
   Search,
 } from "lucide-react";
@@ -24,14 +27,16 @@ import {
 } from "@/features/lists/collection-toolbar-classes";
 
 /**
- * Filters for the screenshots workspace: a search, the game and the order.
+ * Filters for the Galeria: a search, the game, the spoilers and the order.
  *
- * Spoilers are filtered by the tabs above this alone. A "Spoilers" dropdown
- * here set the same address parameter as the tabs, under different words in
- * English, so the page had two controls for one question.
+ * The tabs above this choose the kind (Shots or Clips); the spoilers are a
+ * filter here, as the game and the order are. They were the tabs until the
+ * Galeria had two kinds, and one control per question still holds: nothing
+ * else on the page sets `spoilers`.
  *
  * Filters compose instead of replacing each other, so narrowing by game does
- * not silently discard the search someone typed.
+ * not silently discard the search someone typed, and the kind in the address
+ * rides along with every one of them.
  */
 export type ShotsFilterState = {
   game: string;
@@ -81,9 +86,9 @@ export function ShotsWorkspaceControls({
       className={collectionToolbarClass}
       aria-label={tri(
         lang,
-        "Filtros das capturas",
-        "Screenshot filters",
-        "Filtros de capturas",
+        "Filtros da galeria",
+        "Gallery filters",
+        "Filtros de la galería",
       )}
     >
       <form
@@ -98,9 +103,9 @@ export function ShotsWorkspaceControls({
         <label htmlFor="shots-query" className="sr-only">
           {tri(
             lang,
-            "Buscar capturas",
-            "Search screenshots",
-            "Buscar capturas",
+            "Buscar na galeria",
+            "Search the gallery",
+            "Buscar en la galería",
           )}
         </label>
         <input
@@ -120,12 +125,12 @@ export function ShotsWorkspaceControls({
         <SearchSubmit lang={lang} className="self-stretch" />
       </form>
 
-      {/* On a phone the game takes a row of its own, where a game's name
-          has the room, and the order follows on the next row whole ("Mais
-          recentes" was cut when the two shared one). From 621px they share
-          a row, and from 1024px they follow the search on its row while
-          they fit, as the other shelves' do (ShotsBodySkeleton waits in the
-          same rows). */}
+      {/* On a phone each select takes a row of its own: the game, where a
+          game's name has the room, then the spoilers, then the order whole
+          ("Mais recentes" was cut when two shared a row). From 621px they
+          share a row, and from 1024px they follow the search on its row
+          while they fit, as the other shelves' do (ShotsBodySkeleton waits
+          in the same rows). */}
       <div className={collectionFiltersClass}>
         {games.length > 1 && (
           <FilterSelect
@@ -139,6 +144,32 @@ export function ShotsWorkspaceControls({
             }
           />
         )}
+        <FilterSelect
+          className="max-sm:basis-full"
+          icon={<EyeOff size={14} aria-hidden />}
+          label={tri(lang, "Spoilers", "Spoilers", "Spoilers")}
+          value={state.spoilers}
+          options={[
+            {
+              value: "all",
+              label: t.all,
+              icon: <Layers3 size={14} aria-hidden />,
+            },
+            {
+              value: "safe",
+              label: tri(lang, "Sem spoiler", "Spoiler-free", "Sin spoiler"),
+              icon: <Eye size={14} aria-hidden />,
+            },
+            {
+              value: "spoilers",
+              label: tri(lang, "Com spoiler", "With spoilers", "Con spoiler"),
+              icon: <EyeOff size={14} aria-hidden />,
+            },
+          ]}
+          onChange={(value) =>
+            navigate({ spoilers: value === "all" ? null : value })
+          }
+        />
         <FilterSelect
           icon={
             state.order === "old" ? (
@@ -176,7 +207,12 @@ export function ShotsWorkspaceControls({
             )}
             onClick={() => {
               setQuery("");
-              shallowNavigate(pathname);
+              // Every filter goes; the tab the reader is on stays.
+              shallowNavigate(
+                params.get("kind") === "clips"
+                  ? `${pathname}?kind=clips`
+                  : pathname,
+              );
             }}
           >
             <RotateCcw size={14} aria-hidden />

@@ -231,7 +231,7 @@ their placeholders, open at that top too, in `listDetailPageClass`
 an edition's first line is its eyebrow (the year and the kind), its title
 under it.
 The workspaces' hero (`WorkspaceHero` on the
-library, lists, reviews, captures, wallet and awards) takes the same title,
+library, lists, reviews, gallery, wallet and awards) takes the same title,
 `heroTitleClass` being `pageHeadingClass` (the owner's decision of
 2026-10-18, "resolver tudo que tá errado e inconsistente"; it had a clamp of
 its own up to 42px, beside 30px titles on Settings and Arcade). The
@@ -379,7 +379,7 @@ hidden from screen readers beside the name it belongs to, and named by
 `label` where it stands alone.
 
 **Workspaces** (`components/shared/workspace-hero.tsx`). The pages of
-somebody's own things (Biblioteca, Listas, Avaliações, Capturas, Carteira,
+somebody's own things (Biblioteca, Listas, Avaliações, Galeria, Carteira,
 Premiações) are one frame (`workspacePageClass`), one hero (`WorkspaceHero`,
 waiting as `WorkspaceHeroSkeleton` in the same classes) and one body
 (`workspaceBodyClass`). The hero is a banner hero: the owner's banner under a
@@ -406,7 +406,7 @@ the page's loading state draws the same for each (`useOwnPageSkeleton`). A
 filter row on these pages, the awards' included, is `FilterSelect`, what it
 filters named inside the trigger and kept on a phone. A shelf's search and
 filters sit in one bordered panel under its tabs (2026-10-18), all four
-shelves (the captures', the library's, the lists' and the awards') through
+shelves (the gallery's, the library's, the lists' and the awards') through
 `collectionToolbarClass` (`lists/collection-toolbar-classes.ts`, with
 `CollectionSearch` in `lists/components/collection-toolbar.tsx`), at 12px
 corners, 9px in on a phone and 12px from 621px, with one 8px gap between
@@ -416,7 +416,7 @@ switch too, its halves across the row); from 1024px the selects sit on the
 search's row, centred on it, while they fit. The search box's button is
 `SearchSubmit` at its own 34px, the 4px around it, as in every search box.
 The awards' heading sits 28px under the panel (22px on a phone) and 14px
-over its cards, as the captures' does. A
+over its cards, as the gallery's does. A
 list card's picture is one frame whatever the list is
 (`listPreviewFrameClass`, in `list-preview-card.tsx`): a bordered panel the
 card's width at 5:2, never under 104px, with 7px under it, which a
@@ -511,15 +511,18 @@ of them instead of drawing a sixth look.
   Comments are plain text: their `||` marks hold words only. The editor
   highlights exactly what the renderer covers (`markdown/spoiler-syntax.ts`).
 - **The veil** is black and white over artwork (a scrim and a pill), never the
-  theme's tokens, whose "white" is near-black in light. On a capture's own
+  theme's tokens, whose "white" is near-black in light. On a shot's own
   page (decided 2026-10-16) a spoiler is not a cover row: the picture keeps
   its place and shape, blurred under a veil that also says what it covers and
   how to reveal it (`SpoilerVeil` with `title`, on a darker scrim so those
   words read over any picture), so a reveal moves nothing, and "Ocultar
-  spoilers" over the picture covers it again. A covered capture's
-  description is where a plain capture's is, in the card under the game,
+  spoilers" over the picture covers it again. A clip's page does the same
+  with its poster in the player's 16:9 frame, the player taking its place
+  once revealed, and behind a sensitive clip's cover there is no player at
+  all (nothing is fetched) until the cover is opened. A covered item's
+  description is where a plain item's is, in the card under the game,
   and is neither drawn nor read out until the picture (or a sensitive
-  capture's cover) is revealed; it goes again when it is covered
+  item's cover) is revealed; it goes again when it is covered
   (`ShotRevealScope`, decided 2026-10-17, so the page has one layout).
 - **One ask.** When a picture is both a spoiler and sensitive, the sensitive
   cover (or the veil's sensitive wording) is the only one, and says the
@@ -528,19 +531,20 @@ of them instead of drawing a sixth look.
   every page load starts covered. A spoiler review's title stays visible, so
   the review composer's hint asks authors to keep spoilers out of it.
 
-| Words                 | pt-BR                           | en                                | es                                |
-| --------------------- | ------------------------------- | --------------------------------- | --------------------------------- |
-| Cover title (review)  | Esta avaliação contém spoilers  | This review contains spoilers     | Esta reseña contiene spoilers     |
-| Cover title (session) | Esta sessão contém spoilers     | This session contains spoilers    | Esta sesión contiene spoilers     |
-| Cover title (comment) | Este comentário contém spoilers | This comment contains spoilers    | Este comentario contiene spoilers |
-| Cover title (images)  | Imagens com spoilers            | Spoiler images                    | Imágenes con spoilers             |
-| Cover title (capture) | Esta captura contém spoilers    | This screenshot contains spoilers | Esta captura contiene spoilers    |
-| Cover hint            | Toque / Clique para revelar     | Tap / Click to reveal             | Toca / Haz clic para revelar      |
-| Open row              | Ocultar spoilers                | Hide spoilers                     | Ocultar spoilers                  |
-| Inline mark           | Revelar spoiler                 | Reveal spoiler                    | Revelar spoiler                   |
-| Spoiler image         | Revelar imagem com spoiler      | Reveal spoiler image              | Revelar imagen con spoiler        |
-| Veil pill             | Spoiler / Conteúdo sensível     | Spoiler / Sensitive content       | Spoiler / Contenido sensible      |
-| Author switch         | Contém spoilers                 | Contains spoilers                 | Contiene spoilers                 |
+| Words                 | pt-BR                           | en                             | es                                |
+| --------------------- | ------------------------------- | ------------------------------ | --------------------------------- |
+| Cover title (review)  | Esta avaliação contém spoilers  | This review contains spoilers  | Esta reseña contiene spoilers     |
+| Cover title (session) | Esta sessão contém spoilers     | This session contains spoilers | Esta sesión contiene spoilers     |
+| Cover title (comment) | Este comentário contém spoilers | This comment contains spoilers | Este comentario contiene spoilers |
+| Cover title (images)  | Imagens com spoilers            | Spoiler images                 | Imágenes con spoilers             |
+| Cover title (shot)    | Este shot contém spoilers       | This shot contains spoilers    | Este shot contiene spoilers       |
+| Cover title (clip)    | Este clip contém spoilers       | This clip contains spoilers    | Este clip contiene spoilers       |
+| Cover hint            | Toque / Clique para revelar     | Tap / Click to reveal          | Toca / Haz clic para revelar      |
+| Open row              | Ocultar spoilers                | Hide spoilers                  | Ocultar spoilers                  |
+| Inline mark           | Revelar spoiler                 | Reveal spoiler                 | Revelar spoiler                   |
+| Spoiler image         | Revelar imagem com spoiler      | Reveal spoiler image           | Revelar imagen con spoiler        |
+| Veil pill             | Spoiler / Conteúdo sensível     | Spoiler / Sensitive content    | Spoiler / Contenido sensible      |
+| Author switch         | Contém spoilers                 | Contains spoilers              | Contiene spoilers                 |
 
 ## Motion
 
@@ -775,7 +779,7 @@ console's parties draw `Avatar`; `PartyAvatar`, `PersonAvatar`,
 directory's cards and the store page's panels are at 12px, the store page's
 card titles are `sectionTitleClass`, and the directory's search is the
 shared search box (44px, the field outline, the clear link and
-`SearchSubmit` inside it), as on Captures and the lists. So is the search
+`SearchSubmit` inside it), as on the Galeria and the lists. So is the search
 on the 404 for an address no route has (2026-10-18), whose own
 `.status-screen-search` rules, a field and a separate button that stacked
 on a phone, are gone.
@@ -908,22 +912,74 @@ could still style. The hero and the empty states are the shared pieces
 (`SearchHero`, `EmptyState`); the hero's search box and the rail still
 wear `catalog.css`.
 
-Captures (2026-10-16): the gallery (`/shots/[username]`), its filters, the
-publish form, the edit dialog (on the dialog skin), the capture's page and
-the shared `MediaLightbox` are utilities. The gallery's grid and tile and the
-page's three frames are class strings in `features/screenshots/
-screenshot-classes.ts`, read by the components and by their placeholders
-(`ShotsBodySkeleton`, `ContentDetailSkeleton kind="screenshot"`), so the two
-cannot drift. Tiles are 16:9 and cropped, two columns on a phone, three from
-`md`, four from `xl`, then as many as fit at about 17rem. A grid or a card
-draws a capture's small WebP through `shotThumbnail` (the whole picture when
-there is none) and `SafeImage`, which falls back to the whole picture when
-the small one fails; the capture's page and the viewer draw the whole one,
-and a tile's `img` names it in `data-context-src` for the context menu's "Ver
-imagem". `FilterSelect` keeps its name ("Jogo:") on a phone. The viewer zooms
-from the pointer (a click or a tap, a pinch, Ctrl and the wheel), pans by a
-drag, the wheel or two fingers, and takes + / - / 0; its maths is in
-`features/media/lightbox-view.ts`. `.media-lightbox-stage`,
+The Galeria (2026-10-19; the captures' pages since 2026-10-16): the gallery
+(`/gallery/[username]`), its filters, the publish form, the edit dialog (on
+the dialog skin), a shot's page (`/shot/[id]`), a clip's page
+(`/clip/[id]`) and the shared `MediaLightbox` are utilities. The gallery's
+grid and tile and the pages' three frames are class strings in
+`features/screenshots/screenshot-classes.ts`, read by the components and by
+their placeholders (`ShotsBodySkeleton`, `ContentDetailSkeleton` of kind
+`screenshot` or `clip`), so the two cannot drift. A shot's page and a clip's
+are one post (`ScreenshotPost`) with the picture or the player at the top.
+
+- **Addresses.** `/gallery/<username>` has two tabs, Shots (the default)
+  and Clips (`?kind=clips`), each with its count once the answer has one (a
+  replica on the build before clips sends none, and the tab shows no
+  number). `/gallery` alone is the signed-in shortcut to the reader's own.
+  The old `/shots` and `/shots/<username>` answer a 308 to `/gallery` and
+  `/gallery/<username>` from the proxy, query kept, and the profile's old
+  `/u/<username>/shots` goes straight to `/gallery/<username>`; robots keeps
+  the bare `/gallery` out, and the sitemap lists `/gallery/<username>`, a
+  clip at `/clip/<id>` and a shot at `/shot/<id>`. An id asked for at the
+  other kind's address (a clip at `/shot/`, a shot at `/clip/`) is sent on
+  with a temporary redirect (307, or the streamed redirect once a page has
+  started), from the metadata and from the page, so a crawler that reads
+  the head alone is sent on too. Not permanent: the id does belong to the
+  other address for good (a clip's kind is fixed once it exists), but an
+  answer during the roll from a replica that knows no kind sends every id
+  to `/shot/`, and a 308 cached from that answer would outlive it.
+- **Tiles.** Every picture is 16:9 and cropped, two columns on a phone,
+  three from `md`, four from `xl`, then as many as fit at about 17rem. A
+  grid or a card draws an item's small WebP through `shotThumbnail` (the
+  whole picture when there is none) and `SafeImage`, which falls back to the
+  whole picture when the small one fails; the page and the viewer draw the
+  whole one, and a tile's `img` names it in `data-context-src` for the
+  context menu's "Ver imagem". A clip's tile is its poster with the play
+  mark in its middle and its length (`0:42`) in the bottom right corner
+  (`ClipPlayMark`, `ClipDuration`: the game page's video mark, black and
+  white over the picture), the same marks the feed and a run's moments
+  draw. A tile's picture opens the viewer, where the grid's items are
+  stepped through in its order; the item's page is the viewer's header
+  link and the counts under the tile.
+- **Previews.** A clip plays muted under the pointer or the keyboard's
+  focus, only on a pointer that hovers (`(hover: hover) and (pointer:
+fine)`) and only for a reader who has not asked for less motion (the
+  site's switch or the system's), never under a veil and never behind the
+  open viewer. The tile's video has no source and `preload="none"` until
+  the preview starts, after 140ms of pointing, shows only once it plays,
+  and is emptied when the pointer leaves, so a grid of clips holds no
+  video. A finger never starts one: a phone has no player in the tile at
+  all.
+- **Covers.** A spoiler or a sensitive tile is veiled; its first press
+  reveals it where it is, as in the feed, and only then does it open (or
+  preview). The viewer's set leaves out what is still covered, so stepping
+  never lands on a picture nobody asked to see. A spoiler's words stay on
+  its page.
+- **The viewer.** It zooms a picture from the pointer (a click or a tap, a
+  pinch, Ctrl and the wheel), pans by a drag, the wheel or two fingers, and
+  takes + / - / 0; its maths is in `features/media/lightbox-view.ts`. A
+  clip is the browser's own player (`controls`, `playsInline`,
+  `preload="metadata"`, on its poster, no autoplay), with no zoom or pan;
+  it is keyed by the item, so stepping on unmounts it, and it is paused by
+  hand when the viewer closes. The arrows step the set unless the player
+  has the keyboard, where they seek it.
+- **A clip's page.** The player at the top in a 16:9 frame (a vertical
+  clip stands in its middle), on the poster, with native controls, no
+  autoplay; a clip whose file is gone keeps that frame for its "no longer
+  available" state, and one the browser cannot play says that instead.
+
+`FilterSelect` keeps its name ("Jogo:", "Spoilers:") on a phone, where each
+select has a row of its own. `.media-lightbox-stage`,
 `.media-lightbox-caption`, `.screenshot-gallery-*` and `.screenshot-game*`
 remain only as hooks for the specs. `screenshots/styles/journal.css` keeps
 the journal's rules, the server `.page-links` and the connection

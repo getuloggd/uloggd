@@ -58,7 +58,9 @@ const publicSegments = new Set([
   "awards",
   "library",
   "reviews",
-  "shots",
+  // The Galeria: shots and clips. `/shots`, its address until clips came,
+  // is answered by a redirect below, before this list is read.
+  "gallery",
   // A username wallet is a public collection, like a username library. The
   // bare /wallet shortcut stays authenticated below because it resolves the
   // viewer's own username.
@@ -71,6 +73,7 @@ const publicSegments = new Set([
   "journal",
   "review",
   "shot",
+  "clip",
   // Company pages are catalogue data, same as /game, nothing on them depends
   // on who is looking, so they stay reachable without an account.
   "company",
@@ -94,7 +97,8 @@ const publicSegments = new Set([
 // headers are already gone and notFound() can only mark the HTML noindex.
 /** Where each old `/u/:username/<tab>` now lives, under `/<workspace>/:username`. */
 const LEGACY_PROFILE_ROUTES: Record<string, string> = {
-  shots: "shots",
+  // Straight to the Galeria, not by way of `/shots`: one hop, not two.
+  shots: "gallery",
   lists: "lists",
   library: "library",
   activity: "reviews",
@@ -112,7 +116,7 @@ const knownSegments = new Set([
 ]);
 
 function isPrivateWorkspaceIndex(pathname: string, lang: string) {
-  return ["lists", "library", "reviews", "shots", "wallet"].some(
+  return ["lists", "library", "reviews", "gallery", "wallet"].some(
     (workspace) => pathname === `/${lang}/${workspace}`,
   );
 }
@@ -408,6 +412,17 @@ export async function proxy(request: NextRequest) {
   if (legacy) {
     const url = new URL(request.url);
     url.pathname = `/${lang}/${LEGACY_PROFILE_ROUTES[legacy[2]]}/${legacy[1]}`;
+    return NextResponse.redirect(url, 308);
+  }
+  // Capturas became the Galeria (2026-10-19): `/shots` and `/shots/:user`
+  // moved to `/gallery` and `/gallery/:user`, for good, with the query (a
+  // filtered link keeps its filter). Here for the reasons the profile's
+  // redirects are, and ahead of the 404 below, which no longer knows the
+  // segment. The bare `/gallery` then asks for a session, as `/shots` did.
+  const shots = new RegExp(`^/${lang}/shots(?:/([^/]+))?/?$`).exec(pathname);
+  if (shots) {
+    const url = new URL(request.url);
+    url.pathname = `/${lang}/gallery${shots[1] ? `/${shots[1]}` : ""}`;
     return NextResponse.redirect(url, 308);
   }
   // /developers is the developers' landing page; the documentation lives

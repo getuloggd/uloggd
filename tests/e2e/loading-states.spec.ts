@@ -5,6 +5,7 @@ import {
   createAccount,
   destroyAccount,
   fileReport,
+  giveClip,
   giveLibrary,
   giveScreenshot,
   makeStaff,
@@ -12,6 +13,7 @@ import {
   signIn,
   type TestAccount,
 } from "./fixtures/account";
+import { serveClipMedia } from "./fixtures/clip-media";
 
 test("a delayed library uses the actual card widths and gaps", async ({
   page,
@@ -570,9 +572,12 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
   // five reports filed on other accounts. The reader is somebody else with a
   // library and no reviews, who opens that list and the games: not staff, so
   // no removal control joins the list's buttons. A third account posts the
-  // screenshots the home page shows.
+  // shots the home page shows, and a clip, whose gallery and page are cases
+  // of their own.
   let owner: TestAccount | null = null;
   let reader: TestAccount | null = null;
+  let photographer: TestAccount | null = null;
+  let clipId: string | null = null;
   let listId: string | null = null;
   let awardId: string | null = null;
   let unplayedGame: number | null = null;
@@ -673,13 +678,20 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
       // The home page's community screenshots, from somebody of their own:
       // on the owner's or the reader's account they would join the profile
       // and the archives measured below.
-      const photographer = await createAccount("loadingshots");
+      photographer = await createAccount("loadingshots");
       accounts.push(photographer);
       for (const game of SHOT_GAMES)
         await giveScreenshot(photographer, {
           game,
-          description: "Uma captura para medir a troca do esqueleto.",
+          description: "Um shot para medir a troca do esqueleto.",
         });
+      // Of a game the home's shots already have, so no game page gains one.
+      clipId = (
+        await giveClip(photographer, {
+          game: SHOT_GAMES[0],
+          description: "Um clip para medir a troca do esqueleto.",
+        })
+      ).public_id;
 
       // The player counts as the catalogue sync would have them now.
       await rebuildCommunityStats();
@@ -869,6 +881,38 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
       landmarks: [reviewsLandmark, footerLandmark],
     },
     {
+      // The Galeria's Shots tab: the tabs, the panel of filters (the game,
+      // the spoilers and the order) and the heading over the grid, drawn
+      // where the gallery lands them.
+      name: "gallery",
+      path: () => `/pt-BR/gallery/${photographer!.username}`,
+      as: null,
+      landmarks: [
+        {
+          what: "the grid",
+          skeleton:
+            '.reviews-page[aria-busy="true"] [data-shelf-skeleton="gallery"] > :last-child',
+          page: '.reviews-page:not([aria-busy="true"]) .screenshot-gallery-grid',
+          edge: "top",
+        },
+      ],
+    },
+    {
+      // A clip's page: the 16:9 player where the skeleton's frame is, and
+      // the post beside it (from 1100px) or under it.
+      name: "a clip",
+      path: () => `/pt-BR/clip/${clipId}`,
+      as: null,
+      landmarks: [
+        {
+          what: "the post",
+          skeleton: 'main.content-detail-skeleton-clip [data-shot-part="card"]',
+          page: 'main.screenshot-page:not([aria-busy="true"]) [data-shot-part="card"]',
+          edge: "top",
+        },
+      ],
+    },
+    {
       name: "lists",
       path: () => `/pt-BR/lists/${owner!.username}`,
       as: "owner",
@@ -1001,6 +1045,9 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
         await page.setViewportSize(size);
         if (route.as === "owner") await signIn(context, owner!);
         if (route.as === "reader") await signIn(context, reader!);
+        // The clip's files, from the fixtures: a poster or a video that
+        // failed to load would be the unavailable state, not the page.
+        await serveClipMedia(page);
         const { shift, movers, drifts, fold } = await handOver(
           page,
           route.path(),

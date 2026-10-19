@@ -66,7 +66,7 @@ export function PlatformNavigation({
   const libraryHref = ownPage("library");
   const reviewsHref = ownPage("reviews");
   const listsHref = ownPage("lists");
-  const shotsHref = ownPage("shots");
+  const galleryHref = ownPage("gallery");
   const nav: SidebarNavigationItem[] = [
     {
       key: "home",
@@ -118,11 +118,13 @@ export function PlatformNavigation({
       requiresAuth: true,
       opensOnboarding: awaitsUsername,
     },
+    // The Galeria, shots and clips. Its key and icon keep the name they
+    // had, which tests and the overflow menu know it by.
     {
       key: "shots",
       icon: "shots",
-      label: t.screenshots,
-      href: shotsHref,
+      label: t.gallery,
+      href: galleryHref,
       requiresAuth: true,
       opensOnboarding: awaitsUsername,
     },
@@ -130,7 +132,7 @@ export function PlatformNavigation({
       key: "awards",
       icon: "awards",
       label: awardsLabel(lang),
-      // Like reviews, lists and screenshots: your own shelf, locked until
+      // Like reviews, lists and the gallery: your own shelf, locked until
       // you sign in. Published editions are found through the catalogue.
       href: ownPage("awards"),
       requiresAuth: true,
@@ -208,7 +210,7 @@ export function PlatformNavigation({
             library: d.nav.library,
             reviews: d.nav.reviews,
             lists: d.nav.lists,
-            screenshots: t.screenshots,
+            gallery: t.gallery,
             profile: d.nav.profile,
             signIn: d.actions.signIn,
             syncJourney: d.actions.syncJourney,

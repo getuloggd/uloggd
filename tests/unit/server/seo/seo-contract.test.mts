@@ -93,9 +93,10 @@ test("every indexable public page owns a complete social metadata bundle", async
     "lists/[id]/page.tsx",
     "review/[id]/page.tsx",
     "shot/[id]/page.tsx",
+    "clip/[id]/page.tsx",
     "library/[username]/page.tsx",
     "reviews/[username]/page.tsx",
-    "shots/[username]/page.tsx",
+    "gallery/[username]/page.tsx",
     "wallet/[username]/page.tsx",
     "u/[username]/page.tsx",
     "u/[username]/connections/page.tsx",
@@ -133,7 +134,7 @@ test("private shortcuts and account flows cannot inherit index=true", async () =
     "lists/page.tsx",
     "library/page.tsx",
     "reviews/page.tsx",
-    "shots/page.tsx",
+    "gallery/page.tsx",
     "wallet/page.tsx",
     "onboarding/username/page.tsx",
     "moderation/page.tsx",
@@ -156,11 +157,11 @@ test("private shortcuts and account flows cannot inherit index=true", async () =
 test("robots excludes every authenticated workspace shortcut", async () => {
   const source = await readFile(path.join(ROOT, "src/app/robots.ts"), "utf8");
   for (const segment of [
+    "gallery",
     "library",
     "lists",
     "login",
     "reviews",
-    "shots",
     "suspended",
     "wallet",
   ])
@@ -169,7 +170,7 @@ test("robots excludes every authenticated workspace shortcut", async () => {
 
 test("sitemap advertises each public profile collection and deduplicates URLs", async () => {
   const source = await readFile(path.join(ROOT, "src/app/sitemap.ts"), "utf8");
-  for (const segment of ["library", "reviews", "lists", "shots", "wallet"])
+  for (const segment of ["library", "reviews", "lists", "gallery", "wallet"])
     assert.match(source, new RegExp("`/" + segment + "/\\$\\{username\\}`"));
   assert.match(source, /function uniqueEntries/);
   assert.match(source, /return uniqueEntries\(\[/);

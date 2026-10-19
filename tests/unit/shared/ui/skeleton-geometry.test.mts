@@ -338,10 +338,10 @@ test("a named workspace title waits on two lines on a phone, every hero line at 
       /<WorkspaceHeroSkeleton named=\{!owner\} \/>/,
       file,
     );
-  // The gallery's, with the owner's "Publicar captura" under it on their own
-  // gallery.
+  // The Galeria's, with the owner's "Publicar na galeria" under it on their
+  // own gallery.
   assert.match(
-    await read(`${APP}/shots/[username]/loading.tsx`),
+    await read(`${APP}/gallery/[username]/loading.tsx`),
     /<WorkspaceHeroSkeleton named=\{!owner\} action=\{owner\} \/>/,
   );
   // The lists' and the awards' shelves, and the library.
@@ -455,7 +455,7 @@ test("a named workspace title is the two lines it waited in, whatever the name",
   // says "Sua" or "Suas" to its owner on one line, as the library did.
   for (const file of [
     `${APP}/reviews/[username]/page.tsx`,
-    `${APP}/shots/[username]/page.tsx`,
+    `${APP}/gallery/[username]/page.tsx`,
     `${APP}/wallet/[username]/page.tsx`,
     "src/features/awards/components/awards-shelf.tsx",
     "src/features/library/components/library-screen.tsx",

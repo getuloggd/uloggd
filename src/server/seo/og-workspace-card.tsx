@@ -10,7 +10,7 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
  * The card for one of somebody's workspaces: their library, their reviews,
- * their screenshots.
+ * their Galeria (shots and clips, counted together).
  *
  * One builder rather than three routes with the same body. They differ only in
  * which table is counted and what the eyebrow says, and three copies of a card
@@ -21,7 +21,7 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
  * already has protects nothing, while the number is exactly what the setting
  * is about.
  */
-export type WorkspaceKind = "library" | "reviews" | "shots";
+export type WorkspaceKind = "library" | "reviews" | "gallery";
 
 const WORKSPACES: Record<
   WorkspaceKind,
@@ -41,10 +41,10 @@ const WORKSPACES: Record<
     eyebrow: (lang) => tri(lang, "AVALIAÇÕES", "REVIEWS", "RESEÑAS"),
     label: (lang) => tri(lang, "AVALIAÇÕES", "REVIEWS", "RESEÑAS"),
   },
-  shots: {
+  gallery: {
     summary: "screenshots",
-    eyebrow: (lang) => tri(lang, "CAPTURAS", "SCREENSHOTS", "CAPTURAS"),
-    label: (lang) => tri(lang, "CAPTURAS", "SCREENSHOTS", "CAPTURAS"),
+    eyebrow: (lang) => tri(lang, "GALERIA", "GALLERY", "GALERÍA"),
+    label: (lang) => tri(lang, "MOMENTOS", "MOMENTS", "MOMENTOS"),
   },
 };
 

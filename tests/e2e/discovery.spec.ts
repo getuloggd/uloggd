@@ -346,12 +346,12 @@ test.describe("shelves that read your own library", () => {
     if (testInfo.project.name.startsWith("mobile")) return;
 
     // And on a desktop, the row that leads there is on show. Asserted
-    // alongside Capturas so a sidebar that failed to render entirely cannot
+    // alongside Galeria so a sidebar that failed to render entirely cannot
     // pass this by having neither.
     await page.goto("/pt-BR");
     await page.locator("main").first().waitFor({ state: "visible" });
     await expect(
-      page.getByRole("link", { name: "Capturas" }).first(),
+      page.getByRole("link", { name: "Galeria" }).first(),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Avaliações" }).first(),

@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { SessionEvent } from "@/features/activity/content-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { screenshotPath } from "@/features/screenshots/screenshot-kind";
 
 const MARKS = {
   NOTE: Pencil,
@@ -70,7 +71,13 @@ export function PlayTimeline({
                   <strong>{event.marker}</strong>
                 ) : event.kind === "SHOT" ? (
                   event.screenshot_public_id ? (
-                    <Link href={`/${lang}/shot/${event.screenshot_public_id}`}>
+                    // A session's moments are taken as pictures (a SHOT is
+                    // a shot); an id that is a clip's is sent on by `/shot/`.
+                    <Link
+                      href={screenshotPath(lang, {
+                        public_id: event.screenshot_public_id,
+                      })}
+                    >
                       {event.image_url && (
                         <Image
                           src={getMediaUrl(event.image_url)}
@@ -80,15 +87,15 @@ export function PlayTimeline({
                           sizes="104px"
                         />
                       )}
-                      <span>{t.screenshot}</span>
+                      <span>{t.shot}</span>
                     </Link>
                   ) : (
                     <span className="play-timeline-gone">
                       {tri(
                         lang,
-                        "Uma captura que não está visível",
-                        "A screenshot that is not visible",
-                        "Una captura que no está visible",
+                        "Um shot que não está visível",
+                        "A shot that is not visible",
+                        "Un shot que no está visible",
                       )}
                     </span>
                   )

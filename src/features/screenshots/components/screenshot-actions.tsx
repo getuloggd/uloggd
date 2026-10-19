@@ -40,8 +40,8 @@ import type { Visibility } from "@/features/privacy/visibility";
 import { ShotDescriptionField, ShotSelectField } from "./screenshot-fields";
 
 /**
- * The "..." on a capture's page: the author edits or deletes it, anybody
- * else signed in reports it.
+ * The "..." on a shot's or a clip's page: the author edits or deletes it,
+ * anybody else signed in reports it.
  *
  * Editing asks what publishing asked, with the same limits: the words, who
  * sees it, who may comment, and both marks, each either way. The sensitive
@@ -58,6 +58,8 @@ export function ScreenshotActions({
   shot: {
     id: string;
     publicId: string;
+    /** A clip: the same row and the same menu, named as a clip. */
+    clip?: boolean;
     ownerId: string;
     ownerUsername: string;
     description: string;
@@ -83,7 +85,7 @@ export function ScreenshotActions({
   const [armed, setArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  /** Opens on what the capture says now, not on an edit cancelled earlier. */
+  /** Opens on what the item says now, not on an edit cancelled earlier. */
   function edit() {
     setDescription(shot.description);
     setSpoilers(shot.spoilers);
@@ -134,7 +136,10 @@ export function ScreenshotActions({
       return;
     }
     requestXpRefresh(false);
-    router.push(`/${lang}/shots/${shot.ownerUsername}`);
+    // Back to the gallery's tab it was on.
+    router.push(
+      `/${lang}/gallery/${shot.ownerUsername}${shot.clip ? "?kind=clips" : ""}`,
+    );
     router.refresh();
   }
   if (!viewerId) return null;
@@ -180,12 +185,14 @@ export function ScreenshotActions({
             ) : (
               <DropdownMenu.Item onSelect={() => setReporting(true)}>
                 <Flag size={14} />{" "}
-                {tri(
-                  lang,
-                  "Denunciar captura",
-                  "Report screenshot",
-                  "Denunciar captura",
-                )}
+                {shot.clip
+                  ? tri(lang, "Denunciar clip", "Report clip", "Denunciar clip")
+                  : tri(
+                      lang,
+                      "Denunciar shot",
+                      "Report shot",
+                      "Denunciar shot",
+                    )}
               </DropdownMenu.Item>
             )}
           </DropdownMenu.Content>
@@ -212,12 +219,9 @@ export function ScreenshotActions({
           >
             <header className={dialogHeaderClass}>
               <Dialog.Title className={dialogTitleClass}>
-                {tri(
-                  lang,
-                  "Editar captura",
-                  "Edit screenshot",
-                  "Editar captura",
-                )}
+                {shot.clip
+                  ? tri(lang, "Editar clip", "Edit clip", "Editar clip")
+                  : tri(lang, "Editar shot", "Edit shot", "Editar shot")}
               </Dialog.Title>
               <Dialog.Close
                 className={dialogCloseClass}
@@ -241,12 +245,21 @@ export function ScreenshotActions({
                 value={description}
                 disabled={pending}
                 onChange={setDescription}
-                placeholder={tri(
-                  lang,
-                  "Conte o contexto da captura…",
-                  "Add context to the screenshot…",
-                  "Añade contexto a la captura…",
-                )}
+                placeholder={
+                  shot.clip
+                    ? tri(
+                        lang,
+                        "Conte o contexto do clip…",
+                        "Add context to the clip…",
+                        "Añade contexto al clip…",
+                      )
+                    : tri(
+                        lang,
+                        "Conte o contexto do shot…",
+                        "Add context to the shot…",
+                        "Añade contexto al shot…",
+                      )
+                }
               />
               <div className="grid gap-3 sm:grid-cols-2">
                 <ShotSelectField label={t.visibility}>

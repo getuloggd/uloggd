@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Expand, Eye, ImageOff } from "lucide-react";
+import { Expand, Eye, ImageOff, VideoOff } from "lucide-react";
 import { useRef, useState } from "react";
 import { MediaLightbox } from "@/features/media/components/media-lightbox";
 import { SafeImage } from "@/features/media/components/safe-image";
@@ -9,6 +9,7 @@ import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
+import { ClipDuration, ClipPlayMark } from "./clip-marks";
 import { ShotCover, useShotReveal } from "./shot-reveal";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -30,14 +31,16 @@ function ExpandMark() {
 }
 
 /**
- * A screenshot in the feed, opening full screen. A spoiler is revealed where
- * it is first (the veil goes on the first activation, and the button says so
- * until then); after that the same button opens the viewer. Opening the
- * viewer used to be the only way to see it, and the veil came back when the
- * viewer closed.
+ * A shot or a clip in the feed, opening full screen. A spoiler is revealed
+ * where it is first (the veil goes on the first activation, and the button
+ * says so until then); after that the same button opens the viewer. Opening
+ * the viewer used to be the only way to see it, and the veil came back when
+ * the viewer closed.
  *
- * The card draws the capture's small WebP when it has one (`thumbnail`, with
+ * The card draws the item's small WebP when it has one (`thumbnail`, with
  * the whole picture as its fallback); the viewer always opens the whole one.
+ * A clip (`video`) is its poster with the play mark and its length, and the
+ * viewer plays it, with its controls and its sound, from the poster.
  */
 export function ScreenshotLightbox({
   id,
@@ -47,22 +50,26 @@ export function ScreenshotLightbox({
   height,
   spoilers,
   alt,
+  video,
   lang,
 }: {
   id: string;
   url: string;
-  /** The small WebP and its size, when the capture has one. */
+  /** The small WebP and its size, when the item has one. */
   thumbnail?: { url: string; width: number; height: number } | null;
   width: number;
   height: number;
   spoilers: boolean;
   alt: string;
+  /** A clip's video and its length; `url` is then its poster. */
+  video?: { url: string; durationMs?: number | null } | null;
   lang: UiLang;
 }) {
   const t = uiText(lang);
   const [active, setActive] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
   const veiled = spoilers && !revealed;
+  const clip = Boolean(video);
 
   return (
     <>
@@ -71,24 +78,39 @@ export function ScreenshotLightbox({
         data-ui
         data-context-action="image"
         onClick={() => (veiled ? setRevealed(true) : setActive(0))}
+        aria-haspopup={veiled ? undefined : "dialog"}
         aria-label={
           veiled
-            ? tri(
-                lang,
-                "Revelar captura com spoiler",
-                "Reveal spoiler screenshot",
-                "Revelar captura con spoiler",
-              )
-            : tri(
-                lang,
-                "Abrir captura em tela cheia",
-                "Open screenshot full screen",
-                "Abrir captura a pantalla completa",
-              )
+            ? clip
+              ? tri(
+                  lang,
+                  "Revelar clip com spoiler",
+                  "Reveal spoiler clip",
+                  "Revelar clip con spoiler",
+                )
+              : tri(
+                  lang,
+                  "Revelar shot com spoiler",
+                  "Reveal spoiler shot",
+                  "Revelar shot con spoiler",
+                )
+            : clip
+              ? tri(
+                  lang,
+                  "Assistir ao clip em tela cheia",
+                  "Watch the clip full screen",
+                  "Ver el clip a pantalla completa",
+                )
+              : tri(
+                  lang,
+                  "Abrir shot em tela cheia",
+                  "Open shot full screen",
+                  "Abrir shot a pantalla completa",
+                )
         }
         className={cn(
           "group relative mt-1 block w-full max-w-120 overflow-hidden rounded-10 bg-inset p-0 text-left outline-1 -outline-offset-1 outline-white/9 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-          veiled ? "cursor-pointer" : "cursor-zoom-in",
+          veiled || clip ? "cursor-pointer" : "cursor-zoom-in",
         )}
       >
         <SafeImage
@@ -104,14 +126,30 @@ export function ScreenshotLightbox({
             veiled ? veiledPictureClass : "group-hover:scale-[1.015]",
           )}
         />
-        {veiled ? <SpoilerVeil lang={lang} /> : <ExpandMark />}
+        {veiled ? (
+          <SpoilerVeil lang={lang} />
+        ) : clip ? (
+          <ClipPlayMark size="lg" />
+        ) : (
+          <ExpandMark />
+        )}
+        {video && <ClipDuration ms={video.durationMs} lang={lang} />}
       </button>
       <MediaLightbox
-        items={[{ id, url, alt }]}
+        items={[
+          {
+            id,
+            url,
+            alt,
+            videoUrl: video?.url,
+            width,
+            height,
+          },
+        ]}
         active={active}
         onActiveChange={setActive}
         lang={lang}
-        title={t.screenshot}
+        title={clip ? t.clip : t.shot}
         unoptimized
       />
     </>
@@ -119,34 +157,55 @@ export function ScreenshotLightbox({
 }
 
 /**
- * What a capture's page shows in the picture's place when its file is gone:
- * the row has no picture, or the picture it names could not be loaded. The
- * author, the game, the words and the thread are all still there.
+ * What an item's page shows in its picture's or its player's place when the
+ * file is gone: the row has no picture (or no video), or what it names could
+ * not be loaded. The author, the game, the words and the thread are all
+ * still there. A clip's is the player's 16:9 frame, which its page's
+ * placeholder draws, so a clip that turns out to be gone moves nothing.
  */
-export function ShotUnavailable({ lang }: { lang: UiLang }) {
+export function ShotUnavailable({
+  lang,
+  clip = false,
+}: {
+  lang: UiLang;
+  clip?: boolean;
+}) {
+  const Icon = clip ? VideoOff : ImageOff;
   return (
-    <div className="grid min-h-60 place-content-center justify-items-center gap-2 bg-page p-6 text-center text-12 text-muted">
-      <ImageOff size={22} aria-hidden />
+    <div
+      className={cn(
+        "grid min-h-60 place-content-center justify-items-center gap-2 bg-page p-6 text-center text-12 text-muted",
+        clip && "aspect-video min-h-0",
+      )}
+    >
+      <Icon size={22} aria-hidden />
       <p className="m-0">
-        {tri(
-          lang,
-          "Esta imagem não está mais disponível.",
-          "This image is no longer available.",
-          "Esta imagen ya no está disponible.",
-        )}
+        {clip
+          ? tri(
+              lang,
+              "Este clip não está mais disponível.",
+              "This clip is no longer available.",
+              "Este clip ya no está disponible.",
+            )
+          : tri(
+              lang,
+              "Esta imagem não está mais disponível.",
+              "This image is no longer available.",
+              "Esta imagen ya no está disponible.",
+            )}
       </p>
     </div>
   );
 }
 
 /**
- * The picture on a capture's own page, as large as the column allows, and a
+ * The picture on a shot's own page, as large as the column allows, and a
  * press away from the full-screen viewer (zoom from the pointer, pan, the
  * + / - / 0 keys). It was a bare image: nothing opened it on the page, so on
  * a phone there was no way to look closer at all.
  *
- * A sensitive capture's cover is the page's, around this: by the time this
- * is on screen the reader has asked for it. A spoiler (`spoilers`) is veiled
+ * A sensitive shot's cover is the page's, around this: by the time this is
+ * on screen the reader has asked for it. A spoiler (`spoilers`) is veiled
  * here instead, where the picture is: blurred in its own box under the veil,
  * which says what it covers, so revealing it moves nothing. The first press
  * reveals it, the next opens the viewer, as in the feed; "Ocultar spoilers"
@@ -211,15 +270,15 @@ export function ShotViewer({
             veiled
               ? tri(
                   lang,
-                  "Revelar captura com spoiler",
-                  "Reveal spoiler screenshot",
-                  "Revelar captura con spoiler",
+                  "Revelar shot com spoiler",
+                  "Reveal spoiler shot",
+                  "Revelar shot con spoiler",
                 )
               : tri(
                   lang,
-                  "Abrir captura em tela cheia",
-                  "Open screenshot full screen",
-                  "Abrir captura a pantalla completa",
+                  "Abrir shot em tela cheia",
+                  "Open shot full screen",
+                  "Abrir shot a pantalla completa",
                 )
           }
           // The ring is drawn inside: the frame around the picture clips
@@ -248,9 +307,9 @@ export function ShotViewer({
               lang={lang}
               title={tri(
                 lang,
-                "Esta captura contém spoilers",
-                "This screenshot contains spoilers",
-                "Esta captura contiene spoilers",
+                "Este shot contém spoilers",
+                "This shot contains spoilers",
+                "Este shot contiene spoilers",
               )}
             />
           ) : (

@@ -3,7 +3,9 @@
 import * as Dialog from "@/components/ui/dialog";
 import { rootVeilClass } from "@/components/ui/dialog-skin";
 import Image from "next/image";
+import Link from "next/link";
 import {
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -45,6 +47,23 @@ export type LightboxItem = {
    * pages loading at once.
    */
   youtubeId?: string;
+  /**
+   * A clip: the video played in the viewer, `url` being its poster. The
+   * browser's own player, with its controls, so nothing zooms or pans it;
+   * it waits on its poster until it is played, and stops when the viewer
+   * moves on or closes.
+   */
+  videoUrl?: string;
+  /** The video's display size, so its box is the right shape before it loads. */
+  width?: number;
+  height?: number;
+  /**
+   * The item's own page (a shot's, a clip's), linked from the header with
+   * `hrefLabel` as its name. A gallery's viewer is a way through the
+   * pictures; the page is where the words and the conversation are.
+   */
+  href?: string;
+  hrefLabel?: string;
 };
 
 /** Where a YouTube video plays inside the site, without its tracking cookies. */
@@ -77,8 +96,12 @@ const overImageButtonClass = cn(
 );
 
 /**
- * Shared cinematic viewer for game media, community screenshots, covers and
- * profile pictures.
+ * Shared cinematic viewer for game media, the Galeria's shots and clips,
+ * covers and profile pictures.
+ *
+ * A clip plays in the browser's own player, keyed by the item, so a set of
+ * shots and clips steps through both with the same arrows and strip; the
+ * arrows step the set unless the player itself has the keyboard.
  *
  * A picture can be looked into: a click or a tap zooms in where it lands, a
  * drag (or the wheel, or two fingers) moves around it, a pinch or Ctrl and
@@ -134,10 +157,14 @@ export function MediaLightbox({
     | null
   >(null);
   const zoomed = view.scale > 1;
+  // The clip on screen, paused by hand when the viewer moves on or closes:
+  // the dialog's closing transition keeps it mounted, and playing, for a
+  // moment after it has been dismissed.
+  const player = useRef<HTMLVideoElement>(null);
   // A set that mixes pictures and videos is walked as "media"; one of
   // pictures only keeps the words it always had.
-  const mixed = items.some((item) => item.youtubeId);
-  const picture = current && !current.youtubeId;
+  const mixed = items.some((item) => item.youtubeId || item.videoUrl);
+  const picture = current && !current.youtubeId && !current.videoUrl;
   // The footer says what the header does not: where you are in a set, or a
   // caption that is not the title again. With a single picture captioned
   // with the title, it repeated it under the picture.
@@ -154,6 +181,7 @@ export function MediaLightbox({
   }
   const move = (direction: number) => {
     if (active === null || items.length < 2) return;
+    player.current?.pause();
     reset();
     setNatural(null);
     onActiveChange((active + direction + items.length) % items.length);
@@ -320,6 +348,7 @@ export function MediaLightbox({
       open={Boolean(current)}
       onOpenChange={(open) => {
         if (!open) {
+          player.current?.pause();
           reset();
           setNatural(null);
           onActiveChange(null);
@@ -346,6 +375,9 @@ export function MediaLightbox({
           )}
           aria-describedby={subtitle ? subtitleId : undefined}
           onKeyDown={(event) => {
+            // A clip's player has the keyboard while it has focus: there
+            // the arrows seek it and the space plays it, as in any player.
+            if (event.target instanceof HTMLVideoElement) return;
             if (event.key === "ArrowLeft") move(-1);
             else if (event.key === "ArrowRight") move(1);
             else if (!picture || event.ctrlKey || event.metaKey || event.altKey)
@@ -372,6 +404,21 @@ export function MediaLightbox({
               )}
             </div>
             <div className="flex flex-none gap-2">
+              {current?.href && (
+                <Link
+                  href={current.href}
+                  prefetch={false}
+                  data-ui
+                  className={headerButtonClass}
+                  aria-label={current.hrefLabel ?? title}
+                  onClick={() => {
+                    player.current?.pause();
+                    onActiveChange(null);
+                  }}
+                >
+                  <ArrowUpRight size={18} aria-hidden />
+                </Link>
+              )}
               {current?.youtubeId ? (
                 <a
                   href={`https://www.youtube.com/watch?v=${current.youtubeId}`}
@@ -388,7 +435,7 @@ export function MediaLightbox({
                 >
                   <ExternalLink size={18} aria-hidden />
                 </a>
-              ) : current ? (
+              ) : current && !current.videoUrl ? (
                 <>
                   <a
                     href={current.url}
@@ -459,6 +506,30 @@ export function MediaLightbox({
                 title={current.label ?? current.alt ?? title}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
+              />
+            </div>
+          ) : current?.videoUrl ? (
+            <div
+              className="media-lightbox-stage relative min-h-0 overflow-hidden bg-[radial-gradient(circle,var(--console-inset),var(--console-black))] outline-none"
+              data-media="video"
+              tabIndex={-1}
+            >
+              {/* Keyed by the item, so walking on unmounts this one (which
+                  stops it) instead of handing the next clip a player that
+                  is still running. No autoplay: the viewer opens on the
+                  poster, and the reader plays it. */}
+              <video
+                key={current.id}
+                ref={player}
+                className="absolute inset-0 size-full bg-transparent object-contain"
+                src={current.videoUrl}
+                poster={current.url}
+                width={current.width}
+                height={current.height}
+                controls
+                playsInline
+                preload="metadata"
+                aria-label={current.alt ?? title}
               />
             </div>
           ) : (
@@ -611,12 +682,13 @@ export function MediaLightbox({
                         "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
                       )}
                       aria-label={
-                        item.youtubeId
+                        item.youtubeId || item.videoUrl
                           ? `${tri(lang, "Ver vídeo", "Watch video", "Ver vídeo")}: ${item.label ?? item.alt ?? index + 1}`
                           : `${tri(lang, "Ver imagem", "View image", "Ver imagen")} ${index + 1}`
                       }
                       aria-current={active === index ? "true" : undefined}
                       onClick={() => {
+                        if (index !== active) player.current?.pause();
                         reset();
                         if (index !== active) setNatural(null);
                         onActiveChange(index);
@@ -630,7 +702,7 @@ export function MediaLightbox({
                         unoptimized={unoptimized || Boolean(item.youtubeId)}
                         className="object-cover"
                       />
-                      {item.youtubeId && (
+                      {(item.youtubeId || item.videoUrl) && (
                         <Play
                           size={14}
                           fill="currentColor"

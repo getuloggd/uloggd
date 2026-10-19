@@ -41,7 +41,7 @@ test("document and client navigation policies allow the site's actual connection
       `/pt-BR/u/${account.username}`,
       "/pt-BR/lists",
       "/pt-BR/awards",
-      "/pt-BR/shots",
+      "/pt-BR/gallery",
       "/pt-BR/wallet",
       "/pt-BR/settings",
     ]) {

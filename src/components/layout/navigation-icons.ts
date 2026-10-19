@@ -36,6 +36,7 @@ export const NAVIGATION_ICONS: Record<string, LucideIcon> = {
   star: Star,
   list: ListTree,
   journal: NotebookPen,
+  // The Galeria (its item still keyed "shots").
   shots: Images,
   wallet: Wallet,
   awards: Trophy,
