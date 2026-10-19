@@ -93,7 +93,7 @@ Do not place new product code in `shared` merely because two components use it. 
 
 Keep `"use client"` before imports in client modules. Preserve `server-only` on credential-bearing and request-only implementations. Pure serializable types do not need a runtime guard. The browser uses the site's API for data and Better Auth's native endpoints for authentication.
 
-Media processing stays in `server/media`; the current S3 implementation stays in `integrations/square`. Browser-safe media URLs, animation checks, upload preparation and error labels stay in `features/media`. Cache policy and bounded storage contracts stay in `server/cache`; Redis commands, compression and connection behavior stay in `integrations/redis`. No cache deadlines, limits, eviction policies, image formats or validation thresholds were changed.
+Media processing stays in `server/media`; the current S3 implementation stays in `integrations/square`. Browser-safe media URLs, animation checks, upload preparation and error labels stay in `features/media`, and so does the browser clip encoder (`features/media/clip-encoder`, described in `media.md`). Cache policy and bounded storage contracts stay in `server/cache`; Redis commands, compression and connection behavior stay in `integrations/redis`. No cache deadlines, limits, eviction policies, image formats or validation thresholds were changed.
 
 ## Styles and cascade
 
