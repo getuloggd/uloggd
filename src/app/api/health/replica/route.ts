@@ -1,4 +1,5 @@
 import { catalogSearchStatus } from "@/features/catalog/server/persistent-catalog";
+import { loadMediaNative } from "@/integrations/media-native/native";
 import { catalogRedis } from "@/integrations/redis/catalog-redis-client";
 import {
   HEALTH_HEADERS,
@@ -38,13 +39,15 @@ async function answers(probe: () => Promise<unknown>) {
  * the rolling deploy on each application's own address, and by operators.
  * Cheap: one indexed read per database, a Redis lookup and, until each
  * database has what this build needs, one system catalogue read on it, all
- * with a deadline; no IGDB, no warm cache needed. 503 only when the replica
- * cannot serve, or runs a build a product or catalogue migration has not
- * reached.
+ * with a deadline; no IGDB, no warm cache needed. The first answer also
+ * loads the uloggd-media module, whose self test decodes two built-in clips
+ * in a few milliseconds; later ones reuse the result. 503 only when the
+ * replica cannot serve, or runs a build a product or catalogue migration
+ * has not reached.
  */
 export async function GET() {
   const search = catalogSearchStatus();
-  const [database, databaseSchema, catalog, catalogSchema, redis] =
+  const [database, databaseSchema, catalog, catalogSchema, redis, clips] =
     await Promise.all([
       answers(authDatabaseAnswers),
       answers(databaseSchemaAnswers),
@@ -53,6 +56,7 @@ export async function GET() {
       process.env.REDIS_URL
         ? answers(() => catalogRedis().hmGet("{uloggd:health}:probe", ["x"]))
         : Promise.resolve(null),
+      answers(() => loadMediaNative()),
     ]);
   const checks = {
     database,
@@ -61,6 +65,7 @@ export async function GET() {
     catalogSchema,
     redis,
     search: { engine: search.engine, index: search.index?.state ?? null },
+    clips,
   };
   const status = classifyReplica(checks);
   const instance = instanceInfo();

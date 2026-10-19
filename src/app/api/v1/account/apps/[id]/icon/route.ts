@@ -15,6 +15,10 @@ import {
   InvalidProfileImageError,
   screenProfileImage,
 } from "@/server/media/server-image-screening";
+import {
+  declaresBodyOver,
+  IMAGE_UPLOAD_BODY_BYTES,
+} from "@/server/api/upload-size";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,6 +46,8 @@ export const POST = apiRoute({
     if (!(await db((client) => readApp(client, id))))
       throw new ApiFailure("not_found", "No app of yours with that id.");
 
+    if (declaresBodyOver(request, IMAGE_UPLOAD_BODY_BYTES))
+      throw new ApiFailure("invalid_request", "The image is too large.");
     let image: FormDataEntryValue | null;
     try {
       image = (await request.formData()).get("image");

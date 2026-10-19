@@ -236,6 +236,38 @@ async function classifyAnimation(processed: Buffer, onFrame?: () => void) {
   };
 }
 
+/**
+ * Classify frames decoded from something about to be published, a clip's
+ * keyframes and its poster (user-clip.ts): each with the views a picture
+ * gets, in order, stopping at the first sensitive one. Identical frames,
+ * and identical model inputs across them, are classified once. Runs in the
+ * caller's slot (the clip slot), not the image one.
+ */
+export async function classifyFrames(frames: ScreeningFrame[]) {
+  const started = performance.now();
+  let screeningInputs = 0;
+  const seen = new Set<string>();
+  const seenInputs = new Set<string>();
+  const metrics = () => ({
+    screenMs: Math.round(performance.now() - started),
+    screeningInputs,
+    frames: seen.size,
+  });
+  for (const frame of frames) {
+    const digest = createHash("sha256").update(frame.data).digest("hex");
+    if (seen.has(digest)) continue;
+    seen.add(digest);
+    const verdict = await classifyNormalizedImage(frame, seenInputs, () => {
+      screeningInputs++;
+    });
+    if (verdict.sensitive) return { verdict, metrics: metrics() };
+  }
+  return {
+    verdict: { sensitive: false, reason: null, checked: true },
+    metrics: metrics(),
+  };
+}
+
 /** Classify the exact bytes that an upload route is about to publish. */
 export async function classifyPublishedImage(processed: Buffer) {
   const release = await acquireImageSlot({ timeoutMs: 2000, maxQueued: 2 });

@@ -39,6 +39,10 @@ import {
   screenProfileImage,
 } from "@/server/media/server-image-screening";
 import { createHash } from "node:crypto";
+import {
+  declaresBodyOver,
+  IMAGE_UPLOAD_BODY_BYTES,
+} from "@/server/api/upload-size";
 
 export const runtime = "nodejs";
 
@@ -69,6 +73,8 @@ export async function POST(request: Request) {
   if (!squareBlobConfigured())
     return Response.json({ error: "upload_unavailable" }, { status: 503 });
 
+  if (declaresBodyOver(request, IMAGE_UPLOAD_BODY_BYTES))
+    return Response.json({ error: "too_large" }, { status: 400 });
   let input: FormData;
   try {
     input = await request.formData();

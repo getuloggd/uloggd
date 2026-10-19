@@ -4,6 +4,7 @@ import {
   createBlobStore,
   OWN_MEDIA_PREFIX,
   type BlobTransport,
+  type StoredClipInput,
   type StoredImageInput,
 } from "./blob-storage-core";
 import type { UserImageKind } from "@/server/media/user-image";
@@ -41,6 +42,19 @@ export async function uploadImage(
 ) {
   return createBlobStore(backend, bucket()).upload(image, userId, kind);
 }
+/**
+ * A processed clip's video, poster and thumbnail under `clips/<owner>/`,
+ * all three or none (blob-storage-core.ts). The caller rolls the three keys
+ * back (media-cleanup.ts, rollbackMedia) when the row is not written.
+ */
+export async function uploadClip(
+  clip: StoredClipInput,
+  userId: string,
+  backend: BlobTransport = storage(),
+) {
+  return createBlobStore(backend, bucket()).uploadClip(clip, userId);
+}
+/** Deletes an owned key under any of this application's prefixes, clips included. */
 export async function removeImage(
   key: string | null,
   userId: string,

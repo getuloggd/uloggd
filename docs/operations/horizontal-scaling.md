@@ -51,6 +51,9 @@ a second replica safe to add; adding it is a manual step (the last section).
 | Qirvox index and snapshot                   | Process memory, `QIRVOX_DIR` on disk                       | B     | Derived from PostgreSQL; each process builds or opens its own and syncs every minute                          |
 | Connection pools, log throttles             | Process                                                    | B     |                                                                                                               |
 | Media                                       | Square Cloud Blob                                          | A     | Nothing user-uploaded is written to local disk                                                                |
+| Clip uploads                                | Square Cloud Blob (`clips/`), PostgreSQL rows and quotas   | A     | Checked, remuxed and decoded in the request's memory, never on disk; see `square-blob-media.md`, "Clips"      |
+| Clip processing slot                        | Process (one clip per worker)                              | B     | A concurrency gate, not state: a clip that finds it taken is answered 503 `busy` and sent again               |
+| uloggd-media module and its self test       | Process memory                                             | B     | Loaded once per process from `media-native/node`; the self test's answer is `checks.clips`                    |
 
 A: shared and safe with N replicas. B: local, disposable, rebuilt on start.
 
@@ -182,8 +185,10 @@ in `src/server/health/health-probes.ts`), or the catalogue a table this
 build writes (`checks.catalogSchema: false`). Each schema probe is a system
 catalogue read until it first answers true, then an answer kept in that
 process's memory, a cache only: a migration is never undone under a running
-build. `degraded` (200) means it serves with less: Redis unreachable, or
-Qirvox not ready and search on PostgreSQL. It never includes hosts, errors
+build. `degraded` (200) means it serves with less: Redis unreachable,
+Qirvox not ready and search on PostgreSQL, or clip uploads refused because
+the uloggd-media module did not load or decode its self test
+(`checks.clips: false`). It never includes hosts, errors
 or credentials.
 
 Qirvox reports `indexVersion` (when the base index was built),

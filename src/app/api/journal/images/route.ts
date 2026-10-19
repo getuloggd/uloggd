@@ -28,6 +28,10 @@ import { ImageProcessingBusyError } from "@/server/media/image-processing";
 import { sameOrigin } from "@/server/api/same-origin";
 import { staleViewer } from "@/server/api/stale-viewer";
 import { classifyPublishedImage } from "@/server/media/server-image-screening";
+import {
+  declaresBodyOver,
+  IMAGE_UPLOAD_BODY_BYTES,
+} from "@/server/api/upload-size";
 
 export const runtime = "nodejs";
 
@@ -73,6 +77,8 @@ export async function POST(request: Request) {
   if (!squareBlobConfigured())
     return Response.json({ error: "upload_unavailable" }, { status: 503 });
 
+  if (declaresBodyOver(request, IMAGE_UPLOAD_BODY_BYTES))
+    return Response.json({ error: "invalid_input" }, { status: 400 });
   const input = await request.formData();
   const image = input.get("image");
   const entryId = String(input.get("entryId") ?? "");

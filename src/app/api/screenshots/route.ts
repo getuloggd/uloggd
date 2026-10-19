@@ -28,6 +28,10 @@ import { sameOrigin } from "@/server/api/same-origin";
 import { staleViewer } from "@/server/api/stale-viewer";
 import { classifyPublishedImage } from "@/server/media/server-image-screening";
 import { contentKey } from "@/shared/utils/public-id";
+import {
+  declaresBodyOver,
+  IMAGE_UPLOAD_BODY_BYTES,
+} from "@/server/api/upload-size";
 
 export const runtime = "nodejs";
 
@@ -44,6 +48,8 @@ export async function POST(request: Request) {
   const stale = staleViewer(request, user.id);
   if (stale) return stale;
 
+  if (declaresBodyOver(request, IMAGE_UPLOAD_BODY_BYTES))
+    return Response.json({ error: "invalid_input" }, { status: 400 });
   const input = await request.formData();
   const image = input.get("image");
   // A screenshot draft already holds its processed, screened image. Publishing

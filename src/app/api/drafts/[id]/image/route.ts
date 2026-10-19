@@ -19,6 +19,10 @@ import { sameOrigin } from "@/server/api/same-origin";
 import { staleViewer } from "@/server/api/stale-viewer";
 import { classifyPublishedImage } from "@/server/media/server-image-screening";
 import { contentKey } from "@/shared/utils/public-id";
+import {
+  declaresBodyOver,
+  IMAGE_UPLOAD_BODY_BYTES,
+} from "@/server/api/upload-size";
 
 export const runtime = "nodejs";
 
@@ -51,6 +55,8 @@ export async function POST(
   if (!draft || draft.kind !== "screenshot")
     return Response.json({ error: "not_found" }, { status: 404 });
 
+  if (declaresBodyOver(request, IMAGE_UPLOAD_BODY_BYTES))
+    return Response.json({ error: "invalid_input" }, { status: 400 });
   const input = await request.formData();
   const image = input.get("image");
   if (

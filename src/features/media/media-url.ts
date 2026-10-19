@@ -1,6 +1,12 @@
-/** Own media is stored as immutable keys; legacy and identity-provider URLs remain readable. */
+/**
+ * Own media is stored as immutable keys; legacy and identity-provider URLs
+ * remain readable. `<prefix>/<owner uuid>/<uuid>.<extension>`: pictures are
+ * AVIF or WebP under every prefix; a clip's video (WebM or MP4) is accepted
+ * under `clips/` only, beside its AVIF poster and WebP thumbnail. The owner
+ * is the second group.
+ */
 export const MEDIA_KEY =
-  /^(avatars|banners|screenshots|journal|layout)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(avif|webp)$/i;
+  /^(?!(?:avatars|banners|screenshots|journal|layout)\/.*\.(?:webm|mp4)$)(avatars|banners|screenshots|journal|layout|clips)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(avif|webp|webm|mp4)$/i;
 export const LEGACY_MEDIA_URL = /^https:\/\/(?:cdn\.)?imgchest\.com\//i;
 
 export function mediaBaseUrl() {
