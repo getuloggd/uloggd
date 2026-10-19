@@ -106,3 +106,55 @@ test("the recipient is named under the sentence, in the recipient's language", (
     "Ana started following you",
   );
 });
+
+test("a gallery notice says shot or clip by the item's kind", () => {
+  // A clip is a row of the screenshots table, so its notices have the
+  // screenshot kinds; the sender passes which one it is.
+  assert.equal(
+    pushMessage("screenshot_like", "Ana", "Celeste", "pt-BR", null, "clip")
+      .body,
+    "Ana curtiu seu clip",
+  );
+  assert.equal(
+    pushMessage("screenshot_comment", "Ana", null, "es", null, "clip").body,
+    "Ana comentó en tu clip",
+  );
+  // Without a kind (a sender on the build before clips) it reads as a shot.
+  assert.equal(
+    pushMessage("screenshot_like", "Ana", "Celeste", "en").body,
+    "Ana liked your shot",
+  );
+  // A removal names the kind when the sender read it, the gallery otherwise.
+  assert.equal(
+    pushMessage(
+      "moderation_screenshot_removed",
+      null,
+      null,
+      "pt-BR",
+      null,
+      "shot",
+    ).body,
+    "Um shot seu foi removido pela moderação",
+  );
+  assert.equal(
+    pushMessage("moderation_screenshot_removed", null, null, "en", null, "clip")
+      .body,
+    "A clip of yours was removed by moderation",
+  );
+  assert.match(
+    pushMessage("moderation_screenshot_removed", null, null, "es").body,
+    /galería/,
+  );
+  // Nothing else changes with the kind.
+  assert.equal(
+    pushMessage("review_like", "Ana", null, "en", null, "clip").body,
+    "Ana liked your review",
+  );
+  for (const kind of ["screenshot_like", "screenshot_comment"] as const)
+    for (const lang of ["pt-BR", "en", "es"] as const)
+      assert.doesNotMatch(
+        pushMessage(kind, "Ana", null, lang).body,
+        /captur|screenshot/i,
+        `${kind}/${lang} still names a capture`,
+      );
+});

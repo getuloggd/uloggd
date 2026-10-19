@@ -204,21 +204,21 @@ function moderationCopy(kind: string, lang: Locale) {
         icon: ShieldAlert,
         line: tri(
           lang,
-          "removeu uma captura sua",
-          "removed one of your screenshots",
-          "eliminó una captura tuya",
+          "removeu algo da sua galeria",
+          "removed something from your gallery",
+          "eliminó algo de tu galería",
         ),
         title: tri(
           lang,
-          "Captura removida pela moderação",
-          "Screenshot removed by moderation",
-          "Captura eliminada por moderación",
+          "Removido da galeria pela moderação",
+          "Removed from your gallery by moderation",
+          "Eliminado de tu galería por moderación",
         ),
         body: tri(
           lang,
-          "A captura deixou de aparecer publicamente.",
-          "The screenshot is no longer public.",
-          "La captura ha dejado de aparecer públicamente.",
+          "O shot ou clip deixou de aparecer publicamente.",
+          "The shot or clip is no longer public.",
+          "El shot o clip ha dejado de aparecer públicamente.",
         ),
       };
     default:
@@ -575,6 +575,10 @@ export function NotificationCenter({
                     : `/${lang}`;
                   // Nowhere to go means the post is gone or out of reach.
                   // The words still stand; only the link falls back.
+                  // A clip's notice leads to its page, `clip/<id>`, and its
+                  // words say clip; one from a build before clips leads to a
+                  // shot's page and reads as a shot.
+                  const clip = item.path?.startsWith("clip/") ?? false;
                   const href = item.path
                     ? `/${lang}/${item.path}`
                     : arcade
@@ -659,14 +663,22 @@ export function NotificationCenter({
                                       : item.kind === "profile_comment_like"
                                         ? labels.profileCommentLike
                                         : item.kind === "screenshot_like"
-                                          ? labels.screenshotLike
+                                          ? clip
+                                            ? labels.clipLike
+                                            : labels.screenshotLike
                                           : item.kind === "screenshot_comment"
                                             ? item.is_reply
-                                              ? labels.screenshotReply
-                                              : labels.screenshotComment
+                                              ? clip
+                                                ? labels.clipReply
+                                                : labels.screenshotReply
+                                              : clip
+                                                ? labels.clipComment
+                                                : labels.screenshotComment
                                             : item.kind ===
                                                 "screenshot_comment_like"
-                                              ? labels.screenshotCommentLike
+                                              ? clip
+                                                ? labels.clipCommentLike
+                                                : labels.screenshotCommentLike
                                               : item.kind === "journal_like"
                                                 ? labels.journalLike
                                                 : item.kind === "post_comment"

@@ -1,3 +1,4 @@
+import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
 /**
@@ -73,9 +74,9 @@ const BODY: Record<PushKind, Copy> = {
     es: "le gustó tu registro",
   },
   screenshot_like: {
-    pt: "curtiu sua captura",
-    en: "liked your screenshot",
-    es: "le gustó tu captura",
+    pt: "curtiu seu shot",
+    en: "liked your shot",
+    es: "le gustó tu shot",
   },
   profile_comment: {
     pt: "comentou no seu perfil",
@@ -88,9 +89,9 @@ const BODY: Record<PushKind, Copy> = {
     es: "le gustó tu comentario",
   },
   screenshot_comment: {
-    pt: "comentou na sua captura",
-    en: "commented on your screenshot",
-    es: "comentó en tu captura",
+    pt: "comentou no seu shot",
+    en: "commented on your shot",
+    es: "comentó en tu shot",
   },
   screenshot_comment_like: {
     pt: "curtiu seu comentário",
@@ -117,10 +118,12 @@ const BODY: Record<PushKind, Copy> = {
     en: "A comment of yours was removed by moderation",
     es: "Un comentario tuyo fue eliminado por moderación",
   },
+  // Said without the kind, for a notice whose item could not be read: the
+  // kind's own words are in CLIP_BODY and SHOT_REMOVED below.
   moderation_screenshot_removed: {
-    pt: "Uma captura sua foi removida pela moderação",
-    en: "A screenshot of yours was removed by moderation",
-    es: "Una captura tuya fue eliminada por moderación",
+    pt: "Algo da sua galeria foi removido pela moderação",
+    en: "Something in your gallery was removed by moderation",
+    es: "Algo de tu galería fue eliminado por moderación",
   },
   moderation_review_removed: {
     pt: "Uma avaliação sua foi removida pela moderação",
@@ -177,6 +180,37 @@ const BODY: Record<PushKind, Copy> = {
     en: "Your game was hidden on Arcade. The portal says why",
     es: "Tu juego se ocultó en Arcade. El portal dice por qué",
   },
+};
+
+/**
+ * A clip is a row of `public.screenshots`, so its notices have the
+ * screenshot kinds and the kind alone cannot tell a clip from a shot: the
+ * sender passes the item's kind (`pushMessage`'s `media`), and these are a
+ * clip's words where they differ from a shot's. A like on a comment says
+ * "comentário" for both.
+ */
+const CLIP_BODY: Partial<Record<PushKind, Copy>> = {
+  screenshot_like: {
+    pt: "curtiu seu clip",
+    en: "liked your clip",
+    es: "le gustó tu clip",
+  },
+  screenshot_comment: {
+    pt: "comentou no seu clip",
+    en: "commented on your clip",
+    es: "comentó en tu clip",
+  },
+  moderation_screenshot_removed: {
+    pt: "Um clip seu foi removido pela moderação",
+    en: "A clip of yours was removed by moderation",
+    es: "Un clip tuyo fue eliminado por moderación",
+  },
+};
+
+const SHOT_REMOVED: Copy = {
+  pt: "Um shot seu foi removido pela moderação",
+  en: "A shot of yours was removed by moderation",
+  es: "Un shot tuyo fue eliminado por moderación",
 };
 
 /**
@@ -237,15 +271,28 @@ export function isPushKind(value: string): value is PushKind {
  */
 const RECIPIENT: Copy = { pt: "para", en: "for", es: "para" };
 
+/**
+ * `media` is the kind of the gallery item a screenshot notice is about, when
+ * the sender read it: a clip's notice says clip, a shot's says shot. Without
+ * it a like or a comment reads as a shot's, as every one did before clips,
+ * and a removal names the gallery.
+ */
 export function pushMessage(
   kind: PushKind,
   actorName: string | null,
   targetTitle: string | null,
   lang: UiLang,
   recipientUsername: string | null = null,
+  media?: ScreenshotKind | null,
 ) {
   const tag: keyof Copy = lang === "en" ? "en" : lang === "es" ? "es" : "pt";
-  const phrase = BODY[kind][tag];
+  const phrase = (
+    media === "clip"
+      ? (CLIP_BODY[kind] ?? BODY[kind])
+      : media === "shot" && kind === "moderation_screenshot_removed"
+        ? SHOT_REMOVED
+        : BODY[kind]
+  )[tag];
   const sentence =
     HAS_ACTOR.has(kind) && actorName ? `${actorName} ${phrase}` : phrase;
   return {
