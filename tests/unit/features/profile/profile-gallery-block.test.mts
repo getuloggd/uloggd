@@ -60,8 +60,8 @@ function render(data: ScreenshotPreview[], lang: UiLang = "pt-BR") {
       data,
       bundle,
       lang,
-      placement: "main",
-    } as Parameters<typeof ScreenshotsBlock>[0]),
+      placement: { fullWidth: false, pageBanner: false },
+    }),
   ).replace(/<!-- -->/g, "");
 }
 
