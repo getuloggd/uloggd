@@ -26,6 +26,10 @@ import {
   type Outcome,
 } from "@/features/profile/layout/layout-operations.ts";
 import { ownerLayoutState } from "@/features/profile/server/api/profile-layout-contract.ts";
+import {
+  readStudioAnswer,
+  type StudioInitial,
+} from "@/features/profile/studio/use-studio.ts";
 
 /**
  * Schema 2 and what reaches it: a stored schema 1 document upgraded on
@@ -405,6 +409,74 @@ test("a stored canvas and page background are taken away, and the rest of the pr
   assert.deepEqual(readStoredLayout(last), expected);
   // A schema 1 document never had either and still upgrades.
   assert.ok(readStoredLayout(STORED_V1));
+});
+
+test("the editor reads an answer from a replica on the previous build as this build reads it", () => {
+  const { stored, expected } = storedWithCanvas();
+  // During a rolling deploy a reload can reach a replica still on the build
+  // with canvases, whose answer holds them: a canvas section has no columns
+  // to draw, and Discard would put its published copy back on screen.
+  const media = {
+    MediaOne1: { url: "https://cdn.example/one.avif", width: 640, height: 640 },
+  };
+  const answer = {
+    draft: stored,
+    published: stored,
+    version: 7,
+    published_version: 6,
+    published_at: "2026-10-01T12:00:00.000Z",
+    updated_at: "2026-10-02T12:00:00.000Z",
+    customized: true,
+    draft_incomplete: false,
+    media,
+  } as unknown as StudioInitial;
+  const read = readStudioAnswer(answer);
+  assert.deepEqual(read.draft, expected);
+  assert.deepEqual(read.published, expected);
+  for (const layout of [read.draft, read.published!])
+    assert.equal(
+      layout.sections.every((section) => Array.isArray(section.columns)),
+      true,
+    );
+  // What was taken on purpose is no warning, and the rest of the answer,
+  // the version the next save names above all, is kept as it came.
+  assert.equal(read.draft_incomplete, false);
+  assert.equal(read.version, 7);
+  assert.equal(read.published_version, 6);
+  assert.equal(read.published_at, answer.published_at);
+  assert.equal(read.updated_at, answer.updated_at);
+  assert.equal(read.customized, true);
+  assert.equal(read.media, media);
+  // No published copy stays none; a document this build cannot read at all
+  // is the default, as on the server, and a draft read so is reported.
+  assert.equal(
+    readStudioAnswer({ ...answer, published: null }).published,
+    null,
+  );
+  const unreadable = { schema: 99, sections: [] } as unknown as ProfileLayout;
+  const lost = readStudioAnswer({
+    ...answer,
+    draft: unreadable,
+    published: unreadable,
+  });
+  assert.deepEqual(lost.draft, defaultLayout());
+  assert.deepEqual(lost.published, defaultLayout());
+  assert.equal(lost.draft_incomplete, true);
+  // The server's own warning is never dropped by the second read.
+  assert.equal(
+    readStudioAnswer({ ...answer, draft_incomplete: true }).draft_incomplete,
+    true,
+  );
+  // This build's own answer reads as it came.
+  const own = ownerLayoutState({
+    draft: stored,
+    published: stored,
+    version: 7,
+    published_version: 6,
+    published_at: "2026-10-01T12:00:00Z",
+    updated_at: "2026-10-02T12:00:00Z",
+  });
+  assert.deepEqual(readStudioAnswer(own), own);
 });
 
 test("a block this build cannot read still reports the draft incomplete beside a stripped canvas", () => {

@@ -508,8 +508,8 @@
  * darkened by 60%. These are picked against the lightest picture that
  * still counts as dark. At the threshold itself, white darkened by half
  * (#808080), no colour can reach 4.5:1 (white itself is 3.95:1), and all
- * three hold 3:1; from 60% (the poster's, white under 60% of black,
- * #666666) the text and its secondary colour read at 4.5:1 and the
+ * three hold 3:1; over a picture darkened by 60% (white under 60% of
+ * black, #666666) the text and its secondary colour read at 4.5:1 and the
  * quietest at 4.4:1. Most pictures are far darker than white, and read
  * better. Steps of about five points of lightness keep the three apart.
  * Listed with the attribute on the root and without, and after every

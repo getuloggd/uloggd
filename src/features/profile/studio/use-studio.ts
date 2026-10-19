@@ -7,7 +7,11 @@ import type {
   ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
 import type { Outcome } from "@/features/profile/layout/layout-operations";
-import { validateLayout } from "@/features/profile/layout/layout-validation";
+import {
+  readStoredLayout,
+  readStoredLayoutReport,
+  validateLayout,
+} from "@/features/profile/layout/layout-validation";
 import { api, ApiError } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import {
@@ -68,6 +72,29 @@ export type StudioInitial = {
 };
 
 /**
+ * An answer from `GET /api/v1/profile/layout`, read by this build. During a
+ * rolling deploy the request can reach a replica still on the previous
+ * build, which answers documents this one no longer draws (canvas sections
+ * with no columns, a page background): the editor would throw drawing them,
+ * and Discard would later apply such a published copy. Both documents go
+ * through the read the server makes (`readStoredLayout`, with the default
+ * for one it cannot read), so the editor only holds documents it can draw
+ * and save. What the read takes out on purpose raises no warning; anything
+ * else it leaves behind does, as on the server.
+ */
+export function readStudioAnswer(answer: StudioInitial): StudioInitial {
+  const draft = readStoredLayoutReport(answer.draft);
+  return {
+    ...answer,
+    draft: draft.layout ?? defaultLayout(),
+    published: answer.published
+      ? (readStoredLayout(answer.published) ?? defaultLayout())
+      : null,
+    draft_incomplete: answer.draft_incomplete || draft.incomplete,
+  };
+}
+
+/**
  * What is selected: a block in a column, a section, or nothing, which is the
  * page.
  */
@@ -120,8 +147,12 @@ export function useStudio(
   /** The profile being edited, to check who a resumed save would go to. */
   ownerId: string,
 ) {
+  // The page asks the API from its own process, which runs this build, but
+  // the last address it tries is the request's host, which can lead to the
+  // other replica: the answer is read as a reload's is.
+  const [start] = useState(() => readStudioAnswer(initial));
   const [history, setHistory] = useState<LayoutHistory>(() =>
-    startHistory(initial.draft),
+    startHistory(start.draft),
   );
   const historyRef = useRef(history);
   const [selection, setSelection] = useState<Selection>(null);
@@ -131,9 +162,9 @@ export function useStudio(
   });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [published, setPublished] = useState<PublishedState>({
-    layout: initial.published,
-    version: initial.published_version,
-    at: initial.published_at,
+    layout: start.published,
+    version: start.published_version,
+    at: start.published_at,
   });
   const [publishing, setPublishing] = useState(false);
   /**
@@ -147,7 +178,7 @@ export function useStudio(
   // corrections (`amend`), so an incomplete draft stays as it is on the
   // server until the owner makes an edit; once that edit has been saved,
   // the part this build could not read is gone and so is the warning.
-  const [incomplete, setIncomplete] = useState(initial.draft_incomplete);
+  const [incomplete, setIncomplete] = useState(start.draft_incomplete);
   const [{ saver, inFlight }] = useState(() => {
     let previous: SaveStatus["state"] = "saved";
     // The save on the wire, if any: a reset waits for it rather than race it.
@@ -334,7 +365,7 @@ export function useStudio(
       const { data } = await api.get<{ data: StudioInitial }>(
         "/profile/layout",
       );
-      adopt(data);
+      adopt(readStudioAnswer(data));
       say(
         tri(
           lang,

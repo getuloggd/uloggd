@@ -330,8 +330,12 @@ export function DeviceSwitch({
           );
         })}
       </div>
-      {frame && (
+      {/* Until the stage is measured the zoom keeps its room, as the
+          loading state draws it, so the device switch does not move. */}
+      {frame ? (
         <ZoomMenu lang={lang} frame={frame} zoom={zoom} onZoom={onZoom} />
+      ) : (
+        <span aria-hidden className="min-h-8 min-w-12" />
       )}
     </div>
   );

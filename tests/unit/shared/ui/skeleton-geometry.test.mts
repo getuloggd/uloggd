@@ -1123,6 +1123,35 @@ test("the studio waits in the loaded studio's own frames, with its palette, prop
     new RegExp(`data-skeleton-toolbar="true" class="[^"]*${columns}`),
   );
   assert.doesNotMatch(html, /grid-cols-6/);
+
+  // The bar's zoom: drawn beside the device switch from the first paint at
+  // the zoom button's least size, and kept as a box of that size by the
+  // switch until the stage is measured, so the switch never moves when the
+  // real zoom arrives.
+  const { DeviceSwitch } =
+    await import("@/features/profile/studio/studio-top-bar.tsx");
+  const topBar = await read("src/features/profile/studio/studio-top-bar.tsx");
+  assert.ok(html.includes('<span class="skeleton-block h-8 w-12 rounded-8">'));
+  assert.match(
+    topBar,
+    /data-studio-zoom\s+aria-label=\{label\}\s+className="inline-flex min-h-8 min-w-12 /,
+  );
+  const unmeasured = renderToStaticMarkup(
+    createElement(DeviceSwitch, {
+      lang: "pt-BR",
+      device: "desktop",
+      onChange: () => undefined,
+      frame: null,
+      zoom: "fit",
+      onZoom: () => undefined,
+    }),
+  );
+  assert.ok(
+    unmeasured.includes(
+      '<span aria-hidden="true" class="min-h-8 min-w-12"></span>',
+    ),
+    unmeasured,
+  );
 });
 
 test("the studio's image lists wait in tiles with the tiles' own corners", async () => {

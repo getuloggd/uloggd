@@ -135,8 +135,9 @@ quiet colours are lighter ones of its own (`tokens.css`, checked by
 `colour-contrast.test.mts`; onyx's own quiet grey had read at 1.75:1
 there). What they can promise depends on the picture: over the lightest
 one that still counts as dark (white darkened by half) nothing reaches
-4.5:1, white itself reads at 3.95:1 and all three hold 3:1; from 60% (the
-poster's) the text and secondary text reach 4.5:1 and the quiet one 4.4:1.
+4.5:1, white itself reads at 3.95:1 and all three hold 3:1; over a picture
+darkened by 60% the text and secondary text reach 4.5:1 and the quiet one
+4.4:1.
 
 Text is always the theme's text colour (`text-fg`, read where it is drawn,
 so it follows the tone too).
@@ -253,7 +254,12 @@ retries. Removing the canvases and the page background has the same window
 once more: a replica still on the build before it requires `page.background`,
 so it draws the default layout for a profile the new build saved, and
 refuses its autosaves, until it is replaced; the new build reads and saves
-every older document, stripping what it no longer has.
+every older document, stripping what it no longer has. The new editor reads
+the owner's state the API answers it the same way (`readStudioAnswer` in
+`use-studio.ts`, on opening and on a reload), because that request can reach
+the old replica, whose answer still holds canvas sections: drawn as they
+came they would take the editor down, and Discard would put that published
+copy back.
 A value added at the end of an option list (a metric, a shortcut) needs
 neither: every stored document still parses, a replica that predates the
 value drops only the block that uses it, and the table's checks (0115) look
@@ -392,12 +398,14 @@ The public page's wait state (`profile-skeleton.tsx`) draws the default
 layout, as the route cannot know the profile's own, with the page's own
 frames and classes.
 
-The editor's wait state (`studio-skeleton.tsx`, the route's `loading.tsx`,
-which loads the profile stylesheet for it) is the workspace drawn in
-placeholders at the workspace's own measures: the bar with the device
-switch and its zoom; the palette's tab row, the "Blocos / Imagens" row, the
-search, the templates card and every category with its blocks from the
-registry; the properties' row and the page's header and settings; the
+The editor's wait state (`studio-skeleton.tsx`, the route's `loading.tsx`;
+the profile stylesheet it draws with comes from the locale layout, as on
+every page) is the workspace drawn in placeholders at the workspace's own
+measures: the bar with the device switch and its zoom (the loaded switch
+keeps a box of the zoom's size until the stage is measured, so it does not
+move when the zoom arrives); the palette's tab row, the "Blocos / Imagens"
+row, the search, the templates card and every category with its blocks from
+the registry; the properties' row and the page's header and settings; the
 phone's toolbar in its columns (`toolbarGridClass`); and the stage, in the
 workspace's own room and frame (`stageRoomClass`, `stageFrameClass`),
 holding the default profile drawn by `ProfileLayoutSkeleton` in a page box
@@ -429,10 +437,11 @@ paint does not wait for the script: the side panels, the phone toolbar and
 both forms of the exit button are drawn by the server and CSS shows the ones
 for the window, and the page on the canvas stays unseen (keeping its place)
 until its room is measured, so nothing jumps into place; meanwhile the frame
-shows the loading state's drawing of the stage in its stead (below). The canvas zooms to fit its
-room by default (`canvasFrame` in `studio-geometry.ts`, rounded down so the
-frame never needs a scrollbar it would then make room for) or at a fixed
-100, 75 or 50%, where it scrolls sideways and a drag scrolls it on both axes.
+shows the loading state's drawing of the stage in its stead (above). The
+canvas zooms to fit its room by default (`canvasFrame` in
+`studio-geometry.ts`, rounded down so the frame never needs a scrollbar it
+would then make room for) or at a fixed 100, 75 or 50%, where it scrolls
+sideways and a drag scrolls it on both axes.
 A drag that starts inside an edge band does not scroll toward that edge
 until the pointer leaves the band or pushes further toward it.
 
