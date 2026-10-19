@@ -20,12 +20,13 @@ soft delete so descendant replies remain readable in context.
 Journal entries (`diary_entries`) are keyed by day, not unique per day: one game
 day can hold several entries, each with an optional wall-clock `started_at`.
 Their images live in `diary_entry_images`, ordered by `position`, and are hosted
-on Square Cloud Blob, together with avatars, banners, screenshots and the
-layout media of Profile Studio (`profile_layout_media`, below). New
+on Square Cloud Blob, together with avatars, banners, screenshots, clips and
+the layout media of Profile Studio (`profile_layout_media`, below). New
 `image_url`/profile media values contain owned UUID storage keys under one of
-the prefixes `avatars`, `banners`, `screenshots`, `journal` and `layout`, each
-checked by `valid_media_reference` against the owning profile; `remote_id`
-is null. Presentation resolves keys to the public CDN origin. Legacy ImgChest
+the prefixes `avatars`, `banners`, `screenshots`, `journal`, `layout` and
+`clips`, each checked by `valid_media_reference` against the owning profile
+(AVIF or WebP only); a clip's video key has a check of its own, below;
+`remote_id` is null. Presentation resolves keys to the public CDN origin. Legacy ImgChest
 URLs remain readable during migration. RLS decides who receives the reference,
 but public media links are reachable by anyone holding them. Database triggers
 (`enqueue_old_media`, on every table that holds a key) queue deletion of
@@ -59,7 +60,59 @@ code, permanent)` gives the lease back for five minutes with a short code; and
 given up. A claim counts as an attempt, and a capture claimed five times (or
 failed as permanent) is left alone until its row in
 `private.screenshot_thumbnail_jobs` is deleted. All four are
-`uloggd_backend`'s only.
+`uloggd_backend`'s only. Since 0136 the claim, the completion and the
+backlog take images only.
+
+Since 0136 the Galeria's two kinds are rows of the same table: a screenshot
+is a shot or a clip, `media_kind` `image` or `video` (default `image`). One
+table on purpose: comments, likes, notifications, reports and moderation
+(`moderate_screenshot`), XP, the feed, the export (every column, through
+`to_jsonb`) and erasure apply to a clip unchanged, and `content_type
+'screenshot'`, the notification kinds, the `SCREENSHOT` report kind and the
+`screenshots.*` scopes name both kinds; nothing was renamed. A shot is
+exactly what it was, with every video column null. A clip has `video_url`,
+`video_container` (`webm` or `mp4`), `video_codec` (`vp9` or `h264`),
+`audio_codec` (`opus` or `aac`, null for a silent clip), `duration_ms` (1 to
+60000), `video_bytes` (1 to 7340032, 7 MiB) and `frame_rate`
+(`numeric(5,2)`, above 0 and at most 60); VP9 and Opus go only in WebM,
+H.264 and AAC only in MP4, and the key's extension is its container. Its
+`image_url` is the poster and its thumbnail (required) the poster's 640 px
+WebP, both owned keys under its `clips/` prefix and never a remote address,
+the checks pinning the poster to `.avif` and the thumbnail to `.webp` (a
+shot keeps either extension for both);
+`width` and `height` are the video's display size. The video key is
+`clips/<owner>/<uuid>.webm|mp4`, checked by `valid_clip_video_key`, the one
+check that accepts a video extension: `valid_media_reference` was not
+widened, so no other prefix can hold a video. A clip's kind and video are
+fixed once it exists (`screenshot_media_fixed`, 22023 `clip_video_fixed`): a
+different video is a new clip, which keeps the quotas below exact and stops
+a shot from turning into a clip around them. Its poster may be replaced,
+with its thumbnail in the same statement. Only the media pipeline writes
+these columns, as for the thumbnail: the author's column grants do not name
+them and the author has no INSERT. Deleting a clip queues its video
+(`screenshot_video_cleanup`) with its poster and thumbnail, and
+`media_is_referenced` knows `video_url`. The moderation target of a reported
+screenshot (the queue, the case and the report reads) carries `media_kind`,
+`video_url` (the key) and `duration_ms`.
+
+The database holds the clip quotas, for every writer. Before a clip is
+inserted, `private.hold_clip_quota` takes the account's profile row (`FOR NO
+KEY UPDATE`, which the foreign key checks of likes and follows pass, so two
+uploads finishing together count each other) and refuses a clip past 300
+live clips or past 1 GiB (1073741824 bytes) of their `video_bytes` (22023,
+MESSAGE and HINT `clip_quota_total`, DETAIL `clips` or `bytes`), then a clip
+past 10 published in the last 24 hours (53400, MESSAGE `clip_quota_daily`,
+HINT the seconds until the oldest of them leaves the window). The daily
+count is a ledger of publications in `private.rate_events` (action
+`clip_publish`), written with the row and rolled back with a refused one, so
+deleting a clip does not give its day back. The totals count live clips
+(`deleted_at` null): a clip staff removed, which its author can no longer
+see or delete, stops counting. `public.clip_quota()` (`uloggd_authenticated`
+and `uloggd_backend`) answers the caller's `today`, `today_limit`,
+`retry_after` (null while a clip fits today), `clips`, `clips_limit`, `bytes`
+and `bytes_limit`, for the upload route's check before it decodes a clip;
+the insert checks again under the lock. The routes' 20 captures an hour
+still count shots and clips together.
 
 A custom cover (`user_games.custom_cover_url`) is set through
 `set_game_custom_cover`, which accepts only an IGDB image address in the shape

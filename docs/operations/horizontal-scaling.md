@@ -269,6 +269,13 @@ Redeploy an earlier artifact, the same way:
 
 Either way every replica is rolled back in turn with the same checks.
 
+The schema stays where it is (migrations are forward only), so the earlier
+build meets rows it does not know. Media is where that leaves files behind:
+a build from before a media prefix existed drops that prefix's keys from
+`media_delete_queue` without deleting the objects. A rollback past the
+Galeria's clips does that with `clips/` keys; the sweep that recovers them
+is in `square-blob-media.md` ("Builds before clips").
+
 `npm run deploy:replicas -- status` shows every replica's health and build and
 fails on version drift.
 

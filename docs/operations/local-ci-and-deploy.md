@@ -104,7 +104,14 @@ on 1afbb05a requires the colour fields and the old 0.02 box minimum that the
 next build drops, so it draws the default layout for a document the new
 build saved, and refuses an autosave the load balancer hands it, until it is
 replaced too (about a minute). `docs/architecture/profile-studio.md` has all
-of it.
+of it. The release that brings the Galeria's clips (migration 0136) repeats
+the layout case with `clips/` keys: a replica still on the build before it
+shows a clip as a broken picture and, draining the queue, drops a deleted
+clip's three keys without deleting their files (up to 7 MiB of video and
+two pictures each). A rollback past that release does the same on every
+replica for as long as it lasts, so say so before rolling back past it.
+`docs/operations/square-blob-media.md` ("Builds before clips") has the
+window and the sweep that removes the files left behind.
 
 ### The bundler: Turbopack, and its server externals
 

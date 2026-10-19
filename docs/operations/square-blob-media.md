@@ -41,9 +41,37 @@ npm run media:screenshot-thumbnails
 
 Ctrl+C finishes the capture in hand, gives the rest of the batch back and stops (a second Ctrl+C ends at once; those leases run out in 5 minutes). Running it again resumes. Each claim counts as an attempt, so a stop costs its batch one attempt each. A failed capture (`download_failed`, `upload_failed`, `store_failed`, `invalid_key`) waits 5 minutes and is retried by a later run, up to 5 attempts; a picture that does not decode (`undecodable`) is given up at once. To try the given-up captures again, the owner deletes their job rows (`delete from private.screenshot_thumbnail_jobs where attempts >= 5`) and runs it again.
 
+## Clips
+
+A clip of the Galeria is a short video (at most 60 seconds, 7 MiB, 60 fps) stored as three files under the owner's `clips/` prefix of the public bucket, each with its own random UUID:
+
+- `clips/<owner UUID>/<UUID>.webm` (VP9, with Opus or silent) or `.mp4` (H.264, with AAC or silent): the video, in `screenshots.video_url`;
+- `clips/<owner UUID>/<UUID>.avif`: the poster, in `screenshots.image_url`;
+- `clips/<owner UUID>/<UUID>.webp`: the poster's 640 px thumbnail, in `screenshots.thumbnail_url`, required for a clip.
+
+Files never change: a new poster is a new key, and a different video is a new clip. Shots stay under `screenshots/`, and no existing object moves.
+
+Square's prefix rules do not apply to S3 writes, so the layout is held by code and by the database (migration 0136):
+
+- A video extension is accepted only under `clips/`: the video key's own check (`valid_clip_video_key`: the owner's prefix, a UUID, `webm` or `mp4`, the extension the row's container) is the only one that takes one. A clip's poster is an AVIF and its thumbnail a WebP, each `valid_media_reference(..., 'clips')` with its extension pinned by the row's check, never a remote address. A shot's keys stay under `screenshots/`, either picture extension, as before.
+- Every account holds at most 300 clips and 1 GiB of video, and publishes at most 10 clips in 24 hours, counted by the database for every writer (`clip_quota_total`, `clip_quota_daily`; [database](../architecture/database.md)). With the poster and thumbnail limits of a screenshot, an account's clips take at most about 1 GiB plus 300 posters and thumbnails.
+- Cleanup needs nothing of its own: deleting a clip (by its owner, by erasure or with the account) queues all three keys, the queue accepts a video key, and `media_is_referenced` keeps any file a row still names, so `drainMediaCleanup` and `npm run media:cleanup`, on a build that knows `clips/`, remove them like any other key.
+- The thumbnail backfill takes shots only: a clip's thumbnail is made at upload, from its poster.
+
+### Builds before clips: the roll and a rollback
+
+A build before clips does not know the `clips/` prefix: neither its `MEDIA_KEY` (`src/features/media/media-url.ts`) nor its `OWN_MEDIA_PREFIX` (`src/integrations/square/blob-storage-core.ts`) names it. Wherever such a build serves (the replica not yet replaced while the clips release rolls, or every replica after a rollback past it):
+
+- It cannot resolve a clip's poster or thumbnail to a URL, so it renders the bare key as a relative address: a broken picture where the clip should be, and the bare key in its `/api/v1` answers.
+- Its cleanup drain (`drainMediaCleanup`, after any mutation it serves, and `npm run media:cleanup` from a checkout before clips) takes the oldest queued keys whoever queued them, asks `media_is_referenced`, hands an unnamed `clips/` key to `removeImage`, which returns without deleting a prefix it does not own, and then deletes the queue row as if the file were gone. The video, poster and thumbnail of a clip deleted while such a build drains stay in Blob, named by no row. Nothing waits in the queue for the new build: the rows are gone.
+
+The window is the roll that ships clips (minutes, and clips exist only once a replica on the new build has published one) plus any rollback past that build, during which every clip deleted (by its owner, by erasure or with an account) can leave its three files behind. Nothing that should be kept is lost; the cost is unnamed objects, at most 7 MiB of video plus a poster and a thumbnail per clip.
+
+The recovery, once every replica is back on a build that knows `clips/`, is a sweep: list the bucket under `clips/` and remove each object older than an hour that `public.media_is_referenced` does not name, through the same `removeImage` the queue uses. The age guard leaves alone the files of an upload in flight, which are stored before their row commits. No script for it exists yet; write it under `scripts/media` when a rollback past clips has happened, and run it from the workstation like the other `media:*` scripts (it writes production).
+
 ## Storage and references
 
-The server-only `src/integrations/square/square-blob.ts` owns the S3 client (`forcePathStyle: true`, two attempts, bounded request timeout). Only server credentials are passed to it. Keys are `avatars|banners|screenshots|journal|layout/<owner UUID>/<random UUID>.avif|webp`; `PutObject` uses `If-None-Match: *` and `Cache-Control: public, max-age=31536000, immutable`. The database stores only the key. `src/features/media/media-url.ts` resolves it to the configured public origin at rendering/API boundaries, and validates ownership and traversal restrictions for deletions.
+The server-only `src/integrations/square/square-blob.ts` owns the S3 client (`forcePathStyle: true`, two attempts, bounded request timeout). Only server credentials are passed to it. Keys are `avatars|banners|screenshots|journal|layout|clips/<owner UUID>/<random UUID>.avif|webp`, and under `clips/` also `.webm|mp4` (above); `PutObject` uses `If-None-Match: *` and `Cache-Control: public, max-age=31536000, immutable`. The database stores only the key. `src/features/media/media-url.ts` resolves it to the configured public origin at rendering/API boundaries, and validates ownership and traversal restrictions for deletions.
 
 The existing global Next image bypass is retained because this project already uses direct image delivery to avoid optimizer quotas; animated WebP therefore stays animated. The media origin is allowlisted. OG images decode AVIF/WebP to a bounded PNG for Satori.
 
