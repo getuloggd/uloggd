@@ -34,8 +34,12 @@ export function consoleFrameClass(view: ModerationView) {
   return cn(
     "mx-auto flex w-full max-w-(--page-max) min-w-0 flex-col gap-4",
     // The header (64px), the page's top padding (20px) and 24px of air: the
-    // queue's two panes end above the window's edge and scroll inside.
-    view === "reports" && "lg:h-[calc(100dvh-6.75rem)] lg:min-h-[560px]",
+    // queue's two panes end above the window's edge and scroll inside. Never
+    // under 860px, so the panes keep about 600px under the title, the counts,
+    // the tabs and the filters (about 255px): at 560px a laptop's window left
+    // them 430px, and an open case scrolled in under 300. A shorter window
+    // scrolls the page a little instead.
+    view === "reports" && "lg:h-[calc(100dvh-6.75rem)] lg:min-h-[860px]",
   );
 }
 

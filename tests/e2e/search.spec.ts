@@ -306,6 +306,28 @@ test("keeps the drawer's checks compact, accessible, and interactive", async ({
   await expect(ratedOnly).toHaveAttribute("aria-checked", "true");
 });
 
+test("an empty year steps from the year it shows, and no filter carries a where-known pill", async ({
+  page,
+}) => {
+  await openSearch(page);
+  await page.getByRole("button", { name: FILTERS }).click();
+  const drawer = page.locator("[data-catalog-filters]");
+
+  // "Até" shows this year; the step went to the minimum, 1950.
+  const until = drawer.getByRole("spinbutton", { name: "Até", exact: true });
+  const shown = Number(await until.first().getAttribute("placeholder"));
+  expect(shown).toBe(new Date().getFullYear());
+  await until.first().focus();
+  await until.first().press("ArrowUp");
+  await expect(until.first()).toHaveValue(String(shown + 1));
+  await until.first().fill("");
+  await until.first().press("ArrowDown");
+  await expect(until.first()).toHaveValue(String(shown - 1));
+
+  // The owner found the "onde informado" pills noise (2026-10-19).
+  await expect(drawer.getByText("onde informado")).toHaveCount(0);
+});
+
 test("opens the company directory from its canonical index route", async ({
   page,
 }) => {

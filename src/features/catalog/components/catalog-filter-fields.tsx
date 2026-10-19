@@ -15,7 +15,6 @@ import {
   CATALOG_FILTERS,
   CATALOG_FILTER_GROUPS,
   CATALOG_IGDB_ESTIMATE_NOTE,
-  CATALOG_PARTIAL_NOTE,
   activeFilterCount,
   type CatalogFilterGroup,
   type CatalogFilterKey,
@@ -60,14 +59,6 @@ function definition<K extends CatalogFilterKey>(key: K) {
     Definition,
     { key: K }
   >;
-}
-
-/** "onde informado" for a filter only part of the catalogue can answer. */
-function partialNotes(lang: UiLang, key: CatalogFilterKey) {
-  const one = definition(key);
-  return "partial" in one && one.partial
-    ? [say(lang, CATALOG_PARTIAL_NOTE)]
-    : [];
 }
 
 /** The short names the boards go by, the same in every language. */
@@ -281,7 +272,6 @@ export function CatalogFilterFields({
           <CheckRow
             checked={draft.onSteam}
             onChange={(checked) => set("onSteam", checked)}
-            notes={partialNotes(lang, "onSteam")}
           >
             {label("onSteam")}
           </CheckRow>
@@ -326,10 +316,7 @@ export function CatalogFilterFields({
     language: (
       <>
         <div className="grid gap-1">
-          <FilterLabel
-            id={portugueseId}
-            notes={partialNotes(lang, "interfaceLanguages")}
-          >
+          <FilterLabel id={portugueseId}>
             {tri(lang, "Tem português", "Has Portuguese", "Tiene portugués")}
           </FilterLabel>
           <div className="grid" role="group" aria-labelledby={portugueseId}>
@@ -467,9 +454,7 @@ export function CatalogFilterFields({
     advanced: (
       <>
         <div className="grid gap-1">
-          <FilterLabel id={statusId} notes={partialNotes(lang, "statuses")}>
-            {label("statuses")}
-          </FilterLabel>
+          <FilterLabel id={statusId}>{label("statuses")}</FilterLabel>
           <div className="grid" role="group" aria-labelledby={statusId}>
             {definition("statuses").values.map((choice) => (
               <CheckRow
@@ -504,10 +489,7 @@ export function CatalogFilterFields({
               "Main story length",
               "Duración de la campaña",
             )}
-            notes={[
-              say(lang, CATALOG_IGDB_ESTIMATE_NOTE),
-              ...partialNotes(lang, "hoursMax"),
-            ]}
+            notes={[say(lang, CATALOG_IGDB_ESTIMATE_NOTE)]}
             value={
               HOUR_PRESETS.find(
                 (preset) =>
@@ -747,7 +729,7 @@ function AgeRatingField({
   return (
     <div className="grid min-w-0 gap-2">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <FilterLabel id={id} notes={partialNotes(lang, "ageRating")}>
+        <FilterLabel id={id}>
           {say(lang, definition("ageRating").label)}
         </FilterLabel>
         <Select.Root

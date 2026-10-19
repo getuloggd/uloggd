@@ -19,9 +19,9 @@ IGDB's time to beat is shown as IGDB's (it says so on the page); nothing is
 scraped from anywhere else.
 
 Search may filter by IGDB's facts about a game (platforms, genres, languages,
-age ratings, status, IGDB's time to beat), saying "where known" where only
-part of the catalogue carries the fact and "IGDB's estimate" beside the time
-to beat. It never filters or sorts by an IGDB number about people: the
+age ratings, status, IGDB's time to beat), saying "IGDB's estimate" beside
+the time to beat. A filter only part of the catalogue can answer carries no
+note: the "where known" pills were noise to the owner (2026-10-19). It never filters or sorts by an IGDB number about people: the
 community filters and sorts (rated, reviewed, in N libraries, trending, most
 rated) read uloggd's own signals.
 
@@ -190,8 +190,10 @@ value reaches SQL as a parameter.
   (`catalog-toolbar-classes.ts`, read by the route's skeleton too). The Demos
   count is the total of the same search with `demo=1`. Played and not played
   turn each other off, as released and coming soon do. The drawer holds
-  every filter, by group, with "onde informado" beside the partial ones and
-  "estimativa do IGDB" beside the time to beat; "Tem português" is the
+  every filter, by group, with "estimativa do IGDB" beside the time to beat
+  (no note beside the partial ones since 2026-10-19). An empty number box
+  steps from the number it shows ("Até" 2026 goes to 2027 on the way up, not
+  to the minimum, 1950, as the browser's spinner would); "Tem português" is the
   interface, audio and subtitle filters with `pt`, and the age filter opens on
   the reader's board. Somebody signed out is never offered the viewer's
   filters, and a link carrying them searches without them. An answer that

@@ -5,7 +5,6 @@ import {
   CATALOG_FILTERS,
   CATALOG_FILTER_GROUPS,
   CATALOG_IGDB_ESTIMATE_NOTE,
-  CATALOG_PARTIAL_NOTE,
   CATALOG_SORT_LABELS,
   activeFilterCount,
   catalogFilterParameters,
@@ -67,7 +66,6 @@ const texts = () => [
   ]),
   ...CATALOG_FILTER_GROUPS.map((group) => group.label),
   ...Object.values(CATALOG_SORT_LABELS),
-  CATALOG_PARTIAL_NOTE,
   CATALOG_IGDB_ESTIMATE_NOTE,
 ];
 

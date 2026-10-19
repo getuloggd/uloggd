@@ -131,7 +131,11 @@ type Meta = {
   api: Text;
   /** A toggle on the toolbar, outside the drawer. */
   quick?: boolean;
-  /** Only part of the catalogue carries it: shown as "where known". */
+  /**
+   * Only part of the catalogue carries it. The drawer used to say "onde
+   * informado" beside such a filter; the owner found the pills noise
+   * (2026-10-19), so nothing is shown.
+   */
   partial?: boolean;
   /** Whose data it is, when that is not uloggd's own catalogue. */
   source?: "igdb" | "spawnd";
@@ -825,12 +829,6 @@ export const CATALOG_FILTER_GROUPS: readonly {
   },
 ];
 
-/** Said beside a filter only part of the catalogue can answer. */
-export const CATALOG_PARTIAL_NOTE: Text = [
-  "onde informado",
-  "where known",
-  "donde se informa",
-];
 /** Said beside IGDB's time to beat, which is IGDB's and not uloggd's. */
 export const CATALOG_IGDB_ESTIMATE_NOTE: Text = [
   "estimativa do IGDB",

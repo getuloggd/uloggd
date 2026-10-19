@@ -343,8 +343,8 @@ export function FilterLabel({
 
 /**
  * What is worth knowing about a filter's data, beside its name, as the
- * site's short states are: "onde informado" where only part of the
- * catalogue says, "estimativa do IGDB" where the number is IGDB's.
+ * site's short states are: "estimativa do IGDB" where the number is
+ * IGDB's.
  */
 function Notes({ notes }: { notes: string[] }) {
   return notes.map((note) => (
@@ -453,7 +453,7 @@ export function CheckRow({
   adornment?: ReactNode;
 }) {
   // Named by its words, not by the note beside them: the box is read as
-  // "Na Steam, caixa de seleção", and "onde informado" is said after.
+  // "Na Steam, caixa de seleção", and a note is said after.
   const id = useId();
   return (
     <label className="-mx-2 flex min-h-10 min-w-0 cursor-pointer items-center gap-2.5 rounded-8 px-2 text-12 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg has-[[data-checked]]:text-fg">
@@ -502,6 +502,11 @@ export function NumberField({
   onChange: (value: number | null) => void;
   onEnter: () => void;
 }) {
+  // What an empty box shows, which a step up or down starts from.
+  const shown = placeholder === undefined ? NaN : Number(placeholder);
+  const start = Number.isFinite(shown)
+    ? Math.min(max, Math.max(min, shown))
+    : null;
   return (
     <label className="grid min-w-0 gap-1.5 text-11 font-medium text-muted">
       {label}
@@ -519,15 +524,31 @@ export function NumberField({
         // Enter applies, as it would in a form. The drawer is not one (its
         // body scrolls between a fixed head and foot), so the box says so.
         onKeyDown={(event) => {
+          const step =
+            event.key === "ArrowUp" ? 1 : event.key === "ArrowDown" ? -1 : 0;
+          if (step && value === null && start !== null) {
+            event.preventDefault();
+            onChange(Math.min(max, Math.max(min, start + step)));
+            return;
+          }
           if (event.key !== "Enter") return;
           event.preventDefault();
           onEnter();
         }}
-        onChange={(event) =>
-          onChange(
-            event.target.value === "" ? null : Number(event.target.value),
-          )
-        }
+        onChange={(event) => {
+          const next =
+            event.target.value === "" ? null : Number(event.target.value);
+          // The browser's spinner steps an empty box from its minimum (the
+          // year's "Até", showing 2026, went to 1950): from the number the
+          // box shows instead. Typing, pasting and deleting are input
+          // events of their own kind; a step is not.
+          const kind = (event.nativeEvent as InputEvent).inputType ?? "";
+          if (value === null && next === min && !kind && start !== null) {
+            onChange(Math.min(max, start + 1));
+            return;
+          }
+          onChange(next);
+        }}
       />
     </label>
   );

@@ -808,7 +808,9 @@ games and, for admins, who may publish and review), lives with its feature in
 `src/features/arcade/components/moderation/`, its controls on the same
 console classes; `console-skeletons.tsx` draws its placeholder from that
 folder's `arcade-skeletons.tsx`. From `lg` the queue is two panes as tall as the window
-(`lg:h-[calc(100dvh-6.75rem)]`) that scroll on their own, the list of cases
+(`lg:h-[calc(100dvh-6.75rem)]`, never under 860px since 2026-10-19, so the
+panes keep about 600px on a short window and the page scrolls instead) that
+scroll on their own, the list of cases
 beside the open case, with the filter bar across both; below `lg` the case
 opens in a sheet (`case-sheet.tsx`: the whole screen on a phone, a panel from
 the right on a tablet, closed with its X, never a back button), and on a phone
