@@ -37,7 +37,7 @@ export type StaffRemovableKind =
  * thing it is before it is pressed rather than after.
  *
  * Compact beside a card's or a comment's own small actions. Over a picture
- * (the screenshots gallery) or over a card that is one big link
+ * (the gallery's tiles) or over a card that is one big link
  * (`StaffOverlay`) it sits in the top corner on a dark scrim, in colours
  * that do not change with the theme because the picture under it does not;
  * over a card it waits for the pointer, the keyboard or an open question,
@@ -116,7 +116,7 @@ export function StaffRemove({
   compact?: boolean;
   /**
    * Over a picture rather than in a row of actions: "always" shown (the
-   * screenshots gallery), or shown on "hover" over a linked card.
+   * gallery's tiles), or shown on "hover" over a linked card.
    */
   overlay?: "always" | "hover";
 }) {

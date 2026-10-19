@@ -24,7 +24,10 @@ import {
   reasonSummary,
   shortAge,
 } from "@/features/moderation/cases";
-import { reportContentLabel } from "@/features/moderation/moderation";
+import {
+  reportContentLabel,
+  targetMedia,
+} from "@/features/moderation/moderation";
 import type { ModerationCase } from "@/features/moderation/types";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -187,7 +190,12 @@ export function CaseRow({
             className="flex-none text-muted"
           />
           <span className="sr-only">
-            {reportContentLabel(item.content_type, lang)}:{" "}
+            {reportContentLabel(
+              item.content_type,
+              lang,
+              targetMedia(item.target),
+            )}
+            :{" "}
           </span>
           <span
             className={cn(

@@ -1,6 +1,7 @@
+import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
-import { deletedAccountLabel } from "./moderation";
+import { deletedAccountLabel, targetMedia } from "./moderation";
 import { reportReasonLabel } from "./report-reasons";
 import {
   showsOpenWork,
@@ -208,14 +209,13 @@ export function caseTitle(
           )
         : t.list;
     case "SCREENSHOT":
-      return game
-        ? tri(
-            lang,
-            `Captura de ${game}`,
-            `Screenshot of ${game}`,
-            `Captura de ${game}`,
-          )
-        : t.screenshot;
+      return targetMedia(target) === "clip"
+        ? game
+          ? tri(lang, `Clip de ${game}`, `Clip of ${game}`, `Clip de ${game}`)
+          : t.clip
+        : game
+          ? tri(lang, `Shot de ${game}`, `Shot of ${game}`, `Shot de ${game}`)
+          : t.shot;
     case "PROFILE_COMMENT":
     case "CONTENT_COMMENT": {
       const words = firstLine(target.excerpt);
@@ -579,6 +579,27 @@ export function historyRuns(lines: readonly CaseHistoryLine[]) {
 
 // --- what can be done to the content ------------------------------------------
 
+/**
+ * Taking a gallery item down, named by its kind. Without one (a removal
+ * started from an account's content, which lists both kinds alike) it names
+ * the two.
+ */
+export function screenshotRemovalLabel(
+  media: ScreenshotKind | undefined,
+  lang: UiLang,
+) {
+  return media === "clip"
+    ? tri(lang, "Remover clip", "Remove clip", "Quitar clip")
+    : media === "shot"
+      ? tri(lang, "Remover shot", "Remove shot", "Quitar shot")
+      : tri(
+          lang,
+          "Remover shot ou clip",
+          "Remove shot or clip",
+          "Quitar shot o clip",
+        );
+}
+
 /** What a case's removal takes down, from what the case is about. */
 export function removalForCase(
   item: Pick<ModerationCase, "content_type" | "content_id" | "target">,
@@ -596,7 +617,12 @@ export function removalForCase(
         commentId: item.content_id,
       };
     case "SCREENSHOT":
-      return { kind: "SCREENSHOT", reports, screenshotId: item.content_id };
+      return {
+        kind: "SCREENSHOT",
+        reports,
+        screenshotId: item.content_id,
+        media: targetMedia(target),
+      };
     case "REVIEW":
     case "DIARY":
     case "LIST":
@@ -659,7 +685,7 @@ export function spoilerForCase(
 export function removalLabel(removal: Removal, lang: UiLang) {
   if (removal.kind === "COMMENT") return uiText(lang).removeComment;
   if (removal.kind === "SCREENSHOT")
-    return tri(lang, "Remover captura", "Remove screenshot", "Quitar captura");
+    return screenshotRemovalLabel(removal.media, lang);
   if (removal.kind === "POST")
     return removal.post === "REVIEW"
       ? tri(lang, "Remover avaliação", "Remove review", "Quitar reseña")

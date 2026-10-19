@@ -37,12 +37,13 @@ export function writtenContext(item: ModerationWritten, lang: UiLang) {
           return tri(lang, "em uma sessão", "on a session", "en una sesión");
         case "list":
           return tri(lang, "em uma lista", "on a list", "en una lista");
+        // The context is the table's, which holds shots and clips alike.
         case "screenshot":
           return tri(
             lang,
-            "em uma captura",
-            "on a screenshot",
-            "en una captura",
+            "em um shot ou clip",
+            "on a shot or clip",
+            "en un shot o clip",
           );
         case "award":
           return tri(

@@ -41,6 +41,7 @@ import {
 } from "@/features/arcade/components/common/host-dialog";
 import { arcadeErrorMessage } from "@/features/arcade/refusal-messages";
 import { api, ApiError, settle } from "@/shared/api/api-client";
+import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
@@ -56,6 +57,11 @@ export type ReportSubject =
       id: string | null;
       /** The account the report is about, which the API asks for by name. */
       username: string;
+      /**
+       * A `SCREENSHOT` is a shot or a clip, for the title: a clip's page
+       * says so; without it the report reads as a shot's.
+       */
+      media?: ScreenshotKind;
     }
   | {
       kind: typeof ARCADE_REPORT_KIND;
@@ -120,12 +126,9 @@ export function reportTitle(subject: ReportSubject, lang: UiLang) {
     case "LIST":
       return tri(lang, "Denunciar lista", "Report list", "Denunciar lista");
     case "SCREENSHOT":
-      return tri(
-        lang,
-        "Denunciar captura",
-        "Report screenshot",
-        "Denunciar captura",
-      );
+      return subject.media === "clip"
+        ? tri(lang, "Denunciar clip", "Report clip", "Denunciar clip")
+        : tri(lang, "Denunciar shot", "Report shot", "Denunciar shot");
     default:
       return tri(
         lang,

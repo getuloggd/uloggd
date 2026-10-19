@@ -76,7 +76,11 @@ const WRITTEN: Record<
     icon: MessageSquare,
     label: ["Comentário", "Comment", "Comentario"],
   },
-  SCREENSHOT: { icon: Camera, label: ["Captura", "Screenshot", "Captura"] },
+  // The account's content does not say which kind each item is.
+  SCREENSHOT: {
+    icon: Camera,
+    label: ["Shot ou clip", "Shot or clip", "Shot o clip"],
+  },
   ARCADE_APP: {
     icon: Gamepad2,
     label: ["Jogo do Arcade", "Arcade game", "Juego de Arcade"],

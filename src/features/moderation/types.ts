@@ -6,6 +6,8 @@
  * markup, where the only way to know what a `Report` was was to scroll.
  */
 
+import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
+
 export type ModerationRole = "USER" | "MODERATOR" | "ADMIN";
 
 export type ModerationProfile = {
@@ -85,10 +87,22 @@ export type ModerationTarget = {
   list_kind?: string | null;
   ranked?: boolean | null;
   item_count?: number | null;
-  /** A full address by the time it reaches the client. */
+  /**
+   * A full address by the time it reaches the client. A clip's (a
+   * `SCREENSHOT` whose `media_kind` is 'video') is its poster.
+   */
   image_url?: string | null;
   width?: number | null;
   height?: number | null;
+  /**
+   * A gallery item's kind as the table stores it: 'image' is a shot,
+   * 'video' a clip. Absent from a replica on the build before clips, where
+   * every one is a shot.
+   */
+  media_kind?: "image" | "video" | null;
+  /** A clip's video, as its key or its address: `getMediaUrl` takes both. */
+  video_url?: string | null;
+  duration_ms?: number | null;
   parent_id?: string | null;
   /** For a removed comment: taken down by staff rather than by its author. */
   removed_by_staff?: boolean;
@@ -258,7 +272,16 @@ export type Removal =
       reports: string[];
       commentId: string;
     }
-  | { kind: "SCREENSHOT"; reports: string[]; screenshotId: string }
+  | {
+      kind: "SCREENSHOT";
+      reports: string[];
+      screenshotId: string;
+      /**
+       * Shot or clip, for the words; unknown where it started from a list
+       * that does not say (an account's content), named as either then.
+       */
+      media?: ScreenshotKind;
+    }
   /** A review, a session or a list, which are deleted rather than blanked. */
   | {
       kind: "POST";

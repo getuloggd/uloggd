@@ -20,18 +20,25 @@ import {
   cappedText,
 } from "@/features/arcade/components/moderation/arcade-labels";
 import { arcadeAsciiHost } from "@/features/arcade/components/common/urls";
+import { clipDurationText } from "@/components/shared/clip-marks";
+import { targetMedia } from "@/features/moderation/moderation";
 import { getMediaUrl } from "@/features/media/media-url";
 import { formatVerdict } from "@/features/reviews/review-rating";
-import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { calendarDate } from "@/shared/utils/dates";
 import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
 import { consoleEyebrowClass, consoleLinkClass } from "./console-classes";
 import { ModerationTime } from "./moderation-time";
 
-/** The public address of a post or a profile, or null when it has none. */
+/**
+ * The public address of a post or a profile, or null when it has none. A
+ * gallery item without its kind (a comment's post names none) opens at the
+ * shot's address, which sends a clip on to its own.
+ */
 export function targetHref(
-  ref: Pick<ModerationPostRef, "kind" | "public_id" | "username">,
+  ref: Pick<ModerationPostRef, "kind" | "public_id" | "username"> &
+    Pick<ModerationTarget, "media_kind">,
   lang: UiLang,
 ) {
   if (ref.kind === "PROFILE")
@@ -45,7 +52,7 @@ export function targetHref(
     case "LIST":
       return `/${lang}/lists/${ref.public_id}`;
     case "SCREENSHOT":
-      return `/${lang}/shot/${ref.public_id}`;
+      return `/${lang}/${targetMedia(ref) === "clip" ? "clip" : "shot"}/${ref.public_id}`;
     case "AWARD":
       return `/${lang}/awards/${ref.public_id}`;
     default:
@@ -75,6 +82,7 @@ export function reportOpenHref(target: ModerationTarget, lang: UiLang) {
     {
       kind: target.kind as ModerationPostRef["kind"],
       public_id: target.public_id,
+      media_kind: target.media_kind,
     },
     lang,
   );
@@ -141,15 +149,16 @@ function parentLabel(ref: ModerationPostRef, lang: UiLang) {
             `lista “${ref.title}”`,
           )
         : tri(lang, "uma lista", "a list", "una lista");
+    // A comment's post does not say whether it is a shot or a clip.
     case "SCREENSHOT":
       return game
         ? tri(
             lang,
-            `captura de ${game}`,
-            `screenshot of ${game}`,
-            `captura de ${game}`,
+            `shot ou clip de ${game}`,
+            `shot or clip of ${game}`,
+            `shot o clip de ${game}`,
           )
-        : tri(lang, "uma captura", "a screenshot", "una captura");
+        : tri(lang, "um shot ou clip", "a shot or clip", "un shot o clip");
     case "AWARD":
       return ref.title
         ? tri(
@@ -254,13 +263,13 @@ function Gone({ children }: { children: React.ReactNode }) {
  * What a report is about, shown so it can be judged where it is decided.
  *
  * Every kind draws its own: a review with its game and score, a session with
- * its date, a list with its first games, a screenshot, a comment with what it
- * answered and where it was posted, a profile with its picture, banner and
- * bio. `full` is the case view, which has the whole text; elsewhere the
- * preview's excerpt is shown. Images reported for sexual content, child
- * safety or violence come covered, so the moderator chooses to look rather
- * than having the worst of the queue put in front of them, and of anyone
- * behind them.
+ * its date, a list with its first games, a shot or a clip (which plays), a
+ * comment with what it answered and where it was posted, a profile with its
+ * picture, banner and bio. `full` is the case view, which has the whole
+ * text; elsewhere the preview's excerpt is shown. Images reported for sexual
+ * content, child safety or violence come covered, so the moderator chooses
+ * to look rather than having the worst of the queue put in front of them,
+ * and of anyone behind them.
  */
 export function ReportTarget({
   target,
@@ -308,12 +317,9 @@ export function ReportTarget({
         {/* A comment says who took it down, as its thread does: staff, or
             its author or the owner of the post it was on. */}
         {target.kind === "SCREENSHOT"
-          ? tri(
-              lang,
-              "Captura removida",
-              "Screenshot removed",
-              "Captura eliminada",
-            )
+          ? targetMedia(target) === "clip"
+            ? tri(lang, "Clip removido", "Clip removed", "Clip eliminado")
+            : tri(lang, "Shot removido", "Shot removed", "Shot eliminado")
           : target.removed_by_staff || removedByStaff
             ? tri(
                 lang,
@@ -490,7 +496,31 @@ export function ReportTarget({
         reason === "SEXUAL_CONTENT";
       const width = Math.max(1, target.width ?? 16);
       const height = Math.max(1, target.height ?? 9);
-      const image = target.image_url ? (
+      // A clip plays here, from its poster, when the moderator presses play:
+      // what is judged is the video, not a frame of it. The target carries
+      // the video's key, which `getMediaUrl` turns into its address.
+      const video =
+        targetMedia(target) === "clip"
+          ? (getMediaUrl(target.video_url) ?? null)
+          : null;
+      // As wide as the picture would be: at most 960px, and no wider than
+      // keeps it under the 28rem the picture is held to.
+      const shown = Math.min(width, 960, Math.round((448 * width) / height));
+      const image = video ? (
+        <video
+          src={video}
+          poster={target.image_url ?? undefined}
+          controls
+          playsInline
+          preload="metadata"
+          style={{
+            width: `min(100%, ${shown}px)`,
+            aspectRatio: `${width} / ${height}`,
+          }}
+          className="block h-auto rounded-8 bg-black"
+          data-moderation-clip
+        />
+      ) : target.image_url ? (
         <Image
           src={target.image_url}
           alt=""
@@ -511,15 +541,23 @@ export function ReportTarget({
       );
       return (
         <div className="grid min-w-0 gap-2.5">
-          <Meta items={[game]} />
-          {/* The site's own cover, the one a sensitive screenshot already
-              gets: one control for "you decide whether to look". The
-              picture keeps its own width; the caption under it is a full
+          <Meta
+            items={[
+              game,
+              video && uiText(lang).clip,
+              video && target.duration_ms
+                ? clipDurationText(target.duration_ms)
+                : null,
+            ]}
+          />
+          {/* The site's own cover, the one a sensitive shot already gets:
+              one control for "you decide whether to look". The picture (or
+              the clip) keeps its own width; the caption under it is a full
               quote like any text, never a block the size of its words that
               read as a button. */}
           <div className="max-w-full min-w-0 justify-self-start">
             <SensitiveCover
-              sensitive={cover && Boolean(target.image_url)}
+              sensitive={cover && Boolean(video || target.image_url)}
               lang={lang}
             >
               {image}
@@ -534,9 +572,9 @@ export function ReportTarget({
             >
               {tri(
                 lang,
-                "Marcada como spoiler",
+                "Marcado como spoiler",
                 "Marked as a spoiler",
-                "Marcada como spoiler",
+                "Marcado como spoiler",
               )}
             </span>
           )}

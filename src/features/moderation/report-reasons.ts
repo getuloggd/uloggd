@@ -17,7 +17,7 @@ import {
 
 /**
  * One icon per report reason code, shared by every report menu so a reason
- * reads the same whether it is flagged on a list, a screenshot, or a comment.
+ * reads the same whether it is flagged on a list, a shot, or a comment.
  * Unknown codes fall back to the neutral "other" icon.
  */
 const REASON_ICON: Record<string, ComponentType<{ size?: number }>> = {
@@ -216,7 +216,7 @@ const WRITTEN = [
  * Which reasons fit which kind of thing, most likely first.
  *
  * In one place since every surface used to choose its own four or five, and
- * a screenshot could not be reported for child safety or violence while a
+ * a shot could not be reported for child safety or violence while a
  * comment could: an image showing either arrived as "Conteúdo sexual" or
  * "Outro" and was never sorted as critical. A spoiler is something a post or
  * a comment contains, never an account, and the database refuses a SPOILER
@@ -238,7 +238,7 @@ const REASONS_BY_KIND: Record<ReportKind, readonly ReportReason[]> = {
   REVIEW: WRITTEN,
   DIARY: WRITTEN,
   LIST: WRITTEN,
-  // What an image shows comes first: that is what a picture is reported for.
+  // What a shot or a clip shows comes first: that is what it is reported for.
   SCREENSHOT: [
     "SEXUAL_CONTENT",
     "VIOLENCE",
