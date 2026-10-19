@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
-import packageInfo from "../../../package.json";
 import { CookieSettingsButton } from "@/features/cookies/components/cookie-settings-button";
 import { tri } from "@/shared/i18n/ui-text";
 import { getSiteConfig } from "@/shared/constants/site-config";
@@ -321,7 +320,6 @@ export function PlatformFooter({
       <div className="mt-6 flex flex-col items-start gap-4 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
           <strong className="font-semibold text-dim">© {year} uloggd</strong>
-          <span className={pillClass}>v{packageInfo.version}</span>
           {cluster && (
             <Tooltip
               label={tri(
