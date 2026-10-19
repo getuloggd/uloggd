@@ -180,9 +180,9 @@ export const LAYOUT_TEMPLATES: readonly LayoutTemplate[] = [
     id: "spotlight",
     name: ["Vitrine em destaque", "Spotlight", "Vitrina destacada"],
     description: [
-      "Capa, vitrine e os melhores jogos em destaque, com números e capturas ao lado.",
-      "Banner, showcase and your best games up front, numbers and screenshots alongside.",
-      "Portada, vitrina y tus mejores juegos al frente, con números y capturas al lado.",
+      "Capa, vitrine e os melhores jogos em destaque, com números e a galeria ao lado.",
+      "Banner, showcase and your best games up front, numbers and the gallery alongside.",
+      "Portada, vitrina y tus mejores juegos al frente, con números y la galería al lado.",
     ],
     outline: [[12], [8, 4], [12]],
     build: (id) =>
@@ -233,9 +233,9 @@ export const LAYOUT_TEMPLATES: readonly LayoutTemplate[] = [
     id: "collection",
     name: ["Coleção", "Collection", "Colección"],
     description: [
-      "Sua biblioteca em grade, uma faixa de números e suas capturas.",
-      "Your library as a grid, a row of numbers and your screenshots.",
-      "Tu biblioteca en cuadrícula, una franja de números y tus capturas.",
+      "Sua biblioteca em grade, uma faixa de números e sua galeria.",
+      "Your library as a grid, a row of numbers and your gallery.",
+      "Tu biblioteca en cuadrícula, una franja de números y tu galería.",
     ],
     outline: [[12], [4, 4, 4], [12]],
     build: (id) =>

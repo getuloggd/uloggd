@@ -4,7 +4,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
  * Drafts, as the rest of the site sees them.
  *
  * Three mechanisms sit underneath (see the migration that added them): the
- * composer's state for reviews, sessions and screenshots; a marked, private
+ * composer's state for reviews, sessions and shots; a marked, private
  * list for lists and tierlists; and an award edition's own DRAFT status. This
  * is the one vocabulary over all three, so the page that lists them and every
  * button that makes one say the same words.
@@ -53,7 +53,7 @@ export type DraftSummary = {
   } | null;
   /** Tierlist or collection, for a list draft. */
   list_kind?: "COLLECTION" | "TIERLIST" | null;
-  /** A screenshot draft's picture, as stored. */
+  /** A shot draft's picture, as stored. */
   image_url?: string | null;
 };
 
@@ -77,8 +77,9 @@ export function draftKindLabel(kind: DraftKind, lang: UiLang, plural = false) {
       return plural ? t.reviews : tri(lang, "Avaliação", "Review", "Reseña");
     case "list":
       return plural ? t.lists : t.list;
+    // A draft of the gallery is a picture: clips are published, not drafted.
     case "screenshot":
-      return plural ? t.screenshots : t.screenshot;
+      return plural ? t.shots : t.shot;
     case "session":
       return plural ? t.sessions : tri(lang, "Sessão", "Session", "Sesión");
     case "award":

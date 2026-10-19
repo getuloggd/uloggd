@@ -50,7 +50,7 @@ test.describe("drafts", () => {
     );
     await page
       .getByRole("navigation", { name: "Tipos de rascunho" })
-      .getByRole("button", { name: /Capturas/ })
+      .getByRole("button", { name: /Shots/ })
       .click();
     await filtered;
     await expect(row).toHaveCount(0);

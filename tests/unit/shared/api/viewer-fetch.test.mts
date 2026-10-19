@@ -18,7 +18,7 @@ import type { authClient as AuthClient } from "@/integrations/better-auth/client
  * the browser also writes to the site's own routes with `fetch` and
  * `XMLHttpRequest` (the uploads, the moderation console, the account's own
  * routes), and those sent no header and checked none: a tab left on one
- * account decided reports, deleted captures or changed a picture as
+ * account decided reports, deleted shots or changed a picture as
  * whichever account was active. `viewerFetch` and `viewerHeaders` name the
  * page's account there; `staleViewer` refuses it on the routes. Better
  * Auth's client writes to /api/auth with a fetch of its own, which the scan

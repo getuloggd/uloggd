@@ -190,12 +190,12 @@ export const blockConfigs = {
   }),
   image: z.strictObject({
     /**
-     * A layout media, one of the owner's screenshots or a game's cover
+     * A layout media, one of the owner's shots or a game's cover
      * (`imageSourceSchema`): every one already uploaded, screened and
      * moderated, or the catalogue's own. Null is a block with nothing to show.
      */
     source: imageSourceSchema.nullable(),
-    /** For assistive technology; a screenshot or a cover has a fallback of its own. */
+    /** For assistive technology; a shot or a cover has a fallback of its own. */
     alt: line(LAYOUT_LIMITS.alt),
     aspect: z.enum(["auto", "16/9", "4/3", "1/1", "21/9"]),
     fit: z.enum(["cover", "contain"]),
@@ -272,9 +272,9 @@ export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
     category: "identity",
     name: ["Atalhos", "Shortcuts", "Atajos"],
     description: [
-      "Biblioteca, avaliações, listas, capturas e mais, com contagens.",
-      "Library, reviews, lists, screenshots and more, with counts.",
-      "Biblioteca, reseñas, listas, capturas y más, con recuentos.",
+      "Biblioteca, avaliações, listas, galeria e mais, com contagens.",
+      "Library, reviews, lists, gallery and more, with counts.",
+      "Biblioteca, reseñas, listas, galería y más, con recuentos.",
     ],
     max: 1,
     required: false,
@@ -399,11 +399,12 @@ export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
   screenshots: {
     type: "screenshots",
     category: "games",
-    name: ["Capturas", "Screenshots", "Capturas"],
+    // Stored as "screenshots", the id every saved layout already carries.
+    name: ["Galeria", "Gallery", "Galería"],
     description: [
-      "Suas capturas de tela mais recentes.",
-      "Your latest screenshots.",
-      "Tus capturas de pantalla más recientes.",
+      "Seus shots e clips mais recentes.",
+      "Your latest shots and clips.",
+      "Tus shots y clips más recientes.",
     ],
     max: 3,
     required: false,
@@ -420,9 +421,9 @@ export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
     category: "presentation",
     name: ["Imagem", "Image", "Imagen"],
     description: [
-      "Uma imagem sua, uma captura ou a capa de um jogo, em destaque.",
-      "An image of yours, a screenshot or a game's cover, featured.",
-      "Una imagen tuya, una captura o la portada de un juego, destacada.",
+      "Uma imagem sua, um shot ou a capa de um jogo, em destaque.",
+      "An image of yours, a shot or a game's cover, featured.",
+      "Una imagen tuya, un shot o la portada de un juego, destacada.",
     ],
     max: 8,
     required: false,

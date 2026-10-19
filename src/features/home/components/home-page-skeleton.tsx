@@ -31,7 +31,7 @@ function HeadingBar({ width = "w-44" }: { width?: string }) {
 /**
  * Home, waiting, in the order and the frames the page and its client
  * sections draw: the intro band, the community highlights (popular lists
- * beside the screenshots, two thirds and one third, one column on a phone),
+ * beside the gallery, two thirds and one third, one column on a phone),
  * then the recent reviews. Each part uses the placeholders its section shows
  * on its own first read, so the hand-over from the route to the sections
  * changes nothing.

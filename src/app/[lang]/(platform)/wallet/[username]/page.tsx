@@ -73,7 +73,7 @@ async function readViewerWallet(): Promise<MineralHolding[] | null> {
 /**
  * Somebody's minerals, laid out like every other workspace here.
  *
- * Public and keyed by username, the way `/library`, `/lists` and `/shots` are.
+ * Public and keyed by username, the way `/library`, `/lists` and `/gallery` are.
  * A wallet is part of a profile: hiding other people's would leave the number
  * on their level badge unexplainable, and half of what a collectible is for is
  * that other people can see it.

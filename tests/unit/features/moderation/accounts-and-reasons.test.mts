@@ -36,7 +36,7 @@ test("an account's content says where it sits, in words", () => {
   );
   assert.equal(
     writtenContext(written("CONTENT_COMMENT", "screenshot"), "en"),
-    "on a screenshot",
+    "on a shot or clip",
   );
   assert.equal(
     writtenContext(written("CONTENT_COMMENT", "diary"), "es"),

@@ -20,7 +20,7 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
  * browser.
  *
  * This was the last thing holding the document open. The individual reviews,
- * logs and screenshots each have their own page and those are what search
+ * logs, shots and clips each have their own page and those are what search
  * engines index; a rolling feed of the newest few is not something anybody
  * arrives at from a search result, so nothing is lost by filling it in once the
  * page is already on screen.
@@ -100,7 +100,7 @@ export function CommunityFeed({
       </section>
 
       {/* Only while it has something in it. This section carries what is not
-          a review (sessions, screenshots, journals), and with none of those
+          a review (sessions, shots and clips, journals), and with none of those
           the page ended on a heading over a box reading "nothing logged yet,
           public reviews and sessions will appear here", directly underneath
           four reviews. */}

@@ -131,13 +131,13 @@ const CATEGORIES: {
   {
     id: "screenshots",
     Icon: Images,
-    label: (lang) => uiText(lang).screenshots,
+    label: (lang) => uiText(lang).gallery,
     note: (lang) =>
       tri(
         lang,
-        "As imagens são hospedadas no armazenamento de mídia do site.",
-        "Images are hosted in the site's media storage.",
-        "Las imágenes se alojan en el almacenamiento de medios del sitio.",
+        "Shots e clips, com os arquivos guardados no armazenamento de mídia do site.",
+        "Shots and clips, with their files in the site's media storage.",
+        "Shots y clips, con sus archivos en el almacenamiento de medios del sitio.",
       ),
   },
   {
@@ -415,9 +415,9 @@ export function DataSettings({
         title={tri(lang, "Exportar dados", "Export data", "Exportar datos")}
         description={tri(
           lang,
-          "Um arquivo JSON com tudo que você escreveu aqui: biblioteca e cópias, avaliações, sessões, jornadas, listas com seus jogos, tier lists, premiações, curtidas, capturas, comentários e minérios.",
-          "A JSON file with everything you wrote here: library and copies, reviews, sessions, journeys, lists with their games, tier lists, awards, likes, screenshots, comments and minerals.",
-          "Un archivo JSON con todo lo que escribiste aquí: biblioteca y copias, reseñas, sesiones, recorridos, listas con sus juegos, tier lists, premios, me gusta, capturas, comentarios y minerales.",
+          "Um arquivo JSON com tudo que você escreveu aqui: biblioteca e cópias, avaliações, sessões, jornadas, listas com seus jogos, tier lists, premiações, curtidas, shots e clips, comentários e minérios.",
+          "A JSON file with everything you wrote here: library and copies, reviews, sessions, journeys, lists with their games, tier lists, awards, likes, shots and clips, comments and minerals.",
+          "Un archivo JSON con todo lo que escribiste aquí: biblioteca y copias, reseñas, sesiones, recorridos, listas con sus juegos, tier lists, premios, me gusta, shots y clips, comentarios y minerales.",
         )}
       >
         <ExportButton

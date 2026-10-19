@@ -209,6 +209,18 @@ test.describe("a profile drawn from its layout", () => {
       await expect(
         root.locator('[data-layout-block="screenshots"] img'),
       ).toHaveCount(1);
+      // The block is the owner's Galeria, kept as "screenshots" in the
+      // layout: it leads to the gallery, and each shot to its own page.
+      const gallery = root.locator('[data-layout-block="screenshots"]');
+      await expect(
+        gallery.getByRole("heading", { name: "Galeria", exact: true }),
+      ).toBeVisible();
+      await expect(
+        gallery.getByRole("link", { name: "Ver tudo", exact: true }),
+      ).toHaveAttribute("href", `/pt-BR/gallery/${owner.username}`);
+      await expect(
+        gallery.getByRole("link", { name: /^Abrir shot de / }),
+      ).toHaveAttribute("href", /^\/pt-BR\/shot\/.+/);
       await expect(root.locator("[aria-busy=true]")).toHaveCount(0);
 
       // In the order the owner arranged them.

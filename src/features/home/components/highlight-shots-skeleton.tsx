@@ -1,5 +1,5 @@
 /**
- * The community screenshots on the home page, waiting: four tiles in the
+ * The community gallery on the home page, waiting: four tiles in the
  * grid and the tile frame `CommunityHighlights` lands in (the picture, then
  * the game's name, the byline and the likes and comments), with bars where
  * the words go.

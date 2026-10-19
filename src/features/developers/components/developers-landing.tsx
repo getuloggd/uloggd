@@ -317,7 +317,7 @@ export function DevelopersLanding({ lang }: { lang: UiLang }) {
     { icon: ListOrdered, label: t("Listas", "Lists", "Listas"), slug: "lists" },
     {
       icon: Camera,
-      label: t("Capturas", "Screenshots", "Capturas"),
+      label: t("Galeria", "Gallery", "Galería"),
       slug: "screenshots",
     },
     {

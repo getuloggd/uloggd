@@ -38,6 +38,7 @@ import {
   moderationActionLabel,
   reportContentLabel,
   reportStatusLabel,
+  targetMedia,
 } from "@/features/moderation/moderation";
 import { moderationReasonText } from "@/features/moderation/infractions";
 import {
@@ -202,7 +203,11 @@ export function CaseDetail({
               size={13}
               className="flex-none"
             />
-            {reportContentLabel(item.content_type, lang)}
+            {reportContentLabel(
+              item.content_type,
+              lang,
+              targetMedia(item.target),
+            )}
           </span>
           <span
             className={statusPillClass({

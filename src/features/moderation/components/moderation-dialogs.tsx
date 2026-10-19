@@ -35,7 +35,7 @@ import {
   type SavedReasonKind,
 } from "@/features/moderation/saved-reasons";
 import { statusPillClass } from "@/components/ui/status-pill";
-import { removalId } from "@/features/moderation/cases";
+import { removalId, screenshotRemovalLabel } from "@/features/moderation/cases";
 import { reportReasonLabel } from "@/features/moderation/report-reasons";
 import type {
   CaseReason,
@@ -910,7 +910,7 @@ function removalTitle(
       "Marcar como spoiler",
     );
   if (one?.kind === "SCREENSHOT")
-    return tri(lang, "Remover captura", "Remove screenshot", "Quitar captura");
+    return screenshotRemovalLabel(one.media, lang);
   if (one?.kind === "POST")
     return one.post === "REVIEW"
       ? tri(lang, "Remover avaliação", "Remove review", "Quitar reseña")

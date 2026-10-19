@@ -15,7 +15,7 @@ import { cn } from "@/shared/utils/utils";
  * smaller than the rest. From 621px they sit at the band's end, each as wide
  * as its label, and wrap before a label would; on a phone each takes the
  * band's width, one under the other, as a page's actions do there
- * ("Publicar captura"), so the band is as tall in every language. They had
+ * ("Publicar na galeria"), so the band is as tall in every language. They had
  * rules of their own: two equal columns on a phone, where "Montar minha
  * biblioteca" broke onto two left-aligned lines beside a one-line
  * "Encontrar um jogo".
@@ -40,7 +40,7 @@ export const homeSectionRowClass = cn(sectionRowClass, "mb-4 sm:mb-4.5");
  * "Ver todas" and the other ways into the whole, at the end of a row. The
  * target is a control's height (32px, 40px under a finger) and reaches past
  * the row above and below it, so a row that ends in links is as tall as its
- * title, like a row that does not: the popular lists and the screenshots sit
+ * title, like a row that does not: the popular lists and the gallery sit
  * side by side and start on one line, and the route's placeholder, which
  * draws the title's line, holds the row's height.
  */

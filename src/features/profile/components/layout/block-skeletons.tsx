@@ -149,7 +149,7 @@ export function BlockSkeleton({
         <Busy>
           <Title
             lang={lang}
-            title={(l) => titleOr(block.config.title, uiText(l).screenshots)}
+            title={(l) => titleOr(block.config.title, uiText(l).gallery)}
           />
           <div
             className="grid grid-cols-2 gap-3 @xl/block:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]"

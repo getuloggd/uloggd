@@ -10,13 +10,15 @@ import { requestXpRefresh } from "@/features/profile/xp-feedback";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
- * A screenshot taken during a session, in one press.
+ * A shot taken during a session, in one press. A picture only: a clip is
+ * trimmed and compressed in the gallery's own form, which is no place to be
+ * in the middle of playing.
  *
- * The picture is a real uloggd screenshot: its own page, its own visibility,
+ * The picture is a real uloggd shot: its own page, its own visibility,
  * spoiler and sensitive marks, likes, comments and moderation. There is no
  * second place images live. The playlog only points at it, through a SHOT
  * event, which is why this is a file picker and not an editor: everything the
- * screenshot studio asks can still be answered afterwards on the shot's own
+ * gallery's form asks can still be answered afterwards on the shot's own
  * page, and asking here would be a form in the middle of playing.
  *
  * The visibility it starts at is the session's, because somebody who opened a
@@ -43,9 +45,9 @@ export function PlaySessionShot({
       onFailed?.(
         tri(
           lang,
-          "Não deu para enviar a captura.",
-          "The screenshot could not be sent.",
-          "No se pudo enviar la captura.",
+          "Não deu para enviar o shot.",
+          "The shot could not be sent.",
+          "No se pudo enviar el shot.",
         ),
       );
     try {
@@ -94,9 +96,9 @@ export function PlaySessionShot({
         disabled={pending}
         aria-label={tri(
           lang,
-          "Captura desta sessão",
-          "Screenshot of this session",
-          "Captura de esta sesión",
+          "Shot desta sessão",
+          "Shot of this session",
+          "Shot de esta sesión",
         )}
       >
         {pending ? (

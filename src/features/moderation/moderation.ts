@@ -1,4 +1,6 @@
+import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import type { ModerationTarget } from "./types";
 
 /** Real values of reports.status. "ALL" is a view, not a status. */
 export const MODERATION_REPORT_STATE_VALUES = [
@@ -115,8 +117,27 @@ export function isModerationContentType(
   return (MODERATION_CONTENT_TYPES as readonly string[]).includes(value);
 }
 
-/** What the report is about, which decides which evidence the card can show. */
-export function reportContentLabel(value: string | null, lang: UiLang) {
+/**
+ * Whether a reported gallery item is a shot or a clip, from what the target
+ * stores ('image' or 'video'). A target from a replica on the build before
+ * clips has no kind, and every item was a shot then.
+ */
+export function targetMedia(
+  target: Pick<ModerationTarget, "media_kind"> | null | undefined,
+): ScreenshotKind {
+  return target?.media_kind === "video" ? "clip" : "shot";
+}
+
+/**
+ * What the report is about, which decides which evidence the card can show.
+ * A gallery item is named by its kind when the case says it (`media`), and
+ * as the gallery where the label is a kind of case (the queue's filter).
+ */
+export function reportContentLabel(
+  value: string | null,
+  lang: UiLang,
+  media?: ScreenshotKind,
+) {
   const t = uiText(lang);
   switch (value) {
     case "PROFILE_COMMENT":
@@ -129,7 +150,7 @@ export function reportContentLabel(value: string | null, lang: UiLang) {
     case "CONTENT_COMMENT":
       return tri(lang, "Comentário", "Comment", "Comentario");
     case "SCREENSHOT":
-      return t.screenshot;
+      return media === "clip" ? t.clip : media === "shot" ? t.shot : t.gallery;
     // These three reached the queue as "LIST", "REVIEW" and "DIARY", the raw
     // enum, in every language.
     case "REVIEW":
@@ -280,12 +301,13 @@ export function moderationActionLabel(value: string, lang: UiLang) {
         "Removed a comment",
         "Eliminó un comentario",
       );
+    // The line does not say which kind it was.
     case "SCREENSHOT_REMOVED":
       return tri(
         lang,
-        "Removeu uma captura",
-        "Removed a screenshot",
-        "Eliminó una captura",
+        "Removeu um shot ou clip",
+        "Removed a shot or clip",
+        "Eliminó un shot o clip",
       );
     // The three the post removal writes. They had no case, so the audit log
     // printed the fallback: "review removed", in English, in lower case,

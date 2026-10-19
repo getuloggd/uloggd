@@ -523,7 +523,7 @@ export function PlaySessionBar({
                         {event.kind === "PROGRESS"
                           ? event.marker
                           : event.kind === "SHOT"
-                            ? t.screenshot
+                            ? t.shot
                             : event.body}
                       </span>
                     </li>

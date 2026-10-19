@@ -49,7 +49,7 @@ export type FormProps<T extends BlockType> = {
   lang: UiLang;
   username: string;
   update: (patch: Partial<BlockOf<T>["config"]>, field?: string) => void;
-  /** Opens the workspace's image picker (uploads, screenshots, covers). */
+  /** Opens the workspace's image picker (uploads, shots, covers). */
   pickImage: PickImage;
   /** The owner's uploads by id, for an uploaded image's picture. */
   media?: LayoutMediaMap;
@@ -130,7 +130,7 @@ const SHORTCUT_NAMES: Record<(typeof SHORTCUTS)[number], Tri> = {
   reviews: ["Avaliações", "Reviews", "Reseñas"],
   sessions: ["Sessões", "Sessions", "Sesiones"],
   lists: ["Listas", "Lists", "Listas"],
-  shots: ["Capturas", "Screenshots", "Capturas"],
+  shots: ["Galeria", "Gallery", "Galería"],
   wallet: ["Carteira", "Wallet", "Cartera"],
   wrapped: ["Retrospectiva", "Year in review", "Resumen del año"],
   numbers: ["Estatísticas", "Stats", "Estadísticas"],
@@ -153,7 +153,7 @@ const METRIC_NAMES: Record<(typeof METRICS)[number], Tri> = {
   diary: ["Diário", "Journal", "Diario"],
   journeys: ["Jornadas", "Runs", "Recorridos"],
   lists: ["Listas", "Lists", "Listas"],
-  screenshots: ["Capturas", "Screenshots", "Capturas"],
+  screenshots: ["Galeria", "Gallery", "Galería"],
   followers: ["Seguidores", "Followers", "Seguidores"],
   following: ["Seguindo", "Following", "Siguiendo"],
   ...shelfNames(),
@@ -508,16 +508,16 @@ function ScreenshotsForm(props: FormProps<"screenshots">) {
             value: "safe",
             label: tri(lang, "Sem spoilers", "No spoilers", "Sin spoilers"),
           },
-          { value: "all", label: uiText(lang).allFeminine },
+          { value: "all", label: uiText(lang).all },
         ]}
         onChange={(spoilers) => update({ spoilers })}
         hint={
           block.config.spoilers === "all"
             ? tri(
                 lang,
-                "Capturas com spoiler aparecem cobertas até alguém escolher ver.",
-                "Spoiler screenshots stay covered until someone chooses to see them.",
-                "Las capturas con spoiler quedan cubiertas hasta que alguien elija verlas.",
+                "Shots e clips com spoiler aparecem cobertos até alguém escolher ver.",
+                "Spoiler shots and clips stay covered until someone chooses to see them.",
+                "Los shots y clips con spoiler quedan cubiertos hasta que alguien elija verlos.",
               )
             : undefined
         }

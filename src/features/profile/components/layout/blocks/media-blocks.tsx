@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ClipDurationPill, ClipPlayMark } from "@/components/shared/clip-marks";
 import {
   SpoilerVeil,
   veiledPictureClass,
@@ -13,9 +14,11 @@ import type { BlockViewProps } from "../block-types";
 import { BlockTitle, titleOr } from "./block-parts";
 
 /**
- * The latest captures, as a grid or a strip that slides sideways. A spoiler
- * (or a capture marked sensitive) stays veiled on the profile; the capture's
- * own page is where it is revealed.
+ * The latest of the gallery, shots and clips together, as a grid or a strip
+ * that slides sideways. A clip is its poster with the play mark and its
+ * length, and plays on its own page: a profile never starts a video. A
+ * spoiler (or an item marked sensitive) stays veiled on the profile; its own
+ * page is where it is revealed.
  */
 export function ScreenshotsBlock({
   block,
@@ -28,13 +31,13 @@ export function ScreenshotsBlock({
   return (
     <section className="min-w-0">
       <BlockTitle
-        title={titleOr(block.config.title, t.screenshots)}
+        title={titleOr(block.config.title, t.gallery)}
         action={
           <Link
             className="profile-lists-all"
-            href={`/${lang}/shots/${bundle.profile.username}`}
+            href={`/${lang}/gallery/${bundle.profile.username}`}
           >
-            {tri(lang, "Ver todas", "View all", "Ver todas")}
+            {tri(lang, "Ver tudo", "View all", "Ver todo")}
           </Link>
         }
       />
@@ -49,8 +52,11 @@ export function ScreenshotsBlock({
         {data.map((shot) => {
           const game = slugTitle(shot.game_slug);
           // "safe" leaves spoilers out of the read, and "all" veils them; a
-          // sensitive capture is veiled either way, never shown in the clear.
+          // sensitive one is veiled either way, never shown in the clear.
           const veiled = shot.contains_spoilers || shot.sensitive;
+          // A clip's picture is its poster. A replica on the build before
+          // clips answers without a kind: a shot, as everything was then.
+          const clip = shot.kind === "clip";
           const picture = shotThumbnail(shot.image_url, shot.thumbnail_url);
           return (
             <li
@@ -59,23 +65,32 @@ export function ScreenshotsBlock({
             >
               <Link
                 prefetch={false}
-                href={`/${lang}/shot/${shot.public_id}`}
+                href={`/${lang}/${clip ? "clip" : "shot"}/${shot.public_id}`}
                 data-ui
-                aria-label={tri(
-                  lang,
-                  `Abrir captura de ${game}`,
-                  `Open screenshot from ${game}`,
-                  `Abrir captura de ${game}`,
-                )}
+                aria-label={
+                  clip
+                    ? tri(
+                        lang,
+                        `Abrir clip de ${game}`,
+                        `Open clip from ${game}`,
+                        `Abrir clip de ${game}`,
+                      )
+                    : tri(
+                        lang,
+                        `Abrir shot de ${game}`,
+                        `Open shot from ${game}`,
+                        `Abrir shot de ${game}`,
+                      )
+                }
                 className="group relative block aspect-video overflow-hidden rounded-10 border border-line bg-raised focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
               >
                 <SafeImage
-                  // The capture's small WebP when it has one; the whole
-                  // picture is its page's, and the fallback here.
+                  // The small WebP when it has one; the whole picture is its
+                  // page's, and the fallback here.
                   src={picture.src ?? ""}
                   fallbackSrc={picture.fallback}
-                  // A spoiler's description is the spoiler: it stays on the
-                  // capture's page, behind its cover.
+                  // A spoiler's description is the spoiler: it stays on its
+                  // own page, behind its cover.
                   alt={shot.contains_spoilers ? game : shot.description || game}
                   fill
                   sizes="(max-width: 620px) 50vw, 280px"
@@ -87,6 +102,12 @@ export function ScreenshotsBlock({
                 />
                 {veiled && (
                   <SpoilerVeil lang={lang} sensitive={shot.sensitive} />
+                )}
+                {clip && (
+                  <>
+                    {!veiled && <ClipPlayMark />}
+                    <ClipDurationPill ms={shot.duration_ms} />
+                  </>
                 )}
               </Link>
             </li>
@@ -105,9 +126,9 @@ const ASPECT = {
 } as const;
 
 /**
- * One of the owner's images, featured: a layout media, a capture (linking
- * to its page) or a game's cover (linking to the game). The loader only
- * hands over a source that resolved to a picture.
+ * One of the owner's images, featured: a layout media, a shot (linking to
+ * its page) or a game's cover (linking to the game). The loader only hands
+ * over a source that resolved to a picture.
  */
 export function ImageBlock({ block, data, lang }: BlockViewProps<"image">) {
   const { aspect, fit, caption } = block.config;

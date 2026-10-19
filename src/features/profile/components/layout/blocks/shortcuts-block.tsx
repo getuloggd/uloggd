@@ -88,9 +88,9 @@ function shortcut(
       };
     case "shots":
       return {
-        href: `/${lang}/shots/${user}`,
+        href: `/${lang}/gallery/${user}`,
         icon: <Images size={24} />,
-        label: t.screenshots,
+        label: t.gallery,
         count: counts.screenshots ?? 0,
       };
     // Beside the other workspaces rather than hidden in the level dialog: a

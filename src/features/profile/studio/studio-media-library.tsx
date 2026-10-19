@@ -52,7 +52,7 @@ import { barButtonClass, fieldLabelClass, inputClass } from "./studio-ui";
 /**
  * The pictures a layout can use, in one place: the owner's own uploads for
  * the layout (with an upload button, a drop zone, the progress of what is
- * on its way and what the quota holds), the owner's screenshots, and any
+ * on its way and what the quota holds), the owner's shots, and any
  * game's cover from the catalogue. The palette shows all of it under
  * "Imagens"; the image picker in the properties shows the same grids in a
  * dialog. Picking anywhere answers an `ImageSource`, never a URL.
@@ -632,17 +632,24 @@ export function UploadsGrid({
 type Gallery = { data: ScreenshotPreview[] };
 
 /**
- * The owner's latest screenshots, read once per editing session: selecting
+ * The owner's latest shots, read once per editing session: selecting
  * another image, or the same one again, asks nothing new.
+ *
+ * Shots alone: a layout's image is a picture, and a clip is a video. The
+ * read asks for shots, and the clips are dropped here too, since a replica
+ * on the build before the kinds ignores the parameter and answers both.
  */
 export function useOwnScreenshots(username: string) {
   const read = useCanvasRead<Gallery>({
-    path: `/profiles/${encodeURIComponent(username)}/screenshots`,
+    path: `/profiles/${encodeURIComponent(username)}/screenshots?kind=shots`,
     base: "v1",
   });
   return {
     status: read.status,
-    shots: read.status === "ready" ? read.value.data : [],
+    shots:
+      read.status === "ready"
+        ? read.value.data.filter((shot) => shot.kind !== "clip")
+        : [],
     retry: read.status === "error" ? read.retry : () => undefined,
   };
 }
@@ -654,7 +661,7 @@ export function ShotThumb({
   shot: ScreenshotPreview;
   className?: string;
 }) {
-  // The small WebP when the capture has one: a picker of 24 tiles has no use
+  // The small WebP when the shot has one: a picker of 24 tiles has no use
   // for 24 whole pictures.
   const picture = shotThumbnail(shot.image_url, shot.thumbnail_url);
   if (!picture.src)
@@ -706,7 +713,7 @@ export function ScreenshotsGrid({
     return (
       <LoadError
         lang={lang}
-        what={tri(lang, "suas capturas", "your screenshots", "tus capturas")}
+        what={tri(lang, "seus shots", "your shots", "tus shots")}
         onRetry={gallery.retry}
       />
     );
@@ -715,9 +722,9 @@ export function ScreenshotsGrid({
       <p className="text-11 leading-normal text-muted">
         {tri(
           lang,
-          "Você ainda não tem capturas. Envie uma e ela aparece aqui para escolher.",
-          "You have no screenshots yet. Upload one and it shows up here to pick.",
-          "Todavía no tienes capturas. Sube una y aparecerá aquí para elegir.",
+          "Você ainda não tem shots. Publique um e ele aparece aqui para escolher.",
+          "You have no shots yet. Publish one and it shows up here to pick.",
+          "Todavía no tienes shots. Publica uno y aparecerá aquí para elegir.",
         )}
       </p>
     );
@@ -735,9 +742,9 @@ export function ScreenshotsGrid({
               (!shot.contains_spoilers && shot.description) ||
               tri(
                 lang,
-                `Captura de ${slugTitle(shot.game_slug)}`,
-                `Screenshot from ${slugTitle(shot.game_slug)}`,
-                `Captura de ${slugTitle(shot.game_slug)}`,
+                `Shot de ${slugTitle(shot.game_slug)}`,
+                `Shot from ${slugTitle(shot.game_slug)}`,
+                `Shot de ${slugTitle(shot.game_slug)}`,
               )
             }
             onClick={() =>
@@ -898,7 +905,7 @@ export function MediaLibraryPanel({
         <UploadsGrid lang={lang} onPick={onPick} />
       </div>
       <div className="flex flex-col gap-2">
-        <span className={fieldLabelClass}>{uiText(lang).screenshots}</span>
+        <span className={fieldLabelClass}>{uiText(lang).shots}</span>
         <ScreenshotsGrid lang={lang} username={username} onPick={onPick} />
       </div>
       <div className="flex flex-col gap-2">
@@ -921,6 +928,6 @@ export function sourceLabel(lang: UiLang, source: ImageSource | null) {
   if (!source) return tri(lang, "Nenhuma imagem", "No image", "Ninguna imagen");
   if (source.kind === "media")
     return tri(lang, "Imagem enviada", "Uploaded image", "Imagen subida");
-  if (source.kind === "screenshot") return uiText(lang).screenshot;
+  if (source.kind === "screenshot") return uiText(lang).shot;
   return `${uiText(lang).coverOf} ${slugTitle(source.slug)}`;
 }

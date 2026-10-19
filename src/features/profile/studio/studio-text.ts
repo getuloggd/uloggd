@@ -425,9 +425,9 @@ export function emptyBlockText(lang: UiLang, block: ProfileBlock): string {
     case "screenshots":
       return tri(
         lang,
-        "Suas capturas de tela aparecem aqui quando você enviar alguma.",
-        "Your screenshots show here once you upload one.",
-        "Tus capturas de pantalla aparecen aquí cuando subas alguna.",
+        "Seus shots e clips aparecem aqui quando você publicar algum.",
+        "Your shots and clips show here once you publish one.",
+        "Tus shots y clips aparecen aquí cuando publiques alguno.",
       );
     case "image":
       return block.config.source
@@ -439,9 +439,9 @@ export function emptyBlockText(lang: UiLang, block: ProfileBlock): string {
           )
         : tri(
             lang,
-            "Escolha uma imagem sua, uma captura ou a capa de um jogo nas propriedades do bloco.",
-            "Pick an image of yours, a screenshot or a game's cover in the block's properties.",
-            "Elige una imagen tuya, una captura o la portada de un juego en las propiedades del bloque.",
+            "Escolha uma imagem sua, um shot ou a capa de um jogo nas propriedades do bloco.",
+            "Pick an image of yours, a shot or a game's cover in the block's properties.",
+            "Elige una imagen tuya, un shot o la portada de un juego en las propiedades del bloque.",
           );
     case "text":
       return tri(

@@ -61,7 +61,7 @@ export function bodyText(value: string) {
 
 /**
  * Text folded for a search: lower case and without accents, so "secao"
- * finds "Seção" and "CAPTURA" finds "capturas".
+ * finds "Seção" and "GALERIA" finds "Galería".
  */
 export function searchKey(value: string) {
   return value
