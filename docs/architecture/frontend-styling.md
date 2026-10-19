@@ -157,6 +157,12 @@ line spacing as a side effect. Anything else the theme has no name for is
 written as a variable: `bg-(--overlay-panel-sticky)`, `z-(--layer-popover)`,
 `duration-(--motion-quick)`, `shadow-(--shadow-raised)`.
 
+A colour token named like a Tailwind keyword answers to it too: with
+`--color-inset` in the theme, `ring-inset` also sets the ring's colour to
+the inset well (`--tw-ring-color: var(--color-inset)`, emitted after
+`ring-<colour>`), which hid an edition winner's accent ring (2026-10-18).
+An inner ring is `inset-ring-<n> inset-ring-<colour>`, never `ring-inset`.
+
 ## Variants and merging
 
 `cn()` (`src/shared/utils/utils.ts`) joins classes and resolves conflicts with
@@ -218,7 +224,12 @@ search box beside it, which had pushed the title 4px down; and the
 moderation console's row, as tall as its section tabs, starts above the
 column's top by what centring the title in it adds, its placeholder in
 the same class (`consoleHeaderClass`), so the title does not jump when the
-page arrives.
+page arrives. A list's page, a tierlist's and an edition of awards, with
+their placeholders, open at that top too, in `listDetailPageClass`
+(`features/lists/list-detail-classes.ts`, the same utilities) rather than
+`.social-page`, which put a list's title at 111px against 90px at 1440px;
+an edition's first line is its eyebrow (the year and the kind), its title
+under it.
 The workspaces' hero (`WorkspaceHero` on the
 library, lists, reviews, captures, wallet and awards) takes the same title,
 `heroTitleClass` being `pageHeadingClass` (the owner's decision of
@@ -276,11 +287,22 @@ edge is `--choice-border-checked`, the strongest edge in its row in every
 theme: the accent at 45% in the dark themes, and in light the bright step,
 solid, since the accent at 45% was fainter than the outline of the cards
 not chosen. The appearance tab's tiles (a theme's miniature, a font's
-sample) are choice cards with these edges, filled with
-`--choice-tile-fill`: raised over the card in the dark themes, white in
-light as the rows are (they had stayed the grey well there). The library's
-view switch (grid or list) draws its chosen segment on that fill too, over
-its inset track, with the accent icon and a soft shadow, never an accent
+sample) are choice cards drawn as the rows are, on `--field-fill` with
+these edges and the rows' 9px corner (2026-10-18: they had been raised
+over the card in the dark themes, beside the sunken choices of Privacidade
+and Preferências, and at 10px). A group of choices lays out with no option
+alone on a row: all in one row once each fits, one per row before that,
+or an even split (Privacidade's three-option groups through
+`settingsChoiceGridClass`, which their placeholder shares; Aparência's five
+fonts go three over two below 732px, and its themes pair up under
+Automático from 570px).
+`--choice-tile-fill` is a tile raised out of what holds it, the raised
+step in the dark themes and white in light: the library's view switch
+(grid or list) draws its chosen segment on it, over its inset track, and
+the share dialog's two answers are tiles on it, inside the field's outline
+in light, where the neutral button's grey had them greyer than the faded,
+unavailable one. The view switch's segment carries the accent icon and a
+soft shadow, never an accent
 ring, which reads as focus (2026-10-18): on the panel colour the segment
 had been fainter against the track in the dark themes than before, and the
 fill holds each theme's earlier contrast (dark 1.14:1, gray 1.36:1, onyx
@@ -342,7 +364,11 @@ tab is worth knowing about but not as loud as a full one.
 sentence and at most one action. `variant="inline"` inside a card or panel:
 a dashed box at 12px with a line or two of muted text, which the console
 also uses as a class on its own paragraphs (`consoleEmptyClass` is
-`emptyStateClass({ variant: "inline" })`).
+`emptyStateClass({ variant: "inline" })`), as Settings does for an empty
+list in a card (`settingsEmptyClass`: no one blocked, no request, no
+passkey, no Arcade game, no game an import could validate, Twitch or Steam
+not connected with its button under the line), where
+it had drawn a raised row, an inset band with a lock and one without.
 
 **Avatars** (`components/shared/avatar.tsx`). `Avatar` is always a circle,
 the workspace heroes included, at one of five sizes (`xs` 18, `sm` 24, `md`
@@ -362,10 +388,14 @@ action under them, and the frosted counters (`WorkspaceHeroStats`), with the
 library's "who can see it" with them through `side`. On a phone it is as
 tall as what it holds at every width, banner or not, and opens 20px under
 the header, where a `PageHeader` page's title is; from 1024px the counters
-sit beside the words, both from the top, and the library's "who can see
-it" beside its counters rather than over them (2026-10-18; stacked, the
-column left a 110px blank under the words at 1440px), in the hero and its
-placeholder alike (`heroAsideClass`). It had a 344px minimum from 621px,
+sit beside the words, both from the top, and from 1280px the library's
+"who can see it" beside its counters rather than over them (2026-10-18;
+stacked, the column left a 110px blank under the words at 1440px, and side
+by side at 1024px it squeezed the words to 200px), in the hero and its
+placeholder alike (`heroAsideClass`). From 621px the avatar starts at the
+title's top (`heroIdentityClass`), so it sits at one height on every
+workspace whatever the sentence under the title takes; on a phone it is
+centred on the words. It had a 344px minimum from 621px,
 which without a banner left a 150px empty band over the title; the page's
 loading state cannot know whether there is a banner, so the hero has one
 height either way. The title says whose the page is the same way
@@ -375,11 +405,18 @@ from 621px, cut with an ellipsis when the name is long) to anybody else, and
 the page's loading state draws the same for each (`useOwnPageSkeleton`). A
 filter row on these pages, the awards' included, is `FilterSelect`, what it
 filters named inside the trigger and kept on a phone. A shelf's search and
-filters sit in one bordered panel under its tabs (2026-10-18): the
-captures' and the library's, and the lists' and the awards' through
-`collectionToolbarClass` (`lists/components/collection-toolbar.tsx`), the
-search taking a row on a phone and each select a row under it, and from
-621px the selects on the search's row, centred on it, while they fit. A
+filters sit in one bordered panel under its tabs (2026-10-18), all four
+shelves (the captures', the library's, the lists' and the awards') through
+`collectionToolbarClass` (`lists/collection-toolbar-classes.ts`, with
+`CollectionSearch` in `lists/components/collection-toolbar.tsx`), at 12px
+corners, 9px in on a phone and 12px from 621px, with one 8px gap between
+every control. Below 1024px the search takes a row and the selects the row
+under it, each select a row of its own on a phone (the library's view
+switch too, its halves across the row); from 1024px the selects sit on the
+search's row, centred on it, while they fit. The search box's button is
+`SearchSubmit` at its own 34px, the 4px around it, as in every search box.
+The awards' heading sits 28px under the panel (22px on a phone) and 14px
+over its cards, as the captures' does. A
 list card's picture is one frame whatever the list is
 (`listPreviewFrameClass`, in `list-preview-card.tsx`): a bordered panel the
 card's width at 5:2, never under 104px, with 7px under it, which a
@@ -565,8 +602,12 @@ block, a callout, a prose table, the search button), are the panel and
 their text the site's (2026-10-18), so a code block sits on the page as the
 app's cards do; fumadocs' neutral greys were a shade darker than the light
 canvas. A block inside a card (an endpoint's example) takes the inset well,
-as Markdown's code does. The reference's tables are utilities
-(`tables.tsx`), and an endpoint's parameters stack per parameter below a
+as Markdown's code does, without fumadocs' block shadow (`shadow-none`). The
+reference's tables are utilities (`tables.tsx`): prose's table rules tie
+with a single utility and come later, so the margin is set from inside prose
+(`[.prose_&]:my-0`), and the head belongs to the frame (no corners or edge
+of the table's own, head cells `bg-raised`, clipped by the frame's 12px
+corners). An endpoint's parameters stack per parameter below a
 480px frame, each part naming its table role (`table`, `row`,
 `columnheader`, `cell`), since WebKit drops a table's semantics once CSS
 draws it as a block or a flex row. `theme-bridge.tsx` gives fumadocs its
@@ -634,7 +675,13 @@ scrollbar's room (`scrollbar-gutter: stable`), so a modal that hides the
 bar does not shift the page; a fixed backdrop stops where that strip
 starts, so while `dialogBackdropClass()` is in the page it tints the root
 too (`[html:has(&)]:`), to the canvas under its own veil, and the strip
-no longer stays bright at the window's right edge (2026-10-18). Every
+no longer stays bright at the window's right edge (2026-10-18). A panel
+against the window's right edge takes the strip as its own surface
+(`bg-panel`), since the strip is beside it rather than beside the veil:
+the search filters' drawer passes `dialogBackdropClass(className,
+"drawer")`, the panel's colour from 621px and the veil's under a phone's
+bottom sheet; a moderation case, the whole window on a phone and a panel
+on a tablet, passes `"panel"`, the panel's colour at every width. Every
 other modal backdrop does the same through `rootVeilClass(veil)`, in the
 same module, beside its own class: the picture viewer's (black at 90%),
 the phone's drawer and the notifications' (`--overlay-scrim`, whose canvas
@@ -707,7 +754,10 @@ Conexões, the developer portal's home, apps and app pages, the Arcade
 directory and the search page open with `PageHeader`, and their
 `loading.tsx` draw `PageHeaderSkeleton` or the same lines (the portal's
 `portalTitle` and `portalLead` are `pageHeadingClass` and `pageLeadClass`,
-so `ArcadeHeading` and its skeleton follow). The moderation console keeps
+so `ArcadeHeading` and its skeleton follow). The portal's page area is
+`pageColumnClass` (2026-10-18), its gutters and top the app's, and the apps
+page's "Novo aplicativo" is the page's 44px `primaryActionClass` while the
+portal's other controls stay `portalPrimary` (40px). The moderation console keeps
 its own title row, where the sections sit beside the title from `lg`, and
 its title reads `pageHeadingClass`. The search page's top is `SearchHero`
 (`features/catalog/components/search-hero.tsx`, its placeholder

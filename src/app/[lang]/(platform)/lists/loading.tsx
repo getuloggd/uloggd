@@ -20,7 +20,7 @@ import { ListCardsSkeleton } from "@/features/lists/components/list-cards-skelet
 import {
   collectionFiltersClass,
   collectionToolbarClass,
-} from "@/features/lists/components/collection-toolbar";
+} from "@/features/lists/collection-toolbar-classes";
 import { AwardDetailSkeleton } from "@/features/awards/components/award-skeleton";
 
 /**
@@ -48,7 +48,7 @@ function FilterSkeleton({ className }: { className: string }) {
 function ToolbarSkeleton({ children }: { children: ReactNode }) {
   return (
     <div className={collectionToolbarClass}>
-      <span className="skeleton-block h-11 min-w-0 rounded-9 sm:min-w-60 sm:flex-[1_1_260px]" />
+      <span className="skeleton-block h-11 min-w-0 rounded-9 lg:min-w-60 lg:flex-[1_1_260px]" />
       <div className={collectionFiltersClass}>{children}</div>
     </div>
   );
@@ -117,14 +117,17 @@ function AwardsShelfSkeleton({ owner }: { owner: boolean }) {
             <FilterSkeleton className="w-62" />
           </ToolbarSkeleton>
           {/* "Premiações" on its line (sectionTitleClass), and "1 no
-              total". */}
-          <div className={sectionRowClass}>
-            <span className="flex h-[1.5em] items-center text-17 sm:text-18">
-              <span className="skeleton-block h-4 w-28 rounded-6" />
-            </span>
-            <span className="skeleton-block h-3 w-16 rounded-4" />
+              total", with the cards 14px under it, in the group the page
+              draws (28px under the panel, 22px on a phone). */}
+          <div className="grid gap-3.5 sm:mt-1.5">
+            <div className={sectionRowClass}>
+              <span className="flex h-[1.5em] items-center text-17 sm:text-18">
+                <span className="skeleton-block h-4 w-28 rounded-6" />
+              </span>
+              <span className="skeleton-block h-3 w-16 rounded-4" />
+            </div>
+            <ListCardsSkeleton count={4} />
           </div>
-          <ListCardsSkeleton count={4} />
         </section>
       </div>
     </main>

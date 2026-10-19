@@ -276,13 +276,18 @@ test.describe("moderation", () => {
     const view = await openCase(page, offender.username);
     await view.getByRole("button", { name: /^descartar$/i }).click();
     // The undo is a request of its own: leaving the page before it answers
-    // cancels it, and the case stayed dismissed on a loaded machine.
+    // cancels it, and the case stayed dismissed on a loaded machine. Waited
+    // for once the button is there (the dismissal's own answer comes
+    // first), and told apart by the status it sends the case back to.
+    const undo = page.getByRole("button", { name: /^desfazer$/i });
+    await undo.waitFor();
     const undone = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/moderation") &&
-        response.request().method() !== "GET",
+        response.request().method() !== "GET" &&
+        (response.request().postData() ?? "").includes('"status":"REVIEWING"'),
     );
-    await page.getByRole("button", { name: /^desfazer$/i }).click();
+    await undo.click();
     expect((await undone).ok()).toBe(true);
 
     await page.goto(

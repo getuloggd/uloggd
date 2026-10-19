@@ -121,15 +121,17 @@ function Miniature() {
 
 /**
  * The box drawn inside each choice on this tab. Inside the radio item rather
- * than on it, for the reason given at `settingsChoiceClass`, and edged as
- * that box is: the quiet edge in the dark themes, where the tile is raised
- * over the card, and in light white inside the field's outline, as
- * Privacidade's and Preferências' cards are (it stayed the grey well there,
- * the look of a disabled control). The chosen tile's edge is the strongest
- * in its row in every theme.
+ * than on it, for the reason given at `settingsChoiceClass`, and drawn as
+ * that box is, so a choice looks the same on every tab: filled as a field
+ * (`--field-fill`, the inset well in the dark themes and white in light),
+ * edged in the quiet card edge in the dark themes and the field's outline
+ * in light, at the same 9px corner, a hover that strengthens the edge. The
+ * tiles had been raised over the card in the dark themes, beside the
+ * sunken choices of Privacidade and Preferências. The chosen tile's edge
+ * is the strongest in its row in every theme.
  */
 const optionBoxClass =
-  "relative rounded-10 border border-(--choice-border) bg-(--choice-tile-fill) text-left transition-[background-color,border-color,scale] duration-(--motion-quick) group-hover:border-(--choice-border-hover) group-hover:bg-(--choice-tile-fill-hover) group-active:scale-[0.985] group-data-checked:border-(--choice-border-checked) group-data-checked:bg-brand-wash";
+  "relative rounded-9 border border-(--choice-border) bg-(--field-fill) text-left transition-[background-color,border-color,scale] duration-(--motion-quick) group-hover:border-(--choice-border-hover) group-active:scale-[0.985] group-data-checked:border-(--choice-border-checked) group-data-checked:bg-brand-wash";
 
 export function AppearanceSettings({ lang }: { lang: UiLang }) {
   const selected = useSyncExternalStore(
@@ -160,12 +162,13 @@ export function AppearanceSettings({ lang }: { lang: UiLang }) {
         <div className="@container">
           {/* One choice of five, so a round mark rather than a checkbox's
               square. Up to three columns: five themes in a row of four or
-              five leave one alone underneath. Below three (three 300px tracks
-              and two gaps, 920px), automatic takes the whole first row and
+              five leave one alone underneath. Below three (three 280px tracks
+              and two gaps, 860px), automatic takes the whole first row and
               the four fixed themes pair up under it, the light ones and then
-              the dark ones. */}
+              the dark ones, from two 280px tracks (570px), so a tablet at
+              768px pairs them as 1024px does rather than stacking five. */}
           <RadioGroup
-            className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(300px,calc((100%_-_20px)/3))),1fr))] gap-2.5"
+            className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(280px,calc((100%_-_20px)/3))),1fr))] gap-2.5"
             value={selected}
             onValueChange={(value) =>
               saveThemePreference(value as ThemePreference)
@@ -176,8 +179,7 @@ export function AppearanceSettings({ lang }: { lang: UiLang }) {
               <RadioGroupItem
                 className={cn(
                   settingsChoiceItemClass,
-                  "rounded-10",
-                  theme.id === "auto" && "@max-[920px]:col-span-full",
+                  theme.id === "auto" && "@max-[860px]:col-span-full",
                 )}
                 data-theme-preview={theme.id}
                 key={theme.id}
@@ -358,45 +360,55 @@ function InterfacePreferencesCard({ lang }: { lang: UiLang }) {
             "Fuente de la interfaz",
           )}
         </legend>
-        <RadioGroup
-          className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(140px,1fr))]"
-          value={interfacePreferences.font}
-          aria-labelledby="interface-font-legend"
-          onValueChange={(next) => update({ font: next as InterfaceFont })}
-        >
-          {fontOptions.map((option) => (
-            <RadioGroupItem
-              className={settingsChoiceItemClass}
-              data-font={option.id}
-              value={option.id}
-              key={option.id}
-            >
-              <span
+        {/* Five fonts in one row once each has 140px (732px); narrower,
+            three over two, the two below taking half the row each. Filling
+            the row with as many as fit left "Source Serif 4" alone under
+            the other four at 768px. A phone lists them one per row. */}
+        <div className="@container">
+          <RadioGroup
+            className="grid gap-2 sm:grid-cols-6 @min-[732px]:grid-cols-5"
+            value={interfacePreferences.font}
+            aria-labelledby="interface-font-legend"
+            onValueChange={(next) => update({ font: next as InterfaceFont })}
+          >
+            {fontOptions.map((option, index) => (
+              <RadioGroupItem
                 className={cn(
-                  optionBoxClass,
-                  option.family,
-                  "grid min-h-17 grid-cols-[42px_minmax(0,1fr)_18px] items-center gap-x-3 p-3.25 sm:min-h-26 sm:grid-cols-1 sm:content-start sm:justify-items-start",
+                  settingsChoiceItemClass,
+                  index < 3 ? "sm:col-span-2" : "sm:col-span-3",
+                  "@min-[732px]:col-span-1",
                 )}
+                data-font={option.id}
+                value={option.id}
+                key={option.id}
               >
                 <span
-                  className="row-span-2 text-24 font-[650] tracking-[-0.05em] text-fg sm:row-span-1"
-                  aria-hidden
+                  className={cn(
+                    optionBoxClass,
+                    option.family,
+                    "grid min-h-17 grid-cols-[42px_minmax(0,1fr)_18px] items-center gap-x-3 p-3.25 sm:min-h-26 sm:grid-cols-1 sm:content-start sm:justify-items-start",
+                  )}
                 >
-                  Aa
+                  <span
+                    className="row-span-2 text-24 font-[650] tracking-[-0.05em] text-fg sm:row-span-1"
+                    aria-hidden
+                  >
+                    Aa
+                  </span>
+                  <strong className="block max-w-full min-w-0 truncate text-11 leading-tight font-[620] text-fg sm:mt-1.75">
+                    {option.title}
+                  </strong>
+                  <span className="row-span-2 sm:absolute sm:top-2.5 sm:right-2.5">
+                    <ChoiceDot />
+                  </span>
+                  <small className="block max-w-full min-w-0 truncate text-10 text-muted sm:mt-0.75">
+                    {option.sample}
+                  </small>
                 </span>
-                <strong className="block max-w-full min-w-0 truncate text-11 leading-tight font-[620] text-fg sm:mt-1.75">
-                  {option.title}
-                </strong>
-                <span className="row-span-2 sm:absolute sm:top-2.5 sm:right-2.5">
-                  <ChoiceDot />
-                </span>
-                <small className="block max-w-full min-w-0 truncate text-10 text-muted sm:mt-0.75">
-                  {option.sample}
-                </small>
-              </span>
-            </RadioGroupItem>
-          ))}
-        </RadioGroup>
+              </RadioGroupItem>
+            ))}
+          </RadioGroup>
+        </div>
       </fieldset>
       <fieldset className="m-0 min-w-0 border-0 p-0">
         <legend

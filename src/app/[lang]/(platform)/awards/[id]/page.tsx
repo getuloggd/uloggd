@@ -4,6 +4,8 @@ import { hasLocale } from "@/shared/i18n/dictionaries";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import { ApiError } from "@/shared/api/api-client";
 import { contentKey } from "@/shared/utils/public-id";
+import { cn } from "@/shared/utils/utils";
+import { listDetailPageClass } from "@/features/lists/list-detail-classes";
 import { getAuthUser } from "@/server/auth/session";
 import { socialMetadata, privatePageMetadata } from "@/server/seo/seo";
 import { tri } from "@/shared/i18n/ui-text";
@@ -88,7 +90,7 @@ export default async function AwardPage({ params }: Props) {
     return <AwardsShelf lang={lang} username={id} />;
   if (!data)
     return (
-      <main className="social-page awards-page">
+      <main className={cn(listDetailPageClass, "awards-page")}>
         <ReloadError lang={lang} />
       </main>
     );

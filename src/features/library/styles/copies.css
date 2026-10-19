@@ -19,7 +19,7 @@
   gap: 14px;
   padding: 16px;
   border: 1px solid var(--surface-border);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--console-panel);
 }
 .library-copies > header p {

@@ -27,8 +27,11 @@ function IconLabel({
   icon?: ReactNode;
   children: ReactNode;
 }) {
+  // On one line: in the header at 1024px the portal's link had the room for
+  // "Portal do" alone and broke the rest onto a second line of the 56px bar.
+  // Kept whole, the bar's other parts make the room.
   return (
-    <span className="inline-flex items-center gap-2 [&>svg]:size-4 [&>svg]:flex-none">
+    <span className="inline-flex items-center gap-2 whitespace-nowrap [&>svg]:size-4 [&>svg]:flex-none">
       {icon}
       {children}
     </span>
@@ -67,11 +70,14 @@ export default async function DeveloperDocsLayout({
           // sidebar meet the window; the page column keeps its own measure.
           containerProps={{ className: "[--fd-layout-width:100vw]" }}
           // A tab is a root folder; its meta.json names an icon, drawn
-          // beside the title the way the sidebar draws a page's.
+          // beside the title the way the sidebar draws a page's. The header's
+          // tabs draw only the title, so the icon goes in it; the tab picker
+          // the sidebar shows below 1024px draws a tab's icon as well, so the
+          // tab keeps none of its own, or the picker drew it twice.
           tabs={{
-            transform: (tab, folder) => ({
+            transform: ({ icon, ...tab }) => ({
               ...tab,
-              title: <IconLabel icon={folder.icon}>{tab.title}</IconLabel>,
+              title: <IconLabel icon={icon}>{tab.title}</IconLabel>,
             }),
           }}
           themeSwitch={{ enabled: false }}
@@ -88,8 +94,14 @@ export default async function DeveloperDocsLayout({
             url: `/${lang}/developers`,
             title: (
               <span className="flex items-center gap-2.5">
+                {/* No `max-width: 100%` (the base style's for an image): with
+                    it the mark counts for nothing in the title's narrowest
+                    width, so the header gave the title 28px less than it
+                    draws and, at 768px, the search box covered the end of
+                    "Desenvolvedores". At its own size the title keeps its
+                    room, and the bar's other parts give way. */}
                 <Image
-                  className="rounded-[22%]"
+                  className="max-w-none flex-none rounded-[22%]"
                   src="/icons/icon-192.png"
                   alt=""
                   width={28}

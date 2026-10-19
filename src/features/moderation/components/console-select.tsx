@@ -13,6 +13,10 @@ export type ConsoleOption = { value: string; label: string; icon?: ReactNode };
  * A filter in one of the console's rows: a name, the current choice and a
  * menu drawn like every other menu on the site. The visible name is the
  * accessible name too, so "Motivo: Todos" is read the way it is seen.
+ *
+ * Filled as every field and select is (`--field-fill`), white in light
+ * beside the console's white search, where the raised grey read as
+ * switched off; a disabled one takes the well back, as a field does.
  */
 export function ConsoleSelect({
   label,
@@ -32,7 +36,11 @@ export function ConsoleSelect({
   return (
     <Select.Root value={value} onValueChange={onChange} disabled={disabled}>
       <Select.Trigger
-        className={cn(consoleSelectTriggerClass, className)}
+        className={cn(
+          consoleSelectTriggerClass,
+          "bg-(--field-fill) disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60",
+          className,
+        )}
         aria-label={label}
         data-ui
       >

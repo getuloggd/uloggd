@@ -102,7 +102,9 @@ export type ListPreviewBoardRow = {
  *
  * An edition's winner is ringed inside its cover, over the picture: a ring
  * outside it was cut by the row, which clips the covers that do not fit,
- * and showed as a 2px line beside the winner.
+ * and showed as a 2px line beside the winner. It is `inset-ring`, not
+ * `ring-inset`: with an `inset` colour token, `ring-inset` also sets the
+ * ring's colour to it and hid the accent.
  */
 export function ListPreviewBoard({
   rows,
@@ -144,7 +146,7 @@ export function ListPreviewBoard({
                     sizes="40px"
                   />
                   {cover.winner && (
-                    <span className="absolute inset-0 rounded-2 ring-2 ring-brand ring-inset" />
+                    <span className="absolute inset-0 rounded-2 inset-ring-2 inset-ring-brand" />
                   )}
                 </span>
               ))}

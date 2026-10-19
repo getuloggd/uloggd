@@ -34,12 +34,11 @@ import { VISIBILITIES, visibilityLabel } from "@/features/privacy/visibility";
 import { VISIBILITY_MARKS } from "@/components/shared/visibility-select";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { ListPreviewCard } from "./list-preview-card";
+import { ClearFilters, CollectionSearch } from "./collection-toolbar";
 import {
-  ClearFilters,
-  CollectionSearch,
   collectionFiltersClass,
   collectionToolbarClass,
-} from "./collection-toolbar";
+} from "@/features/lists/collection-toolbar-classes";
 import { ListFoldersBar } from "./list-folders-bar";
 import { ListCardsSkeleton } from "./list-cards-skeleton";
 import { LoadError } from "@/components/ui/load-error";

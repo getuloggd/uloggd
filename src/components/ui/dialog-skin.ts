@@ -22,14 +22,20 @@ import { cn } from "@/shared/utils/utils";
  * `forceRender`: Base UI skips a nested dialog's backdrop otherwise, and the
  * dialog underneath stays bright around the sheet.
  *
- * The veil reaches the scrollbar's strip too (`rootVeilClass`).
+ * The veil reaches the scrollbar's strip too (`rootVeilClass`). A panel
+ * against the window's right edge takes the strip as its own: the search
+ * filters' drawer from 621px (`"drawer"`), a moderation case at every
+ * width below 1024px (`"panel"`).
  */
-export function dialogBackdropClass(className?: string) {
+export function dialogBackdropClass(
+  className?: string,
+  veil: Extract<RootVeil, "skin" | "drawer" | "panel"> = "skin",
+) {
   return cn(
     "fixed inset-0 z-(--layer-dialog-backdrop) bg-black/55 backdrop-blur-[2px]",
     "transition-opacity duration-(--motion-normal) ease-(--ease-out)",
     "data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
-    rootVeilClass("skin"),
+    rootVeilClass(veil),
     className,
   );
 }
@@ -41,6 +47,23 @@ export function dialogBackdropClass(className?: string) {
 const rootVeils = {
   /** The skin's veil (`dialogBackdropClass`), black at 55%. */
   skin: "[html:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,var(--console-canvas)_45%,black)]",
+  /**
+   * The skin's veil under a drawer pinned to the window's right edge from
+   * 621px (the search filters). The strip is beside the drawer there, not
+   * beside the veil, and in the veil's grey it read as a gap between the
+   * white drawer and the window's edge; the drawer's own surface
+   * (`bg-panel`) carries it to the edge instead. Below 621px the drawer is
+   * a sheet from the bottom, under the veil, which keeps the strip (a
+   * phone's scrollbar overlays anyway).
+   */
+  drawer:
+    "[html:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,var(--console-canvas)_45%,black)] sm:[html:has(&:not([data-ending-style]))]:bg-panel",
+  /**
+   * Under a panel against the right edge at every width it shows (a
+   * moderation case: the whole window on a phone, pinned to the right on a
+   * tablet), so the strip is always beside it: its surface, `bg-panel`.
+   */
+  panel: "[html:has(&:not([data-ending-style]))]:bg-panel",
   /**
    * `--overlay-scrim`, a theme's own (the phone's drawer, the
    * notifications): its canvas under it is a token beside it,

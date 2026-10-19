@@ -18,6 +18,10 @@
 
 import { TabBarSkeleton } from "@/components/ui/tabs";
 import {
+  collectionFiltersClass,
+  collectionToolbarClass,
+} from "@/features/lists/collection-toolbar-classes";
+import {
   shotGridClass,
   shotTileClass,
 } from "@/features/screenshots/screenshot-classes";
@@ -72,11 +76,12 @@ export function ShotsBodySkeleton() {
   return (
     <div aria-busy="true" aria-hidden data-shelf-skeleton="gallery">
       <TabBarSkeleton count={3} className="mb-3.5" />
-      <div className="grid gap-2.5 rounded-12 border border-edge bg-panel p-2.25 sm:p-3">
-        <span className="skeleton-block h-11 rounded-9" />
+      <div className={collectionToolbarClass}>
+        <span className="skeleton-block h-11 min-w-0 rounded-9 lg:min-w-60 lg:flex-[1_1_260px]" />
         {/* The game and the order: a row each on a phone, where the game's
-            takes the whole row; one row from 621px. */}
-        <div className="flex flex-wrap gap-1.75">
+            takes the whole row; one row from 621px, beside the search from
+            1024px. */}
+        <div className={collectionFiltersClass}>
           <span className="skeleton-block h-10 flex-auto rounded-8 max-sm:basis-full md:w-40 md:flex-none" />
           <span className="skeleton-block h-10 flex-auto rounded-8 md:w-40 md:flex-none" />
         </div>

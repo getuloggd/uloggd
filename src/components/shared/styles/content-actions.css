@@ -11,16 +11,19 @@ and lists. */
 .activity-entry-footer:empty {
   display: none;
 }
-/* Everything on one row, from the left: the reader's actions, then a divider,
-   then the author's or staff's. Pushed to the right they used to wrap onto a
-   row of their own in a two-column card. */
+/* The author's or staff's controls follow everyone's, and where they sit is
+   decided by the card's own width, which the footer spans, not the
+   window's: two cards side by side on a 1024px screen are as narrow as a
+   phone's, and keyed to the window they kept the one-row layout, wrapped
+   anyway, and left its divider as a stray line down to the card's edge. */
+:is(.activity-entry-footer, .review-page-footer) {
+  container: entry-actions / inline-size;
+}
 :is(.activity-entry-footer, .review-page-footer) .activity-entry-tools {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding-left: 10px;
-  border-left: 1px solid var(--shell-line);
 }
 :is(.activity-entry-footer, .review-page-footer)
   .activity-entry-tools:not(:has(button, a)) {
@@ -29,11 +32,33 @@ and lists. */
 :is(.activity-entry-footer, .review-page-footer) .activity-entry-actions {
   margin: 0;
 }
-/* The divider closes the footer: from the line above it down to the card's
-   own edge, not just the height of the buttons. The footer takes over the
-   card's bottom padding so the line has a known distance to run. Only where
-   everything fits on one row; once the buttons wrap, the line could only
-   cut through the row above. */
+/* On a narrow card the buttons wrap, and a vertical divider ended up on a
+   row of its own beside the author's or staff's controls. There they take a
+   row of their own on purpose: everyone's actions first, then a line across
+   the card, then the author's or staff's. The line matches the one above the
+   footer: inside the padding on the review page, edge to edge in the feed. */
+:is(.activity-entry-footer, .review-page-footer) > .activity-entry-tools {
+  flex-basis: 100%;
+  margin-top: 2px;
+  padding-top: 10px;
+}
+.review-page-footer > .activity-entry-tools {
+  border-top: 1px solid var(--shell-line);
+}
+.activity-entry > .activity-entry-footer > .activity-entry-tools::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 1px;
+  /* Placed like the footer's own line above: at the top of the row, then
+     up by its padding. */
+  align-self: flex-start;
+  margin-top: -10px;
+  background: var(--shell-line);
+}
+/* From 700px the footer takes over the card's bottom padding, so a divider
+   has a known distance to run. */
 @media (min-width: 700px) {
   .activity-entry:has(> .activity-entry-footer),
   .review-page-card:has(> .review-page-footer) {
@@ -54,49 +79,35 @@ and lists. */
     > * {
     align-self: center;
   }
-  :is(.activity-entry, .review-page-card)
-    > :is(.activity-entry-footer, .review-page-footer)
-    > .activity-entry-tools {
-    align-self: stretch;
-  }
-  .activity-entry > .activity-entry-footer > .activity-entry-tools {
-    margin: -12px 0 -14px;
-    padding-top: 12px;
-    padding-bottom: 14px;
-  }
-  .review-page-card > .review-page-footer > .activity-entry-tools {
-    margin: -16px 0 -18px;
-    padding-top: 16px;
-    padding-bottom: 18px;
-  }
-}
-/* On a narrow card the buttons wrap, and a vertical divider ended up on a
-   row of its own beside the author's or staff's controls. There they take a
-   row of their own on purpose: everyone's actions first, then a line across
-   the card, then the author's or staff's. The line matches the one above the
-   footer: inside the padding on the review page, edge to edge in the feed. */
-@media (max-width: 699px) {
-  :is(.activity-entry-footer, .review-page-footer) > .activity-entry-tools {
-    flex-basis: 100%;
-    margin-top: 2px;
-    padding-top: 10px;
-    padding-left: 0;
-    border-left: 0;
-  }
-  .review-page-footer > .activity-entry-tools {
-    border-top: 1px solid var(--shell-line);
-  }
-  .activity-entry > .activity-entry-footer > .activity-entry-tools::before {
-    content: "";
-    position: absolute;
-    right: 0;
-    left: 0;
-    height: 1px;
-    /* Placed like the footer's own line above: at the top of the row, then
-       up by its padding. */
-    align-self: flex-start;
-    margin-top: -10px;
-    background: var(--shell-line);
+  /* Everything on one row, from the left: the reader's actions, then a
+     divider, then the author's or staff's, where the card has room for all
+     of them. 30rem holds the longest footer there is, a review of yours
+     with its comment count, in each language. The divider closes the
+     footer: from the line above it down to the card's own edge, not just
+     the height of the buttons. */
+  @container entry-actions (width >= 30rem) {
+    :is(.activity-entry, .review-page-card)
+      > :is(.activity-entry-footer, .review-page-footer)
+      > .activity-entry-tools {
+      flex-basis: auto;
+      align-self: stretch;
+      padding-left: 10px;
+      border-top: 0;
+      border-left: 1px solid var(--shell-line);
+    }
+    .activity-entry > .activity-entry-footer > .activity-entry-tools {
+      margin: -12px 0 -14px;
+      padding-top: 12px;
+      padding-bottom: 14px;
+    }
+    .review-page-card > .review-page-footer > .activity-entry-tools {
+      margin: -16px 0 -18px;
+      padding-top: 16px;
+      padding-bottom: 18px;
+    }
+    .activity-entry > .activity-entry-footer > .activity-entry-tools::before {
+      content: none;
+    }
   }
 }
 .content-like {

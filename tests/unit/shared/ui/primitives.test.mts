@@ -195,6 +195,30 @@ test("a modal's veil reaches the scrollbar's strip too", async () => {
     dialogBackdropClass("lg:hidden"),
     "[html:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,var(--console-canvas)_45%,black)]",
   );
+  // A drawer pinned to the right edge from 621px has the strip beside it,
+  // not beside the veil: in the veil's grey it read as a gap between the
+  // white drawer and the window's edge. The root takes the drawer's surface
+  // there, and keeps the veil under a phone's bottom sheet.
+  has(
+    dialogBackdropClass(undefined, "drawer"),
+    "bg-black/55",
+    "[html:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,var(--console-canvas)_45%,black)]",
+    "sm:[html:has(&:not([data-ending-style]))]:bg-panel",
+  );
+  // A sheet against the right edge at every width it shows (a moderation
+  // case, the whole window on a phone) takes its surface at every width.
+  const panel = dialogBackdropClass("lg:hidden", "panel");
+  has(panel, "bg-black/55", "[html:has(&:not([data-ending-style]))]:bg-panel");
+  assert.doesNotMatch(panel, /color-mix/);
+  for (const [file, veil] of [
+    ["src/features/catalog/components/catalog-filter-controls.tsx", "drawer"],
+    ["src/features/moderation/components/case-sheet.tsx", "panel"],
+  ])
+    assert.match(
+      await readFile(path.join(ROOT, file), "utf8"),
+      new RegExp(`dialogBackdropClass\\([^)]*"${veil}"\\)`),
+      `${file} stands against the right edge`,
+    );
 });
 
 test("the console's buttons are the site's, with its own outline danger and tinted step", () => {

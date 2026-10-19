@@ -1594,12 +1594,14 @@ header[data-context-actions] .profile-secondary-actions {
   height: 86px;
   border-radius: 10px;
 }
+/* The column's width up to 1024px, a comfortable length past it: capped at
+   620px it stopped 20px short of the tab rule above it at 768px, where the
+   column is 640px. */
 .profile-connections-search {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 9px;
-  max-width: 620px;
   min-height: 44px;
   /* Clear of the tabs above it: the nav's underline sat on the field's top
      edge, and the two read as one control stuck to another. */
@@ -1618,6 +1620,11 @@ header[data-context-actions] .profile-secondary-actions {
   background: transparent;
   color: var(--screen-white);
   font-size: 0.75rem;
+}
+@media (min-width: 1024px) {
+  .profile-connections-search {
+    max-width: 620px;
+  }
 }
 /* The submit action itself is the shared .search-submit from globals. */
 .profile-connections-search:focus-within {

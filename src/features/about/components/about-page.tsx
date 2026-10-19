@@ -398,9 +398,11 @@ export function AboutPage({
 
   return (
     <main className={pageColumnClass}>
-      {/* Hero */}
+      {/* Hero. From the top, as Marca's and Segurança's: the tiles are
+          taller than the words, and centring them against the tiles put the
+          title 10px below where the other long-form pages start. */}
       <section
-        className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16"
+        className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-16"
         aria-labelledby="about-title"
       >
         <div className="flex flex-col gap-5">

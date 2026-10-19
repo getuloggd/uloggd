@@ -31,6 +31,7 @@ import {
   SettingsResult,
   settingsButtonClass,
   settingsDangerButtonClass,
+  settingsEmptyClass,
   settingsErrorClass,
   settingsQuietButtonClass,
 } from "@/features/settings/components/settings-card";
@@ -527,20 +528,25 @@ export function ArcadeGrantsSettings({ lang }: { lang: UiLang }) {
           })}
         </ul>
       ) : (
-        <p className="m-0 rounded-9 border border-edge bg-inset px-3.5 py-3 text-11 leading-normal text-muted">
-          {tri(
-            lang,
-            "Nenhum jogo do Arcade sabe quem você é. ",
-            "No Arcade game knows who you are. ",
-            "Ningún juego de Arcade sabe quién eres. ",
-          )}
-          <Link
-            href={arcadeDirectoryHref(lang)}
-            className="font-semibold text-brand-bright underline decoration-(--underline-quiet) underline-offset-3 hover:decoration-current"
-            data-ui
-          >
-            {tri(lang, "Ver os jogos", "See the games", "Ver los juegos")}
-          </Link>
+        // One run of text inside the empty state's grid, so the link stays
+        // on the sentence's line; it never breaks inside itself ("Ver os /
+        // jogos" at 390px).
+        <p className={settingsEmptyClass}>
+          <span className="text-balance">
+            {tri(
+              lang,
+              "Nenhum jogo do Arcade sabe quem você é. ",
+              "No Arcade game knows who you are. ",
+              "Ningún juego de Arcade sabe quién eres. ",
+            )}
+            <Link
+              href={arcadeDirectoryHref(lang)}
+              className="font-semibold whitespace-nowrap text-brand-bright underline decoration-(--underline-quiet) underline-offset-3 hover:decoration-current"
+              data-ui
+            >
+              {tri(lang, "Ver os jogos", "See the games", "Ver los juegos")}
+            </Link>
+          </span>
         </p>
       )}
       {error && (

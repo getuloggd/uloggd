@@ -22,6 +22,7 @@ import { enabledHere } from "@/features/settings/components/push-settings";
 import { passkeyName } from "@/features/settings/components/passkey-settings";
 import { dialogPopupClass } from "@/components/ui/dialog-skin";
 import { settingsIconButtonClass } from "@/features/settings/components/settings-parts";
+import { settingsChoiceGridClass } from "@/features/settings/components/settings-card";
 
 const read = (file: string) =>
   readFile(new URL(`../../../../${file}`, import.meta.url), "utf8");
@@ -410,7 +411,7 @@ test("signing in comes back to the tab that was asked for", async () => {
     assert.equal(next, "pathname + request.nextUrl.search");
 });
 
-test("the privacy skeleton draws the tab's eight cards", () => {
+test("the privacy skeleton draws the tab's eight cards", async () => {
   const privacy = renderToStaticMarkup(
     createElement(SettingsSkeleton, { tab: "privacy" }),
   );
@@ -419,18 +420,28 @@ test("the privacy skeleton draws the tab's eight cards", () => {
   // the tab's own gap.
   assert.equal(privacy.match(/rounded-12 border border-edge/g)?.length, 8);
   assert.match(privacy, /<div class="grid gap-3">/);
-  // The four choice groups in the radio group's own grid, with the options
-  // the page has: two for who sees the profile, three for the others. Every
-  // group drew three, so the profile card grew a third box and then lost it.
-  const groups = privacy.split(
-    "sm:grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))]",
+  // The four choice groups in the radio group's own grid
+  // (`settingsChoiceGridClass`, in a container as the group is), with the
+  // options the page has: two for who sees the profile, three for the
+  // others. Every group drew three, so the profile card grew a third box and
+  // then lost it.
+  const groups = [
+    ...privacy.matchAll(
+      /<span class="block @container"><span class="([^"]*)">((?:<span class="skeleton-block h-11[^"]*"><\/span>)+)<\/span><\/span>/g,
+    ),
+  ].map(([, grid, boxes]) => [
+    grid,
+    boxes.match(/skeleton-block h-11/g)?.length ?? 0,
+  ]);
+  assert.deepEqual(
+    groups,
+    [2, 3, 3, 3].map((count) => [settingsChoiceGridClass(count), count]),
   );
-  assert.equal(groups.length - 1, 4);
-  const slots = groups
-    .slice(1)
-    .map((group) => group.split("</span></span>")[0])
-    .map((group) => group.match(/skeleton-block h-11/g)?.length ?? 0);
-  assert.deepEqual(slots, [2, 3, 3, 3]);
+  // And that grid is the page's own.
+  assert.match(
+    await component("privacy-settings"),
+    /<RadioGroup\s+className=\{settingsChoiceGridClass\(options\.length\)\}/,
+  );
 });
 
 test("the data skeleton draws the eight categories and the account card", () => {

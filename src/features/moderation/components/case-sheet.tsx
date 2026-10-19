@@ -50,7 +50,10 @@ export function CaseSheet({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className={dialogBackdropClass("lg:hidden")} />
+        {/* The sheet stands against the right edge at every width it shows
+            (the whole window on a phone, a panel on a tablet): the
+            scrollbar's strip beside it takes its surface, not the veil's. */}
+        <Dialog.Overlay className={dialogBackdropClass("lg:hidden", "panel")} />
         <Dialog.Content
           className={cn(
             "fixed inset-0 z-(--layer-dialog) flex flex-col bg-panel text-fg outline-none lg:hidden",

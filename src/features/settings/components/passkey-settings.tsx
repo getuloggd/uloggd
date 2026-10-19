@@ -21,6 +21,7 @@ import {
   SettingsResult,
   settingsButtonClass,
   settingsDangerButtonClass,
+  settingsEmptyClass,
   settingsErrorClass,
   settingsQuietButtonClass,
   settingsRowClass,
@@ -556,7 +557,7 @@ export function PasskeySettings({
           })}
         </ul>
       ) : (
-        <p className="m-0 rounded-9 border border-edge bg-inset px-3.5 py-3 text-11 text-muted">
+        <p className={settingsEmptyClass}>
           {tri(
             lang,
             "Nenhuma chave de acesso cadastrada nesta conta.",

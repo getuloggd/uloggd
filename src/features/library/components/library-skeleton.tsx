@@ -12,6 +12,10 @@ import {
   workspacePageClass,
 } from "@/components/shared/workspace-hero";
 import { cn } from "@/shared/utils/utils";
+import {
+  collectionFiltersClass,
+  collectionToolbarClass,
+} from "@/features/lists/collection-toolbar-classes";
 
 /**
  * The collection, waiting: the filter rail and the grid of covers.
@@ -56,18 +60,21 @@ export function LibraryCollectionSkeleton({
       {!copies && (
         <TabBarSkeleton
           count={10}
-          className="mb-4 gap-1 max-sm:-mx-0.5 max-sm:px-0.5 [&>span]:min-h-9.5"
+          className="mb-4 max-sm:-mx-0.5 max-sm:px-0.5 [&>span]:min-h-9.5"
         />
       )}
-      {/* The toolbar's own frame, with each control at its height: the
-          search field 44px (its submit button and the 4px around it), the
-          sort (FilterSelect, the select trigger's 40px) and the view switch
-          40px. On a phone those two share the second row, which bars of 44px
-          made 4px taller than the page's. */}
-      <div className="library-toolbar">
-        <span className="skeleton-block h-11 rounded-8 max-sm:col-span-full" />
-        <span className="skeleton-block h-10 w-68.75 rounded-8 max-sm:w-full" />
-        <span className="skeleton-block h-10 w-21 rounded-8" />
+      {/* The toolbar's own frame (`collectionToolbarClass`), with each
+          control at its height and in its row: the search field 44px (its
+          submit button and the 4px around it), on a row of its own below
+          1024px, then the sort (FilterSelect, the select trigger's 40px)
+          and the view switch at the row's end (40px). On a phone each of
+          those two takes a whole row. */}
+      <div className={collectionToolbarClass}>
+        <span className="skeleton-block h-11 min-w-0 rounded-9 lg:min-w-60 lg:flex-[1_1_260px]" />
+        <div className={collectionFiltersClass}>
+          <span className="skeleton-block h-10 w-68.75 flex-auto rounded-8 max-sm:basis-full md:flex-none" />
+          <span className="skeleton-block ml-auto h-10 w-21 rounded-8 max-sm:basis-full" />
+        </div>
       </div>
       {/* The count, in a box of its line (11px on 1.5). */}
       <div className="library-results-meta">

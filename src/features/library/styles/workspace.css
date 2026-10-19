@@ -6,14 +6,6 @@
   gap: 0 24px;
   min-width: 0;
 }
-.library-toolbar {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) auto auto;
-  grid-column: 2;
-  gap: 8px;
-  min-width: 0;
-  margin: 0;
-}
 .library-search {
   display: flex;
   align-items: center;
@@ -25,19 +17,6 @@
   color: var(--screen-muted);
   gap: 8px;
   padding: 4px 4px 4px 12px;
-}
-/* Wraps an icon + input so the entire field,
-padding included,
-focuses the
-   input on click. Neutralize the legacy toolbar label chrome so the field
-   doesn't grow a second border inside its container. */
-.library-toolbar label.search-field-hit {
-  max-width: none;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
 }
 .search-field-hit {
   display: flex;
@@ -108,27 +87,6 @@ focuses the
   color: var(--screen-white);
   font-size: 0.6875rem;
 }
-/* Keeps its slot when empty so the submit button never shifts sideways. */
-.library-search-clear {
-  display: grid;
-  place-items: center;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--screen-muted);
-  cursor: pointer;
-}
-.library-search-clear:hover {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.library-search-clear[data-hidden] {
-  visibility: hidden;
-  pointer-events: none;
-}
 .view-switch {
   display: inline-grid;
   grid-template-columns: repeat(2, 38px);
@@ -151,8 +109,8 @@ focuses the
 .view-switch button:hover {
   color: var(--screen-white);
 }
-/* The chosen segment is a tile raised out of the track, the appearance
-   tab's choice fill (`--choice-tile-fill`): the raised step in the dark
+/* The chosen segment is a tile raised out of the track, on
+   `--choice-tile-fill` as the share dialog's tiles are: the raised step in the dark
    themes, as before, and white in light, where the raised grey was all but
    the track's own (1.06:1, now 1.23:1). Its icon keeps the accent, so the
    choice reads by its shape and its colour; the accent ring it had went,
@@ -297,8 +255,13 @@ focuses the
 }
 
 @media (max-width: 620px) {
-  .library-toolbar {
-    grid-template-columns: minmax(0, 1fr) auto;
+  /* On a phone the sort takes a whole row of the shelf's panel, where
+     beside the switch it was cut ("Atualizados recent..."), and the switch
+     the row under it, its two halves across the row as the panel's other
+     rows are whole. */
+  .view-switch {
+    flex: 1 1 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .library-search {
     grid-column: 1 / -1;

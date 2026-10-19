@@ -11,7 +11,10 @@ import {
   Plus,
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-sections";
+import {
+  PageHeader,
+  primaryActionClass,
+} from "@/components/shared/page-sections";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { LoadError } from "@/components/ui/load-error";
 import type { StatusPillTone } from "@/components/ui/status-pill";
@@ -197,7 +200,9 @@ export function AppsGridView({
   return (
     <div className="flex flex-col gap-8">
       {/* The action at the top of the row, beside the title rather than
-          under the lead's last line; the whole width on a phone. */}
+          under the lead's last line; the whole width on a phone. It is the
+          page's call to action, so the site's 44px one (`primaryActionClass`)
+          as on the other page headers, not the portal's 40px controls. */}
       <PageHeader
         title={t("Aplicativos", "Applications", "Aplicaciones")}
         lead={t(
@@ -209,7 +214,7 @@ export function AppsGridView({
           <NewAppDialog lang={lang} appCount={apps.length}>
             <button
               type="button"
-              className={cn(portalPrimary, "w-full flex-none sm:w-auto")}
+              className={cn(primaryActionClass, "w-full flex-none sm:w-auto")}
               data-ui
             >
               <Plus size={16} aria-hidden />

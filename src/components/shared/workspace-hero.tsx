@@ -63,13 +63,17 @@ export const heroContentClass =
   "relative z-1 grid min-w-0 items-start gap-4 px-3 pt-21 pb-5 sm:px-6 sm:pt-24 sm:pb-8.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6 lg:px-8";
 
 /**
- * The avatar beside the words and centred on them, and the owner's action
- * under the words (across the whole row on a phone). The avatar sat at the
- * bottom of everything on its side, which put it beside the lists' "Nova
- * lista" button rather than beside the title.
+ * The avatar beside the words, and the owner's action under the words
+ * (across the whole row on a phone). The avatar sat at the bottom of
+ * everything on its side, which put it beside the lists' "Nova lista"
+ * button rather than beside the title. On a phone it is centred on the
+ * words; from 621px it starts at the title's top, so it is at the same
+ * height on every workspace whatever the lines under the title (centred,
+ * the library's two-line sentence put it 10px lower than the lists' at
+ * 1440px).
  */
 export const heroIdentityClass =
-  "grid min-w-0 grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3 sm:grid-cols-[4rem_minmax(0,1fr)] sm:gap-x-4";
+  "grid min-w-0 grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3 sm:grid-cols-[4rem_minmax(0,1fr)] sm:items-start sm:gap-x-4";
 
 /** The round avatar (`Avatar` at 64px), 48px on a phone. */
 export const heroAvatarClass =
@@ -96,14 +100,16 @@ export const heroActionRowClass =
 
 /**
  * The library's "who can see it" and the counters: on the right from
- * 1024px, side by side and both from the top, so the column is no taller
- * than the words beside it (stacked, it left a 110px blank under them at
- * 1440px); below that, a row under the words with the control over the
+ * 1024px, the control over the counters, and from 1280px side by side and
+ * both from the top, so the column is no taller than the words beside it
+ * (stacked, it left a 110px blank under them at 1440px). Side by side at
+ * 1024px they took about 570 of the row's 880px and squeezed the words to
+ * 200px. Below 1024px, a row under the words with the control over the
  * counters, the whole width on a phone. It takes no room when there is
  * nothing in it (a visitor's library whose numbers could not be read).
  */
 export const heroAsideClass =
-  "grid min-w-0 gap-2.5 justify-items-stretch empty:hidden sm:justify-items-start lg:grid-flow-col lg:items-start lg:justify-items-end";
+  "grid min-w-0 gap-2.5 justify-items-stretch empty:hidden sm:justify-items-start lg:justify-items-end xl:grid-flow-col xl:items-start";
 
 /**
  * The counters, in one frosted block. On a phone they share the row in equal

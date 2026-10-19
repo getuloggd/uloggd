@@ -30,9 +30,11 @@ import { ListCardsSkeleton } from "@/features/lists/components/list-cards-skelet
 import {
   ClearFilters,
   CollectionSearch,
+} from "@/features/lists/components/collection-toolbar";
+import {
   collectionFiltersClass,
   collectionToolbarClass,
-} from "@/features/lists/components/collection-toolbar";
+} from "@/features/lists/collection-toolbar-classes";
 
 type Status = "ALL" | "PUBLISHED" | "DRAFT";
 type Sort = "recent" | "oldest" | "name" | "likes";
@@ -283,68 +285,76 @@ export function AwardsCollection({
         </div>
       </section>
 
-      <header className={sectionRowClass}>
-        <h2 className={sectionTitleClass}>{heading}</h2>
-        <p className="m-0 flex-none text-11 font-[550] text-muted tabular-nums">
-          {filtersActive
-            ? tri(
-                lang,
-                `${matching} de ${grandTotal}`,
-                `${matching} of ${grandTotal}`,
-                `${matching} de ${grandTotal}`,
-              )
-            : tri(
-                lang,
-                `${grandTotal} no total`,
-                `${grandTotal} total`,
-                `${grandTotal} en total`,
-              )}
-        </p>
-      </header>
-
-      {error && (
-        <LoadError lang={lang} onRetry={() => setRetry((count) => count + 1)} />
-      )}
-
-      {rows.length > 0 && (
-        <div className="lists-row" aria-busy={loading || undefined}>
-          {rows.map((award) => (
-            <AwardPreviewCard
-              key={award.public_id}
-              award={award}
-              lang={lang}
-              showAuthor={!username}
-            />
-          ))}
-        </div>
-      )}
-
-      {!rows.length && loading && <ListCardsSkeleton count={4} />}
-
-      {!rows.length && !loading && !error && (
-        <p className="lists-search-empty">
-          {filtersActive
-            ? tri(
-                lang,
-                "Nenhuma premiação corresponde a este filtro.",
-                "No awards match this filter.",
-                "Ningún premio coincide con este filtro.",
-              )
-            : owner
+      {/* The heading with what it found, closer to the cards than to the
+          panel, as the captures' is: 28px under the panel (22px on a
+          phone) and 14px over the cards. They were 22px from both. */}
+      <div className="grid gap-3.5 sm:mt-1.5">
+        <header className={sectionRowClass}>
+          <h2 className={sectionTitleClass}>{heading}</h2>
+          <p className="m-0 flex-none text-11 font-[550] text-muted tabular-nums">
+            {filtersActive
               ? tri(
                   lang,
-                  "Você ainda não criou uma premiação. Comece pelo botão acima.",
-                  "You have not made any awards yet. Start with the button above.",
-                  "Todavía no creaste ningún premio. Empieza con el botón de arriba.",
+                  `${matching} de ${grandTotal}`,
+                  `${matching} of ${grandTotal}`,
+                  `${matching} de ${grandTotal}`,
                 )
               : tri(
                   lang,
-                  "Nenhuma premiação publicada ainda.",
-                  "No published awards yet.",
-                  "Todavía no hay premios publicados.",
+                  `${grandTotal} no total`,
+                  `${grandTotal} total`,
+                  `${grandTotal} en total`,
                 )}
-        </p>
-      )}
+          </p>
+        </header>
+
+        {error && (
+          <LoadError
+            lang={lang}
+            onRetry={() => setRetry((count) => count + 1)}
+          />
+        )}
+
+        {rows.length > 0 && (
+          <div className="lists-row" aria-busy={loading || undefined}>
+            {rows.map((award) => (
+              <AwardPreviewCard
+                key={award.public_id}
+                award={award}
+                lang={lang}
+                showAuthor={!username}
+              />
+            ))}
+          </div>
+        )}
+
+        {!rows.length && loading && <ListCardsSkeleton count={4} />}
+
+        {!rows.length && !loading && !error && (
+          <p className="lists-search-empty">
+            {filtersActive
+              ? tri(
+                  lang,
+                  "Nenhuma premiação corresponde a este filtro.",
+                  "No awards match this filter.",
+                  "Ningún premio coincide con este filtro.",
+                )
+              : owner
+                ? tri(
+                    lang,
+                    "Você ainda não criou uma premiação. Comece pelo botão acima.",
+                    "You have not made any awards yet. Start with the button above.",
+                    "Todavía no creaste ningún premio. Empieza con el botón de arriba.",
+                  )
+                : tri(
+                    lang,
+                    "Nenhuma premiação publicada ainda.",
+                    "No published awards yet.",
+                    "Todavía no hay premios publicados.",
+                  )}
+          </p>
+        )}
+      </div>
 
       {hasMore && rows.length > 0 && (
         <div className="load-more-row">

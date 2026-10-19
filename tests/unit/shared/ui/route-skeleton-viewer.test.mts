@@ -65,8 +65,12 @@ test("a list waits in its header's own rows, with the reader's progress for some
     assert.match(html, /class="list-detail-social"/);
     assert.match(html, /class="list-detail-loading-body"/);
   }
-  // The same title the page draws for both kinds of list, line for line.
-  const title = '<h1 className={cn(pageHeadingClass, "mt-2.25")}>';
+  // The same title the page draws for both kinds of list, line for line,
+  // first in its header with no margin over it, so it opens at the page
+  // column's top as every page title does (`listDetailPageClass`; a 9px
+  // margin over `.social-page`'s 32px top put a list's title 21px lower
+  // than Settings' at 1440px).
+  const title = "<h1 className={pageHeadingClass}>";
   assert.ok(
     (
       await read("src/features/lists/components/list-detail-skeleton.tsx")
@@ -139,12 +143,23 @@ test("the game stage waits in the signed-in shape or the visitor's", async () =>
   assert.match(rail(visitor), /mb-6 flex h-4/);
   // The share button at its 116px, at the rail's right edge at every width
   // (the page's is never full width), and the community card with its
-  // player row at 145px (100px on a phone), in both.
+  // player row at 145px, in both. From 960px down (the sheet's
+  // `max-width: 960px`, so `max-[961px]`) the card is a 100px row across the
+  // rail, under the panel and the column beside it, as on a phone: in that
+  // column it ran past the panel and left a blank under it.
   for (const html of [signedIn, visitor]) {
     assert.match(rail(html), /skeleton-block h-9\.5 w-29 justify-self-end /);
     assert.doesNotMatch(rail(html), /max-sm:w-full/);
-    assert.match(rail(html), /skeleton-block h-36\.25 [^"]*max-sm:h-25/);
+    assert.match(
+      rail(html),
+      /skeleton-block h-36\.25 [^"]*max-\[961px\]:col-span-full max-\[961px\]:h-25/,
+    );
   }
+  assert.doesNotMatch(
+    rail(signedIn),
+    /max-\[960px\]:/,
+    "the rail's variants end where the sheet's rule does",
+  );
   // The page draws that row for every game, so the card is one height and
   // the skeleton can draw it.
   const card = (await read("src/app/[lang]/(platform)/game/[slug]/page.tsx"))

@@ -53,9 +53,9 @@ export function HomePageSkeleton() {
           {/* The spotlight's own paragraph and spans (HomeSpotlight), so the
               kicker and the game's name sit on the page's line heights at
               every width, with a bar where the words go; then the two links
-              at their 40px. The band was drawn as two free bars and two 48px
-              blocks, and on a phone everything under it rose 12px when the
-              page arrived. */}
+              at their 44px, a hero's actions (homeIntroPrimaryClass). The
+              band was drawn as two free bars and two 48px blocks, and on a
+              phone everything under it rose 12px when the page arrived. */}
           <div>
             <p className="home-spotlight">
               <span className="home-spotlight-kicker">
@@ -67,8 +67,8 @@ export function HomePageSkeleton() {
             </p>
           </div>
           <div className={homeIntroActionsClass}>
-            <span className="skeleton-block h-10 rounded-8 sm:w-40" />
-            <span className="skeleton-block h-10 rounded-8 sm:w-44" />
+            <span className="skeleton-block h-11 rounded-10 sm:w-43" />
+            <span className="skeleton-block h-11 rounded-10 sm:w-46" />
           </div>
         </header>
         {/* The rows' links reach past their row (homeSectionLinkClass), so a

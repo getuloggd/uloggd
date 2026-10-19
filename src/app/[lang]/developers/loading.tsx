@@ -1,7 +1,10 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { PageHeaderSkeleton } from "@/components/shared/page-sections";
+import {
+  PageHeaderSkeleton,
+  pageColumnClass,
+} from "@/components/shared/page-sections";
 import {
   ArcadePageSkeleton,
   arcadePageFromPath,
@@ -69,7 +72,7 @@ export default function Loading() {
             )}
           </div>
         </div>
-        <div className="min-w-0 flex-1 px-3 py-6 sm:px-6 lg:px-12 lg:py-10">
+        <div className={cn(pageColumnClass, "min-w-0 flex-1 gap-0 md:gap-0")}>
           <div className="mx-auto w-full max-w-[1120px]">
             <PageSkeleton pathname={pathname} />
           </div>
@@ -164,7 +167,7 @@ function PageSkeleton({ pathname }: { pathname: string }) {
         <PageHeaderSkeleton
           lead={1}
           actions={
-            <span className="skeleton-block h-10 w-full rounded-8 sm:w-44" />
+            <span className="skeleton-block h-11 w-full rounded-10 sm:w-44" />
           }
           className="sm:items-start"
         />

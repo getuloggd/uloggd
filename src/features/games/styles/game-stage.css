@@ -61,10 +61,13 @@ catalog modules second. */
   z-index: 1;
 }
 
+/* A container, so the log actions under the title fall by its width (see
+   .game-log-actions below). */
 .game-stage .game-page-content {
   width: 100%;
   max-width: 650px;
   padding: 0 0 2px;
+  container: game-title / inline-size;
 }
 
 .game-stage .game-page-content h1 {
@@ -222,6 +225,17 @@ catalog modules second. */
     minmax(max(138px, calc((100% - 24px) / 3)), 1fr)
   );
   width: min(100%, 650px);
+}
+
+/* Under 428px (three 138px columns and their two gaps) the actions fall two
+   to a row, as beside the rail on a 1024px screen, and the last of an odd
+   count takes the whole row rather than half of it: "Adicionar à lista" sat
+   alone in half a row under the other four. The stream's odd last card does
+   the same. With one column it already does. */
+@container game-title (width < 428px) {
+  .game-stage .game-log-actions > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 .game-stage .game-log-actions > button,

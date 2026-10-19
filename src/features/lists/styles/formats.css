@@ -308,17 +308,14 @@
   color: var(--screen-muted);
   font-size: 0.65625rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
-/* All three kinds wear the same neutral chip. Tinting two of them read as a
-   status rather than as a label, and there is nothing better about a ranking
-   than about a collection; the icon and the word already say which it is. */
-/* The tierlist chip on the list-detail header reuses the same pill. */
-.list-detail-meta .list-preview-mode[data-mode="tierlist"] {
-  text-transform: none;
-}
+/* All three kinds wear the same neutral chip, the tierlist's included, in
+   the words' own case: "Coleção", "Ranking", "Tierlist". Tinting two of them
+   read as a status rather than as a label, and there is nothing better about
+   a ranking than about a collection; the icon and the word already say which
+   it is. The collection and the ranking were in capitals and the tierlist
+   was not, so one page said "COLEÇÃO" and the next "Tierlist". */
 /* In the row of the like and share buttons (.content-like and the share
    button, on every kind of list), so at their height, padding and border: at
    34px with the controls' darker border it stood a pixel above them and read

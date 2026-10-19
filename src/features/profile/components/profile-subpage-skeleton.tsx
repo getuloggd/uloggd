@@ -48,7 +48,7 @@ export function ProfileSubpageSkeleton({
           <PageHeaderSkeleton className="mb-6" />
           <TabBarSkeleton count={2} className="mt-3.5" />
           <div
-            className="skeleton-block mt-4 mb-4.5 h-11 max-w-155 rounded-10"
+            className="skeleton-block mt-4 mb-4.5 h-11 rounded-10 lg:max-w-155"
             aria-hidden
           />
           <ConnectionsBodySkeleton />

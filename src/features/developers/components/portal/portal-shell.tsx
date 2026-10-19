@@ -5,8 +5,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
+import { pageColumnClass } from "@/components/shared/page-sections";
 import { docsHref } from "@/features/docs/docs-links";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 import { PortalDataProvider, usePortalData } from "./portal-data";
 import { PortalAccountMenu } from "./portal-account-menu";
 import { PortalSidebar } from "./portal-sidebar";
@@ -121,7 +123,12 @@ export function PortalShell({
               <PortalSidebar lang={lang} />
             </div>
           </aside>
-          <main className="min-w-0 flex-1 px-3 py-6 sm:px-6 lg:px-12 lg:py-10">
+          {/* The page column every in-app page opens in (`pageColumnClass`):
+              its gutters and its top, so a portal page's title starts where
+              Settings' and Arcade's do. */}
+          <main
+            className={cn(pageColumnClass, "min-w-0 flex-1 gap-0 md:gap-0")}
+          >
             <div className="mx-auto w-full max-w-[1120px]">{children}</div>
           </main>
         </div>

@@ -1,5 +1,6 @@
 import { pageHeadingClass } from "@/components/shared/page-sections";
 import { cn } from "@/shared/utils/utils";
+import { listDetailPageClass } from "@/features/lists/list-detail-classes";
 
 /** The categories of an edition, waiting: a heading and a row of covers each. */
 export function AwardCategoriesSkeleton() {
@@ -40,7 +41,10 @@ export function AwardCategoriesSkeleton() {
 export function AwardDetailSkeleton() {
   return (
     <main
-      className="social-page social-skeleton awards-page awards-detail"
+      className={cn(
+        listDetailPageClass,
+        "social-skeleton awards-page awards-detail",
+      )}
       aria-busy="true"
     >
       <header className="list-detail-header" aria-hidden="true">

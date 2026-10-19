@@ -206,8 +206,10 @@ export function FilterDrawerContent({
   const t = uiText(lang);
   return (
     <Dialog.Portal>
+      {/* Against the right edge from 621px: the scrollbar's strip beside
+          the drawer takes the drawer's surface, not the veil's grey. */}
       <Dialog.Overlay
-        className={dialogBackdropClass()}
+        className={dialogBackdropClass(undefined, "drawer")}
         data-catalog-filter-overlay
       />
       <Dialog.Content
@@ -218,7 +220,9 @@ export function FilterDrawerContent({
           "transition-[opacity,translate] duration-(--motion-normal) ease-(--ease-out)",
           "data-[ending-style]:translate-y-4 data-[ending-style]:opacity-0 data-[starting-style]:translate-y-4 data-[starting-style]:opacity-0",
           // From 621px: the whole height of the window, against its right edge.
-          "sm:top-0 sm:left-auto sm:max-h-none sm:w-[min(440px,calc(100vw-48px))] sm:rounded-none sm:border-0 sm:border-l",
+          // Its shadow falls to the left, onto the page: cast every way it
+          // also greyed the scrollbar's strip beside it in light.
+          "sm:top-0 sm:left-auto sm:max-h-none sm:w-[min(440px,calc(100vw-48px))] sm:rounded-none sm:border-0 sm:border-l sm:shadow-[-28px_0_80px_var(--shadow-modal)]",
           "sm:data-[ending-style]:translate-x-6 sm:data-[ending-style]:translate-y-0 sm:data-[starting-style]:translate-x-6 sm:data-[starting-style]:translate-y-0",
           className,
         )}

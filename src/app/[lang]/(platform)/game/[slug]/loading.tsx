@@ -56,11 +56,14 @@ export default function Loading() {
  *
  * Measured against the page (game-stage.css, motion.css): the status panel
  * is 206px (the rating, the status button and two rows of toggles), the
- * copies card with nothing in it 82px, the share button 116px wide and 38px
- * tall (40px on a phone), at the rail's right edge at every width, and the
- * community card 145px (100px on a phone) with the row of uloggd's own
- * player count, which the page draws for every game ("-" in place of the
- * count when it has none), so the card is one height.
+ * copies card with nothing in it 82px (from 960px down, beside the panel,
+ * as tall as the panel leaves over the share button), the share button
+ * 116px wide and 38px tall (40px on a phone), at the rail's right edge at
+ * every width, and the community card 145px (100px from 960px down, where
+ * it is a row across the rail) with the row of uloggd's own player count,
+ * which the page draws for every game ("-" in place of the count when it
+ * has none), so the card is one height. The rail's breakpoint is the
+ * sheet's `max-width: 960px`, so its variant is `max-[961px]` (under 961).
  * "Ver registros" joins the actions only for somebody with a run of the game,
  * which the route cannot know, so the five every reader gets are drawn. The
  * cover column is the cover alone: "Alterar capa" sits under it only from
@@ -96,8 +99,8 @@ export function GameRouteSkeleton({ signedIn }: { signedIn: boolean }) {
           <aside className="game-stage-rail" aria-hidden>
             {signedIn ? (
               <>
-                <span className="skeleton-block h-51.5 rounded-12 max-[960px]:row-span-2 max-sm:row-auto" />
-                <span className="skeleton-block h-20.5 rounded-12" />
+                <span className="skeleton-block h-51.5 rounded-12 max-[961px]:row-span-2 max-sm:row-auto" />
+                <span className="skeleton-block h-20.5 rounded-12 max-[961px]:h-auto max-sm:h-20.5" />
               </>
             ) : (
               // "Entre para acompanhar este jogo.": one line and the 24px
@@ -106,8 +109,8 @@ export function GameRouteSkeleton({ signedIn }: { signedIn: boolean }) {
                 <span className="skeleton-block h-3 w-44 rounded-4" />
               </span>
             )}
-            <span className="skeleton-block h-9.5 w-29 justify-self-end rounded-8 max-[960px]:col-start-2 max-sm:col-start-1 max-sm:h-10" />
-            <span className="skeleton-block h-36.25 rounded-12 max-[960px]:col-start-2 max-sm:col-start-1 max-sm:h-25" />
+            <span className="skeleton-block h-9.5 w-29 justify-self-end rounded-8 max-[961px]:col-start-2 max-sm:col-start-1 max-sm:h-10" />
+            <span className="skeleton-block h-36.25 rounded-12 max-[961px]:col-span-full max-[961px]:h-25" />
           </aside>
         </div>
       </section>

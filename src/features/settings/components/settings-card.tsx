@@ -1,5 +1,6 @@
 import { Children, type ComponentType, type ReactNode } from "react";
 import { Check } from "lucide-react";
+import { emptyStateClass } from "@/components/shared/empty-state";
 import { IconTile, type TileIcon } from "@/components/shared/page-sections";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/shared/utils/utils";
@@ -120,6 +121,15 @@ export function SettingsSwitchRow({
   );
 }
 
+/**
+ * A list in a card with nothing in it ("Você não bloqueou nenhuma conta",
+ * "Nenhuma conta da Twitch conectada"): the site's empty state inside a
+ * card (`EmptyState`'s inline shape), its line and at most one way forward,
+ * stacked in the middle. Settings drew three of its own, a raised row with
+ * a button, an inset band with a lock and one without.
+ */
+export const settingsEmptyClass = emptyStateClass({ variant: "inline" });
+
 /** A row on the card's inset surface: a choice, a person, a category. */
 export const settingsRowClass =
   "flex min-h-14 min-w-0 items-center justify-between gap-3 rounded-9 border border-edge bg-raised px-3.5 py-2.5";
@@ -190,6 +200,22 @@ export const settingsChoiceClass =
 
 /** Classes for the radio item itself, which only lays out its box. */
 export const settingsChoiceItemClass = "group block min-w-0 rounded-9";
+
+/**
+ * The grid of a group of choice rows (Privacidade's scopes), inside an
+ * `@container`, and its placeholder's (`settings-skeleton.tsx`). Two options
+ * sit side by side from 621px. Three share one row once each box has room
+ * for the longest label beside its mark ("Somente seguidores", about
+ * 180px), and are one per row before that: filling the row with as many
+ * 200px boxes as fit left "Somente você" or "Ninguém" alone under the other
+ * two at 768px.
+ */
+export function settingsChoiceGridClass(options: number) {
+  return cn(
+    "grid gap-2",
+    options > 2 ? "@min-[560px]:grid-cols-3" : "sm:grid-cols-2",
+  );
+}
 
 /**
  * The round mark of a single choice. Its empty ring uses the muted text

@@ -6,6 +6,11 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LibraryCollectionSkeleton } from "@/features/library/components/library-skeleton.tsx";
+import {
+  collectionFiltersClass,
+  collectionSearchClass,
+  collectionToolbarClass,
+} from "@/features/lists/collection-toolbar-classes.ts";
 import { HomePageSkeleton } from "@/features/home/components/home-page-skeleton.tsx";
 import { homeIntroActionsClass } from "@/features/home/components/home-ui.ts";
 import { HighlightShotsSkeleton } from "@/features/home/components/highlight-shots-skeleton.tsx";
@@ -14,6 +19,7 @@ import {
   HighlightListsSkeleton,
 } from "@/features/home/components/highlight-lists-skeleton.tsx";
 import { AwardDetailSkeleton } from "@/features/awards/components/award-skeleton.tsx";
+import { listDetailPageClass } from "@/features/lists/list-detail-classes.ts";
 import { WorkspaceHeroSkeleton } from "@/components/shared/workspace-hero-skeleton.tsx";
 import {
   WorkspaceHero,
@@ -57,10 +63,12 @@ test("the library's shelf tabs wait where the shelf tabs land", async () => {
     /^<div aria-hidden="true" class="[^"]*\[&amp;&gt;span\]:min-h-9\.5/,
   );
   // At the shelf tabs' own height: 38px, not the 42px of a default tab.
+  // 10px in at every width, with no gap between them, so the ten fit the
+  // column at 1440px ("Avaliados" was cut to "Avalia...").
   const collection = await read(
     "src/features/library/components/library-collection.tsx",
   );
-  assert.match(collection, /"min-h-9\.5 snap-start px-3 /);
+  assert.match(collection, /"min-h-9\.5 snap-start px-2\.5 /);
 });
 
 test("a visitor's library waits without the owner's view tabs", async () => {
@@ -94,39 +102,62 @@ test("a visitor's library waits without the owner's view tabs", async () => {
 });
 
 test("the library's toolbar waits at its controls' heights", async () => {
-  // On a phone the sort and the view switch share the toolbar's second row.
-  // Since the sort became FilterSelect (40px, where the old box was 42px),
+  // The toolbar is every shelf's panel (`collectionToolbarClass`, the
+  // lists', the awards' and the captures'), and its placeholder waits in
+  // the same panel and rows: the search on a row of its own below 1024px,
+  // then the sort and the view switch, each a whole row on a phone. Since
+  // the sort became FilterSelect (40px, where the old box was 42px),
   // placeholders of 44px for all three controls left that row, and the
   // covers under it, 4px low, and a count bar 17px tall on a 16.5px line
   // added half a pixel at every width.
   const html = renderToStaticMarkup(createElement(LibraryCollectionSkeleton));
-  const toolbar = /<div class="library-toolbar">(.*?)<\/div>/.exec(html);
-  assert.ok(toolbar, "the bars sit in the page's own toolbar frame");
+  const frame = `<div class="${attr(collectionToolbarClass)}">`;
+  assert.ok(html.includes(frame), "the bars sit in the shelf's panel");
+  const toolbar = html.slice(html.indexOf(frame) + frame.length);
   const bars = [
-    ...toolbar[1].matchAll(/<span class="skeleton-block ([^"]*)"><\/span>/g),
+    ...toolbar
+      .slice(0, toolbar.indexOf("</div></div>"))
+      .matchAll(/<span class="skeleton-block ([^"]*)"><\/span>/g),
   ].map(([, classes]) => classes.split(" "));
   assert.equal(bars.length, 3);
   const [search, sort, view] = bars;
+  assert.ok(
+    toolbar.includes(`<div class="${attr(collectionFiltersClass)}">`),
+    "the sort and the switch in the selects' row",
+  );
   const css = await globals();
-  // The search field: its submit button and 4px of padding and 1px of
-  // border around it.
-  const field = blocks(css, ".library-search")[0];
-  assert.match(field, /padding: 4px 4px 4px 12px;/);
-  assert.match(field, /border: 1px solid /);
+  // The search field: `CollectionSearch`, 44px, its submit button
+  // (`SearchSubmit`, 34px) and 4px of padding and 1px of border around it.
+  const box = tokens(collectionSearchClass);
+  for (const token of ["min-h-11", "py-1", "pr-1", "border"])
+    assert.ok(box.includes(token), token);
   assert.equal(px(blocks(css, ".search-submit")[0], "min-height"), 34);
   assert.ok(search.includes("h-11"), "the search field's 44px");
-  assert.ok(search.includes("max-sm:col-span-full"), "a row of its own");
+  for (const token of ["lg:min-w-60", "lg:flex-[1_1_260px]"])
+    assert.ok(
+      search.includes(token) && box.includes(token),
+      `${token}: a row of its own below 1024px`,
+    );
   // The sort: FilterSelect is the select trigger at its default size.
   const trigger = await read("src/components/ui/field.ts");
   assert.match(trigger, /md: "min-h-10 /);
   const filter = await read("src/components/shared/filter-select.tsx");
   assert.match(filter, /className=\{selectTriggerClass\(\{\s+className:/);
   assert.ok(sort.includes("h-10"), "the sort's 40px");
-  // The view switch.
+  assert.ok(sort.includes("max-sm:basis-full"), "a whole row on a phone");
+  // The view switch, a whole row under it on a phone.
   assert.equal(px(blocks(css, ".view-switch")[0], "min-height"), 40);
   assert.ok(view.includes("h-10"), "the view switch's 40px");
-  // Nothing unlayered sizes the bars over those utilities any more.
-  assert.doesNotMatch(css, /\.library-toolbar\.library-loading-controls/);
+  assert.ok(view.includes("max-sm:basis-full"), "a whole row on a phone");
+  // Nothing unlayered sizes the bars or the panel over those utilities any
+  // more.
+  for (const sheet of ["workspace.css", "privacy.css"])
+    assert.doesNotMatch(
+      await read(`src/features/library/styles/${sheet}`),
+      /\.library-toolbar/,
+      sheet,
+    );
+  assert.doesNotMatch(html, /library-toolbar/);
   assert.doesNotMatch(css, /\.library-results-meta > span/);
   // The count: a box of the meta's line, the bar inside it.
   assert.match(
@@ -145,16 +176,24 @@ test("home's band waits in the spotlight's own lines and the links' height", asy
   // The name's bar is its line: the spotlight sets line-height 1.1.
   const css = await readProjectCss(path.join(ROOT, "src/styles/globals.css"));
   assert.match(css, /\.home-spotlight-name \{[^}]*line-height: 1\.1;/);
-  // Two links at their 40px, not 48px blocks: the site's buttons at their
-  // middle size, in the row the page draws them in, one under the other on
-  // a phone whatever the language, so the bars hold the band's height.
+  // Two links at their 44px, not 48px blocks: a hero's call to action and
+  // its partner (`primaryActionClass`, the size every hero's primary is; at
+  // 40px the band's was the one smaller), in the row the page draws them
+  // in, one under the other on a phone whatever the language, so the bars
+  // hold the band's height.
   const ui = await read("src/features/home/components/home-ui.ts");
+  assert.match(ui, /homeIntroPrimaryClass = primaryActionClass;/);
+  assert.match(ui, /homeIntroSecondaryClass = secondaryActionClass;/);
+  const sections = await read("src/components/shared/page-sections.tsx");
   assert.match(
-    ui,
-    /homeIntroPrimaryClass = buttonClass\(\{ tone: "primary" \}\);/,
+    sections,
+    /primaryActionClass = buttonClass\(\{ tone: "primary", size: "lg" \}\);/,
   );
-  assert.match(ui, /homeIntroSecondaryClass = buttonClass\(\);/);
-  assert.match(await read("src/components/ui/button.ts"), /md: "min-h-10 /);
+  assert.match(
+    sections,
+    /secondaryActionClass = buttonClass\(\{\s*tone: "neutral",\s*size: "lg",?\s*\}\);/,
+  );
+  assert.match(await read("src/components/ui/button.ts"), /lg: "min-h-11 /);
   assert.match(homeIntroActionsClass, /^grid min-w-0 gap-2 sm:flex /);
   // The page draws its links in that row, as the buttons they are.
   const page = await read("src/app/[lang]/(platform)/(home)/page.tsx");
@@ -171,7 +210,10 @@ test("home's band waits in the spotlight's own lines and the links' height", asy
   ])
     assert.doesNotMatch(await read(sheet), /home-community-actions/, sheet);
   const actions = band.slice(band.indexOf(`class="${homeIntroActionsClass}"`));
-  assert.equal((actions.match(/skeleton-block h-10 /g) ?? []).length, 2);
+  assert.equal(
+    (actions.match(/skeleton-block h-11 rounded-10 /g) ?? []).length,
+    2,
+  );
   assert.doesNotMatch(html, /home-route-skeleton-intro/);
 });
 
@@ -855,10 +897,21 @@ test("an award edition waits in its page's header rows", async () => {
   const loading = await read(
     "src/features/awards/components/award-skeleton.tsx",
   );
-  assert.match(
-    renderToStaticMarkup(createElement(AwardDetailSkeleton)),
-    /^<main class="social-page social-skeleton awards-page awards-detail" aria-busy="true"><header class="list-detail-header" aria-hidden="true">/,
+  // In the page's own column (`listDetailPageClass`, the page column's top,
+  // as a list's page), not `.social-page`, whose unlayered 32px top put the
+  // edition 21px lower than every other page.
+  assert.ok(
+    renderToStaticMarkup(createElement(AwardDetailSkeleton)).startsWith(
+      `<main class="${attr(cn(listDetailPageClass, "social-skeleton awards-page awards-detail"))}" aria-busy="true"><header class="list-detail-header" aria-hidden="true">`,
+    ),
   );
+  assert.ok(tokens(listDetailPageClass).includes("pt-5"));
+  for (const file of [
+    "src/features/awards/components/award-detail.tsx",
+    `${APP}/lists/[id]/page.tsx`,
+    "src/features/lists/components/list-detail-skeleton.tsx",
+  ])
+    assert.doesNotMatch(await read(file), /social-page/, file);
   assert.doesNotMatch(loading, /list-detail-loading-header/);
   const page = await read("src/features/awards/components/award-detail.tsx");
   // The same rows, in the same order, as AwardDetail's header.

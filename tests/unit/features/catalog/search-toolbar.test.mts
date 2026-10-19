@@ -25,7 +25,13 @@ const COMPONENTS = "src/features/catalog/components";
 
 test("the filters open in a drawer on the shared veil: a sheet on a phone, a panel down the right edge from 621px", async () => {
   const controls = await read(`${COMPONENTS}/catalog-filter-controls.tsx`);
-  assert.match(controls, /className=\{dialogBackdropClass\(\)\}/);
+  // The shared veil, whose root takes the drawer's surface beside it from
+  // 621px (`"drawer"`): in the veil's grey the scrollbar's strip read as a
+  // gap between the drawer and the window's edge.
+  assert.match(
+    controls,
+    /className=\{dialogBackdropClass\(undefined, "drawer"\)\}/,
+  );
   // The phone's sheet, from the bottom edge, above the home indicator.
   assert.match(controls, /"fixed inset-x-0 bottom-0 z-\(--layer-dialog\)/);
   assert.match(controls, /pb-\[max\(12px,env\(safe-area-inset-bottom\)\)\]/);

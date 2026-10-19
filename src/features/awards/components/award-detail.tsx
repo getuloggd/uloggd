@@ -44,6 +44,7 @@ import { SafeImage } from "@/features/media/components/safe-image";
 import { api, ApiError } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import { listDetailPageClass } from "@/features/lists/list-detail-classes";
 import {
   awardModeLabel,
   newAwardCategory,
@@ -199,7 +200,7 @@ export function AwardDetail({
     settingsDoc.source_list_id !== doc.source_list_id ||
     (settingsDoc.source === "PLAYED_YEAR" && settingsDoc.year !== doc.year);
   return (
-    <main className="social-page awards-page awards-detail">
+    <main className={cn(listDetailPageClass, "awards-page awards-detail")}>
       <UnsavedChangesGuard dirty={dirty && !pending} lang={lang} />
       <header className="list-detail-header awards-detail-header">
         <span>

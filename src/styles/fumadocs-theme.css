@@ -17,4 +17,7 @@
   --color-fd-card-foreground: var(--screen-white);
   --color-fd-secondary: var(--console-panel);
   --color-fd-secondary-foreground: var(--screen-white);
+  /* The guides' Markdown tables head with it, as the reference's tables
+     head with the raised colour (2026-10-18). */
+  --color-fd-muted: var(--console-raised);
 }

@@ -4,6 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import {
   averageRatingLabel,
+  reviewRatingStep,
   yearRatingAverage,
 } from "@/features/profile/recap-rating";
 
@@ -124,4 +125,47 @@ test("a year counts one score per game, its own review's where it has one", () =
     ),
     null,
   );
+});
+
+test("a year counts a review's score as the game's rating holds it", async () => {
+  // The stats page averages `quick_rating`, which `create_review` writes in
+  // steps of ten; the year counted the review's raw score. A review of 85
+  // beside a rating of 70 read 4,0/5 on one page and 3,9/5 on the other.
+  // `create_review` (0116) and the latest `update_review` (0118) write it the
+  // same way.
+  for (const file of [
+    "db/migrations/0116_moderation_and_integrity.sql",
+    "db/migrations/0118_moderation_fixes.sql",
+  ])
+    assert.match(
+      await read(file),
+      /least\(100, greatest\(10, round\(review_rating \/ 10\.0\)::integer \* 10\)\)/,
+      file,
+    );
+  // Postgres rounds the numeric half away from zero, and clamps to 10..100.
+  for (const [score, step] of [
+    [85, 90],
+    [84, 80],
+    [45, 50],
+    [100, 100],
+    [3, 10],
+    [0, 10],
+    [5, 10],
+  ] as const)
+    assert.equal(reviewRatingStep(score), step, `${score}`);
+  const library = [
+    { igdb_id: 1, quick_rating: 90 },
+    { igdb_id: 2, quick_rating: 70 },
+  ];
+  const year = yearRatingAverage(
+    [{ igdb_id: 1, rating: 85, created_at: "2026-03-01T10:00:00Z" }],
+    library,
+  );
+  assert.equal(year, 80);
+  // One game, one value on both pages.
+  assert.equal(
+    averageRatingLabel(year!, "pt-BR"),
+    averageRatingLabel(Math.round((90 + 70) / 2), "pt-BR"),
+  );
+  assert.equal(averageRatingLabel(year!, "pt-BR"), "4,0/5");
 });

@@ -1,7 +1,11 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
-import { dialogBackdropClass } from "@/components/ui/dialog-skin";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogFooterBarClass,
+} from "@/components/ui/dialog-skin";
 import { EditorDialogHeader } from "@/components/shared/editor-dialog";
 import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import {
@@ -668,12 +672,21 @@ export function AddGameToListDialog({
               </p>
             )}
             {availableLists !== null && !loadError && newListForm}
-            <footer>
-              <Dialog.Close type="button" disabled={busy}>
-                {tri(lang, "Concluído", "Done", "Hecho")}
-              </Dialog.Close>
-            </footer>
           </div>
+          {/* The sheet's last row, under the lists that scroll, as every
+              flush dialog's footer is: the whole width on a phone, at the
+              end from 621px. It sat inside the scrolling form, a small
+              button at the right on a phone. */}
+          <footer className={dialogFooterBarClass}>
+            <Dialog.Close
+              type="button"
+              className={dialogActionClass({ tone: "primary" })}
+              disabled={busy}
+              data-ui
+            >
+              {tri(lang, "Concluído", "Done", "Hecho")}
+            </Dialog.Close>
+          </footer>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

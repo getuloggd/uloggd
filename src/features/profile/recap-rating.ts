@@ -26,6 +26,19 @@ export function averageRatingLabel(average: number, lang: UiLang) {
 }
 
 /**
+ * A review's score as the game's rating holds it. `create_review` (and
+ * `update_review`) write a rated review into `user_games.quick_rating` in
+ * the card's steps of ten,
+ * `least(100, greatest(10, round(rating / 10.0)::integer * 10))`: 85 is 90
+ * there, and 3 is 10. Postgres rounds a numeric half away from zero, which
+ * for a score from 0 to 100 is `Math.round`'s half up, and a half (85 / 10)
+ * is exact in a double, so the two agree on every score.
+ */
+export function reviewRatingStep(rating: number) {
+  return Math.min(100, Math.max(10, Math.round(rating / 10) * 10));
+}
+
+/**
  * A year's average rating: one score per game (`igdb_id`), the year's own
  * where it has one. A game reviewed with a score in the year counts that
  * review's score, its latest if it was reviewed more than once; any other
@@ -33,8 +46,11 @@ export function averageRatingLabel(average: number, lang: UiLang) {
  * first did, counted a reviewed game twice (a rated review writes the
  * game's rating too, `create_review`); counting the library alone dropped a
  * game reviewed in the year whose row was last touched in another, and
- * gave the year today's rating rather than its own. Null when no game has
- * a score.
+ * gave the year today's rating rather than its own. The review's score is
+ * counted in the rating's steps of ten (`reviewRatingStep`), as the stats
+ * page counts it: with the raw 85 beside a 70 the year said 3,9/5 where the
+ * stats page, averaging the 90 the review wrote, said 4,0/5. Null when no
+ * game has a score.
  */
 export function yearRatingAverage(
   reviews: readonly {
@@ -52,7 +68,7 @@ export function yearRatingAverage(
     const latest = reviewedAt.get(review.igdb_id);
     if (latest !== undefined && latest > at) continue;
     reviewedAt.set(review.igdb_id, at);
-    scores.set(review.igdb_id, review.rating);
+    scores.set(review.igdb_id, reviewRatingStep(review.rating));
   }
   for (const row of library)
     if (typeof row.quick_rating === "number" && !scores.has(row.igdb_id))

@@ -17,6 +17,11 @@ import {
 } from "@/components/shared/filter-select";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import {
+  collectionFiltersClass,
+  collectionSearchClass,
+  collectionToolbarClass,
+} from "@/features/lists/collection-toolbar-classes";
 
 /**
  * Filters for the screenshots workspace: a search, the game and the order.
@@ -73,7 +78,7 @@ export function ShotsWorkspaceControls({
 
   return (
     <section
-      className="grid gap-2.5 rounded-12 border border-edge bg-panel p-2.25 sm:p-3"
+      className={collectionToolbarClass}
       aria-label={tri(
         lang,
         "Filtros das capturas",
@@ -83,11 +88,7 @@ export function ShotsWorkspaceControls({
     >
       <form
         role="search"
-        className={cn(
-          "flex min-h-11 min-w-0 items-center gap-2 rounded-9 border border-field bg-(--field-fill) py-0.75 pr-0.75 pl-3 text-muted",
-          "transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand",
-          "has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
-        )}
+        className={collectionSearchClass}
         onSubmit={(event) => {
           event.preventDefault();
           navigate({ q: query.trim() || null });
@@ -104,7 +105,7 @@ export function ShotsWorkspaceControls({
         </label>
         <input
           id="shots-query"
-          className="h-9 min-w-0 flex-1 border-0 bg-transparent text-12 font-medium text-fg outline-none placeholder:text-muted"
+          className="min-w-0 flex-1 self-stretch border-0 bg-transparent text-12 font-medium text-fg outline-none placeholder:text-muted"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={tri(
@@ -122,8 +123,10 @@ export function ShotsWorkspaceControls({
       {/* On a phone the game takes a row of its own, where a game's name
           has the room, and the order follows on the next row whole ("Mais
           recentes" was cut when the two shared one). From 621px they share
-          a row (ShotsBodySkeleton waits in the same rows). */}
-      <div className="flex flex-wrap items-center gap-1.75">
+          a row, and from 1024px they follow the search on its row while
+          they fit, as the other shelves' do (ShotsBodySkeleton waits in the
+          same rows). */}
+      <div className={collectionFiltersClass}>
         {games.length > 1 && (
           <FilterSelect
             className="max-sm:basis-full"

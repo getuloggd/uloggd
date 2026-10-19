@@ -33,6 +33,7 @@ import { ListReport } from "@/features/lists/components/list-report";
 import { ListsByUsername } from "@/features/lists/components/lists-by-username";
 import { ListDraftPublish } from "@/features/lists/components/list-draft-publish";
 import { ListPlayedStats } from "@/features/lists/components/list-played-stats";
+import { listDetailPageClass } from "@/features/lists/list-detail-classes";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { TierlistSkeleton } from "@/features/tierlists/components/tierlist-board";
 import { getGamesForRows } from "@/integrations/igdb/igdb";
@@ -47,7 +48,6 @@ import { hasLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { contentKey } from "@/shared/utils/public-id";
 import { slugTitle } from "@/shared/utils/slug-title";
-import { cn } from "@/shared/utils/utils";
 
 type Props = PageProps<"/[lang]/lists/[id]">;
 
@@ -390,10 +390,10 @@ export default async function ListPage({ params, searchParams }: Props) {
     const likeState = context.like;
     const rankedCount = response.live_ids.length;
     return (
-      <main className="social-page">
+      <main className={listDetailPageClass}>
         {user && <RecordView type="list" listId={list.id} />}
         <header className="list-detail-header">
-          <h1 className={cn(pageHeadingClass, "mt-2.25")}>{list.name}</h1>
+          <h1 className={pageHeadingClass}>{list.name}</h1>
           <ListAuthor
             owner={owner}
             lang={lang}
@@ -407,7 +407,7 @@ export default async function ListPage({ params, searchParams }: Props) {
           />
           {list.description && <p>{list.description}</p>}
           <div className="list-detail-meta flex-wrap">
-            <span className="list-preview-mode" data-mode="tierlist">
+            <span className="list-preview-mode">
               <LayoutGrid size={13} aria-hidden /> Tierlist
             </span>
             <small>
@@ -528,10 +528,10 @@ export default async function ListPage({ params, searchParams }: Props) {
   const t = uiText(lang);
   const isRanked = Boolean(list.ranked);
   return (
-    <main className="social-page">
+    <main className={listDetailPageClass}>
       {user && <RecordView type="list" listId={list.id} />}
       <header className="list-detail-header">
-        <h1 className={cn(pageHeadingClass, "mt-2.25")}>{list.name}</h1>
+        <h1 className={pageHeadingClass}>{list.name}</h1>
         <ListAuthor
           owner={owner}
           lang={lang}

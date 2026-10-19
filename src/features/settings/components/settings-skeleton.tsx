@@ -1,5 +1,6 @@
 import { TabBarSkeleton } from "@/components/ui/tabs";
 import { ArcadeGrantRowsSkeleton } from "@/features/arcade/components/settings/grant-rows-skeleton";
+import { settingsChoiceGridClass } from "@/features/settings/components/settings-card";
 import {
   SETTINGS_TABS,
   type SettingsTab,
@@ -258,8 +259,8 @@ function CardSkeleton({
   fields?: number;
   rows?: number;
   /**
-   * How many choices one group offers, in the radio group's own grid:
-   * stacked on a phone, side by side from 621px.
+   * How many choices one group offers, in the radio group's own grid
+   * (`settingsChoiceGridClass`), in a container as the group is.
    */
   choices?: number;
   block?: string;
@@ -299,13 +300,15 @@ function CardSkeleton({
           />
         ))}
         {choices > 0 && (
-          <span className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))]">
-            {Array.from({ length: choices }, (_, index) => (
-              <span
-                key={`c${index}`}
-                className="skeleton-block h-11 w-full rounded-9"
-              />
-            ))}
+          <span className="block @container">
+            <span className={settingsChoiceGridClass(choices)}>
+              {Array.from({ length: choices }, (_, index) => (
+                <span
+                  key={`c${index}`}
+                  className="skeleton-block h-11 w-full rounded-9"
+                />
+              ))}
+            </span>
           </span>
         )}
         {children}

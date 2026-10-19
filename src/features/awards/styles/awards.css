@@ -1,6 +1,7 @@
-/* The padding is `.social-page`'s, the page column's gutters (12px on a
-   phone, 24px from 621px, 32px from 1024px), as a list's page has. Its own
-   24px and 16px moved an edition's left edge off every other page's. */
+/* The padding is `listDetailPageClass`'s, the page column's gutters (12px
+   on a phone, 24px from 621px, 32px from 1024px) and its 20px top, as a
+   list's page has. Its own 24px and 16px moved an edition's left edge off
+   every other page's. */
 .awards-page {
   width: min(var(--page-max), 100%);
   margin: auto;

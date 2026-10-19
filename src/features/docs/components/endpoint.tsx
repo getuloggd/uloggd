@@ -136,11 +136,13 @@ function BreakablePath({ path }: { path: string }) {
  * It is not highlighted: that would bring Shiki into the server bundle for
  * one page of examples. A guide's block is the panel on the page; this one
  * sits inside the endpoint's card, itself the panel, so it takes the inset
- * well a code block has inside a card elsewhere on the site (Markdown's).
+ * well a code block has inside a card elsewhere on the site (Markdown's),
+ * without the drop shadow fumadocs gives a block: a well is sunk into the
+ * card, and a shadow under it drew it lifted off the card instead.
  */
 function ExampleCode({ text }: { text: string }) {
   return (
-    <CodeBlock className="my-0 bg-inset">
+    <CodeBlock className="my-0 bg-inset shadow-none">
       <Pre>
         <code>
           {text.split("\n").map((line, index) => (

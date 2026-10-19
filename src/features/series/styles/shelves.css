@@ -151,10 +151,11 @@
   gap: 18px;
   margin-top: 24px;
   /* The same frame as the copies panel above it, so the two read as one
-     column of panels rather than two sizes of box. */
+     column of panels rather than two sizes of box: a panel in the page, at
+     the cards' 12px (16px is a standalone frame's). */
   padding: 16px;
   border: 1px solid var(--surface-border);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--console-panel);
 }
 .library-series > header {

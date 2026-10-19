@@ -33,19 +33,66 @@ a,
     grid-template-columns: 164px minmax(0, 1fr);
   }
 
+  /* The rail is a row of its own under the title: the status panel, with
+     the copies and the share button beside it, and the community score
+     across the whole row under both. The panel spans the first two rows and
+     its height decides them: the first row is the flexible one, so the
+     copies card takes what the button leaves and the button keeps its own
+     height. With the score in the second column too, that column ran 124px
+     past the panel, which left a blank under "Sua nota" and stretched the
+     button to fill the panel's second row. */
   .game-stage-rail {
     grid-column: 1 / -1;
     grid-template-columns: minmax(300px, 1fr) 180px;
+    grid-template-rows: 1fr auto;
     align-items: stretch;
+  }
+
+  /* Taller than their content when the other column is (a shelf of
+     copies), the cards keep it at the top rather than spreading it. */
+  .game-stage .game-action-panel,
+  .game-stage-rail .game-copies {
+    align-content: start;
   }
 
   .game-stage .game-action-panel {
     grid-row: 1 / span 2;
   }
 
-  .game-stage-share,
-  .game-stage-rail .game-score-line {
+  /* At the top of its cell: for a visitor it shares the first row with the
+     sentence asking to sign in. */
+  .game-stage-share {
     grid-column: 2;
+    align-self: start;
+  }
+
+  /* A row across the rail, the score at its end, as on a phone. */
+  .game-stage-rail .game-score-line {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 3px 12px;
+    padding: 10px 12px;
+  }
+
+  .game-stage-rail .game-score-line > span,
+  .game-stage-rail .game-score-line > p {
+    grid-column: 1;
+  }
+
+  .game-stage-rail .game-score-line > div:not(.game-external-score) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .game-stage-rail .game-score-line > .game-external-score {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .game-stage-rail .game-score-line strong {
+    font-size: 1.3125rem;
   }
 
   .game-body-layout {
@@ -139,41 +186,16 @@ a,
     display: none;
   }
 
+  /* One column, each card as tall as its content. */
   .game-stage-rail {
     grid-column: 1 / -1;
     grid-row: 2;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
   }
 
   .game-stage .game-action-panel {
     margin-top: 0;
-  }
-
-  .game-stage-rail .game-score-line {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 3px 12px;
-    padding: 10px 12px;
-  }
-
-  .game-stage-rail .game-score-line > span,
-  .game-stage-rail .game-score-line > p {
-    grid-column: 1;
-  }
-
-  .game-stage-rail .game-score-line > div:not(.game-external-score) {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-
-  .game-stage-rail .game-score-line > .game-external-score {
-    grid-column: 1 / -1;
-    grid-row: 3;
-  }
-
-  .game-stage-rail .game-score-line strong {
-    font-size: 1.3125rem;
   }
 
   .game-body-layout {

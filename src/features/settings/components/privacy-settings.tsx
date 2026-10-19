@@ -49,7 +49,9 @@ import {
   SettingsSwitchRow,
   settingsButtonClass,
   settingsChoiceClass,
+  settingsChoiceGridClass,
   settingsChoiceItemClass,
+  settingsEmptyClass,
   settingsErrorClass,
   settingsPrimaryButtonClass,
   settingsQuietButtonClass,
@@ -228,7 +230,8 @@ function startList(rows: Person[], fetched: number, total: number) {
  * `role="radio"`: a real radio group is one tab stop that the arrow keys move
  * within. Named by the card's heading, because two of the groups offer the
  * same three words and a screen reader otherwise heard "radio group" for
- * each with nothing to tell profile comments from post comments.
+ * each with nothing to tell profile comments from post comments. Laid out
+ * with no option alone on a row (`settingsChoiceGridClass`).
  */
 function ScopePicker<T extends string>({
   value,
@@ -244,26 +247,28 @@ function ScopePicker<T extends string>({
   onPick: (next: T) => void;
 }) {
   return (
-    <RadioGroup
-      className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))]"
-      value={value}
-      disabled={disabled}
-      aria-labelledby={labelledBy}
-      onValueChange={(next) => onPick(next as T)}
-    >
-      {options.map(([option, label]) => (
-        <RadioGroupItem
-          className={settingsChoiceItemClass}
-          key={option}
-          value={option}
-        >
-          <span className={settingsChoiceClass}>
-            <span className="min-w-0">{label}</span>
-            <ChoiceDot />
-          </span>
-        </RadioGroupItem>
-      ))}
-    </RadioGroup>
+    <div className="@container">
+      <RadioGroup
+        className={settingsChoiceGridClass(options.length)}
+        value={value}
+        disabled={disabled}
+        aria-labelledby={labelledBy}
+        onValueChange={(next) => onPick(next as T)}
+      >
+        {options.map(([option, label]) => (
+          <RadioGroupItem
+            className={settingsChoiceItemClass}
+            key={option}
+            value={option}
+          >
+            <span className={settingsChoiceClass}>
+              <span className="min-w-0">{label}</span>
+              <ChoiceDot />
+            </span>
+          </RadioGroupItem>
+        ))}
+      </RadioGroup>
+    </div>
   );
 }
 
@@ -1254,7 +1259,7 @@ export function PrivacySettings({
         )}
         {blocked.rows.length === 0 ? (
           listErrors.blocked || reading.blocked ? null : (
-            <EmptyList icon>
+            <EmptyList>
               {blocked.answered
                 ? tri(
                     lang,
@@ -1479,19 +1484,8 @@ function Hint({ children }: { children: ReactNode }) {
   );
 }
 
-function EmptyList({
-  children,
-  icon = false,
-}: {
-  children: ReactNode;
-  icon?: boolean;
-}) {
-  return (
-    <p className="m-0 flex items-center gap-2 rounded-9 bg-inset p-4 text-11 text-muted">
-      {icon && <LockKeyhole className="flex-none" size={16} aria-hidden />}
-      {children}
-    </p>
-  );
+function EmptyList({ children }: { children: ReactNode }) {
+  return <p className={settingsEmptyClass}>{children}</p>;
 }
 
 function NotConnected({
@@ -1504,8 +1498,8 @@ function NotConnected({
   lang: UiLang;
 }) {
   return (
-    <div className={cn(settingsRowClass, "max-sm:flex-wrap")}>
-      <span className="min-w-0 text-12 text-dim">{text}</span>
+    <div className={settingsEmptyClass}>
+      <p className="m-0">{text}</p>
       <ShallowLink
         href={`/${lang}/settings?tab=connections`}
         className={settingsButtonClass}

@@ -2,13 +2,6 @@
    only positions it and its label; the select carries its own appearance from
    the composers that use it everywhere else. */
 
-.library-toolbar {
-  padding: 8px;
-  border: 1px solid var(--surface-border);
-  border-radius: 10px;
-  background: var(--console-panel);
-}
-
 .library-search:focus-within {
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
@@ -64,15 +57,6 @@
 }
 
 @media (max-width: 620px) {
-  .library-toolbar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding: 6px;
-  }
-
-  .view-switch {
-    min-height: 40px;
-  }
-
   .library-results-meta {
     margin-top: 12px;
   }

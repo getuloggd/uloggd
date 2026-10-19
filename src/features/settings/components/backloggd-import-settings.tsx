@@ -41,6 +41,7 @@ import { useSettingsTabDirty } from "./settings-tab-state";
 import {
   SettingsCard,
   settingsButtonClass,
+  settingsEmptyClass,
   settingsPrimaryButtonClass,
 } from "./settings-card";
 import { settingsLabelClass, settingsNoticeClass } from "./settings-parts";
@@ -819,7 +820,7 @@ export function BackloggdImportSettings({
               ))}
             </ul>
           ) : (
-            <p className="m-0 rounded-9 border border-edge bg-inset px-3.5 py-3 text-11 text-muted">
+            <p className={settingsEmptyClass}>
               {tri(
                 lang,
                 "Nenhum jogo pôde ser validado com segurança.",

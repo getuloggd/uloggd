@@ -122,11 +122,12 @@
      the accent at 45% here, well over the quiet edge of the others. Light
      declares its own, since its unchosen cards carry the field's outline. */
   --choice-border-checked: rgb(88 101 242 / 45%);
-  /* The appearance tab's tiles (a theme's miniature, a font's sample) are
-     choice cards too, raised over the card in the dark themes and a step
-     lighter under the pointer. Light fills them as it fills the others. */
+  /* A tile raised out of what holds it: the library view switch's chosen
+     segment over its inset track, and the share dialog's two answers. The
+     raised step here; white in light. Not a choice card's fill: those are
+     filled as a field (`--field-fill`), the appearance tab's tiles too,
+     which had been raised here beside the other tabs' sunken choices. */
   --choice-tile-fill: var(--console-raised);
-  --choice-tile-fill-hover: var(--console-hover);
   --brand-blurple: #5865f2;
   --brand-blurple-bright: #7983f5;
   --brand-blurple-wash: rgb(88 101 242 / 13%);
@@ -386,9 +387,9 @@
      outline, so the cards not chosen carried the strongest edge in the row.
      The bright step, solid, is stronger than the outline on white. */
   --choice-border-checked: var(--brand-blurple-bright);
-  /* White, as every choice card here: the grey well read as disabled. */
+  /* White, as the fields and choice cards here: the grey well read as
+     disabled, and the raised grey was all but the track's own. */
   --choice-tile-fill: var(--field-fill);
-  --choice-tile-fill-hover: var(--field-fill);
   --brand-blurple-bright: #4855d6;
   --brand-blurple-wash: rgb(88 101 242 / 11%);
   --control-hover-border: var(--brand-blurple-bright);

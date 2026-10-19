@@ -874,7 +874,7 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
         {
           what: "the like and share row",
           skeleton: ".list-detail-loading .list-detail-social",
-          page: '.social-page:not([aria-busy="true"]) .list-detail-social',
+          page: 'main:not([aria-busy="true"]) > .list-detail-header .list-detail-social',
           edge: "top",
         },
       ],

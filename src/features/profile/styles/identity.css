@@ -40,6 +40,36 @@
 .profile-verified-title {
   font-size: 1.75rem;
 }
+/* The header's name from 621px, in a block wide enough for its row: the
+   name runs as text and the marks follow its last word. As flex items
+   beside a name that wrapped ("Bundler / Owner" at 1024px, where the
+   actions keep most of the row), the marks stood at the end of the box the
+   longer line left, 95px from the name. The marks hold to the last word
+   (`nowrap` between them, the name itself still wraps). A phone and a
+   narrow block keep the flex row, whose name is cut short instead. */
+@media (min-width: 621px) {
+  @container block (width > 30rem) {
+    .profile-header .profile-verified-title:has(> h1) {
+      display: block;
+      white-space: nowrap;
+    }
+    .profile-header .profile-verified-title > h1 {
+      display: inline;
+      white-space: normal;
+    }
+    /* `middle` centres a mark on the lower-case letters, 3px under the
+       capitals the flex row centred it on. */
+    .profile-header .profile-verified-title > h1 ~ * {
+      position: relative;
+      top: -0.125em;
+      margin-inline-start: 6px;
+      vertical-align: middle;
+    }
+    .profile-header .profile-verified-title > .level-badge + .verified-badge {
+      margin-inline-start: 2px;
+    }
+  }
+}
 .review-page-byline {
   font-size: 0.75rem;
 }

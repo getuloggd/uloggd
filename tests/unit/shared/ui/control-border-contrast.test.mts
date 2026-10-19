@@ -589,8 +589,10 @@ test("light's choice cards are drawn by their edge, at the field's 3:1", async (
   // hovered.
   // The appearance tab's tiles are choice cards too: they stayed the grey
   // well in light after the rows went white (2026-10-18), so the two tabs
-  // disagreed. Their fill is their own token (raised in the dark themes,
-  // the field's white in light) and their edges are the rows'.
+  // disagreed, and then stayed raised in the dark themes beside the rows'
+  // sunken well. They are filled as the rows are, with the rows' edges and
+  // corner. `--choice-tile-fill` stays for the library's view switch, a
+  // segment raised out of its track, and is held to the same edges below.
   const cards = [
     {
       file: "src/features/settings/components/settings-card.tsx",
@@ -600,7 +602,7 @@ test("light's choice cards are drawn by their edge, at the field's 3:1", async (
     {
       file: "src/features/settings/components/appearance-settings.tsx",
       name: "optionBoxClass",
-      fill: "choice-tile-fill",
+      fill: "field-fill",
     },
   ];
   for (const { file, name, fill } of cards) {
@@ -610,6 +612,7 @@ test("light's choice cards are drawn by their edge, at the field's 3:1", async (
     const classes = source.slice(start, source.indexOf(";", start));
     for (const utility of [
       `bg-(--${fill})`,
+      "rounded-9",
       "border-(--choice-border)",
       "group-hover:border-(--choice-border-hover)",
       "group-data-checked:border-(--choice-border-checked)",
@@ -823,9 +826,9 @@ test("gray draws every accent ring in the bright step, and no other ring", async
     ".awards-search:focus-within": "parent",
     ".catalog-search-main-form:has(input:focus-visible)": "label",
     ".library-copies-search:has(input:focus-visible)": "parent",
-    // The collection's form holds a `.search-field-hit` label; the series
-    // workspace's holds the input itself.
-    ".library-search:focus-within": "label",
+    // Only the series workspace's search wears it now, the input directly
+    // inside the form.
+    ".library-search:focus-within": "parent",
     ".game-list-picker-search:focus-within": "parent",
     ".list-add-game > label:focus-within": "parent",
     ".list-collab-search:focus-within": "parent",

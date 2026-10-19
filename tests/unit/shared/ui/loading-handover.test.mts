@@ -140,7 +140,7 @@ test("skeletons draw only what their page draws", async () => {
   );
   assert.match(
     shots,
-    /<TabBarSkeleton[\s\S]*rounded-12 border border-edge bg-panel[\s\S]*className=\{shotGridClass\}[\s\S]*className=\{shotTileClass\}/,
+    /<TabBarSkeleton[\s\S]*className=\{collectionToolbarClass\}[\s\S]*className=\{shotGridClass\}[\s\S]*className=\{shotTileClass\}/,
   );
   const gallery = await read(
     "src/features/screenshots/components/shots-gallery.tsx",

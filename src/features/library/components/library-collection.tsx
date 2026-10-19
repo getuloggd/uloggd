@@ -12,7 +12,6 @@ import {
   List,
   Search,
   Star,
-  X,
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -23,7 +22,11 @@ import { cn } from "@/shared/utils/utils";
 import type { Game } from "@/integrations/igdb/igdb";
 import { QuickGameCard } from "./quick-game-card";
 import { Pagination } from "@/components/shared/pagination";
-import { SearchSubmit } from "@/features/search/components/search-submit";
+import { CollectionSearch } from "@/features/lists/components/collection-toolbar";
+import {
+  collectionFiltersClass,
+  collectionToolbarClass,
+} from "@/features/lists/collection-toolbar-classes";
 import { ViewSwitch } from "@/components/shared/view-switch";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { LibraryCopies } from "./library-copies";
@@ -188,7 +191,11 @@ export function LibraryCollection({
   // Ten shelves are wider than the column from a phone up to a laptop. The
   // row scrolls inside itself and fades at the edge with more beyond it, and
   // opens with the current shelf in view: "Avaliados" was cut to "Avalia..."
-  // at 1440 with nothing saying there was more.
+  // at 1440 with nothing saying there was more. The tabs are 10px in at
+  // every width, with nothing between them but that (they were 12px in
+  // from 621px, 4px apart), so at 1440 with the sidebar open the ten fit
+  // the column (about 1114 of its 1128px) and the fade is for narrower
+  // windows and larger counts.
   const { ref: shelfRow, fade: shelfFade } = useScrollFade<HTMLElement>(counts);
   useLayoutEffect(() => {
     const node = shelfRow.current;
@@ -231,10 +238,6 @@ export function LibraryCollection({
       "",
       `${pathname}${params.size ? `?${params}` : ""}`,
     );
-  }
-  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    update({ q: query.trim() || null });
   }
   function updateRecord(igdbId: number, next: Partial<LibraryRecord>) {
     runLayoutTransition(() =>
@@ -353,7 +356,7 @@ export function LibraryCollection({
         ref={shelfRow}
         className={tabBarClass({
           className: cn(
-            "mb-4 snap-x snap-proximity gap-1 max-sm:-mx-0.5 max-sm:px-0.5",
+            "mb-4 snap-x snap-proximity max-sm:-mx-0.5 max-sm:px-0.5",
             shelfFade,
           ),
         })}
@@ -372,8 +375,7 @@ export function LibraryCollection({
             key={item}
             aria-selected={filter === item}
             className={tabClass({
-              className:
-                "min-h-9.5 snap-start px-3 aria-selected:font-[620] max-sm:px-2.5",
+              className: "min-h-9.5 snap-start px-2.5 aria-selected:font-[620]",
             })}
             data-ui
             // Clicking the active shelf clears it, which is the way back to
@@ -394,133 +396,126 @@ export function LibraryCollection({
           </button>
         ))}
       </nav>
-      <div className="library-toolbar">
-        <form onSubmit={submitSearch} className="library-search">
-          <label className="search-field-hit">
-            <Search size={16} />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={tri(
-                lang,
-                "Buscar por título ou gênero",
-                "Search title or genre",
-                "Buscar por título o género",
-              )}
-              aria-label={tri(
-                lang,
-                "Buscar na biblioteca",
-                "Search library",
-                "Buscar en la biblioteca",
-              )}
-            />
-          </label>
-          <button
-            type="button"
-            className="library-search-clear"
-            data-hidden={!query || undefined}
-            tabIndex={query ? undefined : -1}
-            aria-hidden={!query || undefined}
-            aria-label={t.clearSearch}
-            onClick={() => {
-              setQuery("");
-              update({ q: null });
-            }}
-          >
-            <X size={15} />
-          </button>
-          <SearchSubmit lang={lang} />
-        </form>
-        {/* The filter row every workspace draws (the captures', the
-            lists'): what it orders by named inside it, kept on a phone,
-            where it used to be hidden. */}
-        <FilterSelect
-          icon={SORT_ICONS[sort]}
-          label={t.sort}
-          value={sort}
-          options={(
-            [
-              [
-                "recent",
-                tri(
-                  lang,
-                  "Atualizados recentemente",
-                  "Recently updated",
-                  "Actualizados recientemente",
-                ),
-              ],
-              [
-                "oldest",
-                tri(
-                  lang,
-                  "Mais antigos primeiro",
-                  "Oldest first",
-                  "Más antiguos primero",
-                ),
-              ],
-              [
-                "rating",
-                tri(
-                  lang,
-                  "Minha maior nota",
-                  "My highest rating",
-                  "Mi nota más alta",
-                ),
-              ],
-              ["title", "A–Z"],
-              [
-                "year",
-                tri(
-                  lang,
-                  "Ano de lançamento",
-                  "Release year",
-                  "Año de lanzamiento",
-                ),
-              ],
-            ] as [Sort, string][]
-          ).map(([value, label]) => ({
-            value,
-            label,
-            icon: SORT_ICONS[value],
-          }))}
-          onChange={(value) =>
-            update({
-              sort: value === "recent" ? null : value,
-            })
-          }
-        />
-        <ViewSwitch
-          value={view}
+      {/* The panel every shelf draws (`collectionToolbarClass`, the
+          lists', the awards' and the captures'): the search on a row of its
+          own below 1024px, then the order and the view. */}
+      <div className={collectionToolbarClass}>
+        <CollectionSearch
+          lang={lang}
+          value={query}
+          onChange={setQuery}
+          onSubmit={() => update({ q: query.trim() || null })}
+          onClear={() => {
+            setQuery("");
+            update({ q: null });
+          }}
           label={tri(
             lang,
-            "Modo de visualização",
-            "View mode",
-            "Modo de visualización",
+            "Buscar na biblioteca",
+            "Search library",
+            "Buscar en la biblioteca",
           )}
-          items={[
-            {
-              value: "grid",
-              label: tri(
-                lang,
-                "Visualizar em grade",
-                "Grid view",
-                "Vista de cuadrícula",
-              ),
-              icon: <LayoutGrid size={15} />,
-            },
-            {
-              value: "list",
-              label: tri(
-                lang,
-                "Visualizar em lista",
-                "List view",
-                "Vista de lista",
-              ),
-              icon: <List size={15} />,
-            },
-          ]}
-          onChange={(next) => update({ view: next === "grid" ? null : next })}
+          placeholder={tri(
+            lang,
+            "Buscar por título ou gênero",
+            "Search title or genre",
+            "Buscar por título o género",
+          )}
         />
+        {/* The filter row every workspace draws (the captures', the
+            lists'): what it orders by named inside it, kept on a phone,
+            where it used to be hidden, and a row of its own there, where
+            beside the view switch it was cut ("Atualizados recent..."). */}
+        <div className={collectionFiltersClass}>
+          <FilterSelect
+            className="max-sm:basis-full"
+            icon={SORT_ICONS[sort]}
+            label={t.sort}
+            value={sort}
+            options={(
+              [
+                [
+                  "recent",
+                  tri(
+                    lang,
+                    "Atualizados recentemente",
+                    "Recently updated",
+                    "Actualizados recientemente",
+                  ),
+                ],
+                [
+                  "oldest",
+                  tri(
+                    lang,
+                    "Mais antigos primeiro",
+                    "Oldest first",
+                    "Más antiguos primero",
+                  ),
+                ],
+                [
+                  "rating",
+                  tri(
+                    lang,
+                    "Minha maior nota",
+                    "My highest rating",
+                    "Mi nota más alta",
+                  ),
+                ],
+                ["title", "A–Z"],
+                [
+                  "year",
+                  tri(
+                    lang,
+                    "Ano de lançamento",
+                    "Release year",
+                    "Año de lanzamiento",
+                  ),
+                ],
+              ] as [Sort, string][]
+            ).map(([value, label]) => ({
+              value,
+              label,
+              icon: SORT_ICONS[value],
+            }))}
+            onChange={(value) =>
+              update({
+                sort: value === "recent" ? null : value,
+              })
+            }
+          />
+          <ViewSwitch
+            value={view}
+            label={tri(
+              lang,
+              "Modo de visualização",
+              "View mode",
+              "Modo de visualización",
+            )}
+            items={[
+              {
+                value: "grid",
+                label: tri(
+                  lang,
+                  "Visualizar em grade",
+                  "Grid view",
+                  "Vista de cuadrícula",
+                ),
+                icon: <LayoutGrid size={15} />,
+              },
+              {
+                value: "list",
+                label: tri(
+                  lang,
+                  "Visualizar em lista",
+                  "List view",
+                  "Vista de lista",
+                ),
+                icon: <List size={15} />,
+              },
+            ]}
+            onChange={(next) => update({ view: next === "grid" ? null : next })}
+          />
+        </div>
       </div>
       <div className="library-results-meta" data-pagination-start>
         <span>

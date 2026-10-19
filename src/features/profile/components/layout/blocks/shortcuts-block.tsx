@@ -20,6 +20,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import type { ProfileBundle } from "@/features/profile/layout/block-data";
 import type { BlockViewProps } from "../block-types";
 import { libraryShelf } from "./profile-blocks";
+import { ShortcutsRow } from "./shortcuts-row";
 
 /**
  * The shelves' marks: Backlog and Wishlist as the game page's own controls
@@ -164,9 +165,8 @@ export function ShortcutsBlock({
   );
   if (block.config.variant === "row")
     return (
-      <nav
-        className="profile-stats"
-        aria-label={label}
+      <ShortcutsRow
+        label={label}
         style={
           placement.embedded
             ? {
@@ -187,7 +187,7 @@ export function ShortcutsBlock({
             <strong className={profileStatCount}>{entry.count}</strong>
           </Link>
         ))}
-      </nav>
+      </ShortcutsRow>
     );
   return (
     <nav

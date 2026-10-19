@@ -5,32 +5,7 @@ import type { FormEvent } from "react";
 import { SearchSubmit } from "@/features/search/components/search-submit";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
-
-/**
- * The filters of a shelf of lists or awards, drawn the way the library's
- * and the captures' are: one bordered panel under the tabs, the search and
- * the selects inside it. The lists had them bare above their tabs, and the
- * awards bare with no search.
- *
- * On a phone the search takes a row and each select a row of its own under
- * it (`max-sm:basis-full`), as the captures' do; from 621px the selects
- * follow the search on its row while they fit, centred on it as the
- * library's are (the search is 44px, a select 40px), and wrap together
- * under it when they do not.
- */
-export const collectionToolbarClass =
-  "grid gap-2.5 rounded-12 border border-edge bg-panel p-2.25 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:p-3";
-
-/**
- * The search's box in that panel: the captures' field, 44px, ringed while
- * its field has focus.
- */
-export const collectionSearchClass =
-  "flex min-h-11 min-w-0 items-center gap-2 rounded-9 border border-field bg-(--field-fill) py-0.75 pr-0.75 pl-3 text-muted transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand sm:min-w-60 sm:flex-[1_1_260px]";
-
-/** The selects after the search, and the button that clears them. */
-export const collectionFiltersClass =
-  "flex min-w-0 flex-wrap items-center gap-1.75 sm:flex-[0_1_auto]";
+import { collectionSearchClass } from "@/features/lists/collection-toolbar-classes";
 
 /**
  * Searches a shelf as it is typed into, the parent debouncing what it
@@ -81,7 +56,7 @@ export function CollectionSearch({
           <Search size={15} aria-hidden className="flex-none" />
         )}
         <input
-          className="h-9 min-w-0 flex-1 border-0 bg-transparent text-12 font-medium text-fg outline-none placeholder:text-muted"
+          className="min-w-0 flex-1 self-stretch border-0 bg-transparent text-12 font-medium text-fg outline-none placeholder:text-muted"
           value={value}
           onChange={(event) => onChange(event.target.value)}
           maxLength={60}
