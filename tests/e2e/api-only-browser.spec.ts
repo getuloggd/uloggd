@@ -68,7 +68,7 @@ test.describe("the browser goes through the API", () => {
       `/pt-BR/library/${owner.username}`,
       `/pt-BR/u/${owner.username}`,
       `/pt-BR/reviews/${owner.username}`,
-      `/pt-BR/shots/${owner.username}`,
+      `/pt-BR/gallery/${owner.username}`,
       `/pt-BR/lists/${owner.username}`,
       "/pt-BR/game/e2e-game-1/logs",
       `/pt-BR/wallet/${owner.username}`,
@@ -96,7 +96,13 @@ test.describe("the browser goes through the API", () => {
     accounts.push(owner);
     await signIn(context, owner);
 
-    for (const section of ["lists", "reviews", "library", "shots", "wallet"]) {
+    for (const section of [
+      "lists",
+      "reviews",
+      "library",
+      "gallery",
+      "wallet",
+    ]) {
       await page.goto(`/pt-BR/${section}`);
       await expect(page).toHaveURL(
         new RegExp(`/pt-BR/${section}/${owner.username}`),

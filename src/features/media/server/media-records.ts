@@ -113,12 +113,52 @@ export function countScreenshots(owner: AuthUser, since: string) {
     ),
   );
 }
+/**
+ * A database refusal as an upload route reads it. Drizzle throws its own
+ * error and keeps the driver's as `cause`, and the clip quotas say what was
+ * hit in the code, the message, the detail and the hint together (migration
+ * 0136), so all four are kept, from whichever of the two carries them.
+ */
+export type DatabaseRefusal = {
+  code: string | null;
+  message: string;
+  detail: string | null;
+  hint: string | null;
+};
+type DriverError = {
+  code?: unknown;
+  message?: unknown;
+  detail?: unknown;
+  hint?: unknown;
+};
+export function databaseRefusal(error: unknown): DatabaseRefusal {
+  const outer = (error ?? {}) as DriverError & { cause?: DriverError };
+  const source =
+    typeof outer.code !== "string" && outer.cause ? outer.cause : outer;
+  const text = (value: unknown) => (typeof value === "string" ? value : null);
+  return {
+    code: text(source.code),
+    message: text(source.message) ?? "Database operation failed",
+    detail: text(source.detail),
+    hint: text(source.hint),
+  };
+}
+async function settleRefusal<T>(
+  work: Promise<T>,
+): Promise<{ data: T; error: null } | { data: null; error: DatabaseRefusal }> {
+  try {
+    return { data: await work, error: null };
+  } catch (error) {
+    return { data: null, error: databaseRefusal(error) };
+  }
+}
+
 export function publishScreenshot(
   owner: Pick<AuthUser, "id" | "mfaVerified">,
   values: typeof screenshots.$inferInsert,
 ) {
   if (values.profileId !== owner.id) throw new Error("Invalid media owner");
-  return settleDatabase(
+  return settleRefusal(
     backendOwnedDatabase(
       owner,
       async (db) =>
@@ -139,9 +179,56 @@ export function publishScreenshot(
             width: screenshots.width,
             height: screenshots.height,
             created_at: screenshots.createdAt,
+            // Shot or clip, and a clip's video (screenshot-kind.ts).
+            media_kind: screenshots.mediaKind,
+            video_url: screenshots.videoUrl,
+            video_container: screenshots.videoContainer,
+            video_codec: screenshots.videoCodec,
+            audio_codec: screenshots.audioCodec,
+            duration_ms: screenshots.durationMs,
+            frame_rate: screenshots.frameRate,
+            video_bytes: screenshots.videoBytes,
           })
         )[0],
     ),
+  );
+}
+
+/** An account's clip numbers and their limits, as `public.clip_quota()` reads them. */
+export type ClipQuota = {
+  today: number;
+  today_limit: number;
+  /** Seconds until the next clip may be published, when today is full. */
+  retry_after: number | null;
+  clips: number;
+  clips_limit: number;
+  bytes: number;
+  bytes_limit: number;
+};
+/**
+ * The caller's clip quota (migration 0136), read before a clip is decoded so
+ * that a full account is refused without the work. The insert counts again,
+ * under the account's lock, whatever this said.
+ */
+export function readClipQuota(owner: Pick<AuthUser, "id" | "mfaVerified">) {
+  return settleRefusal(
+    ownedDatabase(owner, async (db): Promise<ClipQuota> => {
+      const row = (
+        await db.execute<Record<keyof ClipQuota, string | number | null>>(
+          sql`select today, today_limit, retry_after, clips, clips_limit, bytes, bytes_limit from public.clip_quota()`,
+        )
+      ).rows[0];
+      return {
+        today: Number(row.today),
+        today_limit: Number(row.today_limit),
+        retry_after: row.retry_after === null ? null : Number(row.retry_after),
+        clips: Number(row.clips),
+        clips_limit: Number(row.clips_limit),
+        // bigint, which the driver hands over as text.
+        bytes: Number(row.bytes),
+        bytes_limit: Number(row.bytes_limit),
+      };
+    }),
   );
 }
 export function readOwnScreenshot(owner: AuthUser, id: string) {

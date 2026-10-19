@@ -39,6 +39,7 @@ type Answer = {
 let probed: Promise<{
   viewer: string;
   owner: string;
+  video: string;
   cover: string;
   shelves: Record<string, number[]>;
   answers: Record<string, Answer>;
@@ -316,10 +317,12 @@ test("a gallery lists every game by its catalogue name with a count, and finds a
   const games = found.calls.find((call) =>
     call.sql.startsWith("select igdb_id,game_slug,count(*)"),
   )!;
+  // Every game of the tab asked for; with no tab, of both kinds.
   assert.match(
     games.sql,
-    /where profile_id = \$1 and deleted_at is null group by igdb_id,game_slug$/,
+    /where profile_id = \$1 and deleted_at is null and \(\$2::text is null or media_kind = \$2\) group by igdb_id,game_slug$/,
   );
+  assert.deepEqual(games.values, [owner, null]);
 
   const page = found.calls.find((call) =>
     call.sql.startsWith("select id,public_id"),
@@ -341,7 +344,7 @@ test("a gallery lists every game by its catalogue name with a count, and finds a
   // Only the owner is told who each capture is shown to.
   assert.doesNotMatch(page.sql, /visibility/);
   const totals = found.calls.find((call) =>
-    call.sql.startsWith("select count(*)::int as total"),
+    call.sql.includes("::int as total,"),
   )!;
   assert.match(totals.sql, /where profile_id = \$1 and deleted_at is null$/);
   const matching = found.calls.find((call) =>
@@ -350,16 +353,64 @@ test("a gallery lists every game by its catalogue name with a count, and finds a
   assert.match(matching.sql, /where profile_id = \$1 and deleted_at is null/);
 
   // The thumbnail is stored as a key and answered as a URL.
-  const [shot] = found.body.data as Record<string, unknown>[];
+  const [shot, clip] = found.body.data as Record<string, unknown>[];
   assert.match(
     String(shot.thumbnail_url),
     new RegExp(`^https?://.+/screenshots/${owner}/[0-9a-f-]{36}\\.webp$`),
   );
   assert.equal(shot.thumbnail_width, 640);
+  // A shot says so and carries nothing of a video; the stored kind column
+  // never leaves.
+  assert.equal(shot.kind, "shot");
+  for (const field of [
+    "media_kind",
+    "video_url",
+    "video_container",
+    "video_codec",
+    "audio_codec",
+    "duration_ms",
+    "frame_rate",
+    "video_bytes",
+  ])
+    assert.ok(!(field in shot), `a shot carries ${field}`);
+  // A clip carries its video, absolute, and its frame rate as a number; its
+  // image_url and thumbnail are the poster's.
+  const { video } = await probe();
+  assert.equal(clip.kind, "clip");
+  assert.ok(!("media_kind" in clip));
+  assert.match(
+    String(clip.video_url),
+    new RegExp(`^https?://.+/clips/${owner}/${video}\\.webm$`),
+  );
+  assert.match(
+    String(clip.image_url),
+    new RegExp(`^https?://.+/clips/${owner}/[0-9a-f-]{36}\\.avif$`),
+  );
+  assert.deepEqual(
+    {
+      video_container: clip.video_container,
+      video_codec: clip.video_codec,
+      audio_codec: clip.audio_codec,
+      duration_ms: clip.duration_ms,
+      frame_rate: clip.frame_rate,
+      video_bytes: clip.video_bytes,
+    },
+    {
+      video_container: "webm",
+      video_codec: "vp9",
+      audio_codec: null,
+      duration_ms: 12_480,
+      frame_rate: 29.97,
+      video_bytes: 4_000_000,
+    },
+  );
+  // Both kinds counted for the tabs, beside the totals.
+  assert.equal(found.body.shot_count, 5);
+  assert.equal(found.body.clip_count, 1);
   // games=1 hands over the page's games from the same lookup.
   assert.deepEqual(
     (found.body.catalog as { id: number }[]).map((game) => game.id),
-    [900_001],
+    [900_001, 900_002],
   );
 
   const own = await answer("galleryOwner");
@@ -368,9 +419,64 @@ test("a gallery lists every game by its catalogue name with a count, and finds a
     call.sql.startsWith("select id,public_id"),
   )!;
   assert.match(ownPage.sql, /created_at,visibility from public\.screenshots/);
-  // Nothing searched, so no game is looked for by name.
-  assert.deepEqual(ownPage.values.slice(3, 5), [null, []]);
+  // Nothing searched, so no game is looked for by name; no tab, both kinds.
+  assert.deepEqual(ownPage.values.slice(3, 6), [null, [], null]);
   assert.equal(own.body.catalog, undefined);
+});
+
+test("a gallery tab narrows the page, its games and its totals to one kind, and still counts both", async () => {
+  const { owner } = await probe();
+  const clips = await answer("galleryClips");
+  assert.equal(clips.status, 200, JSON.stringify(clips.body));
+  const games = clips.calls.find((call) =>
+    call.sql.startsWith("select igdb_id,game_slug,count(*)"),
+  )!;
+  assert.deepEqual(games.values, [owner, "video"]);
+  const page = clips.calls.find((call) =>
+    call.sql.startsWith("select id,public_id"),
+  )!;
+  // The other filters as before, the kind beside them, the page after.
+  assert.deepEqual(page.values, [owner, false, null, null, [], "video", 48]);
+  assert.match(page.sql, /and \(\$6::text is null or media_kind = \$6\)/);
+  assert.match(
+    page.sql,
+    /order by created_at asc,id desc limit 48 offset \$7$/,
+  );
+  const totals = clips.calls.find((call) =>
+    call.sql.includes("::int as total,"),
+  )!;
+  assert.deepEqual(totals.values, [owner, "video"]);
+  // total and the spoiler counts are the tab's; shot_count and clip_count
+  // count both kinds, whatever the tab.
+  assert.match(
+    totals.sql,
+    /count\(\*\) filter\(where \(\$2::text is null or media_kind = \$2\)\)::int as total/,
+  );
+  assert.match(
+    totals.sql,
+    /count\(\*\) filter\(where media_kind = 'image'\)::int as shot_count/,
+  );
+  assert.match(
+    totals.sql,
+    /count\(\*\) filter\(where media_kind = 'video'\)::int as clip_count/,
+  );
+  const matching = clips.calls.find((call) =>
+    call.sql.startsWith("select count(*)::int as count"),
+  )!;
+  assert.equal(matching.values[5], "video");
+  assert.equal(clips.body.matching, 2);
+
+  const shots = await answer("galleryShots");
+  assert.equal(shots.status, 200, JSON.stringify(shots.body));
+  assert.equal(
+    shots.calls.find((call) => call.sql.startsWith("select id,public_id"))!
+      .values[5],
+    "image",
+  );
+
+  const unknown = await answer("galleryKindUnknown");
+  refused(unknown, 400, "invalid_request");
+  assert.equal(unknown.calls.length, 0);
 });
 
 test("people search leaves suspended accounts out of the page and of the total", async () => {

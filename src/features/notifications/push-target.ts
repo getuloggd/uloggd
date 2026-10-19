@@ -36,7 +36,11 @@ type Notification = {
   recipient_id: string | null;
 };
 
-/** Which route serves comments on each kind of post. */
+/**
+ * Which route serves comments on each kind of post. A screenshot is a shot
+ * or a clip, each with its own page: `screenshot` is a shot's, and
+ * `CLIP_ROUTE` a clip's.
+ */
 const POST_ROUTE: Record<string, string> = {
   review: "review",
   list: "lists",
@@ -44,6 +48,34 @@ const POST_ROUTE: Record<string, string> = {
   diary: "entry",
   award: "awards",
 };
+const CLIP_ROUTE = { screenshot: "clip" } as const;
+
+/**
+ * A screenshot's address: a shot's page or a clip's. Each page sends an id of
+ * the other kind on to its own, so a notification that names the wrong one
+ * still opens.
+ */
+async function screenshotRoute(
+  database: DomainDatabase,
+  id: string,
+): Promise<{ publicId: string; segment: string } | null> {
+  const [data] = await database
+    .select({
+      publicId: screenshots.publicId,
+      mediaKind: screenshots.mediaKind,
+    })
+    .from(screenshots)
+    .where(eq(screenshots.id, id))
+    .limit(1);
+  if (!data?.publicId) return null;
+  return {
+    publicId: data.publicId,
+    segment:
+      data.mediaKind === "video"
+        ? CLIP_ROUTE.screenshot
+        : POST_ROUTE.screenshot,
+  };
+}
 
 async function publicId(
   database: DomainDatabase,
@@ -164,8 +196,11 @@ export async function resolvePushTarget(
     }
     case "screenshot_like": {
       if (!target) return feed;
-      const id = await publicId(database, "screenshots", target);
-      return id ? `/${lang}/shot/${id}` : feed;
+      const shot = await screenshotRoute(database, target);
+      if (!shot) return feed;
+      return shot.segment === "clip"
+        ? `/${lang}/clip/${shot.publicId}`
+        : `/${lang}/shot/${shot.publicId}`;
     }
     case "journal_like": {
       if (!target) return feed;
@@ -212,6 +247,12 @@ export async function resolvePushTarget(
         .where(eq(contentComments.id, target))
         .limit(1);
       if (!comment?.publicId) return feed;
+      if (comment.contentType === "screenshot") {
+        const shot = await screenshotRoute(database, comment.contentId);
+        return shot
+          ? `/${lang}/${shot.segment}/${shot.publicId}#comment-${comment.publicId}`
+          : feed;
+      }
       const segment = POST_ROUTE[comment.contentType];
       if (!segment) return feed;
       const table =

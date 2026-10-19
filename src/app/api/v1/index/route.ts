@@ -1,4 +1,8 @@
 import { apiRoute } from "@/server/api/route";
+import {
+  screenshotKindColumns,
+  withScreenshotKind,
+} from "@/features/activity/server/api/screenshot-kind";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const GET = apiRoute({
@@ -16,14 +20,16 @@ export const GET = apiRoute({
         ["screenshots", "screenshots", "created_at"],
       ] as const) {
         const shot = kind === "screenshots";
-        data[kind] = (
+        const { rows } =
           await client.query(`select c.public_id, ${kind === "lists" ? "null::text" : "c.game_slug"} as game_slug, c.${date} as updated_at, c.${date} as created_at,
  jsonb_build_object('username',p.username,'is_private',p.is_private,'library_visibility',p.library_visibility) as profiles,
  ${kind === "entries" ? "(select jsonb_build_object('public_id',j.public_id,'updated_at',j.updated_at) from public.journeys j where j.id=c.journey_id)" : "null::jsonb"} as journeys
+ ${shot ? `, ${screenshotKindColumns("c")}` : ""}
  from public.${table} c join public.profiles p on p.id=c.profile_id
  where c.visibility='PUBLIC' and not exists(select 1 from public.profile_suspension(c.profile_id)) ${shot ? "and c.deleted_at is null and c.sensitive=false" : ""}
- order by c.${date} desc limit 1000`)
-        ).rows;
+ order by c.${date} desc limit 1000`);
+        // A screenshot is a shot or a clip, whose page is its own (/clip/).
+        data[kind] = shot ? rows.map(withScreenshotKind) : rows;
       }
       return { data };
     }),

@@ -32,12 +32,137 @@ import {
   declaresBodyOver,
   IMAGE_UPLOAD_BODY_BYTES,
 } from "@/server/api/upload-size";
+import { MAX_CLIP_BYTES } from "@/features/media/clip-limits";
+import {
+  publishClip,
+  readPosterMs,
+  type ClipRefusal,
+} from "@/features/media/server/clip-publish";
+import type { AuthUser } from "@/server/auth/session";
 
 export const runtime = "nodejs";
 
 const acceptedTypes = IMAGE_MIME_TYPES;
 const maxInputBytes = MAX_IMAGE_INPUT_BYTES;
 const maxDescription = 2200;
+
+/** What a shot and a clip are published with, beside the file. */
+function publishFields(input: FormData) {
+  const gameId = Number(input.get("gameId"));
+  const gameSlug = String(input.get("gameSlug") ?? "").trim();
+  const description = String(input.get("description") ?? "").trim();
+  const visibility = String(input.get("visibility") ?? "PUBLIC");
+  const commentsScope = String(input.get("commentsScope") ?? "EVERYONE");
+  return {
+    gameId,
+    gameSlug,
+    description,
+    visibility: visibility as Visibility,
+    spoilers: input.get("spoilers") === "true",
+    authorSensitive: input.get("sensitive") === "true",
+    commentsScope,
+    valid:
+      Number.isSafeInteger(gameId) &&
+      gameId > 0 &&
+      /^[a-z0-9-]{1,80}$/.test(gameSlug) &&
+      description.length <= maxDescription &&
+      VISIBILITIES.includes(visibility as Visibility) &&
+      isCommentScope(commentsScope),
+  };
+}
+
+/** The 20 an hour, shots and clips together. */
+async function hourlyRefusal(user: AuthUser) {
+  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const { data: count, error: countError } = await countScreenshots(
+    user,
+    oneHourAgo,
+  );
+  if (countError) {
+    console.error("[screenshots] rate-limit query failed", countError);
+    return Response.json({ error: "service_unavailable" }, { status: 503 });
+  }
+  if ((count ?? 0) >= 20)
+    return Response.json({ error: "rate_limited" }, { status: 429 });
+  return null;
+}
+
+/** A refused clip, in this route's `{ error }` shape. */
+function clipRefusal(refusal: ClipRefusal) {
+  switch (refusal.code) {
+    case "clip_quota_daily":
+      return Response.json(
+        { error: refusal.code, retry_after: refusal.retryAfter },
+        {
+          status: 429,
+          headers: { "Retry-After": String(refusal.retryAfter) },
+        },
+      );
+    case "clip_quota_total":
+      return Response.json(
+        { error: refusal.code, limit: refusal.limit },
+        { status: 409 },
+      );
+    case "busy":
+    case "screening_unavailable":
+      return Response.json({ error: refusal.code }, { status: 503 });
+    case "quota_unavailable":
+      return Response.json({ error: "service_unavailable" }, { status: 503 });
+    case "upload_failed":
+      return Response.json({ error: refusal.code }, { status: 502 });
+    case "publish_failed":
+      return Response.json({ error: refusal.code }, { status: 500 });
+    default:
+      // The probe's code, or clip_poster.
+      return Response.json({ error: refusal.code }, { status: 400 });
+  }
+}
+
+/**
+ * A clip: the encoded video in `video` and the poster's moment in
+ * `posterMs`, with the fields a shot has. Never from a draft (drafts hold
+ * pictures only) and never beside a picture. Answers 201
+ * `{ id, kind: "clip" }`.
+ */
+async function publishVideo(
+  user: AuthUser,
+  input: FormData,
+  video: FormDataEntryValue,
+) {
+  const fields = publishFields(input);
+  const posterMs = readPosterMs(input.get("posterMs"));
+  if (
+    !(video instanceof File) ||
+    video.size <= 0 ||
+    input.get("image") !== null ||
+    String(input.get("draft") ?? "").trim() !== "" ||
+    posterMs === null ||
+    !fields.valid
+  )
+    return Response.json({ error: "invalid_input" }, { status: 400 });
+  if (video.size > MAX_CLIP_BYTES)
+    return Response.json({ error: "clip_size" }, { status: 400 });
+
+  const limited = await hourlyRefusal(user);
+  if (limited) return limited;
+
+  const published = await publishClip(user, {
+    video,
+    posterMs,
+    igdbId: fields.gameId,
+    gameSlug: fields.gameSlug,
+    description: fields.description || null,
+    containsSpoilers: fields.spoilers,
+    authorSensitive: fields.authorSensitive,
+    visibility: fields.visibility,
+    commentsScope: fields.commentsScope,
+  });
+  if (!published.ok) return clipRefusal(published.refusal);
+  return Response.json(
+    { id: published.clip.public_id, kind: "clip" },
+    { status: 201 },
+  );
+}
 
 export async function POST(request: Request) {
   if (!sameOrigin(request))
@@ -48,9 +173,14 @@ export async function POST(request: Request) {
   const stale = staleViewer(request, user.id);
   if (stale) return stale;
 
+  // The largest body this route takes is a picture's, so that is the limit
+  // checked before the form is read; a clip's own, smaller, is its file's.
   if (declaresBodyOver(request, IMAGE_UPLOAD_BODY_BYTES))
-    return Response.json({ error: "invalid_input" }, { status: 400 });
-  const input = await request.formData();
+    return Response.json({ error: "transport_too_large" }, { status: 413 });
+  const input = await request.formData().catch(() => null);
+  if (!input) return Response.json({ error: "invalid_input" }, { status: 400 });
+  const video = input.get("video");
+  if (video !== null) return publishVideo(user, input, video);
   const image = input.get("image");
   // A screenshot draft already holds its processed, screened image. Publishing
   // one sends the draft's id instead of the file and the stored image is used
@@ -67,14 +197,17 @@ export async function POST(request: Request) {
     (!fromDraft?.image_url || fromDraft.kind !== "screenshot")
   )
     return Response.json({ error: "invalid_input" }, { status: 400 });
-  const gameId = Number(input.get("gameId"));
-  const gameSlug = String(input.get("gameSlug") ?? "").trim();
-  const description = String(input.get("description") ?? "").trim();
-  const visibility = String(input.get("visibility") ?? "PUBLIC");
-  const spoilers = input.get("spoilers") === "true";
-  const authorSensitive = input.get("sensitive") === "true";
+  const {
+    gameId,
+    gameSlug,
+    description,
+    visibility,
+    spoilers,
+    authorSensitive,
+    commentsScope,
+    valid,
+  } = publishFields(input);
   const browserDetected = input.get("sensitiveAuto") === "true";
-  const commentsScope = String(input.get("commentsScope") ?? "EVERYONE");
 
   if (
     (!fromDraft &&
@@ -82,27 +215,13 @@ export async function POST(request: Request) {
         !acceptedTypes.has(image.type) ||
         image.size <= 0 ||
         image.size > maxInputBytes)) ||
-    !Number.isSafeInteger(gameId) ||
-    gameId <= 0 ||
-    !/^[a-z0-9-]{1,80}$/.test(gameSlug) ||
-    description.length > maxDescription ||
-    !VISIBILITIES.includes(visibility as Visibility) ||
-    !isCommentScope(commentsScope)
+    !valid
   ) {
     return Response.json({ error: "invalid_input" }, { status: 400 });
   }
 
-  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { data: count, error: countError } = await countScreenshots(
-    user,
-    oneHourAgo,
-  );
-  if (countError) {
-    console.error("[screenshots] rate-limit query failed", countError);
-    return Response.json({ error: "service_unavailable" }, { status: 503 });
-  }
-  if ((count ?? 0) >= 20)
-    return Response.json({ error: "rate_limited" }, { status: 429 });
+  const limited = await hourlyRefusal(user);
+  if (limited) return limited;
 
   let width: number;
   let height: number;
@@ -170,7 +289,7 @@ export async function POST(request: Request) {
       containsSpoilers: spoilers,
       sensitive: authorSensitive || browserDetected || serverDetected,
       sensitiveDetected: browserDetected || serverDetected,
-      visibility: visibility as Visibility,
+      visibility,
       commentsScope: commentsScope,
       width,
       height,
@@ -194,7 +313,10 @@ export async function POST(request: Request) {
     await removePublishedDraft(user, fromDraft.id);
     scheduleMediaCleanup();
   }
-  return Response.json({ id: screenshot.public_id }, { status: 201 });
+  return Response.json(
+    { id: screenshot.public_id, kind: "shot" },
+    { status: 201 },
+  );
 }
 
 export async function DELETE(request: Request) {

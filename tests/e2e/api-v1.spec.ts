@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIResponse } from "@playwright/test";
 import bcrypt from "bcrypt";
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { createPublisher, signInVerified } from "./fixtures/arcade";
 import {
   canSignIn,
@@ -414,6 +415,102 @@ test.describe("api v1", () => {
     });
     expect(notAnImage.status()).toBe(400);
     expect((await notAnImage.json()).error.message).toContain("JPEG");
+  });
+
+  test("a clip is held to the server's own rules, with a reason a client can act on", async ({
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await account("apiclip");
+    const key = await issueApiKey(owner, ["screenshots.write"]);
+    const fields = { igdb_id: "900001", game_slug: "e2e-game-1" };
+    const fixture = async (name: string) => ({
+      name,
+      mimeType: name.endsWith(".mp4") ? "video/mp4" : "video/webm",
+      buffer: await readFile(`media-native/fixtures/${name}`),
+    });
+    type Part = string | { name: string; mimeType: string; buffer: Buffer };
+    const send = (multipart: Record<string, Part>, token = key.token) =>
+      request.post("/api/v1/screenshots", {
+        headers: bearer(token),
+        multipart: { ...fields, ...multipart },
+      });
+    const refusal = async (response: APIResponse) =>
+      (await response.json()).error as {
+        code: string;
+        reason?: string;
+        retry_after?: number;
+      };
+
+    // Refused by the native probe in the server, before anything is stored:
+    // the clips the module's own tests refuse, sent as a client would.
+    for (const [name, code] of [
+      ["hevc.mp4", "clip_codec"],
+      ["two-video.webm", "clip_tracks"],
+      ["keyframes-5s.webm", "clip_keyframes"],
+      ["long-70s.webm", "clip_duration"],
+    ]) {
+      const refused = await send({ video: await fixture(name) });
+      expect(refused.status(), name).toBe(400);
+      expect(await refusal(refused), name).toMatchObject({
+        code: "invalid_request",
+        reason: code,
+      });
+    }
+    // Over 7 MiB, refused by its size alone.
+    const heavy = await send({
+      video: {
+        name: "heavy.webm",
+        mimeType: "video/webm",
+        buffer: Buffer.alloc(7 * 1024 * 1024 + 1),
+      },
+    });
+    expect(heavy.status()).toBe(400);
+    expect((await refusal(heavy)).reason).toBe("clip_size");
+    // A picture and a clip at once is neither.
+    const both = await send({
+      video: await fixture("vp9-opus.webm"),
+      image: {
+        name: "logo.jpg",
+        mimeType: "image/jpeg",
+        buffer: await readFile("public/logo.jpg"),
+      },
+    });
+    expect(both.status()).toBe(400);
+    // Publishing is screenshots.write's.
+    const reader = await issueApiKey(owner, ["screenshots.read"]);
+    const unscoped = await send(
+      { video: await fixture("vp9-opus.webm") },
+      reader.token,
+    );
+    expect(unscoped.status()).toBe(403);
+
+    // A day's ten clips used: refused from the quota before the clip is
+    // read, which is why a clip that breaks the rules gets this answer.
+    await fixtureQuery(
+      owner,
+      `insert into private.rate_events (profile_id, action)
+       select $1::uuid, 'clip_publish' from generate_series(1, 10)`,
+      [owner.id],
+    );
+    try {
+      const full = await send({ video: await fixture("hevc.mp4") });
+      expect(full.status()).toBe(429);
+      const day = await refusal(full);
+      expect(day).toMatchObject({
+        code: "rate_limited",
+        reason: "clip_quota_daily",
+      });
+      expect(day.retry_after).toBeGreaterThan(86_000);
+    } finally {
+      // The ledger has no tie to the profile, so deleting the account would
+      // leave these behind.
+      await fixtureQuery(
+        owner,
+        "delete from private.rate_events where profile_id = $1",
+        [owner.id],
+      );
+    }
   });
 
   test("following an account works, and a private one becomes a request", async ({

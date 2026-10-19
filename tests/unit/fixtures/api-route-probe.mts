@@ -17,6 +17,7 @@ import { mock } from "node:test";
 const VIEWER = "00000000-0000-4000-8000-000000000001";
 const OWNER = "00000000-0000-4000-8000-000000000002";
 const CONTENT = "00000000-0000-4000-8000-000000000003";
+const VIDEO = "00000000-0000-4000-8000-000000000004";
 
 type Call = { sql: string; values: unknown[] };
 type Responder = (sql: string, values: unknown[]) => unknown[];
@@ -365,9 +366,21 @@ answers.rewriteNull = await rewrite({ contains_spoilers: null });
 answers.rewriteClears = await rewrite({ contains_spoilers: false });
 answers.rewriteMarkedNumber = await rewrite({ contains_spoilers: 1 });
 
+/** A shot's eight media columns, as the table holds them: an image, no video. */
+const SHOT_COLUMNS = {
+  media_kind: "image",
+  video_url: null,
+  video_container: null,
+  video_codec: null,
+  audio_codec: null,
+  duration_ms: null,
+  frame_rate: null,
+  video_bytes: null,
+};
+
 /**
  * A gallery whose three games the database lists by slug, one of them a game
- * the catalogue no longer knows, and one capture on the page.
+ * the catalogue no longer knows, and a shot and a clip on the page.
  */
 const galleryResponder =
   (owner: string): Responder =>
@@ -390,11 +403,38 @@ const galleryResponder =
           thumbnail_url: `screenshots/${owner}/${CONTENT}.webp`,
           thumbnail_width: 640,
           thumbnail_height: 360,
+          ...SHOT_COLUMNS,
+        },
+        {
+          id: "c1",
+          igdb_id: 900_002,
+          game_slug: "alpha-quest",
+          image_url: `clips/${owner}/${CONTENT}.avif`,
+          thumbnail_url: `clips/${owner}/${CONTENT}.webp`,
+          thumbnail_width: 640,
+          thumbnail_height: 360,
+          media_kind: "video",
+          video_url: `clips/${owner}/${VIDEO}.webm`,
+          video_container: "webm",
+          video_codec: "vp9",
+          audio_codec: null,
+          duration_ms: 12_480,
+          // numeric(5,2), which the driver hands over as text.
+          frame_rate: "29.97",
+          video_bytes: 4_000_000,
         },
       ];
-    if (sql.startsWith("select count(*)::int as total"))
-      return [{ total: 6, safe_count: 6, spoiler_count: 0 }];
-    if (sql.startsWith("select count(*)::int as count")) return [{ count: 1 }];
+    if (sql.includes("::int as total,"))
+      return [
+        {
+          total: 6,
+          safe_count: 6,
+          spoiler_count: 0,
+          shot_count: 5,
+          clip_count: 1,
+        },
+      ];
+    if (sql.startsWith("select count(*)::int as count")) return [{ count: 2 }];
     return [];
   };
 answers.galleryVisitor = await run(
@@ -406,6 +446,21 @@ answers.galleryOwner = await run(
   gallery.GET,
   "/api/v1/profiles/someone/screenshots",
   { responder: galleryResponder(VIEWER) },
+);
+answers.galleryClips = await run(
+  gallery.GET,
+  "/api/v1/profiles/someone/screenshots?kind=clips&spoilers=safe&sort=old&page=2",
+  { responder: galleryResponder(OWNER) },
+);
+answers.galleryShots = await run(
+  gallery.GET,
+  "/api/v1/profiles/someone/screenshots?kind=shots",
+  { responder: galleryResponder(OWNER) },
+);
+answers.galleryKindUnknown = await run(
+  gallery.GET,
+  "/api/v1/profiles/someone/screenshots?kind=videos",
+  { responder: galleryResponder(OWNER) },
 );
 
 answers.people = await run(people.GET, "/api/v1/search/people?q=ada", {
@@ -637,6 +692,7 @@ console.log(
   JSON.stringify({
     viewer: VIEWER,
     owner: OWNER,
+    video: VIDEO,
     cover: COVER,
     shelves: SHELVES,
     answers,

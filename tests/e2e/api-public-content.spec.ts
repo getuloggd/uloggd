@@ -1,20 +1,190 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
   canSignIn,
   createAccount,
   destroyAccount,
+  fixtureQuery,
   giveJourney,
   giveLibrary,
   giveScreenshot,
+  issueApiKey,
   signIn,
   type TestAccount,
 } from "./fixtures/account";
+
+/**
+ * A clip row as the upload pipeline writes it: a WebM video, its AVIF poster
+ * and WebP thumbnail under the owner's clips/ prefix. Inserted directly,
+ * because a real upload needs the media host, which tests do not reach.
+ */
+async function giveClip(owner: TestAccount, description: string) {
+  const key = (extension: string) =>
+    `clips/${owner.id}/${randomUUID()}.${extension}`;
+  const [clip] = await fixtureQuery<{
+    id: string;
+    public_id: string;
+    video_url: string;
+  }>(
+    owner,
+    `insert into public.screenshots
+       (profile_id, igdb_id, game_slug, width, height, visibility, media_kind,
+        image_url, thumbnail_url, thumbnail_width, thumbnail_height,
+        video_url, video_container, video_codec, audio_codec, duration_ms,
+        video_bytes, frame_rate, description)
+     values ($1, 900001, 'e2e-game-1', 1920, 1080, 'PUBLIC', 'video',
+             $2, $3, 640, 360, $4, 'webm', 'vp9', 'opus', 12480, 4000000,
+             29.97, $5)
+     returning id, public_id, video_url`,
+    [owner.id, key("avif"), key("webp"), key("webm"), description],
+  );
+  return clip;
+}
+
+/**
+ * The clip's row and the deletes its removal queues. No file stands behind
+ * its keys, so a queued delete would wait at the head of the test
+ * database's queue for ever.
+ */
+async function removeClips(owner: TestAccount) {
+  await fixtureQuery(
+    owner,
+    "delete from public.screenshots where profile_id = $1 and media_kind = 'video'",
+    [owner.id],
+  );
+  await fixtureQuery(
+    owner,
+    "delete from public.media_delete_queue where profile_id = $1",
+    [owner.id],
+  );
+}
 
 test.describe("public content API", () => {
   test.skip(!canSignIn, "needs a database fixture connection");
   const accounts: TestAccount[] = [];
   test.afterAll(async () => {
     for (const account of accounts) await destroyAccount(account);
+  });
+
+  test("a clip reads as a clip wherever a screenshot is read, and a shot as before", async ({
+    request,
+  }) => {
+    const owner = await createAccount("contentclip");
+    const liker = await createAccount("contentclipfan");
+    accounts.push(owner, liker);
+    const shot = await giveScreenshot(owner, {
+      game: 1,
+      description: "A shot beside the clip",
+    });
+    const clip = await giveClip(owner, "A clip of the first boss");
+    try {
+      async function read(path: string, headers?: Record<string, string>) {
+        const response = await request.get(path, { headers });
+        expect(response.status(), path + " " + (await response.text())).toBe(
+          200,
+        );
+        return response.json();
+      }
+      const media = new RegExp(`^https?://[^/]+/${clip.video_url}$`);
+      const isClip = (item: Record<string, unknown>) => {
+        expect(item.kind).toBe("clip");
+        expect(item).not.toHaveProperty("media_kind");
+        expect(String(item.video_url)).toMatch(media);
+        expect(String(item.image_url)).toMatch(
+          new RegExp(`^https?://[^/]+/clips/${owner.id}/[0-9a-f-]{36}\\.avif$`),
+        );
+        expect(item).toMatchObject({
+          video_container: "webm",
+          video_codec: "vp9",
+          audio_codec: "opus",
+          duration_ms: 12480,
+          frame_rate: 29.97,
+          video_bytes: 4000000,
+        });
+      };
+      const isShot = (item: Record<string, unknown>) => {
+        expect(item.kind).toBe("shot");
+        for (const field of ["media_kind", "video_url", "frame_rate"])
+          expect(item).not.toHaveProperty(field);
+      };
+      const byId = (items: Record<string, unknown>[], publicId: string) =>
+        items.find((item) => item.public_id === publicId)!;
+
+      // The gallery: both kinds, counted apart for the tabs.
+      const base = `/api/v1/profiles/${owner.username}/screenshots`;
+      const both = await read(base);
+      expect(both).toMatchObject({ total: 2, shot_count: 1, clip_count: 1 });
+      isClip(byId(both.data, clip.public_id));
+      isShot(byId(both.data, shot.public_id));
+      // A tab narrows the page, its totals and its games, never the tab counts.
+      const clips = await read(`${base}?kind=clips`);
+      expect(clips.data).toHaveLength(1);
+      isClip(clips.data[0]);
+      expect(clips).toMatchObject({
+        total: 1,
+        matching: 1,
+        shot_count: 1,
+        clip_count: 1,
+      });
+      expect(clips.games).toEqual([
+        expect.objectContaining({ game_slug: "e2e-game-1", count: 1 }),
+      ]);
+      const shots = await read(`${base}?kind=shots&spoilers=safe`);
+      expect(shots.data).toHaveLength(1);
+      isShot(shots.data[0]);
+      expect((await request.get(`${base}?kind=videos`)).status()).toBe(400);
+
+      // The detail, the feed and the index.
+      isClip((await read(`/api/v1/screenshots/${clip.public_id}`)).data);
+      isShot((await read(`/api/v1/screenshots/${shot.public_id}`)).data);
+      const feed = await read(
+        `/api/v1/activity?kinds=screenshot&profile=${owner.id}`,
+      );
+      const clipEntry = byId(feed.data, clip.public_id);
+      expect(clipEntry).toMatchObject({
+        kind: "screenshot",
+        mediaKind: "clip",
+        durationMs: 12480,
+      });
+      expect(String(clipEntry.videoUrl)).toMatch(media);
+      expect(byId(feed.data, shot.public_id)).toMatchObject({
+        mediaKind: "shot",
+      });
+      expect(byId(feed.data, shot.public_id)).not.toHaveProperty("videoUrl");
+      const index = await read("/api/v1/index");
+      expect(byId(index.data.screenshots, clip.public_id)).toMatchObject({
+        kind: "clip",
+      });
+
+      // The owner's own list, through a key.
+      const ownKey = await issueApiKey(owner, [
+        "screenshots.read",
+        "profile.read",
+      ]);
+      const owned = await read("/api/v1/screenshots", {
+        Authorization: `Bearer ${ownKey.token}`,
+      });
+      isClip(byId(owned.data, clip.public_id));
+      isShot(byId(owned.data, shot.public_id));
+
+      // A like on the clip tells its owner, and the notice opens the clip.
+      const fanKey = await issueApiKey(liker, ["likes.write"]);
+      const liked = await request.post("/api/v1/likes", {
+        headers: { Authorization: `Bearer ${fanKey.token}` },
+        data: { on: "screenshot", id: clip.id },
+      });
+      expect(liked.status(), await liked.text()).toBe(200);
+      const inbox = await read("/api/v1/notifications", {
+        Authorization: `Bearer ${ownKey.token}`,
+      });
+      expect(
+        (inbox.data as { kind: string; path: string | null }[]).find(
+          (row) => row.kind === "screenshot_like",
+        )?.path,
+      ).toBe(`clip/${clip.public_id}`);
+    } finally {
+      await removeClips(owner);
+    }
   });
   test("details preserve public visibility, galleries and owner editors", async ({
     context,
@@ -127,7 +297,7 @@ test.describe("public content API", () => {
       "/wallet/" + owner.username,
       "/library/" + owner.username,
       "/reviews/" + owner.username,
-      "/shots/" + owner.username,
+      "/gallery/" + owner.username,
       "/lists/" + owner.username,
       "/u/" + owner.username + "/year/" + new Date().getFullYear(),
       "/game/e2e-game-1",

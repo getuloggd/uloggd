@@ -10,6 +10,10 @@ import type {
 } from "@/features/screenshots/screenshot-types";
 import { series } from "@/features/series/server/api/series";
 import { slugTitle } from "@/shared/utils/slug-title";
+import {
+  screenshotKindColumns,
+  withScreenshotKind,
+} from "@/features/activity/server/api/screenshot-kind";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +23,10 @@ const query = z.object({
   spoilers: z.enum(["all", "safe", "spoilers"]).default("all"),
   sort: z.enum(["new", "old"]).default("new"),
   game: z.string().max(100).default(""),
+  kind: z.enum(["shots", "clips"]).optional(),
 });
+/** The tab a gallery is read for, as the table names the kind. */
+const MEDIA_KIND = { shots: "image", clips: "video" } as const;
 // The same order on every replica, whatever locale its process started in,
 // and "Game 2" before "Game 10".
 const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true });
@@ -46,14 +53,21 @@ export const GET = apiRoute({
       // belong to, but they are no longer part of anybody's gallery: counted
       // here, they were tiles that opened a 404.
       const live = "profile_id = $1 and deleted_at is null";
+      // `kind` is the tab, shots or clips. It narrows everything the gallery
+      // answers (the page, matching, its games, total and the spoiler
+      // counts) except shot_count and clip_count, which count both kinds,
+      // for the tabs themselves. Without it the gallery is both kinds, as it
+      // always was.
+      const mediaKind = options.kind ? MEDIA_KIND[options.kind] : null;
+      const ofKind = "($2::text is null or media_kind = $2)";
       // Every game in the gallery, not only the ones on this page, so a
       // filter can offer all of them. The rows keep only an id and a slug;
       // the catalogue names them, and that name is what the list is sorted
       // by and what a search for a game is matched against.
       const played = await client.query<Omit<ScreenshotGalleryGame, "name">>(
         `select igdb_id,game_slug,count(*)::int as count from public.screenshots
-          where ${live} group by igdb_id,game_slug`,
-        [profile.id],
+          where ${live} and ${ofKind} group by igdb_id,game_slug`,
+        [profile.id, mediaKind],
       );
       const catalogue = await getGamesForRows(played.rows);
       const names = new Map(catalogue.map((game) => [game.id, game.name]));
@@ -86,22 +100,26 @@ export const GET = apiRoute({
         options.game || null,
         pattern,
         named,
+        mediaKind,
       ];
       // The slug read as words ("elden ring") finds a game the catalogue can
       // no longer name.
       const filter = `${live} and ($2::boolean is null or contains_spoilers = $2)
         and ($3::text is null or game_slug = $3)
         and ($4::text is null or description ilike $4 or game_slug ilike $4
-          or replace(game_slug, '-', ' ') ilike $4 or igdb_id = any($5::int[]))`;
+          or replace(game_slug, '-', ' ') ilike $4 or igdb_id = any($5::int[]))
+        and ($6::text is null or media_kind = $6)`;
       // Only the owner is told who each capture is shown to. Anybody else
       // is shown only what is shown to them anyway.
       const own = identity?.profileId === profile.id;
       const [items, stats, matching] = await series(
         () =>
-          client.query<ScreenshotPreview>(
+          client.query<
+            Omit<ScreenshotPreview, "kind" | "video_url" | "duration_ms">
+          >(
             `select id,public_id,igdb_id,game_slug,image_url,thumbnail_url,thumbnail_width,thumbnail_height,
-            description,contains_spoilers,sensitive,width,height,created_at${own ? ",visibility" : ""}
-          from public.screenshots where ${filter} order by created_at ${options.sort === "old" ? "asc" : "desc"},id desc limit 48 offset $6`,
+            description,contains_spoilers,sensitive,width,height,${screenshotKindColumns()},created_at${own ? ",visibility" : ""}
+          from public.screenshots where ${filter} order by created_at ${options.sort === "old" ? "asc" : "desc"},id desc limit 48 offset $7`,
             [...values, (options.page - 1) * 48],
           ),
         () =>
@@ -109,11 +127,15 @@ export const GET = apiRoute({
             total: number;
             safe_count: number;
             spoiler_count: number;
+            shot_count: number;
+            clip_count: number;
           }>(
-            `select count(*)::int as total,
-          count(*) filter(where not contains_spoilers)::int as safe_count,
-          count(*) filter(where contains_spoilers)::int as spoiler_count from public.screenshots where ${live}`,
-            [profile.id],
+            `select count(*) filter(where ${ofKind})::int as total,
+          count(*) filter(where ${ofKind} and not contains_spoilers)::int as safe_count,
+          count(*) filter(where ${ofKind} and contains_spoilers)::int as spoiler_count,
+          count(*) filter(where media_kind = 'image')::int as shot_count,
+          count(*) filter(where media_kind = 'video')::int as clip_count from public.screenshots where ${live}`,
+            [profile.id, mediaKind],
           ),
         () =>
           client.query<{ count: number }>(
@@ -121,7 +143,8 @@ export const GET = apiRoute({
             values,
           ),
       );
-      const ids = items.rows.map((row) => row.id);
+      const rows: ScreenshotPreview[] = items.rows.map(withScreenshotKind);
+      const ids = rows.map((row) => row.id);
       const [likes, comments] = ids.length
         ? await series(
             () =>
@@ -137,7 +160,7 @@ export const GET = apiRoute({
           )
         : [{ rows: [] }, { rows: [] }];
       const answer = {
-        data: items.rows,
+        data: rows,
         ...stats.rows[0],
         matching: matching.rows[0].count,
         games,
@@ -150,7 +173,7 @@ export const GET = apiRoute({
       // answered, and nothing can be drawn until both have. The page's games
       // are among the gallery's, which were looked up above.
       if (new URL(request.url).searchParams.get("games") !== "1") return answer;
-      const onPage = new Set(items.rows.map((row) => Number(row.igdb_id)));
+      const onPage = new Set(rows.map((row) => Number(row.igdb_id)));
       return {
         ...answer,
         catalog: catalogue.filter((game) => onPage.has(game.id)),

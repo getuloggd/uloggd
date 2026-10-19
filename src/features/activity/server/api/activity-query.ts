@@ -29,7 +29,9 @@ const SOURCES = {
   screenshot: {
     table: "screenshots",
     columns:
-      "image_url,thumbnail_url,thumbnail_width,thumbnail_height,description,contains_spoilers,sensitive,visibility,comments_scope,width,height,updated_at",
+      // A clip's poster is image_url; the last three say it is one and
+      // where its video is.
+      "image_url,thumbnail_url,thumbnail_width,thumbnail_height,description,contains_spoilers,sensitive,visibility,comments_scope,width,height,updated_at,media_kind,video_url,duration_ms",
     search: ["description"],
   },
 } as const;

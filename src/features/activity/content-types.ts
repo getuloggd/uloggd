@@ -186,6 +186,14 @@ export type SessionEvent = {
   at: string;
   screenshot_public_id: string | null;
   image_url: string | null;
+  /**
+   * The moment's kind, null without one; a clip's `image_url` is its poster,
+   * beside its video and length (null on a shot). Absent from a replica on
+   * the build before clips: a shot then.
+   */
+  screenshot_kind?: ScreenshotKind | null;
+  video_url?: string | null;
+  duration_ms?: number | null;
 };
 export type JourneyResponse = {
   data: JourneyRecord;
@@ -193,14 +201,19 @@ export type JourneyResponse = {
   suspended: boolean;
   public_sessions: number;
   overview: JourneyOverview | null;
-  /** The pictures this run claims, through a SHOT event on one of its sessions. */
-  shots: {
+  /**
+   * The pictures this run claims, through a SHOT event on one of its
+   * sessions: shots and clips, a clip with its poster in `image_url` and its
+   * video. `kind` is absent from a replica on the build before clips: a shot.
+   */
+  shots: ({
     public_id: string;
     image_url: string;
     contains_spoilers: boolean;
     sensitive: boolean;
     at: string;
-  }[];
+    kind?: ScreenshotKind;
+  } & Partial<ClipVideo>)[];
 };
 
 /**

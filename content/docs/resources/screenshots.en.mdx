@@ -1,12 +1,31 @@
 ---
-title: Screenshots
-icon: Image
-description: The owner's captures.
+title: Gallery
+icon: Images
+description: The owner's shots and clips.
 full: true
 ---
 
-Publishing one is the single place this API takes a form instead of JSON, because a picture is bytes.
+The Gallery holds two kinds of item: **shots**, which are pictures, and **clips**, which are short videos. Both live under `/api/v1/screenshots` and the `screenshots.*` scopes, and every read says which one it is in `kind`: `"shot"` or `"clip"`. Publishing one is the single place this API takes a form instead of JSON, because a picture or a video is bytes.
 
-Every capture has two pictures: `image_url`, the whole one, for whoever opens the capture, and `thumbnail_url`, a WebP of at most 640 pixels across with `thumbnail_width` and `thumbnail_height`, for grids and cards. A capture published before thumbnails, or one whose thumbnail could not be made, has those three fields null: show `image_url`.
+Every item has two pictures: `image_url`, the whole one, for whoever opens the item, and `thumbnail_url`, a WebP of at most 640 pixels across with `thumbnail_width` and `thumbnail_height`, for grids and cards. A shot published before thumbnails, or one whose thumbnail could not be made, has those three fields null: show `image_url`. On a clip both pictures are its **poster**, a frame the server decoded from the video itself, and the thumbnail is always there.
+
+A clip also carries its video, and a shot carries none of these fields:
+
+- `video_url`: the file, on the media origin, which answers range requests, so a player can seek.
+- `video_container` and `video_codec`: `webm` with `vp9`, or `mp4` with `h264`.
+- `audio_codec`: `opus` in WebM, `aac` in MP4, or `null` for a clip without sound.
+- `duration_ms`, `frame_rate` (a number, up to 60) and `video_bytes`.
+
+`width` and `height` are the clip's size as shown.
 
 <Resource slug="screenshots" />
+
+## Publishing a clip
+
+Send the video in `video` instead of `image`, already encoded: the server never transcodes. It checks the file, copies it without any metadata (no device, place or encoder names survive), passes keyframes spread across it through the same content check a picture gets, and makes the poster from the keyframe at `poster_ms`. A clip the check finds sensitive is published marked `sensitive`, never refused.
+
+A clip is VP9 with Opus in WebM, or H.264 with AAC in MP4, at most 7 MB (`7340032` bytes), 60 seconds, 1920 pixels on the long side and 60 frames a second, with a keyframe at least every 2.5 seconds. Audio is optional. Anything else is refused with the reason that names the rule it broke (`clip_codec`, `clip_duration` and the others listed under `POST` above).
+
+An account publishes at most 20 shots and clips an hour together, at most 10 clips in 24 hours (`rate_limited`, reason `clip_quota_daily`, with `retry_after` in seconds), and holds at most 300 clips and 1 GiB of video (`conflict`, reason `clip_quota_total`, with `limit` `clips` or `bytes`). Deleting a clip frees its place in the total, not in the day.
+
+`GET /api/v1/profiles/{username}/screenshots` reads someone's Gallery a tab at a time: `kind=shots` or `kind=clips` (both without it), with `shot_count` and `clip_count` for the tabs themselves.

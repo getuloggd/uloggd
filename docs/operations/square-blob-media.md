@@ -84,7 +84,24 @@ One clip at a time per worker (`acquireClipSlot`, `CLIP_PROCESSING_CONCURRENCY`,
 
 ### Body size
 
-Uploads go through Next, as pictures do. Next buffers each `/api` request's body for the proxy up to `experimental.proxyClientMaxBodySize` and silently cuts the rest; it is 16 MiB (`next.config.ts`), so a 15 MiB picture and its form now arrive whole (with the 10 MiB default, pictures between 10 and 15 MiB were cut and failed as invalid forms). Every upload route refuses a declared body over its limit before `formData()` (`declaresBodyOver`, `src/server/api/upload-size.ts`): 15 MiB plus 256 KiB of form for pictures, 7 MiB plus 256 KiB for clips (`CLIP_UPLOAD_BODY_BYTES`).
+Uploads go through Next, as pictures do. Next buffers each `/api` request's body for the proxy up to `experimental.proxyClientMaxBodySize` and silently cuts the rest; it is 16 MiB (`next.config.ts`), so a 15 MiB picture and its form now arrive whole (with the 10 MiB default, pictures between 10 and 15 MiB were cut and failed as invalid forms). Every upload route refuses a declared body over its limit before `formData()` (`declaresBodyOver`, `src/server/api/upload-size.ts`): 15 MiB plus 256 KiB of form for pictures, 7 MiB plus 256 KiB for clips (`CLIP_UPLOAD_BODY_BYTES`). The two screenshot routes take either, so they check a picture's limit before the form, and a clip's file against 7 MiB once the form is read.
+
+### The upload routes
+
+The website's `POST /api/screenshots` and the API's `POST /api/v1/screenshots` take a clip in `video` (with the poster's moment in `posterMs`, `poster_ms` in the API) where a shot sends `image`, never both. After their own form checks they share `publishClip` (`src/features/media/server/clip-publish.ts`), so the order that spends least on a clip that cannot be published is the same for both:
+
+1. the declared body against a picture's limit, the largest either route takes, then the file against 7 MiB (`clip_size`);
+2. the fields a shot has, a draft refused (drafts hold pictures only), and the 20 shots and clips an hour, counted together;
+3. `public.clip_quota()`, before anything is decoded: a full account costs one read;
+4. `processUserClip`, in the clip slot;
+5. `uploadClip`;
+6. the row, `media_kind = 'video'` with every video column (`frame_rate` to two decimals, at most 60; `width` and `height` as shown, the poster in `image_url`). The insert counts the quotas again under the account's lock; a refused or failed insert takes the three files down with `rollbackMedia`.
+
+A clip is `sensitive` when its author marks it or the server's screening flags it. The website's `sensitiveAuto` is the browser's verdict on a picture, and a clip ignores it.
+
+The website answers 201 `{ id, kind }`, `kind` `"shot"` for a picture too, and refuses with `{ error }`: 413 `transport_too_large` for a declared body over a picture's limit, whatever it carries (a picture got 400 `invalid_input` before clips); 400 with the probe's code, or `clip_poster` when the poster frame stayed over 2 MiB (another moment helps), or `clip_size` for a file over 7 MiB, or `invalid_input`; 429 `rate_limited` (the hour) or `clip_quota_daily` with `retry_after` in seconds and a `Retry-After` header; 409 `clip_quota_total` with `limit` `clips` or `bytes`; 503 `busy`, `screening_unavailable` or `service_unavailable` (the quota could not be read); 502 `upload_failed`; 500 `publish_failed`. The API answers the same refusals in its envelope, with these codes as `reason` (its reference, `src/features/docs/api-reference.ts`, the Gallery resource).
+
+Every read of a screenshot (the API's owner list and detail, a profile's Gallery, a journey's moments, the year and the site index) answers `kind` and, on a clip only, its video: `video_url` absolute, `frame_rate` as a number. A shot carries none of the video fields, so its answer is the one it had before clips, plus `kind`. The feed says `mediaKind`, `videoUrl` and `durationMs`, and a session's SHOT events `screenshot_kind`, `video_url` and `duration_ms`. A notification about a clip points at `clip/<id>`, about a shot at `shot/<id>`, in the inbox and in a push; each page sends an id of the other kind on, so a link naming the wrong one still opens.
 
 ### Health
 

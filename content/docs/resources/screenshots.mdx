@@ -1,12 +1,31 @@
 ---
-title: Capturas
-icon: Image
-description: As capturas do dono.
+title: Galeria
+icon: Images
+description: Os shots e clips do dono.
 full: true
 ---
 
-Publicar uma é o único lugar em que esta API recebe um formulário em vez de JSON, porque uma imagem são bytes.
+A Galeria tem dois tipos de item: **shots**, que são imagens, e **clips**, que são vídeos curtos. Os dois ficam em `/api/v1/screenshots` e nos escopos `screenshots.*`, e toda leitura diz qual é em `kind`: `"shot"` ou `"clip"`. Publicar um é o único lugar em que esta API recebe um formulário em vez de JSON, porque uma imagem ou um vídeo são bytes.
 
-Cada captura tem duas imagens: `image_url`, a inteira, para quem abre a captura, e `thumbnail_url`, um WebP de até 640 pixels de largura com `thumbnail_width` e `thumbnail_height`, para grades e cartões. Uma captura publicada antes das miniaturas, ou cuja miniatura não pôde ser feita, tem esses três campos null: mostre `image_url`.
+Cada item tem duas imagens: `image_url`, a inteira, para quem abre o item, e `thumbnail_url`, um WebP de até 640 pixels de largura com `thumbnail_width` e `thumbnail_height`, para grades e cartões. Um shot publicado antes das miniaturas, ou cuja miniatura não pôde ser feita, tem esses três campos null: mostre `image_url`. Num clip as duas imagens são o seu **pôster**, um quadro que o servidor decodificou do próprio vídeo, e a miniatura sempre existe.
+
+Um clip traz também o seu vídeo, e um shot não traz nenhum destes campos:
+
+- `video_url`: o arquivo, na origem de mídia, que atende pedidos de intervalo, para que um player possa avançar no vídeo.
+- `video_container` e `video_codec`: `webm` com `vp9`, ou `mp4` com `h264`.
+- `audio_codec`: `opus` no WebM, `aac` no MP4, ou `null` num clip sem som.
+- `duration_ms`, `frame_rate` (um número, até 60) e `video_bytes`.
+
+`width` e `height` são o tamanho do clip como ele é exibido.
 
 <Resource slug="screenshots" />
+
+## Publicar um clip
+
+Envie o vídeo em `video` no lugar de `image`, já codificado: o servidor nunca recodifica. Ele confere o arquivo, faz uma cópia sem nenhum metadado (nenhum nome de aparelho, lugar ou codificador sobrevive), passa quadros-chave espalhados por ele pela mesma verificação de conteúdo de uma imagem e faz o pôster com o quadro-chave de `poster_ms`. Um clip que a verificação acha sensível é publicado marcado como `sensitive`, nunca recusado.
+
+Um clip é VP9 com Opus em WebM, ou H.264 com AAC em MP4, com no máximo 7 MB (`7340032` bytes), 60 segundos, 1920 pixels no lado maior e 60 quadros por segundo, e um quadro-chave pelo menos a cada 2,5 segundos. O som é opcional. Qualquer outra coisa é recusada com o reason que diz a regra quebrada (`clip_codec`, `clip_duration` e os outros da lista do `POST` acima).
+
+Uma conta publica no máximo 20 shots e clips por hora, somados, no máximo 10 clips a cada 24 horas (`rate_limited`, reason `clip_quota_daily`, com `retry_after` em segundos), e guarda no máximo 300 clips e 1 GiB de vídeo (`conflict`, reason `clip_quota_total`, com `limit` `clips` ou `bytes`). Apagar um clip libera o seu lugar no total, não no dia.
+
+`GET /api/v1/profiles/{username}/screenshots` lê a Galeria de alguém uma aba por vez: `kind=shots` ou `kind=clips` (sem ele, os dois), com `shot_count` e `clip_count` para as próprias abas.
