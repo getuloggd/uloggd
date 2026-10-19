@@ -181,7 +181,7 @@ test("keeps the route search directly below its title and description", async ({
 test("routes creation modes through game selection", async ({ page }) => {
   await openSearch(page, "/pt-BR/search?create=screenshot");
   await expect(
-    page.getByRole("heading", { name: "De qual jogo é a captura?" }),
+    page.getByRole("heading", { name: "De qual jogo são seus shots e clips?" }),
   ).toBeVisible();
   await expect(page.locator(".quick-game-link").first()).toHaveAttribute(
     "href",
