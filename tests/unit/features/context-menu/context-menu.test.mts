@@ -12,6 +12,7 @@ test("context navigation classifies only same-origin platform destinations", () 
     ["/en/u/person", "profile"],
     ["/es/lists/list-id", "list"],
     ["/pt-BR/shot/shot-id", "screenshot"],
+    ["/en/clip/clip-id", "clip"],
   ]) {
     assert.deepEqual(contextLink(path, origin), { url: origin + path, kind });
   }

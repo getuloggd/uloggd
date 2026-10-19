@@ -16,12 +16,13 @@ import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
 /**
- * Whether a covered capture's page has been revealed. The page draws the
- * capture in two places: the picture, where it is revealed (the veil, or the
- * cover row), and the card beside it, where the description sits as it does
- * on every plain capture. A covered capture's description used to wait in a
- * box under the picture instead, so the page had two layouts depending on a
- * flag; now it waits in the card and comes and goes with the picture.
+ * Whether a covered shot's or clip's page has been revealed. The page draws
+ * the item in two places: the picture or the player, where it is revealed
+ * (the veil, or the cover row), and the card beside it, where the
+ * description sits as it does on every plain item. A covered item's
+ * description used to wait in a box under the picture instead, so the page
+ * had two layouts depending on a flag; now it waits in the card and comes
+ * and goes with the picture.
  */
 type Reveal = {
   revealed: boolean;
@@ -30,7 +31,7 @@ type Reveal = {
 
 const ShotRevealContext = createContext<Reveal | null>(null);
 
-/** One capture page's reveal, around its picture and its card. */
+/** One item page's reveal, around its picture (or player) and its card. */
 export function ShotRevealScope({ children }: { children: ReactNode }) {
   const [revealed, setRevealed] = useState(false);
   const value = useMemo(() => ({ revealed, setRevealed }), [revealed]);
@@ -57,10 +58,11 @@ export function ShotRevealed({ children }: { children: ReactNode }) {
 }
 
 /**
- * The row a capture's page asks with when the picture itself cannot be
- * veiled: a sensitive capture (the one ask, saying the spoilers too when it
+ * The row an item's page asks with when the picture itself cannot be
+ * veiled: a sensitive item (the one ask, saying the spoilers too when it
  * has them), or a spoiler whose file is gone. Inside, the frame's margin; once
- * open, the picture runs to the frame's edges, as it does uncovered.
+ * open, the picture (or the player) runs to the frame's edges, as it does
+ * uncovered. A clip's spoiler row names a clip (`clip`).
  *
  * A native details, as every cover is, so it opens before the page hydrates.
  * Its state reaches the card through a capture-phase listener (toggle does
@@ -70,11 +72,13 @@ export function ShotRevealed({ children }: { children: ReactNode }) {
 export function ShotCover({
   sensitive,
   spoilers,
+  clip = false,
   lang,
   children,
 }: {
   sensitive: boolean;
   spoilers: boolean;
+  clip?: boolean;
   lang: UiLang;
   children: ReactNode;
 }) {
@@ -107,7 +111,7 @@ export function ShotCover({
         </SensitiveCover>
       ) : (
         <SpoilerCover
-          kind="screenshot"
+          kind={clip ? "clip" : "screenshot"}
           lang={lang}
           size="page"
           className={className}

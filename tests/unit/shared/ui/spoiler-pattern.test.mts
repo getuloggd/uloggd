@@ -62,10 +62,17 @@ test("the spoiler cover is a closed details that says what it covers", () => {
       "Este comentario contiene spoilers",
     ],
     images: ["Imagens com spoilers", "Spoiler images", "Imágenes con spoilers"],
+    // The Galeria's items: a shot (the row's kind is still `screenshot`)
+    // and a clip, named as the gallery names them in every language.
     screenshot: [
-      "Esta captura contém spoilers",
-      "This screenshot contains spoilers",
-      "Esta captura contiene spoilers",
+      "Este shot contém spoilers",
+      "This shot contains spoilers",
+      "Este shot contiene spoilers",
+    ],
+    clip: [
+      "Este clip contém spoilers",
+      "This clip contains spoilers",
+      "Este clip contiene spoilers",
     ],
   };
   const langs: UiLang[] = ["pt-BR", "en", "es"];

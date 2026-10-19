@@ -3,7 +3,7 @@
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import Link from "next/link";
 import { cn } from "@/shared/utils/utils";
-import { BookOpen, FilePen, Layers3, Plus, ScanLine } from "lucide-react";
+import { BookOpen, FilePen, ImagePlus, Layers3, Plus } from "lucide-react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { Tooltip } from "@/components/ui/tooltip";
 
@@ -129,23 +129,23 @@ export function QuickCreateAction({
             <DropdownMenu.Item asChild className={QUICK_ROW}>
               <Link href={`/${lang}/search?create=screenshot`}>
                 <span className={QUICK_ICON} aria-hidden>
-                  <ScanLine size={18} />
+                  <ImagePlus size={18} />
                 </span>
                 <span>
                   <strong>
                     {tri(
                       lang,
-                      "Captura de tela",
-                      "Screenshot",
-                      "Captura de pantalla",
+                      "Publicar na galeria",
+                      "Post to gallery",
+                      "Publicar en la galería",
                     )}
                   </strong>
                   <small>
                     {tri(
                       lang,
-                      "Publique um momento do seu jogo",
-                      "Share a moment from your game",
-                      "Comparte un momento de tu juego",
+                      "Guarde um momento do seu jogo em shot ou clip",
+                      "Keep a moment from your game as a shot or a clip",
+                      "Guarda un momento de tu juego como shot o clip",
                     )}
                   </small>
                 </span>

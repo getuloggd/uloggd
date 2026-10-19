@@ -40,7 +40,11 @@ test("workspaces that look nothing like Home draw their own", async () => {
     "library/[username]",
     "lists/[id]",
     "reviews/[username]",
-    "shots/[username]",
+    "gallery/[username]",
+    // A shot's and a clip's pages: a picture or a player across the width
+    // with the post beside it, nothing like a feed.
+    "shot/[id]",
+    "clip/[id]",
     "wallet/[username]",
     "u/[username]",
   ];
@@ -57,11 +61,11 @@ test("workspaces that look nothing like Home draw their own", async () => {
 });
 
 test("a skeleton that re-exports another one points somewhere real", async () => {
-  // `/shots` and `/wallet` resolve the viewer's own username and then render
-  // the same workspace, so they re-export its skeleton rather than copy it. A
-  // re-export of a file that has moved fails the build, but only once someone
-  // navigates there, so it is worth catching here.
-  for (const route of ["shots", "wallet"]) {
+  // `/gallery` and `/wallet` resolve the viewer's own username and then
+  // render the same workspace, so they re-export its skeleton rather than
+  // copy it. A re-export of a file that has moved fails the build, but only
+  // once someone navigates there, so it is worth catching here.
+  for (const route of ["gallery", "wallet"]) {
     const file = path.join(APP_ROOT, route, "loading.tsx");
     const source = await readFile(file, "utf8");
     const target = /from "(\.[^"]+)"/.exec(source)?.[1];

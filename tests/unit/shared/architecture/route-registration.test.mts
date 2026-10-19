@@ -14,8 +14,9 @@ import { routeEntries } from "../../../helpers/app-segments";
  * places, and forgetting the second makes the new route invisible with no
  * error anywhere.
  *
- * That has now happened twice: `/shots` answered 404 for every URL when it was
- * added, and `/organizations` would have done the same. Both were found by
+ * That has now happened twice: `/shots` (the Galeria's address before
+ * `/gallery`) answered 404 for every URL when it was added, and
+ * `/organizations` would have done the same. Both were found by
  * requesting the route rather than by reading anything, which is exactly the
  * kind of check worth automating.
  *
@@ -131,7 +132,33 @@ test("username wallets are public while the personal shortcut stays private", as
   assert.match(publicBlock[1], /"wallet"/);
   assert.match(
     proxy,
-    /\["lists", "library", "reviews", "shots", "wallet"\]/,
+    /\["lists", "library", "reviews", "gallery", "wallet"\]/,
     "the bare wallet shortcut is no longer protected",
   );
+});
+
+test("the old capture addresses move to the Galeria for good", async () => {
+  // `/shots` became `/gallery` (2026-10-19). The segment has no route any
+  // more, so the proxy answers it before its 404, with a 308 that keeps the
+  // query, and the old profile tab goes straight to the gallery, one hop.
+  const proxy = await readFile(
+    path.join(process.cwd(), "src/proxy.ts"),
+    "utf8",
+  );
+  const redirect = proxy.indexOf("/shots(?:/([^/]+))?/?$");
+  const notFound = proxy.indexOf("if (!knownSegments.has(segment))");
+  assert.ok(redirect > 0, "the /shots redirect is gone");
+  assert.ok(redirect < notFound, "the /shots redirect comes after the 404");
+  assert.match(
+    proxy.slice(redirect, notFound),
+    /url\.pathname = `\/\$\{lang\}\/gallery\$\{[\s\S]*?NextResponse\.redirect\(url, 308\)/,
+  );
+  assert.match(proxy, /shots: "gallery",/);
+  const publicBlock = proxy.match(
+    /const publicSegments = new Set\(\[([\s\S]*?)\]\);/,
+  );
+  assert.ok(publicBlock, "the public segment registry moved");
+  for (const segment of ["gallery", "shot", "clip"])
+    assert.match(publicBlock[1], new RegExp(`"${segment}"`), segment);
+  assert.doesNotMatch(publicBlock[1], /"shots"/);
 });

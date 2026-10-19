@@ -8,7 +8,7 @@ import {
 export function ContentDetailSkeleton({
   kind = "review",
 }: {
-  kind?: "review" | "entry" | "screenshot" | "journal";
+  kind?: "review" | "entry" | "screenshot" | "clip" | "journal";
 }) {
   if (kind === "review")
     return (
@@ -151,22 +151,29 @@ export function ContentDetailSkeleton({
       </main>
     );
 
-  // A screenshot is the picture across the width, with who posted it, the
-  // game and what was said beside it from 1100px up and under it below that.
+  // A shot is the picture across the width, with who posted it, the game
+  // and what was said beside it from 1100px up and under it below that. A
+  // clip is the same page with its player in the picture's place, a 16:9
+  // frame whatever the clip, so the frame drawn here is the one it lands in.
   // The page's own frame classes, so the columns and the joined corner are
   // the ones it lands in, and the card's rows as the page draws them: the
   // author with the date and the menu at the row's end, the game, the
   // words, the reactions.
   return (
     <main
-      className="social-page social-skeleton screenshot-page content-detail-skeleton content-detail-skeleton-screenshot"
+      className={`social-page social-skeleton screenshot-page content-detail-skeleton ${
+        kind === "clip"
+          ? "content-detail-skeleton-clip"
+          : "content-detail-skeleton-screenshot"
+      }`}
       aria-busy="true"
+      data-kind={kind === "clip" ? "clip" : "shot"}
     >
       <div className={shotLayoutClass} aria-hidden>
-        <div className={shotPostClass}>
+        <div className={shotPostClass} data-shot-part="media">
           <span className="skeleton-block block aspect-video w-full rounded-none" />
         </div>
-        <div className={shotBodyClass}>
+        <div className={shotBodyClass} data-shot-part="card">
           <div className="flex items-center gap-2">
             <span className="skeleton-block size-9 flex-none rounded-full" />
             <span className="grid min-w-0 flex-1 gap-1.5">

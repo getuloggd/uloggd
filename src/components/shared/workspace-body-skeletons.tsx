@@ -66,22 +66,23 @@ export function ArchiveStreamSkeleton() {
 }
 
 /**
- * The screenshot gallery: its filter tabs, the filter workbench (the search,
- * then the game and order pickers), the results heading and the grid, in the
- * order and with the spacing `ShotsGallery` lands in. The grid and its tiles
- * are the gallery's own classes, so the columns at every width and the 16:9
- * pictures are the ones that arrive.
+ * The Galeria: its Shots and Clips tabs, the filter workbench (the search,
+ * then the game, spoiler and order pickers), the results heading and the
+ * grid, in the order and with the spacing `ShotsGallery` lands in. The grid
+ * and its tiles are the gallery's own classes, so the columns at every width
+ * and the 16:9 pictures are the ones that arrive.
  */
 export function ShotsBodySkeleton() {
   return (
     <div aria-busy="true" aria-hidden data-shelf-skeleton="gallery">
-      <TabBarSkeleton count={3} className="mb-3.5" />
+      <TabBarSkeleton count={2} className="mb-3.5" />
       <div className={collectionToolbarClass}>
         <span className="skeleton-block h-11 min-w-0 rounded-9 lg:min-w-60 lg:flex-[1_1_260px]" />
-        {/* The game and the order: a row each on a phone, where the game's
-            takes the whole row; one row from 621px, beside the search from
-            1024px. */}
+        {/* The game, the spoilers and the order: a row each on a phone,
+            where each takes the whole row; one row from 621px, beside the
+            search from 1024px. */}
         <div className={collectionFiltersClass}>
+          <span className="skeleton-block h-10 flex-auto rounded-8 max-sm:basis-full md:w-40 md:flex-none" />
           <span className="skeleton-block h-10 flex-auto rounded-8 max-sm:basis-full md:w-40 md:flex-none" />
           <span className="skeleton-block h-10 flex-auto rounded-8 md:w-40 md:flex-none" />
         </div>

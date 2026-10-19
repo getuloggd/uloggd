@@ -33,23 +33,27 @@ test("every share card carries the brand mark", async () => {
   const routes = await ogRoutes(ROOT);
   assert.ok(routes.length >= 5, `only found ${routes.length} share cards`);
   // A route may delegate instead of drawing: the library, reviews and
-  // screenshot cards differ only in which word goes on top, so they share one
-  // builder. The delegate is checked below rather than trusted.
-  const builder = await readFile(
-    path.join(process.cwd(), "src/server/seo/og-workspace-card.tsx"),
-    "utf8",
-  );
-  assert.ok(
-    builder.includes("ogResponse"),
-    "the shared workspace card stopped using the shared card",
-  );
+  // gallery cards differ only in which word goes on top, so they share one
+  // builder, and a shot's card and a clip's share another. The delegates are
+  // checked below rather than trusted.
+  for (const [file, name] of [
+    ["src/server/seo/og-workspace-card.tsx", "workspace"],
+    ["src/server/seo/og-screenshot-card.tsx", "shot and clip"],
+  ]) {
+    const builder = await readFile(path.join(process.cwd(), file), "utf8");
+    assert.ok(
+      builder.includes("ogResponse"),
+      `the shared ${name} card stopped using the shared card`,
+    );
+  }
   for (const route of routes) {
     const source = await readFile(route, "utf8");
     const relative = path.relative(process.cwd(), route);
     assert.ok(
       source.includes("ogResponse") ||
         source.includes("BRAND_MARK") ||
-        source.includes("workspaceCard"),
+        source.includes("workspaceCard") ||
+        source.includes("screenshotCard"),
       `${relative} neither uses the shared card nor draws the mark`,
     );
   }
@@ -103,25 +107,43 @@ test("the card header carries the real mark, not a placeholder", async () => {
   );
 });
 
-test("a sensitive screenshot never reaches an unfurl", async () => {
-  const route = await readFile(
-    path.join(
-      process.cwd(),
-      "src/app/[lang]/(platform)/shot/[id]/opengraph-image.tsx",
-    ),
+test("a sensitive shot or clip never reaches an unfurl", async () => {
+  // One card for both, drawn by the shot's and the clip's routes alike.
+  const card = await readFile(
+    path.join(process.cwd(), "src/server/seo/og-screenshot-card.tsx"),
     "utf8",
   );
   assert.ok(
-    /shot\.sensitive/.test(route),
+    /shot\.sensitive/.test(card),
     "the screenshot card does not consult the sensitive flag",
   );
   // Selecting the column and never branching on it is exactly the bug that
   // shipped, so the flag has to reach the image decision and not only the
   // query.
   assert.ok(
-    /image:\s*shot\.sensitive/.test(route),
+    /image:\s*shot\.sensitive/.test(card),
     "the sensitive flag does not gate the image",
   );
+  // A covered item draws nothing of its own: not the picture, and not a
+  // clip's poster, which is the same column.
+  assert.match(
+    card,
+    /covered\s*\?\s*Promise\.resolve\(null\)\s*:\s*renderableImage\(getMediaUrl\(shot\.image_url\)\)/,
+  );
+  for (const route of ["shot", "clip"]) {
+    const source = await readFile(
+      path.join(
+        process.cwd(),
+        `src/app/[lang]/(platform)/${route}/[id]/opengraph-image.tsx`,
+      ),
+      "utf8",
+    );
+    assert.match(source, /safeOgResponse\(/, route);
+    assert.ok(
+      source.includes(`screenshotCard(id, lang, "${route}")`),
+      `${route} draws another kind's card`,
+    );
+  }
 });
 
 test("a tierlist unfurls as a tierlist", async () => {

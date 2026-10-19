@@ -21,6 +21,7 @@ import "@/features/profile/styles/profile.css";
 type Props = {
   params: Promise<{ lang: string; username: string }>;
   searchParams: Promise<{
+    kind?: string;
     page?: string;
     q?: string;
     spoilers?: string;
@@ -37,22 +38,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const name = profile.display_name || `@${profile.username}`;
   const description = tri(
     lang,
-    `As capturas que @${profile.username} publicou no uloggd.`,
-    `The screenshots @${profile.username} has published on uloggd.`,
-    `Las capturas que @${profile.username} ha publicado en uloggd.`,
+    `Os shots e clips que @${profile.username} publicou no uloggd.`,
+    `The shots and clips @${profile.username} has posted on uloggd.`,
+    `Los shots y clips que @${profile.username} ha publicado en uloggd.`,
   );
   const title = tri(
     lang,
-    `Capturas de ${name}`,
-    `${name}'s screenshots`,
-    `Capturas de ${name}`,
+    `Galeria de ${name}`,
+    `${name}'s gallery`,
+    `Galería de ${name}`,
   );
   return {
     title,
     description,
     ...socialMetadata({
       lang,
-      path: `/shots/${profile.username}`,
+      // One address for both tabs: `?kind=clips` is a view of this page,
+      // not a page of its own, so the canonical names the page.
+      path: `/gallery/${profile.username}`,
       title,
       description,
       type: "profile",
@@ -63,9 +66,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ScreenshotsGalleryPage({ params }: Props) {
-  // The filters live in the URL and the gallery reads them itself, so this no
-  // longer needs them: the frame is the same page whichever filter is on.
+export default async function GalleryWorkspacePage({ params }: Props) {
+  // The tab and the filters live in the URL and the gallery reads them
+  // itself, so this does not need them: the frame is the same page whichever
+  // is on.
   const { lang: rawLang, username } = await params;
   if (!hasLocale(rawLang)) notFound();
   const lang = resolveLocale(rawLang);
@@ -78,7 +82,7 @@ export default async function ScreenshotsGalleryPage({ params }: Props) {
 
   const t = uiText(lang);
   const name = profile.display_name || `@${profile.username}`;
-  const base = `/${lang}/shots/${profile.username}`;
+  const base = `/${lang}/gallery/${profile.username}`;
   const isOwner = viewer?.id === profile.id;
 
   return (
@@ -89,27 +93,28 @@ export default async function ScreenshotsGalleryPage({ params }: Props) {
         // else's names its owner.
         title={
           isOwner
-            ? tri(lang, "Suas capturas", "Your screenshots", "Tus capturas")
+            ? tri(lang, "Sua galeria", "Your gallery", "Tu galería")
             : {
                 name,
                 template: tri(
                   lang,
-                  "Capturas de {name}",
-                  "{name}'s screenshots",
-                  "Capturas de {name}",
+                  "Galeria de {name}",
+                  "{name}'s gallery",
+                  "Galería de {name}",
                 ),
               }
         }
         description={tri(
           lang,
-          `A galeria pública de momentos que @${profile.username} guardou.`,
-          `The public gallery of moments @${profile.username} kept.`,
-          `La galería pública de momentos que @${profile.username} guardó.`,
+          `Os momentos que @${profile.username} guardou dos seus jogos, em shots e clips.`,
+          `The moments @${profile.username} kept from their games, in shots and clips.`,
+          `Los momentos que @${profile.username} guardó de sus juegos, en shots y clips.`,
         )}
         stats={[
           {
+            // Shots and clips together: the tabs under the hero count each.
             icon: <Images size={14} />,
-            label: t.screenshots,
+            label: tri(lang, "Momentos", "Moments", "Momentos"),
             value: (
               <ProfileSummaryCount
                 lang={lang}
@@ -147,7 +152,8 @@ export default async function ScreenshotsGalleryPage({ params }: Props) {
       >
         {/* The owner's way in, as the other workspaces have theirs ("Nova
             lista", "Nova premiação"): the route the header's "+" takes,
-            which asks for the game first. */}
+            which asks for the game first and then takes pictures and
+            videos alike. */}
         {isOwner && (
           <Link
             href={`/${lang}/search?create=screenshot`}
@@ -157,9 +163,9 @@ export default async function ScreenshotsGalleryPage({ params }: Props) {
             <ImagePlus size={16} aria-hidden />
             {tri(
               lang,
-              "Publicar captura",
-              "Publish screenshot",
-              "Publicar captura",
+              "Publicar na galeria",
+              "Post to gallery",
+              "Publicar en la galería",
             )}
           </Link>
         )}

@@ -2,6 +2,7 @@
 
 import { ContextMenu } from "@base-ui/react/context-menu";
 import {
+  Clapperboard,
   Copy,
   ExternalLink,
   Gamepad2,
@@ -240,7 +241,8 @@ export function SiteContextMenu({
         game: text("Abrir jogo", "Open game", "Abrir juego"),
         profile: text("Ver perfil", "View profile", "Ver perfil"),
         list: text("Abrir lista", "Open list", "Abrir lista"),
-        screenshot: text("Abrir captura", "Open screenshot", "Abrir captura"),
+        screenshot: text("Abrir shot", "Open shot", "Abrir shot"),
+        clip: text("Abrir clip", "Open clip", "Abrir clip"),
         image: text(
           "Abrir imagem original",
           "Open original image",
@@ -253,6 +255,7 @@ export function SiteContextMenu({
         profile: <User />,
         list: <List />,
         screenshot: <ImageIcon />,
+        clip: <Clapperboard />,
         image: <ImageIcon />,
         link: <ExternalLink />,
       };

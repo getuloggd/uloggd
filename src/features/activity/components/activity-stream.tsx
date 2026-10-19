@@ -40,6 +40,7 @@ import {
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import { ScreenshotLightbox } from "@/features/screenshots/components/screenshot-lightbox";
 import { Reveal } from "@/components/ui/reveal";
+import { screenshotPath } from "@/features/screenshots/screenshot-kind";
 import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import { slugTitle } from "@/shared/utils/slug-title";
 
@@ -141,6 +142,9 @@ export function ActivityStream({
       />
     );
   const items = entries.map((entry, index) => {
+    // A clip is a screenshot entry whose kind says so; a missing kind (an
+    // answer from a replica on the build before clips) is a shot.
+    const clip = entry.kind === "screenshot" && entry.mediaKind === "clip";
     // Where this post lives on its own, which is where its conversation is.
     // A diary entry without a public id has no page yet, so it gets no link
     // rather than a broken one.
@@ -148,7 +152,10 @@ export function ActivityStream({
       entry.kind === "review"
         ? `/${lang}/review/${entry.publicId ?? entry.id}`
         : entry.kind === "screenshot"
-          ? `/${lang}/shot/${entry.publicId ?? entry.id}`
+          ? screenshotPath(lang, {
+              public_id: entry.publicId ?? entry.id,
+              kind: entry.mediaKind,
+            })
           : entry.publicId
             ? `/${lang}/entry/${entry.publicId}`
             : null;
@@ -254,12 +261,19 @@ export function ActivityStream({
               {entry.kind === "review"
                 ? tri(lang, "avaliou", "reviewed", "reseñó")
                 : entry.kind === "screenshot"
-                  ? tri(
-                      lang,
-                      "compartilhou uma captura de",
-                      "shared a screenshot from",
-                      "compartió una captura de",
-                    )
+                  ? clip
+                    ? tri(
+                        lang,
+                        "compartilhou um clip de",
+                        "shared a clip from",
+                        "compartió un clip de",
+                      )
+                    : tri(
+                        lang,
+                        "compartilhou um shot de",
+                        "shared a shot from",
+                        "compartió un shot de",
+                      )
                   : entry.endedOn
                     ? tri(
                         lang,
@@ -278,8 +292,10 @@ export function ActivityStream({
               </Link>
             </p>
             {entry.kind === "screenshot" && entry.imageUrl && (
-              // One ask: a sensitive capture's cover says its spoilers too,
-              // and the picture inside it is not veiled again.
+              // One ask: a sensitive item's cover says its spoilers too, and
+              // the picture inside it is not veiled again. A clip is its
+              // poster here, with the play mark and its length; the viewer
+              // plays it.
               <SensitiveCover
                 sensitive={Boolean(entry.sensitive)}
                 spoilers={entry.spoilers}
@@ -305,6 +321,14 @@ export function ActivityStream({
                   height={entry.imageHeight ?? 720}
                   spoilers={entry.spoilers && !entry.sensitive}
                   alt={entry.game?.name ?? slugTitle(entry.gameSlug)}
+                  video={
+                    clip && entry.videoUrl
+                      ? {
+                          url: getMediaUrl(entry.videoUrl),
+                          durationMs: entry.durationMs,
+                        }
+                      : null
+                  }
                   lang={lang}
                 />
               </SensitiveCover>
@@ -483,19 +507,21 @@ export function ActivityStream({
                 className="activity-read-more"
                 href={`/${lang}/review/${entry.publicId ?? entry.id}`}
               >
-                {/* Named like its neighbours ("Ver sessão", "Ver captura").
+                {/* Named like its neighbours ("Ver sessão", "Ver shot").
                     "completa" cost the width a phone needed for the report
                     flag, which then wrapped onto a row of its own. */}
                 {tri(lang, "Ver avaliação", "View review", "Ver reseña")}
               </Link>
             )}
-            {entry.kind === "screenshot" && (
+            {entry.kind === "screenshot" && detailHref && (
               <Link
                 prefetch={false}
                 className="activity-read-more"
-                href={`/${lang}/shot/${entry.publicId ?? entry.id}`}
+                href={detailHref}
               >
-                {tri(lang, "Ver captura", "View screenshot", "Ver captura")}
+                {clip
+                  ? tri(lang, "Ver clip", "View clip", "Ver clip")
+                  : tri(lang, "Ver shot", "View shot", "Ver shot")}
               </Link>
             )}
             {entry.kind === "diary" && entry.publicId && (
@@ -520,7 +546,7 @@ export function ActivityStream({
                   compact
                 />
               )}
-            {/* Your own post, wherever it is shown. A screenshot used to be
+            {/* Your own post, wherever it is shown. A shot used to be
                   the exception here, so the only way to take one down was to
                   open its page and find the menu; everything of yours now
                   carries the same two controls in the same place. */}

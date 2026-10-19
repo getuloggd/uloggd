@@ -86,9 +86,10 @@ test("every tab row waits as the shared placeholder, at the tab's height", async
     ],
     [`${APP}/lists/loading.tsx`, /<TabBarSkeleton count=\{2\} \/>/],
     [`${APP}/game/[slug]/loading.tsx`, /<TabBarSkeleton count=\{5\}/],
+    // The Galeria's two tabs, Shots and Clips.
     [
       "src/components/shared/workspace-body-skeletons.tsx",
-      /<TabBarSkeleton count=\{3\} className="mb-3\.5"/,
+      /<TabBarSkeleton count=\{2\} className="mb-3\.5"/,
     ],
     [
       "src/features/drafts/components/drafts-skeleton.tsx",
@@ -150,15 +151,31 @@ test("skeletons draw only what their page draws", async () => {
     gallery,
     /"screenshot-gallery-slot group\/shot",\s*shotTileClass/,
   );
-  // A screenshot waits in the screenshot page's frame, not the review card:
-  // the page's own layout, picture and card classes.
+  // A shot and a clip wait in their page's frame, not the review card: the
+  // page's own layout, picture and card classes. Both pages draw one post
+  // (`ScreenshotPost`), and each waits in its kind of the one skeleton.
   const detail = await read(
     "src/components/shared/content-detail-skeleton.tsx",
   );
-  const page = await read(`${APP}/shot/[id]/page.tsx`);
+  const post = await read(
+    "src/features/screenshots/components/screenshot-post.tsx",
+  );
   for (const frame of ["shotLayoutClass", "shotPostClass", "shotBodyClass"]) {
     assert.ok(detail.includes(`className={${frame}}`), `skeleton: ${frame}`);
-    assert.ok(page.includes(`className={${frame}}`), `page: ${frame}`);
+    assert.ok(post.includes(`className={${frame}}`), `page: ${frame}`);
+  }
+  for (const [route, kind] of [
+    ["shot", "screenshot"],
+    ["clip", "clip"],
+  ]) {
+    assert.match(
+      await read(`${APP}/${route}/[id]/page.tsx`),
+      /<ScreenshotPost\b/,
+    );
+    assert.match(
+      await read(`${APP}/${route}/[id]/loading.tsx`),
+      new RegExp(`<ContentDetailSkeleton kind="${kind}" />`),
+    );
   }
   assert.doesNotMatch(detail, /skeleton-review-card/);
   // The lists collection: the tabs, then the panel of controls under them,

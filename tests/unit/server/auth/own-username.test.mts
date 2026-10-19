@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 /**
- * The signed-in shortcuts (`/library`, `/lists`, `/reviews`, `/shots`,
+ * The signed-in shortcuts (`/library`, `/lists`, `/reviews`, `/gallery`,
  * `/wallet`, `/awards`) read the viewer's username through `ownUsername`.
  * They used to treat any failed `/me` as signed out and send the visitor to
  * /login?next=<the shortcut>; the proxy sends a signed-in visit to /login on

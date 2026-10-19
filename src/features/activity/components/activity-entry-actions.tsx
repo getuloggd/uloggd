@@ -20,6 +20,7 @@ import { entryTimeInputValue } from "@/features/journal/journal-entry";
 import { EditReviewDialog } from "@/features/reviews/components/edit-review-dialog";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { screenshotPath } from "@/features/screenshots/screenshot-kind";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
 
 export function ActivityEntryActions({
@@ -85,8 +86,8 @@ export function ActivityEntryActions({
     setArmed(false);
     setPending(true);
     setError(null);
-    // A screenshot is deleted through its own route, which is where the
-    // storage object is removed alongside the row. The other two are v1
+    // A shot or a clip is deleted through its own route, which is where the
+    // storage objects are removed alongside the row. The other two are v1
     // resources and go through the client.
     const { error: actionError } =
       kind === "screenshot"
@@ -153,12 +154,19 @@ export function ActivityEntryActions({
   return (
     <>
       <div className="activity-entry-actions">
-        {/* A screenshot's editor lives on its own page, with the picture at
-            full size beside the fields, so this goes there rather than
-            opening a second, smaller copy of it in the feed. */}
+        {/* A shot's or a clip's editor lives on its own page, with the
+            picture (or the player) at full size beside the fields, so this
+            goes there rather than opening a second, smaller copy of it in
+            the feed. */}
         {kind === "screenshot" ? (
           entry.publicId && (
-            <Link href={`/${lang}/shot/${entry.publicId}`} prefetch={false}>
+            <Link
+              href={screenshotPath(lang, {
+                public_id: entry.publicId,
+                kind: entry.mediaKind,
+              })}
+              prefetch={false}
+            >
               <Pencil size={14} /> {t.edit}
             </Link>
           )

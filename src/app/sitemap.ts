@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { DOCS_SECTIONS } from "@/features/docs/api-reference";
 import { cachedCardData } from "@/server/seo/og-data";
-import type { SiteIndex } from "@/features/search/site-index-types";
+import type { IndexItem, SiteIndex } from "@/features/search/site-index-types";
 import { locales } from "@/shared/i18n/dictionaries";
 import { getPopularGames } from "@/integrations/igdb/igdb";
 import { SITE_URL } from "@/server/seo/seo";
@@ -62,6 +62,11 @@ type PublicProfile = {
   library_visibility: string | null;
 };
 type PublicJourney = { public_id: string; updated_at: string };
+
+/** An index row of the Galeria: `kind` is "shot" or "clip" when it is named. */
+function screenshotEntryPath(shot: IndexItem & { kind?: string | null }) {
+  return `/${shot.kind === "clip" ? "clip" : "shot"}/${shot.public_id}`;
+}
 
 function joined<T>(value: T | T[] | null): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : value;
@@ -165,9 +170,13 @@ async function getCommunitySitemap(): Promise<MetadataRoute.Sitemap> {
       }),
     );
 
+  // A clip at its own address, a shot at its own. The index names the kind
+  // (`kind`); one that does not (a replica on the build before clips) lists
+  // every row as a shot, which is what that replica's rows are, and a clip
+  // listed there is sent on by `/shot/`'s redirect.
   for (const shot of screenshotResult.data ?? []) {
     paths.push(
-      ...entry(`/shot/${shot.public_id}`, {
+      ...entry(screenshotEntryPath(shot), {
         changeFrequency: "monthly",
         priority: 0.4,
         lastModified: shot.created_at,
@@ -239,7 +248,7 @@ async function getCommunitySitemap(): Promise<MetadataRoute.Sitemap> {
     );
   for (const [username, updatedAt] of shotDates)
     paths.push(
-      ...entry(`/shots/${username}`, {
+      ...entry(`/gallery/${username}`, {
         changeFrequency: "weekly",
         priority: 0.4,
         lastModified: updatedAt,
