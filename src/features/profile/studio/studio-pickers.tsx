@@ -270,7 +270,7 @@ type SourceTab = "uploads" | "screenshots" | "covers";
 
 /**
  * The editor's one image picker: the owner's uploads (with the upload
- * button and the drop zone), their screenshots and the catalogue's covers,
+ * button and the drop zone), their shots and the catalogue's covers,
  * in a dialog the workspace opens for whichever form asked (`PickImage` in
  * `studio-controls.tsx`): an image block or a background.
  * Picking answers a source and closes; closing without picking answers
@@ -337,9 +337,9 @@ export function ImagePickerDialog({
           <Dialog.Description className="text-12 text-dim">
             {tri(
               lang,
-              "Uma imagem sua, uma das suas capturas ou a capa de um jogo do catálogo.",
-              "An image of yours, one of your screenshots or a game's cover from the catalogue.",
-              "Una imagen tuya, una de tus capturas o la portada de un juego del catálogo.",
+              "Uma imagem sua, um dos seus shots ou a capa de um jogo do catálogo.",
+              "An image of yours, one of your shots or a game's cover from the catalogue.",
+              "Una imagen tuya, uno de tus shots o la portada de un juego del catálogo.",
             )}
           </Dialog.Description>
           <Segmented
@@ -350,7 +350,7 @@ export function ImagePickerDialog({
                 value: "uploads",
                 label: tri(lang, "Minhas imagens", "My images", "Mis imágenes"),
               },
-              { value: "screenshots", label: uiText(lang).screenshots },
+              { value: "screenshots", label: uiText(lang).shots },
               {
                 value: "covers",
                 label: tri(lang, "Capa de jogo", "Game cover", "Portada"),

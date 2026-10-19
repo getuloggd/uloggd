@@ -143,7 +143,12 @@ test("a drag from outside the canvas, such as the palette, is armed everywhere",
 // --- search ------------------------------------------------------------------
 
 test("the palette's search ignores case and accents, in the reader's language", () => {
-  assert.equal(searchKey("  Seção CAPTURAS "), "secao capturas");
+  assert.equal(searchKey("  Seção GALERÍA "), "secao galeria");
+  // The gallery block is found by the collection's name in every language,
+  // and by what it holds.
+  assert.ok(searchBlockTypes("galeria", 0).includes("screenshots"));
+  assert.ok(searchBlockTypes("GALERÍA", 2).includes("screenshots"));
+  assert.ok(searchBlockTypes("clips", 1).includes("screenshots"));
   assert.deepEqual(searchBlockTypes("", 0), [...BLOCK_TYPES]);
   assert.deepEqual(searchBlockTypes("   ", 1), [...BLOCK_TYPES]);
   assert.ok(searchBlockTypes("cabecalho", 0).includes("identity"));

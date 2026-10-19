@@ -323,7 +323,7 @@ test("reviews, lists and screenshots ask with their options", () => {
   assert.equal(shots?.length, 2);
 });
 
-test("an image is the owner's capture or nothing", async () => {
+test("an image is the owner's shot or nothing", async () => {
   const image = block("image", {
     source: { kind: "screenshot", id: "AbCdEf123" },
   });
@@ -348,22 +348,37 @@ test("an image is the owner's capture or nothing", async () => {
   };
   const shaped = shapeBlockData(image, { source: mine }, bundle());
   assert.ok(shaped);
-  // The capture's own words, its page, and its veil.
+  // The shot's own words, its page, and its veil.
   assert.equal(shaped.alt, "Hollow Knight");
   assert.equal(shaped.href, "/shot/AbCdEf123");
   assert.equal(shaped.veiled, true);
   assert.equal(shaped.width, 1920);
-  // The owner's alt wins over the capture's.
+  // A clip named through the API is its poster, and leads to its own page;
+  // a shot from a replica that says no kind is a shot.
+  const clip = shapeBlockData(
+    image,
+    { source: { data: { ...mine.data, kind: "clip", image_url: "p.avif" } } },
+    bundle(),
+  );
+  assert.equal(clip?.href, "/clip/AbCdEf123");
+  assert.equal(clip?.url, "p.avif");
+  const shot = shapeBlockData(
+    image,
+    { source: { data: { ...mine.data, kind: "shot" } } },
+    bundle(),
+  );
+  assert.equal(shot?.href, "/shot/AbCdEf123");
+  // The owner's alt wins over the shot's.
   const named = shapeBlockData(
     block("image", {
       source: { kind: "screenshot", id: "AbCdEf123" },
-      alt: "Minha captura",
+      alt: "Meu shot",
     }),
     { source: mine },
     bundle(),
   );
-  assert.equal(named?.alt, "Minha captura");
-  // A capture that is gone is an empty block, not a failed profile.
+  assert.equal(named?.alt, "Meu shot");
+  // A shot that is gone is an empty block, not a failed profile.
   const loaded = await loadBlockData(image, bundle(), async () => {
     throw new Error("not found");
   });

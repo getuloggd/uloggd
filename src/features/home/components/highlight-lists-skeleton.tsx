@@ -10,7 +10,7 @@ import { cn } from "@/shared/utils/utils";
  * every kind (`listPreviewFrameClass`), but the name takes one line or two,
  * the description none, one or two. The row was as tall as whichever card
  * was tallest, so neither the placeholder (a 280px block) nor anything else
- * could know where the screenshots and the recent reviews under it would
+ * could know where the gallery and the recent reviews under it would
  * land: 14px apart on a phone with the test data.
  *
  * So the row always holds the tallest card: the frame, two lines of the

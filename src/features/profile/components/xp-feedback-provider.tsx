@@ -86,14 +86,16 @@ const ACTIVITY_COPY: Record<
     message: (lang) =>
       tri(lang, "Sessão registrada", "Session logged", "Sesión registrada"),
   },
+  // A shot or a clip: the XP the standing reports is counted per activity,
+  // not per kind, so the words name the gallery rather than guess which.
   SCREENSHOT: {
     Icon: Sparkles,
     message: (lang) =>
       tri(
         lang,
-        "Captura publicada",
-        "Screenshot published",
-        "Captura publicada",
+        "Publicado na sua galeria",
+        "Published to your gallery",
+        "Publicado en tu galería",
       ),
   },
   COMMENT: {

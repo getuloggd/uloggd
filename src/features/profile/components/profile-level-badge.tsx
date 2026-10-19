@@ -59,7 +59,7 @@ const ACTIVITY_PRESENTATION: Record<
   },
   SCREENSHOT: {
     Icon: Images,
-    label: (lang) => uiText(lang).screenshots,
+    label: (lang) => uiText(lang).gallery,
   },
   COMMENT: {
     Icon: MessageSquare,

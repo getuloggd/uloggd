@@ -124,7 +124,7 @@ test.describe("reading the community", () => {
     ).toBeVisible();
   });
 
-  test("the home shows popular lists and public screenshots", async ({
+  test("the home shows popular lists and the community gallery", async ({
     page,
   }) => {
     await page.goto("/pt-BR");
@@ -140,9 +140,14 @@ test.describe("reading the community", () => {
     await expect(page.locator(".home-highlight-shot").first()).toBeVisible({
       timeout: 20_000,
     });
+    // The section is the community's gallery, shots and clips together; a
+    // clip leads to its own page.
+    await expect(
+      page.getByRole("heading", { name: "Galeria da comunidade" }),
+    ).toBeVisible();
     await expect(
       page.locator(".home-highlight-shot-image").first(),
-    ).toHaveAttribute("href", /\/pt-BR\/shot\/.+/);
+    ).toHaveAttribute("href", /\/pt-BR\/(shot|clip)\/.+/);
     await expect(
       page.locator(".home-highlight-shot-game").first(),
     ).toHaveAttribute("href", /\/pt-BR\/game\/.+/);
@@ -165,10 +170,10 @@ test.describe("reading the community", () => {
     }
     const counts = page.locator(".home-highlight-shot-meta").first();
     await expect(
-      counts.getByRole("link", { name: "Ver curtidas da captura" }),
-    ).toHaveAttribute("href", /\/shot\/.+/);
+      counts.getByRole("link", { name: /^Ver curtidas do (shot|clip)$/ }),
+    ).toHaveAttribute("href", /\/(shot|clip)\/.+/);
     await expect(
-      counts.getByRole("link", { name: "Ver comentários da captura" }),
+      counts.getByRole("link", { name: /^Ver comentários do (shot|clip)$/ }),
     ).toHaveAttribute("href", /#content-comments-title$/);
     await expect(
       page

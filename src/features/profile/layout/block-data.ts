@@ -276,8 +276,8 @@ function viewerCoverRequest(
  * The read behind an image source, or null when none is needed: a layout
  * media is answered with the layout itself (`bundle.layoutMedia`), a
  * screenshot is its own record, a cover is the catalogue's game. Both reads
- * are optional: a deleted capture or an unknown slug is an image with
- * nothing to show, not a profile that fails to draw.
+ * are optional: a deleted shot or an unknown slug is an image with nothing
+ * to show, not a profile that fails to draw.
  */
 export function imageSourceRequest(
   source: ImageSource | null,
@@ -298,9 +298,11 @@ export function imageSourceRequest(
 }
 
 /**
- * The source's answer as an image, or null. Only the owner's own captures
+ * The source's answer as an image, or null. Only the owner's own shots
  * and the owner's own media: a reference to anybody else's resolves to
- * nothing, whatever the document says.
+ * nothing, whatever the document says. The Studio offers shots alone, but a
+ * document written through the API can name a clip: its picture is the
+ * poster, and it leads to the clip's page.
  */
 export function shapeImageSource(
   source: ImageSource | null,
@@ -332,13 +334,13 @@ export function shapeImageSource(
       url: getMediaUrl(shot.image_url),
       width: shot.width || null,
       height: shot.height || null,
-      // A spoiler's description is the spoiler: it stays on the capture's
+      // A spoiler's description is the spoiler: it stays on the shot's
       // page, behind its cover, and never becomes the picture's alt text.
       alt:
         alt ||
         (!shot.contains_spoilers && shot.description) ||
         slugTitle(shot.game_slug),
-      href: `/shot/${shot.public_id}`,
+      href: `/${shot.kind === "clip" ? "clip" : "shot"}/${shot.public_id}`,
       veiled: Boolean(shot.contains_spoilers || shot.sensitive),
       sensitive: Boolean(!shot.contains_spoilers && shot.sensitive),
     };

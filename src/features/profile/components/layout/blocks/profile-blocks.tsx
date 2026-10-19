@@ -109,9 +109,9 @@ function metric(
       };
     case "screenshots":
       return {
-        label: t.screenshots,
+        label: t.gallery,
         value: counts.screenshots,
-        href: `/${lang}/shots/${user}`,
+        href: `/${lang}/gallery/${user}`,
       };
     case "followers":
       return {

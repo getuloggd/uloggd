@@ -633,7 +633,7 @@ export function SliderField({
 
 /**
  * How a form asks for an image: the workspace opens its picker (uploads,
- * the owner's screenshots, the catalogue's covers) and calls `choose` with
+ * the owner's shots, the catalogue's covers) and calls `choose` with
  * what the owner picked; closing the picker without picking calls nothing.
  */
 export type PickImage = (
@@ -647,7 +647,7 @@ function sourceName(lang: UiLang, source: ImageSource) {
     case "media":
       return tri(lang, "Imagem enviada", "Uploaded image", "Imagen subida");
     case "screenshot":
-      return uiText(lang).screenshot;
+      return uiText(lang).shot;
     case "cover":
       return tri(
         lang,
@@ -700,7 +700,7 @@ function MissingThumb({ lang }: { lang: UiLang }) {
 type RemoteSource = Extract<ImageSource, { kind: "screenshot" | "cover" }>;
 
 /**
- * A screenshot's or a cover's picture, read through the session's cache.
+ * A shot's or a cover's picture, read through the session's cache.
  * Outside the workspace (nothing to read with) the name stands for it.
  */
 function RemoteThumb({ source, lang }: { source: RemoteSource; lang: UiLang }) {

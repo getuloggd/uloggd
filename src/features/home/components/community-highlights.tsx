@@ -6,6 +6,7 @@ import { ArrowRight, Heart, MessageCircle } from "lucide-react";
 import { ListPreviewCard } from "@/features/lists/components/list-preview-card";
 import type { SocialEntry } from "@/features/activity/types";
 import { SafeImage } from "@/features/media/components/safe-image";
+import { ClipDurationPill, ClipPlayMark } from "@/components/shared/clip-marks";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { LoadError } from "@/components/ui/load-error";
 import { sectionTitleClass } from "@/components/shared/page-sections";
@@ -104,7 +105,7 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
             <LoadError lang={lang} onRetry={popular.reload} />
           ) : (
             // As tall as the tallest card whatever the lists are, so the
-            // screenshots and the reviews under it land where they waited;
+            // gallery and the reviews under it land where they waited;
             // the box around the row is what its minimum measures the
             // cards' width by. Each card is as tall as its own content, at
             // the top of the row: stretched to the row, the room under a
@@ -144,9 +145,9 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
             <h2 id="home-gallery-title" className={sectionTitleClass}>
               {tri(
                 lang,
-                "Capturas da comunidade",
-                "Community screenshots",
-                "Capturas de la comunidad",
+                "Galeria da comunidade",
+                "Community gallery",
+                "Galería de la comunidad",
               )}
             </h2>
           </div>
@@ -156,114 +157,156 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
             <LoadError lang={lang} onRetry={gallery.reload} />
           ) : (
             <div className="home-highlight-photo-grid">
-              {shots.map((shot, index) => (
-                <div
-                  key={shot.id}
-                  className="home-highlight-shot"
-                  data-context-kind="screenshot"
-                  data-context-title={
-                    shot.game?.name ?? slugTitle(shot.gameSlug)
-                  }
-                >
-                  <Link
-                    prefetch={false}
-                    className="home-highlight-shot-image"
-                    data-context-link
-                    href={`/${lang}/shot/${shot.publicId ?? shot.id}`}
-                    aria-label={tri(
-                      lang,
-                      `Abrir captura de ${shot.game?.name ?? slugTitle(shot.gameSlug)}`,
-                      `Open screenshot from ${shot.game?.name ?? slugTitle(shot.gameSlug)}`,
-                      `Abrir captura de ${shot.game?.name ?? slugTitle(shot.gameSlug)}`,
-                    )}
+              {shots.map((shot, index) => {
+                // A clip is drawn by its poster (its `imageUrl`) with the
+                // play mark and its length, and plays on its own page: the
+                // home never starts a video by itself.
+                const clip = shot.mediaKind === "clip";
+                const href = `/${lang}/${clip ? "clip" : "shot"}/${shot.publicId ?? shot.id}`;
+                const game = shot.game?.name ?? slugTitle(shot.gameSlug);
+                return (
+                  <div
+                    key={shot.id}
+                    className="home-highlight-shot"
+                    data-context-kind="screenshot"
+                    data-context-title={game}
                   >
-                    <SafeImage
-                      // The capture's small WebP when it has one, falling
-                      // back to the whole picture, and to the game's cover
-                      // when there is no small one to fall back from.
-                      src={getMediaUrl(shot.thumbnailUrl || shot.imageUrl)!}
-                      fallbackSrc={
-                        shot.thumbnailUrl
-                          ? getMediaUrl(shot.imageUrl)
-                          : shot.game?.coverUrl
+                    <Link
+                      prefetch={false}
+                      className="home-highlight-shot-image"
+                      data-context-link
+                      href={href}
+                      aria-label={
+                        clip
+                          ? tri(
+                              lang,
+                              `Abrir clip de ${game}`,
+                              `Open clip from ${game}`,
+                              `Abrir clip de ${game}`,
+                            )
+                          : tri(
+                              lang,
+                              `Abrir shot de ${game}`,
+                              `Open shot from ${game}`,
+                              `Abrir shot de ${game}`,
+                            )
                       }
-                      alt={shot.content || shot.game?.name || shot.gameSlug}
-                      fill
-                      sizes="(max-width: 620px) 45vw, (max-width: 1200px) 19vw, 240px"
-                      loading={index < 2 ? "eager" : "lazy"}
-                      unoptimized
-                    />
-                  </Link>
-                  <Link
-                    prefetch={false}
-                    className="home-highlight-shot-game"
-                    data-context-link
-                    href={`/${lang}/game/${shot.gameSlug}`}
-                  >
-                    {shot.game?.name ?? slugTitle(shot.gameSlug)}
-                  </Link>
-                  {/* The same byline the list cards use, class and all: one
-                      way of naming a person, wherever they are named. */}
-                  <Link
-                    prefetch={false}
-                    className="list-preview-owner home-highlight-shot-author"
-                    href={`/${lang}/u/${shot.profile.username}`}
-                  >
-                    <span className="list-preview-owner-avatar" aria-hidden>
-                      {shot.profile.avatar_url ? (
-                        <SafeImage
-                          src={getMediaUrl(shot.profile.avatar_url)}
-                          alt=""
-                          fill
-                          sizes="18px"
-                          unoptimized
-                        />
-                      ) : (
-                        (shot.profile.display_name || shot.profile.username)
-                          .slice(0, 1)
-                          .toUpperCase()
-                      )}
-                    </span>
-                    <b>{shot.profile.display_name || shot.profile.username}</b>
-                    {shot.profile.verified && <VerifiedMark size={11} />}
-                    <small>@{shot.profile.username}</small>
-                  </Link>
-                  <span className="home-highlight-shot-meta">
-                    <Link
-                      prefetch={false}
-                      href={`/${lang}/shot/${shot.publicId ?? shot.id}`}
-                      aria-label={tri(
-                        lang,
-                        "Ver curtidas da captura",
-                        "View screenshot likes",
-                        "Ver me gusta de la captura",
-                      )}
-                      className="list-preview-likes"
-                      data-mine={shot.likedByViewer || undefined}
                     >
-                      <Heart
-                        size={11}
-                        fill={shot.likedByViewer ? "currentColor" : "none"}
+                      <SafeImage
+                        // The shot's (or the clip poster's) small WebP when it
+                        // has one, falling back to the whole picture, and to
+                        // the game's cover when there is no small one to fall
+                        // back from.
+                        src={getMediaUrl(shot.thumbnailUrl || shot.imageUrl)!}
+                        fallbackSrc={
+                          shot.thumbnailUrl
+                            ? getMediaUrl(shot.imageUrl)
+                            : shot.game?.coverUrl
+                        }
+                        alt={shot.content || shot.game?.name || shot.gameSlug}
+                        fill
+                        sizes="(max-width: 620px) 45vw, (max-width: 1200px) 19vw, 240px"
+                        loading={index < 2 ? "eager" : "lazy"}
+                        unoptimized
                       />
-                      {(shot.likes ?? 0).toLocaleString(lang)}
+                      {clip && (
+                        <>
+                          <ClipPlayMark />
+                          <ClipDurationPill ms={shot.durationMs} />
+                        </>
+                      )}
                     </Link>
                     <Link
                       prefetch={false}
-                      href={`/${lang}/shot/${shot.publicId ?? shot.id}#content-comments-title`}
-                      className="list-preview-likes"
-                      aria-label={tri(
-                        lang,
-                        "Ver comentários da captura",
-                        "View screenshot comments",
-                        "Ver comentarios de la captura",
-                      )}
+                      className="home-highlight-shot-game"
+                      data-context-link
+                      href={`/${lang}/game/${shot.gameSlug}`}
                     >
-                      <MessageCircle size={11} />
-                      {(shot.comments ?? 0).toLocaleString(lang)}
+                      {game}
                     </Link>
-                  </span>
-                </div>
-              ))}
+                    {/* The same byline the list cards use, class and all: one
+                      way of naming a person, wherever they are named. */}
+                    <Link
+                      prefetch={false}
+                      className="list-preview-owner home-highlight-shot-author"
+                      href={`/${lang}/u/${shot.profile.username}`}
+                    >
+                      <span className="list-preview-owner-avatar" aria-hidden>
+                        {shot.profile.avatar_url ? (
+                          <SafeImage
+                            src={getMediaUrl(shot.profile.avatar_url)}
+                            alt=""
+                            fill
+                            sizes="18px"
+                            unoptimized
+                          />
+                        ) : (
+                          (shot.profile.display_name || shot.profile.username)
+                            .slice(0, 1)
+                            .toUpperCase()
+                        )}
+                      </span>
+                      <b>
+                        {shot.profile.display_name || shot.profile.username}
+                      </b>
+                      {shot.profile.verified && <VerifiedMark size={11} />}
+                      <small>@{shot.profile.username}</small>
+                    </Link>
+                    <span className="home-highlight-shot-meta">
+                      <Link
+                        prefetch={false}
+                        href={href}
+                        aria-label={
+                          clip
+                            ? tri(
+                                lang,
+                                "Ver curtidas do clip",
+                                "View clip likes",
+                                "Ver me gusta del clip",
+                              )
+                            : tri(
+                                lang,
+                                "Ver curtidas do shot",
+                                "View shot likes",
+                                "Ver me gusta del shot",
+                              )
+                        }
+                        className="list-preview-likes"
+                        data-mine={shot.likedByViewer || undefined}
+                      >
+                        <Heart
+                          size={11}
+                          fill={shot.likedByViewer ? "currentColor" : "none"}
+                        />
+                        {(shot.likes ?? 0).toLocaleString(lang)}
+                      </Link>
+                      <Link
+                        prefetch={false}
+                        href={`${href}#content-comments-title`}
+                        className="list-preview-likes"
+                        aria-label={
+                          clip
+                            ? tri(
+                                lang,
+                                "Ver comentários do clip",
+                                "View clip comments",
+                                "Ver comentarios del clip",
+                              )
+                            : tri(
+                                lang,
+                                "Ver comentários do shot",
+                                "View shot comments",
+                                "Ver comentarios del shot",
+                              )
+                        }
+                      >
+                        <MessageCircle size={11} />
+                        {(shot.comments ?? 0).toLocaleString(lang)}
+                      </Link>
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>
