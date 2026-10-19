@@ -370,7 +370,7 @@ test.describe("public profile reads", () => {
       `/pt-BR/u/${owner.username}`,
       `/pt-BR/lists/${owner.username}`,
       `/pt-BR/reviews/${owner.username}`,
-      `/pt-BR/shots/${owner.username}`,
+      `/pt-BR/gallery/${owner.username}`,
       "/pt-BR/game/e2e-game-1/logs",
     ]) {
       const response = await page.goto(path);
