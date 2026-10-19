@@ -1,3 +1,4 @@
+import { playtime } from "@/features/play/playtime";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import type { ClipEncodeState } from "./clip-encoder-protocol";
 import type { ClipEncodeErrorCode } from "./clip-rules";
@@ -10,9 +11,14 @@ import type { ClipEncodeErrorCode } from "./clip-rules";
 
 const MB = 1024 * 1024;
 
-/** "6,1 MB" in the reader's own numbers; MB means MiB, as for images. */
+/**
+ * "6,1 MB" in the reader's own numbers; MB means MiB, as for images. Under a
+ * megabyte, kilobytes ("740 KB"): a short clip would read "0 MB".
+ */
 export function clipSizeText(lang: UiLang, bytes: number) {
   const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
+  if (bytes < MB)
+    return `${number.format(Math.max(1, Math.round(bytes / 1024)))} KB`;
   return `${number.format(Math.round((bytes / MB) * 10) / 10)} MB`;
 }
 
@@ -204,4 +210,50 @@ export function clipEncodeErrorText(lang: UiLang, code: string | undefined) {
       ? ERRORS[code as keyof typeof ERRORS]
       : ERRORS.clip_encode_failed;
   return tri(lang, ...text);
+}
+
+/**
+ * "3h 20min", "12 min": a wait, rounded up to the minute, in the site's one
+ * way of writing a length of time (`playtime`).
+ */
+export function clipWaitText(seconds: number) {
+  return playtime(Math.max(1, Math.ceil(seconds / 60)));
+}
+
+/**
+ * The daily clip quota, with when the next clip can go up when the server
+ * said (`retry_after`, in seconds); the plain refusal otherwise.
+ */
+export function clipQuotaDailyText(lang: UiLang, retryAfterSeconds?: number) {
+  if (!(retryAfterSeconds !== undefined && retryAfterSeconds > 0))
+    return clipEncodeErrorText(lang, "clip_quota_daily");
+  const wait = clipWaitText(retryAfterSeconds);
+  return tri(
+    lang,
+    `Você já publicou 10 clips nas últimas 24 horas. Dá para publicar o próximo em ${wait}.`,
+    `You have already posted 10 clips in the last 24 hours. You can post the next one in ${wait}.`,
+    `Ya publicaste 10 clips en las últimas 24 horas. Podrás publicar el siguiente en ${wait}.`,
+  );
+}
+
+/**
+ * The lifetime clip quota, naming which limit was reached when the server
+ * said (`limit`: the 300 clips or the 1 GB); both otherwise.
+ */
+export function clipQuotaTotalText(lang: UiLang, limit?: "clips" | "bytes") {
+  if (limit === "clips")
+    return tri(
+      lang,
+      "Sua galeria chegou ao limite de 300 clips. Apague alguns para publicar outros.",
+      "Your gallery has reached its limit of 300 clips. Delete some to post more.",
+      "Tu galería llegó al límite de 300 clips. Borra algunos para publicar otros.",
+    );
+  if (limit === "bytes")
+    return tri(
+      lang,
+      "Seus clips chegaram ao limite de 1 GB. Apague alguns para publicar outros.",
+      "Your clips have reached their limit of 1 GB. Delete some to post more.",
+      "Tus clips llegaron al límite de 1 GB. Borra algunos para publicar otros.",
+    );
+  return clipEncodeErrorText(lang, "clip_quota_total");
 }

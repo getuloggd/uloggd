@@ -22,11 +22,11 @@ import {
   Check,
   Clock3,
   Flag,
+  Images,
   ListPlus,
   LoaderCircle,
   Map,
   Pencil,
-  ScanLine,
   Play,
   Plus,
   Star,
@@ -189,13 +189,15 @@ export function GameLogActions({
   );
   const [openDayValue, setOpenDayValue] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // A session being written that has not been saved. Closing the composer or
-  // walking back to the calendar asks first, rather than throwing it away on
-  // Escape or a stray click on the backdrop.
+  // A session being written that has not been saved, or gallery items not
+  // yet published. Closing the composer or walking back to the calendar asks
+  // first, rather than throwing it away on Escape or a stray click on the
+  // backdrop.
   const [entryDirty, setEntryDirty] = useState(false);
   const [discard, setDiscard] = useState<{ proceed: () => void } | null>(null);
   function guardEntry(proceed: () => void) {
-    if (dayEditor && entryDirty) setDiscard({ proceed });
+    if ((dayEditor || mode === "screenshot") && entryDirty)
+      setDiscard({ proceed });
     else proceed();
   }
 
@@ -580,7 +582,13 @@ export function GameLogActions({
     // It said "Sua jornada" over a chooser headed "Suas jornadas".
     diary: tri(lang, "Suas jornadas", "Your journeys", "Tus recorridos"),
     list: tri(lang, "Adicionar à lista", "Add to list", "Añadir a la lista"),
-    screenshot: tri(lang, "Nova captura", "New screenshot", "Nueva captura"),
+    // Shots and clips, several at once: the gallery's own words.
+    screenshot: tri(
+      lang,
+      "Publicar na galeria",
+      "Post to gallery",
+      "Publicar en la galería",
+    ),
   };
   function openMode(nextMode: Mode) {
     setError(null);
@@ -660,7 +668,7 @@ export function GameLogActions({
           {tri(lang, "Registrar jornada", "Log journey", "Registrar recorrido")}
         </button>
         <button type="button" onClick={() => openMode("screenshot")}>
-          <ScanLine size={15} /> {labels.screenshot}
+          <Images size={15} /> {labels.screenshot}
         </button>
         {logCount > 0 && (
           <Link href={`/${lang}/game/${game.slug}/logs`}>
@@ -701,7 +709,11 @@ export function GameLogActions({
                     className:
                       mode === "diary"
                         ? "journey-studio-dialog sm:w-[min(720px,calc(100vw-32px))]"
-                        : undefined,
+                        : mode === "screenshot"
+                          ? // A list of cards, a clip's timeline among them,
+                            // as wide as the journeys' studio.
+                            "sm:w-[min(720px,calc(100vw-32px))]"
+                          : undefined,
                   })
             }
             aria-describedby={undefined}
@@ -888,7 +900,8 @@ export function GameLogActions({
               <ScreenshotStudioForm
                 game={game}
                 lang={lang}
-                onCancel={() => setOpen(false)}
+                onCancel={() => guardEntry(() => setOpen(false))}
+                onDirtyChange={setEntryDirty}
                 draft={
                   initialDraft?.kind === "screenshot"
                     ? (initialDraft as ComposerDraft<ScreenshotDraftPayload>)

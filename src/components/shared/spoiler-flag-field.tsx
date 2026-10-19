@@ -113,7 +113,9 @@ export function FlagSwitchField({
   );
 }
 
-export type SpoilerFlagKind = "review" | "session" | "screenshot" | "comment";
+/** `screenshot` is a shot; a clip's poster is what a reader sees covered. */
+export type SpoilerFlagKind =
+  "review" | "session" | "screenshot" | "clip" | "comment";
 
 function spoilerHint(kind: SpoilerFlagKind, lang: UiLang) {
   switch (kind) {
@@ -139,6 +141,13 @@ function spoilerHint(kind: SpoilerFlagKind, lang: UiLang) {
         "A imagem fica desfocada até o leitor revelar.",
         "The picture stays blurred until the reader reveals it.",
         "La imagen queda desenfocada hasta que el lector la revele.",
+      );
+    case "clip":
+      return tri(
+        lang,
+        "O clip fica desfocado até o leitor revelar.",
+        "The clip stays blurred until the reader reveals it.",
+        "El clip queda desenfocado hasta que el lector lo revele.",
       );
     case "comment":
       return tri(
@@ -177,12 +186,17 @@ export function SpoilerFlagField({
   );
 }
 
-/** "Conteúdo sensível", the mark that covers a picture for everyone. */
+/**
+ * "Conteúdo sensível", the mark that covers a shot or a clip for everyone.
+ * `kind` names what is covered; a shot by default.
+ */
 export function SensitiveFlagField({
   lang,
+  kind = "shot",
   ...field
 }: {
   lang: UiLang;
+  kind?: "shot" | "clip";
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   name?: string;
@@ -199,12 +213,21 @@ export function SensitiveFlagField({
         "Sensitive content",
         "Contenido sensible",
       )}
-      hint={tri(
-        lang,
-        "A imagem fica coberta até cada pessoa decidir ver.",
-        "The picture stays covered until each person chooses to see it.",
-        "La imagen queda cubierta hasta que cada persona decida verla.",
-      )}
+      hint={
+        kind === "clip"
+          ? tri(
+              lang,
+              "O clip fica coberto até cada pessoa decidir ver.",
+              "The clip stays covered until each person chooses to see it.",
+              "El clip queda cubierto hasta que cada persona decida verlo.",
+            )
+          : tri(
+              lang,
+              "A imagem fica coberta até cada pessoa decidir ver.",
+              "The picture stays covered until each person chooses to see it.",
+              "La imagen queda cubierta hasta que cada persona decida verla.",
+            )
+      }
     />
   );
 }

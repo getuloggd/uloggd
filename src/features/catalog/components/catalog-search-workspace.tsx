@@ -591,13 +591,13 @@ export function CatalogSearchWorkspace({
                 lang,
                 createMode === "review"
                   ? "Qual jogo você quer avaliar?"
-                  : "De qual jogo é a captura?",
+                  : "De qual jogo são seus shots e clips?",
                 createMode === "review"
                   ? "Which game do you want to review?"
-                  : "Which game is the screenshot from?",
+                  : "Which game are your shots and clips from?",
                 createMode === "review"
                   ? "¿Qué juego quieres reseñar?"
-                  : "¿De qué juego es la captura?",
+                  : "¿De qué juego son tus shots y clips?",
               )
             : tri(
                 lang,
@@ -612,13 +612,13 @@ export function CatalogSearchWorkspace({
                 lang,
                 createMode === "review"
                   ? "Selecione uma capa para abrir o estúdio de avaliação."
-                  : "Selecione uma capa para preparar a publicação.",
+                  : "Selecione uma capa para publicar na galeria.",
                 createMode === "review"
                   ? "Select a cover to open the review studio."
-                  : "Select a cover to prepare the post.",
+                  : "Select a cover to post to the gallery.",
                 createMode === "review"
                   ? "Selecciona una portada para abrir el estudio de reseñas."
-                  : "Selecciona una portada para preparar la publicación.",
+                  : "Selecciona una portada para publicar en la galería.",
               )
             : tri(
                 lang,

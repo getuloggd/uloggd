@@ -1,10 +1,23 @@
+import {
+  CLIP_DURATION_TOLERANCE_MS,
+  MAX_CLIP_BYTES,
+  MAX_CLIP_DURATION_MS,
+  MAX_CLIP_FRAME_RATE,
+  MAX_CLIP_KEYFRAME_INTERVAL_MS,
+  MAX_CLIP_SIDE,
+  MAX_CLIP_START_DELAY_MS,
+  MIN_CLIP_SIDE,
+  type ClipErrorCode,
+} from "@/features/media/clip-limits";
+
 /**
  * What a clip is before it is uploaded: the limits of the gallery's Clips and
  * the names of every way a file can break them.
  *
- * Kept apart from the encoder so the upload route and the server's probe can
- * read the same numbers (like `image-input.ts` for pictures). The rule codes
- * are the ones the server's probe throws, so one text module labels both.
+ * The server's numbers and codes come from `clip-limits.ts`, the one copy the
+ * upload route, the server's probe and this encoder share (held equal to the
+ * native module's by `clip-limits.test.mts`); what is the encoder's own (the
+ * sanitize margin, the target, the trim's defaults) is set here.
  */
 
 export type ClipContainer = "webm" | "mp4";
@@ -12,7 +25,7 @@ export type ClipVideoCodec = "vp9" | "h264";
 export type ClipAudioCodec = "opus" | "aac";
 
 /** 7 MiB, the most a clip may weigh after compression. */
-export const CLIP_MAX_BYTES = 7 * 1024 * 1024;
+export const CLIP_MAX_BYTES = MAX_CLIP_BYTES;
 /**
  * The server's sanitize copy adds a few hundred bytes (WebM cues, an MP4
  * movie box moved to the front), and it must still fit in 7 MiB, so the
@@ -24,9 +37,9 @@ export const CLIP_UPLOAD_MAX_BYTES =
   CLIP_MAX_BYTES - CLIP_SANITIZE_MARGIN_BYTES;
 /** What the encoder aims at, leaving room for rate-control overshoot. */
 export const CLIP_TARGET_BYTES = 6_300_000;
-export const CLIP_MAX_DURATION_MS = 60_000;
+export const CLIP_MAX_DURATION_MS = MAX_CLIP_DURATION_MS;
 /** How far the declared duration may be from where the timestamps end. */
-export const CLIP_DURATION_TOLERANCE_MS = 250;
+export { CLIP_DURATION_TOLERANCE_MS };
 /**
  * Encoders end on whole frames and packets (a video frame, 20 ms of Opus,
  * 21 ms of AAC), so a cut comes out up to a few tens of milliseconds longer
@@ -37,19 +50,19 @@ export const CLIP_DURATION_SLACK_MS = 100;
 export const CLIP_DEFAULT_TRIM_MS = 30_000;
 /** A shorter trim is a frame, not a clip. */
 export const CLIP_MIN_DURATION_MS = 1_000;
-export const CLIP_MAX_LONG_SIDE = 1920;
+export const CLIP_MAX_LONG_SIDE = MAX_CLIP_SIDE;
 /** Every side, coded and shown, is at least this; a smaller source is refused, never upscaled. */
-export const CLIP_MIN_SIDE = 16;
-export const CLIP_MAX_FRAME_RATE = 60;
+export const CLIP_MIN_SIDE = MIN_CLIP_SIDE;
+export const CLIP_MAX_FRAME_RATE = MAX_CLIP_FRAME_RATE;
 export const CLIP_DEFAULT_FRAME_RATE = 30;
 /** The encoder puts a keyframe every 2 s; the server accepts gaps up to 2.5 s. */
 export const CLIP_KEYFRAME_INTERVAL_MS = 2_000;
-export const CLIP_MAX_KEYFRAME_GAP_MS = 2_500;
+export const CLIP_MAX_KEYFRAME_GAP_MS = MAX_CLIP_KEYFRAME_INTERVAL_MS;
 /**
  * The server takes one empty edit this long at the start of an MP4 track.
  * The encoder never writes one: its own clips start at zero.
  */
-export const CLIP_MAX_LEADING_EMPTY_EDIT_MS = 250;
+export const CLIP_MAX_LEADING_EMPTY_EDIT_MS = MAX_CLIP_START_DELAY_MS;
 
 /** Which audio codec goes with each container, and which video codec. */
 export const CLIP_CODECS = {
@@ -60,15 +73,8 @@ export const CLIP_CODECS = {
   { video: ClipVideoCodec; audio: ClipAudioCodec }
 >;
 
-export type ClipRuleCode =
-  | "clip_container"
-  | "clip_codec"
-  | "clip_tracks"
-  | "clip_duration"
-  | "clip_size"
-  | "clip_dimensions"
-  | "clip_keyframes"
-  | "clip_corrupt";
+/** A rule the server's probe holds a clip to, by the code it refuses with. */
+export type ClipRuleCode = ClipErrorCode;
 
 export type ClipEncodeErrorCode =
   | ClipRuleCode

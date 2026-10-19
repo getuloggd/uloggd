@@ -1,38 +1,70 @@
 "use client";
 
-import {
-  SensitiveFlagField,
-  SpoilerFlagField,
-} from "@/components/shared/spoiler-flag-field";
-import type { Visibility } from "@/features/privacy/visibility";
-import { VisibilitySelect } from "@/components/shared/visibility-select";
-import { dialogActionClass } from "@/components/ui/dialog-skin";
-
 import { ImagePlus, LoaderCircle } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { viewerFetch } from "@/shared/api/viewer-fetch";
-import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { cn } from "@/shared/utils/utils";
-import {
-  MAX_IMAGE_SOURCE_BYTES,
-  prepareImageUpload,
-} from "@/features/media/prepare-image-upload";
-import { isAnimatedImage } from "@/features/media/image-animation";
-import {
-  ScreeningDialog,
-  useImageScreening,
-} from "@/features/media/components/image-screening";
+import { useEffect, useReducer, useRef, useState } from "react";
 import {
   CommunityScopeSelect,
   type CommunityScope,
 } from "@/components/shared/community-scope-select";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
-import { getMediaUrl } from "@/features/media/media-url";
-import { useComposerDraft } from "@/features/drafts/components/use-composer-draft";
+import { VisibilitySelect } from "@/components/shared/visibility-select";
+import { dialogActionClass } from "@/components/ui/dialog-skin";
 import { SaveDraftButton } from "@/features/drafts/components/save-draft-button";
+import { useComposerDraft } from "@/features/drafts/components/use-composer-draft";
 import type { ComposerDraft } from "@/features/drafts/drafts";
-import { ShotDescriptionField, ShotSelectField } from "./screenshot-fields";
+import {
+  canEncodeClips,
+  encodeClip,
+  isClipEncodeAbort,
+  type ClipEncoderCapabilities,
+} from "@/features/media/clip-encoder/clip-encoder";
+import { clipNoEncoderText } from "@/features/media/clip-encoder/clip-encoder-text";
+import { ClipEncodeError } from "@/features/media/clip-encoder/clip-rules";
+import {
+  ScreeningDialog,
+  useImageScreening,
+} from "@/features/media/components/image-screening";
+import { isAnimatedImage } from "@/features/media/image-animation";
+import { getMediaUrl } from "@/features/media/media-url";
+import {
+  MAX_IMAGE_SOURCE_BYTES,
+  prepareImageUpload,
+} from "@/features/media/prepare-image-upload";
+import type { Visibility } from "@/features/privacy/visibility";
+import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { postWithProgress } from "@/features/settings/components/image-upload-progress";
+import { viewerFetch } from "@/shared/api/viewer-fetch";
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
+import { posterForUpload } from "./clip-trim";
+import { GalleryUploadItem } from "./gallery-upload-item";
+import {
+  GALLERY_ACCEPT,
+  GALLERY_BATCH_MAX,
+  batchCounts,
+  clipSignature,
+  editable,
+  galleryFileKind,
+  galleryHref,
+  galleryUploadReducer,
+  landingAfterRun,
+  newGalleryItem,
+  publishable,
+  readPublishAnswer,
+  refusalReach,
+  type GalleryFailure,
+  type GalleryItem,
+  type GalleryItemEdit,
+  type GalleryUploadState,
+} from "./gallery-upload-model";
+import {
+  batchSummary,
+  galleryRefusalText,
+  publishLabel,
+  type GalleryRefusal,
+} from "./gallery-upload-text";
+import { ShotSelectField } from "./screenshot-fields";
 
 /** What a screenshot draft keeps besides its picture, which the server holds. */
 export type ScreenshotDraftPayload = {
@@ -43,226 +75,280 @@ export type ScreenshotDraftPayload = {
   commentsScope: CommunityScope;
 };
 
-/** What the picker takes, and so what a drop or a paste may bring in. */
-const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+/** The key of the item a reopened draft brings, its picture already stored. */
+const DRAFT_ITEM = "draft";
 
-/** The words for a failed publish, by the code the upload or the server gave. */
-function publishError(code: string, lang: UiLang) {
-  switch (code) {
-    case "busy":
-      return tri(
-        lang,
-        "Estamos processando muitas imagens agora. Tente de novo em alguns segundos.",
-        "We are processing too many images right now. Try again in a few seconds.",
-        "Estamos procesando muchas imágenes ahora. Inténtalo de nuevo en unos segundos.",
-      );
-    case "rate_limited":
-      return tri(
-        lang,
-        "Você atingiu o limite temporário de publicações.",
-        "You reached the temporary publishing limit.",
-        "Alcanzaste el límite temporal de publicaciones.",
-      );
-    case "animated_image_unsupported":
-      return animatedMessage(lang);
-    case "invalid_image":
-    case "transport_too_large":
-      return tri(
-        lang,
-        "Não foi possível processar esta imagem. Tente outra captura.",
-        "Could not process this image. Try another screenshot.",
-        "No se pudo procesar esta imagen. Prueba otra captura.",
-      );
-    case "screening_unavailable":
-      return tri(
-        lang,
-        "A verificação da imagem está indisponível. Tente de novo antes de publicar.",
-        "Image screening is unavailable. Try again before publishing.",
-        "La revisión de la imagen no está disponible. Inténtalo de nuevo antes de publicar.",
-      );
-    case "service_unavailable":
-      return tri(
-        lang,
-        "O serviço está temporariamente indisponível. Tente novamente.",
-        "The service is temporarily unavailable. Try again.",
-        "El servicio no está disponible temporalmente. Inténtalo de nuevo.",
-      );
-    default:
-      return tri(
-        lang,
-        "Não foi possível publicar a captura.",
-        "Could not publish the screenshot.",
-        "No se pudo publicar la captura.",
-      );
-  }
+function draftItem(draft: ComposerDraft<ScreenshotDraftPayload>): GalleryItem {
+  const from = draft.payload;
+  return {
+    key: DRAFT_ITEM,
+    kind: "shot",
+    name: draft.title || "shot",
+    file: null,
+    previewUrl: getMediaUrl(draft.image_url ?? ""),
+    description: from?.description ?? "",
+    spoilers: from?.spoilers ?? false,
+    sensitive: from?.sensitive ?? false,
+    sensitiveAuto: false,
+    visibility: null,
+    commentsScope: null,
+    clip: null,
+    encoded: null,
+    status: { phase: "ready" },
+  };
 }
 
-function animatedMessage(lang: UiLang) {
-  return tri(
-    lang,
-    "Imagens animadas não são aceitas. Escolha uma imagem parada.",
-    "Animated images are not accepted. Choose a still image.",
-    "No se aceptan imágenes animadas. Elige una imagen fija.",
-  );
+/** The code a failed preparation or send stands for. */
+function failureOf(reason: unknown): GalleryFailure {
+  if (reason instanceof ClipEncodeError) return { code: reason.code };
+  const message = reason instanceof Error ? reason.message : "";
+  if (message === "network" || message === "timeout")
+    return { code: "network" };
+  if (
+    message === "animated_image_unsupported" ||
+    message === "transport_too_large"
+  )
+    return { code: message };
+  // The picture could not be decoded or re-encoded in this browser.
+  if (
+    message === "encode_failed" ||
+    message === "canvas_unavailable" ||
+    (reason instanceof DOMException && reason.name === "EncodingError")
+  )
+    return { code: "invalid_image" };
+  return { code: "unknown" };
 }
 
 /**
- * Publishing a capture: the picture, what was happening, who sees it, who
- * may comment, and the two marks.
+ * "Publicar na galeria": shots and clips of one game, several at a time.
  *
- * The picture comes in the way a screenshot is usually at hand: picked from
- * the files, dropped on the box, or pasted (the system's capture tool puts
- * it on the clipboard). A paste into the description is the description's;
- * only a paste elsewhere in the form is taken as the picture. Every way in
- * goes through `pick`, so a dropped GIF or a 30 MB file is refused with the
- * same words as a picked one.
+ * Files come in the ways a screenshot or a recording is at hand: picked
+ * (several at once), dropped anywhere on the form, or pasted (the system's
+ * capture tool puts a picture on the clipboard). A paste into a text field is
+ * the field's. Each file becomes a card with its own description and marks;
+ * visibility and comments are set once for the batch, and any card can keep
+ * its own. A batch holds up to ten, said under the picker.
+ *
+ * A picture goes as it always has: checked in the browser when picked
+ * (`useImageScreening`), re-encoded by `prepareImageUpload` when sent, and a
+ * single picture can be saved as a draft. A video is trimmed, given a poster
+ * and compressed in this browser by the clip encoder, one at a time and only
+ * when publishing, since every change to the cut would throw an earlier
+ * compression away; a failed send keeps the compressed clip for the retry.
+ *
+ * Publishing sends the items one after another, each showing where it is. A
+ * failure stays on its card with the reason and a retry, and the rest carry
+ * on, except where the reason stands for them too (the hourly limit, the
+ * clip quotas), which fail at once rather than being compressed for nothing.
+ * One item published goes to its page; several stay listed with their links.
  */
 export function ScreenshotStudioForm({
   game,
   lang,
   onCancel,
+  onDirtyChange,
   draft = null,
 }: {
   game: { id: number; slug: string; name: string };
   lang: UiLang;
   onCancel: () => void;
+  /**
+   * Whether anything here would be lost by closing: an item not yet
+   * published. The dialog asks before closing while it is.
+   */
+  onDirtyChange?: (dirty: boolean) => void;
   draft?: ComposerDraft<ScreenshotDraftPayload> | null;
 }) {
   const t = uiText(lang);
   const router = useRouter();
   const from = draft?.payload;
-  const [image, setImage] = useState<File | null>(null);
-  // The picture a saved draft already holds, processed and screened. A new
-  // file replaces it; until then publishing uses this one.
-  const [storedImage, setStoredImage] = useState(draft?.image_url ?? null);
-  // Whether the file on screen has been handed to the draft yet.
-  const [imageInDraft, setImageInDraft] = useState(Boolean(draft?.image_url));
-  const [description, setDescription] = useState(from?.description ?? "");
+  const [state, dispatch] = useReducer(
+    galleryUploadReducer,
+    draft,
+    (initial): GalleryUploadState => ({
+      items: initial?.image_url ? [draftItem(initial)] : [],
+    }),
+  );
+  const { items } = state;
   const [visibility, setVisibility] = useState<Visibility>(
     from?.visibility ?? "PUBLIC",
   );
-  const [spoilers, setSpoilers] = useState(from?.spoilers ?? false);
-  const [sensitive, setSensitive] = useState(from?.sensitive ?? false);
-  // Whether the automatic check is what set the flag. Cleared the moment the
-  // author touches the box, so an override is recorded as theirs.
-  const [sensitiveAuto, setSensitiveAuto] = useState(false);
-  const screening = useImageScreening();
   const [commentsScope, setCommentsScope] = useState<CommunityScope>(
     from?.commentsScope ?? "EVERYONE",
   );
+  const screening = useImageScreening();
   const drafts = useComposerDraft<ScreenshotDraftPayload>({
     kind: "screenshot",
     game,
     initial: draft,
   });
+  // The item the draft holds, and whether its picture is stored with it.
+  const [draftKey, setDraftKey] = useState<string | null>(
+    draft?.image_url ? DRAFT_ITEM : null,
+  );
+  const [imageInDraft, setImageInDraft] = useState(Boolean(draft?.image_url));
   const [draftImageFailed, setDraftImageFailed] = useState(false);
-  // A file is being dragged over the box: it says it will take it.
+  const [refusals, setRefusals] = useState<GalleryRefusal[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [encoder, setEncoder] = useState<ClipEncoderCapabilities | null>(null);
+  const [run, setRun] = useState<{ total: number; done: number } | null>(null);
 
-  /**
-   * Saves the fields, then the picture if it has not gone yet. The picture is
-   * uploaded to the draft by the same pipeline publishing uses, so a draft
-   * reopened on another device has it, already checked.
-   */
-  async function saveDraft() {
-    setDraftImageFailed(false);
-    const saved = await drafts.save(
-      description.trim().slice(0, 80) || game.name,
-      { description, visibility, spoilers, sensitive, commentsScope },
-    );
-    if (!saved || !image || imageInDraft) return;
-    try {
-      const body = new FormData();
-      body.set(
-        "image",
-        await prepareImageUpload(image, { name: "screenshot.webp" }),
-      );
-      const response = await viewerFetch(
-        `/api/drafts/${saved.public_id}/image`,
-        {
-          method: "POST",
-          body,
-        },
-      );
-      if (!response.ok) throw new Error("upload");
-      const stored = (await response.json()) as { image_url: string };
-      setStoredImage(stored.image_url);
-      setImageInDraft(true);
-    } catch {
-      setDraftImageFailed(true);
-    }
-  }
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const local = useMemo(
-    () => (image ? URL.createObjectURL(image) : null),
-    [image],
+  // The async publishing loop reads the latest items and settings from here.
+  const itemsRef = useRef(items);
+  const settingsRef = useRef({ visibility, commentsScope });
+  const draftRef = useRef({ draft: drafts.draft, draftKey, imageInDraft });
+  // How many items are listed or about to be: a second drop before the
+  // first has rendered still counts the first.
+  const countRef = useRef(items.length);
+  const queueRef = useRef<string[]>([]);
+  const runningRef = useRef(false);
+  const finishedRef = useRef(false);
+  const publishedInRun = useRef(0);
+  const controllers = useRef(new Map<string, AbortController>());
+  const addresses = useRef(new Set<string>());
+  const unmounted = useRef(false);
+  const encoderAsked = useRef(false);
+  // A draft saved before its picture could go up: its words wait for the
+  // first picture added, which then belongs to the draft.
+  const draftWords = useRef(
+    draft && !draft.image_url ? (draft.payload ?? null) : null,
   );
-  const preview = local ?? (storedImage ? getMediaUrl(storedImage) : null);
-  useEffect(
-    () => () => {
-      if (local) URL.revokeObjectURL(local);
-    },
-    [local],
-  );
-  const publishable = Boolean(image) || Boolean(drafts.draft && storedImage);
-
-  /** Takes a picture however it arrived: picked, dropped or pasted. */
-  async function pick(selected: File | null) {
-    if (!selected || pending) return false;
-    if (!ACCEPTED_TYPES.includes(selected.type)) {
-      setError(
-        tri(
-          lang,
-          "Esse formato não é aceito. Use JPG, PNG, WebP ou AVIF.",
-          "That format is not accepted. Use JPG, PNG, WebP or AVIF.",
-          "Ese formato no se acepta. Usa JPG, PNG, WebP o AVIF.",
-        ),
-      );
-      return false;
-    }
-    if (selected.size > MAX_IMAGE_SOURCE_BYTES) {
-      setError(
-        tri(
-          lang,
-          "Imagem muito grande.",
-          "Image is too large.",
-          "La imagen es demasiado grande.",
-        ),
-      );
-      return false;
-    }
-    // An animated WebP or AVIF is refused at publish; said now, before the
-    // author writes a description for a picture that cannot go up.
-    if (await isAnimatedImage(selected)) {
-      setError(animatedMessage(lang));
-      return false;
-    }
-    setError(null);
-    setImage(selected);
-    setImageInDraft(false);
-    drafts.touched();
-    setSensitive(false);
-    setSensitiveAuto(false);
-    // Runs on the picked file, in this browser, before anything is
-    // uploaded. A failure reports itself rather than passing silently,
-    // so nobody is told their picture is fine when nothing looked.
-    void screening.screen(selected).then((result) => {
-      if (!result.sensitive) return;
-      setSensitive(true);
-      setSensitiveAuto(true);
-    });
-    return true;
-  }
-
-  // The paste listener is the document's, so a capture pasted right after
-  // the dialog opens (focus on its first control, not in a field) still
-  // arrives; it reads the latest `pick` from here rather than being added
-  // again on every render.
-  const pickRef = useRef(pick);
   useEffect(() => {
-    pickRef.current = pick;
+    itemsRef.current = items;
+    countRef.current = items.length;
+    settingsRef.current = { visibility, commentsScope };
+    draftRef.current = { draft: drafts.draft, draftKey, imageInDraft };
+  });
+
+  // Closing takes every compression and upload with it; the picked files'
+  // addresses go too.
+  useEffect(() => {
+    const running = controllers.current;
+    const made = addresses.current;
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+      for (const controller of running.values()) controller.abort();
+      running.clear();
+      for (const address of made) URL.revokeObjectURL(address);
+      made.clear();
+    };
+  }, []);
+
+  // Read through a ref, so a caller's inline function does not re-run these.
+  const dirtyChange = useRef(onDirtyChange);
+  useEffect(() => {
+    dirtyChange.current = onDirtyChange;
+  });
+  const dirty = items.some((item) => item.status.phase !== "published");
+  useEffect(() => {
+    dirtyChange.current?.(dirty);
+  }, [dirty]);
+  useEffect(() => () => dirtyChange.current?.(false), []);
+
+  // A run that has ended: one item published goes to its page.
+  useEffect(() => {
+    if (run || !finishedRef.current) return;
+    finishedRef.current = false;
+    const landing = landingAfterRun(items, lang);
+    if (landing) router.push(landing);
+  }, [run, items, lang, router]);
+
+  const hasClips = items.some((item) => item.kind === "clip");
+  // Until the browser has said, a clip can be cut; where it cannot, the
+  // editor turns the cut and the audio removal off.
+  const canTrim = encoder?.canEncode !== false;
+
+  function askEncoder() {
+    if (encoderAsked.current) return;
+    encoderAsked.current = true;
+    canEncodeClips().then(
+      (answer) => {
+        if (!unmounted.current) setEncoder(answer);
+      },
+      () => {
+        encoderAsked.current = false;
+      },
+    );
+  }
+
+  /** Takes files however they arrived: picked, dropped or pasted. */
+  async function addFiles(files: File[]) {
+    if (!files.length) return;
+    const refused: GalleryRefusal[] = [];
+    const candidates: { file: File; kind: "shot" | "clip" }[] = [];
+    for (const file of files) {
+      const kind = galleryFileKind(file);
+      if (!kind) {
+        refused.push({ reason: "type", name: file.name || "?" });
+        continue;
+      }
+      if (kind === "shot") {
+        if (file.size > MAX_IMAGE_SOURCE_BYTES) {
+          refused.push({ reason: "size", name: file.name });
+          continue;
+        }
+        // An animated WebP or AVIF is refused at publish; said now, before
+        // the author writes a description for a picture that cannot go up.
+        if (await isAnimatedImage(file)) {
+          refused.push({ reason: "animated", name: file.name });
+          continue;
+        }
+      }
+      candidates.push({ file, kind });
+    }
+    if (unmounted.current) return;
+    const room = Math.max(0, GALLERY_BATCH_MAX - countRef.current);
+    const taken = candidates.slice(0, room);
+    if (candidates.length > room)
+      refused.push({ reason: "full", count: candidates.length - room });
+    setRefusals(refused);
+    if (!taken.length) return;
+    countRef.current += taken.length;
+    const added = taken.map(({ file, kind }) => {
+      const address = URL.createObjectURL(file);
+      addresses.current.add(address);
+      const item = newGalleryItem(file, kind, address);
+      const words = draftWords.current;
+      if (!words || kind !== "shot") return item;
+      draftWords.current = null;
+      setDraftKey(item.key);
+      return {
+        ...item,
+        description: words.description ?? "",
+        spoilers: words.spoilers ?? false,
+        sensitive: words.sensitive ?? false,
+      };
+    });
+    dispatch({ type: "add", items: added });
+    drafts.touched();
+    if (added.some((item) => item.kind === "clip")) askEncoder();
+    // Checked in this browser, before anything is uploaded. A failure
+    // reports itself rather than passing silently, so nobody is told their
+    // picture is fine when nothing looked.
+    const shots = added.filter((item) => item.kind === "shot");
+    if (shots.length) {
+      const results = await screening.screenAll(
+        shots.map((item) => item.file as File),
+      );
+      results.forEach((result, index) => {
+        if (result.sensitive)
+          dispatch({
+            type: "screened",
+            key: shots[index].key,
+            sensitive: true,
+          });
+      });
+    }
+  }
+
+  // The paste listener is the document's, so a picture pasted right after
+  // the dialog opens (focus on its first control, not in a field) still
+  // arrives; it reads the latest `addFiles` from here rather than being
+  // added again on every render.
+  const addRef = useRef(addFiles);
+  useEffect(() => {
+    addRef.current = addFiles;
   });
   useEffect(() => {
     function paste(event: ClipboardEvent) {
@@ -274,254 +360,575 @@ export function ScreenshotStudioForm({
         )
       )
         return;
-      const file = [...(event.clipboardData?.items ?? [])]
-        .find((item) => item.kind === "file" && item.type.startsWith("image/"))
-        ?.getAsFile();
-      if (!file) return;
+      const files = [...(event.clipboardData?.items ?? [])]
+        .filter((item) => item.kind === "file")
+        .map((item) => item.getAsFile())
+        .filter((file): file is File => file !== null);
+      if (!files.length) return;
       event.preventDefault();
-      void pickRef.current(file);
+      void addRef.current(files);
     }
     document.addEventListener("paste", paste);
     return () => document.removeEventListener("paste", paste);
   }, []);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!publishable || pending) return;
-    setPending(true);
-    setError(null);
-    const body = new FormData();
-    // A draft whose picture is already stored sends the draft rather than
-    // the file; a newly picked file is sent and wins.
-    if (drafts.draft) body.set("draft", drafts.draft.public_id);
-    body.set("gameId", String(game.id));
-    body.set("gameSlug", game.slug);
-    body.set("description", description);
-    body.set("visibility", visibility);
-    body.set("spoilers", String(spoilers));
-    body.set("sensitive", String(sensitive));
-    body.set("sensitiveAuto", String(sensitiveAuto));
-    body.set("commentsScope", commentsScope);
+  function remove(key: string) {
+    const item = itemsRef.current.find((candidate) => candidate.key === key);
+    if (!item || item.status.phase === "sending") return;
+    controllers.current.get(key)?.abort();
+    controllers.current.delete(key);
+    queueRef.current = queueRef.current.filter((queued) => queued !== key);
+    if (addresses.current.delete(item.previewUrl))
+      URL.revokeObjectURL(item.previewUrl);
+    dispatch({ type: "remove", key });
+  }
+
+  function edit(key: string, change: GalleryItemEdit) {
+    dispatch({ type: "edit", key, edit: change });
+    drafts.touched();
+  }
+
+  /**
+   * Saves the single picture's fields, then the picture if it has not gone
+   * yet. The picture is uploaded to the draft by the same pipeline
+   * publishing uses, so a draft reopened on another device has it, already
+   * checked.
+   */
+  async function saveDraft() {
+    const [item] = itemsRef.current;
+    if (!item || item.kind !== "shot" || itemsRef.current.length !== 1) return;
+    setDraftImageFailed(false);
+    const saved = await drafts.save(
+      item.description.trim().slice(0, 80) || game.name,
+      {
+        description: item.description,
+        visibility: item.visibility ?? visibility,
+        spoilers: item.spoilers,
+        sensitive: item.sensitive,
+        commentsScope: item.commentsScope ?? commentsScope,
+      },
+    );
+    if (!saved) return;
+    // The draft is this picture's from now on, its file stored or not.
+    const sameItem = draftKey === item.key;
+    setDraftKey(item.key);
+    if (!item.file || (imageInDraft && sameItem)) return;
+    setImageInDraft(false);
     try {
-      if (image && !(imageInDraft && drafts.draft))
-        body.set(
-          "image",
-          await prepareImageUpload(image, { name: "screenshot.webp" }),
-        );
-      const response = await viewerFetch("/api/screenshots", {
-        method: "POST",
-        body,
-      });
-      const payload = (await response.json()) as {
-        id?: string;
-        error?: string;
-      };
-      if (!response.ok || !payload.id)
-        throw new Error(
-          response.status === 503 && payload.error === "busy"
-            ? "busy"
-            : payload.error,
-        );
-      requestXpRefresh();
-      // Publishing with the draft clears it on the server; publishing a new
-      // file leaves a draft behind, so it is cleared here.
-      if (drafts.draft && !imageInDraft) void drafts.clear();
-      router.push(`/${lang}/shot/${payload.id}`);
-    } catch (reason) {
-      setError(
-        publishError(
-          reason instanceof Error ? reason.message : "unknown",
-          lang,
-        ),
+      const body = new FormData();
+      body.set(
+        "image",
+        await prepareImageUpload(item.file, { name: "screenshot.webp" }),
       );
-      setPending(false);
+      const response = await viewerFetch(
+        `/api/drafts/${saved.public_id}/image`,
+        { method: "POST", body },
+      );
+      if (!response.ok) throw new Error("upload");
+      setImageInDraft(true);
+    } catch {
+      setDraftImageFailed(true);
     }
   }
 
+  /** Queues items and starts the loop if it is not already going. */
+  function publish(keys: string[]) {
+    const fresh = keys.filter((key) => !queueRef.current.includes(key));
+    if (!fresh.length) return;
+    dispatch({ type: "queue", keys: fresh });
+    queueRef.current.push(...fresh);
+    setRun((current) =>
+      current
+        ? { ...current, total: current.total + fresh.length }
+        : { total: fresh.length, done: 0 },
+    );
+    if (!runningRef.current) void runQueue();
+  }
+
+  async function runQueue() {
+    runningRef.current = true;
+    try {
+      while (queueRef.current.length && !unmounted.current) {
+        const key = queueRef.current.shift() as string;
+        const item = itemsRef.current.find(
+          (candidate) => candidate.key === key,
+        );
+        if (item && item.status.phase !== "published") {
+          const failure = await publishOne(item);
+          if (unmounted.current) return;
+          const reach = failure ? refusalReach(failure) : null;
+          if (failure && reach) {
+            // The same refusal would meet the rest; they fail now, with it.
+            const left = queueRef.current;
+            queueRef.current = [];
+            for (const other of left) {
+              const queued = itemsRef.current.find(
+                (candidate) => candidate.key === other,
+              );
+              if (reach === "clips" && queued?.kind !== "clip") {
+                queueRef.current.push(other);
+                continue;
+              }
+              dispatch({
+                type: "status",
+                key: other,
+                status: { phase: "failed", failure },
+              });
+              setRun((current) =>
+                current ? { ...current, done: current.done + 1 } : current,
+              );
+            }
+          }
+        }
+        setRun((current) =>
+          current ? { ...current, done: current.done + 1 } : current,
+        );
+      }
+    } finally {
+      runningRef.current = false;
+      if (!unmounted.current) {
+        finishedRef.current = true;
+        setRun(null);
+      }
+      if (publishedInRun.current > 0) requestXpRefresh();
+      publishedInRun.current = 0;
+    }
+  }
+
+  /** Sends one item; answers the failure, or null when it went up. */
+  async function publishOne(item: GalleryItem): Promise<GalleryFailure | null> {
+    const controller = new AbortController();
+    controllers.current.set(item.key, controller);
+    const { signal } = controller;
+    const settings = settingsRef.current;
+    const kept = draftRef.current;
+    const fromDraft = Boolean(kept.draft && kept.draftKey === item.key);
+    try {
+      const body = new FormData();
+      // The draft's item sends the draft, whose picture is already stored;
+      // a new file sent alongside still wins.
+      if (fromDraft && kept.draft) body.set("draft", kept.draft.public_id);
+      body.set("gameId", String(game.id));
+      body.set("gameSlug", game.slug);
+      body.set("description", item.description);
+      body.set("visibility", item.visibility ?? settings.visibility);
+      body.set("commentsScope", item.commentsScope ?? settings.commentsScope);
+      body.set("spoilers", String(item.spoilers));
+      body.set("sensitive", String(item.sensitive));
+      body.set("sensitiveAuto", String(item.sensitiveAuto));
+
+      if (item.kind === "clip" && item.clip && item.file) {
+        const capabilities = await canEncodeClips().catch(() => null);
+        if (signal.aborted) return null;
+        const trims = capabilities?.canEncode !== false;
+        const known = item.clip.durationMs !== null;
+        const signature = clipSignature(item.clip, trims);
+        let encoded =
+          item.encoded?.signature === signature ? item.encoded : null;
+        if (!encoded) {
+          dispatch({
+            type: "status",
+            key: item.key,
+            status: { phase: "compressing", state: "reading", progress: 0 },
+          });
+          const result = await encodeClip(item.file, {
+            ...(trims && known
+              ? {
+                  startMs: item.clip.startMs,
+                  endMs: item.clip.endMs,
+                  removeAudio: item.clip.removeAudio,
+                }
+              : {}),
+            ...(known ? { posterMs: item.clip.posterMs } : {}),
+            signal,
+            onProgress: (progress, state) =>
+              dispatch({
+                type: "status",
+                key: item.key,
+                status: { phase: "compressing", state, progress },
+              }),
+          });
+          encoded = { result, signature, posterMs: item.clip.posterMs };
+          dispatch({ type: "encoded", key: item.key, encoded });
+        }
+        const { result } = encoded;
+        const type =
+          result.blob.type ||
+          (result.container === "webm" ? "video/webm" : "video/mp4");
+        body.set(
+          "video",
+          new File([result.blob], `clip.${result.container}`, { type }),
+        );
+        body.set(
+          "posterMs",
+          String(posterForUpload(result, encoded.posterMs, item.clip.posterMs)),
+        );
+      } else if (item.file && !(fromDraft && kept.imageInDraft)) {
+        dispatch({
+          type: "status",
+          key: item.key,
+          status: { phase: "sending", progress: 0 },
+        });
+        body.set(
+          "image",
+          await prepareImageUpload(item.file, { name: "screenshot.webp" }),
+        );
+      }
+      if (signal.aborted) return null;
+
+      dispatch({
+        type: "status",
+        key: item.key,
+        status: { phase: "sending", progress: 0 },
+      });
+      const { ok, json } = await postWithProgress(
+        "/api/screenshots",
+        body,
+        (percent) =>
+          dispatch({
+            type: "status",
+            key: item.key,
+            status: { phase: "sending", progress: percent },
+          }),
+        () =>
+          dispatch({
+            type: "status",
+            key: item.key,
+            status: { phase: "sending", progress: null },
+          }),
+        undefined,
+        signal,
+      );
+      const answer = readPublishAnswer(ok, json, item.kind);
+      if ("failure" in answer) {
+        dispatch({
+          type: "status",
+          key: item.key,
+          status: { phase: "failed", failure: answer.failure },
+        });
+        return answer.failure;
+      }
+      dispatch({
+        type: "status",
+        key: item.key,
+        status: { phase: "published", ...answer.published },
+      });
+      publishedInRun.current += 1;
+      // Publishing with the draft clears it on the server; publishing a new
+      // file leaves a draft behind, so it is cleared here.
+      if (fromDraft && !kept.imageInDraft) void drafts.clear();
+      return null;
+    } catch (reason) {
+      // Removed, or the dialog closed: nothing is left to tell.
+      if (
+        signal.aborted ||
+        isClipEncodeAbort(reason) ||
+        (reason instanceof Error && reason.message === "cancelled")
+      )
+        return null;
+      const failure = failureOf(reason);
+      dispatch({
+        type: "status",
+        key: item.key,
+        status: { phase: "failed", failure },
+      });
+      return failure;
+    } finally {
+      if (controllers.current.get(item.key) === controller)
+        controllers.current.delete(item.key);
+    }
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    publish(publishable(itemsRef.current));
+  }
+
+  const counts = batchCounts(items);
+  const waiting = publishable(items);
+  const busy = run !== null;
+  const published = items.filter(
+    (item) => item.status.phase === "published",
+  ).length;
+  const everyFailed =
+    waiting.length > 0 &&
+    waiting.every(
+      (key) =>
+        items.find((item) => item.key === key)?.status.phase === "failed",
+    );
+  const gallery = galleryHref(items, lang);
+  const full = items.length >= GALLERY_BATCH_MAX;
+  const single =
+    items.length === 1 && items[0].kind === "shot" && editable(items[0]);
   const footerButton = "max-sm:flex-1";
+
+  const pickerText = (
+    <>
+      {/* Dragging and pasting are a computer's ways in; a phone picks from
+          its gallery. */}
+      <span className="hidden text-11 text-muted pointer-fine:inline">
+        {tri(
+          lang,
+          "Arraste imagens e vídeos para cá, ou cole uma imagem copiada",
+          "Drag pictures and videos here, or paste a copied picture",
+          "Arrastra imágenes y videos aquí, o pega una imagen copiada",
+        )}
+      </span>
+    </>
+  );
+
   return (
     <form
-      className="grid min-h-0 gap-4 overflow-y-auto p-3 sm:p-5"
+      // Relative: an absolutely placed descendant (a visually hidden live
+      // line, a select's hidden input) is held by the scrolling form, not by
+      // the dialog, which it would otherwise make scroll with the header.
+      className="group/upload relative grid min-h-0 content-start gap-4 overflow-y-auto p-3 sm:p-5"
       onSubmit={submit}
-    >
-      <label
-        className={cn(
-          "relative grid min-h-60 cursor-pointer place-items-center overflow-hidden rounded-12 border border-dashed border-field bg-inset text-dim sm:min-h-75",
-          "transition-colors duration-(--motion-quick) hover:border-field-hover hover:bg-hover",
-          "has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
-          "data-dragging:border-solid data-dragging:border-brand data-dragging:bg-brand-wash",
-          pending && "cursor-not-allowed opacity-70",
-        )}
-        data-filled={Boolean(preview) || undefined}
-        data-dragging={dragging || undefined}
-        onDragEnter={(event) => {
-          if (pending || !event.dataTransfer.types.includes("Files")) return;
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragOver={(event) => {
-          if (pending || !event.dataTransfer.types.includes("Files")) return;
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "copy";
-          setDragging(true);
-        }}
-        onDragLeave={(event) => {
-          // Leaving for a child of the box is still over the box.
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-            setDragging(false);
-        }}
-        onDrop={(event) => {
-          event.preventDefault();
+      data-gallery-upload
+      data-dragging={dragging || undefined}
+      // A file dropped anywhere on the form is taken (a full batch says so),
+      // never left to the browser, which would open it in place of the page.
+      onDragEnter={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        // Leaving for a child of the form is still over the form.
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
           setDragging(false);
-          const file = [...event.dataTransfer.files].find((candidate) =>
-            candidate.type.startsWith("image/"),
-          );
-          void pick(file ?? event.dataTransfer.files[0] ?? null);
-        }}
-      >
-        {preview ? (
-          // Blob previews are local and cannot use the Next image optimizer.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={preview}
-            alt=""
-            className={cn(
-              "block max-h-[52dvh] w-full object-contain transition-opacity duration-(--motion-quick)",
-              dragging && "opacity-35",
-            )}
-          />
-        ) : (
-          <span className="grid justify-items-center gap-2 p-4 text-center">
-            <ImagePlus size={28} aria-hidden className="text-brand-bright" />
-            <strong className="text-13 font-semibold text-fg">
-              {dragging
+      }}
+      onDrop={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDragging(false);
+        void addFiles([...event.dataTransfer.files]);
+      }}
+    >
+      {!full && (
+        <label
+          className={cn(
+            "relative grid cursor-pointer place-items-center overflow-hidden rounded-12 border border-dashed border-field bg-inset text-dim",
+            "transition-colors duration-(--motion-quick) hover:border-field-hover hover:bg-hover",
+            "has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
+            "group-data-dragging/upload:border-solid group-data-dragging/upload:border-brand group-data-dragging/upload:bg-brand-wash",
+            items.length ? "min-h-16" : "min-h-60 sm:min-h-75",
+          )}
+          data-gallery-picker
+        >
+          {items.length ? (
+            <span className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+              <ImagePlus
+                size={18}
+                aria-hidden
+                className="flex-none text-brand-bright"
+              />
+              <strong className="text-13 font-semibold text-fg">
+                {dragging
+                  ? tri(
+                      lang,
+                      "Solte para adicionar",
+                      "Drop to add",
+                      "Suelta para añadir",
+                    )
+                  : tri(lang, "Adicionar mais", "Add more", "Añadir más")}
+              </strong>
+              <span className="text-11 text-muted tabular-nums">
+                {tri(
+                  lang,
+                  `${items.length} de ${GALLERY_BATCH_MAX}`,
+                  `${items.length} of ${GALLERY_BATCH_MAX}`,
+                  `${items.length} de ${GALLERY_BATCH_MAX}`,
+                )}
+              </span>
+              <span className="min-w-0 basis-full">{pickerText}</span>
+            </span>
+          ) : (
+            <span className="grid justify-items-center gap-2 p-4 text-center">
+              <ImagePlus size={28} aria-hidden className="text-brand-bright" />
+              <strong className="text-13 font-semibold text-fg">
+                {dragging
+                  ? tri(
+                      lang,
+                      "Solte para adicionar",
+                      "Drop to add",
+                      "Suelta para añadir",
+                    )
+                  : tri(
+                      lang,
+                      "Escolher shots e clips",
+                      "Choose shots and clips",
+                      "Elegir shots y clips",
+                    )}
+              </strong>
+              {pickerText}
+              <small className="text-10 text-muted">
+                {tri(
+                  lang,
+                  "Shots: JPG, PNG, WebP ou AVIF, até 15 MB. Clips: MP4, MOV, WebM ou MKV, até 60 s depois do corte.",
+                  "Shots: JPG, PNG, WebP or AVIF, up to 15 MB. Clips: MP4, MOV, WebM or MKV, up to 60 s after trimming.",
+                  "Shots: JPG, PNG, WebP o AVIF, hasta 15 MB. Clips: MP4, MOV, WebM o MKV, hasta 60 s después del recorte.",
+                )}
+              </small>
+              <small className="text-10 text-muted">
+                {tri(
+                  lang,
+                  `Até ${GALLERY_BATCH_MAX} por vez`,
+                  `Up to ${GALLERY_BATCH_MAX} at a time`,
+                  `Hasta ${GALLERY_BATCH_MAX} a la vez`,
+                )}
+              </small>
+            </span>
+          )}
+          <input
+            type="file"
+            multiple
+            className="sr-only"
+            accept={GALLERY_ACCEPT}
+            aria-label={
+              items.length
                 ? tri(
                     lang,
-                    "Solte para usar esta imagem",
-                    "Drop to use this picture",
-                    "Suelta para usar esta imagen",
+                    "Adicionar mais shots e clips",
+                    "Add more shots and clips",
+                    "Añadir más shots y clips",
                   )
                 : tri(
                     lang,
-                    "Escolher captura",
-                    "Choose screenshot",
-                    "Elegir captura",
-                  )}
-            </strong>
-            {/* Dragging and pasting are a computer's ways in; a phone picks
-                from its gallery. */}
-            <span className="hidden text-11 text-muted pointer-fine:inline">
-              {tri(
-                lang,
-                "Arraste uma imagem para cá ou cole uma captura",
-                "Drag a picture here or paste a screenshot",
-                "Arrastra una imagen aquí o pega una captura",
-              )}
-            </span>
-            <small className="text-10 text-muted">
-              {tri(
-                lang,
-                "JPG, PNG, WebP ou AVIF, até 15 MB",
-                "JPG, PNG, WebP or AVIF, up to 15 MB",
-                "JPG, PNG, WebP o AVIF, hasta 15 MB",
-              )}
-            </small>
-          </span>
-        )}
-        {preview && dragging && (
-          <span className="absolute inset-0 grid place-items-center p-4 text-center text-13 font-semibold text-fg">
-            {tri(
-              lang,
-              "Solte para trocar a imagem",
-              "Drop to replace the picture",
-              "Suelta para cambiar la imagen",
-            )}
-          </span>
-        )}
-        <input
-          type="file"
-          className="sr-only"
-          accept={ACCEPTED_TYPES.join(",")}
-          disabled={pending}
-          aria-label={
-            preview
-              ? tri(
-                  lang,
-                  "Trocar captura",
-                  "Replace screenshot",
-                  "Cambiar captura",
-                )
-              : tri(
-                  lang,
-                  "Escolher captura",
-                  "Choose screenshot",
-                  "Elegir captura",
-                )
-          }
-          onChange={(event) => {
-            const input = event.currentTarget;
-            void pick(input.files?.[0] ?? null).then((taken) => {
-              if (!taken) input.value = "";
-            });
-          }}
-        />
-      </label>
-      <ShotDescriptionField
-        id="screenshot-description"
-        label={t.description}
-        value={description}
-        disabled={pending}
-        onChange={setDescription}
-        placeholder={tri(
-          lang,
-          "O que estava acontecendo nesse momento?",
-          "What was happening in this moment?",
-          "¿Qué estaba pasando en este momento?",
-        )}
-      />
-      <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
-        <ShotSelectField label={t.visibility}>
-          <VisibilitySelect
-            value={visibility}
-            onChange={setVisibility}
-            lang={lang}
+                    "Escolher shots e clips",
+                    "Choose shots and clips",
+                    "Elegir shots y clips",
+                  )
+            }
+            onChange={(event) => {
+              const input = event.currentTarget;
+              const files = [...(input.files ?? [])];
+              // Cleared at once, so the same file can be picked again.
+              input.value = "";
+              void addFiles(files);
+            }}
           />
-        </ShotSelectField>
-        <ShotSelectField label={t.comments}>
-          <CommunityScopeSelect
-            value={commentsScope}
-            onChange={setCommentsScope}
-            lang={lang}
-          />
-        </ShotSelectField>
-        <SpoilerFlagField
-          lang={lang}
-          kind="screenshot"
-          checked={spoilers}
-          onCheckedChange={setSpoilers}
-        />
-        <SensitiveFlagField
-          lang={lang}
-          checked={sensitive}
-          onCheckedChange={(next) => {
-            setSensitive(next);
-            // Once someone decides for themselves, the flag stops being the
-            // check's and the row should say so.
-            setSensitiveAuto(false);
-          }}
-        />
-        <ScreeningDialog
-          state={screening.state}
-          lang={lang}
-          outcome="marks"
-          onClose={screening.reset}
-        />
-      </div>
-      {error && (
-        <p className="m-0 text-12 text-danger" role="alert">
-          {error}
+        </label>
+      )}
+
+      {refusals.length > 0 && (
+        <ul className="m-0 grid list-none gap-1 p-0" role="alert">
+          {refusals.map((refusal, index) => (
+            <li key={index} className="text-12 leading-relaxed text-danger">
+              {galleryRefusalText(lang, refusal)}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {hasClips && encoder?.canEncode === false && (
+        <p className="m-0 rounded-10 border border-control bg-inset p-3 text-12 leading-relaxed text-dim">
+          {clipNoEncoderText(lang)}
         </p>
       )}
+
+      {items.length > 0 && (
+        <ol className="m-0 grid list-none gap-3 p-0" data-gallery-items>
+          {items.map((item, index) => (
+            <GalleryUploadItem
+              key={item.key}
+              item={item}
+              index={index}
+              lang={lang}
+              shared={{ visibility, commentsScope }}
+              several={items.length > 1}
+              canTrim={canTrim}
+              onEdit={(change) => edit(item.key, change)}
+              onRemove={() => remove(item.key)}
+              onRetry={() => publish([item.key])}
+              onRead={(durationMs) =>
+                dispatch({ type: "clipRead", key: item.key, durationMs })
+              }
+              onTrim={(trim, posterChosen) =>
+                dispatch({ type: "trim", key: item.key, trim, posterChosen })
+              }
+              onRemoveAudio={(removeAudio) =>
+                dispatch({ type: "removeAudio", key: item.key, removeAudio })
+              }
+            />
+          ))}
+        </ol>
+      )}
+
+      {/* Once everything listed is published there is nothing left for
+          them to apply to. */}
+      {(waiting.length > 0 || busy) && (
+        <section
+          className="grid min-w-0 gap-3"
+          aria-label={
+            items.length > 1
+              ? tri(
+                  lang,
+                  "Para todos os itens",
+                  "For every item",
+                  "Para todos los elementos",
+                )
+              : undefined
+          }
+        >
+          {items.length > 1 && (
+            <header className="grid gap-0.5">
+              <strong className="text-12 font-semibold text-fg">
+                {tri(
+                  lang,
+                  "Para todos os itens",
+                  "For every item",
+                  "Para todos los elementos",
+                )}
+              </strong>
+              <span className="text-11 text-muted">
+                {tri(
+                  lang,
+                  "Cada item pode ter os seus, no próprio card.",
+                  "Each item can have its own, on its card.",
+                  "Cada elemento puede tener los suyos, en su tarjeta.",
+                )}
+              </span>
+            </header>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+            <ShotSelectField label={t.visibility}>
+              <VisibilitySelect
+                value={visibility}
+                onChange={(next) => {
+                  setVisibility(next);
+                  drafts.touched();
+                }}
+                lang={lang}
+              />
+            </ShotSelectField>
+            <ShotSelectField label={t.comments}>
+              <CommunityScopeSelect
+                value={commentsScope}
+                onChange={(next) => {
+                  setCommentsScope(next);
+                  drafts.touched();
+                }}
+                lang={lang}
+              />
+            </ShotSelectField>
+          </div>
+        </section>
+      )}
+
+      <ScreeningDialog
+        state={screening.state}
+        lang={lang}
+        outcome="marks"
+        onClose={screening.reset}
+      />
+
       {draftImageFailed && (
         <p className="m-0 text-12 text-danger" role="alert">
           {tri(
@@ -532,48 +939,97 @@ export function ScreenshotStudioForm({
           )}
         </p>
       )}
+
       {/* Pinned to the dialog's foot while the form scrolls, reaching its
           edges through the form's own padding. */}
-      <footer className="sticky -bottom-3 z-2 -mx-3 -mb-3 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-raised px-3 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:px-5">
+      <footer className="sticky -bottom-3 z-4 -mx-3 -mb-3 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-raised px-3 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:px-5">
+        {items.length > 0 && (
+          <p
+            className="m-0 mr-auto min-w-0 truncate text-11 text-muted tabular-nums max-sm:basis-full"
+            aria-live="polite"
+            data-gallery-summary
+          >
+            {run
+              ? tri(
+                  lang,
+                  `Publicando ${Math.min(run.done + 1, run.total)} de ${run.total}…`,
+                  `Posting ${Math.min(run.done + 1, run.total)} of ${run.total}…`,
+                  `Publicando ${Math.min(run.done + 1, run.total)} de ${run.total}…`,
+                )
+              : published > 0
+                ? tri(
+                    lang,
+                    `${published} de ${items.length} publicados`,
+                    `${published} of ${items.length} posted`,
+                    `${published} de ${items.length} publicados`,
+                  )
+                : batchSummary(lang, counts.shots, counts.clips)}
+          </p>
+        )}
         <button
           type="button"
           onClick={onCancel}
-          disabled={pending}
           data-ui
           className={dialogActionClass({
             tone: "neutral",
             className: footerButton,
           })}
         >
-          {t.cancel}
+          {published > 0 || busy ? t.close : t.cancel}
         </button>
-        <SaveDraftButton
-          lang={lang}
-          state={drafts.state}
-          disabled={pending}
-          onSave={() => void saveDraft()}
-          className={dialogActionClass({ tone: "neutral" })}
-        />
-        <button
-          type="submit"
-          disabled={!publishable || pending}
-          aria-busy={pending}
-          data-ui
-          className={dialogActionClass({
-            tone: "primary",
-            className: footerButton,
-          })}
-        >
-          {pending && <LoaderCircle className="spin" size={15} aria-hidden />}
-          {pending
-            ? tri(lang, "Publicando…", "Publishing…", "Publicando…")
-            : tri(
-                lang,
-                "Publicar captura",
-                "Publish screenshot",
-                "Publicar captura",
-              )}
-        </button>
+        {single && !busy && (
+          <SaveDraftButton
+            lang={lang}
+            state={drafts.state}
+            onSave={() => void saveDraft()}
+            className={dialogActionClass({ tone: "neutral" })}
+          />
+        )}
+        {gallery && items.length > 1 && (
+          <Link
+            href={gallery}
+            data-ui
+            className={dialogActionClass({
+              tone: waiting.length || busy ? "neutral" : "primary",
+              className: footerButton,
+            })}
+          >
+            {tri(lang, "Ver na galeria", "See in gallery", "Ver en la galería")}
+          </Link>
+        )}
+        {(waiting.length > 0 || busy || items.length === 0) && (
+          <button
+            type="submit"
+            disabled={busy || waiting.length === 0}
+            aria-busy={busy || undefined}
+            data-ui
+            className={dialogActionClass({
+              tone: "primary",
+              className: footerButton,
+            })}
+          >
+            {busy && <LoaderCircle className="spin" size={15} aria-hidden />}
+            {busy
+              ? tri(lang, "Publicando…", "Posting…", "Publicando…")
+              : everyFailed
+                ? waiting.length > 1
+                  ? tri(
+                      lang,
+                      `Tentar de novo (${waiting.length})`,
+                      `Try again (${waiting.length})`,
+                      `Reintentar (${waiting.length})`,
+                    )
+                  : tri(lang, "Tentar de novo", "Try again", "Reintentar")
+                : publishLabel(
+                    lang,
+                    waiting.length,
+                    waiting.length === 1
+                      ? (items.find((item) => item.key === waiting[0])?.kind ??
+                          null)
+                      : null,
+                  )}
+          </button>
+        )}
       </footer>
     </form>
   );
