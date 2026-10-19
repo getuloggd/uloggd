@@ -3,6 +3,7 @@ import { getMediaUrl } from "@/features/media/media-url";
 
 import { api, settle } from "@/shared/api/api-client";
 import type { CommentScope } from "@/features/privacy/comment-scope";
+import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -87,6 +88,7 @@ export function ContentComments({
   viewerId,
   canComment = Boolean(viewerId),
   commentsScope = "EVERYONE",
+  media,
   lang,
 }: {
   contentType: "list" | "review" | "screenshot" | "diary" | "award";
@@ -95,6 +97,11 @@ export function ContentComments({
   viewerId: string | null;
   canComment?: boolean;
   commentsScope?: CommentScope;
+  /**
+   * A `screenshot` is a shot or a clip, for the words over the thread; the
+   * clip's page says so, and without it the thread is a shot's.
+   */
+  media?: ScreenshotKind;
   lang: UiLang;
 }) {
   const t = uiText(lang);
@@ -669,12 +676,19 @@ export function ContentComments({
                     "Habla sobre esta reseña. Las respuestas quedan en la misma conversación.",
                   )
                 : contentType === "screenshot"
-                  ? tri(
-                      lang,
-                      "Converse sobre esta captura. Respostas ficam na mesma conversa.",
-                      "Talk about this screenshot. Replies stay in the same conversation.",
-                      "Habla sobre esta captura. Las respuestas quedan en la misma conversación.",
-                    )
+                  ? media === "clip"
+                    ? tri(
+                        lang,
+                        "Converse sobre este clip. Respostas ficam na mesma conversa.",
+                        "Talk about this clip. Replies stay in the same conversation.",
+                        "Habla sobre este clip. Las respuestas quedan en la misma conversación.",
+                      )
+                    : tri(
+                        lang,
+                        "Converse sobre este shot. Respostas ficam na mesma conversa.",
+                        "Talk about this shot. Replies stay in the same conversation.",
+                        "Habla sobre este shot. Las respuestas quedan en la misma conversación.",
+                      )
                   : contentType === "award"
                     ? tri(
                         lang,

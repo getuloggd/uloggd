@@ -7,7 +7,7 @@ test("the game media viewer shows details and navigates the gallery", async ({
   await page.getByRole("tab", { name: "Mídia" }).click();
   await page.getByRole("button", { name: "Abrir imagem 1" }).click();
 
-  const viewer = page.getByRole("dialog", { name: "Galeria do jogo" });
+  const viewer = page.getByRole("dialog", { name: "Mídia do jogo" });
   await expect(viewer).toBeVisible();
   await expect(viewer.locator(".media-lightbox-caption")).toContainText(
     "Captura 1",
@@ -31,7 +31,7 @@ test("the overview previews the media and the open tab lives in the address", as
   await page.goto("/pt-BR/game/e2e-game-1");
   const preview = page.getByRole("region", { name: "Mídia" });
   await preview.getByRole("button", { name: "Abrir Arte 2" }).click();
-  const viewer = page.getByRole("dialog", { name: "Galeria do jogo" });
+  const viewer = page.getByRole("dialog", { name: "Mídia do jogo" });
   await expect(viewer.locator(".media-lightbox-caption")).toContainText(
     "Arte 2",
   );

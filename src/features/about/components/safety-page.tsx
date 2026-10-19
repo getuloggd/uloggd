@@ -191,9 +191,9 @@ export function SafetyPage({
       icon: Flag,
       title: t("Denúncias", "Reports", "Denuncias"),
       body: t(
-        "Perfis, avaliações, sessões, listas, capturas e comentários podem ser denunciados direto onde aparecem. Toda denúncia vai para a moderação.",
-        "Profiles, reviews, sessions, lists, screenshots and comments can be reported right where they appear. Every report goes to moderation.",
-        "Perfiles, reseñas, sesiones, listas, capturas y comentarios se pueden denunciar justo donde aparecen. Toda denuncia va a moderación.",
+        "Perfis, avaliações, sessões, listas, shots, clips e comentários podem ser denunciados direto onde aparecem. Toda denúncia vai para a moderação.",
+        "Profiles, reviews, sessions, lists, shots, clips and comments can be reported right where they appear. Every report goes to moderation.",
+        "Perfiles, reseñas, sesiones, listas, shots, clips y comentarios se pueden denunciar justo donde aparecen. Toda denuncia va a moderación.",
       ),
     },
     {
@@ -209,9 +209,9 @@ export function SafetyPage({
       icon: ImageOff,
       title: t("Imagens verificadas", "Screened images", "Imágenes revisadas"),
       body: t(
-        "As imagens que você envia, das capturas ao avatar, passam por uma checagem de conteúdo adulto.",
-        "The images you upload, from screenshots to your avatar, go through a check for adult content.",
-        "Las imágenes que subes, de las capturas al avatar, pasan por una revisión de contenido adulto.",
+        "As imagens que você envia, dos shots ao avatar, e os quadros dos seus clips passam por uma checagem de conteúdo adulto.",
+        "The images you upload, from shots to your avatar, and the frames of your clips go through a check for adult content.",
+        "Las imágenes que subes, de los shots al avatar, y los fotogramas de tus clips pasan por una revisión de contenido adulto.",
       ),
     },
     {
@@ -580,9 +580,9 @@ function Guidelines({
       reason: "SPOILER",
       title: "Spoilers",
       body: t(
-        "Avaliações, sessões e capturas que revelam a história levam a marcação de spoiler. Sem ela, a moderação pode marcar por você em vez de remover. Em comentários, avise antes de contar.",
-        "Reviews, sessions and screenshots that give the story away carry the spoiler mark. Without it, moderation can mark it for you instead of removing it. In comments, warn before telling.",
-        "Las reseñas, sesiones y capturas que revelan la historia llevan la marca de spoiler. Sin ella, moderación puede marcarla por ti en lugar de quitarla. En los comentarios, avisa antes de contar.",
+        "Avaliações, sessões, shots e clips que revelam a história levam a marcação de spoiler. Sem ela, a moderação pode marcar por você em vez de remover. Em comentários, avise antes de contar.",
+        "Reviews, sessions, shots and clips that give the story away carry the spoiler mark. Without it, moderation can mark it for you instead of removing it. In comments, warn before telling.",
+        "Las reseñas, sesiones, shots y clips que revelan la historia llevan la marca de spoiler. Sin ella, moderación puede marcarla por ti en lugar de quitarla. En los comentarios, avisa antes de contar.",
       ),
     },
     {

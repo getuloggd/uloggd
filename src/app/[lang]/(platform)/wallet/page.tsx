@@ -6,7 +6,7 @@ import { privatePageMetadata } from "@/server/seo/seo";
 export const metadata = privatePageMetadata;
 
 /**
- * The signed-in shortcut, mirroring `/reviews`, `/lists` and `/shots`: the
+ * The signed-in shortcut, mirroring `/reviews`, `/lists` and `/gallery`: the
  * sidebar points here and it forwards to the viewer's own wallet, so the URL
  * that ends up shared is always somebody's rather than "mine".
  */

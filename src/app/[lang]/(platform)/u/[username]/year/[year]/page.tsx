@@ -337,7 +337,7 @@ export default async function YearWrappedPage({ params }: Props) {
       social.screenshots > 0
         ? {
             icon: <Camera size={13} />,
-            label: t.screenshots,
+            label: t.gallery,
             value: social.screenshots.toLocaleString(lang),
           }
         : null,
@@ -471,9 +471,9 @@ export default async function YearWrappedPage({ params }: Props) {
           )}
           lead={tri(
             lang,
-            "Jogos, sessões, avaliações, listas e capturas visíveis para você aparecerão aqui.",
-            "Games, sessions, reviews, lists and screenshots visible to you will appear here.",
-            "Juegos, sesiones, reseñas, listas y capturas visibles para ti aparecerán aquí.",
+            "Jogos, sessões, avaliações, listas, shots e clips visíveis para você aparecerão aqui.",
+            "Games, sessions, reviews, lists, shots and clips visible to you will appear here.",
+            "Juegos, sesiones, reseñas, listas, shots y clips visibles para ti aparecerán aquí.",
           )}
         />
       ) : (
@@ -540,9 +540,9 @@ export default async function YearWrappedPage({ params }: Props) {
             <p>
               {tri(
                 lang,
-                "Sessões, avaliações, finalizações, listas, jornadas e capturas.",
-                "Sessions, reviews, finishes, lists, journeys and screenshots.",
-                "Sesiones, reseñas, finalizaciones, listas, jornadas y capturas.",
+                "Sessões, avaliações, finalizações, listas, jornadas, shots e clips.",
+                "Sessions, reviews, finishes, lists, journeys, shots and clips.",
+                "Sesiones, reseñas, finalizaciones, listas, jornadas, shots y clips.",
               )}
             </p>
             <div className="year-month-chart">

@@ -212,11 +212,11 @@ export function AboutPage({
     },
     {
       icon: Camera,
-      title: t("Capturas", "Screenshots", "Capturas"),
+      title: t("Galeria", "Gallery", "Galería"),
       body: t(
-        "Poste as imagens dos momentos que valeram a pena guardar.",
-        "Post pictures of the moments worth keeping.",
-        "Publica las imágenes de los momentos que valió la pena guardar.",
+        "Poste shots e clips de até um minuto dos momentos que valeram a pena guardar.",
+        "Post shots, and clips of up to a minute, of the moments worth keeping.",
+        "Publica shots y clips de hasta un minuto de los momentos que valió la pena guardar.",
       ),
     },
     {

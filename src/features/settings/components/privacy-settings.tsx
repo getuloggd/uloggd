@@ -1035,9 +1035,9 @@ export function PrivacySettings({
         )}
         description={tri(
           lang,
-          "Vale para avaliações, listas, capturas e sessões. Você sempre poderá remover qualquer comentário.",
-          "Applies to reviews, lists, screenshots, and sessions. You can always remove any comment.",
-          "Vale para reseñas, listas, capturas y sesiones. Siempre podrás quitar cualquier comentario.",
+          "Vale para avaliações, listas, shots, clips e sessões. Você sempre poderá remover qualquer comentário.",
+          "Applies to reviews, lists, shots, clips, and sessions. You can always remove any comment.",
+          "Vale para reseñas, listas, shots, clips y sesiones. Siempre podrás quitar cualquier comentario.",
         )}
       >
         <ScopePicker

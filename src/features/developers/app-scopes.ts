@@ -49,8 +49,9 @@ export const SCOPE_RESOURCES: ScopeResource[] = [
     write: true,
   },
   {
+    // The Galeria, shots and clips; the scope keeps its stored id.
     id: "screenshots",
-    label: ["Capturas", "Screenshots", "Capturas"],
+    label: ["Galeria", "Gallery", "Galería"],
     read: true,
     write: true,
   },

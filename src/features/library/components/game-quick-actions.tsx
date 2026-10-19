@@ -308,9 +308,9 @@ export function GameQuickActions({
               ),
               tri(
                 lang,
-                "avaliações e capturas",
-                "reviews and screenshots",
-                "reseñas y capturas",
+                "avaliações, shots e clips",
+                "reviews, shots and clips",
+                "reseñas, shots y clips",
               ),
             ]}
           />

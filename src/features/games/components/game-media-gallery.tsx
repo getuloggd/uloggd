@@ -56,8 +56,12 @@ export function gameMediaItems(
   ];
 }
 
+/**
+ * The viewer walks the trailers and the pictures, the game's media. Not
+ * "Galeria": that is the members' collection of shots and clips.
+ */
 function viewerTitle(lang: UiLang) {
-  return tri(lang, "Galeria do jogo", "Game gallery", "Galería del juego");
+  return tri(lang, "Mídia do jogo", "Game media", "Multimedia del juego");
 }
 
 function tileLabel(item: LightboxItem, lang: UiLang) {
@@ -161,8 +165,9 @@ export function GameMediaGallery({
       {gallery.length > 0 && (
         <section className="game-section game-gallery-section">
           <header className={gameSectionRowClass}>
+            {/* The pictures beside the trailers, in the Mídia tab. */}
             <h2 className={sectionTitleClass}>
-              {tri(lang, "Galeria", "Gallery", "Galería")}
+              {tri(lang, "Imagens", "Images", "Imágenes")}
             </h2>
             <small className={gameSectionCountClass}>{gallery.length}</small>
           </header>

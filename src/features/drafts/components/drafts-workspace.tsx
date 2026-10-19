@@ -316,9 +316,9 @@ export function DraftsWorkspace({
               }
               lead={tri(
                 lang,
-                "Ao escrever uma avaliação, uma sessão ou uma captura, ou ao criar uma lista ou uma premiação, use “Salvar rascunho” para continuar depois. Eles ficam aqui.",
-                "While writing a review, a session or a screenshot, or making a list or an awards edition, use “Save draft” to come back to it later. They wait here.",
-                "Al escribir una reseña, una sesión o una captura, o al crear una lista o unos premios, usa “Guardar borrador” para seguir después. Quedan aquí.",
+                "Ao escrever uma avaliação, uma sessão ou um shot, ou ao criar uma lista ou uma premiação, use “Salvar rascunho” para continuar depois. Eles ficam aqui.",
+                "While writing a review, a session or a shot, or making a list or an awards edition, use “Save draft” to come back to it later. They wait here.",
+                "Al escribir una reseña, una sesión o un shot, o al crear una lista o unos premios, usa “Guardar borrador” para seguir después. Quedan aquí.",
               )}
               role="status"
             />

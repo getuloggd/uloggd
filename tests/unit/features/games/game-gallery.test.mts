@@ -54,8 +54,11 @@ test("trailers are posters that open the viewer, not live players", () => {
   assert.doesNotMatch(html, /<iframe/);
   assert.match(html, /i\.ytimg\.com\/vi\/newTrailer2\/hqdefault\.jpg/);
   assert.match(html, /aria-label="Assistir Launch trailer"/);
-  // Trailers first, then the gallery: the order the viewer walks.
-  assert.ok(html.indexOf("Vídeos") < html.indexOf("Galeria"));
+  // Trailers first, then the pictures: the order the viewer walks.
+  assert.ok(html.indexOf("Vídeos") < html.indexOf("Imagens"));
+  // "Galeria" is the members' collection of shots and clips, never the
+  // game's own media.
+  assert.doesNotMatch(html, /Galeria/);
 });
 
 test("the viewer walks the newest trailer, the others, then the pictures", () => {

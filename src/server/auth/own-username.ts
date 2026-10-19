@@ -5,7 +5,7 @@ import { getAuthUser } from "@/server/auth/session";
 
 /**
  * The viewer's own username, for the signed-in shortcuts (`/library`,
- * `/lists`, `/reviews`, `/shots`, `/wallet`, `/awards`) that forward to the
+ * `/lists`, `/reviews`, `/gallery`, `/wallet`, `/awards`) that forward to the
  * viewer's own page.
  *
  * No `/me` answer is not the same as being signed out. A session whose `/me`
