@@ -498,7 +498,8 @@ export function ReportTarget({
       const height = Math.max(1, target.height ?? 9);
       // A clip plays here, from its poster, when the moderator presses play:
       // what is judged is the video, not a frame of it. The target carries
-      // the video's key, which `getMediaUrl` turns into its address.
+      // the video's key, which `getMediaUrl` turns into its address (and
+      // leaves an address as it is).
       const video =
         targetMedia(target) === "clip"
           ? (getMediaUrl(target.video_url) ?? null)
@@ -509,7 +510,7 @@ export function ReportTarget({
       const image = video ? (
         <video
           src={video}
-          poster={target.image_url ?? undefined}
+          poster={getMediaUrl(target.image_url) ?? undefined}
           controls
           playsInline
           preload="metadata"
