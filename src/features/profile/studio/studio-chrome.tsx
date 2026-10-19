@@ -21,6 +21,7 @@ import {
   panelWidthStyle,
   type PanelSide,
 } from "./studio-panels";
+import { toolbarGridClass } from "./studio-ui";
 import { usePanelResize } from "./use-panel-resize";
 import type { Notice } from "./use-studio";
 
@@ -67,7 +68,8 @@ export function MobileToolbar({
     <nav
       aria-label={tri(lang, "Ferramentas", "Tools", "Herramientas")}
       className={cn(
-        "grid flex-none grid-cols-[repeat(6,minmax(0,auto))] border-t border-line bg-panel px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))]",
+        "grid flex-none border-t border-line bg-panel px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))]",
+        toolbarGridClass,
         className,
       )}
     >

@@ -133,7 +133,12 @@ import {
   movedMessage,
   spansText,
 } from "./studio-text";
-import { panelHeadingClass } from "./studio-ui";
+import { StageSkeleton } from "./studio-skeleton";
+import {
+  panelHeadingClass,
+  stageFrameClass,
+  stageRoomClass,
+} from "./studio-ui";
 import { useCanvasDrag, type DragPayload } from "./use-canvas-drag";
 import {
   layoutKey,
@@ -478,7 +483,8 @@ export function StudioWorkspace({
     ? canvasFrame({ device, available, gutter, zoom: zoomChoice })
     : null;
   // Until the canvas's room is measured its content waits unseen, keeping
-  // its place: drawn at the wrong width it would jump into the frame.
+  // its place (drawn at the wrong width it would jump into the frame), and
+  // the stage shows the loading state's own drawing of it in its stead.
   const measured = available > 0;
 
   // What visitors see as a string once per published copy, the draft's once
@@ -1462,17 +1468,17 @@ export function StudioWorkspace({
               >
                 <div
                   ref={scrollerRef}
-                  // The gutter is kept even without a scrollbar: a scrollbar
-                  // that came and went would change the room, and with it the
-                  // zoom, and with that the height that made it come.
-                  className="min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-gutter:stable] lg:bg-page lg:p-4 xl:p-6"
+                  className={stageRoomClass}
                   onClick={deselect}
                 >
                   <div
                     ref={canvasRef}
                     className={cn(
-                      "min-h-full bg-canvas lg:mx-auto lg:overflow-clip lg:rounded-16 lg:border lg:border-line lg:shadow-[0_10px_40px_var(--shadow-soft)]",
-                      !measured && "invisible",
+                      stageFrameClass,
+                      // The frame itself is drawn from the first paint; the
+                      // page in it (StudioCanvas's `.profile-page`) waits
+                      // unseen under the skeleton until the room is known.
+                      !measured && "relative [&>.profile-page]:invisible",
                     )}
                     style={
                       frame
@@ -1485,6 +1491,9 @@ export function StudioWorkspace({
                     }
                     onClick={deselect}
                   >
+                    {!measured && (
+                      <StageSkeleton className="absolute inset-x-0 top-0" />
+                    )}
                     <StudioCanvas
                       layout={layout}
                       device={device}

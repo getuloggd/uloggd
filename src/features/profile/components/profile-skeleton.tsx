@@ -44,31 +44,47 @@ export function ProfileSkeleton({ layout: given }: { layout?: ProfileLayout }) {
       aria-busy="true"
       style={layoutPageStyle(layout.page)}
     >
-      {/* LayoutPage's two boxes without its `data-profile-layout`, which
-          names the real layout's root for the Studio and the specs. */}
-      <div className={layoutPageClass()}>
-        <div className={layoutStackClass(layout.page)}>
-          {layout.sections.map((section) => {
-            const placements = resolveSectionGrid(section);
-            return (
-              <LayoutSection key={section.id} section={section}>
-                {section.columns.map((column, index) => (
-                  <LayoutColumn
-                    key={column.id}
-                    section={section}
-                    placement={placements[index]}
-                  >
-                    {column.blocks.map((block) => (
-                      <Placeholder key={block.id} block={block} />
-                    ))}
-                  </LayoutColumn>
-                ))}
-              </LayoutSection>
-            );
-          })}
-        </div>
-      </div>
+      <ProfileLayoutSkeleton layout={layout} />
     </main>
+  );
+}
+
+/**
+ * The layout part of that drawing, without the page around it: the Studio
+ * draws it inside its own page box on the stage while the editor loads
+ * (`studio-skeleton.tsx`), so the profile it waits with is this one.
+ */
+export function ProfileLayoutSkeleton({
+  layout: given,
+}: {
+  layout?: ProfileLayout;
+}) {
+  const layout = given ?? defaultLayout();
+  return (
+    // LayoutPage's two boxes without its `data-profile-layout`, which names
+    // the real layout's root for the Studio and the specs.
+    <div className={layoutPageClass()}>
+      <div className={layoutStackClass(layout.page)}>
+        {layout.sections.map((section) => {
+          const placements = resolveSectionGrid(section);
+          return (
+            <LayoutSection key={section.id} section={section}>
+              {section.columns.map((column, index) => (
+                <LayoutColumn
+                  key={column.id}
+                  section={section}
+                  placement={placements[index]}
+                >
+                  {column.blocks.map((block) => (
+                    <Placeholder key={block.id} block={block} />
+                  ))}
+                </LayoutColumn>
+              ))}
+            </LayoutSection>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

@@ -232,7 +232,8 @@ for (const scope of ["lists", "people", "companies", "reviews"]) {
  * sync rebuilds, so the spec rebuilds it after handing out its shelves, and a
  * game case that cannot get its kind of game fails rather than skips.
  * Settings has its heading in a layout outside the loading boundary, so only
- * the shift applies there.
+ * the shift applies there. The Studio is outside the site's shell, so its
+ * skeleton is looked for in the whole window (`scope`).
  *
  * Desktop project only: it sets both widths itself, a phone's and a wide
  * window's.
@@ -341,6 +342,8 @@ async function handOver(
   path: string,
   landmarks: Landmark[],
   fold: string | null,
+  /** Where the route's skeleton is drawn: the platform's content, or the whole window for the editor. */
+  scope = ".platform-content",
 ) {
   const target = new URL(path, "http://localhost").pathname;
   // Every router prefetch on the page, from its start until it answers or
@@ -443,22 +446,23 @@ async function handOver(
     await expect
       .poll(
         () =>
-          page.evaluate((pathname) => {
-            if (location.pathname !== pathname) return "the old address";
-            const shown = [
-              ...document.querySelectorAll(
-                ".platform-content [aria-busy='true']",
-              ),
-            ].filter((node) => (node as HTMLElement).offsetParent !== null);
-            if (!shown.length) return "no skeleton";
-            return shown.some((node) => node.closest(".page-loading"))
-              ? "the platform's generic skeleton"
-              : "the route's skeleton";
-          }, target),
+          page.evaluate(
+            ([pathname, within]) => {
+              if (location.pathname !== pathname) return "the old address";
+              const shown = [
+                ...document.querySelectorAll(`${within} [aria-busy='true']`),
+              ].filter((node) => (node as HTMLElement).offsetParent !== null);
+              if (!shown.length) return "no skeleton";
+              return shown.some((node) => node.closest(".page-loading"))
+                ? "the platform's generic skeleton"
+                : "the route's skeleton";
+            },
+            [target, scope],
+          ),
         { message: `${target} shows its own skeleton`, timeout: 15_000 },
       )
       .toBe("the route's skeleton");
-    await stillAt(page, ".platform-content [aria-busy='true']:visible");
+    await stillAt(page, `${scope} [aria-busy='true']:visible`);
     for (const mark of landmarks) await stillAt(page, mark.skeleton);
     // Shifts count from here, two frames after the skeleton came to rest, so
     // the frame that swapped the start page for it is behind the line.
@@ -743,6 +747,15 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
     page: 'main[data-moderation]:not([aria-busy="true"]) > div > section:not([hidden])',
     edge: "top",
   };
+  // The profile's shortcuts on the Studio's stage: the skeleton's, then the
+  // canvas's own (inside the layout's root, so not the drawing the
+  // workspace shows until it has measured its room).
+  const studioStatsLandmark: Landmark = {
+    what: "the shortcuts on the stage",
+    skeleton: "main[data-studio-skeleton] .profile-stats",
+    page: "main[data-studio] [data-profile-layout] .profile-stats",
+    edge: "top",
+  };
   // The same element on both sides: the footer is the platform layout's, and
   // the hand-over only moves it.
   const footerLandmark: Landmark = {
@@ -759,6 +772,8 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
     /** A block that has to stay below the window on both sides. */
     fold?: string;
     widths?: { width: number; height: number }[];
+    /** Where its skeleton is drawn, when not in the platform's content. */
+    scope?: string;
   }[] = [
     {
       // The intro band, then the recent reviews under the community
@@ -918,6 +933,56 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
       landmarks: [moderationLandmark],
       fold: "footer.platform-footer",
     },
+    {
+      // The editor, full screen outside the site's shell, where its own
+      // skeleton (studio-skeleton.tsx) gives way to the workspace, which
+      // draws the same stage until it has measured its room. On a wide
+      // window: the palette's first category and the page's settings where
+      // the panels put them (the tab row, the "Blocos / Imagens" row, the
+      // search and the templates card above the one; the properties' row and
+      // the page's header above the other), and the profile's shortcuts on
+      // the stage, zoomed to the frame as the workspace zooms the page. The
+      // owner has never saved a layout, so the templates card is there.
+      name: "studio",
+      path: () => "/pt-BR/studio",
+      as: "owner",
+      scope: "body",
+      landmarks: [
+        {
+          what: "the palette's first category",
+          skeleton:
+            'main[data-studio-skeleton] [data-skeleton-category="identity"]',
+          page: 'main[data-studio] section[aria-labelledby="studio-insert-identity"]',
+          edge: "top",
+        },
+        {
+          what: "the page's settings",
+          skeleton: "main[data-studio-skeleton] [data-skeleton-panel-group]",
+          page: 'main[data-studio] aside[data-studio-panel="properties"] header + section',
+          edge: "top",
+        },
+        studioStatsLandmark,
+      ],
+      widths: [WIDE],
+    },
+    {
+      // On a phone the panels are sheets: the stage is the whole width, with
+      // no margin of its own, and the toolbar sits under it.
+      name: "studio on a phone",
+      path: () => "/pt-BR/studio",
+      as: "owner",
+      scope: "body",
+      landmarks: [
+        studioStatsLandmark,
+        {
+          what: "the toolbar",
+          skeleton: "main[data-studio-skeleton] [data-skeleton-toolbar]",
+          page: 'main[data-studio] nav[aria-label="Ferramentas"]',
+          edge: "top",
+        },
+      ],
+      widths: [PHONE],
+    },
   ];
 
   for (const route of routes)
@@ -941,6 +1006,7 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
           route.path(),
           route.landmarks,
           route.fold ?? null,
+          route.scope,
         );
         testInfo.annotations.push({
           type: "hand-over",

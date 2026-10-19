@@ -26,6 +26,31 @@ export const panelGroupClass =
 export const panelHeadingClass =
   "text-10 font-[650] tracking-[0.06em] text-muted uppercase";
 
+/**
+ * The stage: the room the canvas scrolls in and the frame the device is
+ * drawn in. The workspace and its loading state draw both with these, so
+ * the hand-over between them keeps every edge. The gutter is kept even
+ * without a scrollbar: a scrollbar that came and went would change the
+ * room, and with it the zoom, and with that the height that made it come.
+ */
+export const stageRoomClass =
+  "min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-gutter:stable] lg:bg-page lg:p-4 xl:p-6";
+
+export const stageFrameClass =
+  "min-h-full bg-canvas lg:mx-auto lg:overflow-clip lg:rounded-16 lg:border lg:border-line lg:shadow-[0_10px_40px_var(--shadow-soft)]";
+
+/**
+ * Room above the first section for its tab and the bar of a selected
+ * block, as `--studio-top` (the page box pads itself by it), and less of it
+ * in the preview, where neither is drawn.
+ */
+export const stageTopClass =
+  "[--studio-top:2.5rem] pointer-coarse:[--studio-top:3.75rem]";
+export const stagePreviewTopClass = "[--studio-top:1rem]";
+
+/** The bottom toolbar's columns: each as wide as its label while there is room. */
+export const toolbarGridClass = "grid-cols-[repeat(6,minmax(0,auto))]";
+
 export const overlayClass =
   "fixed inset-0 z-(--layer-dialog-backdrop) bg-(--overlay-scrim) backdrop-blur-[3px] transition-opacity duration-(--motion-enter) data-[ending-style]:opacity-0 data-[starting-style]:opacity-0";
 

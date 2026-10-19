@@ -62,6 +62,7 @@ import { hiddenEverywhere } from "./studio-blocks";
 import { previewSpans, spanDelta } from "./studio-geometry";
 import { MoveToMenu, SectionTemplateItems, SpansGlyph } from "./studio-menus";
 import { blockLabel, deviceName, spansText } from "./studio-text";
+import { stagePreviewTopClass, stageTopClass } from "./studio-ui";
 import type { DragPayload } from "./use-canvas-drag";
 
 /**
@@ -144,9 +145,7 @@ export function StudioCanvas({
       // unlayered and would beat a utility.
       className={cn(
         "profile-page",
-        preview
-          ? "[--studio-top:1rem]"
-          : "[--studio-top:2.5rem] pointer-coarse:[--studio-top:3.75rem]",
+        preview ? stagePreviewTopClass : stageTopClass,
       )}
       data-has-banner={banner ? true : undefined}
       data-dragging={dragActive || undefined}

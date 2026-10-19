@@ -527,7 +527,7 @@ export function UploadsGrid({
     return (
       <div className="grid grid-cols-3 gap-1.5" aria-hidden>
         {Array.from({ length: 3 }, (_, index) => (
-          <span key={index} className="skeleton-block aspect-video rounded-7" />
+          <span key={index} className="skeleton-block aspect-video rounded-8" />
         ))}
       </div>
     );
@@ -698,7 +698,7 @@ export function ScreenshotsGrid({
     return (
       <div className="grid grid-cols-3 gap-1.5" aria-hidden>
         {Array.from({ length: 6 }, (_, index) => (
-          <span key={index} className="skeleton-block aspect-video rounded-7" />
+          <span key={index} className="skeleton-block aspect-video rounded-8" />
         ))}
       </div>
     );
@@ -823,7 +823,7 @@ export function CoverSearch({
       ) : search.loading ? (
         <ul className="grid grid-cols-4 gap-1.5" aria-hidden>
           {Array.from({ length: 4 }, (_, index) => (
-            <li key={index} className="skeleton-block aspect-[3/4] rounded-7" />
+            <li key={index} className="skeleton-block aspect-[3/4] rounded-8" />
           ))}
         </ul>
       ) : search.results.length === 0 ? (

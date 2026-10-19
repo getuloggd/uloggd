@@ -1025,6 +1025,14 @@ test.describe("profile studio", () => {
       await expect(page.locator("[data-studio]")).toBeVisible({
         timeout: 20_000,
       });
+      // The stage is not blank while its room is unmeasured: it waits in
+      // the loading state's own drawing of the profile, in its frame.
+      await expect(
+        page.locator("[data-studio] [data-stage-skeleton]"),
+      ).toBeVisible();
+      await expect(
+        page.locator("[data-studio] [data-stage-skeleton] .profile-stats"),
+      ).toBeVisible();
       const tools = page.getByRole("navigation", { name: "Ferramentas" });
       if (phone) {
         await expect(page.locator("[data-studio-panel]")).toHaveCount(2);

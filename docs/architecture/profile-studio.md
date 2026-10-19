@@ -392,6 +392,26 @@ The public page's wait state (`profile-skeleton.tsx`) draws the default
 layout, as the route cannot know the profile's own, with the page's own
 frames and classes.
 
+The editor's wait state (`studio-skeleton.tsx`, the route's `loading.tsx`,
+which loads the profile stylesheet for it) is the workspace drawn in
+placeholders at the workspace's own measures: the bar with the device
+switch and its zoom; the palette's tab row, the "Blocos / Imagens" row, the
+search, the templates card and every category with its blocks from the
+registry; the properties' row and the page's header and settings; the
+phone's toolbar in its columns (`toolbarGridClass`); and the stage, in the
+workspace's own room and frame (`stageRoomClass`, `stageFrameClass`),
+holding the default profile drawn by `ProfileLayoutSkeleton` in a page box
+like the canvas's (`StageSkeleton`). The workspace measures its room before
+it can size the frame, so on a desktop the skeleton zooms without
+measuring: it is a query container as wide as the frame, and lays the page
+out at a desktop page's width (`DESKTOP_PAGE_WIDTH`) zoomed by the ratio of
+the two (`tan(atan2())` in CSS), as `canvasFrame` will. The workspace draws
+the same `StageSkeleton` over its unseen page until the room is measured,
+so the stage goes from the skeleton to the same drawing and then to the
+page, never through a blank frame. `skeleton-geometry.test.mts` holds the
+two to the same classes, and `loading-states.spec.ts` measures the
+hand-over at 390 and 1440.
+
 Everything a drag does has a non-drag equivalent: move up and down (which
 crosses into neighbouring columns), "Move to..." a column, the layers tree,
 and Alt+Arrow on a focused block. Column widths change by dragging a divider
@@ -407,8 +427,9 @@ up and, below it, while something is selected; a choice the owner makes is
 kept on that device in `localStorage` and wins over the defaults. The first
 paint does not wait for the script: the side panels, the phone toolbar and
 both forms of the exit button are drawn by the server and CSS shows the ones
-for the window, and the canvas stays unseen (keeping its place) until its
-room is measured, so nothing jumps into place. The canvas zooms to fit its
+for the window, and the page on the canvas stays unseen (keeping its place)
+until its room is measured, so nothing jumps into place; meanwhile the frame
+shows the loading state's drawing of the stage in its stead (below). The canvas zooms to fit its
 room by default (`canvasFrame` in `studio-geometry.ts`, rounded down so the
 frame never needs a scrollbar it would then make room for) or at a fixed
 100, 75 or 50%, where it scrolls sideways and a drag scrolls it on both axes.

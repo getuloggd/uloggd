@@ -164,6 +164,16 @@ export function pageGutter(device: Device, page: Pick<LayoutPage, "width">) {
 /** The frame's own border, around the page and its margins. */
 export const FRAME_BORDER = 1;
 
+/**
+ * A desktop page at its narrowest, its margins included (1024 and 2 x 32):
+ * what a fitted desktop frame holds inside its border when the room is
+ * narrower than a desktop. The stage's loading state lays the default
+ * profile out at this width and zooms it to the frame, as `canvasFrame`
+ * zooms the page once the room is measured.
+ */
+export const DESKTOP_PAGE_WIDTH =
+  DEVICE_WIDTH.desktop + 2 * pageGutter("desktop", { width: "standard" });
+
 /** How the desktop canvas is scaled: to fit its room, or at a fixed size. */
 export type ZoomChoice = "fit" | 1 | 0.75 | 0.5;
 
