@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
-  The CI checks, run locally on Windows: what .github/workflows/checks.yml
-  and .github/workflows/qirvox.yml run, in the same order, stopping at the
-  first failure.
+  The CI checks, run locally on Windows: what .github/workflows/checks.yml,
+  .github/workflows/qirvox.yml and .github/workflows/media-native.yml run,
+  stopping at the first failure.
 
 .DESCRIPTION
   checks.yml (Ubuntu, Node 22):
@@ -12,25 +12,31 @@
   qirvox.yml (Linux x64 and Windows x64):
     cargo fmt --check, clippy -D warnings, cargo test,
     the Node-API module built (napi), loaded from Node, and npm test
+  media-native.yml (Linux x64 and Windows x64):
+    cargo fmt --check, clippy -D warnings, cargo test, the uloggd-media
+    module built, its self-test, and its node test. Run first here, so the
+    unit suite runs against this commit's module, as deploy.yml does.
 
-  Here the Qirvox job runs as its Windows x64 leg. Its Linux leg is cross
-  compiled with -Linux (zig): built and inspected, but not loaded, since that
-  needs Linux. See docs/operations/local-ci-and-deploy.md for what differs
-  from GitHub Actions.
+  Here the Qirvox and uloggd-media jobs run as their Windows x64 legs. Their
+  Linux legs are cross compiled with -Linux (zig): built and inspected, but
+  not loaded, since that needs Linux. See
+  docs/operations/local-ci-and-deploy.md for what differs from GitHub
+  Actions.
 
 .PARAMETER Install
   Run `npm ci` first (and in qirvox/node), as CI does on a clean checkout.
   Off by default: it reinstalls node_modules.
 
 .PARAMETER Skip
-  Steps to leave out: app, build, qirvox, examples. deploy.ps1 uses this to
+  Steps to leave out: app, build, qirvox, media, examples. deploy.ps1 uses this to
   run the checks its own workflow runs and build once, in the packager.
   examples is the Arcade verifier examples' conformance run, Python only as
   in CI: required when ARCADE_EXAMPLES_PYTHON names an interpreter, else
   skipped by itself when no Python here has cryptography.
 
 .PARAMETER Linux
-  Also cross compile the Linux Qirvox module and inspect it.
+  Also cross compile the Linux Qirvox and uloggd-media modules and inspect
+  them.
 
 .EXAMPLE
   npm run ci:local
@@ -38,7 +44,7 @@
 #>
 param(
   [switch]$Install,
-  [ValidateSet("app", "build", "qirvox", "examples")][string[]]$Skip = @(),
+  [ValidateSet("app", "build", "qirvox", "media", "examples")][string[]]$Skip = @(),
   [switch]$Linux
 )
 
@@ -48,6 +54,26 @@ Set-Location $script:Root
 $major = [int]((& node --version).TrimStart("v").Split(".")[0])
 if ($major -ne 22) {
   Write-Host "note: Node $major here; the workflows use Node 22" -ForegroundColor Yellow
+}
+
+if ($Skip -notcontains "media") {
+  Push-Location (Join-Path $script:Root "media-native")
+  try {
+    Invoke-Step "media-native: cargo fmt --check" { cargo fmt --all --check }
+    Invoke-Step "media-native: cargo clippy -D warnings" { cargo clippy --release --workspace --all-targets -- -D warnings }
+    Invoke-Step "media-native: cargo test" { cargo test --release --workspace }
+  } finally { Pop-Location }
+  Invoke-Step "media-native: module build (win32-x64)" { npm run media:native:build }
+  Push-Location (Join-Path $script:Root "media-native\node")
+  try {
+    Invoke-Step "media-native: module loads and decodes" {
+      # Single quotes inside: Windows PowerShell 5.1 strips double quotes
+      # from arguments passed to native programs.
+      node -e "console.log('self test', require('./index.js').selfTest())"
+    }
+    Invoke-Step "media-native/node npm test" { npm test }
+  } finally { Pop-Location }
+  if ($Linux) { Invoke-Step "media-native: cross build (linux-x64-gnu)" { Build-LinuxMediaNative } }
 }
 
 if ($Skip -notcontains "app") {

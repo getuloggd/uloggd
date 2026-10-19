@@ -8,13 +8,15 @@
  * C decoders (libvpx, openh264) are compiled from vendored sources by the
  * crates themselves.
  *
- * --linux, on Windows: the module for the Square Cloud server (Linux x64,
- * glibc), cross compiled with zig through cargo-zigbuild, the toolchain
- * Install-CrossToolchain (scripts/local/common.ps1) keeps under
- * .migration-artifacts/tools/cross-venv, then checked as an ELF object that
- * exports the Node-API entry, links nothing but glibc and needs no newer
- * glibc than Qirvox's (scripts/deploy/check-linux-addon.mjs). On Linux it
- * is the ordinary build.
+ * --linux: the module for the Square Cloud server (Linux x64, glibc), built
+ * with zig through cargo-zigbuild, from Windows (deploy:local) and on Linux
+ * (the deploy workflow) alike. zig links openh264's C++ runtime into the
+ * module, so it needs nothing from the server but glibc, and builds against
+ * an old glibc: one recipe, one artifact, whatever machine builds it. The
+ * toolchain is the one Install-CrossToolchain (scripts/local/common.ps1)
+ * keeps under .migration-artifacts/tools/cross-venv; the workflows create
+ * the same virtualenv with the same pinned versions. The result is checked
+ * from its ELF tables (scripts/deploy/check-linux-addon.mjs).
  */
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync } from "node:fs";
@@ -23,30 +25,33 @@ import { delimiter, join } from "node:path";
 const root = join(import.meta.dirname, "..", "..");
 const workspace = join(root, "media-native");
 const linux = process.argv.includes("--linux");
-const cross = linux && process.platform !== "linux";
 
 // Qirvox's zig-built module needs glibc 2.30 and runs on the replicas; this
 // one may not ask for more.
-const MAX_CROSS_GLIBC = "2.30";
+const MAX_GLIBC = "2.30";
 
 function cargo(args, env = process.env) {
   execFileSync("cargo", args, { cwd: workspace, stdio: "inherit", env });
 }
 
-if (cross) {
+if (linux) {
+  const windows = process.platform === "win32";
   const tools = join(
     root,
     ".migration-artifacts",
     "tools",
     "cross-venv",
-    "Scripts",
+    windows ? "Scripts" : "bin",
   );
-  if (
-    !existsSync(join(tools, "cargo-zigbuild.exe")) ||
-    !existsSync(join(tools, "zig.cmd"))
-  )
+  const zigbuild = join(
+    tools,
+    windows ? "cargo-zigbuild.exe" : "cargo-zigbuild",
+  );
+  // On Windows zig is the zig.cmd wrapper Install-CrossToolchain writes; on
+  // Linux cargo-zigbuild runs the virtualenv's `python3 -m ziglang`.
+  if (!existsSync(zigbuild) || (windows && !existsSync(join(tools, "zig.cmd"))))
     throw new Error(
-      `zig and cargo-zigbuild are missing from ${tools}: run npm run ci:local -- -Linux once, which installs them`,
+      `zig and cargo-zigbuild are missing from ${tools}: run npm run ci:local -- -Linux once on Windows, or create the virtualenv as .github/workflows/media-native.yml does`,
     );
   const env = {
     ...process.env,
@@ -83,25 +88,22 @@ if (cross) {
       join(root, "scripts", "deploy", "check-linux-addon.mjs"),
       target,
       "--max-glibc",
-      MAX_CROSS_GLIBC,
+      MAX_GLIBC,
     ],
     { stdio: "inherit" },
   );
   console.log(`wrote ${target}`);
 } else {
+  // index.js loads a module for linux-x64 and win32-x64 only.
+  if (process.platform !== "win32")
+    throw new Error(
+      "on Linux build with --linux (the module is linked by zig, see above); there is no build for other platforms",
+    );
   cargo(["build", "--release", "-p", "uloggd-media-node"]);
-  const built = {
-    win32: "uloggd_media_node.dll",
-    darwin: "libuloggd_media_node.dylib",
-    linux: "libuloggd_media_node.so",
-  }[process.platform];
-  if (!built) throw new Error(`no build rule for ${process.platform}`);
-  const abi = { win32: "-msvc", linux: "-gnu", darwin: "" }[process.platform];
-  const target = join(
-    workspace,
-    "node",
-    `uloggd-media.${process.platform}-${process.arch}${abi}.node`,
+  const target = join(workspace, "node", "uloggd-media.win32-x64-msvc.node");
+  copyFileSync(
+    join(workspace, "target", "release", "uloggd_media_node.dll"),
+    target,
   );
-  copyFileSync(join(workspace, "target", "release", built), target);
   console.log(`wrote ${target}`);
 }

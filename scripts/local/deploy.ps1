@@ -19,9 +19,10 @@
   8. Asks for the commit to be typed back. Nothing is uploaded before that.
   9. The rolling deploy of scripts/deploy/replicas.mjs, the workflow's own,
      in two calls: the first replica alone, then, once its search answers
-     through Qirvox (the Linux module loaded), the others. The module is
-     cross compiled here and cannot be loaded on Windows; this is where it
-     is first loaded, on one replica, before the rest are touched.
+     through Qirvox and its clips are ready (both Linux modules loaded, the
+     uloggd-media one having decoded its self test), the others. The modules
+     are cross compiled here and cannot be loaded on Windows; this is where
+     they are first loaded, on one replica, before the rest are touched.
 
   -DryRun stops after step 7: everything is built and checked, nothing is
   uploaded and nothing is asked.
@@ -118,7 +119,8 @@ Invoke-Step "archive" {
   if ($LASTEXITCODE -ne 0) { throw "tar could not write the archive" }
   $listing = & "$env:SystemRoot\System32\tar.exe" -t -f $archive
   foreach ($needed in ".next/standalone/node_modules/@aws-sdk/client-s3/dist-cjs/index.js",
-    ".next/standalone/build-info.json", ".next/standalone/qirvox/node/qirvox.linux-x64-gnu.node") {
+    ".next/standalone/build-info.json", ".next/standalone/qirvox/node/qirvox.linux-x64-gnu.node",
+    ".next/standalone/media-native/node/uloggd-media.linux-x64-gnu.node") {
     if ($listing -notcontains $needed) { throw "the archive lacks $needed" }
   }
   $size = (Get-Item $archive).Length
@@ -182,22 +184,26 @@ $env:SQUARE_APPLICATION_IDS = $first
 Invoke-Step "deploy the first replica" { node scripts/deploy/replicas.mjs deploy $archive }
 
 if (-not $SkipSearchCheck) {
-  Invoke-Step "search on the first replica answers through Qirvox" {
+  Invoke-Step "search on the first replica answers through Qirvox, and its clips are ready" {
     $address = ($script:plan | Where-Object { $_ -match '^\s+1\.' } | Select-Object -First 1) -replace '^.*address=', ''
     if (-not $address -or $address -eq "none") { throw "no address for the first replica in the plan" }
     $deadline = (Get-Date).AddMinutes(10)
     $last = ""
     while ($true) {
-      $search = $null
-      try { $search = (Invoke-RestMethod -TimeoutSec 15 -Uri "https://$address/api/health/replica").checks.search } catch {}
-      $state = if ($search) { "$($search.engine)/$($search.index)" } else { "no answer" }
+      $checks = $null
+      try { $checks = (Invoke-RestMethod -TimeoutSec 15 -Uri "https://$address/api/health/replica").checks } catch {}
+      $search = if ($checks) { $checks.search } else { $null }
+      $state = if ($search) { "$($search.engine)/$($search.index), clips $($checks.clips)" } else { "no answer" }
       if ($state -ne $last) { Write-Host "search: $state" }
       $last = $state
-      if ($search -and $search.engine -eq "qirvox" -and $search.index -eq "ready") { break }
+      if ($checks -and $checks.clips -eq $false) {
+        throw "the uloggd-media module did not load or decode on the first replica (clip uploads are refused there). The other replicas were not touched."
+      }
+      if ($search -and $search.engine -eq "qirvox" -and $search.index -eq "ready" -and $checks.clips -eq $true) { break }
       if ($search -and $search.index -eq "failed") {
         throw "Qirvox failed to load on the first replica (search falls back to PostgreSQL there). The other replicas were not touched."
       }
-      if ((Get-Date) -gt $deadline) { throw "search did not become qirvox/ready within 10 minutes ($state). The other replicas were not touched." }
+      if ((Get-Date) -gt $deadline) { throw "search did not become qirvox/ready with clips ready within 10 minutes ($state). The other replicas were not touched." }
       Start-Sleep -Seconds 10
     }
   }

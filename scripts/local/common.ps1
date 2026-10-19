@@ -1,6 +1,7 @@
 # Shared by scripts/local/ci.ps1 and scripts/local/deploy.ps1: running a step
 # the way a CI job does (stop at the first failure, say how long it took),
-# and building the Qirvox module for the Linux server from Windows.
+# and building the Node-API modules for the Linux server from Windows
+# (Qirvox and uloggd-media).
 #
 # Windows PowerShell 5.1 compatible. Messages are ASCII on purpose: 5.1 reads
 # a script without a byte order mark in the system code page.
@@ -51,29 +52,35 @@ function Get-GitBash {
   return (Resolve-Path $bash).Path
 }
 
-# The Node-API module for the Square Cloud server (Linux x64, glibc), cross
-# compiled from Windows with zig (napi build --cross-compile, which runs
-# cargo-zigbuild). zig and cargo-zigbuild live in a private virtualenv under
-# .migration-artifacts (ignored by git), created on first use. This replaces
-# the deploy workflow's native Linux build; what it cannot replace is loading
-# the module on Linux, which deploy.ps1 checks on the first replica instead.
-function Build-LinuxQirvox {
-  $venv = Join-Path $script:Root ".migration-artifacts\tools\cross-venv"
-  $scripts = Join-Path $venv "Scripts"
-  if (-not (Test-Path (Join-Path $scripts "cargo-zigbuild.exe"))) {
+# zig and cargo-zigbuild, which cross compile the Node-API modules for the
+# Square Cloud server (Linux x64, glibc) from Windows. They live in a private
+# virtualenv under .migration-artifacts (ignored by git), created on first
+# use; scripts/media-native/build-native.mjs looks for them there too.
+$script:CrossTools = Join-Path $script:Root ".migration-artifacts\tools\cross-venv\Scripts"
+function Install-CrossToolchain {
+  $venv = Split-Path -Parent $script:CrossTools
+  if (-not (Test-Path (Join-Path $script:CrossTools "cargo-zigbuild.exe"))) {
     Write-Host "creating the cross-compilation toolchain (zig, cargo-zigbuild) in $venv"
-    & py -m venv $venv
+    & py -m venv $venv | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "could not create the virtualenv (is Python installed?)" }
-    & (Join-Path $scripts "python.exe") -m pip install --quiet ziglang cargo-zigbuild
+    & (Join-Path $script:CrossTools "python.exe") -m pip install --quiet ziglang==0.16.0 cargo-zigbuild==0.23.4 | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "could not install ziglang and cargo-zigbuild" }
   }
-  $zig = Join-Path $scripts "zig.cmd"
+  $zig = Join-Path $script:CrossTools "zig.cmd"
   if (-not (Test-Path $zig)) {
     Set-Content -Path $zig -Encoding Ascii -Value '@"%~dp0python.exe" -m ziglang %*'
   }
   & rustup target add x86_64-unknown-linux-gnu | Out-Null
+}
+
+# The Qirvox module for the server, cross compiled with zig (napi build
+# --cross-compile, which runs cargo-zigbuild). This replaces the deploy
+# workflow's native Linux build; what it cannot replace is loading the module
+# on Linux, which deploy.ps1 checks on the first replica instead.
+function Build-LinuxQirvox {
+  Install-CrossToolchain
   $previous = $env:PATH
-  $env:PATH = "$scripts;$env:PATH"
+  $env:PATH = "$script:CrossTools;$env:PATH"
   Push-Location (Join-Path $script:Root "qirvox\node")
   try {
     & npx napi build --platform --release --target x86_64-unknown-linux-gnu --cross-compile --no-js
@@ -109,4 +116,17 @@ function Test-LinuxQirvox {
     ForEach-Object { [version]$_.Groups[1].Value } | Sort-Object -Unique
   $newest = ($glibc | Select-Object -Last 1)
   Write-Host "qirvox.linux-x64-gnu.node: ELF x86-64, Node-API entry present, needs glibc $newest"
+}
+
+# uloggd-media's module for the server (media-native/), cross compiled the
+# same way by scripts/media-native/build-native.mjs, which then checks it from
+# the ELF tables (scripts/deploy/check-linux-addon.mjs): an x86-64 shared
+# object exporting the Node-API entry, linking glibc alone (its C++ runtime is
+# inside it), and needing no newer glibc than Qirvox's 2.30. Loading it is
+# left to the first replica, as for Qirvox: deploy.ps1 waits for that
+# replica's health to report clips ready.
+function Build-LinuxMediaNative {
+  Install-CrossToolchain
+  & node (Join-Path $script:Root "scripts\media-native\build-native.mjs") --linux
+  if ($LASTEXITCODE -ne 0) { throw "uloggd-media cross build failed" }
 }

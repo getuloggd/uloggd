@@ -43,6 +43,9 @@ src/integrations/igdb/igdb-client.js
 .next/standalone/node_modules/@img/sharp-linux-x64/lib
 .next/standalone/qirvox/node/index.js
 .next/standalone/qirvox/node/qirvox.linux-x64-gnu.node
+.next/standalone/media-native/node/index.js
+.next/standalone/media-native/node/package.json
+.next/standalone/media-native/node/uloggd-media.linux-x64-gnu.node
 '
 for entry in $required; do
   if [ ! -e "square-deploy/${entry}" ]; then
@@ -63,6 +66,7 @@ if ! head -c 4 square-deploy/.next/standalone/qirvox/node/qirvox.linux-x64-gnu.n
   echo 'verify-deploy-tree: the packaged Qirvox module is not an ELF object' >&2
   exit 1
 fi
+node scripts/deploy/check-linux-addon.mjs square-deploy/.next/standalone/media-native/node/uloggd-media.linux-x64-gnu.node --max-glibc 2.30
 # A path recorded with Windows separators is a file name with backslashes on
 # Linux: the cache handler built that way took every request down.
 node -e '

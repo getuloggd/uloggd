@@ -162,6 +162,19 @@ if [ ! -f "${root}/qirvox/node/qirvox.linux-x64-gnu.node" ]; then
 fi
 mkdir -p "${qirvox_dir}"
 cp "${root}/qirvox/node/index.js" "${root}/qirvox/node/package.json" "${root}/qirvox/node/qirvox.linux-x64-gnu.node" "${qirvox_dir}/"
+# uloggd-media's Node-API module (clip validation, remuxing and keyframe
+# decoding), linked by zig: npm run media:native:build -- --linux, which the
+# deploy workflow and deploy:local (ci.ps1 -Linux) run. The app loads it from
+# media-native/node beside the standalone server, as it loads Qirvox. Without
+# it every clip upload fails while the rest of the site works, so a deploy
+# without it stops here.
+media_dir="${out}/.next/standalone/media-native/node"
+if [ ! -f "${root}/media-native/node/uloggd-media.linux-x64-gnu.node" ]; then
+  echo "package-square: media-native/node/uloggd-media.linux-x64-gnu.node is missing; build it with npm run media:native:build -- --linux" >&2
+  exit 1
+fi
+mkdir -p "${media_dir}"
+cp "${root}/media-native/node/index.js" "${root}/media-native/node/package.json" "${root}/media-native/node/uloggd-media.linux-x64-gnu.node" "${media_dir}/"
 
 # What this artifact is, read by /api/health/replica and the logs so replicas
 # running different builds can be told apart. Written once here: every

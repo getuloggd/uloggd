@@ -309,7 +309,7 @@ async function status(list, expected = null) {
     const answer = await health(replica);
     reports.push({ name: replica.name, commit: answer?.build?.commit ?? null });
     console.log(
-      `${replica.name}: ${answer?.status ?? "no answer"}, build ${String(answer?.build?.commit ?? "?").slice(0, 8)}, search ${answer?.checks?.search?.engine ?? "?"}/${answer?.checks?.search?.index ?? "-"}, cluster ${answer?.instance?.cluster ?? "?"}`,
+      `${replica.name}: ${answer?.status ?? "no answer"}, build ${String(answer?.build?.commit ?? "?").slice(0, 8)}, search ${answer?.checks?.search?.engine ?? "?"}/${answer?.checks?.search?.index ?? "-"}, clips ${answer?.checks?.clips ?? "-"}, cluster ${answer?.instance?.cluster ?? "?"}`,
     );
   }
   const silent = reports.filter((r) => !r.commit).map((r) => r.name);
