@@ -53,10 +53,21 @@ Files never change: a new poster is a new key, and a different video is a new cl
 
 Square's prefix rules do not apply to S3 writes, so the layout is held by code and by the database (migration 0136):
 
-- A video extension is accepted only under `clips/`: the video key's own check (`valid_clip_video_key`: the owner's prefix, a UUID, `webm` or `mp4`, the extension the row's container) is the only one that takes one. A poster or thumbnail is `valid_media_reference(..., 'clips')`, AVIF or WebP, never a remote address. A shot's keys stay under `screenshots/`.
+- A video extension is accepted only under `clips/`: the video key's own check (`valid_clip_video_key`: the owner's prefix, a UUID, `webm` or `mp4`, the extension the row's container) is the only one that takes one. A clip's poster is an AVIF and its thumbnail a WebP, each `valid_media_reference(..., 'clips')` with its extension pinned by the row's check, never a remote address. A shot's keys stay under `screenshots/`, either picture extension, as before.
 - Every account holds at most 300 clips and 1 GiB of video, and publishes at most 10 clips in 24 hours, counted by the database for every writer (`clip_quota_total`, `clip_quota_daily`; [database](../architecture/database.md)). With the poster and thumbnail limits of a screenshot, an account's clips take at most about 1 GiB plus 300 posters and thumbnails.
-- Cleanup needs nothing of its own: deleting a clip (by its owner, by erasure or with the account) queues all three keys, the queue accepts a video key, and `media_is_referenced` keeps any file a row still names, so `drainMediaCleanup` and `npm run media:cleanup` remove them like any other key. A replica still on the build before clips cannot resolve or delete a `clips/` key; during a roll such keys wait in the queue for the new build.
+- Cleanup needs nothing of its own: deleting a clip (by its owner, by erasure or with the account) queues all three keys, the queue accepts a video key, and `media_is_referenced` keeps any file a row still names, so `drainMediaCleanup` and `npm run media:cleanup`, on a build that knows `clips/`, remove them like any other key.
 - The thumbnail backfill takes shots only: a clip's thumbnail is made at upload, from its poster.
+
+### Builds before clips: the roll and a rollback
+
+A build before clips does not know the `clips/` prefix: neither its `MEDIA_KEY` (`src/features/media/media-url.ts`) nor its `OWN_MEDIA_PREFIX` (`src/integrations/square/blob-storage-core.ts`) names it. Wherever such a build serves (the replica not yet replaced while the clips release rolls, or every replica after a rollback past it):
+
+- It cannot resolve a clip's poster or thumbnail to a URL, so it renders the bare key as a relative address: a broken picture where the clip should be, and the bare key in its `/api/v1` answers.
+- Its cleanup drain (`drainMediaCleanup`, after any mutation it serves, and `npm run media:cleanup` from a checkout before clips) takes the oldest queued keys whoever queued them, asks `media_is_referenced`, hands an unnamed `clips/` key to `removeImage`, which returns without deleting a prefix it does not own, and then deletes the queue row as if the file were gone. The video, poster and thumbnail of a clip deleted while such a build drains stay in Blob, named by no row. Nothing waits in the queue for the new build: the rows are gone.
+
+The window is the roll that ships clips (minutes, and clips exist only once a replica on the new build has published one) plus any rollback past that build, during which every clip deleted (by its owner, by erasure or with an account) can leave its three files behind. Nothing that should be kept is lost; the cost is unnamed objects, at most 7 MiB of video plus a poster and a thumbnail per clip.
+
+The recovery, once every replica is back on a build that knows `clips/`, is a sweep: list the bucket under `clips/` and remove each object older than an hour that `public.media_is_referenced` does not name, through the same `removeImage` the queue uses. The age guard leaves alone the files of an upload in flight, which are stored before their row commits. No script for it exists yet; write it under `scripts/media` when a rollback past clips has happened, and run it from the workstation like the other `media:*` scripts (it writes production).
 
 ## Storage and references
 

@@ -77,7 +77,9 @@ exactly what it was, with every video column null. A clip has `video_url`,
 (`numeric(5,2)`, above 0 and at most 60); VP9 and Opus go only in WebM,
 H.264 and AAC only in MP4, and the key's extension is its container. Its
 `image_url` is the poster and its thumbnail (required) the poster's 640 px
-WebP, both owned keys under its `clips/` prefix and never a remote address;
+WebP, both owned keys under its `clips/` prefix and never a remote address,
+the checks pinning the poster to `.avif` and the thumbnail to `.webp` (a
+shot keeps either extension for both);
 `width` and `height` are the video's display size. The video key is
 `clips/<owner>/<uuid>.webm|mp4`, checked by `valid_clip_video_key`, the one
 check that accepts a video extension: `valid_media_reference` was not

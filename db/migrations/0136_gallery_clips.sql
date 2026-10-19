@@ -16,13 +16,14 @@
 --     has every video column null. A video row has all of them but the audio
 --     codec, VP9 only in WebM and H.264 only in MP4, Opus only in WebM and
 --     AAC only in MP4, and a video key whose extension is its container.
---     Its `image_url` is the poster and its thumbnail (required) the 640 px
---     WebP of the poster, both under the owner's `clips/` prefix; `width`
---     and `height` are the video's display size.
+--     Its `image_url` is the poster (AVIF) and its thumbnail (required) the
+--     640 px WebP of the poster, both under the owner's `clips/` prefix;
+--     `width` and `height` are the video's display size.
 --  2. Keys. A shot's picture and thumbnail stay
 --     `valid_media_reference(..., 'screenshots')`; a clip's poster and
 --     thumbnail are `valid_media_reference(..., 'clips')`, never a remote
---     address. The video key has a check of its own,
+--     address, the poster `.avif` and the thumbnail `.webp`, as the
+--     pipeline names them. The video key has a check of its own,
 --     `public.valid_clip_video_key`: `clips/<owner>/<uuid>.webm|mp4` and
 --     nothing else, so no other prefix ever accepts a video extension.
 --  3. Cleanup. `clips` joins the prefix lists (`enqueue_old_media`, the
@@ -58,10 +59,20 @@
 -- The build running before this one keeps working: it inserts captures
 -- without the new columns (an image, by default), reads only the columns it
 -- names, and every function it calls keeps its signature and its answers
--- for images. Clips appear only once the build that writes them is live; a
--- replica still on the old build during the roll shows a clip as its poster
--- (it cannot resolve a `clips/` key to a URL, nor delete one from Blob: such
--- keys wait in the queue for the new build).
+-- for images. Clips appear only once the build that writes them is live.
+-- A build before clips that meets one (the replica not yet replaced during
+-- the roll, or every replica after a rollback past the clips build) does
+-- not know the `clips/` prefix. Its MEDIA_KEY resolves neither the poster
+-- nor the thumbnail to a URL, so the page gets the bare key as a relative
+-- address: a broken picture. Its cleanup drain takes the oldest queued keys
+-- whoever queued them, hands an unnamed `clips/` key to removeImage, which
+-- returns without deleting a prefix it does not own, and then deletes the
+-- queue row as if the file were gone. So the video, poster and thumbnail of
+-- a clip deleted in that window stay in Blob, named by no row. The window
+-- is the roll (minutes; clips are only created through the new build) plus
+-- any rollback past it. The recovery is a sweep of the `clips/` objects
+-- that media_is_referenced does not name (docs/operations/square-blob-media.md,
+-- "Builds before clips").
 --
 -- Locks. The file takes ACCESS EXCLUSIVE on public.screenshots,
 -- public.media_delete_queue and public.media_migrations until the COMMIT,
@@ -266,14 +277,17 @@ BEGIN
   END IF;
 
   -- The picture and its thumbnail, by kind. A shot's are what they were
-  -- (the legacy ImgChest addresses included, for the picture); a clip's
-  -- poster and thumbnail are owned keys under its clips/ prefix. Replaced
-  -- under the same names, once.
+  -- (the legacy ImgChest addresses included, for the picture, and either
+  -- picture extension for both); a clip's poster and thumbnail are owned
+  -- keys under its clips/ prefix, the poster an AVIF and the thumbnail a
+  -- WebP, as the pipeline makes them. Replaced under the same names, once:
+  -- the extension each one pins marks the definition this file writes (no
+  -- earlier definition of either check names one).
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
      WHERE conname = 'screenshots_image_url_check'
        AND conrelid = 'public.screenshots'::regclass
-       AND pg_get_constraintdef(oid) LIKE '%clips%'
+       AND pg_get_constraintdef(oid) LIKE '%avif%'
   ) THEN
     ALTER TABLE public.screenshots DROP CONSTRAINT IF EXISTS screenshots_image_url_check;
     ALTER TABLE public.screenshots ADD CONSTRAINT screenshots_image_url_check
@@ -281,6 +295,7 @@ BEGIN
         image_url IS NULL
         OR CASE WHEN media_kind = 'video'
              THEN image_url !~ '^https://'
+                  AND image_url ~ '\.avif$'
                   AND public.valid_media_reference(image_url, profile_id, 'clips')
              ELSE public.valid_media_reference(image_url, profile_id, 'screenshots')
            END
@@ -290,15 +305,18 @@ BEGIN
     SELECT 1 FROM pg_constraint
      WHERE conname = 'screenshots_thumbnail_url_check'
        AND conrelid = 'public.screenshots'::regclass
-       AND pg_get_constraintdef(oid) LIKE '%clips%'
+       AND pg_get_constraintdef(oid) LIKE '%webp%'
   ) THEN
     ALTER TABLE public.screenshots DROP CONSTRAINT IF EXISTS screenshots_thumbnail_url_check;
     ALTER TABLE public.screenshots ADD CONSTRAINT screenshots_thumbnail_url_check
       CHECK (
         thumbnail_url IS NULL
         OR (thumbnail_url !~ '^https://'
-            AND public.valid_media_reference(thumbnail_url, profile_id,
-                  CASE WHEN media_kind = 'video' THEN 'clips' ELSE 'screenshots' END))
+            AND CASE WHEN media_kind = 'video'
+                  THEN thumbnail_url ~ '\.webp$'
+                       AND public.valid_media_reference(thumbnail_url, profile_id, 'clips')
+                  ELSE public.valid_media_reference(thumbnail_url, profile_id, 'screenshots')
+                END)
       ) NOT VALID;
   END IF;
 END

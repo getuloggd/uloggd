@@ -191,6 +191,19 @@ async function quotaOf(tx: Tx, owner: string) {
   return row;
 }
 
+/** $2 clips of $1, of $3 bytes each; run in replica mode (below). */
+const SEED_CLIPS = `insert into public.screenshots
+    (profile_id, igdb_id, game_slug, width, height, media_kind, image_url,
+     thumbnail_url, thumbnail_width, thumbnail_height, video_url,
+     video_container, video_codec, audio_codec, duration_ms, video_bytes,
+     frame_rate)
+  select $1::uuid, 7403, 'seed-game', 1280, 720, 'video',
+         'clips/' || $1::uuid || '/' || gen_random_uuid() || '.avif',
+         'clips/' || $1::uuid || '/' || gen_random_uuid() || '.webp', 640, 360,
+         'clips/' || $1::uuid || '/' || gen_random_uuid() || '.webm',
+         'webm', 'vp9', null, 5000, $3, 30
+    from generate_series(1, $2)`;
+
 /**
  * Stores clips the way the database held them before a quota could see
  * them: in replica mode no trigger runs, so neither the ledger nor the
@@ -199,20 +212,7 @@ async function quotaOf(tx: Tx, owner: string) {
 async function seedClips(tx: Tx, owner: string, count: number, bytes: number) {
   await asSuperuser(tx);
   await tx.query("set local session_replication_role = replica");
-  await tx.query(
-    `insert into public.screenshots
-       (profile_id, igdb_id, game_slug, width, height, media_kind, image_url,
-        thumbnail_url, thumbnail_width, thumbnail_height, video_url,
-        video_container, video_codec, audio_codec, duration_ms, video_bytes,
-        frame_rate)
-     select $1::uuid, 7403, 'seed-game', 1280, 720, 'video',
-            'clips/' || $1::uuid || '/' || gen_random_uuid() || '.avif',
-            'clips/' || $1::uuid || '/' || gen_random_uuid() || '.webp', 640, 360,
-            'clips/' || $1::uuid || '/' || gen_random_uuid() || '.webm',
-            'webm', 'vp9', null, 5000, $3, 30
-       from generate_series(1, $2)`,
-    [owner, count, bytes],
-  );
+  await tx.query(SEED_CLIPS, [owner, count, bytes]);
   await tx.query("set local session_replication_role = origin");
 }
 
@@ -319,6 +319,15 @@ test(
           )
         )?.constraint,
         "screenshots_thumbnail_url_check",
+      );
+      // The extensions a clip pins are not a shot's: either one still goes
+      // for its picture and its thumbnail.
+      await tx.query(
+        `insert into public.screenshots
+           (profile_id, igdb_id, game_slug, width, height, image_url,
+            thumbnail_url, thumbnail_width, thumbnail_height)
+         values ($1, 7402, 'shot-game', 1920, 1080, $2, $3, 640, 360)`,
+        [owner, shotKey(owner, "webp"), shotKey(owner, "avif")],
       );
     });
   },
@@ -490,10 +499,12 @@ test("every rule of a clip row is refused", { skip }, async () => {
       misplaced: false,
     });
 
-    // A clip's poster and thumbnail are pictures under its clips/ prefix.
+    // A clip's poster and thumbnail are pictures under its clips/ prefix,
+    // the poster an AVIF and the thumbnail a WebP.
     for (const [label, key] of [
       ["an MP4 poster", clipKey(owner, "mp4")],
       ["a WebM poster", clipKey(owner, "webm")],
+      ["a WebP poster", clipKey(owner, "webp")],
       ["a poster under screenshots/", shotKey(owner)],
       ["another owner's poster", clipKey(stranger, "avif")],
       ["a remote poster", "https://cdn.imgchest.com/files/poster.avif"],
@@ -505,6 +516,7 @@ test("every rule of a clip row is refused", { skip }, async () => {
       );
     for (const [label, key] of [
       ["a video thumbnail", clipKey(owner, "webm")],
+      ["an AVIF thumbnail", clipKey(owner, "avif")],
       ["a thumbnail under screenshots/", shotKey(owner, "webp")],
     ] as const)
       await expect(
@@ -824,63 +836,173 @@ test(
   },
 );
 
+/** Waits until backend `pid` is blocked by backend `holder`. */
+async function blockedBy(watch: Client, pid: number, holder: number) {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const {
+      rows: [row],
+    } = await watch.query<{ blocked: boolean }>(
+      "select $2::int = any(pg_blocking_pids($1)) as blocked",
+      [pid, holder],
+    );
+    if (row.blocked) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.fail(`backend ${pid} never waited on ${holder}`);
+}
+
 /**
- * Two uploads of one account finishing together: the second waits for the
- * first at the account's row, so it counts the first rather than both
- * taking the last place. Another account's upload does not wait. Real
- * accounts of the test database, so that both sessions see them; neither
- * transaction commits.
+ * Two uploads of one account finishing together at the last place of a
+ * limit (the 10th clip of the day, the 300th clip held): the second waits
+ * for the first at the account's row and, once the first commits, counts
+ * it and is refused, rather than both taking the last place. Another
+ * account's upload does not wait meanwhile. Both sessions must see the
+ * accounts and the first upload must commit, so the accounts are committed
+ * throwaways, removed at the end with everything they left.
  */
 test(
-  "two clips of one account at once wait for each other; other accounts do not",
+  "two clips of one account at the last place: the second waits, then is refused; other accounts do not wait",
   { skip },
   async () => {
-    const first = new Client({ connectionString: DATABASE_URL });
-    const second = new Client({ connectionString: DATABASE_URL });
-    await first.connect();
-    await second.connect();
-    const asUploader = async (client: Client, profile: string) => {
+    const setup = new Client({ connectionString: DATABASE_URL });
+    await setup.connect();
+    const daily = randomUUID();
+    const total = randomUUID();
+    const other = randomUUID();
+    const accounts = [daily, total, other];
+    const sessions: Client[] = [];
+
+    /** One upload's transaction, as the media pipeline opens it. */
+    const uploader = async (profile: string, lockTimeout = "20s") => {
+      const client = new Client({ connectionString: DATABASE_URL });
+      sessions.push(client);
+      await client.connect();
+      const {
+        rows: [{ pid }],
+      } = await client.query<{ pid: number }>("select pg_backend_pid() as pid");
+      await client.query("begin");
+      await client.query(
+        "select set_config('statement_timeout', '30s', true), set_config('lock_timeout', $1, true)",
+        [lockTimeout],
+      );
       await client.query("set local role uloggd_backend");
       await client.query(
         "select set_config('uloggd.profile_id', $1, true), set_config('uloggd.mfa_verified', 'false', true)",
         [profile],
       );
+      return { client, pid };
     };
+    /** Null when the clip went in; otherwise how it was refused. */
+    const upload = (client: Client, owner: string) =>
+      client
+        .query(INSERT, values(owner, clip(owner, { video_bytes: 1000 })))
+        .then(
+          (): Refusal | null => null,
+          ({ code, message, detail, hint }: Refusal): Refusal | null => ({
+            code,
+            message,
+            detail,
+            hint,
+          }),
+        );
+    /** The race for `owner`'s last place; answers how the second lost. */
+    const race = async (owner: string) => {
+      const first = await uploader(owner);
+      const second = await uploader(owner);
+      assert.equal(
+        await upload(first.client, owner),
+        null,
+        "the first takes the last place",
+      );
+      const late = upload(second.client, owner);
+      await blockedBy(setup, second.pid, first.pid);
+      // Another account's upload goes through meanwhile; a wait would fail
+      // it on the short lock timeout.
+      const elsewhere = await uploader(other, "300ms");
+      assert.equal(
+        await upload(elsewhere.client, other),
+        null,
+        "another account does not wait",
+      );
+      await elsewhere.client.query("rollback");
+      await first.client.query("commit");
+      const refusal = await late;
+      await second.client.query("rollback");
+      return refusal;
+    };
+    const counts = async (owner: string) =>
+      (
+        await setup.query<{ clips: number; today: number }>(
+          `select (select count(*)::int from public.screenshots s
+                    where s.profile_id = $1 and s.media_kind = 'video') as clips,
+                  (select count(*)::int from private.rate_events e
+                    where e.profile_id = $1 and e.action = 'clip_publish') as today`,
+          [owner],
+        )
+      ).rows[0];
+
     try {
-      const { rows: accounts } = await first.query<{ id: string }>(
-        `select id from public.profiles p
-          where role = 'USER'
-            and not exists (select 1 from public.profile_moderation_state m
-                             where m.profile_id = p.id
-                               and (m.banned_until is null or m.banned_until > now()))
-          order by created_at limit 2`,
+      for (const id of accounts)
+        await setup.query(
+          `insert into uloggd_auth."user" (id, name, email, email_verified)
+           values ($1, '', $2, true)`,
+          [id, `gallery-clips-${id}@uloggd.invalid`],
+        );
+      // Nine of the day's ten published already: the ledger is what counts.
+      await setup.query(
+        `insert into private.rate_events (profile_id, action)
+         select $1, 'clip_publish' from generate_series(1, 9)`,
+        [daily],
       );
-      assert.equal(accounts.length, 2, "the test database has two accounts");
-      const [one, two] = accounts.map((row) => row.id);
+      // 299 of the 300 held, stored past the quota trigger.
+      await setup.query("begin");
+      await setup.query("set local session_replication_role = replica");
+      await setup.query(SEED_CLIPS, [total, 299, 1000]);
+      await setup.query("commit");
 
-      await first.query("begin");
-      await asUploader(first, one);
-      await first.query(INSERT, values(one, clip(one)));
-
-      await second.query("begin");
-      await second.query("select set_config('lock_timeout', '300ms', true)");
-      await asUploader(second, one);
-      const waited = await second.query(INSERT, values(one, clip(one))).then(
-        () => null,
-        (error: { code?: string }) => error.code,
+      const today = await race(daily);
+      assert.deepEqual(
+        [today?.code, today?.message],
+        ["53400", "clip_quota_daily"],
       );
-      assert.equal(waited, "55P03", "the second upload waits for the first");
-      await second.query("rollback");
+      const retry = Number(today?.hint);
+      assert.ok(
+        retry > 86_000 && retry <= 86_400,
+        `the retry is the first publication's day (${today?.hint})`,
+      );
 
-      await second.query("begin");
-      await second.query("select set_config('lock_timeout', '300ms', true)");
-      await asUploader(second, two);
-      await second.query(INSERT, values(two, clip(two)));
+      const held = await race(total);
+      assert.deepEqual(
+        [held?.code, held?.message, held?.detail],
+        ["22023", "clip_quota_total", "clips"],
+      );
+
+      // The winner of each race committed, and nothing else did.
+      assert.deepEqual(await counts(daily), { clips: 1, today: 10 });
+      assert.deepEqual(await counts(total), { clips: 300, today: 1 });
+      assert.deepEqual(await counts(other), { clips: 0, today: 0 });
     } finally {
-      for (const client of [first, second]) {
+      for (const client of sessions) {
         await client.query("rollback").catch(() => {});
         await client.end().catch(() => {});
       }
+      // The accounts take their clips with them. The queue rows those
+      // deletions write and the ledger have no foreign key to remove them.
+      await setup.query("rollback").catch(() => {});
+      await setup.query(
+        `delete from uloggd_auth."user" where id = any($1::uuid[])`,
+        [accounts],
+      );
+      await setup.query(
+        "delete from public.media_delete_queue where profile_id = any($1::uuid[])",
+        [accounts],
+      );
+      await setup.query(
+        "delete from private.rate_events where profile_id = any($1::uuid[])",
+        [accounts],
+      );
+      await setup.end();
     }
   },
 );
