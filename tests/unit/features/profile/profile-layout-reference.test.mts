@@ -2,26 +2,35 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { RESOURCES } from "@/features/docs/api-reference.ts";
-import {
-  CANVAS_REFERENCE_WIDTH,
-  LINE_THICKNESS,
-  MIN_TEXT_PX,
-} from "@/features/profile/layout/layout-canvas.ts";
-import {
-  MIN_BOX_SIZE,
-  MIN_ELEMENT_SIZE,
-} from "@/features/profile/layout/profile-layout.ts";
+import { LAYOUT_LIMITS } from "@/features/profile/layout/profile-layout.ts";
+import type { LayoutIssueCode } from "@/features/profile/layout/layout-validation.ts";
 
 /**
- * The numbers a canvas document is held to and drawn by, as the reference
- * and the Profile docs pages state them. The box floor went from 0.02 to
- * 0.001 and lines gained a thickness of their own; a client that reads an
- * old floor in the reference writes boxes it believes are refused, or the
- * other way round.
+ * The numbers and codes a layout document is held to, as the reference and
+ * the Profile docs pages state them. The canvas sections and the page
+ * background left the model (and v1, as a documented exception), and with
+ * them their fields, their limits and two stable codes; a client that still
+ * reads them in the reference writes documents for a feature that is gone.
  */
 
 const root = new URL("../../../../", import.meta.url);
 const pages = ["profile.mdx", "profile.en.mdx", "profile.es.mdx"];
+
+/** Every stable code a refusal can carry, in the order the pages list them. */
+const CODES: readonly LayoutIssueCode[] = [
+  "shape",
+  "duplicate_id",
+  "spans",
+  "too_many_blocks",
+  "too_many_of_type",
+  "required_missing",
+  "required_hidden",
+  "too_large",
+];
+
+/** What only a canvas section had, which neither the note nor a page names. */
+const GONE =
+  /too_many_elements|out_of_bounds|\belements\b|\baspect\b|\bthickness\b|\bstrokeWidth\b|1000px/;
 
 function layoutNote() {
   const note = RESOURCES.find((resource) => resource.slug === "profile")
@@ -34,35 +43,33 @@ function layoutNote() {
   return note;
 }
 
-const escaped = (value: number) => String(value).replace(".", "\\.");
-const number = (value: number) =>
-  new RegExp(`(?<![\\d.])${escaped(value)}(?![\\d.])`);
-/** A line's thickness range, "0.001 a 0.05" or "0.001 to 0.05". */
-const thicknessRange = new RegExp(
-  `(?<![\\d.])${escaped(MIN_BOX_SIZE)} (a|to) ${escaped(LINE_THICKNESS.max)}(?![\\d.])`,
-);
+const number = (value: number) => new RegExp(`(?<![\\d.])${value}(?![\\d.])`);
 
-test("the layout note gives the canvas floors and the reference width", () => {
+test("the layout note gives the limits there are, and nothing of the canvases but their removal", () => {
   for (const text of layoutNote()) {
-    assert.match(text, number(MIN_BOX_SIZE), `${MIN_BOX_SIZE} in "${text}"`);
-    assert.match(text, thicknessRange, text);
-    assert.match(text, new RegExp(`\\b${CANVAS_REFERENCE_WIDTH}px\\b`), text);
-    for (const field of ["thickness", "strokeWidth", "fill", "stroke"])
-      assert.match(text, new RegExp(`\\b${field}\\b`), `${field} in "${text}"`);
+    assert.match(text, number(LAYOUT_LIMITS.blocks), text);
+    assert.match(text, number(LAYOUT_LIMITS.bytes), text);
+    assert.match(text, /\bpage \(width (e|and|y) density\)/, text);
+    // The canvases are named once, as what a save drops.
+    assert.match(text, /\bkind canvas\b/, text);
+    assert.doesNotMatch(text, GONE, text);
   }
 });
 
-test("the Profile pages give the same numbers, and the editor's floor", async () => {
+test("the Profile pages give the same limits and exactly the stable codes there are", async () => {
   for (const page of pages) {
     const text = await readFile(
       new URL(`content/docs/resources/${page}`, root),
       "utf8",
     );
-    assert.match(text, number(MIN_BOX_SIZE), page);
-    assert.match(text, number(MIN_ELEMENT_SIZE), page);
-    assert.match(text, thicknessRange, page);
-    assert.match(text, new RegExp(`\\b${CANVAS_REFERENCE_WIDTH}px\\b`), page);
-    assert.match(text, new RegExp(`\\b${MIN_TEXT_PX}px\\b`), page);
-    assert.match(text, /`thickness`/, page);
+    assert.match(text, number(LAYOUT_LIMITS.blocks), page);
+    assert.match(text, number(LAYOUT_LIMITS.bytes), page);
+    assert.doesNotMatch(text, GONE, page);
+    const listed = text
+      .slice(text.indexOf("`shape`"))
+      .split(")")[0]
+      .match(/`([a-z_]+)`/g)
+      ?.map((code) => code.replaceAll("`", ""));
+    assert.deepEqual(listed, CODES, page);
   }
 });

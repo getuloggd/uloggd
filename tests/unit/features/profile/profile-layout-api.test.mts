@@ -34,9 +34,8 @@ import {
 const save = (layout: unknown, version: unknown) =>
   readLayoutSave(JSON.stringify({ layout, version }));
 
-/** The columns of a section that has them; these layouts are flow sections. */
+/** The columns of a section. */
 function columnsOf(section: LayoutSection): FlowSection["columns"] {
-  if (section.kind !== "flow") throw new Error(`${section.id} is a canvas`);
   return section.columns;
 }
 
@@ -150,12 +149,12 @@ test("a schema 1 save is upgraded and stored as schema 2", () => {
 
 test("a save that still sends colours has them dropped, not refused", () => {
   // An API client (or an editor on a replica of the previous build) sends a
-  // block's text colour and a page background that is only a colour: both
-  // went with the owner's decision to keep text and backgrounds the
+  // block's text colour and a section background that is only a colour:
+  // both went with the owner's decision to keep text and backgrounds the
   // theme's, so the save keeps the rest and leaves them out.
   const expected = defaultLayout();
   const sent = JSON.parse(JSON.stringify(expected));
-  sent.page.background = {
+  sent.sections[1].background = {
     color: "#101010",
     media: null,
     fit: "cover",
@@ -176,6 +175,45 @@ test("a save that still sends colours has them dropped, not refused", () => {
   // Anything else unknown is still refused.
   sent.sections[0].columns[0].blocks[0].style.glow = true;
   assert.equal(save(sent, 4).ok, false);
+});
+
+test("a save that still sends a canvas or a page background has them dropped, not refused", () => {
+  // The Studio's canvas sections and the page background are gone (a
+  // documented exception to the versioning rule, as the colours were): an
+  // API client or an older replica's editor still sending them is stored
+  // without them, and everything else is kept.
+  const expected = defaultLayout();
+  const sent = JSON.parse(JSON.stringify(expected));
+  sent.page.background = {
+    media: { kind: "cover", slug: "celeste" },
+    fit: "cover",
+    position: "center",
+    dim: 40,
+    tone: "auto",
+  };
+  sent.sections.splice(1, 0, {
+    kind: "canvas",
+    id: "sentcanvas",
+    aspect: 0.5,
+    phone: "stack",
+    background: null,
+    elements: [],
+  });
+  const result = save(sent, 2);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.layout, expected);
+  assert.equal("background" in result.layout.page, false);
+  // The stable codes that only a canvas could raise are gone with it.
+  const broken = JSON.parse(JSON.stringify(sent));
+  broken.sections[2].columns[0].span = 9;
+  const refused = save(broken, 2);
+  assert.equal(refused.ok, false);
+  if (!refused.ok)
+    assert.deepEqual(
+      refused.issues?.map((issue) => issue.code),
+      ["spans"],
+    );
 });
 
 test("an upgraded schema 1 save is still held to every rule", () => {

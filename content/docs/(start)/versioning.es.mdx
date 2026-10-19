@@ -15,24 +15,44 @@ dos correrían lado a lado mientras la v1 se descontinúa, con una cabecera
 `Deprecation` y una fecha de cierre anunciada antes de que cualquiera de las dos
 signifique algo.
 
-## Una excepción
+## Dos excepciones
 
-Una vez, en octubre de 2026, la v1 perdió campos sin esperar a la v2. Los
-colores que guardaba el layout de Profile Studio salieron de las respuestas de
-`GET /api/v1/profile/layout` y `GET /api/v1/profiles/{username}/layout`:
-`color` en un `background` (el de la página, el de una sección o el del
-`style` de un bloque), `textColor` en el `style` de un bloque y `color`,
-`background` y `radius` en un elemento `text`. Habían llegado con el `schema`
-2 del layout el 12 de octubre de 2026, a las 06:10 UTC, y salieron el mismo
-día, cuando el texto y los fondos pasaron a seguir siempre el tema.
+La regla se dejó de lado dos veces, las dos en octubre de 2026 y en el layout
+de Profile Studio. Fuera de ellas, cualquier eliminación espera a la v2.
 
-La regla se dejó de lado esta vez porque esos campos estuvieron menos de un
-día en producción. El `schema` sigue siendo 2. Un `PUT` que todavía los
-envía no se rechaza: se descartan y el resto se guarda. Un `background` que
-solo tenía color pasa a `null`, y `tone` `auto`, que miraba el color, ahora
-mira solo la imagen.
+### Los colores del layout
 
-La regla sigue en pie: cualquier otra eliminación espera a la v2.
+Los colores que guardaba el layout de Profile Studio salieron de las
+respuestas de `GET /api/v1/profile/layout` y
+`GET /api/v1/profiles/{username}/layout`: `color` en un `background` (el de la
+página, el de una sección o el del `style` de un bloque), `textColor` en el
+`style` de un bloque y `color`, `background` y `radius` en un elemento
+`text`. Habían llegado con el `schema` 2 del layout el 12 de octubre de 2026,
+a las 06:10 UTC, y salieron el mismo día, cuando el texto y los fondos
+pasaron a seguir siempre el tema.
+
+La regla se dejó de lado porque esos campos estuvieron menos de un día en
+producción. El `schema` sigue siendo 2. Un `PUT` que todavía los envía no se
+rechaza: se descartan y el resto se guarda. Un `background` que solo tenía
+color pasa a `null`, y `tone` `auto`, que miraba el color, ahora mira solo la
+imagen.
+
+### Las áreas libres y el fondo de la página
+
+Después, Profile Studio dejó de tener áreas libres y fondo de página, y las
+mismas dos lecturas pasaron a responder el layout sin ellos: las secciones de
+`kind` `canvas` (con `aspect`, `phone`, `background` y `elements`, y los
+bloques incrustados en los elementos) y el `background` de `page`, que ahora
+solo tiene `width` y `density`. Con ellos se fueron los códigos
+`too_many_elements` y `out_of_bounds` y el límite de 80 elementos.
+
+La regla se dejó de lado porque toda la función salió del sitio: mantenerlos
+en la v1 sería aceptar documentos que ninguna página dibuja ya. El `schema`
+sigue siendo 2. Un `PUT` que todavía los envía no se rechaza: se descartan y
+el resto se guarda. Un layout guardado con un área libre se lee sin ella, con
+las otras secciones en su lugar, y eso no cuenta como una parte perdida
+(`draft_incomplete` sigue en `false`). El fondo de una sección y el del
+`style` de un bloque siguen como eran.
 
 ## Qué no es contrato
 

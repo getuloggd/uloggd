@@ -8,6 +8,7 @@ import {
   NO_CORRECTIONS,
   afterCorrection,
   afterPublish,
+  amend,
   differsFromPublished,
   record,
   redo,
@@ -91,6 +92,21 @@ test("history: edits to the same thing in quick succession are one step", () => 
     at: 10_000,
   });
   assert.equal(history.past.length, 2);
+});
+
+test("a correction joins the edit it follows in the history", () => {
+  const first = defaultLayout();
+  const edited = { ...first, page: { ...first.page, width: "wide" as const } };
+  const corrected = {
+    ...edited,
+    page: { ...edited.page, density: "compact" as const },
+  };
+  let history = record(startHistory(first), edited, { at: 0 });
+  history = amend(history, corrected);
+  assert.equal(history.present, corrected);
+  assert.equal(history.past.length, 1, "no step of its own");
+  // Undo takes the edit and its correction back together.
+  assert.equal(undo(history).present, first);
 });
 
 test("history: bounded", () => {

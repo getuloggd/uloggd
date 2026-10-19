@@ -11,9 +11,8 @@ Ningún permiso aquí alcanza el de otra persona. Enviar solo los campos que cam
 
 ## El layout de Profile Studio
 
-Un perfil se puede componer con bloques organizados en secciones y columnas,
-y con áreas libres donde imágenes, textos y formas quedan donde el dueño los
-pone. La composición es un documento JSON por perfil, guardado en dos copias: el
+Un perfil se puede componer con bloques organizados en secciones y columnas.
+La composición es un documento JSON por perfil, guardado en dos copias: el
 **borrador** (`draft`), que solo lee el dueño y que cada `PUT` reemplaza, y la
 copia **publicada** (`published`), que es lo que ven los visitantes. Guardar
 nunca cambia lo que ven los visitantes; `POST /api/v1/profile/layout/publish`
@@ -34,52 +33,22 @@ no se puede ocultar.
 
 ### El documento
 
-El documento actual es el `schema` 2. `page` guarda el ancho (`width`), el
-espacio entre las secciones (`density`) y un fondo opcional (`background`), y
-`sections` tiene de 1 a 12 secciones, cada una de un `kind`:
+El documento actual es el `schema` 2. `page` guarda el ancho (`width`) y el
+espacio entre las secciones (`density`), y `sections` tiene de 1 a 12
+secciones, todas de `kind` `flow`: de 1 a 3 `columns` en una cuadrícula de 12
+(los `span` suman 12), cada columna con hasta 12 bloques, uno debajo del otro.
+En el móvil las columnas siempre se apilan; en la tableta quedan lado a lado
+cuando la sección lo pide (`tablet`) y caben.
 
-- `flow`: de 1 a 3 `columns` en una cuadrícula de 12 (los `span` suman 12),
-  cada columna con hasta 12 bloques, uno debajo del otro.
-- `canvas`: un área de proporción fija, con `aspect` (la altura sobre el
-  ancho, de 0.2 a 3) y `phone` (`scale` encoge el área entera en el móvil,
-  `stack` apila los elementos en una columna en el orden en que se ven: de
-  arriba abajo y, en una misma fila, de izquierda a derecha). Guarda hasta 24
-  `elements` en posición libre: `box` da `x`, `y`, `w` y `h` en fracciones
-  del ancho del área, con `w` y `h` desde 0.001, y ningún elemento se sale del
-  borde (el editor mantiene lo que no es una línea en 0.02 o más). Cada
-  elemento tiene `rotation`, `opacity`, `locked`, `visibility` y un `type`:
-  `image`, `text`, `shape` o `block`, que incrusta un bloque `stats`,
-  `social`, `heading`, `shortcuts` o `image`. El orden de la lista es el orden
-  del dibujo (el último queda encima) y también el orden en que lo lee un
-  lector de pantalla.
-
-Los textos y los bloques incrustados se componen en un ancho de referencia de
-1000px y después se escalan junto con el área, como una imagen: un `text` de
-`size` 0.05 mide 50px en ese ancho, y una caja de `w` 0.4 mide 400px. Así
-cortan las líneas en los mismos lugares en cualquier ancho. Con `phone`
-`scale`, un texto se encoge con el área en el móvil, sin tamaño mínimo; con
-`stack`, vuelve a ser texto al ancho de la columna, con el 60% del tamaño que
-tiene en el ancho de referencia, entre 12px y 40px. El editor mantiene la
-altura de la caja de un texto, de un bloque incrustado y de una línea
-ajustada a lo que contiene.
-
-Una `shape` `line` es un trazo en el medio de su caja, con un `thickness`
-opcional (de 0.001 a 0.05 del ancho del área), que se escala con el área y
-nunca queda por debajo de 1px. Una línea guardada antes de que existiera
-`thickness` sigue usando `strokeWidth`, contado en píxeles en un ancho de
-1000px. En un rectángulo o un círculo, `strokeWidth` es el borde, en píxeles.
-
-La página, una sección y el `style` de un bloque pueden tener `background`,
-que es siempre una imagen: `media` (la imagen, o `null`, que no dibuja nada),
-`fit`, `position`, `dim` (de 0 a 80, cuánto se oscurece la imagen para que
-el texto siga legible) y `tone` (`auto`, `light` o `dark`: el tema que siguen
-los colores del propio sitio encima de la imagen, para que el texto siga
-legible en cualquier tema). `light` y `dark` fijan ese tema; `auto` usa
-`dark` cuando el `dim` es 50 o más y, por debajo de eso, deja el tema del
-visitante. Sin imagen dibujada, `tone` no cambia nada. No existe color de
-fondo ni color de texto: el texto, incluido el de un elemento `text`, sigue
-siempre el tema, y solo una `shape` tiene colores propios (`fill` y
-`stroke`, `#rrggbb` o `null`). Una imagen nunca es una URL, sino una
+Una sección y el `style` de un bloque pueden tener `background`, que es
+siempre una imagen: `media` (la imagen, o `null`, que no dibuja nada), `fit`,
+`position`, `dim` (de 0 a 80, cuánto se oscurece la imagen para que el texto
+siga legible) y `tone` (`auto`, `light` o `dark`: el tema que siguen los
+colores del propio sitio encima de la imagen, para que el texto siga legible
+en cualquier tema). `light` y `dark` fijan ese tema; `auto` usa `dark` cuando
+el `dim` es 50 o más y, por debajo de eso, deja el tema del visitante. Sin
+imagen dibujada, `tone` no cambia nada. No existe color de fondo ni color de
+texto: el texto sigue siempre el tema. Una imagen nunca es una URL, sino una
 referencia:
 `{ "kind": "media", "id": "..." }` para una imagen subida en Imágenes del
 layout, `{ "kind": "screenshot", "id": "..." }` para una captura del dueño y
@@ -87,19 +56,21 @@ layout, `{ "kind": "screenshot", "id": "..." }` para una captura del dueño y
 referencia a la imagen de otra persona, o a una que ya no existe, no dibuja
 nada.
 
-El perfil entero tiene como máximo 40 bloques (los de las columnas y los
-incrustados en las áreas libres, sumados) y 80 elementos. Un documento
-`schema` 1, de antes de las áreas libres y los fondos, se sigue aceptando en
-un `PUT`: se convierte al 2 (cada sección pasa a `flow`, sin fondo, y el
-`screenshot` del bloque `image` pasa a `source`) y se guarda ya así, por lo
-que el siguiente `GET` responde `schema` 2.
+El perfil entero tiene como máximo 40 bloques. Un documento `schema` 1, de
+antes de los fondos, se sigue aceptando en un `PUT`: se convierte al 2 (cada
+sección pasa a `flow`, sin fondo, y el `screenshot` del bloque `image` pasa a
+`source`) y se guarda ya así, por lo que el siguiente `GET` responde
+`schema` 2.
 
-Un `PUT` que todavía envía los colores de antes no se rechaza: se descartan,
-en cualquier `schema`. Son `color` en un `background` (un `background` que
-tenía color y ninguna `media` pasa a `null`), `textColor` en el `style` de
-un bloque y `color`, `background` y `radius` en el `config` de un elemento
-`text`. Un documento guardado con ellos se lee sin ellos, así que ningún
-`GET` los trae.
+Un `PUT` que todavía envía lo que el layout ya no tiene no se rechaza: eso se
+descarta, en cualquier `schema`, y el resto se guarda. Son los colores
+(`color` en un `background`, y un `background` que tenía color y ninguna
+`media` pasa a `null`; `textColor` en el `style` de un bloque), las secciones
+de `kind` `canvas`, enteras, y el `background` de `page`. Un documento
+guardado con ellos se lee sin ellos, con las otras secciones en su lugar, así
+que ningún `GET` los trae y `draft_incomplete` no avisa de nada por ellos. El
+[versionado](/developers/docs/versioning) cuenta por qué estas eliminaciones
+no esperaron a la v2.
 
 ### Versiones
 
@@ -125,11 +96,10 @@ un `DELETE`, el próximo guardado cita la versión 0 otra vez.
 ### Validación
 
 El documento se revisa entero antes de guardarse: la forma, ids únicos,
-columnas cuyos spans suman 12, los límites de bloques por tipo y en total, los
-de elementos, elementos dentro de su área, el encabezado obligatorio y como
-máximo 48000 bytes. Un rechazo lista lo que está mal, hasta 20 problemas, cada
-uno con un `code` estable (`shape`, `duplicate_id`, `spans`,
-`too_many_blocks`, `too_many_of_type`, `too_many_elements`, `out_of_bounds`,
+columnas cuyos spans suman 12, los límites de bloques por tipo y en total, el
+encabezado obligatorio y como máximo 48000 bytes. Un rechazo lista lo que
+está mal, hasta 20 problemas, cada uno con un `code` estable (`shape`,
+`duplicate_id`, `spans`, `too_many_blocks`, `too_many_of_type`,
 `required_missing`, `required_hidden`, `too_large`), un `message` para
 personas y, cuando corresponde, el `path` dentro del documento y el `type` del
 bloque:

@@ -1,8 +1,6 @@
 import type {
   BlockOf,
   BlockType,
-  CanvasElement,
-  ElementOf,
   ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
 import {
@@ -10,7 +8,6 @@ import {
   type ImageSource,
   type LayoutBackground,
 } from "@/features/profile/layout/profile-layout";
-import type { ElementType } from "@/features/profile/layout/layout-canvas";
 import { getMediaUrl } from "@/features/media/media-url";
 import { slugTitle } from "@/shared/utils/slug-title";
 import type { SocialEntry } from "@/features/activity/types";
@@ -611,99 +608,8 @@ async function readAll(
 }
 
 /**
- * What each kind of canvas element reads, in the same terms as a block. A
- * block element reads what its block reads, so the canvas's cache keys and
- * the page's deduplication treat it like any other block.
- */
-export type ElementDataMap = {
-  image: ResolvedImage;
-  text: string;
-  shape: true;
-  block: BlockDataMap[BlockType];
-};
-
-type ElementLoader<T extends ElementType> = {
-  requests: (
-    element: ElementOf<T>,
-    bundle: ProfileBundle,
-  ) => Record<string, BlockRequest>;
-  shape: (
-    element: ElementOf<T>,
-    answers: Answers,
-    bundle: ProfileBundle,
-  ) => ElementDataMap[T] | null;
-};
-
-export const ELEMENT_DATA: { [T in ElementType]: ElementLoader<T> } = {
-  image: {
-    requests: (element, bundle): Record<string, BlockRequest> => {
-      const request = imageSourceRequest(element.config.source, bundle);
-      return request ? { source: request } : {};
-    },
-    shape: (element, answers, bundle) =>
-      shapeImageSource(
-        element.config.source,
-        answers.source,
-        bundle,
-        element.config.alt,
-      ),
-  },
-  text: {
-    requests: none,
-    shape: (element) =>
-      element.config.text.trim() ? element.config.text : null,
-  },
-  shape: { requests: none, shape: always },
-  block: {
-    requests: (element, bundle) => blockRequests(element.config.block, bundle),
-    shape: (element, answers, bundle) =>
-      shapeBlockData(element.config.block, answers, bundle),
-  },
-};
-
-export function elementRequests<T extends ElementType>(
-  element: ElementOf<T>,
-  bundle: ProfileBundle,
-): Record<string, BlockRequest> {
-  return (ELEMENT_DATA[element.type as T] as ElementLoader<T>).requests(
-    element,
-    bundle,
-  );
-}
-
-export function shapeElementData<T extends ElementType>(
-  element: ElementOf<T>,
-  answers: Answers,
-  bundle: ProfileBundle,
-): ElementDataMap[T] | null {
-  return (ELEMENT_DATA[element.type as T] as ElementLoader<T>).shape(
-    element,
-    answers,
-    bundle,
-  );
-}
-
-/** Reads every request of an element through `read` and shapes the answers, as `loadBlockData` does. */
-export async function loadElementData<T extends ElementType>(
-  element: ElementOf<T>,
-  bundle: ProfileBundle,
-  read: (request: BlockRequest) => Promise<unknown>,
-): Promise<ElementDataMap[T] | null> {
-  const answers = await readAll(elementRequests(element, bundle), read);
-  return shapeElementData(element, answers, bundle);
-}
-
-/** Whether an element draws anything for visitors (an image without a source does not). */
-export function elementIsEmpty(element: CanvasElement) {
-  return (
-    (element.type === "image" && element.config.source === null) ||
-    (element.type === "text" && !element.config.text.trim())
-  );
-}
-
-/**
- * Every background of a document (the page's, each section's, each block's
- * including the embedded ones), with the key its image is resolved under.
+ * Every background of a document (each section's and each block's), with
+ * the key its image is resolved under.
  */
 export function layoutBackgrounds(
   layout: ProfileLayout,
@@ -713,16 +619,10 @@ export function layoutBackgrounds(
     if (background?.media)
       found.push({ key: imageSourceKey(background.media), background });
   };
-  add(layout.page.background);
   for (const section of layout.sections) {
     add(section.background);
-    if (section.kind === "flow")
-      for (const column of section.columns)
-        for (const block of column.blocks) add(block.style.background);
-    else
-      for (const element of section.elements)
-        if (element.type === "block")
-          add(element.config.block.style.background);
+    for (const column of section.columns)
+      for (const block of column.blocks) add(block.style.background);
   }
   return found;
 }

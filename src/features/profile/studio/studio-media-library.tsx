@@ -46,7 +46,7 @@ import {
   type PendingUpload,
 } from "./pending-uploads";
 import { ConfirmDialog, IconButton } from "./studio-controls";
-import { mediaErrorMessage, quotaText } from "./studio-element-text";
+import { mediaErrorMessage, quotaText } from "./studio-media-text";
 import { barButtonClass, fieldLabelClass, inputClass } from "./studio-ui";
 
 /**
@@ -378,9 +378,9 @@ export function UploadControls({
         <span className="text-11 text-muted">
           {tri(
             lang,
-            "ou solte arquivos aqui, ou numa tela",
-            "or drop files here, or on a canvas",
-            "o suelta archivos aquí, o en un lienzo",
+            "ou solte arquivos aqui",
+            "or drop files here",
+            "o suelta archivos aquí",
           )}
         </span>
       </div>
@@ -875,8 +875,7 @@ export function CoverSearch({
 
 /**
  * The palette's "Imagens": everything above, inline. Picking places the
- * image on the canvas the selection is in (or, with no canvas, as an image
- * block), through `onPick`.
+ * image as an image block, through `onPick`.
  */
 export function MediaLibraryPanel({
   lang,

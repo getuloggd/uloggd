@@ -16,7 +16,6 @@ import {
   forwardRef,
   useContext,
   useId,
-  useState,
   useSyncExternalStore,
   type ButtonHTMLAttributes,
   type ReactNode,
@@ -38,12 +37,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
 import { CanvasDataContext, useCanvasRead } from "./canvas-data";
-import {
-  normalizeHex,
-  settleNumber,
-  settledBackground,
-  workingBackground,
-} from "./studio-chrome-text";
+import { settledBackground, workingBackground } from "./studio-chrome-text";
 import {
   barButtonClass,
   dangerButtonClass,
@@ -595,172 +589,6 @@ export function ConfirmDialog({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
-  );
-}
-
-/**
- * A shape's colour: the swatch opens the platform's own picker (a native
- * colour input sits over it), the field takes "#rrggbb" typed or pasted,
- * and a nullable one has "none". The document only ever receives a valid
- * colour: a half-typed one stays in the field, marked invalid, until it is
- * one or the field is left.
- */
-export function ColorField({
-  label,
-  value,
-  nullable,
-  lang,
-  hint,
-  onChange,
-}: {
-  label: string;
-  /** "#rrggbb", or null for none. */
-  value: string | null;
-  /** Offers "none", and takes an emptied field as it. */
-  nullable?: boolean;
-  lang: UiLang;
-  hint?: ReactNode;
-  onChange: (value: string | null) => void;
-}) {
-  const [draft, setDraft] = useState(value ?? "");
-  const [editing, setEditing] = useState(false);
-  const clearable = nullable;
-  // The field follows the document while it is not being typed in (undo,
-  // the picker, another field), and keeps what is typed while it is.
-  const shown = editing ? draft : (value ?? "");
-  const invalid = editing && draft !== "" && normalizeHex(draft) === null;
-  const typed = (text: string) => {
-    setDraft(text);
-    if (text === "" && clearable) onChange(null);
-    const hex = normalizeHex(text);
-    if (hex) onChange(hex);
-  };
-  return (
-    <Field label={label} hint={hint}>
-      {(id) => (
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className={cn(
-              "relative grid size-9.5 flex-none place-items-center overflow-hidden rounded-8 border border-field bg-(--field-fill) text-muted transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand-bright focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-bright pointer-coarse:size-11",
-              // A checkerboard says "none", whatever the theme behind it.
-              value === null &&
-                "bg-[repeating-conic-gradient(var(--color-raised)_0_25%,transparent_0_50%)] bg-size-[10px_10px]",
-            )}
-            style={value ? { backgroundColor: value } : undefined}
-          >
-            {value === null && <Minus size={14} aria-hidden />}
-            <input
-              type="color"
-              aria-label={tri(
-                lang,
-                `${label}: abrir o seletor de cores`,
-                `${label}: open the colour picker`,
-                `${label}: abrir el selector de color`,
-              )}
-              value={value ?? "#808080"}
-              onChange={(event) => {
-                setEditing(false);
-                onChange(event.target.value);
-              }}
-              className="absolute inset-0 size-full cursor-pointer opacity-0"
-            />
-          </span>
-          <input
-            id={id}
-            className={cn(inputClass, "flex-1 font-mono tabular-nums")}
-            value={shown}
-            placeholder={
-              nullable ? tri(lang, "Nenhuma", "None", "Ninguno") : "#000000"
-            }
-            maxLength={7}
-            spellCheck={false}
-            autoComplete="off"
-            aria-invalid={invalid || undefined}
-            onFocus={() => {
-              setDraft(value ?? "");
-              setEditing(true);
-            }}
-            onBlur={() => setEditing(false)}
-            onChange={(event) => typed(event.target.value)}
-          />
-          {clearable && value !== null && (
-            <IconButton
-              label={tri(lang, "Sem cor", "No colour", "Sin color")}
-              onClick={() => {
-                setEditing(false);
-                onChange(null);
-              }}
-              className="size-9.5 pointer-coarse:size-11"
-            >
-              <X size={15} aria-hidden />
-            </IconButton>
-          )}
-        </div>
-      )}
-    </Field>
-  );
-}
-
-/**
- * A number with bounds and a unit. The arrows step it (the browser's own
- * on a number input); what is typed reaches the document once it is a
- * number, kept to the bounds and the step; an emptied field is left alone
- * until it is filled or left, when it shows the value again.
- */
-export function NumberField({
-  label,
-  value,
-  min,
-  max,
-  step = 1,
-  unit,
-  hint,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  /** Shown after the number: "px", "%", "°". */
-  unit?: string;
-  hint?: ReactNode;
-  onChange: (value: number) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? String(value);
-  return (
-    <Field label={label} hint={hint}>
-      {(id) => (
-        <div className="relative min-w-0">
-          <input
-            id={id}
-            type="number"
-            inputMode="decimal"
-            className={cn(inputClass, "tabular-nums", unit && "pr-9")}
-            value={shown}
-            min={min}
-            max={max}
-            step={step}
-            onChange={(event) => {
-              const text = event.target.value;
-              setDraft(text);
-              const next = settleNumber(text, { min, max, step });
-              if (next !== null && next !== value) onChange(next);
-            }}
-            onBlur={() => setDraft(null)}
-          />
-          {unit && (
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 right-7 grid place-items-center text-11 text-muted"
-            >
-              {unit}
-            </span>
-          )}
-        </div>
-      )}
-    </Field>
   );
 }
 

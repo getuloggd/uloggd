@@ -14,7 +14,6 @@ import {
   memo,
   useContext,
   useMemo,
-  useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
@@ -36,7 +35,6 @@ import {
 } from "@/features/profile/components/layout/layout-grid";
 import {
   BLOCKS,
-  type CanvasSection as CanvasSectionModel,
   type FlowSection,
   type LayoutColumn as LayoutColumnModel,
   type LayoutSection as LayoutSectionModel,
@@ -61,8 +59,6 @@ import { IconButton } from "./studio-controls";
 import { useStudioActions } from "./studio-context";
 import { blockCommand, dividerStep } from "./studio-keys";
 import { hiddenEverywhere } from "./studio-blocks";
-import { aspectLabel, canvasLabel } from "./studio-element-text";
-import { CanvasArtboard, type ElementDrag } from "./studio-elements";
 import { previewSpans, spanDelta } from "./studio-geometry";
 import { MoveToMenu, SectionTemplateItems, SpansGlyph } from "./studio-menus";
 import { blockLabel, deviceName, spansText } from "./studio-text";
@@ -109,14 +105,9 @@ export function StudioCanvas({
   gutter,
   selectedBlockId,
   selectedSectionId,
-  selectedElementIds,
   draggingId,
   dragActive,
   startDrag,
-  elementDrag,
-  elementDragActive,
-  canPaste,
-  grid,
   lang,
   measureRef,
 }: {
@@ -129,19 +120,11 @@ export function StudioCanvas({
    */
   gutter: number | null;
   selectedBlockId: string | null;
-  /** The section that is selected, or the one holding the selected block or elements. */
+  /** The section that is selected, or the one holding the selected block. */
   selectedSectionId: string | null;
-  /** The selected elements of a canvas, in the order they were picked. */
-  selectedElementIds: readonly string[];
   draggingId: string | null;
   dragActive: boolean;
   startDrag: StartDrag;
-  elementDrag: ElementDrag;
-  elementDragActive: boolean;
-  /** Something was copied, so the element menus offer "Paste". */
-  canPaste: boolean;
-  /** The grid overlay is on over the canvases. */
-  grid: boolean;
   lang: UiLang;
   /** The page's box, whose width decides the device below lg. */
   measureRef?: Ref<HTMLDivElement>;
@@ -200,7 +183,7 @@ export function StudioCanvas({
         } as CSSProperties
       }
     >
-      <LayoutPage page={layout.page} images={data?.images}>
+      <LayoutPage page={layout.page}>
         {layout.sections.map((section, index) => (
           <CanvasSection
             key={section.id}
@@ -209,50 +192,29 @@ export function StudioCanvas({
             total={layout.sections.length}
             device={device}
             preview={preview}
-            selected={
-              !selectedBlockId &&
-              !selectedElementIds.length &&
-              selectedSectionId === section.id
-            }
+            selected={!selectedBlockId && selectedSectionId === section.id}
             holdsSelection={selectedSectionId === section.id}
             selectedBlockId={
               selectedSectionId === section.id ? selectedBlockId : null
             }
-            selectedElementIds={
-              selectedSectionId === section.id ? selectedElementIds : EMPTY
-            }
             draggingId={draggingId}
             dragActive={dragActive}
             startDrag={startDrag}
-            elementDrag={elementDrag}
-            elementDragActive={elementDragActive}
-            canPaste={canPaste}
-            grid={grid}
             lang={lang}
           />
         ))}
-        {!preview && (
-          <AddSection
-            lang={lang}
-            onAdd={actions.addSection}
-            onAddCanvas={() => actions.addCanvas()}
-          />
-        )}
+        {!preview && <AddSection lang={lang} onAdd={actions.addSection} />}
       </LayoutPage>
     </div>
   );
 }
 
-const EMPTY: readonly string[] = [];
-
 function AddSection({
   lang,
   onAdd,
-  onAddCanvas,
 }: {
   lang: UiLang;
   onAdd: (spans: readonly number[]) => void;
-  onAddCanvas: () => void;
 }) {
   return (
     <DropdownMenu.Root>
@@ -280,39 +242,10 @@ function AddSection({
               "Columnas de la nueva sección",
             )}
           </DropdownMenu.Label>
-          <SectionTemplateItems
-            lang={lang}
-            onPick={onAdd}
-            onAddCanvas={onAddCanvas}
-          />
+          <SectionTemplateItems lang={lang} onPick={onAdd} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
-  );
-}
-
-/** A canvas's aspect drawn small: a box of that shape. */
-export function AspectGlyph({
-  aspect,
-  className,
-}: {
-  aspect: number;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn("grid h-4 w-12 flex-none place-items-center", className)}
-    >
-      <span
-        className="max-h-full max-w-full rounded-2 border-[1.5px] border-current opacity-70"
-        style={{
-          aspectRatio: `1 / ${aspect}`,
-          width: aspect <= 1 ? "100%" : undefined,
-          height: aspect > 1 ? "100%" : undefined,
-        }}
-      />
-    </span>
   );
 }
 
@@ -325,142 +258,11 @@ type SectionProps = {
   selected: boolean;
   holdsSelection: boolean;
   selectedBlockId: string | null;
-  selectedElementIds: readonly string[];
   draggingId: string | null;
   dragActive: boolean;
   startDrag: StartDrag;
-  elementDrag: ElementDrag;
-  elementDragActive: boolean;
-  canPaste: boolean;
-  grid: boolean;
   lang: UiLang;
 };
-
-const CanvasSection = memo(function CanvasSection(props: SectionProps) {
-  return props.section.kind === "canvas" ? (
-    <ArtboardSection {...props} section={props.section} />
-  ) : (
-    <FlowSectionView {...props} section={props.section} />
-  );
-});
-
-/**
- * A canvas section on the page: the artboard with its editor chrome in a
- * wrapper that holds the section's tab, as a flow section holds its own.
- */
-function ArtboardSection({
-  section,
-  index,
-  total,
-  device,
-  preview,
-  selected,
-  holdsSelection,
-  selectedElementIds,
-  elementDrag,
-  elementDragActive,
-  canPaste,
-  grid,
-  lang,
-}: Omit<SectionProps, "section"> & { section: CanvasSectionModel }) {
-  const actions = useStudioActions();
-  const pressedBackground = useRef(false);
-  if (preview)
-    return (
-      <CanvasArtboard
-        section={section}
-        index={index}
-        device={device}
-        preview
-        selectedIds={EMPTY}
-        dragActive={false}
-        drag={elementDrag}
-        canPaste={false}
-        grid={false}
-        lang={lang}
-      />
-    );
-  const label = tri(
-    lang,
-    `Seção ${index + 1}`,
-    `Section ${index + 1}`,
-    `Sección ${index + 1}`,
-  );
-  return (
-    <div
-      data-section-id={section.id}
-      data-canvas-wrapper
-      className={cn(
-        "relative outline-1 outline-offset-6 outline-transparent transition-[outline-color] duration-(--motion-quick)",
-        // An element's rotate handle and toolbar can hang past the canvas's
-        // bottom edge, where the next section's tab (z-5) would cover them.
-        holdsSelection && "z-6 outline-dashed outline-line-strong",
-        selected && "outline-2 outline-solid outline-brand-bright",
-      )}
-      // A press on the artboard's own background picks the section. Where
-      // the press began is what counts: one on an element selects it and
-      // draws its handles under the pointer, so the release lands on a
-      // handle and the click on this wrapper, their common ancestor, which
-      // must not then pick the section over the element.
-      onPointerDownCapture={(event) => {
-        pressedBackground.current = isArtboardBackground(
-          event.target,
-          event.currentTarget,
-        );
-      }}
-      onClick={(event) => {
-        if (
-          pressedBackground.current &&
-          isArtboardBackground(event.target, event.currentTarget)
-        )
-          actions.selectSection(section.id);
-      }}
-    >
-      {(selected || !holdsSelection) && (
-        <SectionTab
-          sectionId={section.id}
-          index={index}
-          total={total}
-          outside
-          glyph={<AspectGlyph aspect={section.aspect} className="h-3 w-7" />}
-          label={label}
-          note={`${canvasLabel(lang, index)} ${aspectLabel(section.aspect)}${
-            section.phone === "stack" && device === "mobile"
-              ? tri(
-                  lang,
-                  ", empilhado no celular",
-                  ", stacked on phones",
-                  ", apilado en el móvil",
-                )
-              : ""
-          }`}
-          selected={selected}
-          lang={lang}
-        />
-      )}
-      <CanvasArtboard
-        section={section}
-        index={index}
-        device={device}
-        preview={false}
-        selectedIds={selectedElementIds}
-        dragActive={elementDragActive}
-        drag={elementDrag}
-        canPaste={canPaste}
-        grid={grid}
-        lang={lang}
-      />
-    </div>
-  );
-}
-
-/** Whether a pointer event's target is a canvas section's own background. */
-function isArtboardBackground(target: EventTarget, wrapper: EventTarget) {
-  return (
-    target === wrapper ||
-    (target instanceof HTMLElement && target.hasAttribute("data-studio-canvas"))
-  );
-}
 
 function FlowSectionView({
   section,
@@ -475,7 +277,7 @@ function FlowSectionView({
   dragActive,
   startDrag,
   lang,
-}: Omit<SectionProps, "section"> & { section: FlowSection }) {
+}: SectionProps) {
   const actions = useStudioActions();
   const data = useContext(CanvasDataContext);
   const [resize, setResize] = useState<{
@@ -630,10 +432,12 @@ function FlowSectionView({
   );
 }
 
+/** Memoised by identity: typing into one block redraws only its section. */
+const CanvasSection = memo(FlowSectionView);
+
 /**
  * A section's handle, on the end of its top edge: its name, a note (whether
- * it stacks on the device on screen; a canvas's shape), and its moves once
- * it is selected. It floats, so the sections keep the public page's spacing,
+ * it stacks on the device on screen), and its moves once it is selected. It floats, so the sections keep the public page's spacing,
  * and it sits at the end, where its own actions are and away from the start
  * of the first block (a heading, the hover label of a block), which a
  * centred tab covered in a column split down the middle.
@@ -642,7 +446,6 @@ function SectionTab({
   sectionId,
   index,
   total,
-  outside = false,
   glyph,
   label,
   note,
@@ -652,11 +455,6 @@ function SectionTab({
   sectionId: string;
   index: number;
   total: number;
-  /**
-   * A canvas's: below the lg breakpoint it sits wholly above the canvas's
-   * edge, where a phone's small artboard has no room to spare for it.
-   */
-  outside?: boolean;
   glyph: ReactNode;
   label: string;
   note: string | null;
@@ -668,7 +466,6 @@ function SectionTab({
     <div
       className={cn(
         "absolute top-0 right-3 z-5 flex max-w-[calc(100%-24px)] -translate-y-1/2 items-center gap-0.5 rounded-full border bg-panel p-0.5 text-left shadow-[0_2px_10px_var(--shadow-soft)]",
-        outside && "max-lg:-translate-y-[calc(100%+2px)]",
         UNZOOM,
         selected ? "border-brand/50" : "border-line",
       )}

@@ -68,15 +68,11 @@ export type StudioInitial = {
 };
 
 /**
- * What is selected: a block in a column, a section (flow or canvas), one or
- * more elements of one canvas (in the order they were picked), or nothing,
- * which is the page.
+ * What is selected: a block in a column, a section, or nothing, which is the
+ * page.
  */
 export type Selection =
-  | { kind: "block"; id: string }
-  | { kind: "section"; id: string }
-  | { kind: "element"; ids: string[] }
-  | null;
+  { kind: "block"; id: string } | { kind: "section"; id: string } | null;
 
 export type Notice = { text: string; tone: "info" | "error"; n: number };
 

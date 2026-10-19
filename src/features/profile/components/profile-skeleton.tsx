@@ -4,7 +4,7 @@ import type {
   ProfileBlock,
   ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
-import { BlockSkeleton, CanvasSkeleton } from "./layout/block-skeletons";
+import { BlockSkeleton } from "./layout/block-skeletons";
 import { ProfileActionsSkeleton } from "./profile-actions-skeleton";
 import {
   LayoutBlockFrame,
@@ -34,9 +34,7 @@ import {
  * empty banner's colour.
  *
  * The route's loading state knows no layout and draws the default. Given a
- * layout (a caller that already read it, the Studio's preview), it draws
- * that one: a canvas as a box of its aspect, so the hand-over keeps the
- * artboard's room.
+ * layout (a caller that already read it), it draws that one.
  */
 export function ProfileSkeleton({ layout: given }: { layout?: ProfileLayout }) {
   const layout = given ?? defaultLayout();
@@ -51,8 +49,6 @@ export function ProfileSkeleton({ layout: given }: { layout?: ProfileLayout }) {
       <div className={layoutPageClass()}>
         <div className={layoutStackClass(layout.page)}>
           {layout.sections.map((section) => {
-            if (section.kind === "canvas")
-              return <CanvasSkeleton key={section.id} section={section} />;
             const placements = resolveSectionGrid(section);
             return (
               <LayoutSection key={section.id} section={section}>

@@ -31,22 +31,12 @@ function refill(columns: LayoutColumn[]): LayoutColumn[] {
  * shortcuts that sit with it) and a notice, as it always was: the layout
  * keeps those blocks where the owner put them and drops everything else,
  * along with the columns and sections that end up empty, so nothing draws an
- * empty box or a gap. A canvas keeps only the elements embedding one of
- * those blocks (its pictures and words are the owner's content too) and
- * goes when none is left. The result is still a valid layout.
+ * empty box or a gap. The result is still a valid layout.
  */
 export function blockedLayout(layout: ProfileLayout): ProfileLayout {
   return {
     ...layout,
     sections: layout.sections.flatMap((section): LayoutSection[] => {
-      if (section.kind === "canvas") {
-        const elements = section.elements.filter(
-          (element) =>
-            element.type === "block" &&
-            BLOCKED_SHOWS.has(element.config.block.type),
-        );
-        return elements.length ? [{ ...section, elements }] : [];
-      }
       const columns = section.columns
         .map((column) => ({
           ...column,

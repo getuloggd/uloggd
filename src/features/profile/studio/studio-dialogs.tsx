@@ -64,52 +64,19 @@ export function RemoveBlockDialog({
 }
 
 /**
- * Removing a section that holds something: a flow section's blocks, or a
- * canvas's elements. `count` is how many of them go with it.
+ * Removing a section that holds blocks. `count` is how many of them go
+ * with it.
  */
 export function RemoveSectionDialog({
   lang,
-  kind,
   count,
   onConfirm,
   ...open
 }: Open & {
   lang: UiLang;
-  kind: "flow" | "canvas";
   count: number;
   onConfirm: () => void;
 }) {
-  if (kind === "canvas")
-    return (
-      <ConfirmDialog
-        {...open}
-        lang={lang}
-        icon={<Trash2 size={19} />}
-        title={tri(
-          lang,
-          "Remover o canvas e os elementos dele?",
-          "Remove the canvas and its elements?",
-          "¿Quitar el lienzo y sus elementos?",
-        )}
-        description={
-          count === 1
-            ? tri(
-                lang,
-                "O elemento deste canvas sai junto. Dá para desfazer logo em seguida.",
-                "The element on this canvas goes with it. You can undo right after.",
-                "El elemento de este lienzo se va con él. Puedes deshacerlo justo después.",
-              )
-            : tri(
-                lang,
-                `Os ${count} elementos deste canvas saem junto. Dá para desfazer logo em seguida.`,
-                `The ${count} elements on this canvas go with it. You can undo right after.`,
-                `Los ${count} elementos de este lienzo se van con él. Puedes deshacerlo justo después.`,
-              )
-        }
-        confirm={tri(lang, "Remover canvas", "Remove canvas", "Quitar lienzo")}
-        onConfirm={onConfirm}
-      />
-    );
   return (
     <ConfirmDialog
       {...open}

@@ -52,22 +52,16 @@ async function visibleLayout(request: APIRequestContext, username: string) {
   };
 }
 
-/** Every block of a layout, in a column or embedded in a canvas element. */
+/** Every block of a layout, section by section, column by column. */
 function blocksOf(layout: ProfileLayout) {
   return layout.sections.flatMap((section) =>
-    section.kind === "flow"
-      ? section.columns.flatMap((column) => column.blocks)
-      : section.elements.flatMap((element) =>
-          element.type === "block" ? [element.config.block] : [],
-        ),
+    section.columns.flatMap((column) => column.blocks),
   );
 }
 
-/** A flow section's column spans; a canvas has none. */
+/** A section's column spans. */
 function spansOf(section: ProfileLayout["sections"][number]) {
-  return section.kind === "flow"
-    ? section.columns.map((column) => column.span)
-    : [];
+  return section.columns.map((column) => column.span);
 }
 
 async function openStudio(page: Page) {
@@ -417,7 +411,7 @@ test.describe("profile studio", () => {
     }
   });
 
-  test("a canvas: an image, a text and a shape placed freely, snapped, published, drawn for visitors", async ({
+  test("an image from the palette's library: an image block, published, drawn for visitors", async ({
     browser,
   }, testInfo) => {
     test.skip(testInfo.project.name.startsWith("mobile"));
@@ -429,7 +423,7 @@ test.describe("profile studio", () => {
       reducedMotion: "reduce",
     });
     try {
-      owner = await createAccount("studiocanvas");
+      owner = await createAccount("studioimage");
       const shot = await giveScreenshot(owner, {
         game: 1,
         description: "Um pôr do sol",
@@ -451,17 +445,23 @@ test.describe("profile studio", () => {
         .poll(async () => (await palette.boundingBox())!.width)
         .toBeGreaterThan(before);
 
-      // A canvas from the "Add section" menu.
+      // The palette has two tabs, and the section menu offers only columns:
+      // the canvas sections are gone.
+      await expect(
+        palette.getByRole("button", { name: "Canvas", exact: true }),
+      ).toHaveCount(0);
       await canvas.locator("[data-add-section]").click();
-      await page.locator("[data-studio-add-canvas]").click();
-      const artboard = canvas.locator("[data-studio-canvas]");
-      await expect(artboard).toHaveCount(1);
+      await expect(page.getByRole("menuitem")).toHaveCount(8);
+      await page.keyboard.press("Escape");
 
       // An image from the palette: uploaded when the image host is
       // configured (and taken down again at the end), else a screenshot.
+      // Either way it becomes an image block where a click on the palette
+      // puts one, selected.
       await palette
         .getByRole("button", { name: "Imagens", exact: true })
         .click();
+      let source: { kind: string; id?: string };
       if (process.env.SQUARE_BLOB_ACCESS_KEY_ID) {
         const { default: sharp } = await import("sharp");
         const png = await sharp({
@@ -483,108 +483,25 @@ test.describe("profile studio", () => {
         await expect(upload).toHaveCount(1, { timeout: 60_000 });
         const listed = await (await context.request.get(`${OWN}/media`)).json();
         stored = mediaStorageKey(listed.data[0].url);
+        source = { kind: "media", id: listed.data[0].id };
         await upload.click();
       } else {
         await palette
           .locator(`[data-screenshot-id="${shot.public_id}"]`)
           .click();
+        source = { kind: "screenshot", id: shot.public_id };
       }
-      await expect(artboard.locator('[data-element-type="image"]')).toHaveCount(
-        1,
-      );
-
-      // A text, written straight away in its field, and a rectangle.
-      await palette
-        .getByRole("button", { name: "Canvas", exact: true })
-        .click();
-      await palette.locator('[data-insert-element="text"]').click();
-      const words = page.locator("[data-studio-element-text]");
-      await expect(words).toBeFocused();
-      await words.fill("Olá, canvas");
-      await expect(
-        artboard.locator('[data-element-type="text"]').getByText("Olá, canvas"),
-      ).toBeVisible();
-      await page.keyboard.press("Escape");
-      await palette.locator('[data-insert-element="rect"]').click();
-      const shape = artboard.locator('[data-element-type="shape"]');
-      await expect(shape).toHaveCount(1);
-
-      // Dragged to just short of the left edge: it snaps onto it.
-      const board = (await artboard.boundingBox())!;
-      const from = (await shape.boundingBox())!;
-      const grabX = from.x + from.width / 2;
-      const grabY = from.y + from.height / 2;
-      await page.mouse.move(grabX, grabY);
-      await page.mouse.down();
-      await page.mouse.move(
-        grabX - (from.x - board.x) + board.width * 0.005,
-        grabY + 8,
-        { steps: 10 },
-      );
-      await expect(canvas.locator('[data-snap-guide="x"]')).toBeVisible();
-      await page.mouse.up();
+      const placed = canvas.locator('[data-layout-block="image"]');
+      await expect(placed).toHaveCount(1);
       await waitSaved(page);
-      const saved = (await ownState(context.request)).draft;
-      const savedCanvas = saved.sections.find(
-        (section) => section.kind === "canvas",
+      const saved = blocksOf((await ownState(context.request)).draft).filter(
+        (one) => one.type === "image",
       );
-      expect(savedCanvas?.kind).toBe("canvas");
-      if (savedCanvas?.kind !== "canvas") return;
-      expect(savedCanvas.elements.map((element) => element.type)).toEqual([
-        "image",
-        "text",
-        "shape",
-      ]);
-      expect(savedCanvas.elements[2].box.x).toBe(0);
+      expect(saved).toHaveLength(1);
+      if (saved[0].type === "image")
+        expect(saved[0].config.source).toEqual(source);
 
-      // Nudged by the keyboard: one step of a thousandth, then undone.
-      await page.keyboard.press("ArrowRight");
-      await waitSaved(page);
-      const nudged = (await ownState(context.request)).draft.sections.find(
-        (section) => section.kind === "canvas",
-      );
-      if (nudged?.kind === "canvas")
-        expect(nudged.elements[2].box.x).toBeCloseTo(0.001, 4);
-      await page.keyboard.press("Control+z");
-
-      // With an element selected, its handles, toolbar and menu: no serious
-      // accessibility failures. It is selected by a click near its corner:
-      // the press draws its handles under the pointer, and the click that
-      // follows must not hand the selection to the canvas.
-      const toolbar = canvas.locator("[data-element-toolbar]");
-      await expect(async () => {
-        await page.keyboard.press("Escape");
-        await expect(toolbar).toHaveCount(0, { timeout: 1_000 });
-      }).toPass();
-      await shape.click({ position: { x: 4, y: 4 } });
-      await expect(toolbar).toBeVisible();
-      await expect(canvas.locator("[data-resize-handle]")).toHaveCount(8);
-      // A press that moved nothing leaves the element as React drew it.
-      expect(
-        await shape.evaluate((node) =>
-          ["--el-x", "--el-y", "--el-w", "--el-h", "--el-r"].map((name) =>
-            (node as HTMLElement).style.getPropertyValue(name),
-          ),
-        ),
-      ).not.toContain("");
-      expect((await shape.boundingBox())!.width).toBeGreaterThan(20);
-      // The rotate handle hangs below the element, never under the toolbar.
-      const rotate = canvas.locator("[data-rotate-handle]");
-      await rotate.scrollIntoViewIfNeeded();
-      const turn = (await rotate.boundingBox())!;
-      expect(
-        await page.evaluate(
-          ([x, y]) =>
-            document.elementFromPoint(x, y)?.closest("[data-rotate-handle]") !==
-            null,
-          [turn.x + turn.width / 2, turn.y + turn.height / 2],
-        ),
-      ).toBe(true);
-      expect(await seriousViolations(page)).toEqual([]);
-
-      // Published: a visitor gets the canvas, scaled on a phone.
-      await page.keyboard.press("Escape");
-      await waitSaved(page);
+      // Published: a visitor gets the picture, and no page scrolls sideways.
       await publishButton(page).click();
       await expect(publishButton(page)).toHaveText("Publicado", {
         timeout: 20_000,
@@ -596,52 +513,15 @@ test.describe("profile studio", () => {
       try {
         const profile = await visitor.newPage();
         await profile.goto(`/pt-BR/u/${owner.username}`);
-        const drawn = profile.locator("[data-layout-canvas]:visible");
+        const drawn = profile.locator('[data-layout-block="image"]:visible');
         await expect(drawn).toHaveCount(1);
-        await expect(drawn.getByText("Olá, canvas")).toBeVisible();
-        const ratio = async () => {
-          const box = (await drawn.boundingBox())!;
-          return box.height / box.width;
-        };
-        expect(await ratio()).toBeCloseTo(savedCanvas.aspect, 1);
+        await expect(drawn.locator("img")).toBeVisible();
+        await noSidewaysScroll(profile);
         await profile.setViewportSize({ width: 390, height: 844 });
-        await expect.poll(ratio).toBeCloseTo(savedCanvas.aspect, 1);
+        await expect(drawn.locator("img")).toBeVisible();
         await noSidewaysScroll(profile);
       } finally {
         await visitor.close();
-      }
-
-      // Stacked on phones: one under another, in order, the shape left out.
-      const index = saved.sections.indexOf(savedCanvas) + 1;
-      await canvas.getByRole("button", { name: `Seção ${index}` }).click();
-      const properties = page.getByRole("complementary", {
-        name: "Propriedades",
-      });
-      await properties.getByRole("button", { name: "Empilhar" }).click();
-      await waitSaved(page);
-      await publishButton(page).click();
-      await expect(publishButton(page)).toHaveText("Publicado", {
-        timeout: 20_000,
-      });
-      const phone = await browser.newContext({
-        ...testInfo.project.use,
-        viewport: { width: 390, height: 844 },
-      });
-      try {
-        const profile = await phone.newPage();
-        await profile.goto(`/pt-BR/u/${owner.username}`);
-        const drawn = profile.locator("[data-layout-canvas]:visible");
-        await expect(drawn.getByText("Olá, canvas")).toBeVisible();
-        const text = drawn.locator('[data-layout-element="text"]');
-        expect(
-          await text.evaluate((node) => getComputedStyle(node).position),
-        ).toBe("static");
-        await expect(
-          drawn.locator('[data-layout-element="shape"]'),
-        ).toBeHidden();
-        await noSidewaysScroll(profile);
-      } finally {
-        await phone.close();
       }
     } finally {
       await context.close();
@@ -994,8 +874,8 @@ test.describe("profile studio", () => {
       await page.getByRole("button", { name: "Mais opções" }).click();
       await page.getByRole("menuitem", { name: "Modelos de layout" }).click();
       const gallery = page.getByRole("dialog", { name: "Modelos de layout" });
-      // Five flow templates and the two that open with a canvas.
-      await expect(gallery.locator("[data-template]")).toHaveCount(7);
+      // Five templates: the two that opened with a canvas went with it.
+      await expect(gallery.locator("[data-template]")).toHaveCount(5);
       await gallery.locator('[data-template="sidebar"]').click();
       await expect(gallery).toContainText(
         "Seu layout atual será substituído; você pode desfazer.",

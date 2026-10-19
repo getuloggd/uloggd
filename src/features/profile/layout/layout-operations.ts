@@ -3,8 +3,6 @@ import {
   blockConfigs,
   createBlock,
   type BlockType,
-  type CanvasElement,
-  type CanvasSection,
   type FlowSection,
   type LayoutColumn,
   type LayoutSection,
@@ -16,15 +14,17 @@ import {
   GRID_COLUMNS,
   LAYOUT_LIMITS,
   MIN_COLUMN_SPAN,
+  backgroundSchema,
   blockStyleSchema,
   pageSchema,
   type BlockStyle,
   type Device,
+  type LayoutBackground,
   type LayoutPage,
   type SectionSettings,
 } from "./profile-layout";
 import { layoutBlocks, layoutIssues } from "./layout-validation";
-import { findTemplate, type TemplateLocale } from "./layout-templates";
+import { findTemplate } from "./layout-templates";
 
 /**
  * Every change the editor can make to a layout, as pure functions.
@@ -35,14 +35,6 @@ import { findTemplate, type TemplateLocale } from "./layout-templates";
  * Every result is checked against the whole-document rules before it is
  * returned, so no sequence of operations can produce a layout the server
  * would refuse for its structure.
- *
- * These are the flow operations (sections, columns, blocks) and the ones
- * shared by both kinds of section; what happens inside a canvas is in
- * `canvas-operations.ts`, built on the same helpers. A block embedded in a
- * canvas can be configured and styled here like any other; its place, its
- * copy and its removal belong to its element, so the operations that move,
- * copy or remove blocks answer `canvas` for it, with the element's id in
- * `detail`, and the editor goes on with the element operation.
  */
 
 export type Refusal =
@@ -53,21 +45,14 @@ export type Refusal =
   | "edge"
   | "span"
   | "invalid"
-  | "too_large"
-  /** The element is locked: unlock it first. */
-  | "locked"
-  /** A box cannot fit the canvas as asked. */
-  | "bounds"
-  /** The target is a canvas (or is not one) and the operation is for the other kind. */
-  | "canvas";
+  | "too_large";
 
 export type Outcome =
   | {
       ok: true;
       layout: ProfileLayout;
-      /** The element the change created or moved. */ focus?: string;
-      /** Everything the change created, when it was more than one (paste, duplicate). */
-      created?: string[];
+      /** The block or section the change created or moved. */
+      focus?: string;
     }
   | { ok: false; reason: Refusal; detail?: string };
 
@@ -89,17 +74,13 @@ export const refuse = (reason: Refusal, detail?: string): Outcome => ({
 });
 
 /** The next layout once the whole-document rules agree, or the first rule they do not. */
-export function commit(
-  layout: ProfileLayout,
-  focus?: string,
-  created?: string[],
-): Outcome {
+export function commit(layout: ProfileLayout, focus?: string): Outcome {
   const issue = layoutIssues(layout)[0];
-  if (!issue) return { ok: true, layout, focus, created };
+  if (!issue) return { ok: true, layout, focus };
   const reason: Refusal =
     issue.code === "too_large"
       ? "too_large"
-      : issue.code === "too_many_blocks" || issue.code === "too_many_elements"
+      : issue.code === "too_many_blocks"
         ? "limit"
         : issue.code === "too_many_of_type"
           ? "max_of_type"
@@ -107,26 +88,17 @@ export function commit(
             ? "required"
             : issue.code === "spans"
               ? "span"
-              : issue.code === "out_of_bounds"
-                ? "bounds"
-                : "invalid";
+              : "invalid";
   return refuse(reason, issue.message);
 }
 
 export const copy = (layout: ProfileLayout) => structuredClone(layout);
 
-/** Every id a layout holds: sections, columns, blocks, elements and embedded blocks. */
+/** Every id a layout holds: sections, columns and blocks. */
 export function layoutIds(layout: ProfileLayout) {
   const ids = new Set<string>();
   for (const section of layout.sections) {
     ids.add(section.id);
-    if (section.kind === "canvas") {
-      for (const element of section.elements) {
-        ids.add(element.id);
-        if (element.type === "block") ids.add(element.config.block.id);
-      }
-      continue;
-    }
     for (const column of section.columns) {
       ids.add(column.id);
       for (const block of column.blocks) ids.add(block.id);
@@ -135,18 +107,14 @@ export function layoutIds(layout: ProfileLayout) {
   return ids;
 }
 
-/** The blocks of a section of either kind. */
+/** The blocks of a section, column by column. */
 export function sectionBlocks(section: LayoutSection): ProfileBlock[] {
-  return section.kind === "flow"
-    ? section.columns.flatMap((column) => column.blocks)
-    : section.elements.flatMap((element) =>
-        element.type === "block" ? [element.config.block] : [],
-      );
+  return section.columns.flatMap((column) => column.blocks);
 }
 
 const ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
-/** A random id no element of the layout already has. */
+/** A random id nothing in the layout already has. */
 export function newLayoutId(taken: Set<string>) {
   for (;;) {
     const bytes = crypto.getRandomValues(new Uint8Array(10));
@@ -167,13 +135,12 @@ export type BlockPlace = {
   index: number;
 };
 
-/** A block in a column. A block embedded in a canvas is found by `findEmbeddedBlock`. */
+/** A block and the column it is in. */
 export function findBlock(
   layout: ProfileLayout,
   blockId: string,
 ): BlockPlace | null {
   for (const [sectionIndex, section] of layout.sections.entries()) {
-    if (section.kind !== "flow") continue;
     for (const [columnIndex, column] of section.columns.entries()) {
       const index = column.blocks.findIndex((block) => block.id === blockId);
       if (index >= 0)
@@ -190,54 +157,10 @@ export function findBlock(
   return null;
 }
 
-export type ElementPlace = {
-  element: CanvasElement;
-  section: CanvasSection;
-  sectionIndex: number;
-  index: number;
-};
-
-export function findElement(
-  layout: ProfileLayout,
-  elementId: string,
-): ElementPlace | null {
-  for (const [sectionIndex, section] of layout.sections.entries()) {
-    if (section.kind !== "canvas") continue;
-    const index = section.elements.findIndex(
-      (element) => element.id === elementId,
-    );
-    if (index >= 0)
-      return { element: section.elements[index], section, sectionIndex, index };
-  }
-  return null;
-}
-
-/** A block embedded in a canvas, with the element that holds it. */
-export function findEmbeddedBlock(
-  layout: ProfileLayout,
-  blockId: string,
-): (ElementPlace & { block: ProfileBlock }) | null {
-  for (const [sectionIndex, section] of layout.sections.entries()) {
-    if (section.kind !== "canvas") continue;
-    for (const [index, element] of section.elements.entries())
-      if (element.type === "block" && element.config.block.id === blockId)
-        return {
-          element,
-          block: element.config.block,
-          section,
-          sectionIndex,
-          index,
-        };
-  }
-  return null;
-}
-
 export function findColumn(layout: ProfileLayout, columnId: string) {
-  for (const section of layout.sections) {
-    if (section.kind !== "flow") continue;
+  for (const section of layout.sections)
     for (const column of section.columns)
       if (column.id === columnId) return { section, column };
-  }
   return null;
 }
 
@@ -246,12 +169,6 @@ export function findSection(layout: ProfileLayout, sectionId: string) {
     (section) => section.id === sectionId,
   );
   return index < 0 ? null : { section: layout.sections[index], index };
-}
-
-/** The refusal for a block operation aimed at a block that lives in a canvas. */
-function embeddedRefusal(layout: ProfileLayout, blockId: string): Outcome {
-  const embedded = findEmbeddedBlock(layout, blockId);
-  return embedded ? refuse("canvas", embedded.element.id) : refuse("not_found");
 }
 
 export function countOfType(layout: ProfileLayout, type: BlockType) {
@@ -272,9 +189,7 @@ export function cannotAdd(
 
 /** Columns in reading order, which is how keyboard moves cross between them. */
 function columnsInOrder(layout: ProfileLayout) {
-  return layout.sections.flatMap((section) =>
-    section.kind === "flow" ? section.columns : [],
-  );
+  return layout.sections.flatMap((section) => section.columns);
 }
 
 /**
@@ -289,15 +204,10 @@ export function addBlock(
 ): Outcome {
   const refusal = cannotAdd(layout, type);
   if (refusal) return refuse(refusal);
-  if (at && findSection(layout, at.columnId)?.section.kind === "canvas")
-    return refuse("canvas", at.columnId);
   const next = copy(layout);
-  const last = next.sections.findLast((section) => section.kind === "flow");
   const target = at
     ? findColumn(next, at.columnId)?.column
-    : last?.kind === "flow"
-      ? last.columns.at(-1)
-      : undefined;
+    : next.sections.at(-1)?.columns.at(-1);
   if (!target) return refuse("not_found");
   if (target.blocks.length >= LAYOUT_LIMITS.blocksPerColumn)
     return refuse("limit");
@@ -312,12 +222,13 @@ export function addBlock(
 
 export function removeBlock(layout: ProfileLayout, blockId: string): Outcome {
   const place = findBlock(layout, blockId);
-  if (!place) return embeddedRefusal(layout, blockId);
+  if (!place) return refuse("not_found");
   if (BLOCKS[place.block.type].required) return refuse("required");
   const next = copy(layout);
-  (next.sections[place.sectionIndex] as FlowSection).columns[
-    place.columnIndex
-  ].blocks.splice(place.index, 1);
+  next.sections[place.sectionIndex].columns[place.columnIndex].blocks.splice(
+    place.index,
+    1,
+  );
   return commit(next);
 }
 
@@ -326,7 +237,7 @@ export function duplicateBlock(
   blockId: string,
 ): Outcome {
   const place = findBlock(layout, blockId);
-  if (!place) return embeddedRefusal(layout, blockId);
+  if (!place) return refuse("not_found");
   const refusal = cannotAdd(layout, place.block.type);
   if (refusal) return refuse(refusal);
   if (place.column.blocks.length >= LAYOUT_LIMITS.blocksPerColumn)
@@ -336,9 +247,11 @@ export function duplicateBlock(
     ...structuredClone(place.block),
     id: newLayoutId(layoutIds(next)),
   };
-  (next.sections[place.sectionIndex] as FlowSection).columns[
-    place.columnIndex
-  ].blocks.splice(place.index + 1, 0, clone);
+  next.sections[place.sectionIndex].columns[place.columnIndex].blocks.splice(
+    place.index + 1,
+    0,
+    clone,
+  );
   return commit(next, clone.id);
 }
 
@@ -354,9 +267,9 @@ export function moveBlock(
 ): Outcome {
   if (to.before === blockId) return { ok: true, layout, focus: blockId };
   const place = findBlock(layout, blockId);
-  if (!place) return embeddedRefusal(layout, blockId);
+  if (!place) return refuse("not_found");
   const next = copy(layout);
-  const [block] = (next.sections[place.sectionIndex] as FlowSection).columns[
+  const [block] = next.sections[place.sectionIndex].columns[
     place.columnIndex
   ].blocks.splice(place.index, 1);
   const target = findColumn(next, to.columnId)?.column;
@@ -386,7 +299,7 @@ export function stepBlock(
   direction: -1 | 1,
 ): Outcome {
   const place = findBlock(layout, blockId);
-  if (!place) return embeddedRefusal(layout, blockId);
+  if (!place) return refuse("not_found");
   const within = place.index + direction;
   if (within >= 0 && within < place.column.blocks.length) {
     const neighbour = place.column.blocks[within];
@@ -416,33 +329,21 @@ export function stepBlock(
   return refuse("edge");
 }
 
-/** A change to a block wherever it lives: in a column or embedded in a canvas element. */
+/** A change to one block, in its place. */
 function updateBlock(
   layout: ProfileLayout,
   blockId: string,
   change: (block: ProfileBlock) => ProfileBlock | Refusal,
 ): Outcome {
   const place = findBlock(layout, blockId);
-  if (place) {
-    const changed = change(place.block);
-    if (typeof changed === "string") return refuse(changed);
-    const next = copy(layout);
-    const section = next.sections[place.sectionIndex] as FlowSection;
-    section.columns[place.columnIndex].blocks[place.index] = changed;
-    return commit(next, blockId);
-  }
-  const embedded = findEmbeddedBlock(layout, blockId);
-  if (!embedded) return refuse("not_found");
-  const changed = change(embedded.block);
+  if (!place) return refuse("not_found");
+  const changed = change(place.block);
   if (typeof changed === "string") return refuse(changed);
   const next = copy(layout);
-  const section = next.sections[embedded.sectionIndex] as CanvasSection;
-  const element = section.elements[embedded.index];
-  // The union is narrowed by the type the block already has; the embedded
-  // union is a subset of the block union and the change keeps the type.
-  if (element.type === "block")
-    element.config.block = changed as typeof element.config.block;
-  return commit(next, embedded.element.id);
+  next.sections[place.sectionIndex].columns[place.columnIndex].blocks[
+    place.index
+  ] = changed;
+  return commit(next, blockId);
 }
 
 export function updateBlockConfig(
@@ -483,19 +384,13 @@ export function updateBlockStyle(
   return outcome.ok || !detail ? outcome : { ...outcome, detail };
 }
 
-/**
- * Per-device visibility. For a block embedded in a canvas the element's
- * visibility is the one that is drawn, so the change goes there.
- */
+/** Per-device visibility; the required header is shown everywhere. */
 export function setBlockVisibility(
   layout: ProfileLayout,
   blockId: string,
   device: Device,
   visible: boolean,
 ): Outcome {
-  const embedded = findEmbeddedBlock(layout, blockId);
-  if (embedded)
-    return updateElementVisibility(layout, embedded, { [device]: visible });
   return updateBlock(layout, blockId, (block) =>
     BLOCKS[block.type].required && !visible
       ? "required"
@@ -509,26 +404,12 @@ export function setBlockHidden(
   blockId: string,
   hidden: boolean,
 ): Outcome {
-  const embedded = findEmbeddedBlock(layout, blockId);
   const everywhere = { mobile: !hidden, tablet: !hidden, desktop: !hidden };
-  if (embedded) return updateElementVisibility(layout, embedded, everywhere);
   return updateBlock(layout, blockId, (block) =>
     BLOCKS[block.type].required && hidden
       ? "required"
       : { ...block, visibility: everywhere },
   );
-}
-
-export function updateElementVisibility(
-  layout: ProfileLayout,
-  place: ElementPlace,
-  patch: Partial<CanvasElement["visibility"]>,
-): Outcome {
-  const next = copy(layout);
-  const section = next.sections[place.sectionIndex] as CanvasSection;
-  const element = section.elements[place.index];
-  element.visibility = { ...element.visibility, ...patch };
-  return commit(next, element.id);
 }
 
 function validSpans(spans: readonly number[]) {
@@ -591,8 +472,7 @@ export function removeSection(
 
 /**
  * A copy of a section right after it, with new identities for the section,
- * its columns and its blocks (or its elements and the blocks they embed) and
- * the same settings, spans and configurations. All or nothing: a section
+ * its columns and its blocks and the same settings, spans and configurations. All or nothing: a section
  * holding a block that may only appear once (the header, the activity, the
  * comments...) is refused whole, with the type in `detail`, rather than
  * copied without it.
@@ -617,40 +497,20 @@ export function duplicateSection(
     return refuse("limit");
   const next = copy(layout);
   const taken = layoutIds(next);
-  const clone: LayoutSection =
-    source.kind === "canvas"
-      ? {
-          ...structuredClone(source),
-          id: newLayoutId(taken),
-          elements: source.elements.map((element) =>
-            cloneElement(element, taken),
-          ),
-        }
-      : {
-          ...structuredClone(source),
-          id: newLayoutId(taken),
-          columns: source.columns.map((column) => ({
-            ...structuredClone(column),
-            id: newLayoutId(taken),
-            blocks: column.blocks.map((block) => ({
-              ...structuredClone(block),
-              id: newLayoutId(taken),
-            })),
-          })),
-        };
+  const clone: LayoutSection = {
+    ...structuredClone(source),
+    id: newLayoutId(taken),
+    columns: source.columns.map((column) => ({
+      ...structuredClone(column),
+      id: newLayoutId(taken),
+      blocks: column.blocks.map((block) => ({
+        ...structuredClone(block),
+        id: newLayoutId(taken),
+      })),
+    })),
+  };
   next.sections.splice(index + 1, 0, clone);
   return commit(next, clone.id);
-}
-
-/** A copy of an element with a new id, and a new id for the block it embeds. */
-export function cloneElement(
-  element: CanvasElement,
-  taken: Set<string>,
-): CanvasElement {
-  const clone = { ...structuredClone(element), id: newLayoutId(taken) };
-  if (clone.type === "block")
-    clone.config.block = { ...clone.config.block, id: newLayoutId(taken) };
-  return clone;
 }
 
 export function stepSection(
@@ -687,7 +547,6 @@ export function setSectionSpans(
   if (index < 0) return refuse("not_found");
   const next = copy(layout);
   const section = next.sections[index];
-  if (section.kind !== "flow") return refuse("canvas", sectionId);
   const taken = layoutIds(next);
   const kept = section.columns.slice(0, spans.length);
   const dropped = section.columns.slice(spans.length);
@@ -717,9 +576,7 @@ export function resizeColumns(
     (section) => section.id === sectionId,
   );
   if (index < 0) return refuse("not_found");
-  const current = layout.sections[index];
-  if (current.kind !== "flow") return refuse("canvas", sectionId);
-  const columns = current.columns;
+  const columns = layout.sections[index].columns;
   const left = columns[divider];
   const right = columns[divider + 1];
   if (!left || !right) return refuse("not_found");
@@ -730,13 +587,13 @@ export function resizeColumns(
   );
   if (clamped === 0) return refuse("span");
   const next = copy(layout);
-  const changed = (next.sections[index] as FlowSection).columns;
+  const changed = next.sections[index].columns;
   changed[divider].span += clamped;
   changed[divider + 1].span -= clamped;
   return commit(next, sectionId);
 }
 
-/** A flow section's settings; a canvas has `updateCanvas`. */
+/** A section's settings: its gap, its tablet and stacked order, its surface. */
 export function updateSection(
   layout: ProfileLayout,
   sectionId: string,
@@ -747,9 +604,23 @@ export function updateSection(
   );
   if (index < 0) return refuse("not_found");
   const next = copy(layout);
-  const section = next.sections[index];
-  if (section.kind !== "flow") return refuse("canvas", sectionId);
-  next.sections[index] = { ...section, ...patch };
+  next.sections[index] = { ...next.sections[index], ...patch };
+  return commit(next, sectionId);
+}
+
+/** A section's background; null clears it. */
+export function updateSectionBackground(
+  layout: ProfileLayout,
+  sectionId: string,
+  background: LayoutBackground | null,
+): Outcome {
+  const found = findSection(layout, sectionId);
+  if (!found) return refuse("not_found");
+  const parsed = backgroundSchema.nullable().safeParse(background);
+  if (!parsed.success)
+    return refuse("invalid", parsed.error.issues[0]?.message);
+  const next = copy(layout);
+  next.sections[found.index].background = parsed.data;
   return commit(next, sectionId);
 }
 
@@ -770,13 +641,11 @@ export function updatePage(
  * identity, its toggles and its style), taking only the template's shape for
  * it (a card in a sidebar, centred in a single column); every other block is
  * the template's, with fresh identities. The page settings carry over too.
- * Undoable like any other edit, so the editor only has to confirm it. The
- * locale picks the language of any words a template puts on a canvas.
+ * Undoable like any other edit, so the editor only has to confirm it.
  */
 export function applyTemplate(
   layout: ProfileLayout,
   templateId: string,
-  locale: TemplateLocale = "pt-BR",
 ): Outcome {
   const template = findTemplate(templateId);
   if (!template) return refuse("not_found");
@@ -784,11 +653,10 @@ export function applyTemplate(
     (block) => block.type === "identity",
   );
   const taken = new Set(owned ? [owned.id] : []);
-  const next = template.build(() => newLayoutId(taken), locale);
+  const next = template.build(() => newLayoutId(taken));
   next.page = { ...layout.page };
   if (owned)
-    for (const section of next.sections) {
-      if (section.kind !== "flow") continue;
+    for (const section of next.sections)
       for (const column of section.columns)
         column.blocks = column.blocks.map((block) =>
           block.type === "identity"
@@ -801,6 +669,5 @@ export function applyTemplate(
               }
             : block,
         );
-    }
   return commit(next);
 }

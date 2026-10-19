@@ -26,41 +26,12 @@ import { createPortal } from "react-dom";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
 import { tabBarClass, tabClass } from "@/components/ui/tabs";
 import type { ProfileBundle } from "@/features/profile/layout/block-data";
-import {
-  addCanvasSection,
-  addElement as addElementOp,
-  copyElements as copyElementsOp,
-  duplicateElements as duplicateElementsOp,
-  fitImageToPicture,
-  hugElement as hugElementOp,
-  setLineThickness,
-  moveElements as moveElementsOp,
-  pasteElements as pasteElementsOp,
-  removeElements as removeElementsOp,
-  reorderElement as reorderElementOp,
-  resizeElement as resizeElementOp,
-  rotateElement as rotateElementOp,
-  setElementHidden,
-  setElementLocked,
-  setElementOpacity as setElementOpacityOp,
-  updateElementBox,
-  updateElementConfig,
-  type CanvasClipboard,
-  type NewElementSpec,
-} from "@/features/profile/layout/canvas-operations";
 import { defaultLayout } from "@/features/profile/layout/default-layout";
 import {
   BLOCKS,
-  isCanvasSection,
   type BlockType,
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
-import {
-  DEFAULT_ELEMENT_BOX,
-  LINE_THICKNESS,
-  isLine,
-  type ElementBox,
-} from "@/features/profile/layout/layout-canvas";
 import {
   addBlock,
   addSection,
@@ -69,7 +40,6 @@ import {
   duplicateSection,
   findBlock,
   findColumn,
-  findElement,
   moveBlock,
   removeBlock,
   removeSection,
@@ -79,9 +49,6 @@ import {
   stepBlock,
   stepSection,
   updateBlockConfig,
-  updateBlockStyle,
-  type ElementPlace,
-  type Outcome,
 } from "@/features/profile/layout/layout-operations";
 import { findTemplate } from "@/features/profile/layout/layout-templates";
 import {
@@ -97,21 +64,6 @@ import {
   CanvasReads,
   useLayoutBackgroundImages,
 } from "./canvas-data";
-import {
-  chooseCanvasAid,
-  parseCanvasAids,
-  readCanvasAids,
-  subscribeCanvasAids,
-} from "./canvas-aids";
-import {
-  dropBox,
-  newElementBox,
-  nextInCycle,
-  pictureSize,
-  toggleInSelection,
-  visibleCanvasRect,
-  type UnitRect,
-} from "./element-geometry";
 import { BLOCK_HINT_ID, StudioCanvas, UNZOOM_VAR } from "./studio-canvas";
 import {
   IncompleteNotice,
@@ -138,20 +90,7 @@ import {
   ResetDialog,
   ShortcutsDialog,
 } from "./studio-dialogs";
-import { ELEMENT_HINT_ID, lastCanvasPointer } from "./studio-elements";
-import {
-  elementAddedMessage,
-  elementHiddenMessage,
-  elementMovedMessage,
-  elementOrderMessage,
-  elementRotatedMessage,
-  canvasLabel,
-} from "./studio-element-text";
-import {
-  InsertPanel,
-  type NewElementChoice,
-  type PaletteTab,
-} from "./studio-insert";
+import { InsertPanel, type PaletteTab } from "./studio-insert";
 import { MediaLibraryContext, useMediaLibrary } from "./studio-media-library";
 import { ImagePickerDialog } from "./studio-pickers";
 import { LayersPanel } from "./studio-layers";
@@ -167,7 +106,6 @@ import {
 import { PropertiesPanel } from "./studio-properties";
 import { TemplatesDialog } from "./studio-templates";
 import {
-  CanvasAids,
   DeviceSwitch,
   ExitEditorButton,
   PreviewToggle,
@@ -180,41 +118,23 @@ import {
 } from "./studio-top-bar";
 import { hasAuthoredContent, hiddenEverywhere } from "./studio-blocks";
 import {
-  NUDGE_UNIT,
   canvasFrame,
   deviceForWidth,
   pageGutter,
-  type Alignment,
   type ZoomChoice,
 } from "./studio-geometry";
 import { differsFromPublished } from "./layout-history";
-import {
-  alignItems,
-  contentFollowsAlignment,
-  distributeItems,
-  naturalSizes,
-  textAlignFor,
-  visualItem,
-  type VisualItem,
-} from "./element-visual";
-import {
-  elementCommand,
-  escapeAction,
-  typingTarget,
-  workspaceCommand,
-} from "./studio-keys";
+import { escapeAction, typingTarget, workspaceCommand } from "./studio-keys";
 import {
   addedMessage,
   blockLabel,
   langIndex,
   leaveWarning,
   movedMessage,
-  refusalMessage,
   spansText,
 } from "./studio-text";
 import { panelHeadingClass } from "./studio-ui";
 import { useCanvasDrag, type DragPayload } from "./use-canvas-drag";
-import { useElementDrag } from "./use-element-drag";
 import {
   layoutKey,
   useStudio,
@@ -349,52 +269,6 @@ function columnLabel(
 
 const PANEL_TABS = ["insert", "layers"] as const;
 
-const EMPTY_IDS: readonly string[] = [];
-
-/** `canvasForInsert` for the render: the same answer from the values on screen. */
-function canvasForInsertNow(layout: ProfileLayout, selected: Selection) {
-  if (selected?.kind === "element") {
-    const place = findElement(layout, selected.ids[0]);
-    if (place) return place.section.id;
-  }
-  if (selected?.kind === "section") {
-    const section = layout.sections.find((one) => one.id === selected.id);
-    if (section?.kind === "canvas") return section.id;
-  }
-  return layout.sections.findLast(isCanvasSection)?.id ?? null;
-}
-
-/**
- * One operation per item, each on the last one's result, as one step: the
- * first refusal stops it and is the answer. Several elements locked, aligned
- * or distributed at once are one undo.
- */
-function chain<T>(
-  layout: ProfileLayout,
-  items: readonly T[],
-  step: (layout: ProfileLayout, item: T) => Outcome,
-): Outcome {
-  let outcome: Outcome = { ok: true, layout };
-  for (const item of items) {
-    if (!outcome.ok) return outcome;
-    outcome = step(outcome.layout, item);
-  }
-  return outcome;
-}
-
-/** Elements that exist, in the order given. */
-function placesOf(layout: ProfileLayout, ids: readonly string[]) {
-  return ids
-    .map((id) => findElement(layout, id))
-    .filter((place): place is ElementPlace => place !== null);
-}
-
-function countText(lang: UiLang, count: number, one: string[], many: string[]) {
-  return count === 1
-    ? tri(lang, one[0], one[1], one[2])
-    : tri(lang, many[0], many[1], many[2]);
-}
-
 /**
  * Profile Studio: the owner's workspace for composing their profile.
  *
@@ -424,7 +298,6 @@ export function StudioWorkspace({
     setSelection,
     status,
     run,
-    amend,
     say,
     published,
     undo,
@@ -522,7 +395,6 @@ export function StudioWorkspace({
   const [confirmSection, setConfirmSection] = useState<{
     id: string;
     focus: string;
-    kind: "flow" | "canvas";
     count: number;
     open: boolean;
   } | null>(null);
@@ -534,26 +406,6 @@ export function StudioWorkspace({
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [paletteTab, setPaletteTab] = useState<PaletteTab>("blocks");
-  // The guides and the grid are the owner's choice on this device, kept
-  // like the panels' (`canvas-aids.ts`).
-  const storedAids = useSyncExternalStore(
-    subscribeCanvasAids,
-    readCanvasAids,
-    () => null,
-  );
-  const { snapping, grid } = useMemo(
-    () => parseCanvasAids(storedAids),
-    [storedAids],
-  );
-  const setSnapping = useCallback(
-    (on: boolean) => chooseCanvasAid("snapping", on),
-    [],
-  );
-  const setGrid = useCallback((on: boolean) => chooseCanvasAid("grid", on), []);
-  // Copied elements live here for the session, not on the system clipboard:
-  // they are document data, and a paste puts them in any canvas.
-  const clipboard = useRef<CanvasClipboard | null>(null);
-  const [hasClipboard, setHasClipboard] = useState(false);
   // The image picker, open for whichever form asked, with where to answer.
   const [picker, setPicker] = useState<{
     current: ImageSource | null;
@@ -593,9 +445,6 @@ export function StudioWorkspace({
   const canvasRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const focusAfter = useRef<string | null>(null);
-  // Where the keyboard goes once the next element is made, when not on the
-  // element itself: the palette sets it for one call (a new text's field).
-  const createdFocus = useRef<string | null>(null);
 
   // The canvas's room, which sizes the device frame on a desktop, and the
   // page's own width, which decides the device below lg exactly as the
@@ -651,27 +500,11 @@ export function StudioWorkspace({
 
   const selectedPlace =
     selection?.kind === "block" ? findBlock(layout, selection.id) : null;
-  // Elements that still exist (an undo may have taken one away), all of one
-  // canvas; an empty list is no selection.
-  const selectedElementIds = useMemo(() => {
-    if (selection?.kind !== "element") return EMPTY_IDS;
-    const places = placesOf(layout, selection.ids);
-    const canvas = places[0]?.section.id;
-    const ids = places
-      .filter((place) => place.section.id === canvas)
-      .map((place) => place.element.id);
-    return ids.length === selection.ids.length ? selection.ids : ids;
-  }, [layout, selection]);
-  const selectedElementSection =
-    selectedElementIds.length > 0
-      ? (findElement(layout, selectedElementIds[0])?.section.id ?? null)
-      : null;
   const selectedSectionId =
     selection?.kind === "section"
       ? selection.id
-      : selection?.kind === "element"
-        ? selectedElementSection
-        : (selectedPlace?.section.id ?? null);
+      : (selectedPlace?.section.id ?? null);
+  // What is selected and still exists (an undo may have taken it away).
   const validSelection: Selection =
     selection?.kind === "block"
       ? selectedPlace
@@ -681,13 +514,7 @@ export function StudioWorkspace({
         ? layout.sections.some((section) => section.id === selection.id)
           ? selection
           : null
-        : selection?.kind === "element"
-          ? selectedElementIds.length
-            ? selectedElementIds === selection.ids
-              ? selection
-              : { kind: "element", ids: [...selectedElementIds] }
-            : null
-          : null;
+        : null;
 
   const panelContext = {
     prefs: panelPrefs,
@@ -701,12 +528,10 @@ export function StudioWorkspace({
 
   const targetLabel = useMemo(() => {
     if (!insertTarget) return null;
-    for (const [s, section] of layout.sections.entries()) {
-      if (section.kind !== "flow") continue;
+    for (const [s, section] of layout.sections.entries())
       for (const [c, column] of section.columns.entries())
         if (column.id === insertTarget)
           return columnLabel(lang, s, c, section.columns.length).toLowerCase();
-    }
     return null;
   }, [insertTarget, layout, lang]);
 
@@ -721,8 +546,7 @@ export function StudioWorkspace({
       };
     if (selection?.kind === "section") {
       const section = layout.sections.find((one) => one.id === selection.id);
-      const column =
-        section?.kind === "flow" ? section.columns.at(-1) : undefined;
+      const column = section?.columns.at(-1);
       if (column) return { columnId: column.id };
     }
     return undefined;
@@ -757,24 +581,6 @@ export function StudioWorkspace({
     };
   });
 
-  /**
-   * The canvas a new element, a picked image or a paste goes on: the one
-   * the selection is in, the selected canvas, or the last one; null when
-   * the layout has none (the caller then makes one, in the same step).
-   */
-  const canvasForInsert = useCallback((): string | null => {
-    const { layout: current, selection: selected } = latest.current;
-    if (selected?.kind === "element") {
-      const place = findElement(current, selected.ids[0]);
-      if (place) return place.section.id;
-    }
-    if (selected?.kind === "section") {
-      const section = current.sections.find((one) => one.id === selected.id);
-      if (section?.kind === "canvas") return section.id;
-    }
-    return current.sections.findLast(isCanvasSection)?.id ?? null;
-  }, []);
-
   // After a keyboard move or a removal the focus goes back to the block, or
   // its neighbour: changing the document remounts or reorders elements,
   // which drops focus otherwise. Folding a panel hands the focus to the
@@ -797,37 +603,6 @@ export function StudioWorkspace({
         behavior: latest.current.still ? "auto" : "smooth",
       }),
     );
-  }, []);
-
-  const revealElement = useCallback((id: string) => {
-    requestAnimationFrame(() =>
-      document.querySelector(`[data-element-id="${id}"]`)?.scrollIntoView({
-        block: "nearest",
-        inline: "nearest",
-        behavior: latest.current.still ? "auto" : "smooth",
-      }),
-    );
-  }, []);
-
-  /**
-   * The part of a canvas the owner can see, in its units: the artboard cut
-   * by the scrolling room and the window. Null when it is out of sight or
-   * not drawn yet (a canvas made in the same step), and new elements then
-   * go to the canvas's middle.
-   */
-  const visiblePart = useCallback((sectionId: string): UnitRect | null => {
-    const artboard = document.querySelector<HTMLElement>(
-      `[data-studio-canvas="${sectionId}"]`,
-    );
-    const scroller = scrollerRef.current;
-    if (!artboard || !scroller) return null;
-    const room = scroller.getBoundingClientRect();
-    return visibleCanvasRect(artboard.getBoundingClientRect(), {
-      left: Math.max(room.left, 0),
-      top: Math.max(room.top, 0),
-      right: Math.min(room.right, window.innerWidth),
-      bottom: Math.min(room.bottom, window.innerHeight),
-    });
   }, []);
 
   const revealSection = useCallback((id: string) => {
@@ -897,101 +672,8 @@ export function StudioWorkspace({
   );
 
   const actions = useMemo<StudioActions>(() => {
-    /** Selects what an element operation created, with the keyboard on it. */
-    const selectCreated = (ids: readonly string[], focus?: string) => {
-      if (!ids.length) return;
-      setSelection({ kind: "element", ids: [...ids] });
-      focusAfter.current = focus ?? `[data-element-id="${ids[0]}"]`;
-      revealElement(ids[0]);
-    };
-    /**
-     * A new element's place, when the caller gave only its size (the
-     * palette, a picked image): centred on the part of the canvas on
-     * screen, stepped aside from an element already there
-     * (`newElementBox`). Worked out on the document the operation gets, so
-     * several added in one go (a few uploads landing) each see the others.
-     */
-    const placed = (
-      doc: ProfileLayout,
-      sectionId: string,
-      spec: NewElementSpec,
-      visible: UnitRect | null,
-    ): NewElementSpec => {
-      if (spec.box?.x !== undefined && spec.box.y !== undefined) return spec;
-      const section = doc.sections.find((one) => one.id === sectionId);
-      if (section?.kind !== "canvas") return spec;
-      const size = { ...DEFAULT_ELEMENT_BOX[spec.type], ...spec.box };
-      const box = newElementBox(
-        size,
-        section.aspect,
-        section.elements.map((element) => element.box),
-        visible,
-      );
-      return { ...spec, box };
-    };
-    /** An element on a canvas, or on a new canvas made in the same step. */
-    const addElementTo = (
-      sectionId: string | null,
-      spec: NewElementSpec,
-      focus?: string,
-    ) => {
-      const language = latest.current.lang;
-      const visible = sectionId ? visiblePart(sectionId) : null;
-      const outcome = run(
-        (doc) => {
-          if (sectionId)
-            return addElementOp(
-              doc,
-              sectionId,
-              placed(doc, sectionId, spec, visible),
-            );
-          const made = addCanvasSection(doc);
-          if (!made.ok || !made.focus) return made;
-          return addElementOp(
-            made.layout,
-            made.focus,
-            placed(made.layout, made.focus, spec, null),
-          );
-        },
-        {
-          type: spec.type === "block" ? spec.block : undefined,
-          message: (doc, id) =>
-            id ? elementAddedMessage(language, doc, id) : "",
-        },
-      );
-      if (outcome?.ok && outcome.focus) {
-        setInsertTarget(null);
-        setSheet(null);
-        selectCreated([outcome.focus], focus);
-      }
-      return outcome;
-    };
-    /** A picked or uploaded image: on a canvas when there is one, else an image block. */
-    const placeImageNow = (
-      source: ImageSource,
-      options: {
-        sectionId?: string | null;
-        at?: { x: number; y: number };
-        size?: { width: number; height: number } | null;
-      } = {},
-    ) => {
-      const current = latest.current.layout;
-      const sectionId =
-        options.sectionId === undefined ? canvasForInsert() : options.sectionId;
-      const canvas = sectionId
-        ? current.sections.find((one) => one.id === sectionId)
-        : undefined;
-      if (canvas?.kind === "canvas") {
-        // Where it was dropped, or, picked from a list, where new elements go.
-        addElementTo(canvas.id, {
-          type: "image",
-          box: options.at
-            ? dropBox(options.at, canvas.aspect, options.size)
-            : pictureSize(canvas.aspect, options.size),
-          config: { source },
-        });
-        return;
-      }
+    /** A picked or uploaded image, as an image block where a click on the palette puts one. */
+    const placeImageNow = (source: ImageSource) => {
       const language = latest.current.lang;
       const at = latest.current.insertPlace();
       const outcome = run(
@@ -1012,86 +694,6 @@ export function StudioWorkspace({
         setSheet(null);
         reveal(outcome.focus);
       }
-    };
-    const said = (one: string[], many: string[], count: number) =>
-      countText(latest.current.lang, count, one, many);
-    const removeElementsNow = (ids: readonly string[]) => {
-      const count = placesOf(latest.current.layout, ids).length;
-      const outcome = run((doc) => removeElementsOp(doc, ids), {
-        message: () =>
-          said(
-            ["Elemento removido.", "Element removed.", "Elemento quitado."],
-            [
-              `${count} elementos removidos.`,
-              `${count} elements removed.`,
-              `${count} elementos quitados.`,
-            ],
-            count,
-          ),
-      });
-      if (outcome)
-        setSelection((selected) =>
-          selected?.kind === "element" &&
-          selected.ids.some((id) => ids.includes(id))
-            ? null
-            : selected,
-        );
-    };
-    const copyNow = (ids: readonly string[]) => {
-      const copied = copyElementsOp(latest.current.layout, ids);
-      if (!copied) return false;
-      clipboard.current = copied;
-      setHasClipboard(true);
-      return true;
-    };
-    /**
-     * Moves elements to boxes worked out from what they draw (align,
-     * distribute), as one step. Locked ones count and stay. Aligned to a
-     * side, a text's words, and the content of a block that can be
-     * narrower than its box (`contentFollowsAlignment`), go there too.
-     */
-    const arrangeElements = (
-      ids: readonly string[],
-      arrange: (items: VisualItem[], aspect: number) => Map<string, ElementBox>,
-      how?: Alignment,
-    ) => {
-      const places = placesOf(latest.current.layout, ids);
-      if (!places.length) return;
-      if (places.every((place) => place.element.locked)) {
-        say(refusalMessage(latest.current.lang, "locked"), "error");
-        return;
-      }
-      const boxes = arrange(
-        places.map(({ element }) =>
-          visualItem(element, naturalSizes.get(element.id)),
-        ),
-        places[0].section.aspect,
-      );
-      const words = how ? textAlignFor(how) : null;
-      run((doc) =>
-        chain(doc, places, (current, { element }) => {
-          const box = boxes.get(element.id);
-          let outcome: Outcome = box
-            ? updateElementBox(current, element.id, box)
-            : { ok: true, layout: current };
-          if (!outcome.ok || !words || element.locked) return outcome;
-          if (element.type === "text" && element.config.align !== words)
-            outcome = updateElementConfig(outcome.layout, element.id, {
-              align: words,
-            });
-          else if (
-            element.type === "block" &&
-            contentFollowsAlignment(element.config.block) &&
-            element.config.block.style.align !== words
-          )
-            outcome = updateBlockStyle(
-              outcome.layout,
-              element.config.block.id,
-              { align: words },
-            );
-          return outcome;
-        }),
-      );
     };
     const addAt = (
       type: BlockType,
@@ -1207,7 +809,7 @@ export function StudioWorkspace({
           key: `resize:${sectionId}`,
           message: (doc) => {
             const section = doc.sections.find((one) => one.id === sectionId);
-            return section?.kind === "flow"
+            return section
               ? spansText(
                   language,
                   section.columns.map((column) => column.span),
@@ -1235,12 +837,7 @@ export function StudioWorkspace({
           (one) => one.id === id,
         );
         if (!section) return;
-        // Asked like a section with blocks when a canvas holds elements:
-        // either way, what goes with it is something the owner made.
-        const count =
-          section.kind === "flow"
-            ? sectionBlocks(section).length
-            : section.elements.length;
+        const count = sectionBlocks(section).length;
         // The header's section is refused by the operation, with its reason,
         // before anybody is asked to confirm.
         const required = sectionBlocks(section).some(
@@ -1248,13 +845,7 @@ export function StudioWorkspace({
         );
         const focus = focusAfterRemovingSection(latest.current.layout, id);
         if (count > 0 && !required)
-          setConfirmSection({
-            id,
-            focus,
-            kind: section.kind,
-            count,
-            open: true,
-          });
+          setConfirmSection({ id, focus, count, open: true });
         else removeSectionNow(id, focus);
       },
       duplicateSection: (id) => {
@@ -1302,268 +893,28 @@ export function StudioWorkspace({
         const { layout: current, lang: language } = latest.current;
         const place = findBlock(current, blockId);
         return current.sections.flatMap((section, s) =>
-          section.kind !== "flow"
-            ? []
-            : section.columns.map((column, c) => ({
-                id: column.id,
-                label: columnLabel(language, s, c, section.columns.length),
-                spans: section.columns.map((one) => one.span),
-                column: c,
-                current: place?.column.id === column.id,
-                full: column.blocks.length >= LAYOUT_LIMITS.blocksPerColumn,
-              })),
+          section.columns.map((column, c) => ({
+            id: column.id,
+            label: columnLabel(language, s, c, section.columns.length),
+            spans: section.columns.map((one) => one.span),
+            column: c,
+            current: place?.column.id === column.id,
+            full: column.blocks.length >= LAYOUT_LIMITS.blocksPerColumn,
+          })),
         );
       },
-      addCanvas: (index) => {
-        const language = latest.current.lang;
-        const outcome = run((doc) => addCanvasSection(doc, { index }), {
-          message: (doc, focus) => {
-            const at = doc.sections.findIndex((one) => one.id === focus);
-            return tri(
-              language,
-              `Novo canvas na posição ${at + 1}.`,
-              `New canvas at position ${at + 1}.`,
-              `Nuevo lienzo en la posición ${at + 1}.`,
-            );
-          },
-        });
-        if (outcome?.ok && outcome.focus) {
-          setSelection({ kind: "section", id: outcome.focus });
-          revealSection(outcome.focus);
-        }
-      },
-      selectElement: (id, extend = false) =>
-        setSelection((current) => {
-          if (!extend || current?.kind !== "element")
-            return { kind: "element", ids: [id] };
-          const doc = latest.current.layout;
-          const canvas = findElement(doc, id)?.section.id;
-          const same = current.ids.every(
-            (one) => findElement(doc, one)?.section.id === canvas,
-          );
-          return {
-            kind: "element",
-            ids: same ? toggleInSelection(current.ids, id, true) : [id],
-          };
-        }),
-      selectElements: (ids) =>
-        setSelection(ids.length ? { kind: "element", ids: [...ids] } : null),
-      selectAllIn: (sectionId) => {
-        const section = latest.current.layout.sections.find(
-          (one) => one.id === sectionId,
-        );
-        if (section?.kind !== "canvas" || !section.elements.length) return;
-        setSelection({
-          kind: "element",
-          ids: section.elements.map((element) => element.id),
-        });
-      },
-      revealElement,
-      addElement: (sectionId, spec) => {
-        const focus = createdFocus.current ?? undefined;
-        createdFocus.current = null;
-        addElementTo(sectionId, spec, focus);
-      },
-      placeImage: (source, options) => placeImageNow(source, options),
-      dropFiles: (files, sectionId, at) => {
-        void latest.current.library.upload(files).then((landed) =>
-          landed.forEach((image, n) =>
-            placeImageNow(
-              { kind: "media", id: image.id },
-              {
-                sectionId,
-                // Several files fan out a little from the pointer.
-                at: at ? { x: at.x + n * 0.03, y: at.y + n * 0.03 } : undefined,
-                size: image,
-              },
-            ),
-          ),
-        );
-      },
-      moveElements: (ids, dx, dy) => {
-        const language = latest.current.lang;
-        run((doc) => moveElementsOp(doc, ids, dx, dy), {
-          message: (doc, focus) =>
-            focus ? elementMovedMessage(language, doc, focus) : "",
-        });
-      },
-      nudgeElements: (ids, dx, dy) => {
-        const language = latest.current.lang;
-        run(
-          (doc) => moveElementsOp(doc, ids, dx * NUDGE_UNIT, dy * NUDGE_UNIT),
-          {
-            // A run of key presses is one step to undo.
-            key: `nudge:${ids.join(",")}`,
-            message: (doc, focus) =>
-              focus ? elementMovedMessage(language, doc, focus) : "",
-          },
-        );
-      },
-      resizeElement: (id, box) => {
-        run((doc) => resizeElementOp(doc, id, box));
-      },
-      rotateElement: (id, degrees) => {
-        const language = latest.current.lang;
-        run((doc) => rotateElementOp(doc, id, degrees), {
-          message: (doc) => {
-            const place = findElement(doc, id);
-            return place ? elementRotatedMessage(language, place.element) : "";
-          },
-        });
-      },
-      setElementOpacity: (id, opacity) => {
-        run((doc) => setElementOpacityOp(doc, id, opacity), {
-          key: `opacity:${id}`,
-        });
-      },
-      reorderElement: (id, to) => {
-        const language = latest.current.lang;
-        run((doc) => reorderElementOp(doc, id, to), {
-          message: (doc) => elementOrderMessage(language, doc, id),
-        });
-        focusAfter.current ??= document.activeElement?.closest(
-          "[data-layer-element]",
-        )
-          ? `[data-layer-element="${id}"]`
-          : null;
-      },
-      duplicateElements: (ids) => {
-        const outcome = run((doc) => duplicateElementsOp(doc, ids), {
-          message: (doc, focus) =>
-            focus ? elementAddedMessage(latest.current.lang, doc, focus) : "",
-        });
-        if (outcome?.ok) selectCreated(outcome.created ?? []);
-      },
-      removeElements: removeElementsNow,
-      copyElements: (ids) => {
-        if (!copyNow(ids)) return;
-        say(
-          said(
-            ["Elemento copiado.", "Element copied.", "Elemento copiado."],
-            [
-              `${ids.length} elementos copiados.`,
-              `${ids.length} elements copied.`,
-              `${ids.length} elementos copiados.`,
-            ],
-            ids.length,
-          ),
-        );
-      },
-      cutElements: (ids) => {
-        if (copyNow(ids)) removeElementsNow(ids);
-      },
-      pasteElements: (sectionId, at) => {
-        const copied = clipboard.current;
-        if (!copied) {
-          say(
-            tri(
-              latest.current.lang,
-              "Nada copiado para colar.",
-              "Nothing copied to paste.",
-              "Nada copiado para pegar.",
+      placeImage: placeImageNow,
+      dropFiles: (files) => {
+        void latest.current.library
+          .upload(files)
+          .then((landed) =>
+            landed.forEach((image) =>
+              placeImageNow({ kind: "media", id: image.id }),
             ),
           );
-          return;
-        }
-        const target = sectionId ?? canvasForInsert();
-        const language = latest.current.lang;
-        const outcome = run(
-          (doc) => {
-            if (target) return pasteElementsOp(doc, target, copied, at);
-            const made = addCanvasSection(doc, { aspect: copied.aspect });
-            if (!made.ok || !made.focus) return made;
-            return pasteElementsOp(made.layout, made.focus, copied, at);
-          },
-          {
-            message: () =>
-              countText(
-                language,
-                copied.elements.length,
-                ["Elemento colado.", "Element pasted.", "Elemento pegado."],
-                [
-                  `${copied.elements.length} elementos colados.`,
-                  `${copied.elements.length} elements pasted.`,
-                  `${copied.elements.length} elementos pegados.`,
-                ],
-              ),
-          },
-        );
-        if (outcome?.ok) selectCreated(outcome.created ?? []);
-      },
-      canPaste: () => clipboard.current !== null,
-      setElementsLocked: (ids, locked) => {
-        const language = latest.current.lang;
-        run(
-          (doc) =>
-            chain(doc, ids, (current, id) =>
-              setElementLocked(current, id, locked),
-            ),
-          {
-            message: () =>
-              locked
-                ? tri(language, "Bloqueado.", "Locked.", "Bloqueado.")
-                : tri(language, "Desbloqueado.", "Unlocked.", "Desbloqueado."),
-          },
-        );
-      },
-      toggleElementHidden: (id) => {
-        const place = findElement(latest.current.layout, id);
-        if (!place) return;
-        const { mobile, tablet, desktop } = place.element.visibility;
-        const hide = mobile || tablet || desktop;
-        const language = latest.current.lang;
-        run((doc) => setElementHidden(doc, id, hide), {
-          message: () => elementHiddenMessage(language, place.element, hide),
-        });
-      },
-      alignElements: (ids, how) =>
-        arrangeElements(
-          ids,
-          (items, aspect) => alignItems(items, how, aspect),
-          how,
-        ),
-      distributeElements: (ids, axis) =>
-        arrangeElements(ids, (items, aspect) =>
-          distributeItems(items, axis, aspect),
-        ),
-      hugElement: (id, height) =>
-        amend((doc) => {
-          // A line hugs its stroke around its middle, and keeps the
-          // thickness as its own from then on.
-          const place = findElement(doc, id);
-          return place && isLine(place.element)
-            ? setLineThickness(doc, id, height)
-            : hugElementOp(doc, id, height);
-        }),
-      fitImage: (id, natural) =>
-        amend((doc) => fitImageToPicture(doc, id, natural)),
-      cycleElement: (id, direction) => {
-        const place = findElement(latest.current.layout, id);
-        if (!place) return;
-        const next = nextInCycle(
-          place.section.elements.map((element) => element.id),
-          id,
-          direction,
-        );
-        if (!next) return;
-        setSelection({ kind: "element", ids: [next] });
-        focusAfter.current = `[data-element-id="${next}"]`;
-        revealElement(next);
       },
     };
-  }, [
-    run,
-    say,
-    setSelection,
-    reveal,
-    revealElement,
-    revealSection,
-    removeNow,
-    removeSectionNow,
-    canvasForInsert,
-    visiblePart,
-    amend,
-  ]);
+  }, [run, setSelection, reveal, revealSection, removeNow, removeSectionNow]);
 
   const insertClick = useCallback(
     (type: BlockType) => {
@@ -1587,7 +938,7 @@ export function StudioWorkspace({
   const applyLayoutTemplate = useCallback(
     (templateId: string) => {
       const name = findTemplate(templateId)?.name[langIndex(lang)] ?? "";
-      const outcome = run((doc) => applyTemplate(doc, templateId, lang), {
+      const outcome = run((doc) => applyTemplate(doc, templateId), {
         message: () =>
           tri(
             lang,
@@ -1647,180 +998,14 @@ export function StudioWorkspace({
     onCancel: onCancelDrag,
   });
 
-  // Moving, resizing and rotating elements, and the marquee; the document
-  // changes on the drop, through the same actions the keyboard uses.
-  const onMarquee = useCallback(
-    (sectionId: string, ids: string[], extend: boolean) =>
-      setSelection((current) => {
-        const doc = latest.current.layout;
-        const kept =
-          extend && current?.kind === "element"
-            ? current.ids.filter(
-                (id) => findElement(doc, id)?.section.id === sectionId,
-              )
-            : [];
-        const merged = [...new Set([...kept, ...ids])];
-        return merged.length
-          ? { kind: "element", ids: merged }
-          : { kind: "section", id: sectionId };
-      }),
-    [setSelection],
-  );
-  const {
-    dragging: elementDragging,
-    startMove,
-    startResize,
-    startRotate,
-    startMarquee,
-  } = useElementDrag({
-    scrollerRef,
-    snapping,
-    onMove: actions.moveElements,
-    onResize: actions.resizeElement,
-    onRotate: actions.rotateElement,
-    onMarquee,
-  });
-  const elementDrag = useMemo(
-    () => ({ startMove, startResize, startRotate, startMarquee }),
-    [startMove, startResize, startRotate, startMarquee],
-  );
-
-  /**
-   * A choice from the palette's "Canvas" tab, on the canvas it names, in
-   * the size it starts at; where it lands is the workspace's
-   * (`newElementBox`: the middle of what is on screen, stepped aside from
-   * whatever is already there).
-   */
-  const addFromPalette = useCallback(
-    (choice: NewElementChoice) => {
-      const target = canvasForInsert();
-      if (choice.type === "text") {
-        // On a desktop the keyboard goes straight into its field, which the
-        // properties draw in the same pass as the selection; a phone's sheet
-        // opens with the field in it and focuses as its dialog does.
-        if (latest.current.isDesktop)
-          createdFocus.current = "[data-studio-element-text]";
-        actions.addElement(target, {
-          type: "text",
-          box: { w: 0.5, h: 0.1 },
-        });
-      } else if (choice.type === "image")
-        actions.addElement(target, {
-          type: "image",
-          box: { w: 0.3, h: 0.3 },
-        });
-      else if (choice.type === "shape")
-        actions.addElement(target, {
-          type: "shape",
-          // A line's box is its stroke.
-          box:
-            choice.shape === "line"
-              ? { w: 0.4, h: LINE_THICKNESS.default }
-              : { w: 0.25, h: 0.25 },
-          config:
-            choice.shape === "line"
-              ? { shape: "line", thickness: LINE_THICKNESS.default }
-              : { shape: choice.shape },
-        });
-      else
-        actions.addElement(target, {
-          type: "block",
-          block: choice.block,
-          box: { w: 0.4, h: 0.25 },
-        });
-      // A new text waits for its words: the field is ready for them.
-      if (choice.type === "text") {
-        if (!latest.current.isDesktop) setSheet("properties");
-        else if (!latest.current.propertiesOpen)
-          choosePanel("properties", true);
-      }
-    },
-    [actions, canvasForInsert],
-  );
-
   // The workspace's keys: undo and redo, the shortcuts' help, and Escape to
   // leave the preview, go back to what is selected or let go of it.
   useEffect(() => {
-    /**
-     * The keys of the elements on a canvas: nudges, removal, copies, the
-     * z-order, Tab through the canvas. Only from the canvas, the layers, the
-     * element toolbar or nowhere in particular, never from a field or an
-     * open menu; a paste is the paste event's (it may carry an image).
-     */
-    const elementKeys = (event: KeyboardEvent, target: Element | null) => {
-      const command = elementCommand(event, typingTarget(event.target));
-      if (!command || command.kind === "deselect" || command.kind === "paste")
-        return false;
-      const inScope =
-        !target ||
-        target === document.body ||
-        target.closest?.(
-          "[data-canvas-wrapper], [data-layer-element], [data-element-toolbar]",
-        );
-      if (!inScope) return false;
-      const { selection: selected, layout: doc } = latest.current;
-      if (selected?.kind === "section" && command.kind === "select-all") {
-        const section = doc.sections.find((one) => one.id === selected.id);
-        if (section?.kind !== "canvas") return false;
-        event.preventDefault();
-        actions.selectAllIn(section.id);
-        return true;
-      }
-      if (selected?.kind !== "element") return false;
-      const ids = selected.ids;
-      switch (command.kind) {
-        case "nudge":
-          actions.nudgeElements(ids, command.dx, command.dy);
-          break;
-        case "remove":
-          actions.removeElements(ids);
-          break;
-        case "duplicate":
-          actions.duplicateElements(ids);
-          break;
-        case "copy":
-          actions.copyElements(ids);
-          break;
-        case "cut":
-          actions.cutElements(ids);
-          break;
-        case "select-all": {
-          const place = findElement(doc, ids[0]);
-          if (!place) return false;
-          actions.selectAllIn(place.section.id);
-          break;
-        }
-        case "cycle":
-          // Tab walks the canvas only from an element; elsewhere it is Tab.
-          if (!target?.closest?.("[data-element-id]")) return false;
-          actions.cycleElement(ids.at(-1)!, command.direction);
-          break;
-        case "order":
-          if (ids.length !== 1) return false;
-          actions.reorderElement(ids[0], command.to);
-          break;
-        case "lock": {
-          const locked = placesOf(doc, ids).every(
-            (place) => place.element.locked,
-          );
-          actions.setElementsLocked(ids, !locked);
-          break;
-        }
-      }
-      event.preventDefault();
-      return true;
-    };
     const onKey = (event: KeyboardEvent) => {
       // Somebody nearer used the key already: an open suggestion list in the
       // Markdown editor closes on Escape and must not also deselect.
       if (event.defaultPrevented) return;
       const target = event.target as Element | null;
-      if (
-        !preview &&
-        !target?.closest?.(OVERLAYS) &&
-        elementKeys(event, target)
-      )
-        return;
       const command = workspaceCommand(event, typingTarget(event.target));
       if (!command) return;
       // A dialog or menu owns the keys while it is open: an undo behind the
@@ -1843,9 +1028,7 @@ export function StudioWorkspace({
           const element = document.querySelector<HTMLElement>(
             selected.kind === "block"
               ? `[data-block-id="${selected.id}"]`
-              : selected.kind === "element"
-                ? `[data-element-id="${selected.ids[0]}"]`
-                : `[data-section-tab="${selected.id}"]`,
+              : `[data-section-tab="${selected.id}"]`,
           );
           if (element) {
             event.preventDefault();
@@ -1861,11 +1044,11 @@ export function StudioWorkspace({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [actions, preview, setSelection, undo, redo]);
+  }, [preview, setSelection, undo, redo]);
 
-  // A paste: an image on the system clipboard is uploaded and placed under
-  // the pointer (or on the canvas in use); otherwise copied elements are
-  // pasted there. Never while typing, in an open menu, or in the preview.
+  // A paste of an image on the system clipboard: uploaded and added as an
+  // image block where a click on the palette would put one. Never while
+  // typing, in an open menu, or in the preview.
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
       if (preview || typingTarget(event.target)) return;
@@ -1874,22 +1057,9 @@ export function StudioWorkspace({
       const files = Array.from(event.clipboardData?.files ?? []).filter(
         (file) => file.type.startsWith("image/"),
       );
-      const pointer = lastCanvasPointer.current;
-      if (files.length) {
-        event.preventDefault();
-        actions.dropFiles(
-          files,
-          pointer?.sectionId,
-          pointer ? { x: pointer.x, y: pointer.y } : undefined,
-        );
-        return;
-      }
-      if (!actions.canPaste()) return;
+      if (!files.length) return;
       event.preventDefault();
-      actions.pasteElements(
-        pointer?.sectionId,
-        pointer ? { x: pointer.x, y: pointer.y } : undefined,
-      );
+      actions.dropFiles(files);
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
@@ -1960,12 +1130,6 @@ export function StudioWorkspace({
   const removingSection = confirmSection?.open
     ? layout.sections.find((one) => one.id === confirmSection.id)
     : null;
-  const canvasTarget = (() => {
-    const target = canvasForInsertNow(layout, validSelection);
-    if (!target) return null;
-    const index = layout.sections.findIndex((one) => one.id === target);
-    return canvasLabel(lang, index).toLowerCase();
-  })();
   // A save conflict halts the saver; a refused publish only asks. Either way
   // it is the same question, with the version the server holds.
   const conflictOpen =
@@ -2015,10 +1179,7 @@ export function StudioWorkspace({
       onRefused={(message) => say(message, "error")}
       startDrag={isDesktop ? startDrag : undefined}
       onTemplates={untouched ? openTemplates : undefined}
-      canvasTarget={canvasTarget}
-      onAddCanvas={() => actions.addCanvas()}
-      onAddElement={addFromPalette}
-      onPickImage={(source, size) => actions.placeImage(source, { size })}
+      onPickImage={(source) => actions.placeImage(source)}
     />
   );
   const layersPanel = (
@@ -2069,14 +1230,6 @@ export function StudioWorkspace({
                 "Enter selecciona. Alt con la flecha arriba o abajo mueve. Suprimir quita. El signo de interrogación muestra los atajos.",
               )}
             </p>
-            <p id={ELEMENT_HINT_ID} className="sr-only">
-              {tri(
-                lang,
-                "Enter seleciona. As setas movem, com Shift mais longe. Delete remove. Control D duplica. Tab passa ao próximo elemento do canvas. Esc solta a seleção.",
-                "Enter selects. The arrows move it, with Shift further. Delete removes. Control D duplicates. Tab goes to the next element of the canvas. Escape lets go of the selection.",
-                "Enter selecciona. Las flechas lo mueven, con Shift más lejos. Suprimir quita. Control D duplica. Tab pasa al siguiente elemento del lienzo. Esc suelta la selección.",
-              )}
-            </p>
             <header className="flex min-h-13 flex-none items-center gap-2 border-b border-line bg-panel px-2 py-1.5 sm:px-3">
               <StudioTitle lang={lang} username={username} />
               <ExitEditorButton
@@ -2116,16 +1269,6 @@ export function StudioWorkspace({
                   className="max-lg:hidden"
                 />
               )}
-              {showDesktop && (
-                <CanvasAids
-                  lang={lang}
-                  snapping={snapping}
-                  onSnappingChange={setSnapping}
-                  grid={grid}
-                  onGridChange={setGrid}
-                  className="max-xl:hidden"
-                />
-              )}
               <div className="hidden items-center gap-2 lg:flex">
                 <PreviewToggle
                   lang={lang}
@@ -2147,13 +1290,6 @@ export function StudioWorkspace({
                 onTemplates={openTemplates}
                 onShortcuts={() => setShortcutsOpen(true)}
                 showProfileLink={!isWide}
-                aids={{
-                  snapping,
-                  onSnappingChange: setSnapping,
-                  grid,
-                  onGridChange: setGrid,
-                }}
-                showAids={!isWide}
               />
               <PublishButton
                 lang={lang}
@@ -2360,16 +1496,11 @@ export function StudioWorkspace({
                           : null
                       }
                       selectedSectionId={selectedSectionId}
-                      selectedElementIds={selectedElementIds}
                       draggingId={
                         dragging?.kind === "block" ? dragging.id : null
                       }
                       dragActive={dragging !== null}
                       startDrag={startDrag}
-                      elementDrag={elementDrag}
-                      elementDragActive={elementDragging !== null}
-                      canPaste={hasClipboard}
-                      grid={grid}
                       lang={lang}
                       measureRef={pageRef}
                     />
@@ -2539,7 +1670,6 @@ export function StudioWorkspace({
                   );
               }}
               lang={lang}
-              kind={confirmSection?.kind ?? "flow"}
               count={confirmSection?.count ?? 0}
               finalFocus={returnFocus(
                 `[data-section-id="${confirmSection?.id}"]`,

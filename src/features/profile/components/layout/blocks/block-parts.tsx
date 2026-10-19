@@ -44,14 +44,11 @@ export type SocialNetwork = {
   icon: ReactNode;
 };
 
-/** A row's `justify-content` for a block's alignment. */
-const ROW_ALIGN = { start: "flex-start", center: "center", end: "flex-end" };
-
 /**
  * The networks the profile published, in the order the header shows them.
  * Their marks are sized in rem (19px and so on at the usual root), like the
- * rows they sit in, so a canvas that scales its blocks from a reference in
- * rem keeps them in proportion at a reader's larger text size.
+ * rows they sit in, so they keep in proportion at a reader's larger text
+ * size.
  */
 export function socialNetworks(profile: PublicProfile): SocialNetwork[] {
   const links: SocialNetwork[] = [];
@@ -104,7 +101,6 @@ export function SocialIcons({
   lang,
   flush,
   label,
-  align,
 }: {
   profile: PublicProfile;
   lang: UiLang;
@@ -115,22 +111,13 @@ export function SocialIcons({
   flush?: boolean;
   /** The landmark's name, when the header's own row may share the page. */
   label?: string;
-  /** Where the row lines up, in a canvas; inline because the row's rule is unlayered. */
-  align?: "start" | "center" | "end";
 }) {
   const links = socialNetworks(profile);
   if (!links.length) return null;
   return (
     <nav
       className="profile-social-links"
-      style={
-        flush || align
-          ? {
-              ...(flush && { marginTop: 0 }),
-              ...(align && { justifyContent: ROW_ALIGN[align] }),
-            }
-          : undefined
-      }
+      style={flush ? { marginTop: 0 } : undefined}
       aria-label={
         label ?? tri(lang, "Redes sociais", "Social networks", "Redes sociales")
       }

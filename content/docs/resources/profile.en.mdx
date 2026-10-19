@@ -11,9 +11,8 @@ No scope here reaches anybody else's. Sending only the fields that change leaves
 
 ## The Profile Studio layout
 
-A profile can be composed from blocks arranged in sections and columns, and
-from free areas where images, text and shapes stay where the owner puts them.
-The arrangement is one JSON document per profile, kept in two copies: the
+A profile can be composed from blocks arranged in sections and columns. The
+arrangement is one JSON document per profile, kept in two copies: the
 **draft**, which only the owner reads and which every `PUT` replaces, and the
 **published** copy, which is what visitors see. Saving never changes what
 visitors see; `POST /api/v1/profile/layout/publish` copies the saved draft
@@ -33,68 +32,42 @@ profile's header, is required and cannot be hidden.
 
 ### The document
 
-The current document is `schema` 2. `page` holds the width (`width`), the
-space between sections (`density`) and an optional background (`background`),
-and `sections` holds 1 to 12 sections, each of a `kind`:
+The current document is `schema` 2. `page` holds the width (`width`) and the
+space between sections (`density`), and `sections` holds 1 to 12 sections,
+all of `kind` `flow`: 1 to 3 `columns` on a 12 column grid (the `span`s add up
+to 12), each column holding up to 12 blocks, one under the other. On a phone
+the columns always stack; on a tablet they stay side by side when the section
+asks (`tablet`) and they fit.
 
-- `flow`: 1 to 3 `columns` on a 12 column grid (the `span`s add up to 12),
-  each column holding up to 12 blocks, one under the other.
-- `canvas`: an area of fixed proportions, with `aspect` (height over width,
-  from 0.2 to 3) and `phone` (`scale` shrinks the whole area on a phone,
-  `stack` stacks its elements in a column in the order they are seen: top to
-  bottom and, along a row, left to right). It holds up to 24 freely placed
-  `elements`: `box` gives `x`, `y`, `w` and `h` as fractions of the area's
-  width, with `w` and `h` from 0.001, and no element crosses its edge (the
-  editor keeps anything that is not a line at 0.02 or more). Every element
-  has `rotation`, `opacity`, `locked`, `visibility` and a `type`: `image`,
-  `text`, `shape` or `block`, which embeds a `stats`, `social`, `heading`,
-  `shortcuts` or `image` block. The list's order is the drawing order (the
-  last one sits on top) and also the order a screen reader reads them in.
-
-Texts and embedded blocks are laid out at a reference width of 1000px and
-then scaled with the area, as one picture: a `text` of `size` 0.05 is 50px at
-that width, and a box with a `w` of 0.4 is 400px. So they break their lines
-in the same places at every width. Under `phone` `scale`, a text shrinks with
-the area on a phone, with no minimum size; under `stack`, it becomes text at
-the column's width again, at 60% of its size at the reference width, between
-12px and 40px. The editor keeps the height of a text's, an embedded block's
-and a line's box fitted to what it holds.
-
-A `line` `shape` is a stroke across the middle of its box, with an optional
-`thickness` (0.001 to 0.05 of the area's width), which scales with the area
-and is never thinner than 1px. A line saved before `thickness` existed keeps
-using `strokeWidth`, counted in pixels at a width of 1000px. On a rectangle
-or a circle, `strokeWidth` is the border, in pixels.
-
-The page, a section and a block's `style` may have a `background`, which is
-always an image: `media` (the image, or `null`, which draws nothing), `fit`,
+A section and a block's `style` may have a `background`, which is always an
+image: `media` (the image, or `null`, which draws nothing), `fit`,
 `position`, `dim` (0 to 80, how much the image is darkened so text stays
 readable) and `tone` (`auto`, `light` or `dark`: the theme the site's own
 colours take over the image, so text stays readable in any theme). `light`
 and `dark` fix that theme; `auto` takes `dark` when `dim` is 50 or more and,
 below that, leaves the visitor's theme alone. With no image drawn, `tone`
-changes nothing. There is no background colour and no text colour: text, a
-`text` element's included, always follows the theme, and only a `shape` has
-colours of its own (`fill` and `stroke`, `#rrggbb` or `null`). An image is
-never a URL but a reference:
+changes nothing. There is no background colour and no text colour: text
+always follows the theme. An image is never a URL but a reference:
 `{ "kind": "media", "id": "..." }` for an image uploaded under Layout images,
 `{ "kind": "screenshot", "id": "..." }` for one of the owner's screenshots and
 `{ "kind": "cover", "slug": "..." }` for a game's cover. A reference to
 somebody else's picture, or to one that is gone, draws nothing.
 
-The whole profile holds at most 40 blocks (those in columns and those embedded
-in free areas, together) and 80 elements. A `schema` 1 document, from before
-free areas and backgrounds, is still accepted by a `PUT`: it is upgraded to 2
-(every section becomes `flow`, with no background, and the `image` block's
-`screenshot` becomes its `source`) and stored that way, so the next `GET`
-answers `schema` 2.
+The whole profile holds at most 40 blocks. A `schema` 1 document, from before
+backgrounds, is still accepted by a `PUT`: it is upgraded to 2 (every section
+becomes `flow`, with no background, and the `image` block's `screenshot`
+becomes its `source`) and stored that way, so the next `GET` answers
+`schema` 2.
 
-A `PUT` that still sends the colours of before is not refused: they are
-dropped, under either `schema`. They are `color` on a `background` (a
-`background` that had a colour and no `media` becomes `null`), `textColor` on
-a block's `style`, and `color`, `background` and `radius` on a `text`
-element's `config`. A document stored with them is read without them, so no
-`GET` carries them.
+A `PUT` that still sends what the layout no longer has is not refused: that
+is dropped, under either `schema`, and the rest is stored. It is the colours
+(`color` on a `background`, where a `background` that had a colour and no
+`media` becomes `null`; `textColor` on a block's `style`), sections of `kind`
+`canvas`, whole, and the `background` of `page`. A document stored with them
+is read without them, its other sections in place, so no `GET` carries them
+and `draft_incomplete` says nothing because of them.
+[Versioning](/developers/docs/versioning) tells why these removals did not
+wait for v2.
 
 ### Versions
 
@@ -120,12 +93,11 @@ A save of a draft identical to the stored one keeps the same version. After a
 ### Validation
 
 A document is checked in full before it is stored: its shape, unique ids,
-column spans adding up to 12, the per type and total block limits, the element
-limits, elements inside their area, the required header, and at most 48000
-bytes. A refusal lists what is wrong, up to 20 issues, each with a stable
-`code` (`shape`, `duplicate_id`, `spans`, `too_many_blocks`,
-`too_many_of_type`, `too_many_elements`, `out_of_bounds`, `required_missing`,
-`required_hidden`, `too_large`), a `message` for people, and where it applies
+column spans adding up to 12, the per type and total block limits, the
+required header, and at most 48000 bytes. A refusal lists what is wrong, up
+to 20 issues, each with a stable `code` (`shape`, `duplicate_id`, `spans`,
+`too_many_blocks`, `too_many_of_type`, `required_missing`, `required_hidden`,
+`too_large`), a `message` for people, and where it applies
 the `path` inside
 the document and the block `type`:
 
