@@ -46,6 +46,9 @@ src/integrations/igdb/igdb-client.js
 .next/standalone/media-native/node/index.js
 .next/standalone/media-native/node/package.json
 .next/standalone/media-native/node/uloggd-media.linux-x64-gnu.node
+.next/standalone/media-native/node/notices/libvpx-LICENSE
+.next/standalone/media-native/node/notices/libvpx-PATENTS
+.next/standalone/media-native/node/notices/openh264-LICENSE
 '
 for entry in $required; do
   if [ ! -e "square-deploy/${entry}" ]; then

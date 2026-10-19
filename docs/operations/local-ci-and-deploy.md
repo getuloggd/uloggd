@@ -290,6 +290,15 @@ media:native:build -- --linux` (`scripts/media-native/build-native.mjs`)
   (`vendor-libvpx.sh` refreshes it); openh264 is built from its crate's
   sources without nasm (`media-native/.cargo/config.toml`). Neither needs
   anything installed beyond Rust, a C and C++ compiler (MSVC here) and zig.
+  Both decoders are distributed inside the module, so their notices go with
+  it: `package-square.sh` copies libvpx's `LICENSE` and `PATENTS` and
+  openh264's licence (`media-native/core/openh264-LICENSE`, the upstream
+  text from the crate's sources, to be refreshed when the crate is) into
+  `media-native/node/notices/`, and both deploy-tree checks and the archive
+  check require the three. openh264 is compiled here from source, not
+  downloaded from Cisco, so Cisco's binary licence (Cisco pays the H.264
+  patent royalties for the binaries it builds and hosts) does not cover it;
+  the owner has been told.
 - **The Linux Qirvox module is cross compiled, not built on Linux.** napi-rs
   builds it with zig (`napi build --cross-compile`, through cargo-zigbuild).
   zig and cargo-zigbuild are installed on first use into a private virtualenv

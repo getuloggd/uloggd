@@ -120,6 +120,9 @@ Invoke-Step "archive" {
   $listing = & "$env:SystemRoot\System32\tar.exe" -t -f $archive
   foreach ($needed in ".next/standalone/node_modules/@aws-sdk/client-s3/dist-cjs/index.js",
     ".next/standalone/build-info.json", ".next/standalone/qirvox/node/qirvox.linux-x64-gnu.node",
+    ".next/standalone/media-native/node/notices/libvpx-LICENSE",
+    ".next/standalone/media-native/node/notices/libvpx-PATENTS",
+    ".next/standalone/media-native/node/notices/openh264-LICENSE",
     ".next/standalone/media-native/node/uloggd-media.linux-x64-gnu.node") {
     if ($listing -notcontains $needed) { throw "the archive lacks $needed" }
   }

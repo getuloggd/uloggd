@@ -17,6 +17,10 @@ const required = (source: string) =>
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
+/** The licence notices of the decoders compiled into the module. */
+const NOTICES = ["libvpx-LICENSE", "libvpx-PATENTS", "openh264-LICENSE"].map(
+  (name) => `.next/standalone/media-native/node/notices/${name}`,
+);
 
 test("the workflow and the local verify step require the same tree, the module included", () => {
   const workflow = required(read(".github/workflows/deploy.yml"));
@@ -26,6 +30,7 @@ test("the workflow and the local verify step require the same tree, the module i
     ".next/standalone/media-native/node/index.js",
     ".next/standalone/media-native/node/package.json",
     ".next/standalone/media-native/node/uloggd-media.linux-x64-gnu.node",
+    ...NOTICES,
   ])
     assert.ok(local.includes(entry), entry);
   for (const source of [
@@ -52,6 +57,27 @@ test("the packager copies the module beside the standalone server, or stops", ()
     script,
     /media-native\/node\/uloggd-media\.linux-x64-gnu\.node is missing[^\n]*\n\s*exit 1/,
   );
+});
+
+test("the decoders' licence notices travel with the module", () => {
+  const script = read("scripts/deploy/package-square.sh");
+  for (const [source, notice] of [
+    ["media-native/vpx-sys/libvpx/LICENSE", "libvpx-LICENSE"],
+    ["media-native/vpx-sys/libvpx/PATENTS", "libvpx-PATENTS"],
+    ["media-native/core/openh264-LICENSE", "openh264-LICENSE"],
+  ]) {
+    assert.ok(
+      script.includes(
+        `cp "\${root}/${source}" "\${media_dir}/notices/${notice}"`,
+      ),
+      notice,
+    );
+    assert.ok(read(source).length > 0, source);
+  }
+  assert.match(read("media-native/core/openh264-LICENSE"), /Cisco Systems/);
+  const deploy = read("scripts/local/deploy.ps1");
+  for (const notice of NOTICES)
+    assert.ok(deploy.includes(`"${notice}"`), notice);
 });
 
 test("deploy:local builds, archives and waits for the module; the workflow builds it with zig", () => {

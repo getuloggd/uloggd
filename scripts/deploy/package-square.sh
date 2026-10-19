@@ -175,6 +175,13 @@ if [ ! -f "${root}/media-native/node/uloggd-media.linux-x64-gnu.node" ]; then
 fi
 mkdir -p "${media_dir}"
 cp "${root}/media-native/node/index.js" "${root}/media-native/node/package.json" "${root}/media-native/node/uloggd-media.linux-x64-gnu.node" "${media_dir}/"
+# The decoders compiled into the module are distributed in it, and their
+# licences ask for their notices to go along: libvpx's licence and patent
+# grant, openh264's licence (docs/operations/local-ci-and-deploy.md).
+mkdir -p "${media_dir}/notices"
+cp "${root}/media-native/vpx-sys/libvpx/LICENSE" "${media_dir}/notices/libvpx-LICENSE"
+cp "${root}/media-native/vpx-sys/libvpx/PATENTS" "${media_dir}/notices/libvpx-PATENTS"
+cp "${root}/media-native/core/openh264-LICENSE" "${media_dir}/notices/openh264-LICENSE"
 
 # What this artifact is, read by /api/health/replica and the logs so replicas
 # running different builds can be told apart. Written once here: every
