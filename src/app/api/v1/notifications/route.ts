@@ -22,6 +22,8 @@ type Row = {
   list_public_id: string | null;
   award_public_id: string | null;
   screenshot_public_id: string | null;
+  /** 'video' when the screenshot liked, or commented on, is a clip. */
+  screenshot_media_kind: string | null;
   entry_public_id: string | null;
   wall_public_id: string | null;
   wall_owner: string | null;
@@ -48,6 +50,9 @@ type Row = {
 function pathOf(row: Row) {
   const anchor = (route: string, publicId: string | null) =>
     publicId ? `${route}#comment-${publicId}` : route;
+  // A shot's page or a clip's. Each page sends an id of the other kind on to
+  // its own, so a link that names the wrong one still opens.
+  const gallery = row.screenshot_media_kind === "video" ? "clip" : "shot";
 
   switch (row.kind) {
     case "mineral_transfer":
@@ -61,7 +66,7 @@ function pathOf(row: Row) {
     case "screenshot_comment_like":
       return row.post_parent_public_id
         ? anchor(
-            `shot/${row.post_parent_public_id}`,
+            `${gallery}/${row.post_parent_public_id}`,
             row.post_comment_public_id,
           )
         : null;
@@ -95,7 +100,7 @@ function pathOf(row: Row) {
       return row.award_public_id ? `awards/${row.award_public_id}` : null;
     case "screenshot_like":
       return row.screenshot_public_id
-        ? `shot/${row.screenshot_public_id}`
+        ? `${gallery}/${row.screenshot_public_id}`
         : null;
     case "journal_like":
       return row.entry_public_id ? `entry/${row.entry_public_id}` : null;
@@ -129,6 +134,8 @@ const QUERY = `
          liked_list.public_id as list_public_id,
          liked_award.public_id as award_public_id,
          liked_shot.public_id as screenshot_public_id,
+         coalesce(liked_shot.media_kind, parent_shot.media_kind)
+           as screenshot_media_kind,
          liked_entry.public_id as entry_public_id,
          wall.public_id as wall_public_id,
          wall_owner.username as wall_owner,
