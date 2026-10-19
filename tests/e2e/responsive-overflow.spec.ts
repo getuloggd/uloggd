@@ -5,6 +5,7 @@ import {
   createAccount,
   destroyAccount,
   fixtureQuery,
+  giveClip,
   giveJourney,
   giveLibrary,
   giveScreenshot,
@@ -13,13 +14,15 @@ import {
   signIn,
   type TestAccount,
 } from "./fixtures/account";
+import { serveClipMedia } from "./fixtures/clip-media";
 
 /**
  * No page scrolls sideways by accident, at any of the widths people use.
  *
  * Every main page, signed in with an account that has something on each of
- * them (a long name, a library, a journey, a capture, a review, a list, a
- * tierlist, an award), at phone, tablet and desktop widths and in landscape.
+ * them (a long name, a library, a journey, a shot and a clip, a review, a
+ * list, a tierlist, an award), at phone, tablet and desktop widths and in
+ * landscape.
  * A page that is wider than the window is reported with the elements that
  * stick out, so the cause is named rather than hidden with overflow-x on the
  * body. Something that scrolls sideways on purpose (a shelf, a table) is
@@ -140,7 +143,12 @@ test.describe("no page scrolls sideways", () => {
     });
     const shot = await giveScreenshot(owner, {
       game: 1,
-      description: "Uma captura com uma descrição comprida o suficiente",
+      description: "Um shot com uma descrição comprida o suficiente",
+    });
+    // Its files come from the fixtures (`serveClipMedia`, below).
+    const clip = await giveClip(owner, {
+      game: 2,
+      description: "Um clip com uma descrição comprida o suficiente",
     });
     await giveShowcase(
       owner,
@@ -218,7 +226,9 @@ test.describe("no page scrolls sideways", () => {
       `/pt-BR/review/${reviewId}`,
       `/pt-BR/reviews/${u}`,
       `/pt-BR/shot/${shot.public_id}`,
-      `/pt-BR/shots/${u}`,
+      `/pt-BR/clip/${clip.public_id}`,
+      `/pt-BR/gallery/${u}`,
+      `/pt-BR/gallery/${u}?kind=clips`,
       `/pt-BR/journal/${journey.public_id}`,
       "/pt-BR/awards",
       `/pt-BR/awards/${awardId}`,
@@ -244,6 +254,7 @@ test.describe("no page scrolls sideways", () => {
     const context = await browser.newContext({ baseURL });
     await signIn(context, owner);
     const page = await context.newPage();
+    await serveClipMedia(page);
     const failures: string[] = [];
     // OVERFLOW_ONLY=reviews,moderation narrows the walk while fixing one page.
     const only = process.env.OVERFLOW_ONLY?.split(",").filter(Boolean);

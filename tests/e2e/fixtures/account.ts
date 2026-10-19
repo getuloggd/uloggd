@@ -198,6 +198,61 @@ export async function giveScreenshot(
       ).rows[0],
   );
 }
+/**
+ * A clip of the Galeria, as the pipeline stores one: a `video` row of
+ * `public.screenshots` whose video, poster and thumbnail are owned keys under
+ * `clips/` (three random names, the extensions the checks require). No file
+ * is uploaded: the specs answer those keys from the fixture clips through
+ * `serveClipMedia` (`clip-media.ts`). The size and length are the fixture's
+ * (`media-native/fixtures/vp9-opus.webm`, 96x54, 3 s at 10 fps). Counts
+ * towards the database's 10 clips a day per account.
+ */
+export async function giveClip(
+  account: TestAccount,
+  options: {
+    game: number;
+    visibility?: "PUBLIC" | "PRIVATE";
+    description: string;
+    sensitive?: boolean;
+    spoilers?: boolean;
+    durationMs?: number;
+  },
+) {
+  const key = (extension: string) =>
+    `clips/${account.id}/${randomUUID()}.${extension}`;
+  const video = key("webm");
+  const poster = key("avif");
+  const thumbnail = key("webp");
+  const row = await withDatabase(
+    async (client) =>
+      (
+        await client.query<{ id: string; public_id: string }>(
+          `insert into public.screenshots(
+             profile_id,igdb_id,game_slug,media_kind,image_url,thumbnail_url,
+             thumbnail_width,thumbnail_height,width,height,description,
+             visibility,contains_spoilers,sensitive,video_url,video_container,
+             video_codec,audio_codec,duration_ms,video_bytes,frame_rate)
+           values($1,$2,$3,'video',$4,$5,320,180,96,54,$6,$7,$8,$9,$10,'webm',
+             'vp9','opus',$11,7955,10)
+           returning id,public_id`,
+          [
+            account.id,
+            900000 + options.game,
+            "e2e-game-" + options.game,
+            poster,
+            thumbnail,
+            options.description,
+            options.visibility ?? "PUBLIC",
+            options.spoilers ?? false,
+            options.sensitive ?? false,
+            video,
+            options.durationMs ?? 3000,
+          ],
+        )
+      ).rows[0],
+  );
+  return { ...row, video, poster, thumbnail };
+}
 
 export async function issueApiKey(account: TestAccount, scopes: string[]) {
   const row = await asAccount(account, async (client) => {

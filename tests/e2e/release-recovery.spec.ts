@@ -144,7 +144,7 @@ test.describe("release recovery", () => {
     await other.close();
   });
 
-  test("a failed screenshot deletion unlocks the control for another attempt", async ({
+  test("a failed shot deletion unlocks the control for another attempt", async ({
     page,
     context,
   }) => {
@@ -158,15 +158,15 @@ test.describe("release recovery", () => {
         await route.abort("failed");
       else await route.continue();
     });
-    await page.goto(`/pt-BR/shots/${owner.username}`);
-    const remove = page.getByRole("button", { name: "Remover captura" });
+    await page.goto(`/pt-BR/gallery/${owner.username}`);
+    const remove = page.getByRole("button", { name: "Remover shot" });
     await expect(remove).toBeVisible();
     await remove.click();
     await remove.click();
     await expect(
       page
         .getByRole("alert")
-        .filter({ hasText: "Não foi possível remover a captura" }),
+        .filter({ hasText: "Não foi possível remover o shot" }),
     ).toBeVisible();
     await expect(remove).toBeEnabled();
     fail = false;

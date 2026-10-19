@@ -6,6 +6,7 @@ import {
   canSignIn,
   createAccount,
   fixtureQuery,
+  giveClip,
   giveJourney,
   giveLibrary,
   giveScreenshot,
@@ -13,6 +14,7 @@ import {
   signIn,
   type TestAccount,
 } from "./fixtures/account";
+import { serveClipMedia } from "./fixtures/clip-media";
 
 /**
  * Pixel diffs of the main pages, for a styling migration that must not move
@@ -41,6 +43,8 @@ type State = {
   review: string;
   lists: string[];
   shot: string;
+  /** Added with the Galeria's clips; a state saved before has none yet. */
+  clip?: string;
   journey: string;
   award: string;
 };
@@ -74,7 +78,11 @@ async function seed(baseURL: string, page: Page): Promise<State> {
   });
   const shot = await giveScreenshot(account, {
     game: 1,
-    description: "Captura de comparação",
+    description: "Shot de comparação",
+  });
+  const clip = await giveClip(account, {
+    game: 2,
+    description: "Clip de comparação",
   });
   await giveShowcase(
     account,
@@ -134,6 +142,7 @@ async function seed(baseURL: string, page: Page): Promise<State> {
     review: (await review.json()).data.public_id,
     lists,
     shot: shot.public_id,
+    clip: clip.public_id,
     journey: journey.public_id,
     award: (await award.json()).data.public_id,
   };
@@ -167,6 +176,18 @@ test.describe("visual regression", () => {
       state = await seed(baseURL!, page);
       writeFileSync(STATE, JSON.stringify(state, null, 2));
     }
+    // A state saved before clips gets its clip now, so the baseline's other
+    // pages stay the ones it was taken from.
+    if (!state.clip) {
+      state.clip = (
+        await giveClip(state.account, {
+          game: 2,
+          description: "Clip de comparação",
+        })
+      ).public_id;
+      writeFileSync(STATE, JSON.stringify(state, null, 2));
+    }
+    await serveClipMedia(page);
     await signIn(context, state.account);
     // Cookies already answered, so the banner is not in every picture.
     await context.addInitScript(() =>
@@ -188,7 +209,11 @@ test.describe("visual regression", () => {
       ["review", `/pt-BR/review/${state.review}`],
       ["reviews", `/pt-BR/reviews/${u}`],
       ["shot", `/pt-BR/shot/${state.shot}`],
-      ["shots", `/pt-BR/shots/${u}`],
+      ["clip", `/pt-BR/clip/${state.clip}`],
+      // Named as before the Galeria, so a baseline taken at /shots compares
+      // with the page that replaced it.
+      ["shots", `/pt-BR/gallery/${u}`],
+      ["clips", `/pt-BR/gallery/${u}?kind=clips`],
       ["journal", `/pt-BR/journal/${state.journey}`],
       ["award", `/pt-BR/awards/${state.award}`],
       ["search", "/pt-BR/search?q=e2e"],
