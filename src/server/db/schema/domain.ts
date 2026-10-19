@@ -13,6 +13,7 @@ import {
   date,
   time,
   smallint,
+  numeric,
   pgEnum,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -939,6 +940,20 @@ export const screenshots = pgTable("screenshots", {
   thumbnailUrl: text("thumbnail_url"),
   thumbnailWidth: integer("thumbnail_width"),
   thumbnailHeight: integer("thumbnail_height"),
+  // 0136: 'image' (a shot) or 'video' (a clip), fixed once the row exists.
+  // A clip has every video column but the audio codec, its poster in
+  // imageUrl and the poster's thumbnail, all under the owner's clips/
+  // prefix; a shot has none of them. Written by the media pipeline only.
+  mediaKind: text("media_kind")
+    .default(sql`'image'::text`)
+    .notNull(),
+  videoUrl: text("video_url"),
+  videoContainer: text("video_container"),
+  videoCodec: text("video_codec"),
+  audioCodec: text("audio_codec"),
+  durationMs: integer("duration_ms"),
+  videoBytes: integer("video_bytes"),
+  frameRate: numeric("frame_rate", { precision: 5, scale: 2, mode: "number" }),
 });
 
 export const tierlistItems = pgTable("tierlist_items", {
