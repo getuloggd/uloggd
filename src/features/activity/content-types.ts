@@ -7,6 +7,10 @@ import type { TierlistData } from "@/features/tierlists/tierlists";
 import type { Visibility } from "@/features/privacy/visibility";
 export type { Visibility };
 import type { CommentScope } from "@/features/privacy/comment-scope";
+import type {
+  ClipVideo,
+  ScreenshotKind,
+} from "@/features/screenshots/screenshot-types";
 export type { CommentScope };
 export type ContentAuthor = ProfileJoin & {
   content_comment_scope: CommentScope;
@@ -62,7 +66,12 @@ export type ScreenshotRecord = ContentRecord & {
   width: number;
   height: number;
   deleted_at: string | null;
-};
+  /**
+   * Shot or clip; for a clip `image_url` is the poster and the video fields
+   * are set. Absent from a replica on the build before clips: a shot then.
+   */
+  kind?: ScreenshotKind;
+} & Partial<ClipVideo>;
 export type JourneyRecord = Pick<
   ContentRecord,
   | "id"

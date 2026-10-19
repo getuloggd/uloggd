@@ -3,6 +3,7 @@ import type { RatingMode } from "@/features/reviews/review-rating";
 import type { JournalImage } from "@/features/journal/journal-images";
 import type { Visibility } from "@/features/privacy/visibility";
 import type { CommentScope } from "@/features/privacy/comment-scope";
+import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 
 export type SocialEntry = {
   id: string;
@@ -46,6 +47,14 @@ export type SocialEntry = {
   thumbnailUrl?: string | null;
   thumbnailWidth?: number | null;
   thumbnailHeight?: number | null;
+  /**
+   * A screenshot's kind: a clip is a video whose `imageUrl` is its poster.
+   * Absent on other entries and from a replica on the build before clips.
+   */
+  mediaKind?: ScreenshotKind;
+  /** A clip's absolute video address and length. */
+  videoUrl?: string | null;
+  durationMs?: number | null;
   images?: JournalImage[];
   playedOn?: string;
   endedOn?: string | null;
