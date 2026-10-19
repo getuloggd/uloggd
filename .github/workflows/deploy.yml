@@ -84,7 +84,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: qirvox
+          workspaces: |
+            qirvox
+            media-native
 
       - name: Build and test the Qirvox module
         working-directory: qirvox/node
@@ -93,6 +95,19 @@ jobs:
           npm run build
           npm test
           test -f qirvox.linux-x64-gnu.node
+
+      # uloggd-media's Node-API module (media-native/: clip validation,
+      # remuxing and keyframe decoding), linked by zig as deploy:local links
+      # it and checked from its ELF tables, then loaded and exercised here on
+      # Linux before the application's checks, so the unit suite runs
+      # against it too. Without it clip uploads fail, so the deploy is
+      # refused rather than shipped without it.
+      - name: Build and test the uloggd-media module
+        run: |
+          python3 -m venv .migration-artifacts/tools/cross-venv
+          .migration-artifacts/tools/cross-venv/bin/pip install --quiet ziglang==0.16.0 cargo-zigbuild==0.23.4
+          npm run media:native:build -- --linux
+          (cd media-native/node && node -e 'console.log("self test", require("./index.js").selfTest())' && npm test)
 
       - name: Check application before deployment
         run: |
@@ -157,6 +172,12 @@ jobs:
           .next/standalone/node_modules/@img/sharp-linux-x64/lib
           .next/standalone/qirvox/node/index.js
           .next/standalone/qirvox/node/qirvox.linux-x64-gnu.node
+          .next/standalone/media-native/node/index.js
+          .next/standalone/media-native/node/package.json
+          .next/standalone/media-native/node/uloggd-media.linux-x64-gnu.node
+          .next/standalone/media-native/node/notices/libvpx-LICENSE
+          .next/standalone/media-native/node/notices/libvpx-PATENTS
+          .next/standalone/media-native/node/notices/openh264-LICENSE
           '
           for entry in $required; do
             if [ ! -e "square-deploy/${entry}" ]; then
@@ -177,6 +198,7 @@ jobs:
             echo '::error::the packaged Qirvox module is not an ELF object'
             exit 1
           fi
+          node scripts/deploy/check-linux-addon.mjs square-deploy/.next/standalone/media-native/node/uloggd-media.linux-x64-gnu.node --max-glibc 2.30
           du -sh square-deploy
           node scripts/deploy/verify-standalone-media.mjs square-deploy/.next/standalone
           node scripts/deploy/verify-standalone-auth.mjs square-deploy/.next/standalone

@@ -7,10 +7,11 @@
  * commits.
  *
  *   up        it serves everything: the product database, the catalogue,
- *             search, Redis
+ *             search, Redis, clip uploads
  *   degraded  it serves, with less: search on PostgreSQL while Qirvox warms
- *             or failed, Redis down while the fallbacks hold. Not a reason
- *             to stop a deploy or take the replica out.
+ *             or failed, Redis down while the fallbacks hold, clips refused
+ *             because the uloggd-media module did not load or decode. Not a
+ *             reason to stop a deploy or take the replica out.
  *   down      it cannot serve: the product database or the catalogue does
  *             not answer. Every replica shares them, so this is rarely one
  *             replica's fault, and a deploy stops rather than spread it.
@@ -42,6 +43,12 @@ export type ReplicaChecks = {
     /** The Qirvox index's state, null when the engine is PostgreSQL. */
     index: string | null;
   };
+  /**
+   * The uloggd-media module loaded and both its decoders passed their self
+   * test (src/integrations/media-native/native.ts): clips can be uploaded.
+   * Optional so the shape of a replica on an earlier build still checks.
+   */
+  clips?: boolean;
 };
 
 export function classifyReplica(checks: ReplicaChecks): ReplicaStatus {
@@ -55,5 +62,6 @@ export function classifyReplica(checks: ReplicaChecks): ReplicaStatus {
   if (checks.redis === false) return "degraded";
   if (checks.search.engine === "qirvox" && checks.search.index !== "ready")
     return "degraded";
+  if (checks.clips === false) return "degraded";
   return "up";
 }

@@ -56,6 +56,14 @@ const nextConfig: NextConfig = {
     // site's layout lives under `[lang]`, so without this a dead address under
     // a real segment got Next's own unstyled fallback.
     globalNotFound: true,
+    // Every /api request passes the proxy (src/proxy.ts), and Next buffers
+    // its body for it up to this many bytes, then silently cuts the rest
+    // (10 MiB by default): a 15 MiB picture reached its route truncated and
+    // failed as an invalid form. 16 MiB holds the largest upload a route
+    // accepts, a 15 MiB picture and its form (src/server/api/upload-size.ts,
+    // which refuses a larger declared body before reading it), and a 7 MiB
+    // clip with room to spare.
+    proxyClientMaxBodySize: 16 * 1024 * 1024,
   },
   async redirects() {
     return [

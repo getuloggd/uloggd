@@ -29,6 +29,8 @@
     "media:benchmark": "tsx scripts/media/benchmark-user-images.ts",
     "media:cleanup": "node --conditions=react-server --import tsx scripts/media/cleanup-user-media.ts",
     "media:screenshot-thumbnails": "node --conditions=react-server --import tsx scripts/media/backfill-screenshot-thumbnails.ts",
+    "media:native:build": "node scripts/media-native/build-native.mjs",
+    "media:native:test": "cargo test --release --manifest-path media-native/Cargo.toml",
     "check:architecture": "node scripts/maintenance/check-architecture.mjs",
     "check:independence": "node scripts/maintenance/check-provider-independence.mjs",
     "psl:update": "node scripts/maintenance/update-public-suffix-list.mjs",

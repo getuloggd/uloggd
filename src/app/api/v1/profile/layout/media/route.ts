@@ -26,6 +26,10 @@ import {
   MAX_IMAGE_INPUT_BYTES,
   type ProcessedUserImage,
 } from "@/server/media/user-image";
+import {
+  declaresBodyOver,
+  IMAGE_UPLOAD_BODY_BYTES,
+} from "@/server/api/upload-size";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -79,6 +83,10 @@ export const POST = apiRoute({
         "invalid_request",
         "Send multipart/form-data with the picture in `image`.",
       );
+    if (declaresBodyOver(request, IMAGE_UPLOAD_BODY_BYTES))
+      throw new ApiFailure("invalid_request", "image must be under 15 MB.", {
+        reason: "too_large",
+      });
     const form = await request.formData().catch(() => null);
     if (!form) throw new ApiFailure("invalid_request", "That is not a form.");
     const image = form.get("image");

@@ -43,11 +43,12 @@ src/
     utils/             Dates, IDs, class names and synchronized toggles
   styles/              Global entrypoint, tokens, resets and shared rules
 scripts/
-  arcade/ db/ media/ catalog/ e2e/ deploy/ integrations/ maintenance/ qirvox/ testing/
+  arcade/ db/ media/ media-native/ catalog/ e2e/ deploy/ integrations/ maintenance/ qirvox/ testing/
 tests/
   unit/features/ unit/server/ unit/integrations/ unit/shared/ unit/scripts/ unit/packages/
   db/ e2e/ helpers/
 qirvox/                Qirvox search engine (Rust workspace): core/, node/, server/, bench/
+media-native/          uloggd-media, the server side of Clips (Rust workspace): core/, node/, vpx-sys/, fixtures/
 packages/
   arcade-sdk/          @uloggd/arcade-sdk (MIT, published by the owner): src/, template/, scripts/, examples/
 docs/
@@ -85,6 +86,7 @@ Domain readers use the existing API and PostgreSQL queries. Better Auth verifies
 - **Script:** Database checks in `scripts/db`, media maintenance in `scripts/media`, deployment in `scripts/deploy`, the search engine's export, indexer and benchmarks in `scripts/qirvox`. Keep the existing npm command as the stable entrypoint.
 - **Published package:** `packages/arcade-sdk` is the Arcade SDK games install from npm, under MIT while the repository stays GPL-3.0. It imports nothing from `src`; uloggd imports its `src` through the `@arcade-sdk/*` alias, and only from `src/features/arcade`, the Arcade fixture server and tests (`check:architecture` enforces both). It is built with `npm run arcade-sdk:build` and published only by the owner (`docs/architecture/arcade.md` 6.1). `packages/arcade-sdk/examples` holds the Python, Go and C# token verifiers for game servers: MIT like the SDK, not part of the npm package (its `files` are `dist` and the changelog), and tested against the Node verifier by `scripts/testing/arcade-verifier-conformance.mts` (`npm run arcade-sdk:examples`), which skips a language whose toolchain is missing (`arcade.md` 6.4).
 - **Search engine:** Qirvox's Rust code lives in `qirvox/` (see `docs/qirvox/README.md`). `qirvox/core` stays free of Node, HTTP and database code; adapters (`qirvox/node`, `qirvox/server`) wrap it. Product rules for a kind of document (games today) live in its adapter on the TypeScript side, not in the engine.
+- **Clip handling:** `media-native/` is its own Cargo workspace, beside Qirvox and not inside it (Qirvox is search, with its own owner, release profile and canary). `media-native/core` validates a clip, remuxes it without metadata and decodes keyframes, and stays free of Node, HTTP and database code; `media-native/node` is the Node-API adapter, loaded server-only by `src/integrations/media-native/native.ts`; `media-native/vpx-sys` compiles the VP9 decoder from the libvpx sources vendored beside it (plain C, refreshed only by its `vendor-libvpx.sh`). The H.264 decoder is openh264, built from source by its crate. `media-native/fixtures` holds the tiny clips the Rust, Node and unit tests share, written by its `make-fixtures.sh` with ffmpeg. The pipeline that uses it is `src/server/media/user-clip.ts`; the build and deploy steps are in `docs/operations/local-ci-and-deploy.md`.
 - **Style:** Tailwind utilities in the component (see `frontend-styling.md`). Tokens, reset, base and motion in `src/styles`; a stylesheet only for what CSS does better, beside its component.
 
 Do not place new product code in `shared` merely because two components use it. Prefer a domain contract or a deliberately shared widget. Do not introduce barrels by default; direct imports make dependencies visible and avoid cycles.

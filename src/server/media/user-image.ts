@@ -18,6 +18,12 @@ export type ImageProcessingOptions = {
 
 export type UserImageKind =
   "avatar" | "banner" | "screenshot" | "journal" | "layout";
+/**
+ * Everything stored under an owner's prefix: the pictures, and clips (a
+ * video with its poster and thumbnail, `user-clip.ts`), which this
+ * pipeline never decodes.
+ */
+export type UserMediaKind = UserImageKind | "clip";
 // The browser refuses the same files before sending them, from the same values.
 export { MAX_IMAGE_INPUT_BYTES };
 export const IMAGE_MIME_TYPES = new Set<string>(IMAGE_INPUT_TYPES);

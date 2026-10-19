@@ -1,0 +1,12 @@
+[package]
+name = "uloggd-vpx-sys"
+version = "0.1.0"
+description = "The VP9 decoder of libvpx v1.17.0, built from the vendored C sources (no assembly) behind a small C shim."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+links = "uloggd_vpx"
+build = "build.rs"
+
+[build-dependencies]
+cc = "1"

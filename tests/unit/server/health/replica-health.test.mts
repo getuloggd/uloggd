@@ -82,3 +82,16 @@ test("Redis out or Qirvox not ready is degraded, not down", () => {
       "degraded",
     );
 });
+
+test("clips refused (the uloggd-media module did not load or decode) is degraded, not down", () => {
+  // Everything but clip uploads works there; the deploy's first replica
+  // waits for clips to be ready before the others are touched.
+  assert.equal(classifyReplica({ ...healthy, clips: true }), "up");
+  assert.equal(classifyReplica({ ...healthy, clips: false }), "degraded");
+  assert.equal(
+    classifyReplica({ ...healthy, clips: false, databaseSchema: false }),
+    "down",
+  );
+  // A replica on a build before clips reports no such check.
+  assert.equal(classifyReplica(healthy), "up");
+});

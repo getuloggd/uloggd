@@ -1,0 +1,5 @@
+# openh264's build script assembles its x86 kernels with nasm when it finds
+# one, and quietly does without otherwise. Always without: the decoder is
+# then the same C++ on every machine, Windows and the zig cross build alike.
+[env]
+OPENH264_NO_ASM = "1"

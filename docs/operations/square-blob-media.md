@@ -1,6 +1,6 @@
 # User images on Square Cloud Blob
 
-New avatar, banner, screenshot, journal and layout uploads use the S3-compatible Square Cloud endpoint. ImgChest has no upload/delete client or credentials in the application. Existing ImgChest URLs remain readable until the backfill is complete. Identity-provider avatars and external catalogue artwork are unaffected.
+New avatar, banner, screenshot, journal and layout uploads, and clips (the videos of the Galeria, next to its shots), use the S3-compatible Square Cloud endpoint. ImgChest has no upload/delete client or credentials in the application. Existing ImgChest URLs remain readable until the backfill is complete. Identity-provider avatars and external catalogue artwork are unaffected.
 
 ## Pipeline
 
@@ -43,13 +43,21 @@ Ctrl+C finishes the capture in hand, gives the rest of the batch back and stops 
 
 ## Clips
 
-A clip of the Galeria is a short video (at most 60 seconds, 7 MiB, 60 fps) stored as three files under the owner's `clips/` prefix of the public bucket, each with its own random UUID:
+A clip is a short video of the Galeria: VP9 + Opus in WebM, or H.264 + AAC-LC in MP4 (fast start) where the browser cannot make VP9, at most 60 s, 7 MiB (7,340,032 bytes), 1920 pixels on the long side and 60 frames a second, with a keyframe at least every 2.5 s. The browser compresses it; the server never transcodes, it checks, copies and screens.
 
-- `clips/<owner UUID>/<UUID>.webm` (VP9, with Opus or silent) or `.mp4` (H.264, with AAC or silent): the video, in `screenshots.video_url`;
-- `clips/<owner UUID>/<UUID>.avif`: the poster, in `screenshots.image_url`;
-- `clips/<owner UUID>/<UUID>.webp`: the poster's 640 px thumbnail, in `screenshots.thumbnail_url`, required for a clip.
+### Keys and uploads
 
-Files never change: a new poster is a new key, and a different video is a new clip. Shots stay under `screenshots/`, and no existing object moves.
+Three objects in the `public` bucket, each under its own random UUID and never rewritten (a new poster is a new key):
+
+| File      | Key                                        | Type                      | Made by                                                         |
+| --------- | ------------------------------------------ | ------------------------- | --------------------------------------------------------------- |
+| Video     | `clips/<owner UUID>/<UUID>.webm` or `.mp4` | `video/webm`, `video/mp4` | the remuxed copy of the upload, without any metadata            |
+| Poster    | `clips/<owner UUID>/<UUID>.avif`           | `image/avif`              | a keyframe the server decoded, at the screenshot preset         |
+| Thumbnail | `clips/<owner UUID>/<UUID>.webp`           | `image/webp`              | the same frame, at most 640 wide (the capture thumbnail preset) |
+
+`MEDIA_KEY` (`src/features/media/media-url.ts`) accepts `clips/` with `avif`, `webp`, `webm` and `mp4`, and a video extension under `clips/` only (a `screenshots/...webm` is not a key); `newMediaKey` refuses to make one. Uploads send the type of their extension (`MEDIA_CONTENT_TYPES` in `src/integrations/square/blob-storage-core.ts`, and a mismatched pair is refused before anything is sent), with the same `Cache-Control: public, max-age=31536000, immutable` and `If-None-Match: *` as pictures. `uploadClip` (`square-blob.ts`) writes the three side by side, all or none: when one fails, the ones stored are deleted and the error thrown; a delete that fails too is logged as `media.upload.orphan` with its key. The route rolls the three back with `rollbackMedia` when the row is not written. `drainMediaCleanup` deletes `clips/` keys like any other (`OWN_MEDIA_PREFIX`).
+
+A different video is a new clip. Shots stay under `screenshots/`, and no existing object moves.
 
 Square's prefix rules do not apply to S3 writes, so the layout is held by code and by the database (migration 0136):
 
@@ -57,6 +65,30 @@ Square's prefix rules do not apply to S3 writes, so the layout is held by code a
 - Every account holds at most 300 clips and 1 GiB of video, and publishes at most 10 clips in 24 hours, counted by the database for every writer (`clip_quota_total`, `clip_quota_daily`; [database](../architecture/database.md)). With the poster and thumbnail limits of a screenshot, an account's clips take at most about 1 GiB plus 300 posters and thumbnails.
 - Cleanup needs nothing of its own: deleting a clip (by its owner, by erasure or with the account) queues all three keys, the queue accepts a video key, and `media_is_referenced` keeps any file a row still names, so `drainMediaCleanup` and `npm run media:cleanup`, on a build that knows `clips/`, remove them like any other key.
 - The thumbnail backfill takes shots only: a clip's thumbnail is made at upload, from its poster.
+
+### Serving
+
+Nothing to set up. `media.uloggd.com/<key>` redirects (302) to `blob.squarecloud.dev/pub/<account>/<key>`, which answers `Accept-Ranges: bytes` and a Range request with 206 Partial Content, with CORS echoing the site's origin (checked on 2026-10-19 with a still; Safari needs ranges to play video at all). Square serves each file with the type its extension names. The service worker handles navigations and build assets only, so video range requests pass it untouched; the CSP has no `media-src`, so `<video>` from the media origin needs no change there.
+
+### The pipeline
+
+`processUserClip(bytes, { posterMs })` (`src/server/media/user-clip.ts`), on the native module `media-native/` (`docs/architecture/project-structure.md`; loaded server-only by `src/integrations/media-native/native.ts`):
+
+1. `probeClip` parses the upload strictly: the container and its brand or DocType, exactly one video track and at most one audio track, nothing else (subtitles, attachments, chapters are refused), the codec and its profile (VP9 profile 0 at 8 bits; H.264 Baseline, Main or High, 8-bit 4:2:0, progressive, neither scalable nor multiview, coded at most 63 pixels larger than shown; Opus mono or stereo; AAC-LC mono or stereo), timestamps in order and agreeing with the declared duration (within 250 ms), no bytes after the last element or box, no fragmented MP4, no laced or encrypted blocks, a first frame that is a keyframe whose bitstream says so. An MP4 edit list is one plain edit, after at most one empty edit of up to 250 ms (a track that starts that long after the other, as Mediabunny writes when audio starts late); the wait counts in the duration and in the gap before the first keyframe. Every count the file declares (MP4 samples and chunks, element sizes, WebM blocks) is held to what its bytes can carry and to what a clip can have (3,636 video frames, 24,440 audio packets) before anything is kept for each: a few bytes of table claiming four billion samples are `clip_corrupt`, not an allocation. A refusal carries one code: `clip_container`, `clip_codec`, `clip_tracks`, `clip_duration`, `clip_size`, `clip_dimensions` (also more than 60 frames a second), `clip_keyframes` or `clip_corrupt`.
+2. `sanitizeClip` copies the coded frames and audio packets, untouched, into a new file of the same container: WebM with a SeekHead and cues before the clusters, a cluster at each keyframe, MuxingApp and WritingApp `uloggd`; MP4 with `ftyp`, `moov`, then one `mdat` (fast start), chunks of about half a second of the clip, each track's edit list kept (its empty edit, then one plain edit) in the input's movie timescale, multiplied up to at least 1000 a second, so a wait is copied exactly; the tkhd rotation kept, `pasp` and an `nclx` `colr` kept beside `avcC`. Every tag, title, date, encoder name, `udta`, `meta`, `uuid` box, ICC profile and the phone's place (`loci`, `©xyz`) is dropped. The copy is probed again and must describe the same clip; a copy over 7 MiB (an input a few kilobytes under the limit, once cues are added) is refused as `clip_size`. Only the copy is ever published or decoded.
+3. `clipFrames` decodes, off the JavaScript thread, the keyframe shown at or before six moments spread from the first frame to the last, and at the poster's moment (`posterMs`, the first frame when absent): libvpx for VP9 (built to refuse a picture over 1920 on a side before allocating it), openh264 for H.264, a fresh decoder per H.264 keyframe. A decoded picture is read only when it is the track's size and its planes hold it. Frames come back as RGBA, upright and at the display aspect ratio. A keyframe at least every 2.5 s means no full decode is ever needed.
+4. The frames go through the server's nsfwjs (`classifyFrames`, the views a picture gets, distinct frames once). A sensitive verdict flags the clip as it flags a shot; a poster from the browser is never trusted or used.
+5. sharp makes the poster from the poster frame (fit inside 1920 × 1080, AVIF quality 58 → 54 → 50 → 46 until under 650 KiB, at most 2 MiB, effort 3, 4:2:0 like the video it comes from) and the thumbnail (WebP, 640 × 1280 inside, quality 72, effort 4).
+
+One clip at a time per worker (`acquireClipSlot`, `CLIP_PROCESSING_CONCURRENCY`, default 1, no queue unless the caller asks), beside the image slot; a clip that finds it taken is refused with `ClipProcessingBusyError` (a kind of `ImageProcessingBusyError`, so the route answers 503 `busy`). A clip in progress counts in `uloggdImageProcessingActive`, so the launcher does not recycle the worker under it. `probeClip` and `sanitizeClip` run on the request's thread, so what they cost is bounded by the bytes, never by what the file claims: `media-native/core/tests/hostile.rs` holds crafted files (huge counts, sizes past the end, timestamps billions of seconds apart, 800,000 empty `mdat` boxes, nesting 100,000 deep), run under an allocator that ends the test run on any request over 64 MiB. Measured on the workstation (Windows, release build): a 30 s 1080p clip of about 6 MiB probes in under 1 ms, is remuxed in 2 to 7 ms, and its seven moments decode at 768 pixels in 200 to 250 ms (about 25 ms per 1080p keyframe); the poster at 1920 takes 25 to 30 ms; screening, a second or so, is most of the time. Peak memory is the upload, its copy and the decoded frames: about 35 MiB for a 7 MiB clip.
+
+### Body size
+
+Uploads go through Next, as pictures do. Next buffers each `/api` request's body for the proxy up to `experimental.proxyClientMaxBodySize` and silently cuts the rest; it is 16 MiB (`next.config.ts`), so a 15 MiB picture and its form now arrive whole (with the 10 MiB default, pictures between 10 and 15 MiB were cut and failed as invalid forms). Every upload route refuses a declared body over its limit before `formData()` (`declaresBodyOver`, `src/server/api/upload-size.ts`): 15 MiB plus 256 KiB of form for pictures, 7 MiB plus 256 KiB for clips (`CLIP_UPLOAD_BODY_BYTES`).
+
+### Health
+
+`/api/health/replica` reports `checks.clips`: whether the module loaded and its self test decoded two clips built into it, with both decoders. `false` makes the replica `degraded` (everything but clip uploads works), and `deploy:local` stops at the first replica on it.
 
 ### Builds before clips: the roll and a rollback
 
@@ -79,7 +111,7 @@ Profile replacement and its five-slot recent-image history are committed atomica
 
 Layout media is released, not replaced: deleting a row (`remove_layout_media`, account deletion) queues its key through the same trigger. A row nobody placed for seven days (its id named neither by the draft nor by the published layout) is deleted by `public.release_stale_layout_media()` (backend only), called once a day by the catalogue worker's periodic turn (`scripts/catalog/sync-catalog.mts`, checkpoint `job:layout-media`, under the worker's Redis lease so one replica runs it; `--layout-media` runs it by hand) and at the start of `npm run media:cleanup`, which then drains the queue. `src/server/media/layout-media-release.ts` logs and skips a turn when the function is not installed yet (a replica built ahead of the migration), so the worker keeps its other jobs. Public media URLs are unguessable UUID URLs, not per-viewer authenticated storage; content/profile visibility is enforced when returning the reference.
 
-Structured `media.upload.*`, `media.process.complete`, `media.delete.*`, `media.thumbnail.*` and `media.migration.*` events contain dimensions/frame counts/bytes/timing/keys, never credentials or authorization headers.
+Structured `media.upload.*`, `media.process.complete`, `media.clip.complete`, `media.delete.*`, `media.thumbnail.*` and `media.migration.*` events contain dimensions/frame counts/bytes/timing/keys, never credentials or authorization headers.
 
 ## Configuration
 

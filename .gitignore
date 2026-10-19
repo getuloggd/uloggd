@@ -86,3 +86,8 @@ __pycache__/
 qirvox/target/
 qirvox/node/*.node
 qirvox/node/node_modules/
+
+# uloggd-media (media-native/): the Rust build, and the Node-API modules
+# npm run media:native:build writes beside its loader
+media-native/target/
+media-native/node/*.node

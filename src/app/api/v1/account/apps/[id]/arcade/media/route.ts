@@ -31,6 +31,10 @@ import {
   arcadeFailure,
   arcadeRefusal,
 } from "@/features/arcade/server/refusals";
+import {
+  declaresBodyOver,
+  IMAGE_UPLOAD_BODY_BYTES,
+} from "@/server/api/upload-size";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,6 +79,8 @@ export const POST = apiRoute({
         "invalid_request",
         "Send multipart/form-data with kind, position and file.",
       );
+    if (declaresBodyOver(request, IMAGE_UPLOAD_BODY_BYTES))
+      throw arcadeFailure("media_invalid", { detail: "too_large" });
     const form = await request.formData().catch(() => null);
     if (!form) throw new ApiFailure("invalid_request", "That is not a form.");
     const fields = mediaUploadFieldsSchema.safeParse({

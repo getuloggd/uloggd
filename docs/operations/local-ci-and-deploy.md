@@ -7,21 +7,30 @@ changes the workflows in `.github/workflows/`; they stay the reference.
 ## Local CI
 
 ```powershell
-npm run ci:local                      # checks.yml + qirvox.yml (Windows leg)
+npm run ci:local                      # checks.yml + qirvox.yml + media-native.yml (Windows legs)
 npm run ci:local -- -Install          # with npm ci first, as on a clean checkout
-npm run ci:local -- -Linux            # also cross compile the Linux Qirvox module
-npm run ci:local -- -Skip qirvox      # only the application checks
+npm run ci:local -- -Linux            # also cross compile the Linux Qirvox and uloggd-media modules
+npm run ci:local -- -Skip qirvox      # without the Qirvox checks
+npm run ci:local -- -Skip media       # without the uloggd-media checks
 npm run ci:local -- -Skip examples    # without the Arcade verifier examples
 ```
 
-`-Skip` takes `app`, `build`, `qirvox` and `examples`, alone or together.
+`-Skip` takes `app`, `build`, `qirvox`, `media` and `examples`, alone or together.
 
 `scripts/local/ci.ps1` runs, in order, stopping at the first failure:
 
-| Workflow   | Step                                                                                                                                                                        |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| checks.yml | `npm ci` (with `-Install`), `next typegen`, `tsc --noEmit`, `lint`, `check:architecture`, `check:independence`, `format:check`, `test:unit`, `arcade-sdk:examples`, `build` |
-| qirvox.yml | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `npm ci` in `qirvox/node` (with `-Install`), the napi build, loading it from Node, `npm test`                |
+| Workflow         | Step                                                                                                                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| checks.yml       | `npm ci` (with `-Install`), `next typegen`, `tsc --noEmit`, `lint`, `check:architecture`, `check:independence`, `format:check`, `test:unit`, `arcade-sdk:examples`, `build`                                                                            |
+| qirvox.yml       | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `npm ci` in `qirvox/node` (with `-Install`), the napi build, loading it from Node, `npm test`                                                                                           |
+| media-native.yml | `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in `media-native/`, `npm run media:native:build`, the module's self test from Node, `npm test` in `media-native/node`; with `-Linux`, the zig build of the Linux module and its check |
+
+The uloggd-media steps (`media-native/`, the clip validator, remuxer and
+keyframe decoder) run first, before the application's: the unit suite then
+loads this commit's module (`tests/unit/server/media/user-clip.test.mts` and
+`clip-mediabunny.test.mts` run the real pipeline on the fixture clips, and
+skip, saying why, where no module was built), as `deploy.yml` builds it
+before its unit suite. `-Skip media` leaves whatever module was built last.
 
 `arcade-sdk:examples` (the step "arcade verifier examples", right after
 `test:unit`) holds the token verifiers in `packages/arcade-sdk/examples` to
@@ -71,9 +80,10 @@ npm run deploy:local -- -ConfirmCommit <first 8 of HEAD>   # without a terminal
 2. A clean working tree: the artifact reports HEAD's commit, so it must be
    exactly HEAD.
 3. `npm run check:production-env`.
-4. The CI checks (`ci.ps1 -Skip build -Linux`): the application checks
-   without the build, which the packager does (the Arcade verifier examples
-   included), the Qirvox checks, and the Linux module, cross compiled.
+4. The CI checks (`ci.ps1 -Skip build -Linux`): the uloggd-media checks,
+   the application checks without the build, which the packager does (the
+   Arcade verifier examples included), the Qirvox checks, and both Linux
+   modules, cross compiled.
 5. `scripts/deploy/package-square.sh` (a Turbopack build, see "The bundler"
    below), then `scripts/deploy/verify-deploy-tree.sh` (the workflow's
    "Verify the deploy tree" step, the same list; keep the two in step).
@@ -85,7 +95,10 @@ npm run deploy:local -- -ConfirmCommit <first 8 of HEAD>   # without a terminal
    uploaded before it.
 9. `replicas.mjs deploy`, the workflow's rolling deploy, in two calls: the
    first replica alone, and, once its `/api/health/replica` reports search as
-   `qirvox/ready`, the others. Then `replicas.mjs status`.
+   `qirvox/ready` and `clips` as `true`, the others. `clips: false` (the
+   uloggd-media module did not load or did not decode its self test) stops
+   the deploy there, the others untouched. Then `replicas.mjs status`, which
+   prints each replica's clips check too.
 
 The upload goes through `replicas.mjs` (the Square Cloud API), not
 `squarecloud commit`: it is what production is deployed with today, one
@@ -267,6 +280,32 @@ check and the instance metadata.
 
 ## What differs from GitHub Actions
 
+- **uloggd-media's Linux module is linked by zig everywhere.** `npm run
+media:native:build -- --linux` (`scripts/media-native/build-native.mjs`)
+  runs `cargo zigbuild` from Windows here and on the runner in
+  `deploy.yml` and `media-native.yml`, with the same pinned zig and
+  cargo-zigbuild (`ziglang==0.16.0`, `cargo-zigbuild==0.23.4`, which
+  `Install-CrossToolchain` in `scripts/local/common.ps1` installs and the
+  workflows install into the same virtualenv path). A native Linux build
+  would link openh264's C++ runtime from the runner (`libstdc++.so.6`, of
+  whatever version that image has); zig links its own into the module, so
+  the server lends it glibc alone, no newer than 2.30, as for Qirvox. The
+  module (1.7 MiB) is checked from its ELF tables by
+  `scripts/deploy/check-linux-addon.mjs`: x86-64, the Node-API entry
+  exported, only glibc's libraries needed, glibc at most 2.30. The libvpx
+  VP9 decoder is plain C vendored in `media-native/vpx-sys/libvpx`
+  (`vendor-libvpx.sh` refreshes it); openh264 is built from its crate's
+  sources without nasm (`media-native/.cargo/config.toml`). Neither needs
+  anything installed beyond Rust, a C and C++ compiler (MSVC here) and zig.
+  Both decoders are distributed inside the module, so their notices go with
+  it: `package-square.sh` copies libvpx's `LICENSE` and `PATENTS` and
+  openh264's licence (`media-native/core/openh264-LICENSE`, the upstream
+  text from the crate's sources, to be refreshed when the crate is) into
+  `media-native/node/notices/`, and both deploy-tree checks and the archive
+  check require the three. openh264 is compiled here from source, not
+  downloaded from Cisco, so Cisco's binary licence (Cisco pays the H.264
+  patent royalties for the binaries it builds and hosts) does not cover it;
+  the owner has been told.
 - **The Linux Qirvox module is cross compiled, not built on Linux.** napi-rs
   builds it with zig (`napi build --cross-compile`, through cargo-zigbuild).
   zig and cargo-zigbuild are installed on first use into a private virtualenv
@@ -274,11 +313,13 @@ check and the instance metadata.
   is checked to be an x86-64 ELF exporting `napi_register_module_v1`, and the
   newest glibc it needs is printed (2.30 when this was written; the workflow's
   build on ubuntu-latest needs a newer one).
-- **That module is never loaded before the deploy.** The workflows load it
-  and run its tests on Linux; Windows cannot. The deploy covers this by
-  deploying the first replica alone and waiting for its search to report
-  `qirvox/ready`. If the module did not load, that replica answers search
-  through PostgreSQL (the site stays up) and the others are not touched.
+- **Those modules are never loaded before the deploy.** The workflows load
+  them and run their tests on Linux; Windows cannot. The deploy covers this
+  by deploying the first replica alone and waiting for its search to report
+  `qirvox/ready` and its `clips` check to be `true`. If Qirvox did not load,
+  that replica answers search through PostgreSQL; if uloggd-media did not,
+  it refuses clip uploads; either way the site stays up and the others are
+  not touched.
 - **Windows, not Ubuntu; and the local Node version.** The workflows use
   Node 22; the script notes when the local one differs. The application
   build runs on Windows; `package-square.sh` already handles that (Linux
@@ -290,8 +331,8 @@ check and the instance metadata.
   files out with CRLF while `.prettierrc` asks for LF, so `prettier --check .`
   would fail on line endings alone. The local run adds `--end-of-line auto`:
   formatting is checked as in CI, line endings (LF in the repository) are not.
-- **No Linux leg of qirvox.yml.** Its Rust checks run on Windows; the Linux
-  module is built but not exercised.
+- **No Linux leg of qirvox.yml or media-native.yml.** Their Rust checks run
+  on Windows; the Linux modules are built but not exercised.
 - **No artifact upload.** The deploy tree stays in `square-deploy/` and the
   archive in `%TEMP%`.
 
@@ -299,4 +340,6 @@ check and the instance metadata.
 
 Node and npm, Git for Windows (its bash runs the packaging scripts), Rust
 (stable, with clippy and rustfmt; the `x86_64-unknown-linux-gnu` target is
-added when missing), Python (for zig). Neither Docker nor WSL is needed.
+added when missing), the MSVC C and C++ build tools (which Rust on Windows
+already needs; the uloggd-media decoders compile with them), Python (for
+zig). Neither Docker nor WSL is needed.

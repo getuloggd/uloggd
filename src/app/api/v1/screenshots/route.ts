@@ -13,6 +13,10 @@ import { ownedCollection } from "@/features/lists/server/api/collection";
 import { VISIBILITIES } from "@/server/api/enums";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 import { classifyPublishedImage } from "@/server/media/server-image-screening";
+import {
+  declaresBodyOver,
+  IMAGE_UPLOAD_BODY_BYTES,
+} from "@/server/api/upload-size";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,6 +53,8 @@ export const POST = apiRoute({
         "Send multipart/form-data with the picture in `image`.",
       );
 
+    if (declaresBodyOver(request, IMAGE_UPLOAD_BODY_BYTES))
+      throw new ApiFailure("invalid_request", "image must be under 15 MB.");
     const form = await request.formData().catch(() => null);
     if (!form) throw new ApiFailure("invalid_request", "That is not a form.");
 

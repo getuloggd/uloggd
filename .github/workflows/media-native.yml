@@ -1,0 +1,99 @@
+name: uloggd-media
+
+# The clip validator, remuxer and keyframe decoder (media-native/) on the
+# platforms it ships to (Linux x64, the server) and is developed on
+# (Windows x64): Rust checks and tests, then the Node-API module built the
+# way each platform ships it and exercised from Node against the real
+# binary. The Linux module is linked by zig, as deploy:local and the deploy
+# workflow link it (scripts/media-native/build-native.mjs), so the binary
+# tested here is the binary that ships.
+
+on:
+  push:
+    paths:
+      - "media-native/**"
+      - "scripts/media-native/**"
+      - "scripts/deploy/check-linux-addon.mjs"
+      - ".github/workflows/media-native.yml"
+  pull_request:
+    paths:
+      - "media-native/**"
+      - "scripts/media-native/**"
+      - "scripts/deploy/check-linux-addon.mjs"
+      - ".github/workflows/media-native.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: media-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64 (glibc, zig)
+            os: ubuntu-latest
+            binary: uloggd-media.linux-x64-gnu.node
+            build: npm run media:native:build -- --linux
+          - name: Windows x64
+            os: windows-latest
+            binary: uloggd-media.win32-x64-msvc.node
+            build: npm run media:native:build
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: media-native
+
+      - name: Rust format, lints and tests
+        working-directory: media-native
+        run: |
+          cargo fmt --all --check
+          cargo clippy --release --workspace --all-targets -- -D warnings
+          cargo test --release --workspace
+
+      # The versions Install-CrossToolchain (scripts/local/common.ps1)
+      # installs on the workstation.
+      - name: zig and cargo-zigbuild
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv .migration-artifacts/tools/cross-venv
+          .migration-artifacts/tools/cross-venv/bin/pip install --quiet ziglang==0.16.0 cargo-zigbuild==0.23.4
+
+      - name: Build the Node-API module
+        run: |
+          ${{ matrix.build }}
+          test -f "media-native/node/${{ matrix.binary }}"
+
+      - name: Exercise the module from Node
+        working-directory: media-native/node
+        run: |
+          node -e 'console.log("self test", require("./index.js").selfTest())'
+          npm test
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uloggd-media-${{ matrix.os }}
+          path: media-native/node/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 14
