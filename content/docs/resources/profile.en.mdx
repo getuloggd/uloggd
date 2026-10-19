@@ -27,8 +27,8 @@ Every block's `type` is one of a closed set, and anything else is refused:
 `identity`, `shortcuts`, `social`, `stats`, `showcase`, `games`, `reviews`,
 `activity`, `lists`, `screenshots`, `image`, `comments`, `text`, `heading`,
 `divider`, `spacer`. A block's `config` holds options and references (a game
-slug, a screenshot's public id), never markup, script or a URL. `identity`, the
-profile's header, is required and cannot be hidden.
+slug, a shot's or clip's public id), never markup, script or a URL.
+`identity`, the profile's header, is required and cannot be hidden.
 
 ### The document
 
@@ -49,7 +49,8 @@ below that, leaves the visitor's theme alone. With no image drawn, `tone`
 changes nothing. There is no background colour and no text colour: text
 always follows the theme. An image is never a URL but a reference:
 `{ "kind": "media", "id": "..." }` for an image uploaded under Layout images,
-`{ "kind": "screenshot", "id": "..." }` for one of the owner's screenshots and
+`{ "kind": "screenshot", "id": "..." }` for one of the owner's shots or clips
+(a clip draws its poster) and
 `{ "kind": "cover", "slug": "..." }` for a game's cover. A reference to
 somebody else's picture, or to one that is gone, draws nothing.
 

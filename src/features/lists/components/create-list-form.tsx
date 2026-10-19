@@ -173,7 +173,7 @@ export function CreateListForm({
   return (
     <Dialog.Root open={open} onOpenChange={setDialogOpen}>
       <Dialog.Trigger asChild>
-        {/* The hero's call to action, as the gallery's "Publicar captura":
+        {/* The hero's call to action, as the gallery's "Publicar na galeria":
             the whole row on a phone. */}
         <button
           className={cn(primaryActionClass, "max-sm:w-full")}

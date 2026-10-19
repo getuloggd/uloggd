@@ -6,7 +6,7 @@ import { ArrowRight, Heart, MessageCircle } from "lucide-react";
 import { ListPreviewCard } from "@/features/lists/components/list-preview-card";
 import type { SocialEntry } from "@/features/activity/types";
 import { SafeImage } from "@/features/media/components/safe-image";
-import { ClipDurationPill, ClipPlayMark } from "@/components/shared/clip-marks";
+import { ClipDuration, ClipPlayMark } from "@/components/shared/clip-marks";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { LoadError } from "@/components/ui/load-error";
 import { sectionTitleClass } from "@/components/shared/page-sections";
@@ -212,7 +212,7 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                       {clip && (
                         <>
                           <ClipPlayMark />
-                          <ClipDurationPill ms={shot.durationMs} />
+                          <ClipDuration ms={shot.durationMs} lang={lang} />
                         </>
                       )}
                     </Link>

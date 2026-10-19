@@ -39,6 +39,9 @@ type Observed = {
   moderator: { username: string; display_name: string };
   recipient: string;
   game: string;
+  clip: string;
+  comment: string;
+  backendReads: number;
 };
 
 let probed: Promise<Observed> | undefined;
@@ -153,4 +156,40 @@ test("anything else is replaced only by a retry of itself", async () => {
     assert.equal(entry.payload.tag, entry.id, kind);
     assert.equal(entry.topic, entry.id.replace(/-/g, ""), kind);
   }
+});
+
+test("a gallery notice about a clip says clip and opens the clip's page", async () => {
+  // The item's kind is read with the link, as the recipient: a like and a
+  // comment on a clip name it, and land on /clip/, not on a shot's address.
+  const observed = await probe();
+  const like = payloadFor(observed, "screenshot_like");
+  assert.equal(observed.statuses.screenshot_like, 204);
+  assert.equal(like?.url, `/en/clip/${observed.clip}`);
+  assert.ok(
+    like?.body.startsWith(
+      `${observed.moderator.display_name} liked your clip\n`,
+    ),
+    like?.body,
+  );
+  const comment = payloadFor(observed, "screenshot_comment");
+  assert.equal(
+    comment?.url,
+    `/en/clip/${observed.clip}#comment-${observed.comment}`,
+  );
+  assert.ok(comment?.body.includes("commented on your clip"), comment?.body);
+});
+
+test("a clip removed by moderation is named as a clip, read as its owner alone", async () => {
+  // The owner's own reads no longer see a removed row, so its kind is read
+  // under the backend's owner-bound policy, as the recipient and only for a
+  // removal: no other notice reads anything there.
+  const observed = await probe();
+  assertAnonymous(observed, "moderation_screenshot_removed");
+  const removed = payloadFor(observed, "moderation_screenshot_removed");
+  assert.ok(
+    removed?.body.startsWith("A clip of yours was removed by moderation\n"),
+    removed?.body,
+  );
+  assert.equal(removed?.url, "/en");
+  assert.equal(observed.backendReads, 1);
 });

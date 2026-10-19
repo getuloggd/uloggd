@@ -142,6 +142,16 @@ export function galleryFailureText(
       return pictureUnreadable(lang);
     case "invalid_image":
       return pictureUnreadable(lang);
+    // The server's poster frame stayed too heavy even at its smallest: a
+    // busier moment. Another cover is enough; the clip is not compressed
+    // again for it.
+    case "clip_poster":
+      return tri(
+        lang,
+        "A capa escolhida ficou pesada demais. Escolha outro quadro para a capa e tente de novo.",
+        "The chosen cover came out too heavy. Pick another frame for the cover and try again.",
+        "La portada elegida quedó demasiado pesada. Elige otro fotograma para la portada e inténtalo de nuevo.",
+      );
     case "screening_unavailable":
       return clip
         ? tri(

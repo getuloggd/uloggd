@@ -11,6 +11,7 @@ import {
   profileComments,
   contentComments,
 } from "@/server/db/schema/domain";
+import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import type { PushKind } from "./push-copy";
 
 /**
@@ -121,6 +122,51 @@ export async function pushTargetGameId(
     .where(eq(model.id, notification.target_id))
     .limit(1);
   return data?.igdbId ?? null;
+}
+
+/**
+ * Which of the Galeria's two kinds a screenshot notice is about, so its
+ * sentence names a clip or a shot (`pushMessage`'s `media`). A like and a
+ * removal are about the item itself; a comment, and a like on one, about the
+ * item the comment is under. Null for every other kind, and for an item the
+ * database no longer shows this reader, whose notice then reads as before
+ * clips (a shot's words, or the gallery's for a removal).
+ */
+export async function pushTargetMedia(
+  database: DomainDatabase,
+  notification: Pick<Notification, "kind" | "target_id">,
+): Promise<ScreenshotKind | null> {
+  const target = notification.target_id;
+  if (!target) return null;
+  let screenshotId = target;
+  switch (notification.kind) {
+    case "screenshot_like":
+    case "moderation_screenshot_removed":
+      break;
+    case "screenshot_comment":
+    case "screenshot_comment_like": {
+      const [comment] = await database
+        .select({
+          contentType: contentComments.contentType,
+          contentId: contentComments.contentId,
+        })
+        .from(contentComments)
+        .where(eq(contentComments.id, target))
+        .limit(1);
+      if (comment?.contentType !== "screenshot") return null;
+      screenshotId = comment.contentId;
+      break;
+    }
+    default:
+      return null;
+  }
+  const [data] = await database
+    .select({ mediaKind: screenshots.mediaKind })
+    .from(screenshots)
+    .where(eq(screenshots.id, screenshotId))
+    .limit(1);
+  if (!data) return null;
+  return data.mediaKind === "video" ? "clip" : "shot";
 }
 
 /**

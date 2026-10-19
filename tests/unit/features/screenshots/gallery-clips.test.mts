@@ -4,15 +4,12 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-  clipDuration,
-  isClip,
-  screenshotPath,
-} from "@/features/screenshots/screenshot-kind";
+import { isClip, screenshotPath } from "@/features/screenshots/screenshot-kind";
 import {
   ClipDuration,
   ClipPlayMark,
-} from "@/features/screenshots/components/clip-marks";
+  clipDurationText,
+} from "@/components/shared/clip-marks";
 
 /**
  * The Galeria's two kinds, as every page reads them. A replica on the build
@@ -43,14 +40,14 @@ test("a missing kind is a shot, and each kind has its own address", () => {
 });
 
 test("a clip's length reads as a player writes it", () => {
-  assert.equal(clipDuration(7_000), "0:07");
-  assert.equal(clipDuration(42_400), "0:42");
-  assert.equal(clipDuration(59_600), "1:00");
-  assert.equal(clipDuration(60_000), "1:00");
+  assert.equal(clipDurationText(7_000), "0:07");
+  assert.equal(clipDurationText(42_400), "0:42");
+  assert.equal(clipDurationText(59_600), "1:00");
+  assert.equal(clipDurationText(60_000), "1:00");
   // Never "0:00" for a clip that has a length.
-  assert.equal(clipDuration(300), "0:01");
+  assert.equal(clipDurationText(300), "0:01");
   for (const missing of [null, undefined, 0, -5, Number.NaN])
-    assert.equal(clipDuration(missing), "");
+    assert.equal(clipDurationText(missing), "");
 });
 
 test("the marks over a poster say it is a clip, and for how long", () => {

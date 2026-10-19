@@ -26,7 +26,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { ActivityEntryActions } from "@/features/activity/components/activity-entry-actions";
 import type { SocialEntry } from "@/features/activity/types";
 import { JournalGallery } from "@/features/journal/components/journal-gallery";
-import { ClipPlayMark } from "@/features/screenshots/components/clip-marks";
+import { ClipPlayMark } from "@/components/shared/clip-marks";
 import { isClip, screenshotPath } from "@/features/screenshots/screenshot-kind";
 import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import { Avatar } from "@/components/shared/avatar";

@@ -2,6 +2,10 @@ import type { ProfileLevel } from "./profile-level";
 import type { CommentScope } from "@/features/privacy/comment-scope";
 import type { Visibility } from "@/features/privacy/visibility";
 import type { MineralHolding } from "@/features/wallet/minerals";
+import type {
+  ClipVideo,
+  ScreenshotKind,
+} from "@/features/screenshots/screenshot-types";
 
 export type PublicProfile = {
   id: string;
@@ -124,7 +128,12 @@ export type ProfileYear = {
       items: number;
       created_at: string;
     }[];
-    screenshots: {
+    /**
+     * Shots and clips; a clip's `image_url` is its poster, and it carries its
+     * video. A replica on the build before clips answers without `kind`,
+     * which reads as a shot.
+     */
+    screenshots: ({
       public_id: string;
       igdb_id: number;
       image_url: string;
@@ -133,7 +142,8 @@ export type ProfileYear = {
       contains_spoilers: boolean;
       sensitive: boolean;
       created_at: string;
-    }[];
+      kind?: ScreenshotKind;
+    } & Partial<ClipVideo>)[];
     journeys: {
       public_id: string;
       igdb_id: number;

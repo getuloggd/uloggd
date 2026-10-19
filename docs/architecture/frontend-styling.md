@@ -946,11 +946,13 @@ are one post (`ScreenshotPost`) with the picture or the player at the top.
   whole one, and a tile's `img` names it in `data-context-src` for the
   context menu's "Ver imagem". A clip's tile is its poster with the play
   mark in its middle and its length (`0:42`) in the bottom right corner
-  (`ClipPlayMark`, `ClipDuration`: the game page's video mark, black and
-  white over the picture), the same marks the feed and a run's moments
-  draw. A tile's picture opens the viewer, where the grid's items are
-  stepped through in its order; the item's page is the viewer's header
-  link and the counts under the tile.
+  (`ClipPlayMark`, `ClipDuration` in `components/shared/clip-marks.tsx`:
+  the game page's video mark and the round pill of a tile's other marks,
+  black and white over the picture), the same marks the feed, a run's
+  moments, the home's highlights and the profile's gallery block draw. A
+  tile's picture opens the viewer, where the grid's items are stepped
+  through in its order; the item's page is the viewer's header link and
+  the counts under the tile.
 - **Previews.** A clip plays muted under the pointer or the keyboard's
   focus, only on a pointer that hovers (`(hover: hover) and (pointer:
 fine)`) and only for a reader who has not asked for less motion (the

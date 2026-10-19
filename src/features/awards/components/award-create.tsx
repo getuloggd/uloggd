@@ -92,7 +92,7 @@ export function AwardCreate({ lang, year }: { lang: UiLang; year: number }) {
       }}
     >
       {/* The hero's call to action, as the lists' "Nova lista" and the
-          gallery's "Publicar captura": the page's large primary button, the
+          gallery's "Publicar na galeria": the page's large primary button, the
           whole row on a phone. */}
       <button
         className={cn(primaryActionClass, "max-sm:w-full")}

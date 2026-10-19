@@ -279,13 +279,14 @@ export function ScreenshotActions({
               </div>
               <SpoilerFlagField
                 lang={lang}
-                kind="screenshot"
+                kind={shot.clip ? "clip" : "screenshot"}
                 checked={spoilers}
                 onCheckedChange={setSpoilers}
                 disabled={pending}
               />
               <SensitiveFlagField
                 lang={lang}
+                kind={shot.clip ? "clip" : "shot"}
                 checked={sensitive}
                 onCheckedChange={setSensitive}
                 disabled={pending}
@@ -328,6 +329,7 @@ export function ScreenshotActions({
           kind: "SCREENSHOT",
           id: shot.id,
           username: shot.ownerUsername,
+          media: shot.clip ? "clip" : "shot",
         }}
         lang={lang}
       />

@@ -71,11 +71,13 @@ export function PlayTimeline({
                   <strong>{event.marker}</strong>
                 ) : event.kind === "SHOT" ? (
                   event.screenshot_public_id ? (
-                    // A session's moments are taken as pictures (a SHOT is
-                    // a shot); an id that is a clip's is sent on by `/shot/`.
+                    // A moment is a shot or a clip, each at its own page; an
+                    // event without the kind (a replica on the build before
+                    // clips) links `/shot/`, which sends a clip's id on.
                     <Link
                       href={screenshotPath(lang, {
                         public_id: event.screenshot_public_id,
+                        kind: event.screenshot_kind,
                       })}
                     >
                       {event.image_url && (
@@ -87,15 +89,17 @@ export function PlayTimeline({
                           sizes="104px"
                         />
                       )}
-                      <span>{t.shot}</span>
+                      <span>
+                        {event.screenshot_kind === "clip" ? t.clip : t.shot}
+                      </span>
                     </Link>
                   ) : (
                     <span className="play-timeline-gone">
                       {tri(
                         lang,
-                        "Um shot que não está visível",
-                        "A shot that is not visible",
-                        "Un shot que no está visible",
+                        "Um shot ou clip que não está visível",
+                        "A shot or clip that is not visible",
+                        "Un shot o clip que no está visible",
                       )}
                     </span>
                   )

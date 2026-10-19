@@ -9,7 +9,7 @@ import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
-import { ClipDuration, ClipPlayMark } from "./clip-marks";
+import { ClipDuration, ClipPlayMark } from "@/components/shared/clip-marks";
 import { ShotCover, useShotReveal } from "./shot-reveal";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";

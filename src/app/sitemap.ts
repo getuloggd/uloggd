@@ -64,7 +64,7 @@ type PublicProfile = {
 type PublicJourney = { public_id: string; updated_at: string };
 
 /** An index row of the Galeria: `kind` is "shot" or "clip" when it is named. */
-function screenshotEntryPath(shot: IndexItem & { kind?: string | null }) {
+function screenshotEntryPath(shot: IndexItem) {
   return `/${shot.kind === "clip" ? "clip" : "shot"}/${shot.public_id}`;
 }
 

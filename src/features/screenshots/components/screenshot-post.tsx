@@ -457,6 +457,7 @@ export function ScreenshotPost({
       <div className="max-w-220 min-[1100px]:max-w-360">
         <ContentComments
           contentType="screenshot"
+          media={clip ? "clip" : "shot"}
           contentId={shot.id}
           ownerId={shot.profile_id}
           viewerId={viewerId}

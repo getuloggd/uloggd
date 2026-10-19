@@ -164,7 +164,7 @@ const strings = {
   connections: ["Conexões", "Connections", "Conexiones"],
   wallet: ["Carteira", "Wallet", "Cartera"],
   backToGame: ["Voltar ao jogo", "Back to game", "Volver al juego"],
-  // Feminine, for the nouns that need it: listas, capturas, avaliações.
+  // Feminine, for the nouns that need it: listas, cópias, avaliações.
   allFeminine: ["Todas", "All", "Todas"],
 } as const satisfies Record<string, readonly [string, string, string]>;
 

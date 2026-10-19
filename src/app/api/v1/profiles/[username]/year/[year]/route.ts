@@ -100,12 +100,15 @@ export const GET = apiRoute({
               limit 60`,
             [...window],
           ),
+        // Removed items stay out, as in every other gallery read: row level
+        // security still shows them to staff, who would otherwise see a
+        // removed shot or clip in somebody's year.
         () =>
           client.query(
             `select public_id,igdb_id,image_url,width,height,
                     contains_spoilers,sensitive,created_at,${screenshotKindColumns()}
                from public.screenshots
-              where profile_id = $1
+              where profile_id = $1 and deleted_at is null
                 and created_at >= $2::timestamptz and created_at < $3::timestamptz
               order by created_at desc
               limit 120`,

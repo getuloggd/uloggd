@@ -29,6 +29,11 @@ The launcher uses one connection and claims up to two jobs with
 The loopback dispatch request carries that token and the server secret. The
 route verifies an active claim before reading recipient subscriptions and
 constructing a destination through the recipient's ordinary authorization context.
+One read is the exception: a shot or clip removed by moderation is hidden from
+its owner's reads, so the kind its notice names ("Um clip seu foi removido") is
+read as the recipient under `uloggd_backend`'s owner-bound policy
+(`backendOwnedDatabase`), which sees the recipient's own rows and nothing else.
+Without it the notice names the gallery; a failed read never drops the push.
 
 Each dispatch sends to at most 32 devices with four concurrent requests and an
 eight second timeout per request. HTTP 404/410 removes only that recipient's

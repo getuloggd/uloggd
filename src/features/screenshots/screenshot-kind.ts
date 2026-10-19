@@ -25,16 +25,3 @@ export function screenshotPath(
 ) {
   return `/${lang}/${isClip(item) ? "clip" : "shot"}/${item.public_id}`;
 }
-
-/**
- * A clip's length as a player writes it, `m:ss` (`0:07`, `1:00`), to the
- * nearest second and never under one, so a clip shorter than half a second
- * does not read as nothing. A clip is at most a minute, so there is never
- * an hour. Empty for a length that is missing or not a number, so a pill is
- * never drawn saying `NaN:NaN`.
- */
-export function clipDuration(ms: number | null | undefined) {
-  if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0) return "";
-  const seconds = Math.max(1, Math.round(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}

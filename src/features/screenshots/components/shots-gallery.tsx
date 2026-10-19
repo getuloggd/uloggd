@@ -39,7 +39,7 @@ import { getMediaUrl } from "@/features/media/media-url";
 import { visibilityLabel } from "@/features/privacy/visibility";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
 import { ShotsWorkspaceControls } from "./shots-workspace-controls";
-import { ClipDuration, ClipPlayMark } from "./clip-marks";
+import { ClipDuration, ClipPlayMark } from "@/components/shared/clip-marks";
 import { ClipPreview, useClipPreviews } from "./clip-preview";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ShotsBodySkeleton } from "@/components/shared/workspace-body-skeletons";

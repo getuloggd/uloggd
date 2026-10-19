@@ -27,7 +27,7 @@ El `type` de cada bloque es uno de un conjunto cerrado, y cualquier otro se
 rechaza: `identity`, `shortcuts`, `social`, `stats`, `showcase`, `games`,
 `reviews`, `activity`, `lists`, `screenshots`, `image`, `comments`, `text`,
 `heading`, `divider`, `spacer`. El `config` de un bloque guarda opciones y
-referencias (el slug de un juego, el id público de una captura), nunca
+referencias (el slug de un juego, el id público de un shot o clip), nunca
 marcado, script ni URL. `identity`, el encabezado del perfil, es obligatorio y
 no se puede ocultar.
 
@@ -51,7 +51,8 @@ imagen dibujada, `tone` no cambia nada. No existe color de fondo ni color de
 texto: el texto sigue siempre el tema. Una imagen nunca es una URL, sino una
 referencia:
 `{ "kind": "media", "id": "..." }` para una imagen subida en Imágenes del
-layout, `{ "kind": "screenshot", "id": "..." }` para una captura del dueño y
+layout, `{ "kind": "screenshot", "id": "..." }` para un shot o clip del dueño
+(de un clip, su póster) y
 `{ "kind": "cover", "slug": "..." }` para la portada de un juego. Una
 referencia a la imagen de otra persona, o a una que ya no existe, no dibuja
 nada.

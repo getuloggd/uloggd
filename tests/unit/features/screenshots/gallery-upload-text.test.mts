@@ -36,6 +36,7 @@ const SERVER_CODES = [
   "unauthorized",
   "account_changed",
   "publish_failed",
+  "clip_poster",
 ];
 
 const ENCODER_CODES = [
@@ -90,6 +91,23 @@ test("the encoder's and the probe's codes read in the encoder's own words", () =
   assert.match(
     galleryFailureText("en", "shot", { code: "transport_too_large" }),
     /picture/,
+  );
+});
+
+test("a poster too heavy asks for another cover, not a generic failure", () => {
+  // The server's clip_poster: the clip itself was fine, so the words say
+  // what to change, in the trim editor's own name for the poster.
+  assert.match(
+    galleryFailureText("pt-BR", "clip", { code: "clip_poster" }),
+    /outro quadro para a capa/,
+  );
+  assert.match(
+    galleryFailureText("en", "clip", { code: "clip_poster" }),
+    /another frame for the cover/,
+  );
+  assert.match(
+    galleryFailureText("es", "clip", { code: "clip_poster" }),
+    /otro fotograma para la portada/,
   );
 });
 

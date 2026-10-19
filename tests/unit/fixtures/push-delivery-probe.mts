@@ -1,4 +1,5 @@
 import { mock } from "node:test";
+import { getTableName, type Table } from "drizzle-orm";
 
 /**
  * Runs `dispatchClaimedPush` for a few notification kinds, with the database
@@ -14,9 +15,12 @@ import { mock } from "node:test";
  * them; a second notice about the same game shows what replaces what.
  *
  * Where a push lands is the real `resolvePushTarget`, so the payload's `url`
- * is the one a phone would open. Its database answers every lookup with the
- * moderator's username, which only a person's kind (a follow) asks for,
- * except the recipient's own row (see RECIPIENT).
+ * is the one a phone would open. Its database answers every profile lookup
+ * with the moderator's username, which only a person's kind (a follow) asks
+ * for, except the recipient's own row (see RECIPIENT). The gallery's kinds
+ * are about one clip (see CLIP), which the recipient's own reads no longer
+ * see once moderation removed it, as row level security hides a removed row
+ * from everyone but staff.
  */
 
 const MODERATOR = {
@@ -27,6 +31,21 @@ const MODERATOR = {
 };
 
 const GAME = "66666666-6666-4666-8666-666666666666";
+/** The recipient's clip that the gallery's notices are about. */
+const CLIP = {
+  id: "77777777-7777-4777-8777-777777777777",
+  public_id: "ClipPush01",
+};
+/** A comment under that clip, the target of a comment notice. */
+const COMMENT = {
+  id: "88888888-8888-4888-8888-888888888888",
+  public_id: "CommentPush1",
+};
+const TARGETS: Record<string, string> = {
+  screenshot_like: CLIP.id,
+  moderation_screenshot_removed: CLIP.id,
+  screenshot_comment: COMMENT.id,
+};
 let kind = "";
 let id = "";
 const sent: { kind: string; id: string; payload: unknown; topic?: string }[] =
@@ -46,7 +65,9 @@ mock.module("@/server/db/pool", {
                       recipient_id: RECIPIENT.id,
                       actor_id: "33333333-3333-4333-8333-333333333333",
                       kind,
-                      target_id: kind.startsWith("arcade_") ? GAME : null,
+                      target_id: kind.startsWith("arcade_")
+                        ? GAME
+                        : (TARGETS[kind] ?? null),
                       target_title: null,
                     },
                     recipient: { locale: "en" },
@@ -85,27 +106,63 @@ function binds(condition: unknown, value: string): boolean {
       binds(chunk, value),
   );
 }
-let askedForRecipient = false;
-// The query builder as push-target uses it: select, from, where, limit.
-const lookups = {
-  select: () => lookups,
-  from: () => lookups,
-  where: (condition: unknown) => {
-    askedForRecipient = binds(condition, RECIPIENT.id);
-    return lookups;
-  },
-  limit: async () => [
-    {
-      username: askedForRecipient ? RECIPIENT.username : MODERATOR.username,
+/**
+ * The query builder as push-target uses it (select, from, where, limit), as
+ * the recipient (`owned`) or under the backend's owner-bound policy, which
+ * still sees the recipient's removed clip. `backendReads` counts the reads
+ * made there, which only a removal's kind may make.
+ */
+let backendReads = 0;
+function lookups(role: "owned" | "backend") {
+  let table = "";
+  let askedForRecipient = false;
+  const builder = {
+    select: () => builder,
+    from: (from: Table) => {
+      table = getTableName(from);
+      if (role === "backend") backendReads += 1;
+      return builder;
     },
-  ],
-};
+    where: (condition: unknown) => {
+      askedForRecipient = binds(condition, RECIPIENT.id);
+      return builder;
+    },
+    limit: async () => {
+      if (table === "screenshots")
+        return role === "owned" && kind === "moderation_screenshot_removed"
+          ? []
+          : [{ publicId: CLIP.public_id, mediaKind: "video", igdbId: null }];
+      if (table === "content_comments")
+        return [
+          {
+            publicId: COMMENT.public_id,
+            contentType: "screenshot",
+            contentId: CLIP.id,
+          },
+        ];
+      return [
+        {
+          username: askedForRecipient ? RECIPIENT.username : MODERATOR.username,
+        },
+      ];
+    },
+  };
+  return builder;
+}
 mock.module("@/server/db/owned-database", {
   namedExports: {
     ownedDatabase: async (
       _identity: unknown,
       work: (database: unknown) => Promise<unknown>,
-    ) => work(lookups),
+    ) => work(lookups("owned")),
+    backendOwnedDatabase: async (
+      identity: { id: string },
+      work: (database: unknown) => Promise<unknown>,
+    ) => {
+      // Only ever the recipient's own identity.
+      if (identity.id !== RECIPIENT.id) throw new Error("not the recipient");
+      return work(lookups("backend"));
+    },
   },
 });
 mock.module("@/integrations/igdb/igdb", {
@@ -139,6 +196,10 @@ for (const next of [
   "arcade_app_hidden",
   // A newer notice of a kind already sent, about the same game.
   "arcade_app_suspended",
+  // The gallery's, about a clip.
+  "screenshot_like",
+  "screenshot_comment",
+  "moderation_screenshot_removed",
 ]) {
   kind = next;
   id = `11111111-1111-4111-8111-${String(++rows).padStart(12, "0")}`;
@@ -156,5 +217,8 @@ console.log(
     moderator: MODERATOR,
     recipient: RECIPIENT.username,
     game: GAME,
+    clip: CLIP.public_id,
+    comment: COMMENT.public_id,
+    backendReads,
   }),
 );

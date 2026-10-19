@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ClipDurationPill, ClipPlayMark } from "@/components/shared/clip-marks";
+import { ClipDuration, ClipPlayMark } from "@/components/shared/clip-marks";
 import {
   SpoilerVeil,
   veiledPictureClass,
@@ -106,7 +106,7 @@ export function ScreenshotsBlock({
                 {clip && (
                   <>
                     {!veiled && <ClipPlayMark />}
-                    <ClipDurationPill ms={shot.duration_ms} />
+                    <ClipDuration ms={shot.duration_ms} lang={lang} />
                   </>
                 )}
               </Link>

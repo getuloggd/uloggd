@@ -1,7 +1,10 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { apiPool } from "@/server/db/pool";
-import { ownedDatabase } from "@/server/db/owned-database";
+import {
+  backendOwnedDatabase,
+  ownedDatabase,
+} from "@/server/db/owned-database";
 import { deliverPush, type PushDevice } from "@/integrations/web-push/delivery";
 import { pushTopic } from "@/integrations/web-push/topic";
 import {
@@ -13,6 +16,7 @@ import {
 import {
   pushRecipientUsername,
   pushTargetGameId,
+  pushTargetMedia,
   resolvePushTarget,
 } from "../push-target";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
@@ -90,15 +94,29 @@ export async function dispatchClaimedPush(
   const kind = notification.kind as Parameters<
     typeof resolvePushTarget
   >[1]["kind"];
-  const [url, gameId, recipient] = await ownedDatabase(
-    { id: notification.recipient_id, mfaVerified: false },
+  const target = { ...notification, kind };
+  const owner = { id: notification.recipient_id, mfaVerified: false };
+  // A shot or a clip removed by moderation is hidden from its owner's reads
+  // (only staff see a removed row), so its kind is read under the backend's
+  // owner-bound policy, which has no such condition: the recipient's own row
+  // and nothing more. Without it the notice names the gallery, so a failed
+  // read costs a word, never the push.
+  const removal = kind === "moderation_screenshot_removed";
+  const [url, gameId, recipient, media] = await ownedDatabase(
+    owner,
     async (database) =>
       [
-        await resolvePushTarget(database, { ...notification, kind }, lang),
-        await pushTargetGameId(database, { ...notification, kind }),
+        await resolvePushTarget(database, target, lang),
+        await pushTargetGameId(database, target),
         await pushRecipientUsername(database, notification.recipient_id),
+        removal ? null : await pushTargetMedia(database, target),
       ] as const,
   );
+  const removedMedia = removal
+    ? await backendOwnedDatabase(owner, (database) =>
+        pushTargetMedia(database, target),
+      ).catch(() => null)
+    : null;
   // A like on a review, screenshot or session is titled with the game's name;
   // the stored title is the review's own title or the game's slug.
   const gameName = gameId
@@ -114,6 +132,9 @@ export async function dispatchClaimedPush(
     // A browser can hold several accounts and keeps pushing for the one that
     // turned notifications on there, so each push says whose it is.
     recipient,
+    // A gallery notice names a clip or a shot; without the kind it reads as
+    // a shot's, and a removal names the gallery.
+    media ?? removedMedia,
   );
   const { tag, topic } = replaces(notification);
   const result = await deliverPush(

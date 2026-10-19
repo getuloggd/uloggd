@@ -27,9 +27,9 @@ O `type` de cada bloco é um de um conjunto fechado, e qualquer outro é
 recusado: `identity`, `shortcuts`, `social`, `stats`, `showcase`, `games`,
 `reviews`, `activity`, `lists`, `screenshots`, `image`, `comments`, `text`,
 `heading`, `divider`, `spacer`. O `config` de um bloco guarda opções e
-referências (o slug de um jogo, o id público de uma captura), nunca marcação,
-script ou URL. `identity`, o cabeçalho do perfil, é obrigatório e não pode ser
-escondido.
+referências (o slug de um jogo, o id público de um shot ou clip), nunca
+marcação, script ou URL. `identity`, o cabeçalho do perfil, é obrigatório e
+não pode ser escondido.
 
 ### O documento
 
@@ -50,7 +50,8 @@ qualquer tema). `light` e `dark` fixam esse tema; `auto` usa `dark` quando o
 desenhada, `tone` não muda nada. Não existe cor de fundo nem cor de texto: o
 texto segue sempre o tema. Uma imagem nunca é uma URL, e sim uma referência:
 `{ "kind": "media", "id": "..." }` para uma imagem enviada em Imagens do
-layout, `{ "kind": "screenshot", "id": "..." }` para uma captura do dono e
+layout, `{ "kind": "screenshot", "id": "..." }` para um shot ou clip do dono
+(de um clip, vale o pôster) e
 `{ "kind": "cover", "slug": "..." }` para a capa de um jogo. Uma referência à
 imagem de outra pessoa, ou a uma que já não existe, não desenha nada.
 

@@ -1926,9 +1926,9 @@ export const RESOURCES: Resource[] = [
             name: "screenshot_id",
             type: "string",
             note: [
-              "Uma captura sua.",
-              "A screenshot of yours.",
-              "Una captura tuya.",
+              "Um shot ou clip seu, da sua galeria.",
+              "A shot or clip of yours, from your gallery.",
+              "Un shot o clip tuyo, de tu galería.",
             ],
           },
         ],
