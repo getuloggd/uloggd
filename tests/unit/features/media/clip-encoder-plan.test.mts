@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   chooseClipCodec,
   clipCodecPair,
+  clipPosterMs,
   planClip,
   shrinkVideoBitrate,
   type ClipAudioPlan,
@@ -12,7 +13,9 @@ import {
 import {
   CLIP_MAX_BYTES,
   CLIP_TARGET_BYTES,
+  CLIP_UPLOAD_MAX_BYTES,
   ClipEncodeError,
+  clipResultBroken,
   clipRuleBroken,
   type ClipFacts,
 } from "@/features/media/clip-encoder/clip-rules";
@@ -205,6 +208,37 @@ test("a source under the cap keeps its own frame rate; above it, frames are drop
   assert.equal(plan({ frameRate: 0 }).frameRate, 30);
 });
 
+test("every side keeps 16 px: a smaller source is refused, never upscaled", () => {
+  const refused = (error: unknown) =>
+    error instanceof ClipEncodeError && error.code === "clip_dimensions";
+  for (const [width, height] of [
+    [1, 1],
+    [15, 200],
+    [640, 8],
+    [Number.NaN, 720],
+    // 1920 px long leaves 12 px short: no box gets it to 16.
+    [3840, 24],
+  ])
+    assert.throws(
+      () => plan({ width, height, durationMs: 10_000 }),
+      refused,
+      `${width}x${height}`,
+    );
+  const tiny = plan({ width: 16, height: 16, durationMs: 10_000 });
+  assert.deepEqual([tiny.width, tiny.height], [16, 16]);
+  const odd = plan({ width: 17, height: 1000, durationMs: 10_000 });
+  assert.deepEqual([odd.width, odd.height], [16, 1000]);
+  // The 960x540 box would make this strip 960x10; it takes more of the
+  // 1920 px long side to keep 16 px instead.
+  const strip = plan({
+    width: 3840,
+    height: 40,
+    durationMs: 45_000,
+    endMs: 45_000,
+  });
+  assert.deepEqual([strip.width, strip.height], [1536, 16]);
+});
+
 test("the trim opens on the first 30 s and never passes 60 s or the source's end", () => {
   const opened = plan({ durationMs: 75_000 });
   assert.deepEqual([opened.startMs, opened.endMs], [0, 30_000]);
@@ -266,6 +300,7 @@ test("copied audio is charged at its own bitrate and comes out of the video's bu
 test("the size loop: one more pass at bitrate x cap / size x 0.95", () => {
   assert.equal(shrinkVideoBitrate(3_200_000, 8_244_794), 2_706_398);
   assert.equal(shrinkVideoBitrate(750_000, 7_600_000), 688_128);
+  assert.equal(shrinkVideoBitrate(750_000, 7_600_000, 0), 688_128);
   // If size scaled with bitrate, the second pass would land 5% under the cap.
   for (const bytes of [7_340_033, 8_000_000, 12_000_000, 30_000_000]) {
     const next = shrinkVideoBitrate(1_600_000, bytes);
@@ -284,6 +319,41 @@ const everything: ClipEncoderSupport = {
   aac: true,
 };
 const phoneAudio = { codec: "aac", channels: 2, bitrate: 128_000 };
+
+test("with heavy copied audio only the video shrinks, into what cap x 0.95 leaves", () => {
+  // 60 s of 320 kbps AAC copied as it is: 2.4 MB the second pass cannot touch.
+  const audioBytes = 2_400_000;
+  for (const bytes of [7_340_033, 7_600_000, 9_000_000]) {
+    const next = shrinkVideoBitrate(700_000, bytes, audioBytes);
+    const videoBytes = ((bytes - audioBytes) * next) / 700_000;
+    assert.ok(
+      videoBytes + audioBytes <= CLIP_MAX_BYTES * 0.95 + 1,
+      String(bytes),
+    );
+    // Scaling against the whole size would have left it over the cap.
+    const naive = shrinkVideoBitrate(700_000, bytes);
+    assert.ok(next < naive, String(bytes));
+    assert.ok(
+      ((bytes - audioBytes) * naive) / 700_000 + audioBytes >
+        CLIP_MAX_BYTES * 0.95,
+      String(bytes),
+    );
+  }
+  // Audio alone filling the room leaves nothing to shrink to.
+  assert.equal(shrinkVideoBitrate(700_000, 7_400_000, 7_000_000), 0);
+});
+
+test("the poster lands on the clip's own timeline, inside it, whatever was asked", () => {
+  const trim = { startMs: 10_000, durationMs: 20_000 };
+  assert.equal(clipPosterMs(trim, 14_000), 4_000);
+  assert.equal(clipPosterMs(trim, undefined), 10_000);
+  assert.equal(clipPosterMs(trim, Number.NaN), 10_000);
+  assert.equal(clipPosterMs(trim, Number.POSITIVE_INFINITY), 10_000);
+  assert.equal(clipPosterMs(trim, 2_000), 0);
+  assert.equal(clipPosterMs(trim, 90_000), 19_999);
+  // A whole original whose video starts 33 ms in: the file's timeline.
+  assert.equal(clipPosterMs({ startMs: -33, durationMs: 8_000 }, 1_000), 1_033);
+});
 
 test("VP9 and Opus in WebM first, from any source the browser can read", () => {
   assert.deepEqual(chooseClipCodec(everything, phoneAudio, false), {
@@ -409,14 +479,22 @@ const clip: ClipFacts = {
   container: "webm",
   videoCodec: "vp9",
   audioCodec: "opus",
+  audioChannels: 2,
   videoTracks: 1,
   audioTracks: 1,
   otherTracks: 0,
   width: 1280,
   height: 720,
+  codedWidth: 1280,
+  codedHeight: 720,
   durationMs: 30_020,
+  declaredDurationMs: 30_020,
+  videoStartMs: 0,
+  leadingEmptyEditMs: 0,
   frameRate: 30,
+  startsOnKeyframe: true,
   maxKeyframeGapMs: 2_000,
+  streamBroken: null,
   bytes: 6_000_000,
 };
 
@@ -443,13 +521,35 @@ test("the rules a clip meets, named with the server probe's codes", () => {
       { container: "mp4", videoCodec: "h264", audioCodec: "opus" },
       "clip_codec",
     ],
+    [
+      {
+        container: "mp4",
+        videoCodec: "h264",
+        audioCodec: "aac (mp4a.40.5)",
+      },
+      "clip_codec",
+    ],
+    [{ audioChannels: 6 }, "clip_codec"],
+    [{ streamBroken: "clip_codec" }, "clip_codec"],
+    [{ streamBroken: "clip_keyframes" }, "clip_keyframes"],
     [{ videoTracks: 2 }, "clip_tracks"],
     [{ audioTracks: 2 }, "clip_tracks"],
     [{ otherTracks: 1 }, "clip_tracks"],
-    [{ durationMs: 60_001 }, "clip_duration"],
-    [{ durationMs: 900 }, "clip_duration"],
-    [{ bytes: CLIP_MAX_BYTES + 1 }, "clip_size"],
+    [{ durationMs: 60_001, declaredDurationMs: 60_001 }, "clip_duration"],
+    [{ durationMs: 900, declaredDurationMs: 900 }, "clip_duration"],
+    [{ declaredDurationMs: null }, "clip_duration"],
+    [{ declaredDurationMs: 30_271 }, "clip_duration"],
+    [{ declaredDurationMs: 29_769 }, "clip_duration"],
+    [{ bytes: CLIP_UPLOAD_MAX_BYTES + 1 }, "clip_size"],
+    // The server's own cap is too close: its sanitize adds bytes.
+    [{ bytes: CLIP_MAX_BYTES }, "clip_size"],
+    [{ leadingEmptyEditMs: 251 }, "clip_container"],
+    [{ startsOnKeyframe: false }, "clip_keyframes"],
+    [{ videoStartMs: -1 }, "clip_corrupt"],
     [{ width: 2560, height: 1440 }, "clip_dimensions"],
+    [{ width: 1920, height: 12 }, "clip_dimensions"],
+    [{ codedHeight: 15 }, "clip_dimensions"],
+    [{ codedWidth: 1936 }, "clip_dimensions"],
     [{ frameRate: 120 }, "clip_dimensions"],
     [{ maxKeyframeGapMs: 2_501 }, "clip_keyframes"],
   ];
@@ -459,7 +559,47 @@ test("the rules a clip meets, named with the server probe's codes", () => {
       code,
       JSON.stringify(change),
     );
-  assert.equal(clipRuleBroken({ ...clip, bytes: CLIP_MAX_BYTES }), null);
-  assert.equal(clipRuleBroken({ ...clip, durationMs: 60_000 }), null);
-  assert.equal(clipRuleBroken({ ...clip, width: 1080, height: 1920 }), null);
+  assert.equal(clipRuleBroken({ ...clip, bytes: CLIP_UPLOAD_MAX_BYTES }), null);
+  assert.equal(
+    clipRuleBroken({ ...clip, durationMs: 60_000, declaredDurationMs: 60_000 }),
+    null,
+  );
+  assert.equal(
+    clipRuleBroken({
+      ...clip,
+      width: 1080,
+      height: 1920,
+      codedWidth: 1080,
+      codedHeight: 1920,
+    }),
+    null,
+  );
+  assert.equal(clipRuleBroken({ ...clip, declaredDurationMs: 30_270 }), null);
+  // The server takes one empty edit of a quarter second, and a late video.
+  assert.equal(clipRuleBroken({ ...clip, leadingEmptyEditMs: 250 }), null);
+  assert.equal(clipRuleBroken({ ...clip, videoStartMs: 21 }), null);
+});
+
+test("the encoder's own clips start at zero, without leaning on the server's tolerance", () => {
+  assert.equal(clipResultBroken(clip), null);
+  // Within half a frame of zero is zero.
+  assert.equal(clipResultBroken({ ...clip, videoStartMs: 16 }), null);
+  // The video 21 ms late (the cut started on the AAC priming).
+  assert.equal(
+    clipResultBroken({ ...clip, videoStartMs: 21.3 }),
+    "clip_container",
+  );
+  assert.equal(
+    clipResultBroken({ ...clip, videoStartMs: 9, frameRate: 60 }),
+    "clip_container",
+  );
+  assert.equal(
+    clipResultBroken({ ...clip, leadingEmptyEditMs: 21 }),
+    "clip_container",
+  );
+  // Every other rule still comes first.
+  assert.equal(
+    clipResultBroken({ ...clip, videoStartMs: 21, otherTracks: 1 }),
+    "clip_tracks",
+  );
 });

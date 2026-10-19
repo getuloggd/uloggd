@@ -95,9 +95,8 @@ export function clipNoEncoderText(lang: UiLang) {
   );
 }
 
-/** Codes only the server sends: an unreadable upload and the clip quotas. */
-type ClipServerErrorCode =
-  "clip_corrupt" | "clip_quota_daily" | "clip_quota_total";
+/** Codes only the server sends: the clip quotas. */
+type ClipServerErrorCode = "clip_quota_daily" | "clip_quota_total";
 
 const ERRORS: Record<
   ClipEncodeErrorCode | ClipServerErrorCode,
@@ -169,9 +168,9 @@ const ERRORS: Record<
     "El clip supera los 7 MB.",
   ],
   clip_dimensions: [
-    "O clip pode ter até 1920 px no lado maior e 60 quadros por segundo.",
-    "The clip may be up to 1920 px on its long side and 60 frames per second.",
-    "El clip puede tener hasta 1920 px en el lado mayor y 60 cuadros por segundo.",
+    "O clip precisa ter de 16 a 1920 px em cada lado e até 60 quadros por segundo.",
+    "Each side of the clip must be 16 to 1920 px, at up to 60 frames per second.",
+    "Cada lado del clip debe medir de 16 a 1920 px, a hasta 60 cuadros por segundo.",
   ],
   clip_keyframes: [
     "O clip precisa de um quadro-chave a cada 2,5 segundos no máximo.",

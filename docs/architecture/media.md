@@ -12,14 +12,16 @@ described by their owners (`docs/operations/square-blob-media.md`).
 A Clip is compressed in the browser before it is uploaded, by
 `src/features/media/clip-encoder/`:
 
-| File                       | Holds                                                                  |
-| -------------------------- | ---------------------------------------------------------------------- |
-| `clip-encoder.ts`          | `canEncodeClips()` and `encodeClip(file, options)`, the page's side    |
-| `clip-encoder.worker.ts`   | the module Worker: Mediabunny 1.61.2 over WebCodecs                    |
-| `clip-plan.ts`             | `planClip`, `chooseClipCodec`, `shrinkVideoBitrate`: pure, unit-tested |
-| `clip-rules.ts`            | the limits and `clipRuleBroken`, named with the server probe's codes   |
-| `clip-encoder-protocol.ts` | the options, the result and the worker's messages                      |
-| `clip-encoder-text.ts`     | states and refusals in pt-BR, English and Spanish, for the upload form |
+| File                       | Holds                                                                                    |
+| -------------------------- | ---------------------------------------------------------------------------------------- |
+| `clip-encoder.ts`          | `canEncodeClips()` and `encodeClip(file, options)`, the page's side                      |
+| `clip-encoder.worker.ts`   | the module Worker: Mediabunny 1.61.2 over WebCodecs                                      |
+| `clip-plan.ts`             | `planClip`, `chooseClipCodec`, `shrinkVideoBitrate`, `clipPosterMs`: pure, unit-tested   |
+| `clip-rules.ts`            | the limits, `clipRuleBroken` and `clipResultBroken`, named with the server probe's codes |
+| `clip-bitstream.ts`        | the VP9 keyframe header and the H.264 `avcC`, SPS and NAL units, read as the probe does  |
+| `clip-mp4.ts`              | the MP4 layout the probe takes: brands, no fragments, edit lists, declared duration      |
+| `clip-encoder-protocol.ts` | the options, the result and the worker's messages                                        |
+| `clip-encoder-text.ts`     | states and refusals in pt-BR, English and Spanish, for the upload form                   |
 
 The page starts one worker per clip with
 `new Worker(new URL("./clip-encoder.worker.ts", import.meta.url), { type: "module" })`,
@@ -52,9 +54,14 @@ share:
 
 - at most 60 s; the trim opens on the first 30 s, and stops 100 ms short of
   60 s because encoders end on whole frames and packets (a 20 s cut measured
-  20.04 s);
-- at most 7 MiB (7,340,032 bytes), aiming at about 6.3 MB;
-- at most 1920 px on the long side, 30 fps by default and 60 at most;
+  20.02 s);
+- at most 7 MiB (7,340,032 bytes), aiming at about 6.3 MB. The browser lets
+  nothing out within 16 KiB of the cap (`CLIP_UPLOAD_MAX_BYTES`), because the
+  server's sanitize copy adds bytes (WebM cues, an MP4 movie box moved to the
+  front; up to 908 bytes in the harness) and must still fit;
+- 16 to 1920 px on every side, 30 fps by default and 60 at most. A source
+  under 16 px is refused, never upscaled, and one too thin to keep 16 px
+  within 1920 (3840x24) is refused as `clip_dimensions`;
 - a keyframe every 2 s (the server accepts gaps up to 2.5 s);
 - a trim of at least 1 s.
 
@@ -72,8 +79,13 @@ The video bitrate also gives way to copied audio, so the pair stays near 6.3 MB.
 
 If a result is over the cap, it is encoded once more at
 `video bitrate x cap / size x 0.95`; still over, the encoder refuses with
-`clip_too_large`. Noise-heavy 720p60 overshot its target by about 2x in the
-harness and fit on the second pass.
+`clip_too_large`. Only the video shrinks, so with audio the factor is taken
+on the video's share: `video bitrate x (cap x 0.95 - audio bytes) / (size -
+audio bytes)`, which matters when heavy audio is copied. When VP9 fails
+mid-way after its smaller pass, H.264 starts from that smaller bitrate and
+gets a smaller pass of its own, so a clip takes up to four passes. Noise-heavy
+720p60 overshot its target by about 2x in the harness and fit on the second
+pass.
 
 ### What the encoder guarantees
 
@@ -82,9 +94,28 @@ harness and fit on the second pass.
   encoded in 8 bits (VP9 profile 0, H.264 High). Mediabunny's resize already
   goes through a canvas; same-size HDR goes through one the worker draws.
 - The source's metadata tags (device, GPS) are dropped. The server strips again.
+- The clip's timeline starts at zero. The trim is on the video's timeline (its
+  first timestamp, never before zero), not the file's: AAC priming puts the
+  audio about 21 ms before zero, and a cut from there started the video 21 ms
+  late, which Mediabunny writes in an MP4 as an empty edit before the video
+  and the server's probe refused. Copied audio is cut on its first whole
+  packet at or after the start, and the cut moves there (by a packet at most),
+  so the audio starts at zero too and no MP4 track opens with an empty edit.
 - Before returning, the worker reads its own output back and checks it against
-  the same rules the server's probe applies: container and codecs, one video and
-  at most one audio track, duration, size, keyframe gaps.
+  the rules the server's probe applies (`clipResultBroken`): container, MP4
+  layout and codecs, VP9 profile 0 keyframes, H.264 Baseline, Main or High in
+  8-bit 4:2:0, progressive, with one parameter set and IDR keyframes, AAC-LC,
+  one video and at most one audio track, 16 to 1920 px coded and shown, a
+  first packet that is a keyframe, the declared duration within 250 ms of the
+  timestamps, keyframe gaps measured from zero, and the size. On top of the
+  server's rules, its own clips must start at zero: the video within half a
+  frame and no empty edit, so they never lean on the server's tolerance for
+  one (up to 250 ms).
+- Where nothing can encode, the original is read the same way before it is
+  kept: it goes up only if `clipRuleBroken` passes, which allows what the
+  server allows, a leading empty edit of up to 250 ms included. Fragmented
+  MP4, QuickTime, HE-AAC, 10-bit or interlaced H.264 and VP9 profile 2 are
+  refused in the browser, before 7 MiB is sent.
 - Progress (0 to 1 per pass, with its state) is throttled to about one message
   a percent. An `AbortSignal` rejects at once; the worker cancels the conversion
   and is terminated within a second.
@@ -112,17 +143,20 @@ headers stay as they are.
 Chrome for Testing 149, headless, on the owner's workstation, encoding fixtures
 made with ffmpeg (test pattern with added grain, which is hard to compress), in
 an esbuild harness without Next. Times are from opening the file to the checked
-result.
+result. Every clip the harness produced, the MP4 fallbacks, the copied-audio
+cuts and the passes after a shrink included, passed the server's `probeClip`
+and `sanitizeClip` (`uloggd-media`, 2026-10-19).
 
 | Source                                 | Clip                           | Size    | Time  |
 | -------------------------------------- | ------------------------------ | ------- | ----- |
-| 20 s 1080p60 H.264 + AAC MP4           | VP9 720p30 + Opus, 20.0 s      | 4.28 MB | 3.5 s |
-| 45 s 720p MOV, rotated                 | VP9 540x960 + Opus, 45.0 s     | 4.60 MB | 3.9 s |
-| 10 s 4K H.264 + AAC                    | VP9 1080p30 + Opus, 10.0 s     | 4.20 MB | 7.5 s |
-| 75 s VP9 + Opus, cut at 75 s           | VP9 540p30 + Opus, 59.9 s      | 6.14 MB | 5.3 s |
-| 75 s VP9 + Opus, default trim          | VP9 720p30 + Opus, 30.0 s      | 6.37 MB | 4.7 s |
-| 20 s 1080p60, VP9 reported unsupported | H.264 720p30 + copied AAC, MP4 | 4.34 MB | 3.5 s |
-| 10 s of 1080p60 at 720p60              | VP9 720p60 + Opus, two passes  | 7.03 MB | 5.5 s |
+| 20 s 1080p60 H.264 + AAC MP4           | VP9 720p30 + Opus, 20.0 s      | 4.24 MB | 3.5 s |
+| 45 s 720p MOV, rotated                 | VP9 540x960 + Opus, 45.0 s     | 4.60 MB | 4.0 s |
+| 10 s 4K H.264 + AAC                    | VP9 1080p30 + Opus, 10.0 s     | 4.20 MB | 7.7 s |
+| 75 s VP9 + Opus, cut at 75 s           | VP9 540p30 + Opus, 59.9 s      | 6.14 MB | 5.2 s |
+| 75 s VP9 + Opus, default trim          | VP9 720p30 + Opus, 30.0 s      | 6.37 MB | 4.5 s |
+| 20 s 1080p60, VP9 reported unsupported | H.264 720p30 + copied AAC, MP4 | 4.32 MB | 3.5 s |
+| 10 s 4K, VP9 reported unsupported      | H.264 1080p30 + AAC, MP4       | 4.27 MB | 7.6 s |
+| 10 s of 1080p60 at 720p60              | VP9 720p60 + Opus, two passes  | 7.01 MB | 5.6 s |
 
 Phones were not measured; software VP9 on a low-end Android phone is the open
 risk.

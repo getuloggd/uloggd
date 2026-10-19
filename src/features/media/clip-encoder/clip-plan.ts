@@ -5,7 +5,9 @@ import {
   CLIP_DURATION_SLACK_MS,
   CLIP_MAX_BYTES,
   CLIP_MAX_DURATION_MS,
+  CLIP_MAX_LONG_SIDE,
   CLIP_MIN_DURATION_MS,
+  CLIP_MIN_SIDE,
   CLIP_TARGET_BYTES,
   ClipEncodeError,
   type ClipAudioCodec,
@@ -158,7 +160,7 @@ export type ClipPlan = {
   startMs: number;
   endMs: number;
   durationMs: number;
-  /** Even, never above the source's, inside the tier's box. */
+  /** Even, never above the source's, inside the tier's box, at least 16 px. */
   width: number;
   height: number;
   /** The clip's frame rate: the source's, capped at the tier's. */
@@ -181,19 +183,33 @@ function evenWithin(value: number, limit: number) {
   );
 }
 
-/** Fits the source in the tier's box (1920x1080, 1280x720 or 960x540, either way round) without upscaling. */
+/**
+ * Fits the source in the tier's box (1920x1080, 1280x720 or 960x540, either
+ * way round) without upscaling. A very wide or tall source may use more of
+ * the 1920 px long side to keep its short side at 16 px; one that cannot is
+ * refused, as is a source under 16 px.
+ */
 function fitDimensions(width: number, height: number, shortSide: number) {
+  const refuse = () =>
+    new ClipEncodeError("clip_dimensions", `${width}x${height}`);
+  if (!(Math.min(width, height) >= CLIP_MIN_SIDE)) throw refuse();
   const longSide = Math.round((shortSide * 16) / 9);
   const landscape = width >= height;
-  const scale = Math.min(
-    1,
+  const boxed = Math.min(
     (landscape ? longSide : shortSide) / width,
     (landscape ? shortSide : longSide) / height,
   );
-  return {
+  const scale = Math.min(
+    1,
+    CLIP_MAX_LONG_SIDE / Math.max(width, height),
+    Math.max(boxed, CLIP_MIN_SIDE / Math.min(width, height)),
+  );
+  const fitted = {
     width: evenWithin(width * scale, width),
     height: evenWithin(height * scale, height),
   };
+  if (Math.min(fitted.width, fitted.height) < CLIP_MIN_SIDE) throw refuse();
+  return fitted;
 }
 
 /**
@@ -220,7 +236,9 @@ export function clipTrim(durationMs: number, startMs?: number, endMs?: number) {
  * the source, following the size table: up to 15 s at about 3.2 Mbps in
  * 1080p30 (or 720p60 when asked), up to 30 s at 1.6 Mbps in 720p30, up to
  * 60 s at 0.75 Mbps in 540p30. Each tier adds up to about 6.3 MB, under the
- * 7 MiB cap with room for rate control to overshoot.
+ * 7 MiB cap with room for rate control to overshoot. Throws `clip_trim` for a
+ * trim it cannot cut and `clip_dimensions` for a source that cannot keep
+ * 16 px on each side.
  */
 export function planClip(input: ClipPlanInput): ClipPlan {
   const trim = clipTrim(input.durationMs, input.startMs, input.endMs);
@@ -280,10 +298,38 @@ export function planClip(input: ClipPlanInput): ClipPlan {
 }
 
 /**
- * The size loop: a result over the cap is encoded once more at
- * `bitrate x cap / size x 0.95`. The factor applies to the video bitrate
- * only; the audio keeps its own.
+ * The poster on the clip's own timeline, from a time on the source's: the
+ * middle of the trim when none (or no number) is given, and always inside
+ * the clip.
  */
-export function shrinkVideoBitrate(videoBitrate: number, bytes: number) {
-  return Math.floor(videoBitrate * (CLIP_MAX_BYTES / bytes) * 0.95);
+export function clipPosterMs(
+  trim: { startMs: number; durationMs: number },
+  posterMs: number | undefined,
+) {
+  const requested =
+    posterMs !== undefined && Number.isFinite(posterMs)
+      ? posterMs
+      : trim.startMs + trim.durationMs / 2;
+  const onClip = Math.round(requested - trim.startMs);
+  return Math.min(Math.max(0, onClip), Math.max(0, trim.durationMs - 1));
+}
+
+/**
+ * The size loop: a result over the cap is encoded once more at
+ * `bitrate x cap / size x 0.95`. Only the video shrinks, so with audio the
+ * factor is taken on the video's share: its bytes are scaled to fit what
+ * `cap x 0.95` leaves after the audio's. Returns 0 when the audio alone
+ * leaves no room.
+ */
+export function shrinkVideoBitrate(
+  videoBitrate: number,
+  bytes: number,
+  audioBytes = 0,
+) {
+  // Written as cap x 0.95 less the audio, in this order, so that without
+  // audio it is exactly `bitrate x cap / size x 0.95`.
+  const room = CLIP_MAX_BYTES - audioBytes / 0.95;
+  const videoBytes = bytes - audioBytes;
+  if (!(room > 0 && videoBytes > 0)) return 0;
+  return Math.floor(videoBitrate * (room / videoBytes) * 0.95);
 }

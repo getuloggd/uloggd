@@ -53,8 +53,9 @@ export type ClipEncodeResult = {
   /** On the clip's own timeline, ready for the upload's `posterMs` field. */
   posterMs: number;
   /**
-   * Encoding passes: 1 normally, 2 or 3 after the size loop or the H.264
-   * fallback, 0 when a browser without an encoder kept the original.
+   * Encoding passes: 1 normally, up to 4 after the size loop and the H.264
+   * fallback (each pair gets one smaller pass), 0 when a browser without an
+   * encoder kept the original.
    */
   attempts: number;
   /** Wall time in the worker, from opening the file to the checked result. */
