@@ -1,8 +1,5 @@
-import type { CSSProperties, ReactNode } from "react";
-import type {
-  CanvasSection,
-  ProfileBlock,
-} from "@/features/profile/layout/layout-blocks";
+import type { ReactNode } from "react";
+import type { ProfileBlock } from "@/features/profile/layout/layout-blocks";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { BlockTitle, titleOr } from "./blocks/block-parts";
 import { activityTitle, reviewsTitle } from "./blocks/feed-blocks";
@@ -181,31 +178,4 @@ export function BlockSkeleton({
     default:
       return null;
   }
-}
-
-/**
- * A canvas while the page that holds it is on its way: one box of its
- * aspect, so the hand-over keeps the room the artboard will take. The
- * variable is the one the canvas's own frame reads.
- */
-export function CanvasSkeleton({
-  section,
-}: {
-  section: Pick<CanvasSection, "aspect">;
-}) {
-  return (
-    <span
-      className="skeleton-block block w-full rounded-12 aspect-(--canvas-aspect)"
-      style={{ "--canvas-aspect": `1 / ${section.aspect}` } as CSSProperties}
-      aria-busy="true"
-      aria-hidden
-    />
-  );
-}
-
-/** An image element while its source is read: its box, filled. */
-export function ElementSkeleton() {
-  return (
-    <span className="skeleton-block block size-full rounded-12" aria-hidden />
-  );
 }

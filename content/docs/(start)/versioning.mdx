@@ -15,10 +15,14 @@ duas rodariam lado a lado enquanto a v1 é descontinuada, com um cabeçalho
 `Deprecation` e uma data de encerramento anunciada antes de qualquer uma das
 duas significar algo.
 
-## Uma exceção
+## Duas exceções
 
-Uma vez, em outubro de 2026, a v1 perdeu campos sem esperar a v2. As cores
-que o layout do Profile Studio guardava saíram das respostas de
+A regra foi deixada de lado duas vezes, as duas em outubro de 2026 e no
+layout do Profile Studio. Fora delas, qualquer remoção espera a v2.
+
+### As cores do layout
+
+As cores que o layout do Profile Studio guardava saíram das respostas de
 `GET /api/v1/profile/layout` e `GET /api/v1/profiles/{username}/layout`:
 `color` num `background` (o da página, o de uma seção ou o do `style` de um
 bloco), `textColor` no `style` de um bloco e `color`, `background` e `radius`
@@ -26,13 +30,27 @@ num elemento `text`. Elas tinham chegado com o `schema` 2 do layout em 12 de
 outubro de 2026, às 06:10 UTC, e saíram no mesmo dia, quando o texto e os
 fundos passaram a seguir sempre o tema.
 
-A regra foi deixada de lado desta vez porque esses campos ficaram menos de um
-dia em produção. O `schema` continua 2. Um `PUT` que ainda os manda não é
-recusado: eles são descartados e o resto é guardado. Um `background` que só
-tinha cor vira `null`, e `tone` `auto`, que olhava a cor, agora olha só a
-imagem.
+A regra foi deixada de lado porque esses campos ficaram menos de um dia em
+produção. O `schema` continua 2. Um `PUT` que ainda os manda não é recusado:
+eles são descartados e o resto é guardado. Um `background` que só tinha cor
+vira `null`, e `tone` `auto`, que olhava a cor, agora olha só a imagem.
 
-A regra continua valendo: qualquer outra remoção espera a v2.
+### As áreas livres e o fundo da página
+
+Depois, o Profile Studio deixou de ter áreas livres e fundo de página, e as
+mesmas duas leituras passaram a responder o layout sem eles: as seções de
+`kind` `canvas` (com `aspect`, `phone`, `background` e `elements`, e os blocos
+embutidos nos elementos) e o `background` de `page`, que agora só tem `width`
+e `density`. Com elas saíram os códigos `too_many_elements` e `out_of_bounds`
+e o limite de 80 elementos.
+
+A regra foi deixada de lado porque o recurso inteiro saiu do site: mantê-los
+na v1 seria aceitar documentos que nenhuma página desenha mais. O `schema`
+continua 2. Um `PUT` que ainda os manda não é recusado: eles são descartados e
+o resto é guardado. Um layout guardado com uma área livre é lido sem ela, com
+as outras seções no lugar, e isso não conta como parte perdida
+(`draft_incomplete` continua `false`). O fundo de uma seção e o do `style` de
+um bloco continuam como eram.
 
 ## O que não é contrato
 

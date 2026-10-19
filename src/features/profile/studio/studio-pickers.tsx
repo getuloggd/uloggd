@@ -35,7 +35,7 @@ import {
 } from "./studio-ui";
 
 /**
- * The pickers a block's or an element's properties need for things chosen
+ * The pickers a block's properties need for things chosen
  * by hand: games from the catalogue, an image (an upload of the owner's,
  * one of their screenshots or a game's cover), one of their list folders.
  * Each reads through the same public API the profile does, so what can be
@@ -272,7 +272,7 @@ type SourceTab = "uploads" | "screenshots" | "covers";
  * The editor's one image picker: the owner's uploads (with the upload
  * button and the drop zone), their screenshots and the catalogue's covers,
  * in a dialog the workspace opens for whichever form asked (`PickImage` in
- * `studio-controls.tsx`): an image element, an image block, a background.
+ * `studio-controls.tsx`): an image block or a background.
  * Picking answers a source and closes; closing without picking answers
  * nothing.
  */

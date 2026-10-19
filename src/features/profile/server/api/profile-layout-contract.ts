@@ -89,7 +89,10 @@ const tooLarge = (): LayoutRefusal => {
  * (0 when it believes nothing is saved yet). The layout goes through the
  * strict validation, the only one that is trusted. A schema 1 document (an
  * older replica's editor, an API client written before schema 2) is upgraded
- * first and saved as schema 2.
+ * first and saved as schema 2, and the parts that no longer exist (canvas
+ * sections, the page background, the colours) are taken out of any document
+ * before it is judged (`upgradeLayout`), so a client still sending them is
+ * stored without them rather than refused.
  */
 export function readLayoutSave(raw: string): LayoutSaveRequest {
   // A string is never longer in characters than in UTF-8 bytes, so the cheap
@@ -239,17 +242,9 @@ export function layoutMediaIds(layout: ProfileLayout): string[] {
     add(block.style.background?.media);
     if (block.type === "image") add(block.config.source);
   };
-  add(layout.page.background?.media);
   for (const section of layout.sections) {
     add(section.background?.media);
-    if (section.kind === "flow") {
-      for (const column of section.columns) column.blocks.forEach(block);
-      continue;
-    }
-    for (const element of section.elements) {
-      if (element.type === "image") add(element.config.source);
-      if (element.type === "block") block(element.config.block);
-    }
+    for (const column of section.columns) column.blocks.forEach(block);
   }
   return [...ids];
 }

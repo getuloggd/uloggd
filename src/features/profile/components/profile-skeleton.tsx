@@ -4,7 +4,7 @@ import type {
   ProfileBlock,
   ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
-import { BlockSkeleton, CanvasSkeleton } from "./layout/block-skeletons";
+import { BlockSkeleton } from "./layout/block-skeletons";
 import { ProfileActionsSkeleton } from "./profile-actions-skeleton";
 import {
   LayoutBlockFrame,
@@ -34,9 +34,7 @@ import {
  * empty banner's colour.
  *
  * The route's loading state knows no layout and draws the default. Given a
- * layout (a caller that already read it, the Studio's preview), it draws
- * that one: a canvas as a box of its aspect, so the hand-over keeps the
- * artboard's room.
+ * layout (a caller that already read it), it draws that one.
  */
 export function ProfileSkeleton({ layout: given }: { layout?: ProfileLayout }) {
   const layout = given ?? defaultLayout();
@@ -46,33 +44,47 @@ export function ProfileSkeleton({ layout: given }: { layout?: ProfileLayout }) {
       aria-busy="true"
       style={layoutPageStyle(layout.page)}
     >
-      {/* LayoutPage's two boxes without its `data-profile-layout`, which
-          names the real layout's root for the Studio and the specs. */}
-      <div className={layoutPageClass()}>
-        <div className={layoutStackClass(layout.page)}>
-          {layout.sections.map((section) => {
-            if (section.kind === "canvas")
-              return <CanvasSkeleton key={section.id} section={section} />;
-            const placements = resolveSectionGrid(section);
-            return (
-              <LayoutSection key={section.id} section={section}>
-                {section.columns.map((column, index) => (
-                  <LayoutColumn
-                    key={column.id}
-                    section={section}
-                    placement={placements[index]}
-                  >
-                    {column.blocks.map((block) => (
-                      <Placeholder key={block.id} block={block} />
-                    ))}
-                  </LayoutColumn>
-                ))}
-              </LayoutSection>
-            );
-          })}
-        </div>
-      </div>
+      <ProfileLayoutSkeleton layout={layout} />
     </main>
+  );
+}
+
+/**
+ * The layout part of that drawing, without the page around it: the Studio
+ * draws it inside its own page box on the stage while the editor loads
+ * (`studio-skeleton.tsx`), so the profile it waits with is this one.
+ */
+export function ProfileLayoutSkeleton({
+  layout: given,
+}: {
+  layout?: ProfileLayout;
+}) {
+  const layout = given ?? defaultLayout();
+  return (
+    // LayoutPage's two boxes without its `data-profile-layout`, which names
+    // the real layout's root for the Studio and the specs.
+    <div className={layoutPageClass()}>
+      <div className={layoutStackClass(layout.page)}>
+        {layout.sections.map((section) => {
+          const placements = resolveSectionGrid(section);
+          return (
+            <LayoutSection key={section.id} section={section}>
+              {section.columns.map((column, index) => (
+                <LayoutColumn
+                  key={column.id}
+                  section={section}
+                  placement={placements[index]}
+                >
+                  {column.blocks.map((block) => (
+                    <Placeholder key={block.id} block={block} />
+                  ))}
+                </LayoutColumn>
+              ))}
+            </LayoutSection>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

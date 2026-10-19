@@ -150,27 +150,6 @@ export function refusalMessage(
         "The layout is too large to save. Shorten some text or remove blocks.",
         "El diseño es demasiado grande para guardar. Acorta algún texto o quita bloques.",
       );
-    case "locked":
-      return tri(
-        lang,
-        "Esse elemento está bloqueado. Desbloqueie para mover ou redimensionar.",
-        "That element is locked. Unlock it to move or resize it.",
-        "Ese elemento está bloqueado. Desbloquéalo para moverlo o cambiarle el tamaño.",
-      );
-    case "bounds":
-      return tri(
-        lang,
-        "Isso sairia do canvas. Cada elemento precisa caber inteiro nele.",
-        "That would leave the canvas. Every element has to fit inside it.",
-        "Eso saldría del lienzo. Cada elemento tiene que caber entero en él.",
-      );
-    case "canvas":
-      return tri(
-        lang,
-        "Isso não funciona em um canvas: use as ações do elemento.",
-        "That does not work on a canvas: use the element's own actions.",
-        "Eso no funciona en un lienzo: usa las acciones del elemento.",
-      );
   }
 }
 

@@ -111,15 +111,18 @@ export function tabCountClass({
  * control when either changes. Each slot is a tab's own box (42px tall, its
  * padding) holding a bar for the label, so the row lands at the real height,
  * divider included, with the first label where the first tab's will be.
- * `wrap` mirrors the bar's own variant for the rows that wrap.
+ * `wrap` mirrors the bar's own variant for the rows that wrap, and `fill`
+ * the tabs' own for a row they share equally, each label in its middle.
  */
 export function TabBarSkeleton({
   count,
   wrap,
+  fill,
   className,
 }: {
   count: number;
   wrap?: boolean;
+  fill?: boolean;
   className?: string;
 }) {
   return (
@@ -132,7 +135,10 @@ export function TabBarSkeleton({
     >
       {Array.from({ length: count }, (_, index) => (
         <span
-          className="flex min-h-10.5 flex-none items-center px-3.5"
+          className={cn(
+            "flex min-h-10.5 flex-none items-center px-3.5",
+            fill && "min-w-0 flex-1 basis-0 justify-center px-2",
+          )}
           key={index}
         >
           <span className="skeleton-block h-3.5 w-16" />

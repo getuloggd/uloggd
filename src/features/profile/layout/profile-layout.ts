@@ -3,27 +3,20 @@ import { z } from "zod";
 /**
  * The document a Profile Studio layout is stored as.
  *
- * A profile is a list of sections. A flow section is one to three columns on
- * a twelve column grid, each a stack of blocks: a block has a place in
- * reading order rather than coordinates, so the same document can be laid
- * out for a phone, a tablet and a desktop without anybody designing three
- * pages, and a screen reader reads it in the order the owner arranged it. A
- * canvas section is a fixed-aspect artboard whose elements (images, text,
- * shapes and a few embedded blocks) sit at free coordinates expressed as a
- * fraction of the canvas width, so the whole canvas scales with the page and
- * a 2:1 poster stays a 2:1 poster on a phone; the elements' order is both
- * the z-order and the reading order.
+ * A profile is a list of sections, each one to three columns on a twelve
+ * column grid, each a stack of blocks: a block has a place in reading order
+ * rather than coordinates, so the same document can be laid out for a
+ * phone, a tablet and a desktop without anybody designing three pages, and
+ * a screen reader reads it in the order the owner arranged it.
  *
  * Every block is one of the types registered in `layout-blocks.ts`, with a
- * configuration that registry validates; every element is one of the types
- * in `layout-canvas.ts`. Nothing here is markup or code: the renderer owns
- * how each type looks, and the document only says which, where and with
- * which options. The few colours the owner picks (a shape's fill and
- * stroke) are hex strings validated here and rendered as inline style; text
- * always takes the theme's colours. Images are references (a layout media
- * id, a screenshot's public id, a catalogue slug) resolved through the
- * owner's own reads, never a URL. That is what lets the server refuse anything it does
- * not recognise and keeps user content out of the page's structure.
+ * configuration that registry validates. Nothing here is markup or code:
+ * the renderer owns how each type looks, and the document only says which,
+ * where and with which options. Text always takes the theme's colours.
+ * Images are references (a layout media id, a screenshot's public id, a
+ * catalogue slug) resolved through the owner's own reads, never a URL. That
+ * is what lets the server refuse anything it does not recognise and keeps
+ * user content out of the page's structure.
  *
  * This module is pure and shared: the API validates with it, the server
  * renderer reads with it, the editor edits through it.
@@ -42,11 +35,7 @@ export const LAYOUT_LIMITS = {
   sections: 12,
   columnsPerSection: 3,
   blocksPerColumn: 12,
-  /** Flow blocks and blocks embedded in canvases, together. */
   blocks: 40,
-  elementsPerCanvas: 24,
-  /** Elements across every canvas of the profile. */
-  elements: 80,
   /**
    * UTF-8 bytes of the serialized document. The database refuses anything
    * over 64 KiB of stored jsonb; this leaves room for its own overhead and
@@ -59,30 +48,8 @@ export const LAYOUT_LIMITS = {
   /** An image's description for assistive technology. */
   alt: 140,
   textBody: 4_000,
-  /** A text element on a canvas: a few lines, not an article. */
-  canvasText: 500,
   games: 24,
 } as const;
-
-/**
- * A canvas's height as a fraction of its width: from a wide strip (5:1) to
- * a tall portrait (1:3).
- */
-export const CANVAS_ASPECT = { min: 0.2, max: 3 } as const;
-
-/**
- * The smallest the editor makes an element, as a fraction of the canvas
- * width: what a handle or a size field stops at.
- */
-export const MIN_ELEMENT_SIZE = 0.02;
-
-/**
- * The thinnest box a document may hold: a line's box hugs its stroke, which
- * can be a thousandth of the width (a pixel at the reference width), so the
- * schema accepts boxes down to that; every other element is kept at
- * `MIN_ELEMENT_SIZE` by the editor.
- */
-export const MIN_BOX_SIZE = 0.001;
 
 /** Stable identities: random, lowercase, never derived from position. */
 export const LAYOUT_ID = /^[a-z0-9]{6,16}$/;
@@ -92,12 +59,6 @@ const id = z.string().regex(LAYOUT_ID);
 export const GAME_SLUG = /^[a-z0-9-]{1,80}$/;
 /** A list folder's, a screenshot's or a layout media's public id. */
 export const PUBLIC_REF = /^[0-9A-Za-z]{8,24}$/;
-/** A colour the owner picked for a shape: #rrggbb, nothing else. */
-export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
-
-export const hexColor = z.string().regex(HEX_COLOR, {
-  message: "A colour is #rrggbb.",
-});
 
 /**
  * Text the owner types. Control characters are refused: they draw nothing,
@@ -160,7 +121,7 @@ export function imageSourceKey(source: ImageSource) {
 }
 
 /**
- * What sits behind a page, a section or a block: an image, darkened by
+ * What sits behind a section or a block: an image, darkened by
  * `dim` percent so text stays readable over it. There is no background
  * colour (the owner's decision: the page keeps the theme's own surfaces);
  * documents saved with one lose it on read (`upgradeLayout`). Null is no
@@ -233,7 +194,6 @@ export const pageSchema = z.strictObject({
   width: z.enum(["standard", "wide"]),
   /** The space between sections. */
   density: z.enum(["compact", "comfortable", "spacious"]),
-  background: backgroundSchema.nullable(),
 });
 export type LayoutPage = z.infer<typeof pageSchema>;
 
@@ -260,28 +220,12 @@ export type SectionSettings = {
   valign: "start" | "center" | "stretch";
 };
 
-/** A canvas's settings, the ones `updateCanvas` patches. */
-export type CanvasSettings = {
-  /** Height over width. */
-  aspect: number;
-  /** On a phone: scale the whole artboard, or stack its elements in order. */
-  phone: "scale" | "stack";
-};
-
-export const canvasSettingsSchema = z.strictObject({
-  aspect: z.number().min(CANVAS_ASPECT.min).max(CANVAS_ASPECT.max),
-  phone: z.enum(["scale", "stack"]),
-});
-
 /**
- * Built with the block union from the registry and the canvas section from
- * `layout-canvas.ts`, both of which import this module for the shared pieces
- * above. The registry calls this once and exports the result.
+ * Built with the block union from the registry, which imports this module
+ * for the shared pieces above. The registry calls this once and exports the
+ * result.
  */
-export function layoutSchemaFor<
-  Block extends z.ZodType,
-  Canvas extends z.ZodType,
->(block: Block, canvas: Canvas) {
+export function layoutSchemaFor<Block extends z.ZodType>(block: Block) {
   const column = z.strictObject({
     id,
     span: z.number().int().min(MIN_COLUMN_SPAN).max(GRID_COLUMNS),
@@ -294,21 +238,8 @@ export function layoutSchemaFor<
   return z.strictObject({
     schema: z.literal(LAYOUT_SCHEMA),
     page: pageSchema,
-    sections: z
-      .array(z.union([flow, canvas]))
-      .min(1)
-      .max(LAYOUT_LIMITS.sections),
+    sections: z.array(flow).min(1).max(LAYOUT_LIMITS.sections),
   });
-}
-
-/** The shape of a canvas section without its elements, for `layout-canvas.ts`. */
-export function canvasSectionShape() {
-  return {
-    kind: z.literal("canvas"),
-    id,
-    ...canvasSettingsSchema.shape,
-    background: backgroundSchema.nullable(),
-  };
 }
 
 export const DEFAULT_SECTION: SectionSettings & {
@@ -324,20 +255,9 @@ export const DEFAULT_SECTION: SectionSettings & {
   background: null,
 };
 
-export const DEFAULT_CANVAS: CanvasSettings & {
-  kind: "canvas";
-  background: LayoutBackground | null;
-} = {
-  kind: "canvas",
-  aspect: 0.5,
-  phone: "scale",
-  background: null,
-};
-
 export const DEFAULT_PAGE: LayoutPage = {
   width: "standard",
   density: "comfortable",
-  background: null,
 };
 
 export const ALL_DEVICES: BlockVisibility = {

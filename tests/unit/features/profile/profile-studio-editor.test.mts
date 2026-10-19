@@ -330,9 +330,8 @@ test("only what the owner wrote or picked asks before it is removed", () => {
   assert.equal(hiddenEverywhere(text), false);
 });
 
-/** The columns of a section that has them; these layouts are flow sections. */
+/** The columns of a section. */
 function columnsOf(section: LayoutSection): FlowSection["columns"] {
-  if (section.kind !== "flow") throw new Error(`${section.id} is a canvas`);
   return section.columns;
 }
 
@@ -347,9 +346,6 @@ const REFUSALS: Refusal[] = [
   "span",
   "invalid",
   "too_large",
-  "locked",
-  "bounds",
-  "canvas",
 ];
 
 test("every refusal has a sentence in all three languages", () => {

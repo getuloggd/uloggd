@@ -3,25 +3,15 @@
 import {
   ArrowDown,
   ArrowUp,
-  ChevronDown,
-  ChevronUp,
   Copy,
   Eye,
   EyeOff,
   FileText,
-  GripVertical,
-  Lock,
   Trash2,
 } from "lucide-react";
-import {
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import type { KeyboardEvent } from "react";
 import {
   BLOCKS,
-  type CanvasSection,
   type FlowSection,
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
@@ -30,9 +20,6 @@ import { cn } from "@/shared/utils/utils";
 import { BLOCK_ICONS } from "./block-icons";
 import { IconButton } from "./studio-controls";
 import { useStudioActions } from "./studio-context";
-import { AspectGlyph } from "./studio-canvas";
-import { elementIcon } from "./studio-elements";
-import { elementLabel } from "./studio-element-text";
 import { SpansGlyph } from "./studio-menus";
 import { hiddenEverywhere } from "./studio-blocks";
 import { blockCommand } from "./studio-keys";
@@ -44,11 +31,9 @@ const rowClass =
 
 /**
  * The document as a tree: the page, its sections, their columns and their
- * blocks, and each canvas's elements in their order, which is both the
- * z-order (the last is in front) and the reading order. Everything the
- * canvas does by pointer is here as buttons and keys, which is also how
- * somebody with a keyboard or a screen reader moves things; elements can
- * be dragged by their grip to another place in the order.
+ * blocks, in reading order. Everything the canvas does by pointer is here
+ * as buttons and keys, which is also how somebody with a keyboard or a
+ * screen reader moves things.
  */
 export function LayersPanel({
   layout,
@@ -97,25 +82,16 @@ export function LayersPanel({
                   onClick={() => actions.selectSection(section.id)}
                   className={cn(rowClass, "font-semibold")}
                 >
-                  {section.kind === "canvas" ? (
-                    <AspectGlyph aspect={section.aspect} className="h-3 w-7" />
-                  ) : (
-                    <SpansGlyph
-                      spans={section.columns.map((column) => column.span)}
-                      className="h-3 w-7"
-                    />
-                  )}
+                  <SpansGlyph
+                    spans={section.columns.map((column) => column.span)}
+                    className="h-3 w-7"
+                  />
                   <span className="truncate">
                     {tri(
                       lang,
                       `Seção ${sectionIndex + 1}`,
                       `Section ${sectionIndex + 1}`,
                       `Sección ${sectionIndex + 1}`,
-                    )}
-                    {section.kind === "canvas" && (
-                      <span className="font-normal text-muted">
-                        {tri(lang, ", canvas", ", canvas", ", lienzo")}
-                      </span>
                     )}
                   </span>
                 </button>
@@ -128,19 +104,7 @@ export function LayersPanel({
                   />
                 )}
               </div>
-              {section.kind === "canvas" ? (
-                <CanvasLayers
-                  section={section}
-                  selection={selection}
-                  lang={lang}
-                />
-              ) : (
-                <FlowLayers
-                  section={section}
-                  selection={selection}
-                  lang={lang}
-                />
-              )}
+              <FlowLayers section={section} selection={selection} lang={lang} />
             </li>
           );
         })}
@@ -349,236 +313,5 @@ function FlowLayers({
         </li>
       ))}
     </ol>
-  );
-}
-
-/** Where a dragged row would go: the index among the canvas's elements. */
-function dropIndex(rows: readonly DOMRect[], y: number) {
-  const at = rows.findIndex((rect) => y < rect.top + rect.height / 2);
-  return at < 0 ? rows.length : at;
-}
-
-/**
- * A canvas's elements in their order, from the back to the front. A row's
- * grip drags it to another place (a mouse or a pen; on a touch screen the
- * buttons do it), Alt with an arrow steps it, and the selected row has its
- * steps and its removal as buttons.
- */
-function CanvasLayers({
-  section,
-  selection,
-  lang,
-}: {
-  section: CanvasSection;
-  selection: Selection;
-  lang: UiLang;
-}) {
-  const actions = useStudioActions();
-  const list = useRef<HTMLOListElement>(null);
-  const [drag, setDrag] = useState<{ id: string; to: number } | null>(null);
-  const selectedIds = selection?.kind === "element" ? selection.ids : [];
-
-  function startDrag(event: ReactPointerEvent<HTMLElement>, id: string) {
-    if (event.button !== 0 || event.pointerType === "touch") return;
-    const rows = Array.from(
-      list.current?.querySelectorAll<HTMLElement>(":scope > li") ?? [],
-    );
-    if (!rows.length) return;
-    event.preventDefault();
-    const from = section.elements.findIndex((element) => element.id === id);
-    let to = from;
-    setDrag({ id, to });
-    const move = (moveEvent: PointerEvent) => {
-      const rects = rows.map((row) => row.getBoundingClientRect());
-      const slot = dropIndex(rects, moveEvent.clientY);
-      // A slot after the row itself means one less once it is taken out.
-      const next = slot > from ? slot - 1 : slot;
-      if (next !== to) {
-        to = next;
-        setDrag({ id, to });
-      }
-    };
-    const stop = (commit: boolean) => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
-      window.removeEventListener("keydown", escape, true);
-      setDrag(null);
-      if (commit && to !== from) actions.reorderElement(id, to);
-    };
-    const up = () => stop(true);
-    const cancel = () => stop(false);
-    const escape = (keyEvent: globalThis.KeyboardEvent) => {
-      if (keyEvent.key !== "Escape") return;
-      keyEvent.preventDefault();
-      keyEvent.stopPropagation();
-      stop(false);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", cancel);
-    window.addEventListener("keydown", escape, true);
-  }
-
-  if (!section.elements.length)
-    return (
-      <p className="ml-3.5 border-l border-line px-4 py-1 text-11 text-muted italic">
-        {tri(lang, "Vazio", "Empty", "Vacío")}
-      </p>
-    );
-
-  return (
-    <div className="ml-3.5 flex flex-col gap-0.5 border-l border-line pl-2">
-      <span className="px-2 pt-1 text-10 text-muted">
-        {tri(
-          lang,
-          "De trás para a frente; também a ordem de leitura",
-          "Back to front; also the reading order",
-          "De atrás hacia adelante; también el orden de lectura",
-        )}
-      </span>
-      <ol ref={list} className="flex flex-col gap-0.5">
-        {section.elements.map((element, index) => {
-          const selected = selectedIds.includes(element.id);
-          const hidden =
-            !element.visibility.mobile &&
-            !element.visibility.tablet &&
-            !element.visibility.desktop;
-          const label = elementLabel(lang, element);
-          const dragging = drag?.id === element.id;
-          const target =
-            drag && !dragging && drag.to === index ? "before" : null;
-          return (
-            <li
-              key={element.id}
-              className={cn(
-                "relative flex min-w-0 items-center gap-0.5",
-                dragging && "opacity-50",
-                target &&
-                  "before:absolute before:inset-x-0 before:-top-0.5 before:h-0.5 before:rounded-full before:bg-brand-bright",
-              )}
-            >
-              <span
-                aria-hidden
-                data-layer-grip
-                onPointerDown={(event) => startDrag(event, element.id)}
-                className="grid size-6 flex-none cursor-grab touch-none place-items-center rounded-6 text-muted hover:text-fg active:cursor-grabbing pointer-coarse:hidden"
-              >
-                <GripVertical size={13} />
-              </span>
-              <button
-                type="button"
-                data-ui
-                data-layer-element={element.id}
-                aria-pressed={selected}
-                aria-label={tri(
-                  lang,
-                  `${label}, camada ${index + 1} de ${section.elements.length}`,
-                  `${label}, layer ${index + 1} of ${section.elements.length}`,
-                  `${label}, capa ${index + 1} de ${section.elements.length}`,
-                )}
-                aria-describedby="studio-element-hint"
-                onClick={(event) => {
-                  actions.selectElement(element.id, event.shiftKey);
-                  actions.revealElement(element.id);
-                }}
-                onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
-                  const command = blockCommand(event);
-                  if (command === "move-up" || command === "move-down") {
-                    event.preventDefault();
-                    actions.reorderElement(
-                      element.id,
-                      command === "move-up" ? "backward" : "forward",
-                    );
-                  } else if (command === "remove") {
-                    event.preventDefault();
-                    actions.removeElements([element.id]);
-                  }
-                }}
-                className={cn(rowClass, hidden && "opacity-55")}
-              >
-                <span className="flex-none">{elementIcon(element)}</span>
-                <span className="truncate">{label}</span>
-                {element.locked && (
-                  <Lock
-                    size={12}
-                    aria-hidden
-                    className="ml-auto flex-none text-muted"
-                  />
-                )}
-              </button>
-              <IconButton
-                label={
-                  hidden
-                    ? tri(
-                        lang,
-                        `Mostrar ${label}`,
-                        `Show ${label}`,
-                        `Mostrar ${label}`,
-                      )
-                    : tri(
-                        lang,
-                        `Ocultar ${label}`,
-                        `Hide ${label}`,
-                        `Ocultar ${label}`,
-                      )
-                }
-                aria-pressed={hidden}
-                onClick={() => actions.toggleElementHidden(element.id)}
-                className="size-8"
-              >
-                {hidden ? (
-                  <EyeOff size={14} aria-hidden />
-                ) : (
-                  <Eye size={14} aria-hidden />
-                )}
-              </IconButton>
-              {selected && (
-                <>
-                  <IconButton
-                    label={tri(
-                      lang,
-                      "Recuar uma camada",
-                      "Send backward",
-                      "Bajar una capa",
-                    )}
-                    disabled={index === 0}
-                    onClick={() =>
-                      actions.reorderElement(element.id, "backward")
-                    }
-                    className="size-8"
-                  >
-                    <ChevronUp size={14} aria-hidden />
-                  </IconButton>
-                  <IconButton
-                    label={tri(
-                      lang,
-                      "Avançar uma camada",
-                      "Bring forward",
-                      "Subir una capa",
-                    )}
-                    disabled={index === section.elements.length - 1}
-                    onClick={() =>
-                      actions.reorderElement(element.id, "forward")
-                    }
-                    className="size-8"
-                  >
-                    <ChevronDown size={14} aria-hidden />
-                  </IconButton>
-                  <IconButton
-                    label={uiText(lang).remove}
-                    tone="danger"
-                    onClick={() => actions.removeElements([element.id])}
-                    className="size-8"
-                  >
-                    <Trash2 size={14} aria-hidden />
-                  </IconButton>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </div>
   );
 }

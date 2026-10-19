@@ -6,12 +6,10 @@ import {
   CircleDot,
   Eye,
   ExternalLink,
-  Grid3x3,
   Keyboard,
   LayoutTemplate,
   LoaderCircle,
   LogIn,
-  Magnet,
   Monitor,
   MoreHorizontal,
   Redo2,
@@ -33,7 +31,6 @@ import { DEVICES, type Device } from "@/features/profile/layout/profile-layout";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import type { SaveStatus } from "./layout-saver";
-import { canvasAidText } from "./studio-chrome-text";
 import { IconButton, usePlatformMod } from "./studio-controls";
 import { ZOOM_CHOICES, type ZoomChoice } from "./studio-geometry";
 import {
@@ -333,8 +330,12 @@ export function DeviceSwitch({
           );
         })}
       </div>
-      {frame && (
+      {/* Until the stage is measured the zoom keeps its room, as the
+          loading state draws it, so the device switch does not move. */}
+      {frame ? (
         <ZoomMenu lang={lang} frame={frame} zoom={zoom} onZoom={onZoom} />
+      ) : (
+        <span aria-hidden className="min-h-8 min-w-12" />
       )}
     </div>
   );
@@ -342,63 +343,6 @@ export function DeviceSwitch({
 
 function percent(zoom: number) {
   return `${Math.round(zoom * 100)}%`;
-}
-
-/** The canvas aids the workspace owns: snapping guides and the grid overlay. */
-export type CanvasAidsProps = {
-  /** Elements snap to edges and centres, with guide lines; Alt passes them. */
-  snapping: boolean;
-  onSnappingChange: (snapping: boolean) => void;
-  /** A grid drawn over the canvases. */
-  grid: boolean;
-  onGridChange: (grid: boolean) => void;
-};
-
-/**
- * Two toggles in the bar, beside the device switch: the snapping guides and
- * the grid. The caller hides them where the bar has no room (`className`,
- * `max-xl:hidden`); below xl the same two live in the editor's menu
- * (`StudioMenu`, `showAids`).
- */
-export function CanvasAids({
-  lang,
-  snapping,
-  onSnappingChange,
-  grid,
-  onGridChange,
-  className,
-}: CanvasAidsProps & { lang: UiLang; className?: string }) {
-  const text = canvasAidText(lang);
-  return (
-    <div
-      role="group"
-      aria-label={text.group}
-      data-studio-aids
-      className={cn(
-        "flex items-center gap-0.5 rounded-9 border border-line bg-inset p-0.75",
-        className,
-      )}
-    >
-      <IconButton
-        label={text.guides}
-        aria-pressed={snapping}
-        data-studio-guides
-        onClick={() => onSnappingChange(!snapping)}
-        className="size-8 aria-pressed:bg-panel aria-pressed:text-fg aria-pressed:shadow-[0_1px_2px_var(--shadow-soft)]"
-      >
-        <Magnet size={15} aria-hidden />
-      </IconButton>
-      <IconButton
-        label={text.gridLong}
-        aria-pressed={grid}
-        data-studio-grid
-        onClick={() => onGridChange(!grid)}
-        className="size-8 aria-pressed:bg-panel aria-pressed:text-fg aria-pressed:shadow-[0_1px_2px_var(--shadow-soft)]"
-      >
-        <Grid3x3 size={15} aria-hidden />
-      </IconButton>
-    </div>
-  );
 }
 
 /**
@@ -503,8 +447,6 @@ export function StudioMenu({
   onTemplates,
   onShortcuts,
   showProfileLink,
-  aids,
-  showAids,
 }: {
   lang: UiLang;
   profileHref: string;
@@ -515,13 +457,8 @@ export function StudioMenu({
   onShortcuts: () => void;
   /** Below xl the bar has no room for the link, so it moves in here. */
   showProfileLink: boolean;
-  /** The canvas aids, for the window sizes where the bar has no room for them. */
-  aids?: CanvasAidsProps;
-  /** Where the bar has no room for the aids (below xl), they are rows in here. */
-  showAids?: boolean;
 }) {
   const label = tri(lang, "Mais opções", "More options", "Más opciones");
-  const aidText = canvasAidText(lang);
   return (
     <DropdownMenu.Root>
       <Tooltip label={label}>
@@ -547,33 +484,6 @@ export function StudioMenu({
                   {uiText(lang).seeProfile}
                 </Link>
               </DropdownMenu.Item>
-              <DropdownMenu.Separator />
-            </>
-          )}
-          {aids && showAids && (
-            <>
-              <DropdownMenu.CheckboxItem
-                checked={aids.snapping}
-                onCheckedChange={aids.onSnappingChange}
-                closeOnClick={false}
-              >
-                <Magnet size={15} aria-hidden />
-                <span className="min-w-0 flex-1">{aidText.guidesShort}</span>
-                <DropdownMenu.ItemIndicator className="ml-auto flex">
-                  <Check size={14} aria-hidden className="text-brand-bright" />
-                </DropdownMenu.ItemIndicator>
-              </DropdownMenu.CheckboxItem>
-              <DropdownMenu.CheckboxItem
-                checked={aids.grid}
-                onCheckedChange={aids.onGridChange}
-                closeOnClick={false}
-              >
-                <Grid3x3 size={15} aria-hidden />
-                <span className="min-w-0 flex-1">{aidText.grid}</span>
-                <DropdownMenu.ItemIndicator className="ml-auto flex">
-                  <Check size={14} aria-hidden className="text-brand-bright" />
-                </DropdownMenu.ItemIndicator>
-              </DropdownMenu.CheckboxItem>
               <DropdownMenu.Separator />
             </>
           )}

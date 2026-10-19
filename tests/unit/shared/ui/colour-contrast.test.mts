@@ -249,9 +249,9 @@ test("text in a dark-toned part reads over a darkened picture in every theme", a
   // they hold in all four. They are checked against the lightest picture
   // that still counts as dark: white darkened by half, the threshold where
   // an automatic tone turns dark (DARK_DIM in the profile's layout grid),
-  // where nothing reaches 4.5:1 and all of them must reach 3:1; and white
-  // darkened by 60%, the poster's, where the text and its secondary colour
-  // must reach 4.5:1.
+  // where nothing reaches 4.5:1 and all of them must reach 3:1; and a
+  // picture darkened by 60% (white under 60% of black), where the text and
+  // its secondary colour must reach 4.5:1.
   const css = await readProjectCss(
     path.join(process.cwd(), "src/styles/globals.css"),
   );
@@ -268,7 +268,7 @@ test("text in a dark-toned part reads over a darkened picture in every theme", a
   const dim = token(css, at, "screen-dim");
   const muted = token(css, at, "screen-muted");
   const half = "#808080";
-  const poster = "#666666";
+  const sixty = "#666666";
   for (const [name, colour] of [
     ["screen-white", white],
     ["screen-dim", dim],
@@ -284,10 +284,10 @@ test("text in a dark-toned part reads over a darkened picture in every theme", a
     ["screen-white", white],
     ["screen-dim", dim],
   ] as const) {
-    const ratio = contrast(colour, poster);
+    const ratio = contrast(colour, sixty);
     assert.ok(
       ratio >= AA_NORMAL,
-      `--${name} is ${ratio.toFixed(2)}:1 over ${poster}, needs ${AA_NORMAL}:1`,
+      `--${name} is ${ratio.toFixed(2)}:1 over ${sixty}, needs ${AA_NORMAL}:1`,
     );
   }
   // Still three colours: the text, then quieter, then quieter again.

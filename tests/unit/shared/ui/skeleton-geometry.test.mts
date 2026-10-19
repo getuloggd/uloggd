@@ -989,3 +989,183 @@ test("a copied link keeps its green edge under the pointer", async () => {
   for (const [button] of buttons) assert.match(button, /\bdata-ui\b/);
   assert.match(source, /data-success:border-success\/40/);
 });
+
+test("the studio waits in the loaded studio's own frames, with its palette, properties and page", async () => {
+  const { StudioSkeleton } =
+    await import("@/features/profile/studio/studio-skeleton.tsx");
+  const { MobileToolbar } =
+    await import("@/features/profile/studio/studio-chrome.tsx");
+  const ui = await import("@/features/profile/studio/studio-ui.ts");
+  const geometry = await import("@/features/profile/studio/studio-geometry.ts");
+  const { BLOCKS, BLOCK_CATEGORIES, BLOCK_TYPES } =
+    await import("@/features/profile/layout/layout-blocks.ts");
+  const html = renderToStaticMarkup(createElement(StudioSkeleton));
+  const workspace = await read(
+    "src/features/profile/studio/studio-workspace.tsx",
+  );
+  const stage = await read("src/features/profile/studio/studio-canvas.tsx");
+  const attr = (classes: string) =>
+    `class="${classes.replaceAll("&", "&amp;").replaceAll(">", "&gt;")}"`;
+
+  // The stage: the workspace's own room and frame on both sides, with no
+  // padding of its own on a phone (the canvas's banner reaches the edges).
+  assert.match(workspace, /className=\{stageRoomClass\}/);
+  assert.match(workspace, /stageFrameClass,\r?\n/);
+  assert.ok(html.includes(attr(ui.stageRoomClass)), "the room");
+  assert.ok(html.includes(attr(ui.stageFrameClass)), "the frame");
+  assert.doesNotMatch(html, /px-3 py-4/);
+  // In it, the default profile with the public page's own pieces, under the
+  // canvas's room for the section tabs.
+  const page = html.slice(html.indexOf("data-stage-skeleton"));
+  for (const piece of [
+    'class="profile-page"',
+    'class="profile-header"',
+    'class="profile-stats"',
+    "@container/profile",
+  ])
+    assert.ok(page.includes(piece), piece);
+  assert.match(stage, /preview \? stagePreviewTopClass : stageTopClass/);
+  assert.ok(page.includes(ui.stageTopClass), "the tabs' room");
+  // Laid out at a desktop page's width and zoomed to the frame, as
+  // `canvasFrame` does once the room is measured: a fitted frame is that
+  // page and the frame's border.
+  const gutter = geometry.pageGutter("desktop", { width: "standard" });
+  assert.equal(geometry.DESKTOP_PAGE_WIDTH, 1088);
+  assert.equal(
+    geometry.canvasFrame({ device: "desktop", available: 800, gutter })!.width,
+    geometry.DESKTOP_PAGE_WIDTH + 2 * geometry.FRAME_BORDER,
+  );
+  assert.match(
+    page,
+    new RegExp(`--stage-page:${geometry.DESKTOP_PAGE_WIDTH}px`),
+  );
+  assert.ok(
+    page.includes(
+      "lg:w-[max(100cqw,var(--stage-page))] lg:[zoom:min(1,tan(atan2(100cqw,var(--stage-page))))]",
+    ),
+  );
+  // The workspace draws the same placeholder over its page until the room
+  // is measured, instead of a blank frame.
+  assert.match(
+    workspace,
+    /\{!measured && \(\s+<StageSkeleton className="absolute inset-x-0 top-0" \/>\s+\)\}/,
+  );
+  assert.match(
+    workspace,
+    /!measured && "relative \[&>\.profile-page\]:invisible"/,
+  );
+  assert.doesNotMatch(workspace, /!measured && "invisible"/);
+
+  // The palette: the tab row with its fold button, the two-tab row under
+  // its label, the search, the templates card, and every category with as
+  // many rows as it has blocks.
+  assert.match(
+    workspace,
+    /tabBarClass\(\{\s+className: "min-w-0 flex-1 border-b-0 px-2",\s+\}\)/,
+  );
+  assert.match(
+    html,
+    /<span class="flex flex-none items-stretch border-b border-line pr-1"><div aria-hidden="true" class="[^"]*min-w-0 flex-1 border-b-0 px-2"><span class="[^"]*flex-1 basis-0 justify-center px-2">/,
+  );
+  const rows = (
+    html.match(/rounded-9 border border-line bg-inset p-0\.75/g) ?? []
+  ).length;
+  assert.equal(rows, 3, "Blocos / Imagens, the width and the space");
+  assert.match(html, /skeleton-block mx-3 mt-3 block h-9\.5/);
+  assert.match(html, /border border-dashed border-line-strong p-2/);
+  for (const category of BLOCK_CATEGORIES) {
+    const from = html.indexOf(`data-skeleton-category="${category}"`);
+    assert.ok(from > 0, category);
+    const next = html.indexOf("data-skeleton-category=", from + 1);
+    const section = html.slice(
+      from,
+      next < 0 ? html.indexOf("</span></div>", from) : next,
+    );
+    assert.equal(
+      (
+        section.match(/grid grid-cols-\[36px_minmax\(0,1fr\)\] items-start/g) ??
+        []
+      ).length,
+      BLOCK_TYPES.filter((type) => BLOCKS[type].category === category).length,
+      category,
+    );
+  }
+
+  // The properties: their row at the tab row's height, and the page's
+  // settings in the panel's group.
+  assert.match(
+    html,
+    /<span class="flex flex-none items-center justify-between gap-2 border-b border-line pr-1 pl-4"><span class="flex min-h-10\.5 items-center text-10">/,
+  );
+  assert.ok(
+    html.includes(
+      `data-skeleton-panel-group="true" ${attr(ui.panelGroupClass)}`,
+    ),
+  );
+
+  // The phone's toolbar, in the toolbar's own columns.
+  const toolbar = renderToStaticMarkup(
+    createElement(MobileToolbar, {
+      lang: "pt-BR",
+      preview: false,
+      canUndo: false,
+      canRedo: false,
+      onSheet: () => undefined,
+      onPreview: () => undefined,
+      onUndo: () => undefined,
+      onRedo: () => undefined,
+    }),
+  );
+  assert.ok(toolbar.includes(ui.toolbarGridClass));
+  const columns = ui.toolbarGridClass.replace(/[[\]()]/g, "\\$&");
+  assert.match(
+    html,
+    new RegExp(`data-skeleton-toolbar="true" class="[^"]*${columns}`),
+  );
+  assert.doesNotMatch(html, /grid-cols-6/);
+
+  // The bar's zoom: drawn beside the device switch from the first paint at
+  // the zoom button's least size, and kept as a box of that size by the
+  // switch until the stage is measured, so the switch never moves when the
+  // real zoom arrives.
+  const { DeviceSwitch } =
+    await import("@/features/profile/studio/studio-top-bar.tsx");
+  const topBar = await read("src/features/profile/studio/studio-top-bar.tsx");
+  assert.ok(html.includes('<span class="skeleton-block h-8 w-12 rounded-8">'));
+  assert.match(
+    topBar,
+    /data-studio-zoom\s+aria-label=\{label\}\s+className="inline-flex min-h-8 min-w-12 /,
+  );
+  const unmeasured = renderToStaticMarkup(
+    createElement(DeviceSwitch, {
+      lang: "pt-BR",
+      device: "desktop",
+      onChange: () => undefined,
+      frame: null,
+      zoom: "fit",
+      onZoom: () => undefined,
+    }),
+  );
+  assert.ok(
+    unmeasured.includes(
+      '<span aria-hidden="true" class="min-h-8 min-w-12"></span>',
+    ),
+    unmeasured,
+  );
+});
+
+test("the studio's image lists wait in tiles with the tiles' own corners", async () => {
+  const library = await read(
+    "src/features/profile/studio/studio-media-library.tsx",
+  );
+  assert.match(
+    library,
+    /const tileClass =\s+"relative block aspect-video w-full cursor-pointer overflow-hidden rounded-8 /,
+  );
+  const placeholders = library.match(/"skeleton-block [^"]*"/g) ?? [];
+  assert.deepEqual(placeholders, [
+    '"skeleton-block aspect-video rounded-8"',
+    '"skeleton-block aspect-video rounded-8"',
+    '"skeleton-block aspect-[3/4] rounded-8"',
+  ]);
+});

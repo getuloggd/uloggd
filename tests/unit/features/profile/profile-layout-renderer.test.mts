@@ -477,32 +477,21 @@ test("pages and sections map their settings to classes", () => {
   // applies to the container itself, so a gap on it could not widen.
   assert.equal(layoutPageClass(), "@container/profile min-w-0");
   assert.match(
-    layoutStackClass({
-      width: "standard",
-      density: "comfortable",
-      background: null,
-    }),
+    layoutStackClass({ width: "standard", density: "comfortable" }),
     /flex-col gap-8 @lg\/profile:gap-10/,
   );
   assert.match(
-    layoutStackClass({ width: "wide", density: "compact", background: null }),
+    layoutStackClass({ width: "wide", density: "compact" }),
     /gap-6/,
   );
   assert.equal(
-    layoutPageStyle({
-      width: "standard",
-      density: "compact",
-      background: null,
-    }),
+    layoutPageStyle({ width: "standard", density: "compact" }),
     undefined,
   );
-  assert.deepEqual(
-    layoutPageStyle({ width: "wide", density: "compact", background: null }),
-    {
-      paddingInline: 12,
-      "--profile-page-gutter": "12px",
-    },
-  );
+  assert.deepEqual(layoutPageStyle({ width: "wide", density: "compact" }), {
+    paddingInline: 12,
+    "--profile-page-gutter": "12px",
+  });
   const plain = layoutSectionClass({
     gap: "lg",
     valign: "start",

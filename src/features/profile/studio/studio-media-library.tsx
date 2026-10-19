@@ -46,7 +46,7 @@ import {
   type PendingUpload,
 } from "./pending-uploads";
 import { ConfirmDialog, IconButton } from "./studio-controls";
-import { mediaErrorMessage, quotaText } from "./studio-element-text";
+import { mediaErrorMessage, quotaText } from "./studio-media-text";
 import { barButtonClass, fieldLabelClass, inputClass } from "./studio-ui";
 
 /**
@@ -378,9 +378,9 @@ export function UploadControls({
         <span className="text-11 text-muted">
           {tri(
             lang,
-            "ou solte arquivos aqui, ou numa tela",
-            "or drop files here, or on a canvas",
-            "o suelta archivos aquí, o en un lienzo",
+            "ou solte arquivos aqui",
+            "or drop files here",
+            "o suelta archivos aquí",
           )}
         </span>
       </div>
@@ -527,7 +527,7 @@ export function UploadsGrid({
     return (
       <div className="grid grid-cols-3 gap-1.5" aria-hidden>
         {Array.from({ length: 3 }, (_, index) => (
-          <span key={index} className="skeleton-block aspect-video rounded-7" />
+          <span key={index} className="skeleton-block aspect-video rounded-8" />
         ))}
       </div>
     );
@@ -698,7 +698,7 @@ export function ScreenshotsGrid({
     return (
       <div className="grid grid-cols-3 gap-1.5" aria-hidden>
         {Array.from({ length: 6 }, (_, index) => (
-          <span key={index} className="skeleton-block aspect-video rounded-7" />
+          <span key={index} className="skeleton-block aspect-video rounded-8" />
         ))}
       </div>
     );
@@ -823,7 +823,7 @@ export function CoverSearch({
       ) : search.loading ? (
         <ul className="grid grid-cols-4 gap-1.5" aria-hidden>
           {Array.from({ length: 4 }, (_, index) => (
-            <li key={index} className="skeleton-block aspect-[3/4] rounded-7" />
+            <li key={index} className="skeleton-block aspect-[3/4] rounded-8" />
           ))}
         </ul>
       ) : search.results.length === 0 ? (
@@ -875,8 +875,7 @@ export function CoverSearch({
 
 /**
  * The palette's "Imagens": everything above, inline. Picking places the
- * image on the canvas the selection is in (or, with no canvas, as an image
- * block), through `onPick`.
+ * image as an image block, through `onPick`.
  */
 export function MediaLibraryPanel({
   lang,

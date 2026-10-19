@@ -14,23 +14,43 @@ do not know, because new ones will appear.
 would run side by side while v1 is deprecated, with a `Deprecation` header and
 a sunset date announced before either means anything.
 
-## One exception
+## Two exceptions
 
-Once, in October 2026, v1 lost fields without waiting for v2. The colours the
-Profile Studio layout held left the answers of `GET /api/v1/profile/layout`
-and `GET /api/v1/profiles/{username}/layout`: `color` on a `background` (the
-page's, a section's or a block `style`'s), `textColor` on a block's `style`,
-and `color`, `background` and `radius` on a `text` element. They had arrived
-with the layout's `schema` 2 on 12 October 2026 at 06:10 UTC and left the
-same day, when text and backgrounds came to always follow the theme.
+The rule was set aside twice, both times in October 2026 and in the Profile
+Studio layout. Outside them, any removal waits for v2.
 
-The rule was set aside this once because those fields had been in production
-for less than a day. The `schema` stays 2. A `PUT` that still sends them
-is not refused: they are dropped and the rest is stored. A `background` that
-only had a colour becomes `null`, and `tone` `auto`, which used to read the
+### The layout's colours
+
+The colours the Profile Studio layout held left the answers of
+`GET /api/v1/profile/layout` and `GET /api/v1/profiles/{username}/layout`:
+`color` on a `background` (the page's, a section's or a block `style`'s),
+`textColor` on a block's `style`, and `color`, `background` and `radius` on a
+`text` element. They had arrived with the layout's `schema` 2 on 12 October
+2026 at 06:10 UTC and left the same day, when text and backgrounds came to
+always follow the theme.
+
+The rule was set aside because those fields had been in production for less
+than a day. The `schema` stays 2. A `PUT` that still sends them is not
+refused: they are dropped and the rest is stored. A `background` that only
+had a colour becomes `null`, and `tone` `auto`, which used to read the
 colour, reads only the image.
 
-The rule still holds: any other removal waits for v2.
+### Free areas and the page background
+
+Later, the Profile Studio stopped having free areas and a page background,
+and the same two reads came to answer the layout without them: sections of
+`kind` `canvas` (with `aspect`, `phone`, `background` and `elements`, and the
+blocks embedded in the elements) and the `background` of `page`, which now
+holds only `width` and `density`. The `too_many_elements` and `out_of_bounds`
+codes and the limit of 80 elements went with them.
+
+The rule was set aside because the whole feature left the site: keeping them
+in v1 would mean accepting documents no page draws any more. The `schema`
+stays 2. A `PUT` that still sends them is not refused: they are dropped and
+the rest is stored. A layout stored with a free area is read without it, its
+other sections in place, and that does not count as a part left behind
+(`draft_incomplete` stays `false`). A section's background and a block
+`style`'s stay as they were.
 
 ## What is not a contract
 

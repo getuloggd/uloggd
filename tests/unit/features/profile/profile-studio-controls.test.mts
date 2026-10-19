@@ -10,7 +10,6 @@ import {
 } from "@/features/profile/studio/studio-chrome.tsx";
 import {
   BackgroundField,
-  ColorField,
   CornersField,
   SegmentedField,
 } from "@/features/profile/studio/studio-controls.tsx";
@@ -18,8 +17,8 @@ import type { UiLang } from "@/shared/i18n/ui-text.ts";
 
 /**
  * The editor's small controls as they are drawn: a segmented row that wraps
- * rather than overlap, the corners as icons with their names, a shape's
- * colour, the background's tone, and the notice's layer.
+ * rather than overlap, the corners as icons with their names, the
+ * background's tone, and the notice's layer.
  */
 
 const noop = () => undefined;
@@ -89,50 +88,6 @@ test("the corners are icons, named in every language, the current one pressed", 
   );
   assert.match(image, /aria-label="Circle"/);
   assert.match(image, /lucide-circle/);
-});
-
-test("a shape's colour is a hex or none, on a checkerboard when none", () => {
-  for (const lang of LANGS) {
-    const clear = { "pt-BR": "Sem cor", en: "No colour", es: "Sin color" }[
-      lang
-    ];
-    const none = renderToStaticMarkup(
-      h(ColorField, {
-        label: "Preenchimento",
-        value: null,
-        nullable: true,
-        lang,
-        onChange: noop,
-      }),
-    );
-    assert.match(none, /repeating-conic-gradient/, lang);
-    assert.match(none, /lucide-minus/, lang);
-    // Nothing to clear while there is none.
-    assert.doesNotMatch(none, new RegExp(`aria-label="${clear}"`), lang);
-    const set = renderToStaticMarkup(
-      h(ColorField, {
-        label: "Preenchimento",
-        value: "#ff0000",
-        nullable: true,
-        lang,
-        onChange: noop,
-      }),
-    );
-    assert.match(set, new RegExp(`aria-label="${clear}"`), lang);
-    assert.match(set, /background-color:#ff0000/, lang);
-  }
-  const named = renderToStaticMarkup(
-    h(ColorField, {
-      label: "Preenchimento",
-      value: null,
-      nullable: true,
-      lang: "pt-BR",
-      onChange: noop,
-    }),
-  );
-  assert.match(named, /placeholder="Nenhuma"/);
-  // There is no "automatic" colour any more: text is always the theme's.
-  assert.doesNotMatch(named, /Automátic|lucide-baseline/);
 });
 
 test("a background is a picture: its tone once there is one, and no colour", () => {

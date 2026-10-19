@@ -15,12 +15,10 @@ import type {
 import { readStoredLayout } from "@/features/profile/layout/layout-validation";
 import {
   loadBlockData,
-  loadElementData,
   type BlockRequest,
   type LayoutMediaMap,
   type ProfileBundle,
 } from "@/features/profile/layout/block-data";
-import type { CanvasElement } from "@/features/profile/layout/layout-blocks";
 
 /**
  * The public profile's reads for a layout, on the server.
@@ -54,13 +52,6 @@ export function readBlock<T extends BlockType>(
   bundle: ProfileBundle,
 ) {
   return loadBlockData(block, bundle, readBlockRequest);
-}
-
-export function readElement<T extends CanvasElement["type"]>(
-  element: Extract<CanvasElement, { type: T }>,
-  bundle: ProfileBundle,
-) {
-  return loadElementData(element, bundle, readBlockRequest);
 }
 
 /**

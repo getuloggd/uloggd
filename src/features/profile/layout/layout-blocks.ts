@@ -14,11 +14,6 @@ import {
   lineText,
   type BlockStyle,
 } from "./profile-layout";
-import {
-  EMBEDDABLE_BLOCK_TYPES,
-  canvasSectionSchemaFor,
-  type EmbeddableBlockType,
-} from "./layout-canvas";
 
 /**
  * Every kind of block a profile can hold, in one place.
@@ -59,8 +54,7 @@ export const CATEGORY_NAMES: Record<BlockCategory, Tri> = {
 
 /**
  * The text rules (control characters refused, no line breaks on a single
- * line) live with the shared pieces in `profile-layout.ts`, where the canvas
- * elements read them too.
+ * line) live with the shared pieces in `profile-layout.ts`.
  */
 const line = lineText;
 const title = line(LAYOUT_LIMITS.title);
@@ -547,46 +541,15 @@ export const blockSchema = z.discriminatedUnion("type", [
 export type ProfileBlock = z.infer<typeof blockSchema>;
 export type BlockOf<T extends BlockType> = Extract<ProfileBlock, { type: T }>;
 
-/** The blocks a canvas may embed, as `EMBEDDABLE_BLOCK_TYPES` lists them. */
-export const embeddedBlockSchema = z.discriminatedUnion("type", [
-  blockShape("stats"),
-  blockShape("social"),
-  blockShape("heading"),
-  blockShape("shortcuts"),
-  blockShape("image"),
-]);
-export type EmbeddedBlock = BlockOf<EmbeddableBlockType>;
-// The list and the union are kept in step by hand; this fails to compile
-// when one gains a type the other lacks.
-const _embeddable: readonly EmbeddedBlock["type"][] = EMBEDDABLE_BLOCK_TYPES;
-void _embeddable;
-
-const canvas = canvasSectionSchemaFor(embeddedBlockSchema);
-export const elementSchema = canvas.element;
-export const canvasSectionSchema = canvas.section;
-
-export const layoutSchema = layoutSchemaFor(blockSchema, canvasSectionSchema);
+export const layoutSchema = layoutSchemaFor(blockSchema);
 export type ProfileLayout = z.infer<typeof layoutSchema>;
-/** A section of either kind; `isFlowSection` and `isCanvasSection` tell them apart. */
 export type LayoutSection = ProfileLayout["sections"][number];
-export type FlowSection = Extract<LayoutSection, { kind: "flow" }>;
-export type CanvasSection = Extract<LayoutSection, { kind: "canvas" }>;
+/**
+ * The one kind of section, still named for the `kind: "flow"` every stored
+ * document carries (canvas sections were the other, and are gone).
+ */
+export type FlowSection = LayoutSection;
 export type LayoutColumn = FlowSection["columns"][number];
-export type CanvasElement = CanvasSection["elements"][number];
-export type ElementOf<T extends CanvasElement["type"]> = Extract<
-  CanvasElement,
-  { type: T }
->;
-
-export function isFlowSection(section: LayoutSection): section is FlowSection {
-  return section.kind === "flow";
-}
-
-export function isCanvasSection(
-  section: LayoutSection,
-): section is CanvasSection {
-  return section.kind === "canvas";
-}
 
 export function blockName(type: BlockType, index: 0 | 1 | 2) {
   return BLOCKS[type].name[index];

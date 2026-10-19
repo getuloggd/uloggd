@@ -4,30 +4,19 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DEFAULT_BACKGROUND } from "@/features/profile/layout/profile-layout.ts";
 import {
-  OPACITY_CHOICES,
-  canvasAidText,
-  elementMenuText,
-  normalizeHex,
   panelHandleLabel,
-  settleNumber,
   settledBackground,
   shortcutGroups,
   workingBackground,
 } from "@/features/profile/studio/studio-chrome-text.ts";
-import {
-  DEFAULT_CANVAS_AIDS,
-  parseCanvasAids,
-} from "@/features/profile/studio/canvas-aids.ts";
 import { SidePanel } from "@/features/profile/studio/studio-chrome.tsx";
-import { ElementContextMenu } from "@/features/profile/studio/studio-menus.tsx";
-import { refusalMessage } from "@/features/profile/studio/studio-text.ts";
 import type { UiLang } from "@/shared/i18n/ui-text.ts";
 
 /**
  * The editor's chrome apart from the browser: the words of the panel
- * handles, the aids, the element menu and the shortcuts in every language,
- * the rules the colour and number fields settle a typed value by, and the
- * markup the panel's handle is drawn with.
+ * handles and the shortcuts in every language, the rule the
+ * background field settles by, and the markup the panel's handle is drawn
+ * with.
  */
 
 const LANGS: UiLang[] = ["pt-BR", "en", "es"];
@@ -39,9 +28,6 @@ test("chrome text exists in the three languages, without an em dash", () => {
     const words = [
       panelHandleLabel(lang, "insert"),
       panelHandleLabel(lang, "properties"),
-      ...Object.values(canvasAidText(lang)),
-      ...Object.values(elementMenuText(lang, { count: 1, locked: false })),
-      ...Object.values(elementMenuText(lang, { count: 3, locked: true })),
       ...shortcutGroups(lang, "Ctrl+").flatMap((group) => [
         group.title,
         ...group.rows.flatMap((row) => [row.label, ...row.keys]),
@@ -57,115 +43,36 @@ test("chrome text exists in the three languages, without an em dash", () => {
   assert.equal(seen.size, 3);
 });
 
-test("the element menu says how many it acts on, and lock reads as unlock", () => {
-  const one = elementMenuText("pt-BR", { count: 1, locked: false });
-  assert.equal(one.duplicate, "Duplicar");
-  assert.equal(one.remove, "Remover");
-  assert.equal(one.lock, "Bloquear");
-  const three = elementMenuText("pt-BR", { count: 3, locked: true });
-  assert.equal(three.duplicate, "Duplicar 3 elementos");
-  assert.equal(three.remove, "Remover 3 elementos");
-  assert.equal(three.lock, "Desbloquear 3 elementos");
-  // Paste puts the clipboard down, whatever is selected.
-  assert.equal(three.paste, "Colar");
-  assert.equal(
-    elementMenuText("en", { count: 2, locked: false }).remove,
-    "Remove 2 elements",
-  );
-  assert.equal(
-    elementMenuText("es", { count: 2, locked: false }).remove,
-    "Quitar 2 elementos",
-  );
-  assert.deepEqual([...OPACITY_CHOICES], [1, 0.75, 0.5, 0.25]);
-});
-
-test("each element action has one name: menu, toolbar, shortcuts and refusals", () => {
-  const pt = elementMenuText("pt-BR", { count: 1, locked: false });
-  assert.equal(pt.forward, "Avançar uma camada");
-  assert.equal(pt.backward, "Recuar uma camada");
-  assert.equal(pt.front, "Trazer para a frente");
-  assert.equal(pt.back, "Enviar para trás");
-  const es = elementMenuText("es", { count: 1, locked: false });
-  assert.equal(es.forward, "Subir una capa");
-  assert.equal(es.backward, "Bajar una capa");
-  assert.equal(es.back, "Enviar al fondo");
-  // The old words are gone from every list and message.
-  for (const lang of LANGS) {
-    const words = [
-      ...Object.values(elementMenuText(lang, { count: 1, locked: true })),
-      ...shortcutGroups(lang, "Ctrl+").flatMap((group) =>
-        group.rows.map((row) => row.label),
-      ),
-      refusalMessage(lang, "locked"),
-    ].join(" | ");
+test("the shortcuts list is the editor's and its blocks', keyed for this keyboard", () => {
+  const groups = shortcutGroups("en", "Ctrl+");
+  // One group: the canvas elements' keys went with the canvases.
+  assert.equal(groups.length, 1);
+  const rows = groups[0].rows;
+  const keys = rows.flatMap((row) => row.keys);
+  for (const listed of ["Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+Y", "Alt+↑", "Enter"])
+    assert.ok(keys.includes(listed), listed);
+  assert.ok(keys.includes("Home"), "the panel handle's keys are listed");
+  // A pasted image still lands, as an image block.
+  const paste = rows.find((row) => row.keys.includes("Ctrl+V"));
+  assert.match(paste?.label ?? "", /image block/);
+  // Nothing in it is about elements any more, in any language.
+  for (const lang of LANGS)
     assert.doesNotMatch(
-      words,
-      /(Travar|travar|Destravar|travado|destrave|Excluir|excluir|Eliminar|eliminar|Delete|Adelantar|Retroceder|Enviar atrás)/,
+      shortcutGroups(lang, "Ctrl+")
+        .flatMap((group) => [
+          group.title,
+          ...group.rows.map((row) => row.label),
+        ])
+        .join(" | "),
+      /canvas|lienzo|elemento|element|camada|layer|capa/i,
       lang,
     );
-  }
-  assert.match(refusalMessage("pt-BR", "locked"), /bloqueado/);
-});
-
-test("the shortcuts list has the block group and the element group, keyed for this keyboard", () => {
-  const groups = shortcutGroups("en", "Ctrl+");
-  assert.equal(groups.length, 2);
-  const keys = groups.flatMap((group) => group.rows.flatMap((row) => row.keys));
-  assert.ok(keys.includes("Ctrl+D"), "duplicate");
-  assert.ok(keys.includes("Ctrl+V"), "paste");
-  // Every key `elementCommand` answers to is listed.
-  for (const listed of ["Ctrl+A", "Ctrl+L", "Ctrl+]", "Ctrl+[", "Shift+Tab"])
-    assert.ok(keys.includes(listed), listed);
-  assert.ok(keys.includes("Alt"), "snapping off while held");
-  // What Shift and Alt do to a handle is said where the keys are listed.
-  const rows = groups.flatMap((group) => group.rows);
-  const alt = rows.find((row) => row.keys.includes("Alt"));
-  assert.match(alt?.label ?? "", /from the centre/);
-  const shift = rows.find((row) => row.keys.includes("Shift"));
-  assert.match(shift?.label ?? "", /proportions/);
-  assert.match(shift?.label ?? "", /15 degrees/);
-  for (const lang of LANGS) {
-    const own = shortcutGroups(lang, "Ctrl+").flatMap((group) => group.rows);
-    assert.match(
-      own.find((row) => row.keys.includes("Alt"))?.label ?? "",
-      /centro|centre/,
-    );
-  }
-  assert.ok(keys.includes("Home"), "the panel handle's keys are listed");
   const mac = shortcutGroups("en", "⌘").flatMap((group) =>
     group.rows.flatMap((row) => row.keys),
   );
-  assert.ok(mac.includes("⌘D"));
-  assert.ok(mac.includes("⌥"), "Alt is Option on Apple");
+  assert.ok(mac.includes("⌘Z"));
+  assert.ok(mac.includes("⌥↑"), "Alt is Option on Apple");
   assert.ok(!mac.some((key) => key.includes("Ctrl")));
-});
-
-test("the guides and the grid are kept on this device, defaults otherwise", () => {
-  assert.deepEqual(parseCanvasAids(null), DEFAULT_CANVAS_AIDS);
-  assert.deepEqual(DEFAULT_CANVAS_AIDS, { snapping: true, grid: false });
-  assert.deepEqual(parseCanvasAids('{"snapping":false}'), {
-    snapping: false,
-    grid: false,
-  });
-  assert.deepEqual(parseCanvasAids('{"snapping":true,"grid":true}'), {
-    snapping: true,
-    grid: true,
-  });
-  // Anything unreadable is the defaults, never an error.
-  assert.deepEqual(parseCanvasAids("{"), DEFAULT_CANVAS_AIDS);
-  assert.deepEqual(parseCanvasAids('{"grid":"yes"}'), DEFAULT_CANVAS_AIDS);
-  assert.deepEqual(parseCanvasAids("[]"), DEFAULT_CANVAS_AIDS);
-});
-
-test("a colour reaches the document only as #rrggbb, lowercase", () => {
-  assert.equal(normalizeHex("#AABBCC"), "#aabbcc");
-  assert.equal(normalizeHex("aabbcc"), "#aabbcc");
-  assert.equal(normalizeHex("  #123abc "), "#123abc");
-  assert.equal(normalizeHex("#abc"), null);
-  assert.equal(normalizeHex("#aabbc"), null);
-  assert.equal(normalizeHex("#aabbccdd"), null);
-  assert.equal(normalizeHex("red"), null);
-  assert.equal(normalizeHex(""), null);
 });
 
 test("a background without a picture is no background", () => {
@@ -185,17 +92,6 @@ test("a background without a picture is no background", () => {
   assert.equal(workingBackground(pictured), pictured);
   // There is no colour to keep any more.
   assert.equal("color" in DEFAULT_BACKGROUND, false);
-});
-
-test("a typed number settles to the field's bounds and step", () => {
-  const bounds = { min: 0, max: 80, step: 5 };
-  assert.equal(settleNumber("42", bounds), 40);
-  assert.equal(settleNumber("95", bounds), 80);
-  assert.equal(settleNumber("-3", bounds), 0);
-  assert.equal(settleNumber("", bounds), null);
-  assert.equal(settleNumber("abc", bounds), null);
-  assert.equal(settleNumber("12.34", { min: 0, max: 100, step: 0.1 }), 12.3);
-  assert.equal(settleNumber(7, { min: 1, max: 5 }), 5);
 });
 
 test("an open panel draws its handle as a separator carrying the width", () => {
@@ -263,30 +159,4 @@ test("without a stored width the panel keeps the stylesheet's, and folded it has
     }),
   );
   assert.match(auto, /role="separator"[^>]*class="[^"]*max-xl:hidden/);
-});
-
-test("the element menu's button mode draws a labelled kebab", () => {
-  const noop = () => undefined;
-  const html = renderToStaticMarkup(
-    h(ElementContextMenu, {
-      trigger: "button",
-      lang: "es",
-      locked: false,
-      canPaste: false,
-      count: 1,
-      onDuplicate: noop,
-      onCopy: noop,
-      onCut: noop,
-      onPaste: noop,
-      onLock: noop,
-      onBringToFront: noop,
-      onBringForward: noop,
-      onSendBackward: noop,
-      onSendToBack: noop,
-      onOpacity: noop,
-      onDelete: noop,
-    }),
-  );
-  assert.match(html, /aria-label="Más acciones"/);
-  assert.match(html, /aria-haspopup="menu"/);
 });

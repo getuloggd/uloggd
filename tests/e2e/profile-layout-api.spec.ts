@@ -8,7 +8,6 @@ import {
 } from "./fixtures/account";
 import {
   createBlock,
-  isFlowSection,
   type FlowSection,
   type ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
@@ -30,12 +29,9 @@ const PUBLISH = "/api/v1/profile/layout/publish";
 const MEDIA = "/api/v1/profile/layout/media";
 const visible = (username: string) => `/api/v1/profiles/${username}/layout`;
 
-/** The default's main section, which is a flow section with columns. */
+/** The default's main section. */
 function mainSection(layout: ProfileLayout): FlowSection {
-  const section = layout.sections[1];
-  if (!isFlowSection(section))
-    throw new Error("the default's main section is a flow section");
-  return section;
+  return layout.sections[1];
 }
 
 /** The default with one heading added, so it can be told apart from it. */
@@ -58,7 +54,6 @@ function asSchemaOne(layout: ProfileLayout) {
     schema: 1,
     page: { width: layout.page.width, density: layout.page.density },
     sections: layout.sections.map((section) => {
-      if (!isFlowSection(section)) throw new Error("schema 1 had no canvases");
       const { id, gap, tablet, stackOrder, surface, valign, columns } = section;
       return {
         id,

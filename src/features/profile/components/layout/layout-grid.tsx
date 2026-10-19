@@ -1,16 +1,10 @@
-import type { CSSProperties, ComponentPropsWithoutRef, Ref } from "react";
-import type {
-  CanvasElement,
-  CanvasSection,
-  ProfileLayout,
-} from "@/features/profile/layout/layout-blocks";
+import type { CSSProperties, ComponentPropsWithoutRef } from "react";
+import type { ProfileLayout } from "@/features/profile/layout/layout-blocks";
 import type { ResolvedImage } from "@/features/profile/layout/block-data";
-import { CANVAS_REFERENCE_REM } from "@/features/profile/layout/layout-canvas";
 import {
   imageSourceKey,
   type BlockStyle,
   type BlockVisibility,
-  type CanvasSettings,
   type ColumnPlacement,
   type LayoutBackground,
   type LayoutPage,
@@ -35,12 +29,11 @@ import { cn } from "@/shared/utils/utils";
  * thresholds are the ones `resolveSectionGrid` is written for: a tablet from
  * 48rem, a desktop from 64rem.
  *
- * What the owner chose freely (a picture, a shape's colour, an element's
- * place on a canvas) is written as inline style from the validated
- * document, never as a class: Tailwind only generates the classes it can
- * see, and user values are not in the markup. The geometry goes into custom properties that fixed
- * classes read (`--el-x`, `--canvas-aspect`), so a container query can still
- * override it, which is how a canvas stacks on a phone.
+ * What the owner chose freely (a picture, a column's span) is written as
+ * inline style from the validated document, never as a class: Tailwind only
+ * generates the classes it can see, and user values are not in the markup.
+ * The spans go into custom properties that fixed classes read (`--span-t`,
+ * `--order-m`), so a container query can still decide between them.
  */
 
 /** Background images already resolved, by `imageSourceKey`. */
@@ -203,20 +196,6 @@ export function layoutPageStyle(page: LayoutPage): CSSProperties | undefined {
 }
 
 /**
- * The page's own background is painted by the layout's container, bled
- * into the page's gutters so it reaches the edges the banner reaches, with
- * a little room above and below the sections so nothing touches its edge.
- */
-export function layoutPageBackgroundClass(
-  page: Pick<LayoutPage, "background">,
-) {
-  return cn(
-    hasPicture(page.background) &&
-      "mx-[calc(var(--profile-page-gutter,0px)*-1)] px-[var(--profile-page-gutter,0px)] py-6 @3xl/profile:py-8",
-  );
-}
-
-/**
  * A phone always stacks, so its grid is one track; twelve tracks only from a
  * tablet up. Twelve tracks on a phone would still carry eleven gaps between
  * them, 440px of them at the large gap, wider than the phone itself. A
@@ -375,194 +354,21 @@ export function blockFrameStyle(
   return backgroundStyle(style.background, images);
 }
 
-/**
- * A canvas: a box of its aspect, a query container of its own (`canvas`, so
- * a text's size can follow its width in `cqw`), with its elements placed
- * absolutely inside. Below a tablet's width a canvas in "stack" mode is a
- * column instead: its elements follow each other at the page's width, in
- * their order, and its shapes (decoration placed around other elements)
- * are left out. A stacked column on a background of its own keeps some room
- * inside it, as a section's does, so its words do not touch the picture's
- * edge.
- */
-export function layoutCanvasClass(
-  section: Pick<CanvasSettings, "phone"> & {
-    background?: LayoutBackground | null;
-  },
-) {
-  return cn(
-    "@container/canvas relative w-full min-w-0 overflow-hidden rounded-12 aspect-(--canvas-aspect)",
-    section.phone === "stack" &&
-      "@max-3xl/profile:flex @max-3xl/profile:flex-col @max-3xl/profile:gap-3 @max-3xl/profile:overflow-visible @max-3xl/profile:aspect-auto",
-    section.phone === "stack" &&
-      hasPicture(section.background) &&
-      "@max-3xl/profile:p-4",
-  );
-}
-
-export function layoutCanvasStyle(
-  section: Pick<CanvasSettings, "aspect"> & {
-    background?: LayoutBackground | null;
-  },
-  images?: ResolvedImages,
-): CSSProperties {
-  return {
-    "--canvas-aspect": `1 / ${section.aspect}`,
-    ...backgroundStyle(section.background, images),
-  } as CSSProperties;
-}
-
-const percent = (fraction: number) =>
-  `${Math.round(fraction * 100000) / 1000}%`;
-
-/** A length in canvas units at the reference width, in rem. */
-export const referenceLength = (fraction: number) =>
-  `${Math.round(fraction * CANVAS_REFERENCE_REM * 10000) / 10000}rem`;
-
-/** What an element frame may know beyond the document: a picture's own size, its place in a stacked column. */
-export type ElementFrameExtras = {
-  /** The picture's size in pixels, whose proportions a stacked column keeps. */
-  natural?: { width: number; height: number } | null;
-  /** Its place in the phone's stacked column (`stackOrder`). */
-  order?: number;
-};
-
-/**
- * Where an element sits, as the variables the classes below read: its box
- * in percentages of the canvas (y and h over the aspect, since the canvas's
- * height is aspect times its width), its rotation, its size at the
- * reference width (`--el-bw`, `--el-bh`, which texts and blocks are set
- * in), and, for the stacked phone column, its proportions (the picture's own
- * when known) and its place.
- */
-export function canvasElementStyle(
-  element: Pick<CanvasElement, "box" | "rotation" | "opacity">,
-  aspect: number,
-  { natural, order }: ElementFrameExtras = {},
-): CSSProperties {
-  const { x, y, w, h } = element.box;
-  const picture =
-    natural && natural.width > 0 && natural.height > 0 ? natural : null;
-  return {
-    "--el-x": percent(x),
-    "--el-y": percent(y / aspect),
-    "--el-w": percent(w),
-    "--el-h": percent(h / aspect),
-    "--el-r": `${element.rotation}deg`,
-    "--el-bw": referenceLength(w),
-    "--el-bh": referenceLength(h),
-    "--el-a": picture ? `${picture.width} / ${picture.height}` : `${w} / ${h}`,
-    ...(picture && {
-      "--el-ar": Math.round((picture.width / picture.height) * 1000) / 1000,
-    }),
-    ...(order !== undefined && { "--el-o": order }),
-    ...(element.opacity < 1 && { opacity: element.opacity }),
-  } as CSSProperties;
-}
-
-/**
- * An element's box: absolute at its variables, rotated around its centre,
- * hidden on the devices the owner turned it off for. Nothing is clipped
- * here: the editor's handles hang from the same box. An embedded block is
- * clipped by its own frame inside (`EMBEDDED_FRAME_CLASS`), to a box that
- * hugs its content once the editor has measured it; a text is not clipped
- * at all, so no word is ever cut. In the stacked phone column
- * it is static and as wide as the page, in the order it is seen
- * (`--el-o`): an image at its picture's proportions, never taller than most
- * of the screen, a text and a block at their natural height, a shape left
- * out.
- */
-export function canvasElementClass(
-  element: Pick<CanvasElement, "type" | "visibility">,
-  phone: CanvasSettings["phone"],
-) {
-  const stacked = phone === "stack";
-  return cn(
-    "absolute top-(--el-y) left-(--el-x) h-(--el-h) w-(--el-w) min-w-0 rotate-(--el-r)",
-    stacked &&
-      (element.type === "shape"
-        ? "@max-3xl/profile:hidden"
-        : "@max-3xl/profile:static @max-3xl/profile:order-(--el-o) @max-3xl/profile:h-auto @max-3xl/profile:w-full @max-3xl/profile:rotate-none"),
-    stacked &&
-      element.type === "image" &&
-      "@max-3xl/profile:mx-auto @max-3xl/profile:aspect-(--el-a) @max-3xl/profile:max-w-[calc(70svh*var(--el-ar,1))]",
-    blockVisibilityClass(element.visibility),
-  );
-}
-
-/**
- * What a text or an embedded block is drawn in on a canvas: a box as wide
- * as its element at the reference width (`--el-bw`, in rem), where it is
- * laid out (a text at its size times that width, a block's views at their
- * real size), scaled as one picture to the canvas's width: `100cqw` over the
- * reference, as a number (`tan(atan2())` divides two lengths), from the top
- * left. So a text wraps and a block reflows the same way in the editor, the
- * preview and the visitor's page at every width, and the server's first
- * paint is already right. The canvas is the nearest container (nothing
- * between it and this box is one).
- *
- * Its type is the site's own face (Inter) whatever face the reader chose
- * for the interface: the boxes hug what is laid out, so it has to be laid
- * out the same for every editor and every visitor. The interface's face is
- * a variable the blocks' stylesheet reads too, so it is set again here. Its
- * lines are the face's own height (`line-height: normal`, which for Inter
- * is the height of its letters), not the page's roomier leading, so a box
- * that hugs a heading or a row of numbers ends where their letters do and
- * lines up flush. In the phone's stacked column it is real text at the
- * column's width instead, in the reader's own face and the page's leading.
- */
-export function canvasContentClass(phone: CanvasSettings["phone"]) {
-  return cn(
-    "w-(--el-bw) origin-top-left [scale:tan(atan2(100cqw,62.5rem))] [--interface-font-family:var(--font-inter),sans-serif] font-(family-name:--interface-font-family) [line-height:normal]",
-    phone === "stack" &&
-      "@max-3xl/profile:w-full @max-3xl/profile:scale-none @max-3xl/profile:[--interface-font-family:inherit] @max-3xl/profile:[line-height:inherit]",
-  );
-}
-
-/** An embedded block's frame on the page: the whole box, its content from the top, clipped. */
-export const EMBEDDED_FRAME_CLASS = "h-full overflow-hidden";
-
-/**
- * An embedded block's box at the reference width: as tall as its element
- * (`--el-bh`), so a block with a surface of its own fills its box, its
- * content from the top, clipped, as it always was; the editor keeps the box
- * as tall as the content. In the stacked column, its own height.
- */
-export function canvasBlockClass(phone: CanvasSettings["phone"]) {
-  return cn(
-    canvasContentClass(phone),
-    "h-(--el-bh)",
-    phone === "stack" && "@max-3xl/profile:h-auto",
-  );
-}
-
 type Div = ComponentPropsWithoutRef<"div">;
 
 /**
  * The query container, and inside it the element that holds the sections.
  * That inner element is the layout's root for everybody else: it carries
  * `data-profile-layout` and whatever the caller passes, so a press in the
- * space between two sections lands on the element with the attribute. The
- * page's background is the container's, behind every section, and so is its
- * tone.
+ * space between two sections lands on the element with the attribute.
  */
 export function LayoutPage({
   page,
-  images,
   className,
   ...props
-}: Div & { page: LayoutPage; images?: ResolvedImages }) {
-  const tone = backgroundTone(page.background, images);
+}: Div & { page: LayoutPage }) {
   return (
-    <div
-      {...backgroundToneProps(tone)}
-      className={cn(
-        layoutPageClass(),
-        layoutPageBackgroundClass(page),
-        tone && TONED_CLASS,
-      )}
-      style={backgroundStyle(page.background, images)}
-    >
+    <div className={layoutPageClass()}>
       <div
         data-profile-layout=""
         {...props}
@@ -596,69 +402,6 @@ export function LayoutSection({
         className,
       )}
       style={{ ...backgroundStyle(section.background, images), ...style }}
-    />
-  );
-}
-
-/** A canvas section's box; the elements go inside, each in a `CanvasElementFrame`. */
-export function LayoutCanvas({
-  section,
-  images,
-  className,
-  style,
-  ...props
-}: ComponentPropsWithoutRef<"section"> & {
-  section: Pick<CanvasSection, "aspect" | "phone" | "background">;
-  images?: ResolvedImages;
-}) {
-  const tone = backgroundTone(section.background, images);
-  return (
-    <section
-      data-layout-section=""
-      data-layout-canvas=""
-      {...backgroundToneProps(tone)}
-      {...props}
-      className={cn(layoutCanvasClass(section), tone && TONED_CLASS, className)}
-      style={{ ...layoutCanvasStyle(section, images), ...style }}
-    />
-  );
-}
-
-/**
- * One element's box on a canvas. `ref` is a plain prop (React 19): the
- * editor's context menu renders through this frame and needs the element
- * itself to anchor to and to listen on.
- */
-export function CanvasElementFrame({
-  element,
-  aspect,
-  phone,
-  natural,
-  order,
-  className,
-  style,
-  ref,
-  ...props
-}: Div &
-  ElementFrameExtras & {
-    element: Pick<
-      CanvasElement,
-      "id" | "type" | "box" | "rotation" | "opacity" | "visibility"
-    >;
-    aspect: number;
-    phone: CanvasSettings["phone"];
-    ref?: Ref<HTMLDivElement>;
-  }) {
-  return (
-    <div
-      ref={ref}
-      data-layout-element={element.type}
-      {...props}
-      className={cn(canvasElementClass(element, phone), className)}
-      style={{
-        ...canvasElementStyle(element, aspect, { natural, order }),
-        ...style,
-      }}
     />
   );
 }
@@ -725,18 +468,9 @@ export function LayoutBlockFrame({
  */
 export type PlacementLayout = {
   sections: {
-    kind?: "flow" | "canvas";
     surface?: SectionSettings["surface"];
-    /** Absent on a canvas, whose blocks are placed by their elements. */
-    columns?: { span: number; blocks: { id: string; type: string }[] }[];
+    columns: { span: number; blocks: { id: string; type: string }[] }[];
   }[];
-};
-
-/** Where a block embedded in a canvas sits: in its own box, never full width, never the page's top. */
-export const EMBEDDED_PLACEMENT = {
-  fullWidth: false,
-  pageBanner: false,
-  embedded: true,
 };
 
 export function blockPlacement(
@@ -744,7 +478,7 @@ export function blockPlacement(
   blockId: string,
 ): { fullWidth: boolean; pageBanner: boolean } {
   for (const [s, section] of layout.sections.entries()) {
-    const columns = section.columns ?? [];
+    const columns = section.columns;
     for (const column of columns) {
       const index = column.blocks.findIndex((block) => block.id === blockId);
       if (index < 0) continue;
@@ -790,9 +524,7 @@ export function drawnBlockPlacement(
  * starts below the site header like any page.
  */
 export function layoutOwnsPageBanner(layout: ProfileLayout) {
-  const first = layout.sections[0];
-  const block =
-    first?.kind === "flow" ? first.columns[0]?.blocks[0] : undefined;
+  const block = layout.sections[0]?.columns[0]?.blocks[0];
   return (
     block?.type === "identity" &&
     block.config.variant === "hero" &&

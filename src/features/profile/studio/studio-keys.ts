@@ -83,62 +83,6 @@ export function blockCommand(event: KeyLike): BlockCommand | null {
   return null;
 }
 
-export type ElementCommand =
-  | { kind: "nudge"; dx: number; dy: number }
-  | { kind: "remove" }
-  | { kind: "duplicate" }
-  | { kind: "copy" }
-  | { kind: "cut" }
-  | { kind: "paste" }
-  | { kind: "select-all" }
-  | { kind: "cycle"; direction: 1 | -1 }
-  | { kind: "order"; to: "front" | "back" | "forward" | "backward" }
-  | { kind: "lock" }
-  | { kind: "deselect" };
-
-/**
- * What a key does to the selected elements of a canvas. Arrows nudge by one
- * unit, ten with Shift; the usual edit keys copy, cut, paste, duplicate and
- * select all; Tab walks the canvas's elements in order; Ctrl with a bracket
- * moves through the z-order (Shift takes it all the way). Typing in a field
- * always wins, as for every other key.
- */
-export function elementCommand(
-  event: KeyLike,
-  typing: boolean,
-): ElementCommand | null {
-  if (typing) return null;
-  const mod = event.ctrlKey || event.metaKey;
-  const key = event.key.toLowerCase();
-  if (mod && !event.altKey) {
-    if (key === "d") return { kind: "duplicate" };
-    if (key === "c") return { kind: "copy" };
-    if (key === "x") return { kind: "cut" };
-    if (key === "v") return { kind: "paste" };
-    if (key === "a") return { kind: "select-all" };
-    if (key === "l") return { kind: "lock" };
-    // Shift turns a bracket into a brace on US and ABNT2 keyboards alike, so
-    // Ctrl+Shift+] arrives as "}".
-    if (event.key === "]" || event.key === "}")
-      return { kind: "order", to: event.shiftKey ? "front" : "forward" };
-    if (event.key === "[" || event.key === "{")
-      return { kind: "order", to: event.shiftKey ? "back" : "backward" };
-    return null;
-  }
-  if (mod || event.altKey) return null;
-  const step = event.shiftKey ? 10 : 1;
-  if (event.key === "ArrowLeft") return { kind: "nudge", dx: -step, dy: 0 };
-  if (event.key === "ArrowRight") return { kind: "nudge", dx: step, dy: 0 };
-  if (event.key === "ArrowUp") return { kind: "nudge", dx: 0, dy: -step };
-  if (event.key === "ArrowDown") return { kind: "nudge", dx: 0, dy: step };
-  if (event.key === "Delete" || event.key === "Backspace")
-    return { kind: "remove" };
-  if (event.key === "Tab")
-    return { kind: "cycle", direction: event.shiftKey ? -1 : 1 };
-  if (event.key === "Escape") return { kind: "deselect" };
-  return null;
-}
-
 /** Twelfths a focused divider moves for a key, or null when it ignores it. */
 export function dividerStep(event: KeyLike): number | null {
   if (event.ctrlKey || event.metaKey || event.altKey) return null;

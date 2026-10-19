@@ -11,23 +11,18 @@ import {
 import type {
   BlockOf,
   BlockType,
-  ElementOf,
   ProfileLayout,
 } from "@/features/profile/layout/layout-blocks";
-import type { ElementType } from "@/features/profile/layout/layout-canvas";
 import type { ImageSource } from "@/features/profile/layout/profile-layout";
 import {
   blockRequests,
-  elementRequests,
   imageSourceRequest,
   layoutBackgrounds,
   requestKey,
   shapeBlockData,
-  shapeElementData,
   shapeImageSource,
   type BlockDataMap,
   type BlockRequest,
-  type ElementDataMap,
   type ProfileBundle,
   type ResolvedImage,
 } from "@/features/profile/layout/block-data";
@@ -294,33 +289,6 @@ export function useCanvasBlockData<T extends BlockType>(
     (answers: Record<string, unknown>) =>
       shapeBlockData(block, answers, bundle),
     [block, bundle],
-  );
-  return useShapedReads(named, shape);
-}
-
-export type CanvasElementData<T extends ElementType> = Shaped<
-  ElementDataMap[T]
->;
-
-/**
- * An element's data through the same cache: an image its source (a layout
- * media is answered by the bundle itself, with no read), a block element
- * what its block reads, a text and a shape nothing.
- */
-export function useCanvasElementData<T extends ElementType>(
-  element: ElementOf<T>,
-): CanvasElementData<T> {
-  const context = useContext(CanvasDataContext);
-  if (!context) throw new Error("useCanvasElementData outside the canvas");
-  const { bundle } = context;
-  const named = useMemo(
-    () => Object.entries(elementRequests(element, bundle)),
-    [element, bundle],
-  );
-  const shape = useCallback(
-    (answers: Record<string, unknown>) =>
-      shapeElementData(element, answers, bundle),
-    [element, bundle],
   );
   return useShapedReads(named, shape);
 }
