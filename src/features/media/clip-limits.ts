@@ -13,6 +13,13 @@ export const MIN_CLIP_SIDE = 16;
 export const MAX_CLIP_FRAME_RATE = 60;
 /** The longest stretch without a keyframe the server accepts. */
 export const MAX_CLIP_KEYFRAME_INTERVAL_MS = 2_500;
+/** How far the declared duration may be from where the timestamps end. */
+export const CLIP_DURATION_TOLERANCE_MS = 250;
+/**
+ * The longest a track may wait for the other at the start of an MP4 (an
+ * empty edit): what an encoder's start offsets and AAC priming add up to.
+ */
+export const MAX_CLIP_START_DELAY_MS = 250;
 
 /**
  * Why the server refuses a clip, as the native module throws it and the

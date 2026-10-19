@@ -12,16 +12,16 @@ described by their owners (`docs/operations/square-blob-media.md`).
 A Clip is compressed in the browser before it is uploaded, by
 `src/features/media/clip-encoder/`:
 
-| File                       | Holds                                                                                    |
-| -------------------------- | ---------------------------------------------------------------------------------------- |
-| `clip-encoder.ts`          | `canEncodeClips()` and `encodeClip(file, options)`, the page's side                      |
-| `clip-encoder.worker.ts`   | the module Worker: Mediabunny 1.61.2 over WebCodecs                                      |
-| `clip-plan.ts`             | `planClip`, `chooseClipCodec`, `shrinkVideoBitrate`, `clipPosterMs`: pure, unit-tested   |
-| `clip-rules.ts`            | the limits, `clipRuleBroken` and `clipResultBroken`, named with the server probe's codes |
-| `clip-bitstream.ts`        | the VP9 keyframe header and the H.264 `avcC`, SPS and NAL units, read as the probe does  |
-| `clip-mp4.ts`              | the MP4 layout the probe takes: brands, no fragments, edit lists, declared duration      |
-| `clip-encoder-protocol.ts` | the options, the result and the worker's messages                                        |
-| `clip-encoder-text.ts`     | states and refusals in pt-BR, English and Spanish, for the upload form                   |
+| File                       | Holds                                                                                   |
+| -------------------------- | --------------------------------------------------------------------------------------- |
+| `clip-encoder.ts`          | `canEncodeClips()` and `encodeClip(file, options)`, the page's side                     |
+| `clip-encoder.worker.ts`   | the module Worker: Mediabunny 1.61.2 over WebCodecs                                     |
+| `clip-plan.ts`             | `planClip`, `chooseClipCodec`, `shrinkVideoBitrate`, `clipPosterMs`: pure, unit-tested  |
+| `clip-rules.ts`            | the encoder's limits, `clipRuleBroken` and `clipResultBroken`, in the probe's codes     |
+| `clip-bitstream.ts`        | the VP9 keyframe header and the H.264 `avcC`, SPS and NAL units, read as the probe does |
+| `clip-mp4.ts`              | the MP4 layout the probe takes: brands, no fragments, edit lists, declared duration     |
+| `clip-encoder-protocol.ts` | the options, the result and the worker's messages                                       |
+| `clip-encoder-text.ts`     | states and refusals in pt-BR, English and Spanish, for the upload form                  |
 
 The page starts one worker per clip with
 `new Worker(new URL("./clip-encoder.worker.ts", import.meta.url), { type: "module" })`,
@@ -49,8 +49,13 @@ a clip is encoded.
 
 ### Limits and the size table
 
-The limits are constants in `clip-rules.ts`, for the route and the probe to
-share:
+The server's limits and refusal codes have one copy,
+`src/features/media/clip-limits.ts`, which the upload route, the server's
+pipeline and the encoder read; `clip-limits.test.mts` holds it equal to the
+native module's constants (`media-native/core/src/clip.rs`) and the encoder's
+rules to it. `clip-rules.ts` takes those from there and adds only what is the
+encoder's own (the sanitize margin, the target size, the trim's defaults and
+slack):
 
 - at most 60 s; the trim opens on the first 30 s, and stops 100 ms short of
   60 s because encoders end on whole frames and packets (a 20 s cut measured
