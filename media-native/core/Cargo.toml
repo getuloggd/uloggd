@@ -1,0 +1,12 @@
+[package]
+name = "uloggd-media-core"
+version = "0.1.0"
+description = "Clip validation, metadata-free remuxing and keyframe decoding for uloggd's Clips: no Node, HTTP or database code."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+uloggd-vpx-sys = { path = "../vpx-sys" }
+openh264 = { version = "0.9.9", default-features = false, features = ["source"] }
+shiguredo_mp4 = "2026.5.0"

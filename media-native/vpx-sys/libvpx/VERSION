@@ -1,0 +1,3 @@
+libvpx v1.17.0 (6df3ec34557879fff673706f4a1d9fbd0f3a6f0e), https://github.com/webmproject/libvpx
+configure --target=generic-gnu --disable-vp8 --disable-vp9-encoder --enable-vp9-decoder --disable-examples --disable-tools --disable-docs --disable-unit-tests --disable-postproc --disable-vp9-postproc --disable-multithread --disable-vp9-highbitdepth --disable-webm-io --disable-libyuv --disable-install-bins --disable-install-libs --size-limit=1920x1920
+vendored by media-native/vpx-sys/vendor-libvpx.sh

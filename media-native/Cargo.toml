@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["vpx-sys", "core", "node"]
+
+[workspace.package]
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+# The module ships inside the deploy archive, which has a 100 MiB ceiling:
+# no debug information and symbols stripped. Panics unwind so the Node-API
+# layer turns one into a JavaScript error instead of ending the process.
+[profile.release]
+codegen-units = 1
+lto = "thin"
+debug = 0
+strip = "symbols"

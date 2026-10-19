@@ -1,0 +1,19 @@
+{
+  "name": "@uloggd/media-native",
+  "version": "0.1.0",
+  "private": true,
+  "description": "uloggd-media for Node.js: clip validation, metadata-free remuxing and keyframe decoding (Node-API adapter over uloggd-media-core).",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "uloggd-media.*.node"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/native.test.mjs"
+  }
+}

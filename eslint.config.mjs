@@ -22,6 +22,8 @@ const eslintConfig = defineConfig([
     // Written by napi-rs on every build of the Qirvox module.
     "qirvox/node/index.d.ts",
     "qirvox/node/node_modules/**",
+    // The Rust build of uloggd-media.
+    "media-native/target/**",
     // The SDK's build output, and the developers' starter project, which
     // depends on the published package and has its own toolchain.
     "packages/arcade-sdk/dist/**",
@@ -39,6 +41,7 @@ const eslintConfig = defineConfig([
       "scripts/catalog/catalog-runtime.cjs",
       // A Node-API module loads only through require().
       "qirvox/node/index.js",
+      "media-native/node/index.js",
     ],
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
