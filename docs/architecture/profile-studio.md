@@ -42,11 +42,15 @@ undo history, its selection).
 Nothing in a layout is a URL. An image is a reference the renderer resolves
 through the owner's own reads: a **layout media** the owner uploaded for
 their layout (`media`, by public id; the upload pipeline and its quota are
-the media feature's, see `database.md`), one of the owner's **screenshots**
-(`screenshot`, by public id, veiled when it is a spoiler or sensitive, as the
-galleries veil it) or a game's **cover** from the catalogue (`cover`, by
-slug). A reference to somebody else's picture, or to one that is gone,
-resolves to nothing. The image block takes the same union in `config.source`
+the media feature's, see `database.md`), one of the owner's **shots** from
+the Galeria (`screenshot`, by public id, veiled when it is a spoiler or
+sensitive, as the galleries veil it) or a game's **cover** from the
+catalogue (`cover`, by slug). A reference to somebody else's picture, or to
+one that is gone, resolves to nothing. The Studio offers shots alone, never
+a clip: its picker asks `kind=shots` and drops any clip itself, since a
+replica on the build before the kinds ignores the parameter. A document
+written through the API can still name a clip's public id; it resolves to
+the clip's poster and links to `/clip/<id>`. The image block takes the same union in `config.source`
 (schema 1's `screenshot` field becomes a source of that kind on read), with
 an `alt` the owner writes; a screenshot or a cover has a name of its own to
 fall back on.
@@ -208,8 +212,8 @@ to the registry is a compile error until it can be drawn and edited.
 | `reviews`     | 3   | latest reviews and/or journal entries                      |
 | `activity`    | 1   | the activity stream                                        |
 | `lists`       | 4   | public lists, by kind, by folder, recent or most liked     |
-| `screenshots` | 3   | latest screenshots, spoilers hidden by default             |
-| `image`       | 8   | a layout media, one of the owner's screenshots or a cover  |
+| `screenshots` | 3   | the Galeria's latest shots and clips, spoilers hidden      |
+| `image`       | 8   | a layout media, one of the owner's shots or a cover        |
 | `comments`    | 1   | the comment wall                                           |
 | `text`        | 8   | the owner's Markdown, through the showcase's sanitizer     |
 | `heading`     | 12  | plain text                                                 |
@@ -506,8 +510,8 @@ search and, while the layout is still the default, the templates.
 where a click on the palette puts one. Everything else that takes an image
 (an image block, a section or block background) opens the one image picker
 (`ImagePickerDialog` in `studio-pickers.tsx`, through `PickImage`), with the
-same three sources: the owner's uploads, their screenshots and the
-catalogue's covers by search. Picking answers an `ImageSource`, never a URL.
+same three sources: the owner's uploads, their shots and the catalogue's
+covers by search. Picking answers an `ImageSource`, never a URL.
 
 The media library (`studio-media-library.tsx`, speaking to
 `/api/v1/profile/layout/media` through `layout-media-client.ts`) keeps the
