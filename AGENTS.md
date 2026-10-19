@@ -42,7 +42,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Production and secrets
 
-- `.env.local` holds the PRODUCTION database, Redis and provider credentials, and most scripts load it. `npm run db:apply`, `db:migrate`, `db:backup`, the `catalog:*`, `media:*`, `embeds:*` and `igdb:webhooks:*` scripts act on production: run them only when the user asks for that operation.
+- `.env.local` holds the PRODUCTION database, Redis and provider credentials, and most scripts load it. `npm run db:apply`, `db:migrate`, `db:backup`, the `catalog:*`, `media:*`, `embeds:*` and `igdb:webhooks:*` scripts act on production: run them only when the user asks for that operation. The exceptions are `media:native:build` and `media:native:test`, which only build and test the native media module locally.
 - Tests and local runs go through `scripts/testing/load-test-environment.ts`, which loads `.env.test.local` (local PostgreSQL on 127.0.0.1:5549) and refuses any non-test connection. Never weaken it, never export production URLs or provider credentials into a test run (it withholds `.env.local`'s and refuses copies; test credentials go in `.env.test.local`), and never load `.env.local` before Playwright.
 - Never print, copy or commit a secret. Name the variable, not the value. `NEXT_PUBLIC_*` is public by definition.
 - GitHub currently refuses pushes, so production ships with `npm run deploy:local` (`docs/operations/local-ci-and-deploy.md`) from the owner's workstation, run only when the user asks for a deploy of that commit. No force push.
