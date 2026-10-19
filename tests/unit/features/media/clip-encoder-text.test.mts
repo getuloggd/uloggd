@@ -124,6 +124,11 @@ test("sizes are MB of 1024 x 1024 bytes, one decimal, in the reader's numbers", 
   assert.equal(clipSizeText("en", 6_396_314), "6.1 MB");
   assert.equal(clipSizeText("pt-BR", 6_396_314), "6,1 MB");
   assert.equal(clipSizeText("en", 7 * 1024 * 1024), "7 MB");
+  // Under a megabyte the size is in kilobytes, never "0 MB".
+  assert.equal(clipSizeText("en", 7_574), "7 KB");
+  assert.equal(clipSizeText("pt-BR", 757_400), "740 KB");
+  assert.equal(clipSizeText("es", 12), "1 KB");
+  assert.equal(clipSizeText("en", 1024 * 1024), "1 MB");
   assert.equal(clipEncodeDoneText("pt-BR", 6_396_314), "Pronto, 6,1 MB");
   assert.equal(clipEncodeDoneText("es", 6_396_314), "Listo, 6,1 MB");
   for (const lang of LANGS) assert.ok(clipEncodeAbortedText(lang).length > 0);
