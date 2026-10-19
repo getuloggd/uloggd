@@ -30,10 +30,17 @@ The loopback dispatch request carries that token and the server secret. The
 route verifies an active claim before reading recipient subscriptions and
 constructing a destination through the recipient's ordinary authorization context.
 One read is the exception: a shot or clip removed by moderation is hidden from
-its owner's reads, so the kind its notice names ("Um clip seu foi removido") is
-read as the recipient under `uloggd_backend`'s owner-bound policy
-(`backendOwnedDatabase`), which sees the recipient's own rows and nothing else.
-Without it the notice names the gallery; a failed read never drops the push.
+its owner's reads (only staff see a removed row), so the word its notice uses
+("Um clip seu foi removido") is read as the recipient under `uloggd_backend`
+(`backendOwnedDatabase`). On `screenshots` that role's only policy is the
+owner-bound `backend_owned_screenshots`: the recipient's own rows, whatever
+their state, and nobody else's. Only `moderation_screenshot_removed` makes this
+read, and it reads one column, `media_kind`, of the notification's target. A
+recipient can rewrite their own notification row (every column but
+`recipient_id`) before it is delivered, so the policy, not the row, is what
+bounds the read: at most they learn the kind of an item of their own. It runs
+in its own short transaction after the recipient's. Any failure leaves the word
+out (the notice names the gallery) and never drops the push.
 
 Each dispatch sends to at most 32 devices with four concurrent requests and an
 eight second timeout per request. HTTP 404/410 removes only that recipient's

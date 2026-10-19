@@ -92,6 +92,9 @@ function clipFailure(refusal: ClipRefusal) {
           : "An account may hold 1 GiB of clips. Remove some to publish another.",
         { reason: refusal.code, limit: refusal.limit },
       );
+    // The website answers 503 busy. This API has no 503 code for a route to
+    // raise, and a full clip slot is a wait like any other limit here, so it
+    // is 429 with a short retry_after, as the layout media's busy is.
     case "busy":
       return new ApiFailure(
         "rate_limited",
@@ -228,12 +231,15 @@ export const POST = apiRoute({
         "Send multipart/form-data with the picture in `image` or the clip in `video`.",
       );
 
-    // A picture's body is the largest this route takes, so it is the limit
-    // checked before the form is read; a clip's file is held to its own.
+    // The kind is only known once the form is read, so the limit checked
+    // before it is a picture's, the larger body this route takes; a clip's
+    // file is held to its own 7 MiB after (upload-size.ts).
     if (declaresBodyOver(request, IMAGE_UPLOAD_BODY_BYTES))
-      throw new ApiFailure("invalid_request", "image must be under 15 MB.", {
-        reason: "too_large",
-      });
+      throw new ApiFailure(
+        "invalid_request",
+        "The upload must be under 15 MB: a picture up to 15 MB, a clip up to 7 MB.",
+        { reason: "too_large" },
+      );
     const form = await request.formData().catch(() => null);
     if (!form) throw new ApiFailure("invalid_request", "That is not a form.");
 
@@ -276,14 +282,14 @@ export const POST = apiRoute({
       );
 
     // The key's own allowance is counted in requests; this one is counted in
-    // pictures, and it is the one that matters here, because a picture costs
-    // processing and storage rather than a row. It is the website's ceiling,
-    // applied to the same account from the other direction.
+    // shots and clips together, and it is the one that matters here, because
+    // a file costs processing and storage rather than a row. It is the
+    // website's ceiling, applied to the same account from the other direction.
     const recent = await publishedThisHour(db, identity.profileId);
     if (recent >= PER_HOUR)
       throw new ApiFailure(
         "rate_limited",
-        `An account may publish ${PER_HOUR} pictures an hour.`,
+        `An account may publish ${PER_HOUR} shots and clips an hour.`,
         { retry_after: 3600 },
       );
 

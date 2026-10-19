@@ -78,7 +78,38 @@ export function newMediaKey(
   if (!MEDIA_KEY.test(key)) throw new Error("invalid media key");
   return key;
 }
-export function createBlobStore(backend: BlobTransport, bucket: string) {
+/**
+ * Keeps a key whose compensating delete failed, for a later retry. The
+ * application passes the delete queue (square-blob.ts); without one, or
+ * when it fails too, the key is logged as `media.upload.orphan`.
+ */
+export type RetainMedia = (key: string, owner: string) => Promise<void>;
+export function createBlobStore(
+  backend: BlobTransport,
+  bucket: string,
+  retain?: RetainMedia,
+) {
+  /**
+   * Deletes a key an upload that failed may have left, which no row will
+   * name. Only failures reach it, so a stored upload waits for nothing; a
+   * delete that fails hands the key to `retain` instead of leaving it in
+   * Blob for good.
+   */
+  async function discard(key: string, userId: string) {
+    try {
+      await backend.send(
+        new DeleteObjectCommand({ Bucket: bucket, Key: key }),
+        { abortSignal: AbortSignal.timeout(10_000) },
+      );
+    } catch {
+      try {
+        if (!retain) throw new Error("no retry queue");
+        await retain(key, userId);
+      } catch {
+        console.error("media.upload.orphan", { key });
+      }
+    }
+  }
   async function upload(
     file: StoredMediaInput,
     userId: string,
@@ -112,11 +143,7 @@ export function createBlobStore(backend: BlobTransport, bucket: string) {
         name: error instanceof Error ? error.name : "unknown",
       });
       // A timeout may follow an accepted upload. Compensate without overwriting another UUID.
-      await backend
-        .send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), {
-          abortSignal: AbortSignal.timeout(10_000),
-        })
-        .catch(() => {});
+      await discard(key, userId);
       throw error;
     }
   }
@@ -126,7 +153,7 @@ export function createBlobStore(backend: BlobTransport, bucket: string) {
      * A clip's video, poster and thumbnail, side by side. All three or
      * none: when one fails, the ones already stored are deleted (each failed
      * one compensated itself) and the first error is thrown. A delete that
-     * fails too is logged with its key, the one orphan an operator may meet.
+     * fails too leaves its key to `retain`, like the failed one's own.
      */
     async uploadClip(clip: StoredClipInput, userId: string) {
       const parts = ["video", "poster", "thumbnail"] as const;
@@ -138,12 +165,7 @@ export function createBlobStore(backend: BlobTransport, bucket: string) {
         await Promise.all(
           settled.map(async (result) => {
             if (result.status !== "fulfilled") return;
-            const key = result.value.key;
-            await backend
-              .send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), {
-                abortSignal: AbortSignal.timeout(10_000),
-              })
-              .catch(() => console.error("media.upload.orphan", { key }));
+            await discard(result.value.key, userId);
           }),
         );
         throw failed.reason;

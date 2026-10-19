@@ -7,6 +7,7 @@ import {
   type StoredClipInput,
   type StoredImageInput,
 } from "./blob-storage-core";
+import { apiPool } from "@/server/db/pool";
 import type { UserImageKind } from "@/server/media/user-image";
 export { newMediaKey } from "./blob-storage-core";
 let client: S3Client | undefined;
@@ -34,25 +35,46 @@ function storage() {
   }));
 }
 const bucket = () => process.env.SQUARE_BLOB_BUCKET || "public";
+/**
+ * Where an upload that failed leaves a key it could not delete: the same
+ * queue rollbackMedia fills (media-cleanup.ts, which imports this module, so
+ * the insert is repeated here rather than imported). drainMediaCleanup and
+ * `npm run media:cleanup` retry it; no row names such a key, so the drain
+ * deletes it.
+ */
+async function queueFailedDelete(key: string, owner: string) {
+  await apiPool().query(
+    "insert into public.media_delete_queue(storage_key,profile_id) values($1,$2) on conflict(storage_key) do nothing",
+    [key, owner],
+  );
+}
 export async function uploadImage(
   image: StoredImageInput,
   userId: string,
   kind: UserImageKind,
   backend: BlobTransport = storage(),
 ) {
-  return createBlobStore(backend, bucket()).upload(image, userId, kind);
+  return createBlobStore(backend, bucket(), queueFailedDelete).upload(
+    image,
+    userId,
+    kind,
+  );
 }
 /**
  * A processed clip's video, poster and thumbnail under `clips/<owner>/`,
- * all three or none (blob-storage-core.ts). The caller rolls the three keys
- * back (media-cleanup.ts, rollbackMedia) when the row is not written.
+ * all three or none (blob-storage-core.ts), a file it could not delete left
+ * in the queue. The caller rolls the three keys back (media-cleanup.ts,
+ * rollbackMedia) when the row is not written.
  */
 export async function uploadClip(
   clip: StoredClipInput,
   userId: string,
   backend: BlobTransport = storage(),
 ) {
-  return createBlobStore(backend, bucket()).uploadClip(clip, userId);
+  return createBlobStore(backend, bucket(), queueFailedDelete).uploadClip(
+    clip,
+    userId,
+  );
 }
 /** Deletes an owned key under any of this application's prefixes, clips included. */
 export async function removeImage(

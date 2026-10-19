@@ -43,11 +43,14 @@ import {
   GALLERY_ACCEPT,
   GALLERY_BATCH_MAX,
   batchCounts,
+  clipEncodeRequest,
   clipSignature,
+  draftHeir,
   editable,
   galleryFileKind,
   galleryHref,
   galleryUploadReducer,
+  hasOwnAudience,
   landingAfterRun,
   newGalleryItem,
   publishable,
@@ -61,6 +64,7 @@ import {
 import {
   batchSummary,
   galleryRefusalText,
+  gallerySendingDiscardText,
   publishLabel,
   type GalleryRefusal,
 } from "./gallery-upload-text";
@@ -147,6 +151,7 @@ export function ScreenshotStudioForm({
   lang,
   onCancel,
   onDirtyChange,
+  onDiscardTextChange,
   draft = null,
 }: {
   game: { id: number; slug: string; name: string };
@@ -157,6 +162,12 @@ export function ScreenshotStudioForm({
    * published. The dialog asks before closing while it is.
    */
   onDirtyChange?: (dirty: boolean) => void;
+  /**
+   * What that question should say instead of its usual words, while an item
+   * is being sent (`gallerySendingDiscardText`): closing stops the browser's
+   * side only, and the server may still publish it. Null for the usual words.
+   */
+  onDiscardTextChange?: (text: string | null) => void;
   draft?: ComposerDraft<ScreenshotDraftPayload> | null;
 }) {
   const t = uiText(lang);
@@ -208,11 +219,15 @@ export function ScreenshotStudioForm({
   const addresses = useRef(new Set<string>());
   const unmounted = useRef(false);
   const encoderAsked = useRef(false);
-  // A draft saved before its picture could go up: its words wait for the
-  // first picture added, which then belongs to the draft.
-  const draftWords = useRef(
+  // A draft with no picture in the batch waits for the first shot added,
+  // which then belongs to it: one saved before its picture could go up, whose
+  // words that shot takes, or one whose picture was removed here.
+  const draftWaits = useRef<Partial<ScreenshotDraftPayload> | null>(
     draft && !draft.image_url ? (draft.payload ?? null) : null,
   );
+  // Files being taken in, from their arrival until the browser's check on
+  // them has ended.
+  const taking = useRef(false);
   useEffect(() => {
     itemsRef.current = items;
     countRef.current = items.length;
@@ -246,6 +261,21 @@ export function ScreenshotStudioForm({
   }, [dirty]);
   useEffect(() => () => dirtyChange.current?.(false), []);
 
+  const discardTextChange = useRef(onDiscardTextChange);
+  useEffect(() => {
+    discardTextChange.current = onDiscardTextChange;
+  });
+  const sending = items.find((item) => item.status.phase === "sending");
+  const discardText = gallerySendingDiscardText(
+    lang,
+    sending?.kind ?? null,
+    items.some((item) => item !== sending && item.status.phase !== "published"),
+  );
+  useEffect(() => {
+    discardTextChange.current?.(discardText);
+  }, [discardText]);
+  useEffect(() => () => discardTextChange.current?.(null), []);
+
   // A run that has ended: one item published goes to its page.
   useEffect(() => {
     if (run || !finishedRef.current) return;
@@ -272,9 +302,30 @@ export function ScreenshotStudioForm({
     );
   }
 
+  /**
+   * Whether files arriving now are turned away: while others are still being
+   * taken in, or the check's dialog is up. A paste or a drop reaches the
+   * form behind that dialog (a portal's events bubble to the form), and a
+   * second batch would start a second check on the one dialog, which then
+   * closes when the first ends, leaving the second publishable before its
+   * own check has marked anything.
+   */
+  function refusingFiles() {
+    return taking.current || screening.state.status !== "idle";
+  }
+
   /** Takes files however they arrived: picked, dropped or pasted. */
   async function addFiles(files: File[]) {
-    if (!files.length) return;
+    if (!files.length || refusingFiles()) return;
+    taking.current = true;
+    try {
+      await takeFiles(files);
+    } finally {
+      taking.current = false;
+    }
+  }
+
+  async function takeFiles(files: File[]) {
     const refused: GalleryRefusal[] = [];
     const candidates: { file: File; kind: "shot" | "clip" }[] = [];
     for (const file of files) {
@@ -309,9 +360,9 @@ export function ScreenshotStudioForm({
       const address = URL.createObjectURL(file);
       addresses.current.add(address);
       const item = newGalleryItem(file, kind, address);
-      const words = draftWords.current;
+      const words = draftWaits.current;
       if (!words || kind !== "shot") return item;
-      draftWords.current = null;
+      draftWaits.current = null;
       setDraftKey(item.key);
       return {
         ...item,
@@ -380,6 +431,17 @@ export function ScreenshotStudioForm({
     queueRef.current = queueRef.current.filter((queued) => queued !== key);
     if (addresses.current.delete(item.previewUrl))
       URL.revokeObjectURL(item.previewUrl);
+    // The draft's own picture removed: the draft stays, without it, for the
+    // first shot still listed, or else the next one added. That shot is
+    // saved or published with the draft as a swapped picture always was, its
+    // own file going up, and publishing it clears the draft rather than
+    // leaving it behind with the picture taken out here.
+    if (key === draftKey) {
+      const heir = draftHeir(itemsRef.current, key);
+      setDraftKey(heir);
+      setImageInDraft(false);
+      draftWaits.current = heir ? null : {};
+    }
     dispatch({ type: "remove", key });
   }
 
@@ -521,7 +583,6 @@ export function ScreenshotStudioForm({
         const capabilities = await canEncodeClips().catch(() => null);
         if (signal.aborted) return null;
         const trims = capabilities?.canEncode !== false;
-        const known = item.clip.durationMs !== null;
         const signature = clipSignature(item.clip, trims);
         let encoded =
           item.encoded?.signature === signature ? item.encoded : null;
@@ -532,14 +593,7 @@ export function ScreenshotStudioForm({
             status: { phase: "compressing", state: "reading", progress: 0 },
           });
           const result = await encodeClip(item.file, {
-            ...(trims && known
-              ? {
-                  startMs: item.clip.startMs,
-                  endMs: item.clip.endMs,
-                  removeAudio: item.clip.removeAudio,
-                }
-              : {}),
-            ...(known ? { posterMs: item.clip.posterMs } : {}),
+            ...clipEncodeRequest(item.clip, trims),
             signal,
             onProgress: (progress, state) =>
               dispatch({
@@ -661,6 +715,10 @@ export function ScreenshotStudioForm({
   const single =
     items.length === 1 && items[0].kind === "shot" && editable(items[0]);
   const footerButton = "max-sm:flex-1";
+  // The batch's settings are named as the batch's once a card can differ
+  // from them: several items, or one that kept its own after the others
+  // were removed.
+  const perItem = items.length > 1 || items.some(hasOwnAudience);
 
   const pickerText = (
     <>
@@ -688,16 +746,18 @@ export function ScreenshotStudioForm({
       data-dragging={dragging || undefined}
       // A file dropped anywhere on the form is taken (a full batch says so),
       // never left to the browser, which would open it in place of the page.
+      // While files are refused (`refusingFiles`), a drop is not offered.
       onDragEnter={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
-        setDragging(true);
+        if (!refusingFiles()) setDragging(true);
       }}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
-        event.dataTransfer.dropEffect = "copy";
-        setDragging(true);
+        const refusing = refusingFiles();
+        event.dataTransfer.dropEffect = refusing ? "none" : "copy";
+        setDragging(!refusing);
       }}
       onDragLeave={(event) => {
         // Leaving for a child of the form is still over the form.
@@ -867,7 +927,7 @@ export function ScreenshotStudioForm({
         <section
           className="grid min-w-0 gap-3"
           aria-label={
-            items.length > 1
+            perItem
               ? tri(
                   lang,
                   "Para todos os itens",
@@ -877,7 +937,7 @@ export function ScreenshotStudioForm({
               : undefined
           }
         >
-          {items.length > 1 && (
+          {perItem && (
             <header className="grid gap-0.5">
               <strong className="text-12 font-semibold text-fg">
                 {tri(
@@ -897,7 +957,16 @@ export function ScreenshotStudioForm({
               </span>
             </header>
           )}
-          <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+          {/* Held while items are sent: the loop reads them per item, so a
+              change mid-run would reach only the items not sent yet, and
+              the batch would go out mixed under one value. The selects take
+              no `disabled` of their own; the fieldset turns their buttons
+              off natively. */}
+          <fieldset
+            disabled={busy}
+            className="m-0 grid min-w-0 gap-3 border-0 p-0 sm:grid-cols-2 sm:items-end"
+            data-gallery-shared
+          >
             <ShotSelectField label={t.visibility}>
               <VisibilitySelect
                 value={visibility}
@@ -918,7 +987,7 @@ export function ScreenshotStudioForm({
                 lang={lang}
               />
             </ShotSelectField>
-          </div>
+          </fieldset>
         </section>
       )}
 

@@ -153,9 +153,12 @@ test.describe("the gallery", () => {
     await expect(preview).not.toHaveAttribute("src", /./);
     expect(asked).not.toContain("webm");
 
-    await tile
-      .getByRole("button", { name: "Assistir ao clip de E2E Game 01" })
-      .hover();
+    // Its length is in its name: the label replaces the pill's own words.
+    const button = tile.getByRole("button", {
+      name: "Assistir ao clip de E2E Game 01, duração 0:03",
+      exact: true,
+    });
+    await button.hover();
     await expect(preview).toHaveAttribute("data-clip-preview", "playing", {
       timeout: 10_000,
     });
@@ -821,6 +824,150 @@ test.describe("the gallery", () => {
     ).toHaveCount(0);
     await expect(main.locator(".screenshot-game + p")).toHaveText(
       "a shot whose file is gone",
+    );
+  });
+
+  /**
+   * A clip whose video went missing from storage. Its page's player is in
+   * the server's HTML and starts loading before the page hydrates, and React
+   * does not replay a media error that fired before it was listening: the
+   * page kept the browser's dead player on the poster. The scripts are held
+   * back here so the 404 lands first, and the page must still say so.
+   */
+  test("a clip whose file is gone says so on its page, even before it hydrates", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const owner = await createAccount("galclipgone");
+    accounts.push(owner);
+    const clip = await giveClip(owner, {
+      game: 1,
+      description: "a clip whose file is gone",
+    });
+    const asked = await serveClipMedia(page, { missing: ["webm"] });
+    // Whether the video's error came before React had the element.
+    await page.addInitScript(() => {
+      document.addEventListener(
+        "error",
+        (event) => {
+          const node = event.target;
+          const seen = window as unknown as { clipErrorEarly?: boolean };
+          if (!(node instanceof HTMLVideoElement) || "clipErrorEarly" in seen)
+            return;
+          seen.clipErrorEarly = !Object.keys(node).some((key) =>
+            key.startsWith("__reactFiber$"),
+          );
+        },
+        true,
+      );
+    });
+    await page.route("**/_next/static/chunks/**", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      await route.continue();
+    });
+
+    await page.goto(`/pt-BR/clip/${clip.public_id}`);
+    const main = page.locator('main.screenshot-page[data-kind="clip"]');
+    const gone = main.getByText("Este clip não está mais disponível.");
+    await expect(gone).toBeVisible({ timeout: 30_000 });
+    expect(asked).toContain("webm");
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { clipErrorEarly?: boolean }).clipErrorEarly,
+      ),
+      "the video failed after hydration: the race was not reproduced",
+    ).toBe(true);
+    // The player's 16:9 frame, so the page moves nothing, and no player.
+    const frame = await gone.locator("..").boundingBox();
+    expect(Math.abs(frame!.width / frame!.height - 16 / 9)).toBeLessThan(0.02);
+    await expect(main.locator("video")).toHaveCount(0);
+    await expect(main.locator(".screenshot-game + p")).toHaveText(
+      "a clip whose file is gone",
+    );
+  });
+
+  test("a clip whose file is gone says so in the viewer", async ({ page }) => {
+    test.setTimeout(90_000);
+    const owner = await createAccount("galviewgone");
+    accounts.push(owner);
+    const clip = await giveClip(owner, {
+      game: 1,
+      description: "gone from the viewer",
+    });
+    await serveClipMedia(page, { missing: ["webm"] });
+
+    await page.goto(`/pt-BR/gallery/${owner.username}?kind=clips`);
+    await dismissConsent(page);
+    const tile = page.locator('.screenshot-gallery-slot[data-kind="clip"]');
+    await expect(tile).toHaveCount(1, { timeout: 30_000 });
+    await tile
+      .getByRole("button", { name: "Assistir ao clip de E2E Game 01" })
+      .click();
+    const viewer = page.getByRole("dialog", { name: "Clip de E2E Game 01" });
+    const stage = viewer.locator('.media-lightbox-stage[data-media="video"]');
+    // In the clip page's words, rather than a dead player on the poster.
+    await expect(stage).toContainText("Este clip não está mais disponível.", {
+      timeout: 15_000,
+    });
+    await expect(stage.locator("video")).toHaveCount(0);
+    // Its page is still a press away: the words and the thread are there.
+    await expect(
+      viewer.getByRole("link", { name: "Abrir a página do clip" }),
+    ).toHaveAttribute("href", `/pt-BR/clip/${clip.public_id}`);
+  });
+
+  /**
+   * While the replicas are replaced one at a time, a replica on the build
+   * before clips drops `kind` from the query and answers every item, without
+   * the per-kind counts: the Clips tab filled with all of them under "N
+   * clips encontrados". Each tab keeps its own kind, and says no number it
+   * does not have.
+   */
+  test("an answer from the build before clips keeps each tab to its kind", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const owner = await createAccount("galroll");
+    accounts.push(owner);
+    await giveScreenshot(owner, { game: 1, description: "a still" });
+    await giveScreenshot(owner, { game: 2, description: "another still" });
+    await giveClip(owner, { game: 3, description: "a clip" });
+    await serveClipMedia(page);
+    await page.route(
+      `**/api/v1/profiles/${owner.username}/screenshots?**`,
+      async (route) => {
+        const url = new URL(route.request().url());
+        url.searchParams.delete("kind");
+        const response = await route.fetch({ url: url.href });
+        const body = await response.json();
+        delete body.shot_count;
+        delete body.clip_count;
+        await route.fulfill({ response, json: body });
+      },
+    );
+
+    await page.goto(`/pt-BR/gallery/${owner.username}`);
+    const tabs = page.getByRole("navigation", { name: "Shots e clips" });
+    const heading = page.locator("[data-pagination-start] h2");
+    const tiles = page.locator(".screenshot-gallery-slot");
+    const clipTiles = page.locator(
+      '.screenshot-gallery-slot[data-kind="clip"]',
+    );
+    await expect(tiles).toHaveCount(2, { timeout: 30_000 });
+    await expect(clipTiles).toHaveCount(0);
+    await expect(heading).toHaveText("Shots");
+    await expect(tabs.getByRole("link", { name: /^Shots/ })).toHaveText(
+      "Shots",
+    );
+
+    await tabs.getByRole("link", { name: /^Clips/ }).click();
+    await expect(page).toHaveURL(/[?&]kind=clips\b/);
+    await expect(clipTiles).toHaveCount(1, { timeout: 30_000 });
+    await expect(tiles).toHaveCount(1);
+    await expect(heading).toHaveText("Clips");
+    await expect(tabs.getByRole("link", { name: /^Clips/ })).toHaveText(
+      "Clips",
     );
   });
 

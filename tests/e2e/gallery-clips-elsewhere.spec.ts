@@ -1,18 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import {
   canSignIn,
   createAccount,
   destroyAccount,
   fileReport,
   fixtureQuery,
+  giveClip,
   giveScreenshot,
   makeStaff,
   signIn,
   type TestAccount,
 } from "./fixtures/account";
+import { serveClipMedia } from "./fixtures/clip-media";
 import {
   createBlock,
   type ProfileLayout,
@@ -30,64 +30,10 @@ import {
  * /clip/<id>; nothing plays by itself. A moderator judges the video itself,
  * so the case plays it, from the key its target carries.
  *
- * The test environment has no Blob, so every stored media address is
- * answered here: a poster, a thumbnail or a shot with a picture, a video
- * with a tiny real VP9 + Opus WebM from media-native/fixtures.
+ * The test environment has no Blob: clips are the rows the pipeline writes
+ * (`giveClip`), and their files are answered from the fixture clips
+ * (`serveClipMedia`), as in the gallery's own specs.
  */
-
-/** A stored media key's path: a clip's three files, or a shot's picture. */
-const MEDIA_PATH =
-  /^\/(clips|screenshots)\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(avif|webp|webm)$/;
-
-const POSTER =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#3a5f8f"/></svg>';
-
-async function serveClipMedia(page: Page) {
-  const video = await readFile(
-    path.join(process.cwd(), "media-native/fixtures/vp9-opus.webm"),
-  );
-  await page.route(
-    (url) => MEDIA_PATH.test(url.pathname),
-    (route) =>
-      route.request().url().endsWith(".webm")
-        ? route.fulfill({ contentType: "video/webm", body: video })
-        : route.fulfill({ contentType: "image/svg+xml", body: POSTER }),
-  );
-}
-
-/**
- * A clip row as the media pipeline writes one: a poster, its thumbnail and
- * a WebM under the owner's clips/ prefix, three keys of their own.
- */
-async function giveClip(
-  account: TestAccount,
-  options: { game: number; description: string; durationMs: number },
-) {
-  const key = (extension: string) =>
-    `clips/${account.id}/${randomUUID()}.${extension}`;
-  const [row] = await fixtureQuery<{ id: string; public_id: string }>(
-    account,
-    `insert into public.screenshots
-       (profile_id, igdb_id, game_slug, width, height, description,
-        visibility, media_kind, image_url, thumbnail_url, thumbnail_width,
-        thumbnail_height, video_url, video_container, video_codec,
-        audio_codec, duration_ms, video_bytes, frame_rate)
-     values ($1, $2, $3, 1280, 720, $4, 'PUBLIC', 'video', $5, $6, 640, 360,
-             $7, 'webm', 'vp9', 'opus', $8, 120000, 30)
-     returning id, public_id`,
-    [
-      account.id,
-      900000 + options.game,
-      `e2e-game-${options.game}`,
-      options.description,
-      key("avif"),
-      key("webp"),
-      key("webm"),
-      options.durationMs,
-    ],
-  );
-  return row;
-}
 
 /** The cookie banner arrives after hydration and covers the foot of the page. */
 async function dismissCookies(page: Page) {
@@ -142,6 +88,15 @@ test.describe("clips outside the gallery", () => {
       ...extra,
     });
     await serveClipMedia(page);
+    // The shot's picture, which the clips' fixture does not answer.
+    await page.route(
+      /\/screenshots\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.avif$/,
+      (route) =>
+        route.fulfill({
+          path: "tests/e2e/fixtures/clip-poster.avif",
+          contentType: "image/avif",
+        }),
+    );
     await page.route(
       (url) =>
         url.pathname === "/api/v1/activity" &&
@@ -300,8 +255,94 @@ test.describe("clips outside the gallery", () => {
       "href",
       `/pt-BR/clip/${clip.public_id}`,
     );
-    await expect(
-      view.getByRole("button", { name: "Remover clip" }),
-    ).toBeVisible();
+
+    // Taken down as a clip: the case's own removal, confirmed, closes the
+    // case, and the decided case says what came down.
+    await view.getByRole("button", { name: "Remover clip" }).click();
+    const dialog = page.locator("[data-moderation-dialog]");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: /^remover$/i }).click();
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await expect(row).toBeHidden({ timeout: 15_000 });
+    const [stored] = await fixtureQuery<{ removed: boolean }>(
+      offender,
+      "select deleted_at is not null as removed from public.screenshots where profile_id = $1 and id = $2",
+      [offender.id, clip.id],
+    );
+    expect(stored.removed).toBe(true);
+    await page.goto(
+      `/pt-BR/moderation?status=RESOLVED&find=${offender.username}`,
+    );
+    await page
+      .locator("[data-case-key]:visible")
+      .filter({ hasText: offender.username })
+      .locator("[data-case-row]")
+      .click();
+    const decided = page.locator("[data-case-detail]:visible");
+    await expect(decided).toContainText("Clip removido", { timeout: 15_000 });
+    await expect(decided.locator("video")).toHaveCount(0);
+  });
+
+  /**
+   * A covered clip is judged inside the site's sensitive cover, a disclosure
+   * the moderator can close again. Closing it hid the clip and left it
+   * playing, and sounding, out of sight.
+   */
+  test("a covered clip in its case stops when its cover is closed", async ({
+    page,
+    context,
+  }) => {
+    test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+    const offender = await createAccount("clipcover");
+    accounts.push(offender);
+    const reporter = await createAccount("clipcoverrep");
+    accounts.push(reporter);
+    const moderator = await createAccount("clipcovermod");
+    accounts.push(moderator);
+    moderators.add(moderator.id);
+    await makeStaff(moderator);
+    const clip = await giveClip(offender, {
+      game: 4,
+      description: "Um clip sensível denunciado",
+      sensitive: true,
+    });
+    await fileReport(reporter, offender, {
+      reason: "SPAM",
+      contentType: "SCREENSHOT",
+      contentId: clip.id,
+    });
+    await signIn(context, moderator);
+    await serveClipMedia(page);
+    await page.goto(`/pt-BR/moderation?find=${offender.username}`);
+    await dismissCookies(page);
+    const row = page
+      .locator("[data-case-key]:visible")
+      .filter({ hasText: offender.username });
+    await expect(row).toContainText(/Clip de /, { timeout: 15_000 });
+    await row.locator("[data-case-row]").click();
+    const view = page.locator("[data-case-detail]:visible");
+    await expect(view).toBeVisible({ timeout: 15_000 });
+
+    const cover = view.locator('details[data-cover="sensitive"]');
+    const video = cover.locator("video[data-moderation-clip]");
+    await expect(cover).toContainText("Conteúdo sensível");
+    await expect(video).toBeHidden();
+    await cover.locator("summary").click();
+    await expect(video).toBeVisible();
+    // Looped, so the fixture's three seconds cannot end and pause it alone.
+    await video.evaluate((node: HTMLVideoElement) => {
+      node.muted = true;
+      node.loop = true;
+      return node.play();
+    });
+    expect(await video.evaluate((node: HTMLVideoElement) => node.paused)).toBe(
+      false,
+    );
+
+    await cover.locator("summary").click();
+    await expect(video).toBeHidden();
+    await expect
+      .poll(() => video.evaluate((node: HTMLVideoElement) => node.paused))
+      .toBe(true);
   });
 });

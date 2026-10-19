@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ExternalLink,
   Play,
+  VideoOff,
   X,
   ZoomIn,
   ZoomOut,
@@ -74,6 +75,71 @@ export function youtubeEmbedUrl(id: string) {
 /** The frame YouTube publishes for every video, at a size a tile can use. */
 export function youtubePosterUrl(id: string) {
   return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+}
+
+/** The two formats a clip can be, as `canPlayType` asks about them. */
+const CLIP_TYPES = {
+  webm: 'video/webm; codecs="vp9"',
+  mp4: 'video/mp4; codecs="avc1.640028"',
+} as const;
+
+/** A clip's format, from its file's address (`clips/<owner>/<uuid>.webm`). */
+export function clipContainer(url: string) {
+  const extension = /\.(webm|mp4)(?:[?#]|$)/i.exec(url)?.[1]?.toLowerCase();
+  return extension === "webm" || extension === "mp4" ? extension : null;
+}
+
+/**
+ * Why a clip's video would not load: its file is gone, or this browser
+ * cannot play its format. A browser without the clip's codec answers like a
+ * missing file; asking it which it is keeps "no longer available" for a
+ * clip that really is gone. Shared by the clip's page and the viewer, so
+ * both say the same thing about the same file.
+ */
+export function clipFailure(
+  video: Pick<HTMLVideoElement, "canPlayType">,
+  container: "webm" | "mp4" | null | undefined,
+): "gone" | "unplayable" {
+  const known = container ? CLIP_TYPES[container] : null;
+  return known && video.canPlayType(known) === "" ? "unplayable" : "gone";
+}
+
+/**
+ * What a clip that cannot be played says in its player's place: no longer
+ * available (with the clip page's mark), or not playable in this browser,
+ * since the clip is there. Over the whole of its frame, in the page's
+ * colours.
+ */
+export function ClipFailed({
+  why,
+  lang,
+}: {
+  why: "gone" | "unplayable";
+  lang: UiLang;
+}) {
+  return (
+    <div
+      className="absolute inset-0 grid place-content-center justify-items-center gap-2 p-6 text-center text-12 text-muted"
+      data-clip-failed={why}
+    >
+      {why === "gone" && <VideoOff size={22} aria-hidden />}
+      <p className="m-0 max-w-80">
+        {why === "gone"
+          ? tri(
+              lang,
+              "Este clip não está mais disponível.",
+              "This clip is no longer available.",
+              "Este clip ya no está disponible.",
+            )
+          : tri(
+              lang,
+              "Este navegador não consegue tocar este clip. Tente em outro navegador ou atualize este.",
+              "This browser cannot play this clip. Try another browser, or update this one.",
+              "Este navegador no puede reproducir este clip. Prueba otro navegador o actualiza este.",
+            )}
+      </p>
+    </div>
+  );
 }
 
 /**
@@ -161,6 +227,15 @@ export function MediaLightbox({
   // the dialog's closing transition keeps it mounted, and playing, for a
   // moment after it has been dismissed.
   const player = useRef<HTMLVideoElement>(null);
+  // A clip whose file would not load, by its id: its stage says so, in the
+  // clip page's words, rather than opening a dead player on the poster. The
+  // viewer only renders in the browser, so the player's own error is heard.
+  const [failedClip, setFailedClip] = useState<{
+    id: string;
+    why: "gone" | "unplayable";
+  } | null>(null);
+  const clipFailed =
+    current?.videoUrl && failedClip?.id === current.id ? failedClip.why : null;
   // A set that mixes pictures and videos is walked as "media"; one of
   // pictures only keeps the words it always had.
   const mixed = items.some((item) => item.youtubeId || item.videoUrl);
@@ -518,19 +593,32 @@ export function MediaLightbox({
                   stops it) instead of handing the next clip a player that
                   is still running. No autoplay: the viewer opens on the
                   poster, and the reader plays it. */}
-              <video
-                key={current.id}
-                ref={player}
-                className="absolute inset-0 size-full bg-transparent object-contain"
-                src={current.videoUrl}
-                poster={current.url}
-                width={current.width}
-                height={current.height}
-                controls
-                playsInline
-                preload="metadata"
-                aria-label={current.alt ?? title}
-              />
+              {clipFailed ? (
+                <ClipFailed why={clipFailed} lang={lang} />
+              ) : (
+                <video
+                  key={current.id}
+                  ref={player}
+                  className="absolute inset-0 size-full bg-transparent object-contain"
+                  src={current.videoUrl}
+                  poster={current.url}
+                  width={current.width}
+                  height={current.height}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  aria-label={current.alt ?? title}
+                  onError={(event) =>
+                    setFailedClip({
+                      id: current.id,
+                      why: clipFailure(
+                        event.currentTarget,
+                        clipContainer(current.videoUrl ?? ""),
+                      ),
+                    })
+                  }
+                />
+              )}
             </div>
           ) : (
             <div

@@ -9,7 +9,11 @@ import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
-import { ClipDuration, ClipPlayMark } from "@/components/shared/clip-marks";
+import {
+  ClipDuration,
+  ClipPlayMark,
+  clipDurationText,
+} from "@/components/shared/clip-marks";
 import { ShotCover, useShotReveal } from "./shot-reveal";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -70,6 +74,17 @@ export function ScreenshotLightbox({
   const [revealed, setRevealed] = useState(false);
   const veiled = spoilers && !revealed;
   const clip = Boolean(video);
+  // The label replaces what the button holds, so the length pill's own
+  // words ("Duração 0:42") are said here or not at all.
+  const duration = clipDurationText(video?.durationMs);
+  const length = duration
+    ? tri(
+        lang,
+        `, duração ${duration}`,
+        `, duration ${duration}`,
+        `, duración ${duration}`,
+      )
+    : "";
 
   return (
     <>
@@ -79,7 +94,7 @@ export function ScreenshotLightbox({
         data-context-action="image"
         onClick={() => (veiled ? setRevealed(true) : setActive(0))}
         aria-haspopup={veiled ? undefined : "dialog"}
-        aria-label={
+        aria-label={`${
           veiled
             ? clip
               ? tri(
@@ -107,7 +122,7 @@ export function ScreenshotLightbox({
                   "Open shot full screen",
                   "Abrir shot a pantalla completa",
                 )
-        }
+        }${length}`}
         className={cn(
           "group relative mt-1 block w-full max-w-120 overflow-hidden rounded-10 bg-inset p-0 text-left outline-1 -outline-offset-1 outline-white/9 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
           veiled || clip ? "cursor-pointer" : "cursor-zoom-in",

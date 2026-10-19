@@ -173,8 +173,9 @@ export async function POST(request: Request) {
   const stale = staleViewer(request, user.id);
   if (stale) return stale;
 
-  // The largest body this route takes is a picture's, so that is the limit
-  // checked before the form is read; a clip's own, smaller, is its file's.
+  // The kind is only known once the form is read, so the limit checked
+  // before it is a picture's, the larger body this route takes; a clip's
+  // file is held to its own 7 MiB after (upload-size.ts).
   if (declaresBodyOver(request, IMAGE_UPLOAD_BODY_BYTES))
     return Response.json({ error: "transport_too_large" }, { status: 413 });
   const input = await request.formData().catch(() => null);

@@ -194,6 +194,9 @@ export function GameLogActions({
   // first, rather than throwing it away on Escape or a stray click on the
   // backdrop.
   const [entryDirty, setEntryDirty] = useState(false);
+  // The gallery form's own words for closing while an item is being sent,
+  // which the server may still publish; null for the usual question.
+  const [entryDiscardText, setEntryDiscardText] = useState<string | null>(null);
   const [discard, setDiscard] = useState<{ proceed: () => void } | null>(null);
   function guardEntry(proceed: () => void) {
     if ((dayEditor || mode === "screenshot") && entryDirty)
@@ -690,7 +693,13 @@ export function GameLogActions({
           }
         />
       </div>
-      <UnsavedChangesGuard dirty={open && entryDirty} lang={lang} />
+      <UnsavedChangesGuard
+        dirty={open && entryDirty}
+        lang={lang}
+        message={
+          mode === "screenshot" ? (entryDiscardText ?? undefined) : undefined
+        }
+      />
       <Dialog.Root
         open={open}
         onOpenChange={(next) => {
@@ -902,6 +911,7 @@ export function GameLogActions({
                 lang={lang}
                 onCancel={() => guardEntry(() => setOpen(false))}
                 onDirtyChange={setEntryDirty}
+                onDiscardTextChange={setEntryDiscardText}
                 draft={
                   initialDraft?.kind === "screenshot"
                     ? (initialDraft as ComposerDraft<ScreenshotDraftPayload>)
@@ -1398,6 +1408,11 @@ export function GameLogActions({
                 if (!next) setDiscard(null);
               }}
               lang={lang}
+              description={
+                mode === "screenshot"
+                  ? (entryDiscardText ?? undefined)
+                  : undefined
+              }
               onDiscard={() => {
                 const proceed = discard?.proceed;
                 setDiscard(null);

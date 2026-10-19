@@ -234,5 +234,23 @@ How it works:
   "Ver na galeria" (`/gallery?kind=shots|clips`).
 - **Closing** while an item is not yet published asks first (the composer's
   `DiscardChangesDialog`), and `UnsavedChangesGuard` covers leaving the page.
+  While an item is being sent the question says so
+  (`gallerySendingDiscardText`, through `onDiscardTextChange`): closing aborts
+  only the browser's request, and the server may still publish it, so the
+  member checks the gallery before sending it again.
+- **What the dialog shows is what is sent.** "Remover áudio" always reaches the
+  encoder, even while the video's length is unknown (only the cut waits for
+  it); where nothing encodes, a source with sound is then refused rather than
+  sent with it. A card keeps its own audience on screen as long as it has one,
+  even once it is the only card. The batch's visibility and comments are held
+  while items are sent, so a batch never mixes what the dialog shows as one.
+- **Files wait for the browser check.** While a batch is being taken in or the
+  check's dialog is open, a paste or a drop is refused, since a second check
+  would replace the first one's verdict.
+- **A draft follows its picture.** Removing the reopened draft's picture
+  passes the draft to the next shot listed (or the next one added), which goes
+  up with the draft's id, so publishing clears it.
+- `clip-frames.ts` ends every wait on its hidden video when the item is
+  removed, so one removed clip never holds the other clips' filmstrips.
 - The answer's `kind` is optional (a replica on the build before clips answers
   `{ id }` alone), read as the kind sent.

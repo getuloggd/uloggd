@@ -13,7 +13,9 @@ import {
  * "Publicar na galeria", from a game page: a shot and a real clip in one
  * batch, the clip trimmed, given a poster and its audio removed, compressed
  * in the browser (headless Chromium has WebCodecs with VP9 in software) and
- * sent one after the other.
+ * sent one after the other. Then the edges: a clip whose length the page
+ * never reads still loses its sound, files pasted while the picture check
+ * is up are turned away, and a card left alone keeps its own visibility.
  *
  * The upload route is faked with `page.route`, since the test environment
  * has no Blob credentials: the shot goes up, the clip is refused as busy
@@ -108,6 +110,40 @@ async function fakeUploads(
     },
   );
   return () => call;
+}
+
+/** Pastes pictures one after another, as a capture tool leaves each on the clipboard. */
+function pasteFiles(page: Page, files: { name: string; bytes: Buffer }[]) {
+  return page.evaluate(
+    (pasted) => {
+      for (const { name, data } of pasted) {
+        const transfer = new DataTransfer();
+        transfer.items.add(
+          new File([new Uint8Array(data)], name, { type: "image/jpeg" }),
+        );
+        document.body.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData: transfer,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }
+    },
+    files.map(({ name, bytes }) => ({ name, data: [...bytes] })),
+  );
+}
+
+/** The sent clip's bytes, read back from the page. */
+async function sentClip(page: Page, index: number) {
+  return Buffer.from(
+    await page.evaluate(
+      async (at) => [
+        ...new Uint8Array(await window.__gallerySentBlobs[at].arrayBuffer()),
+      ],
+      index,
+    ),
+  );
 }
 
 async function openComposer(page: Page) {
@@ -242,8 +278,28 @@ test.describe("gallery upload", () => {
       await expect(dialog.locator("[data-gallery-summary]")).toContainText(
         "Publicando 2 de 2",
       );
+      // The batch's settings are held while items go: a change now would
+      // reach only the items not sent yet.
+      const shared = dialog.locator("[data-gallery-shared]");
+      await expect(shared.getByRole("combobox")).toHaveCount(2);
+      for (const select of await shared.getByRole("combobox").all())
+        await expect(select).toBeDisabled();
+      // Closing now says the clip on its way may be posted all the same,
+      // so a second try after reopening is not a surprise.
+      await page.keyboard.press("Escape");
+      const confirm = page.getByRole("dialog", {
+        name: "Descartar as alterações?",
+      });
+      await expect(confirm).toContainText(
+        "O clip que já está sendo enviado pode ser publicado mesmo assim.",
+      );
+      await confirm.getByRole("button", { name: "Continuar editando" }).click();
+      await expect(confirm).toBeHidden();
       release();
       await expect(clip).toHaveAttribute("data-phase", "failed");
+      await expect(
+        shared.getByRole("combobox", { name: "Visibilidade" }),
+      ).toBeEnabled();
       await expect(clip).toContainText(
         "Estamos processando muitos clips agora.",
       );
@@ -311,11 +367,7 @@ test.describe("gallery upload", () => {
       }
       expect(clipRetry.video).toEqual(clipSent.video);
 
-      const bytes = Buffer.from(
-        await page.evaluate(async () => [
-          ...new Uint8Array(await window.__gallerySentBlobs[1].arrayBuffer()),
-        ]),
-      );
+      const bytes = await sentClip(page, 1);
       const probe = await serverProbe();
       if (probe) {
         const facts = probe(bytes);
@@ -425,6 +477,170 @@ test.describe("gallery upload", () => {
       await confirm.getByRole("button", { name: "Continuar editando" }).click();
       await expect(clip).toBeVisible();
       await expect(dialog).toBeVisible();
+    } finally {
+      await destroyAccount(owner);
+    }
+  });
+
+  test("a clip whose length is never read still loses its sound, and pictures wait for the check", async ({
+    page,
+    context,
+  }) => {
+    const owner = await createAccount("galleryau");
+    try {
+      await signIn(context, owner);
+      await record(page);
+      // A video the page cannot measure: a phone's browser that reads
+      // nothing until it plays, or one that cannot preview the file. The
+      // encoder reads the file in its own worker all the same.
+      await page.addInitScript(() => {
+        Object.defineProperty(HTMLMediaElement.prototype, "duration", {
+          configurable: true,
+          get: () => Number.NaN,
+        });
+      });
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await fakeUploads(page, [
+        { status: 201, body: { id: "e2e-clip-2", kind: "clip" }, hold: held },
+      ]);
+
+      const dialog = await openComposer(page);
+      await dialog.locator('input[type="file"]').setInputFiles({
+        name: "run.webm",
+        mimeType: "video/webm",
+        buffer: await readFile(FIXTURE_CLIP),
+      });
+      const clip = dialog.locator('[data-gallery-item="clip"]');
+      await expect(clip).toHaveCount(1);
+      // No length, so no timeline; the sound can still be removed.
+      await expect(clip.locator("[data-clip-timeline]")).toHaveCount(0);
+
+      // Two pictures pasted at once, then one while the check's dialog is
+      // up: only the first is taken, under one check.
+      const logo = await readFile("public/logo.jpg");
+      await pasteFiles(page, [
+        { name: "first.jpg", bytes: logo },
+        { name: "second.jpg", bytes: logo },
+      ]);
+      const check = page.getByRole("dialog", {
+        name: "Não deu para verificar",
+      });
+      await expect(check).toBeVisible({ timeout: 20_000 });
+      await pasteFiles(page, [{ name: "third.jpg", bytes: logo }]);
+      await check.getByRole("button", { name: "Entendi" }).last().click();
+      await expect(check).toBeHidden();
+      const shots = dialog.locator('[data-gallery-item="shot"]');
+      await expect(shots).toHaveCount(1);
+      await expect(shots).toContainText("first.jpg");
+      await dialog.getByRole("button", { name: "Remover first.jpg" }).click();
+      await expect(shots).toHaveCount(0);
+
+      const mute = clip.getByRole("switch", { name: "Remover áudio" });
+      await mute.click();
+      await expect(mute).toHaveAttribute("aria-checked", "true");
+      await dialog.getByRole("button", { name: "Publicar clip" }).click();
+      await expect(clip).toHaveAttribute("data-phase", "sending", {
+        timeout: 60_000,
+      });
+
+      const sent = await page.evaluate(() => window.__gallerySent);
+      expect(sent).toHaveLength(1);
+      expect(["video/webm", "video/mp4"]).toContain(
+        (sent[0].video as { type: string }).type,
+      );
+      const bytes = await sentClip(page, 0);
+      const probe = await serverProbe();
+      if (probe) {
+        expect(probe(bytes).audioCodec).toBeNull();
+      } else {
+        test.info().annotations.push({
+          type: "probe",
+          description:
+            "uloggd-media did not load here; the tracks were read by name",
+        });
+        // The fixture's Opus track, by its WebM or MP4 codec name.
+        for (const codec of ["A_OPUS", "Opus", "mp4a"])
+          expect(bytes.includes(Buffer.from(codec, "latin1")), codec).toBe(
+            false,
+          );
+      }
+      release();
+      await expect(page).toHaveURL(/\/pt-BR\/clip\/e2e-clip-2$/, {
+        timeout: 20_000,
+      });
+    } finally {
+      await destroyAccount(owner);
+    }
+  });
+
+  test("a card left alone keeps its own visibility, shown and sent", async ({
+    page,
+    context,
+  }) => {
+    const owner = await createAccount("galleryvis");
+    try {
+      await signIn(context, owner);
+      await record(page);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await fakeUploads(page, [
+        { status: 201, body: { id: "e2e-shot-2", kind: "shot" }, hold: held },
+      ]);
+
+      const dialog = await openComposer(page);
+      const logo = await readFile("public/logo.jpg");
+      await dialog.locator('input[type="file"]').setInputFiles([
+        { name: "a.jpg", mimeType: "image/jpeg", buffer: logo },
+        { name: "b.jpg", mimeType: "image/jpeg", buffer: logo },
+      ]);
+      const check = page.getByRole("dialog", {
+        name: "Não deu para verificar",
+      });
+      await expect(check).toBeVisible({ timeout: 20_000 });
+      await check.getByRole("button", { name: "Entendi" }).last().click();
+      await expect(check).toBeHidden();
+
+      // The batch private, b public on its own.
+      const shared = dialog.locator("[data-gallery-shared]");
+      await shared.getByRole("combobox", { name: "Visibilidade" }).click();
+      await page.getByRole("option", { name: "Privado", exact: true }).click();
+      const b = dialog.locator('[data-gallery-item="shot"]', {
+        hasText: "b.jpg",
+      });
+      await b.getByRole("button", { name: /^Privado · / }).click();
+      await b.getByRole("combobox", { name: "Visibilidade" }).click();
+      await page.getByRole("option", { name: "Público", exact: true }).click();
+      await expect(b).toContainText("Só deste item");
+
+      // a removed, b still says what it goes out as.
+      await dialog.getByRole("button", { name: "Remover a.jpg" }).click();
+      await expect(dialog.locator('[data-gallery-item="shot"]')).toHaveCount(1);
+      await expect(b).toContainText("Só deste item");
+      await expect(
+        b.getByRole("button", { name: /^Público · / }),
+      ).toBeVisible();
+      await expect(dialog).toContainText("Para todos os itens");
+      await expect(
+        shared.getByRole("combobox", { name: "Visibilidade" }),
+      ).toContainText("Privado");
+
+      await dialog.getByRole("button", { name: "Publicar shot" }).click();
+      await expect(b).toHaveAttribute("data-phase", "sending", {
+        timeout: 30_000,
+      });
+      await expect
+        .poll(() => page.evaluate(() => window.__gallerySent.length))
+        .toBe(1);
+      const [sent] = await page.evaluate(() => window.__gallerySent);
+      expect(sent).toMatchObject({
+        visibility: "PUBLIC",
+        commentsScope: "EVERYONE",
+      });
+      release();
+      await expect(page).toHaveURL(/\/pt-BR\/shot\/e2e-shot-2$/, {
+        timeout: 20_000,
+      });
     } finally {
       await destroyAccount(owner);
     }

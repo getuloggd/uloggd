@@ -30,7 +30,18 @@ export function ownedDatabase<T>(
   );
 }
 
-/** Only server media/import services use this role, scoped by verified identity and RLS. */
+/**
+ * `uloggd_backend` with an owner's identity. It has no RLS bypass and inherits
+ * nothing from `uloggd_authenticated`, so it sees only what the owner-bound
+ * `backend_owned_*` policies give it (0106: the owner's screenshots, drafts,
+ * diary images and imports, in any state, for every command) and what its own
+ * grants and functions allow. Use it only with an identity the server
+ * established, never one taken from a request body: the session (account
+ * deletion, the Steam and Twitch callbacks), the media and import uploader,
+ * and a claimed push job's recipient (one removed screenshot's `media_kind`,
+ * docs/operations/web-push.md). The callback runs fixed queries; a new caller
+ * names itself here.
+ */
 export function backendOwnedDatabase<T>(
   owner: Exclude<Owner, null>,
   run: (database: DomainDatabase) => Promise<T>,

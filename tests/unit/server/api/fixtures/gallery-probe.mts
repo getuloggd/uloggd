@@ -145,8 +145,12 @@ mock.module("@/server/api/owner", {
   },
 });
 
-/** The row the insert returns, from the values it was given. */
-function returned(values: Record<string, unknown>) {
+/**
+ * The row the insert stores, by column name: the values it was given and the
+ * table's defaults for the rest. `returning` answers only what its caller
+ * projects from it.
+ */
+function stored(values: Record<string, unknown>): Record<string, unknown> {
   return {
     id: values.id,
     public_id: "Gal1ery0K9",
@@ -174,6 +178,25 @@ function returned(values: Record<string, unknown>) {
     video_bytes: values.videoBytes ?? null,
   };
 }
+/**
+ * What Drizzle's `returning(projection)` answers: each projected column,
+ * under the projection's key, and nothing else, so a column the media
+ * records forget to return is missing here as it would be from the database.
+ */
+function projected(
+  row: Record<string, unknown>,
+  projection: Record<string, { name: string }> | undefined,
+) {
+  if (!projection)
+    throw new Error("the fake insert answers a projected returning() only");
+  return Object.fromEntries(
+    Object.entries(projection).map(([key, column]) => {
+      if (!(column.name in row))
+        throw new Error(`the fake insert does not hold ${column.name}`);
+      return [key, row[column.name]];
+    }),
+  );
+}
 /** The Drizzle client the media records use, as far as they use it. */
 const records = {
   select: () => records,
@@ -187,9 +210,9 @@ const records = {
     values: (values: Record<string, unknown>) => {
       inserted.push(values);
       return {
-        returning: async () => {
+        returning: async (projection?: Record<string, { name: string }>) => {
           if (scenario.insert) throw scenario.insert;
-          return [returned(values)];
+          return [projected(stored(values), projection)];
         },
       };
     },
@@ -715,6 +738,12 @@ answers.apiHourly = await post(
   collection.POST,
   API,
   { ...apiFields, video: webm() },
+  { hourly: 20 },
+);
+answers.apiShotHourly = await post(
+  collection.POST,
+  API,
+  { ...apiFields, image: png() },
   { hourly: 20 },
 );
 answers.apiBody = await run(collection.POST, API, {

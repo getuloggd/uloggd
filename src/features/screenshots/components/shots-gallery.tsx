@@ -39,7 +39,11 @@ import { getMediaUrl } from "@/features/media/media-url";
 import { visibilityLabel } from "@/features/privacy/visibility";
 import { requestXpRefresh } from "@/features/profile/xp-feedback";
 import { ShotsWorkspaceControls } from "./shots-workspace-controls";
-import { ClipDuration, ClipPlayMark } from "@/components/shared/clip-marks";
+import {
+  ClipDuration,
+  ClipPlayMark,
+  clipDurationText,
+} from "@/components/shared/clip-marks";
 import { ClipPreview, useClipPreviews } from "./clip-preview";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ShotsBodySkeleton } from "@/components/shared/workspace-body-skeletons";
@@ -299,6 +303,15 @@ function GalleryTile({
   const covered = shot.contains_spoilers || shot.sensitive;
   const veiled = covered && !revealed;
   const videoUrl = clip ? getMediaUrl(shot.video_url) : null;
+  const duration = clip ? clipDurationText(shot.duration_ms) : "";
+  const length = duration
+    ? tri(
+        lang,
+        `, duração ${duration}`,
+        `, duration ${duration}`,
+        `, duración ${duration}`,
+      )
+    : "";
   const visibility =
     shot.visibility && shot.visibility !== "PUBLIC"
       ? ` (${visibilityLabel(shot.visibility, lang)})`
@@ -361,6 +374,8 @@ function GalleryTile({
           !veiled && (clip ? "cursor-pointer" : "cursor-zoom-in"),
           ringClass,
         )}
+        // The clip's length too: the label replaces what the button holds,
+        // so the pill's "Duração 0:42" was never read out.
         aria-label={`${
           veiled
             ? shot.sensitive
@@ -403,7 +418,7 @@ function GalleryTile({
                   `View shot from ${name} full screen`,
                   `Ver shot de ${name} a pantalla completa`,
                 )
-        }${visibility}`}
+        }${length}${visibility}`}
         onClick={() => (veiled ? onReveal() : onOpen())}
         // A preview follows a mouse or a pen, and the keyboard's focus; a
         // finger's touch is a press, never a hover.
@@ -547,7 +562,8 @@ function GalleryTile({
  * worth landing on. `games=1` brings the catalogue entries with the rows, so
  * one read draws the grid rather than two that cannot overlap. A replica on
  * the build before clips answers without the kind, its counts or any clip:
- * a tab then shows no number, and its items read as shots.
+ * a tab then shows no number, its items read as shots, and the Clips tab
+ * keeps none of them.
  *
  * Each tile draws the item's small WebP (the whole picture when it has none,
  * or when the small one fails to load, and the unavailable state when
@@ -601,8 +617,24 @@ export function ShotsGallery({
     { keepPrevious: true },
   );
 
-  const list = gallery.payload?.data ?? [];
-  const matching = gallery.payload?.matching ?? 0;
+  // A replica on the build before clips answers without the per-kind counts
+  // and ignores `kind`, so its page holds every item, and the Clips tab
+  // filled with all of them: each tab keeps only its own kind (a missing
+  // kind is a shot). Its `matching` counts every item, so it is said only
+  // when nothing was left out; otherwise the heading names the tab without
+  // a number, and the pager offers no pages it cannot vouch for.
+  const unsorted =
+    typeof gallery.payload?.shot_count !== "number" &&
+    typeof gallery.payload?.clip_count !== "number";
+  const answered = gallery.payload?.data ?? [];
+  const list = unsorted
+    ? answered.filter((shot) => isClip(shot) === clips)
+    : answered;
+  const known =
+    !unsorted || list.length === answered.length
+      ? (gallery.payload?.matching ?? 0)
+      : null;
+  const matching = known ?? list.length;
   const gamesById = new Map(
     (gallery.payload?.catalog ?? []).map((game) => [game.id, game]),
   );
@@ -893,19 +925,23 @@ export function ShotsGallery({
         data-pagination-start
       >
         <h2 className="m-0 text-17 font-[630] tracking-[-0.03em] text-fg sm:text-19">
-          {clips
-            ? tri(
-                lang,
-                `${matching} ${matching === 1 ? "clip encontrado" : "clips encontrados"}`,
-                `${matching} ${matching === 1 ? "clip found" : "clips found"}`,
-                `${matching} ${matching === 1 ? "clip encontrado" : "clips encontrados"}`,
-              )
-            : tri(
-                lang,
-                `${matching} ${matching === 1 ? "shot encontrado" : "shots encontrados"}`,
-                `${matching} ${matching === 1 ? "shot found" : "shots found"}`,
-                `${matching} ${matching === 1 ? "shot encontrado" : "shots encontrados"}`,
-              )}
+          {known === null
+            ? clips
+              ? t.clips
+              : t.shots
+            : clips
+              ? tri(
+                  lang,
+                  `${matching} ${matching === 1 ? "clip encontrado" : "clips encontrados"}`,
+                  `${matching} ${matching === 1 ? "clip found" : "clips found"}`,
+                  `${matching} ${matching === 1 ? "clip encontrado" : "clips encontrados"}`,
+                )
+              : tri(
+                  lang,
+                  `${matching} ${matching === 1 ? "shot encontrado" : "shots encontrados"}`,
+                  `${matching} ${matching === 1 ? "shot found" : "shots found"}`,
+                  `${matching} ${matching === 1 ? "shot encontrado" : "shots encontrados"}`,
+                )}
         </h2>
         <p className="m-0 hidden max-w-110 text-right text-10 leading-[1.55] text-muted md:block">
           {clips

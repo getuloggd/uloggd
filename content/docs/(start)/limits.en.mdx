@@ -39,10 +39,12 @@ wait for it once instead of backing off blindly.
 
 ## The other ceiling
 
-Publishing a picture is counted twice: once against the key's `write`
-allowance, which counts requests, and once against twenty pictures an hour per
-account, which counts pictures. The second is the one that binds, because a
-picture costs processing and storage rather than a row.
+Publishing to the gallery is counted twice: once against the key's `write`
+allowance, which counts requests, and once against twenty shots and clips an
+hour per account, which counts what was published. The second is the one that
+binds, because a shot or a clip costs processing and storage rather than a row.
+A clip also counts against ten clips per 24 hours and the 300 clips (1 GiB) an
+account may hold.
 
 Arcade's actions have limits of their own, per account and per app, in the
 [Arcade limits table](/developers/docs/resources/arcade#limits).

@@ -560,6 +560,15 @@ export function ReportTarget({
             <SensitiveCover
               sensitive={cover && Boolean(video || target.image_url)}
               lang={lang}
+              // Closing the cover hides the clip, and a hidden clip that
+              // went on playing went on sounding: it stops with the cover.
+              onToggle={(event) => {
+                if (event.currentTarget.open) return;
+                for (const clip of event.currentTarget.querySelectorAll(
+                  "video",
+                ))
+                  clip.pause();
+              }}
             >
               {image}
             </SensitiveCover>

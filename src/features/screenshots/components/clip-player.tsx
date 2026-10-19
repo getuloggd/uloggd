@@ -2,21 +2,19 @@
 
 import Image from "next/image";
 import { Eye } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
+import {
+  ClipFailed,
+  clipFailure,
+} from "@/features/media/components/media-lightbox";
 import { ShotCover, useShotReveal } from "./shot-reveal";
 import { ShotUnavailable } from "./screenshot-lightbox";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
-
-/** The two formats a clip can be, as `canPlayType` asks about them. */
-const PLAYABLE = {
-  webm: 'video/webm; codecs="vp9"',
-  mp4: 'video/mp4; codecs="avc1.640028"',
-} as const;
 
 /**
  * The player at the top of a clip's page: the clip in a 16:9 frame (a
@@ -36,7 +34,8 @@ const PLAYABLE = {
  * card comes and goes with the player.
  *
  * A video that cannot be loaded is the page's "no longer available" state;
- * one this browser cannot play says so instead, since the clip is there.
+ * one this browser cannot play says so instead, since the clip is there
+ * (`clipFailure`, which the viewer asks too).
  */
 export function ClipPlayer({
   url,
@@ -72,6 +71,22 @@ export function ClipPlayer({
   const player = useRef<HTMLVideoElement>(null);
   const veiled = spoilers && !revealed;
   const waiting = gated && !revealed;
+
+  // The player the server drew starts loading before the page hydrates, and
+  // React does not replay a media error that fired before it was listening:
+  // a shared link whose file is gone kept the browser's dead player on the
+  // poster. So the player there at mount is asked once how it went, and a
+  // failure it already had takes the same turn as one heard later. A player
+  // drawn after mount (behind a veil or the cover) is listened to from the
+  // start.
+  useEffect(() => {
+    const video = player.current;
+    if (
+      video &&
+      (video.error || video.networkState === video.NETWORK_NO_SOURCE)
+    )
+      setFailed(clipFailure(video, container));
+  }, [container]);
 
   if (failed === "gone") {
     const gone = <ShotUnavailable lang={lang} clip />;
@@ -128,16 +143,7 @@ export function ClipPlayer({
           />
         </button>
       ) : waiting ? null : failed === "unplayable" ? (
-        <div className="absolute inset-0 grid place-content-center justify-items-center gap-2 p-6 text-center text-12 text-muted">
-          <p className="m-0 max-w-80">
-            {tri(
-              lang,
-              "Este navegador não consegue tocar este clip. Tente em outro navegador ou atualize este.",
-              "This browser cannot play this clip. Try another browser, or update this one.",
-              "Este navegador no puede reproducir este clip. Prueba otro navegador o actualiza este.",
-            )}
-          </p>
-        </div>
+        <ClipFailed why="unplayable" lang={lang} />
       ) : (
         <video
           ref={player}
@@ -150,17 +156,9 @@ export function ClipPlayer({
           playsInline
           preload="metadata"
           aria-label={alt}
-          onError={(event) => {
-            // A browser without the clip's codec answers like a missing
-            // file; asking it which it is keeps "no longer available" for
-            // a clip that really is gone.
-            const known = container ? PLAYABLE[container] : null;
-            setFailed(
-              known && event.currentTarget.canPlayType(known) === ""
-                ? "unplayable"
-                : "gone",
-            );
-          }}
+          onError={(event) =>
+            setFailed(clipFailure(event.currentTarget, container))
+          }
         />
       )}
       {spoilers && revealed && (

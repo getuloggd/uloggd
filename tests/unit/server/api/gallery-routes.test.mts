@@ -377,7 +377,24 @@ test("the API refuses a clip with a stable reason beside its error code", async 
     3600,
   );
   assert.equal(hourly.quotaReads, 0);
-  apiRefused(await answer("apiBody"), 400, "invalid_request", "too_large");
+  // The hour counts shots and clips together, and says so on either path.
+  const shotHourly = await answer("apiShotHourly");
+  apiRefused(shotHourly, 429, "rate_limited");
+  assert.deepEqual(shotHourly.uploaded, []);
+  for (const found of [hourly, shotHourly])
+    assert.match(
+      String((found.body!.error as Record<string, unknown>).message),
+      /20 shots and clips an hour/,
+    );
+  // Refused before the form is read, so it cannot say which kind it was.
+  const body = await answer("apiBody");
+  apiRefused(body, 400, "invalid_request", "too_large");
+  const bodyMessage = String(
+    (body.body!.error as Record<string, unknown>).message,
+  );
+  assert.match(bodyMessage, /picture/);
+  assert.match(bodyMessage, /clip/);
+  assert.doesNotMatch(bodyMessage, /^image /);
 
   const shot = await answer("apiShot");
   assert.equal(shot.status, 201, JSON.stringify(shot.body));

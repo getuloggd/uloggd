@@ -26,6 +26,11 @@ test("the limits: a file and its form", () => {
   assert.equal(IMAGE_UPLOAD_BODY_BYTES, 15 * MiB + 256 * 1024);
   assert.equal(CLIP_UPLOAD_BODY_BYTES, 7 * MiB + 256 * 1024);
   assert.equal(CLIP_UPLOAD_BODY_BYTES, 7_340_032 + 262_144);
+  // The screenshot routes check a picture's limit before the form, because
+  // they cannot know the kind until it is read: that is only right while a
+  // clip's body is the smaller. A larger clip limit needs those routes
+  // changed first.
+  assert.ok(CLIP_UPLOAD_BODY_BYTES <= IMAGE_UPLOAD_BODY_BYTES);
 });
 
 test("a declared body over the limit is refused, at the limit it passes", () => {

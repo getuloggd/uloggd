@@ -40,7 +40,9 @@ import { ClipTrimEditor } from "./clip-trim-editor";
 import type { ClipTrim } from "./clip-trim";
 import {
   editable,
+  hasOwnAudience,
   publishedHref,
+  showsOwnAudience,
   type GalleryItem,
   type GalleryItemEdit,
 } from "./gallery-upload-model";
@@ -74,7 +76,10 @@ export function GalleryUploadItem({
   lang: UiLang;
   /** The batch's visibility and comments, which the item follows unless it has its own. */
   shared: { visibility: Visibility; commentsScope: CommunityScope };
-  /** More than one item: each may then differ from the batch. */
+  /**
+   * More than one item: each may then differ from the batch. One that
+   * already differs keeps showing it either way.
+   */
   several: boolean;
   canTrim: boolean;
   onEdit: (edit: GalleryItemEdit) => void;
@@ -248,11 +253,12 @@ export function GalleryUploadItem({
             />
           </div>
 
-          {several && (
+          {showsOwnAudience(item, several) && (
             <ItemAudience
               item={item}
               lang={lang}
               shared={shared}
+              several={several}
               onEdit={onEdit}
             />
           )}
@@ -267,24 +273,28 @@ export function GalleryUploadItem({
 }
 
 /**
- * Who sees this one and who may comment, when the batch holds several: a
- * line saying what applies, which opens onto the two selects. A value set
- * here is the item's own; "Igualar aos outros" hands it back to the batch.
+ * Who sees this one and who may comment, when the batch holds several or
+ * this item has its own (`showsOwnAudience`): a line saying what applies,
+ * which opens onto the two selects. A value set here is the item's own;
+ * "Igualar aos outros" hands it back to the batch.
  */
 function ItemAudience({
   item,
   lang,
   shared,
+  several,
   onEdit,
 }: {
   item: GalleryItem;
   lang: UiLang;
   shared: { visibility: Visibility; commentsScope: CommunityScope };
+  /** Whether other items are listed, for what handing it back is called. */
+  several: boolean;
   onEdit: (edit: GalleryItemEdit) => void;
 }) {
   const t = uiText(lang);
   const [expanded, setExpanded] = useState(false);
-  const own = item.visibility !== null || item.commentsScope !== null;
+  const own = hasOwnAudience(item);
   const visibility = item.visibility ?? shared.visibility;
   const commentsScope = item.commentsScope ?? shared.commentsScope;
   const Mark = VISIBILITY_MARKS[visibility];
@@ -333,7 +343,14 @@ function ItemAudience({
         </span>
       </div>
       {expanded && (
-        <div id={panelId} className="grid gap-3 sm:grid-cols-2 sm:items-end">
+        // Disabled as a group while the item is on its way: the selects
+        // take no `disabled` of their own, and the fieldset turns off their
+        // buttons natively.
+        <fieldset
+          id={panelId}
+          disabled={!open}
+          className="m-0 grid min-w-0 gap-3 border-0 p-0 sm:grid-cols-2 sm:items-end"
+        >
           <ShotSelectField label={t.visibility}>
             <VisibilitySelect
               value={visibility}
@@ -360,15 +377,24 @@ function ItemAudience({
                 className: "justify-self-start sm:col-span-2",
               })}
             >
-              {tri(
-                lang,
-                "Igualar aos outros",
-                "Match the rest",
-                "Igualar al resto",
-              )}
+              {several
+                ? tri(
+                    lang,
+                    "Igualar aos outros",
+                    "Match the rest",
+                    "Igualar al resto",
+                  )
+                : // The others were removed; the batch's settings, under
+                  // "Para todos os itens", are still there to follow.
+                  tri(
+                    lang,
+                    "Usar os de todos os itens",
+                    "Use the settings for every item",
+                    "Usar los de todos los elementos",
+                  )}
             </button>
           )}
-        </div>
+        </fieldset>
       )}
     </div>
   );

@@ -115,11 +115,18 @@ export function DiscardChangesDialog({
   onOpenChange,
   lang,
   onDiscard,
+  description,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   lang: UiLang;
   onDiscard: () => void;
+  /**
+   * What is lost, when the editor knows better than "what you changed": the
+   * gallery's form names an item already being sent, which the server may
+   * still publish.
+   */
+  description?: string;
 }) {
   return (
     <ConfirmDialog
@@ -133,12 +140,15 @@ export function DiscardChangesDialog({
         "Discard your changes?",
         "¿Descartar los cambios?",
       )}
-      description={tri(
-        lang,
-        "O que você mudou aqui ainda não foi salvo e vai se perder.",
-        "What you changed here has not been saved and will be lost.",
-        "Lo que cambiaste aquí todavía no se guardó y se perderá.",
-      )}
+      description={
+        description ??
+        tri(
+          lang,
+          "O que você mudou aqui ainda não foi salvo e vai se perder.",
+          "What you changed here has not been saved and will be lost.",
+          "Lo que cambiaste aquí todavía no se guardó y se perderá.",
+        )
+      }
       cancelLabel={tri(
         lang,
         "Continuar editando",

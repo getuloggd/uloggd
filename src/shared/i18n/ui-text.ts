@@ -135,10 +135,10 @@ const strings = {
   start: ["Início", "Start", "Inicio"],
   finish: ["Fim", "Finish", "Fin"],
   deleting: ["Excluindo…", "Deleting…", "Eliminando…"],
-  // The game page's IGDB pictures. The member's own collection is the Galeria,
-  // whose items are shots and clips in every locale.
+  // The game page's IGDB pictures ("Captura 1"). The member's own collection
+  // is the Galeria, whose items are shots and clips in every locale, so there
+  // is no plural here for anything to reuse for it.
   screenshot: ["Captura", "Screenshot", "Captura"],
-  screenshots: ["Capturas", "Screenshots", "Capturas"],
   gallery: ["Galeria", "Gallery", "Galería"],
   shot: ["Shot", "Shot", "Shot"],
   shots: ["Shots", "Shots", "Shots"],

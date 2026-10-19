@@ -1,5 +1,8 @@
-import type { ClipEncodeResult } from "@/features/media/clip-encoder/clip-encoder-protocol";
-import type { ClipEncodeState } from "@/features/media/clip-encoder/clip-encoder-protocol";
+import type {
+  ClipEncodeOptions,
+  ClipEncodeResult,
+  ClipEncodeState,
+} from "@/features/media/clip-encoder/clip-encoder-protocol";
 import type { CommentScope } from "@/features/privacy/comment-scope";
 import type { Visibility } from "@/features/privacy/visibility";
 import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
@@ -190,6 +193,22 @@ export function editable(item: GalleryItem) {
   return item.status.phase === "ready" || item.status.phase === "failed";
 }
 
+/** Whether an item has its own visibility or comments, apart from the batch's. */
+export function hasOwnAudience(item: GalleryItem) {
+  return item.visibility !== null || item.commentsScope !== null;
+}
+
+/**
+ * Whether a card shows who sees it and who may comment: whenever the batch
+ * holds several, and whenever the item has its own. What a card was given
+ * stays in view after the others are removed, since it is what the item is
+ * published with; clearing it then instead would publish the item with the
+ * batch's setting, which may be more open than the one chosen for it.
+ */
+export function showsOwnAudience(item: GalleryItem, several: boolean) {
+  return several || hasOwnAudience(item);
+}
+
 /** Whether an item is somewhere between the queue and the server's answer. */
 export function inFlight(item: GalleryItem) {
   return (
@@ -306,14 +325,55 @@ export function galleryUploadReducer(
 }
 
 /**
+ * What the encoder is asked for one clip. "Remover áudio" always goes with
+ * it: a video whose length the browser has not read (one it cannot preview,
+ * or a phone that reads nothing until it plays) is still cut to its opening
+ * 30 s and must still lose its sound, and where nothing can encode, the
+ * original is refused rather than sent with the sound it was asked to lose.
+ * The cut goes only where this browser can cut, and the cut and the poster
+ * only once the length is known; before that the encoder takes the opening
+ * and its middle.
+ */
+export function clipEncodeRequest(
+  clip: ClipSettings,
+  canTrim: boolean,
+): Pick<ClipEncodeOptions, "startMs" | "endMs" | "removeAudio" | "posterMs"> {
+  const known = clip.durationMs !== null;
+  return {
+    ...(canTrim && known ? { startMs: clip.startMs, endMs: clip.endMs } : {}),
+    removeAudio: clip.removeAudio,
+    ...(known ? { posterMs: clip.posterMs } : {}),
+  };
+}
+
+/**
  * What a compressed clip depends on: the cut, the sound and whether this
- * browser could cut at all. The poster is not in it, since moving only the
- * poster never needs the video compressed again (`posterForUpload`).
+ * browser could cut at all, as `clipEncodeRequest` asks for them. The poster
+ * is not in it, since moving only the poster never needs the video
+ * compressed again (`posterForUpload`).
  */
 export function clipSignature(clip: ClipSettings, canTrim: boolean) {
-  return canTrim
-    ? `${clip.startMs}-${clip.endMs}-${clip.removeAudio ? "mute" : "sound"}`
-    : "original";
+  const sound = clip.removeAudio ? "mute" : "sound";
+  if (!canTrim) return clip.removeAudio ? `original-${sound}` : "original";
+  return `${clip.startMs}-${clip.endMs}-${sound}`;
+}
+
+/**
+ * Which item a reopened draft goes to when its own picture is removed: the
+ * first shot still listed that has not gone yet, or none, and the next shot
+ * added takes it. A clip never does, since a draft holds a picture; one
+ * already being sent went without it.
+ */
+export function draftHeir(items: GalleryItem[], removed: string) {
+  return (
+    items.find(
+      (item) =>
+        item.key !== removed &&
+        item.kind === "shot" &&
+        item.status.phase !== "published" &&
+        item.status.phase !== "sending",
+    )?.key ?? null
+  );
 }
 
 /** The items a press of "Publicar" sends, in the order they are listed. */

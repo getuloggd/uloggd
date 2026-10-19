@@ -17,7 +17,15 @@ export const FORM_OVERHEAD_BYTES = 256 * 1024;
 /** A 15 MiB picture and its form. */
 export const IMAGE_UPLOAD_BODY_BYTES =
   MAX_IMAGE_INPUT_BYTES + FORM_OVERHEAD_BYTES;
-/** A 7 MiB clip and its form. */
+/**
+ * A 7 MiB clip and its form. No route checks it before the form: the two
+ * screenshot routes take a picture or a clip in the same form and cannot
+ * tell which before reading it, so they check a picture's limit, the larger,
+ * and hold a clip's file to 7 MiB once it is read (the cost of a refused
+ * clip is then a picture's, never more). It stays as the body a clip upload
+ * makes, which the unit test holds under a picture's and the proxy's buffer
+ * (docs/operations/square-blob-media.md, the upload routes).
+ */
 export const CLIP_UPLOAD_BODY_BYTES = MAX_CLIP_BYTES + FORM_OVERHEAD_BYTES;
 
 /**

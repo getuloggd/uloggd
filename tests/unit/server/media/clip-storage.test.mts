@@ -13,6 +13,7 @@ import {
   newMediaKey,
   OWN_MEDIA_PREFIX,
   type BlobTransport,
+  type RetainMedia,
   type StoredClipInput,
 } from "@/integrations/square/blob-storage-core.ts";
 
@@ -78,17 +79,25 @@ test("a video extension exists under clips/ only", () => {
     assert.equal(MEDIA_KEY.test(key), false, key);
 });
 
-function recording(fail?: (command: PutObjectCommand) => boolean) {
+function recording(
+  fail?: (command: PutObjectCommand) => boolean,
+  options: { refuseDeletes?: boolean; retain?: RetainMedia } = {},
+) {
   const commands: Array<PutObjectCommand | DeleteObjectCommand> = [];
   const transport = {
     send: async (command: PutObjectCommand | DeleteObjectCommand) => {
       commands.push(command);
       if (command instanceof PutObjectCommand && fail?.(command))
         throw new Error("timeout");
+      if (command instanceof DeleteObjectCommand && options.refuseDeletes)
+        throw new Error("blob unavailable");
       return {};
     },
   } as unknown as BlobTransport;
-  return { commands, store: createBlobStore(transport, "public") };
+  return {
+    commands,
+    store: createBlobStore(transport, "public", options.retain),
+  };
 }
 
 const clip: StoredClipInput = {
@@ -154,6 +163,88 @@ test("a clip is stored whole or not at all", async () => {
   // The failed poster compensated itself; the video and the thumbnail that
   // were stored are deleted too.
   assert.deepEqual(deletes, puts.map((put) => put.input.Key).sort());
+});
+
+test("a clip whose compensating deletes fail too leaves every key it stored in the queue", async () => {
+  const queue: Array<[string, string]> = [];
+  const { commands, store } = recording(
+    (put) => String(put.input.Key).endsWith(".avif"),
+    {
+      refuseDeletes: true,
+      retain: async (key, queuedOwner) => {
+        queue.push([key, queuedOwner]);
+      },
+    },
+  );
+  // The poster, the second of the three, fails: the answer is still its
+  // error, all or none, whatever the deletes do.
+  await assert.rejects(store.uploadClip(clip, owner), /^Error: timeout$/);
+  const puts = commands
+    .filter((command) => command instanceof PutObjectCommand)
+    .map((command) => String(command.input.Key));
+  const deletes = commands
+    .filter((command) => command instanceof DeleteObjectCommand)
+    .map((command) => String(command.input.Key));
+  assert.equal(puts.length, 3);
+  assert.deepEqual(deletes.sort(), [...puts].sort());
+  // The video and the thumbnail that were stored, and the poster that may
+  // have been accepted before its timeout, wait for drainMediaCleanup.
+  assert.deepEqual(
+    queue.sort(),
+    puts.map((key) => [key, owner] as [string, string]).sort(),
+  );
+});
+
+test("a clip whose compensating deletes succeed, or that is stored whole, queues nothing", async () => {
+  for (const fail of [
+    (put: PutObjectCommand) => String(put.input.Key).endsWith(".avif"),
+    undefined,
+  ]) {
+    const queue: string[] = [];
+    const { commands, store } = recording(fail, {
+      retain: async (key) => {
+        queue.push(key);
+      },
+    });
+    if (fail) await assert.rejects(store.uploadClip(clip, owner), /timeout/);
+    else await store.uploadClip(clip, owner);
+    assert.deepEqual(queue, []);
+    // A stored clip sends its three files and nothing else.
+    if (!fail)
+      assert.ok(
+        commands.every((command) => command instanceof PutObjectCommand),
+      );
+  }
+});
+
+test("a queue that fails too logs the orphan and keeps the upload's own error", async () => {
+  const logged: unknown[][] = [];
+  const error = console.error;
+  console.error = (...args: unknown[]) => void logged.push(args);
+  try {
+    const { commands, store } = recording(
+      (put) => String(put.input.Key).endsWith(".webp"),
+      {
+        refuseDeletes: true,
+        retain: async () => {
+          throw new Error("database unavailable");
+        },
+      },
+    );
+    await assert.rejects(store.uploadClip(clip, owner), /^Error: timeout$/);
+    const puts = commands
+      .filter((command) => command instanceof PutObjectCommand)
+      .map((command) => String(command.input.Key));
+    assert.deepEqual(
+      logged
+        .filter(([event]) => event === "media.upload.orphan")
+        .map(([, detail]) => (detail as { key: string }).key)
+        .sort(),
+      [...puts].sort(),
+    );
+  } finally {
+    console.error = error;
+  }
 });
 
 test("an extension and a type that disagree are refused before anything is sent", async () => {

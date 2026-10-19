@@ -11,6 +11,8 @@ import path from "node:path";
  *
  * Returns what was asked for, by extension, so a spec can say what a page
  * loaded before anybody pressed play (the poster, never the video).
+ * `missing` answers 404 for those extensions instead, as storage does for
+ * a file that is gone.
  */
 const CLIP_KEY =
   /\/clips\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(webm|mp4|avif|webp)(?:\?.*)?$/i;
@@ -22,7 +24,10 @@ const FILES = {
   webp: ["tests/e2e/fixtures/clip-thumbnail.webp", "image/webp"],
 } as const;
 
-export async function serveClipMedia(page: Page) {
+export async function serveClipMedia(
+  page: Page,
+  { missing = [] }: { missing?: (keyof typeof FILES)[] } = {},
+) {
   const asked: string[] = [];
   const bodies = new Map<string, Buffer>();
   await page.route(CLIP_KEY, async (route) => {
@@ -30,6 +35,12 @@ export async function serveClipMedia(page: Page) {
       route.request().url(),
     )![1].toLowerCase() as keyof typeof FILES;
     asked.push(extension);
+    if (missing.includes(extension))
+      return route.fulfill({
+        status: 404,
+        headers: { "cache-control": "no-store" },
+        body: "",
+      });
     const [file, contentType] = FILES[extension];
     let body = bodies.get(file);
     if (!body) {

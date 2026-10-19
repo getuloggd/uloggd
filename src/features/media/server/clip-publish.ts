@@ -24,9 +24,9 @@ import {
 /**
  * Publishing a clip, for the two routes that take one: the website's
  * `POST /api/screenshots` and `POST /api/v1/screenshots`. Each checks its own
- * form and the 20 captures an hour first, and answers a refusal in its own
- * envelope; this is everything after, in the order that spends the least on
- * a clip that cannot be published:
+ * form and the 20 shots and clips an hour first, and answers a refusal in
+ * its own envelope; this is everything after, in the order that spends the
+ * least on a clip that cannot be published:
  *
  * 1. the account's clip quota (`public.clip_quota()`), before any decoding:
  *    a full account is refused for the price of one read;

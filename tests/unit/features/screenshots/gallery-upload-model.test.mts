@@ -4,11 +4,14 @@ import {
   GALLERY_ACCEPT,
   GALLERY_BATCH_MAX,
   batchCounts,
+  clipEncodeRequest,
   clipSignature,
+  draftHeir,
   editable,
   galleryFileKind,
   galleryHref,
   galleryUploadReducer,
+  hasOwnAudience,
   inFlight,
   landingAfterRun,
   newGalleryItem,
@@ -16,6 +19,7 @@ import {
   publishedHref,
   readPublishAnswer,
   refusalReach,
+  showsOwnAudience,
   type GalleryItem,
   type GalleryUploadState,
 } from "@/features/screenshots/components/gallery-upload-model.ts";
@@ -260,6 +264,93 @@ test("a compressed clip is kept unless the cut, the sound or the browser's abili
   );
   assert.equal(clipSignature(settings, false), "original");
   assert.equal(clipSignature({ ...settings, endMs: 1_000 }, false), "original");
+  // Before the length is read, the sound still tells two compressions apart,
+  // so turning "Remover áudio" on after a failure compresses again.
+  const unread = { ...settings, startMs: 0, endMs: 0, durationMs: null };
+  assert.notEqual(
+    clipSignature({ ...unread, removeAudio: true }, true),
+    clipSignature(unread, true),
+  );
+  assert.notEqual(
+    clipSignature({ ...settings, removeAudio: true }, false),
+    clipSignature(settings, false),
+  );
+});
+
+test("the encoder is told to remove the sound even before the video's length is read", () => {
+  // A video the browser cannot preview, or a phone that reads nothing until
+  // it plays: no cut and no poster yet, and the sound still goes.
+  const unread = {
+    startMs: 0,
+    endMs: 0,
+    posterMs: 0,
+    durationMs: null,
+    unplayable: true,
+    posterChosen: false,
+    removeAudio: true,
+  };
+  assert.deepEqual(clipEncodeRequest(unread, true), { removeAudio: true });
+  assert.deepEqual(clipEncodeRequest({ ...unread, removeAudio: false }, true), {
+    removeAudio: false,
+  });
+  // Read, the cut and the poster go with it.
+  const read = {
+    ...unread,
+    startMs: 1_000,
+    endMs: 2_500,
+    posterMs: 2_400,
+    durationMs: 3_000,
+    unplayable: false,
+  };
+  assert.deepEqual(clipEncodeRequest(read, true), {
+    startMs: 1_000,
+    endMs: 2_500,
+    removeAudio: true,
+    posterMs: 2_400,
+  });
+  // Where nothing can cut, the original goes whole or not at all, and a
+  // sound it was asked to lose has it refused rather than sent.
+  assert.deepEqual(clipEncodeRequest(read, false), {
+    removeAudio: true,
+    posterMs: 2_400,
+  });
+});
+
+test("a draft whose picture is removed goes to the first shot still to go, never a clip", () => {
+  const draft = { ...shot("draft.png"), key: "draft", file: null };
+  const video = clip();
+  const sent = {
+    ...shot("sent.png"),
+    status: { phase: "sending" as const, progress: 40 },
+  };
+  const done = {
+    ...shot("done.png"),
+    status: { phase: "published" as const, id: "s1", kind: "shot" as const },
+  };
+  const next = shot("next.png");
+  const failed = {
+    ...shot("failed.png"),
+    status: { phase: "failed" as const, failure: { code: "network" } },
+  };
+  assert.equal(draftHeir([draft, video, sent, done, next], "draft"), next.key);
+  assert.equal(draftHeir([draft, failed, next], "draft"), failed.key);
+  // None listed: the next shot added takes it.
+  assert.equal(draftHeir([draft, video, sent, done], "draft"), null);
+  assert.equal(draftHeir([draft], "draft"), null);
+});
+
+test("a card shows its own audience with several items, or while it has its own", () => {
+  const plain = shot();
+  assert.equal(hasOwnAudience(plain), false);
+  assert.equal(showsOwnAudience(plain, true), true);
+  assert.equal(showsOwnAudience(plain, false), false);
+  // Two items, the batch private and this one public: the other removed,
+  // the card still says what it goes out as.
+  const own = { ...plain, visibility: "PUBLIC" as const };
+  assert.equal(hasOwnAudience(own), true);
+  assert.equal(showsOwnAudience(own, false), true);
+  const ownComments = { ...plain, commentsScope: "NOBODY" as const };
+  assert.equal(showsOwnAudience(ownComments, false), true);
 });
 
 test("the route's answers: an id and kind, an old replica's id alone, or a code with its details", () => {

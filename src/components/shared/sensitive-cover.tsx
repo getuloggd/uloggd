@@ -1,6 +1,6 @@
 import { EyeOff } from "lucide-react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-import type { ReactNode } from "react";
+import type { ReactEventHandler, ReactNode } from "react";
 import { CoverDisclosure } from "./cover-disclosure";
 
 /**
@@ -21,6 +21,11 @@ import { CoverDisclosure } from "./cover-disclosure";
  * opens it has made the decision that matters, and being asked twice about
  * the same picture reads as a bug. `spoilers` says the other half in its
  * hint, so the reader still knows a spoiler is behind it.
+ *
+ * `onToggle` hears it open and close, for what has to follow: a video inside
+ * goes on playing, and sounding, once the cover is closed over it, so a
+ * caller that puts one there pauses it there. A plain prop, so the cover
+ * still renders on the server wherever nobody passes one.
  */
 export function SensitiveCover({
   sensitive,
@@ -28,6 +33,7 @@ export function SensitiveCover({
   lang,
   size,
   className,
+  onToggle,
   children,
 }: {
   sensitive: boolean;
@@ -36,6 +42,7 @@ export function SensitiveCover({
   lang: UiLang;
   size?: "compact" | "page";
   className?: string;
+  onToggle?: ReactEventHandler<HTMLDetailsElement>;
   children: ReactNode;
 }) {
   if (!sensitive) return children;
@@ -82,6 +89,7 @@ export function SensitiveCover({
         "Ocultar contenido sensible",
       )}
       className={className}
+      onToggle={onToggle}
     >
       {children}
     </CoverDisclosure>

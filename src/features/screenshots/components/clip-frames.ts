@@ -47,50 +47,55 @@ export function createFrameGrabber(url: string): FrameGrabber {
   const made = new Set<string>();
   // One seek at a time on this video: a grab waits for the one before it.
   let chain: Promise<unknown> = Promise.resolve();
+  // What is waiting on the video right now. Emptying it fires none of the
+  // events they wait for, so `dispose` ends them itself: left to their
+  // timeouts, a clip removed while its video loaded would hold every other
+  // clip's filmstrip for ten seconds.
+  const waiting = new Set<() => void>();
 
-  const ready = new Promise<void>((resolve, reject) => {
-    if (video.readyState >= 2) {
-      resolve();
-      return;
-    }
-    const timer = setTimeout(
-      () => reject(new Error("not ready")),
-      READY_TIMEOUT_MS,
-    );
-    video.addEventListener(
-      "loadeddata",
-      () => {
+  /**
+   * Waits for `event` on the video, failing on its error, after `ms`, or
+   * when the grabber is disposed. `start` runs once it is listening, so an
+   * event it causes is not missed.
+   */
+  function waitFor(
+    event: "loadeddata" | "seeked",
+    ms: number,
+    start?: () => void,
+  ) {
+    return new Promise<void>((resolve, reject) => {
+      if (disposed) {
+        reject(new Error("disposed"));
+        return;
+      }
+      const finish = (error?: Error) => {
         clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-    video.addEventListener(
-      "error",
-      () => {
-        clearTimeout(timer);
-        reject(new Error("unreadable"));
-      },
-      { once: true },
-    );
-  });
+        waiting.delete(cancel);
+        video.removeEventListener(event, arrived);
+        video.removeEventListener("error", failed);
+        if (error) reject(error);
+        else resolve();
+      };
+      const arrived = () => finish();
+      const failed = () => finish(new Error("unreadable"));
+      const cancel = () => finish(new Error("disposed"));
+      const timer = setTimeout(() => finish(new Error(`no ${event}`)), ms);
+      waiting.add(cancel);
+      video.addEventListener(event, arrived);
+      video.addEventListener("error", failed);
+      start?.();
+    });
+  }
+
+  const ready =
+    video.readyState >= 2
+      ? Promise.resolve()
+      : waitFor("loadeddata", READY_TIMEOUT_MS);
   // A rejection nobody waits on yet is not an unhandled one.
   ready.catch(() => {});
 
   function seek(ms: number) {
-    return new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error("seek timeout")),
-        SEEK_TIMEOUT_MS,
-      );
-      video.addEventListener(
-        "seeked",
-        () => {
-          clearTimeout(timer);
-          resolve();
-        },
-        { once: true },
-      );
+    return waitFor("seeked", SEEK_TIMEOUT_MS, () => {
       video.currentTime = Math.max(0, ms / 1000);
     });
   }
@@ -150,6 +155,7 @@ export function createFrameGrabber(url: string): FrameGrabber {
 
   function dispose() {
     disposed = true;
+    for (const cancel of [...waiting]) cancel();
     video.removeAttribute("src");
     video.load();
     for (const address of made) URL.revokeObjectURL(address);
