@@ -966,7 +966,22 @@ test.describe("profile studio", () => {
       const zoom = page.locator("[data-studio-zoom]:visible");
       const percent = async () =>
         Number((await zoom.textContent())!.replace("%", ""));
-      const folded = await percent();
+      // The panels say closed before the zoom has caught up: the room is
+      // measured by a ResizeObserver, a frame or two later, and on the way
+      // the zoom still shows 1440's and then a frame where the panels were
+      // drawn wide. The folded zoom is the one two reads 300ms apart agree on.
+      let previous = Number.NaN;
+      let folded = Number.NaN;
+      await expect
+        .poll(
+          async () => {
+            previous = folded;
+            folded = await percent();
+            return folded === previous;
+          },
+          { intervals: [300] },
+        )
+        .toBe(true);
       await palette.getByRole("button", { name: "Expandir painel" }).click();
       await expect(palette).toHaveAttribute("data-state", "open");
       await expect(
